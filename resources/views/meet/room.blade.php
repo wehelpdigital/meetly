@@ -1,0 +1,228 @@
+{{-- The meeting room (/m/{code}, MeetRoomController@show): no login needed; the room's owner, signed in, is the host.
+     window.MEET = $config. Everything live happens in public/meet-app/js (meet-core → meet-ui); the stage is drawn with
+     the Studio compositor (public/studio-app/js). A standard room connects browsers directly (meet-rtc.js); a large
+     room goes through LiveKit (vendor/livekit-client.umd.js + meet-livekit.js, same interface). No Vite here: the
+     page stands on its own (public/meet-app/css/meet.css). --}}
+@php
+    use App\Services\Media\MediaStorage;
+    $v = fn (string $path) => MediaStorage::versioned($path);
+    $large = ($config['engine'] ?? 'p2p') === 'livekit';
+@endphp
+<!DOCTYPE html>
+<html lang="en-PH">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#090a1a">
+    <title>{{ $config['title'] ?? 'Meeting' }} · Meetly</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="{{ $fontsUrl }}" rel="stylesheet">
+    <link href="{{ $v('meet-app/vendor/boxicons/boxicons.min.css') }}" rel="stylesheet">
+    <link href="{{ $v('meet-app/css/meet.css') }}" rel="stylesheet">
+</head>
+<body class="mt-body">
+
+{{-- 1. Before joining: check the camera and microphone, pick a background, type a name --}}
+<section id="mtPre" class="mt-pre">
+    <div class="mt-pre-top">
+        <a href="{{ $config['homeUrl'] }}" class="mt-logo" aria-label="Meetly"><x-brand.mark /><span>meetly</span></a>
+        @if (! empty($config['roomsUrl']))
+            <a href="{{ $config['roomsUrl'] }}" class="btn btn-outline-light btn-sm"><i class="bx bx-arrow-back"></i> My meetings</a>
+        @endif
+    </div>
+    <div class="mt-pre-card">
+        <div class="mt-pre-preview">
+            <div class="mt-preview-box">
+                <canvas id="mtPreview" width="640" height="360"></canvas>
+                <div class="mt-preview-off" id="mtPreviewOff"><i class="bx bx-video-off"></i><span>Starting your camera…</span></div>
+                <div class="mt-preview-bar">
+                    <button type="button" class="mt-round" id="mtPreMic" title="Microphone" aria-label="Microphone on or off"><i class="bx bx-microphone"></i></button>
+                    <button type="button" class="mt-round" id="mtPreCam" title="Camera" aria-label="Camera on or off"><i class="bx bx-video"></i></button>
+                    <button type="button" class="mt-round" id="mtPreFlip" title="Front or back camera" aria-label="Switch between the front and back camera" hidden><i class="bx bx-refresh"></i></button>
+                    <button type="button" class="mt-round" id="mtPreBg" title="Background" aria-label="Background"><i class="bx bx-image-alt"></i></button>
+                    <div class="mt-meter" aria-hidden="true"><span id="mtPreMeter"></span></div>
+                </div>
+            </div>
+            <div class="mt-pre-bgs" id="mtPreBgs" hidden></div>
+            <div class="row g-2 mt-2">
+                <div class="col-sm-6"><select class="form-select form-select-sm" id="mtPreMicSel" aria-label="Microphone"></select></div>
+                <div class="col-sm-6"><select class="form-select form-select-sm" id="mtPreCamSel" aria-label="Camera"></select></div>
+            </div>
+        </div>
+        <div class="mt-pre-form">
+            <div class="mt-brandline" id="mtBrandLine"></div>
+            <h1 class="mt-pre-title" id="mtPreTitle"></h1>
+            <p class="mt-pre-desc" id="mtPreDesc"></p>
+            <form id="mtJoinForm" autocomplete="on">
+                <label class="form-label" for="mtName">Your name <span class="text-danger">*</span></label>
+                <input class="form-control" id="mtName" name="name" maxlength="80" required placeholder="e.g. Ana Santos" autocomplete="name">
+                <label class="form-label" for="mtHeadline">What you do <span class="mt-hint">(shown under your name on screen)</span></label>
+                <input class="form-control" id="mtHeadline" name="headline" maxlength="120" placeholder="e.g. CTO, Acme Corp.">
+                <div id="mtPassWrap" hidden>
+                    <label class="form-label" for="mtPass">Passcode <span class="text-danger">*</span></label>
+                    <input class="form-control" id="mtPass" name="passcode" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="From your invite">
+                </div>
+                <button class="btn btn-primary btn-lg w-100" id="mtJoinBtn" type="submit"><i class="bx bx-log-in-circle"></i><span>Join now</span></button>
+                <div class="mt-pre-note" id="mtPreNote"></div>
+            </form>
+            <div class="mt-pre-code">Meeting code <b>{{ $config['prettyCode'] }}</b>@if ($large) · Large room @endif</div>
+        </div>
+    </div>
+</section>
+
+{{-- 2. Waiting for the host --}}
+<section id="mtLobby" class="mt-center" hidden>
+    <div class="mt-center-card">
+        <div class="mt-pulse"><i class="bx bx-time-five"></i></div>
+        <h2>Waiting for the host to let you in…</h2>
+        <p>You’ll join <strong id="mtLobbyTitle"></strong> as soon as the host admits you. Keep this tab open.</p>
+        <button class="btn btn-outline-light btn-sm" id="mtLobbyLeave" type="button">Leave</button>
+    </div>
+</section>
+
+{{-- 3. The meeting --}}
+<section id="mtRoom" class="mt-room" hidden>
+    <header class="mt-top">
+        <div class="mt-top-left">
+            <a href="{{ $config['homeUrl'] }}" class="mt-logo" target="_blank" rel="noopener" aria-label="Meetly (opens in a new tab)"><x-brand.mark /></a>
+            <span class="mt-room-title" id="mtTitle"></span>
+            <span class="mt-badge mt-rec" id="mtRecBadge" hidden><i class="bx bxs-circle"></i> REC <span id="mtRecTime"></span></span>
+            <span class="mt-badge mt-lock" id="mtLockBadge" hidden title="Locked: nobody new can join"><i class="bx bxs-lock-alt"></i></span>
+            <span class="mt-badge mt-net" id="mtNetBadge" hidden><i class="bx bx-wifi-off"></i> Reconnecting…</span>
+        </div>
+        <div class="mt-top-right">
+            <span class="mt-clock" id="mtClock" title="Time in this meeting"></span>
+            <button type="button" class="mt-chip" id="mtCopyLink" title="Copy the invite link"><i class="bx bx-link"></i><span class="d-none d-md-inline"> Invite</span></button>
+            <button type="button" class="mt-chip" id="mtPeopleChip" title="People"><i class="bx bx-group"></i> <span id="mtCount">1</span></button>
+        </div>
+    </header>
+
+    <div class="mt-limit" id="mtLimit" role="status" hidden></div>
+
+    <main class="mt-main">
+        <div class="mt-stage-wrap" id="mtStageWrap">
+            <div class="mt-stage-box" id="mtStageBox">
+                <canvas id="mtStage" aria-label="The meeting stage"></canvas>
+                <div class="mt-captions" id="mtCaptions" hidden></div>
+                <div class="mt-tilemenu dropdown-menu" id="mtTileMenu"></div>
+            </div>
+        </div>
+        <aside class="mt-side" id="mtSide" hidden>
+            <div class="mt-side-head">
+                <ul class="nav nav-pills mt-tabs" id="mtTabs">
+                    <li class="nav-item"><button class="nav-link" data-tab="chat" type="button"><i class="bx bx-chat"></i> Chat <span class="mt-dot" id="mtChatDot" hidden></span></button></li>
+                    <li class="nav-item"><button class="nav-link" data-tab="people" type="button"><i class="bx bx-group"></i> People <span class="badge bg-warning text-dark" id="mtWaitBadge" hidden></span></button></li>
+                    <li class="nav-item mt-host-only"><button class="nav-link" data-tab="studio" type="button"><i class="bx bx-slider-alt"></i> Studio</button></li>
+                    <li class="nav-item"><button class="nav-link" data-tab="me" type="button"><i class="bx bx-user-circle"></i> Me</button></li>
+                </ul>
+                <button type="button" class="btn-close" id="mtSideClose" aria-label="Close the panel"></button>
+            </div>
+            <div class="mt-side-body">
+                <div class="mt-pane" data-pane="chat">
+                    <div class="mt-chat" id="mtChatList" aria-live="polite"></div>
+                    <form class="mt-chat-form" id="mtChatForm">
+                        <input class="form-control" id="mtChatInput" maxlength="2000" placeholder="Message everyone" autocomplete="off" aria-label="Message">
+                        <button class="btn btn-primary" type="submit" title="Send" aria-label="Send"><i class="bx bx-send"></i></button>
+                    </form>
+                </div>
+                <div class="mt-pane" data-pane="people"><div id="mtPeople"></div></div>
+                <div class="mt-pane" data-pane="studio"><div id="mtStudio"></div></div>
+                <div class="mt-pane" data-pane="me"><div id="mtMe"></div></div>
+            </div>
+        </aside>
+    </main>
+
+    <footer class="mt-bar">
+        <div class="mt-bar-group">
+            <button type="button" class="mt-btn" id="mtMic" title="Microphone (M)" aria-label="Microphone"><i class="bx bx-microphone"></i><span>Mic</span></button>
+            <button type="button" class="mt-btn" id="mtCam" title="Camera (V)" aria-label="Camera"><i class="bx bx-video"></i><span>Camera</span></button>
+            <button type="button" class="mt-btn" id="mtFlip" title="Front or back camera" aria-label="Switch camera" hidden><i class="bx bx-refresh"></i><span>Flip</span></button>
+            <button type="button" class="mt-btn" id="mtBgBtn" title="Background and look" aria-label="Background"><i class="bx bx-image-alt"></i><span>Background</span></button>
+        </div>
+        <div class="mt-bar-group">
+            <button type="button" class="mt-btn" id="mtShare" title="Share a screen, window or tab" aria-label="Share your screen"><i class="bx bx-desktop"></i><span>Share</span></button>
+            <div class="dropup">
+                <button type="button" class="mt-btn" id="mtReactBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="Reactions" aria-label="Reactions" aria-expanded="false"><i class="bx bx-happy-alt"></i><span>React</span></button>
+                <div class="dropdown-menu mt-react-menu" id="mtReactMenu"></div>
+            </div>
+            <button type="button" class="mt-btn" id="mtHand" title="Raise hand (H)" aria-label="Raise your hand"><i class="bx bxs-hand"></i><span>Hand</span></button>
+            <button type="button" class="mt-btn" id="mtCC" title="Live captions" aria-label="Live captions"><i class="bx bx-captions"></i><span>Captions</span></button>
+            <div class="dropup mt-sfx-quick">
+                <button type="button" class="mt-btn" id="mtSfxBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="Sound effects" aria-label="Sound effects" aria-expanded="false"><i class="bx bx-music"></i><span>Sounds</span></button>
+                <div class="dropdown-menu mt-sfx-menu" id="mtSfxMenu"></div>
+            </div>
+            <button type="button" class="mt-btn mt-recbtn" id="mtRecBtn" title="Record this meeting" aria-label="Record"><i class="bx bx-radio-circle-marked"></i><span>Record</span></button>
+        </div>
+        <div class="mt-bar-group">
+            <button type="button" class="mt-btn" id="mtChatBtn" title="Chat" aria-label="Chat"><i class="bx bx-chat"></i><span>Chat</span><em class="mt-count" id="mtChatCount" hidden></em></button>
+            <button type="button" class="mt-btn" id="mtPeopleBtn" title="People" aria-label="People"><i class="bx bx-group"></i><span>People</span><em class="mt-count" id="mtWaitCount" hidden></em></button>
+            <button type="button" class="mt-btn mt-host-only" id="mtStudioBtn" title="Studio: layouts, effects, sounds, music, text, recording" aria-label="Studio"><i class="bx bx-slider-alt"></i><span>Studio</span></button>
+            <div class="dropup">
+                <button type="button" class="mt-btn mt-leave" id="mtLeave" title="Leave" aria-label="Leave the meeting"><i class="bx bx-phone-off"></i><span>Leave</span></button>
+                <div class="dropdown-menu dropdown-menu-end" id="mtLeaveMenu">
+                    <button class="dropdown-item" type="button" data-leave="me"><i class="bx bx-exit me-2"></i>Leave the meeting</button>
+                    <button class="dropdown-item text-danger" type="button" data-leave="all"><i class="bx bx-power-off me-2"></i>End the meeting for everyone</button>
+                </div>
+            </div>
+        </div>
+    </footer>
+</section>
+
+{{-- 4. Left, ended, removed --}}
+<section id="mtEnd" class="mt-center" hidden>
+    <div class="mt-center-card">
+        <div class="mt-pulse mt-pulse-quiet"><i class="bx bx-door-open"></i></div>
+        <h2 id="mtEndTitle">You left the meeting</h2>
+        <p id="mtEndText"></p>
+        <div class="d-flex gap-2 justify-content-center flex-wrap">
+            <button class="btn btn-primary" id="mtRejoin" type="button"><i class="bx bx-revision"></i>Rejoin</button>
+            <a class="btn btn-primary" id="mtEndUpgrade" href="#" target="_blank" rel="noopener" hidden><i class="bx bx-rocket"></i>Upgrade for longer meetings</a>
+            <a class="btn btn-outline-light" id="mtEndRecordings" href="#" hidden><i class="bx bx-movie-play"></i>Recordings</a>
+            <a class="btn btn-outline-light" id="mtEndRooms" href="#" hidden><i class="bx bx-video"></i>My meetings</a>
+        </div>
+        <div id="mtEndSaving" class="mt-end-saving" hidden></div>
+        <p class="mt-end-brand">Meetings by <a href="{{ $config['homeUrl'] }}" target="_blank" rel="noopener">Meetly</a></p>
+    </div>
+</section>
+
+{{-- Change a name (mine, or a host renaming someone) --}}
+<div class="modal fade" id="mtRenameModal" tabindex="-1" aria-hidden="true" aria-labelledby="mtRenameTitle">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content mt-modal" id="mtRenameForm" autocomplete="off">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mtRenameTitle">Change your name</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="mtRenamePeer">
+                <label class="form-label" for="mtRenameName">Name <span class="text-danger">*</span></label>
+                <input class="form-control mb-3" id="mtRenameName" maxlength="80" required>
+                <label class="form-label" for="mtRenameHeadline">What they do <span class="mt-hint">(shown under the name on screen)</span></label>
+                <input class="form-control" id="mtRenameHeadline" maxlength="120" placeholder="e.g. CTO, Acme Corp.">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="mtRenameSave"><i class="bx bx-check"></i>Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="mt-unlock" id="mtUnlock" hidden><button type="button" class="btn btn-primary btn-lg"><i class="bx bx-volume-full"></i>Tap to turn on sound</button></div>
+
+<script>window.MEET = @json($config);</script>
+@foreach (['studio-core', 'studio-render', 'studio-fx', 'studio-stickers', 'studio-decor', 'studio-calendar', 'studio-occasions'] as $file)
+<script src="{{ $v('studio-app/js/' . $file . '.js') }}"></script>
+@endforeach
+@if ($large)
+<script src="{{ $v('meet-app/vendor/livekit-client.umd.js') }}"></script>
+@endif
+@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-media', $large ? 'meet-livekit' : 'meet-rtc', 'meet-stage', 'meet-recorder', 'meet-ui'] as $file)
+<script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
+@endforeach
+</body>
+</html>

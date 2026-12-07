@@ -1,0 +1,33 @@
+{{-- Shared error page: works without a session (no CSRF token, no auth lookups). --}}
+<!DOCTYPE html>
+<html lang="en-PH" class="h-full">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#5B45F2">
+    <title>{{ $title }} · Meetly</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
+    @fonts
+    @vite(['resources/css/app.css'])
+</head>
+<body class="flex min-h-full flex-col bg-white">
+    <header class="container-page flex h-16 items-center">
+        <a href="{{ url('/') }}" aria-label="Meetly home"><x-brand.logo size="size-8" text="text-xl" /></a>
+    </header>
+    <main class="container-page flex flex-1 items-center py-12">
+        <div class="relative mx-auto max-w-xl text-center">
+            <div class="pointer-events-none absolute -top-24 left-1/2 -z-10 size-72 -translate-x-1/2 rounded-full bg-brand-200/50 blur-3xl"></div>
+            <p class="text-gradient text-7xl font-extrabold tracking-tight sm:text-8xl">{{ $code }}</p>
+            <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">{{ $title }}</h1>
+            <p class="mt-3 text-ink-600">{{ $message }}</p>
+            <div class="mt-8 flex flex-wrap justify-center gap-3">
+                <a href="{{ url('/') }}" class="btn btn-primary">Go to the home page</a>
+                <button type="button" onclick="history.length > 1 ? history.back() : location.assign('/')" class="btn btn-light">Go back</button>
+            </div>
+        </div>
+    </main>
+    <footer class="container-page py-6 text-center text-sm text-ink-500">Need help? <a class="font-semibold text-brand-700 hover:underline" href="mailto:{{ config('meetly.support_email') }}">{{ config('meetly.support_email') }}</a></footer>
+</body>
+</html>

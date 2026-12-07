@@ -1,0 +1,75 @@
+@use('App\Support\Plans')
+<x-layouts.marketing
+    title="About Meetly — Video Meetings Made in the Philippines"
+    description="Meetly is a video meeting app with a live studio, recording and an editor, built in the Philippines by Dragon Scale Web Company. Fair prices in pesos."
+    :canonical="route('about')"
+    :schema="$schema">
+
+    <x-marketing.page-hero crumb="About" eyebrow="About us"
+        title="Video meetings, <span class='text-gradient'>made in the Philippines</span>"
+        lead="We are building the meeting app we always wanted: easy enough for anyone, good enough for a show, and priced for Filipino teams, teachers and communities." />
+
+    <section class="pb-16 sm:pb-24">
+        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
+            <div class="overflow-hidden rounded-3xl shadow-lift ring-1 ring-ink-100">
+                <x-marketing.photo src="images/marketing/remote-work-cafe.webp" alt="A young woman working on her laptop in a cosy cafe" :eager="true" class="aspect-[4/3] w-full" />
+            </div>
+            <div class="prose-meetly max-w-none text-lg">
+                <h2 class="!mt-0">Why Meetly exists</h2>
+                <p>Filipinos meet online for everything: work, school, church, family and business. The big meeting apps are good, but they are priced in dollars, cut free meetings short, and leave you to find other software to make your recordings look good.</p>
+                <p>Meetly grew out of the meeting room inside DS AXIS, the business software we build at <strong>Dragon Scale Web Company</strong>. We turned it into an app of its own, with a live studio, browser recording, an editor and AI clips in one place, and prices in pesos you can pay with GCash.</p>
+                <p>Zoom-style meetings, better, cheaper and easier. That is the whole idea.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="values-title">
+        <div class="container-page">
+            <x-marketing.section-heading eyebrow="What we believe" id="values-title" title="How we run Meetly" />
+            <div class="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                @foreach ([
+                    ['coins', 'Honest prices', 'Prices in pesos, a real free plan, and no auto-renewal. You pay for what you choose, when you choose.'],
+                    ['signal', 'Built for real connections', 'Meetings that work on phones and everyday internet, not only on office fibre.'],
+                    ['lock', 'Your recordings are yours', 'Recordings stay private in your library until you decide to share them.'],
+                    ['scale', 'Fair comparisons', 'We tell you where other apps are stronger. The right tool matters more than a sale.'],
+                ] as [$icon, $title, $text])
+                    <div class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
+                        <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
+                        <h3 class="mt-4 font-extrabold text-ink-900">{{ $title }}</h3>
+                        <p class="mt-1.5 text-sm leading-6 text-ink-600">{{ $text }}</p>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </section>
+
+    <section class="py-16 sm:py-24" aria-labelledby="facts-title">
+        <div class="container-page grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
+            <div>
+                <x-marketing.section-heading align="left" eyebrow="The company" id="facts-title" title="Who is behind Meetly"
+                    lead="Meetly is a product of Dragon Scale Web Company, a Philippine software company. Payments go through our own billing system and are handled by our team." />
+                <div class="mt-8 flex flex-wrap gap-3">
+                    <a href="{{ route('contact') }}" class="btn btn-lg btn-primary">Contact us</a>
+                    <a href="{{ route('features') }}" class="btn btn-lg btn-light">What Meetly does</a>
+                </div>
+            </div>
+            <dl class="grid grid-cols-1 gap-px overflow-hidden rounded-3xl bg-ink-100 shadow-soft ring-1 ring-ink-100 sm:grid-cols-2">
+                @foreach ([
+                    ['Company', 'Dragon Scale Web Company'],
+                    ['Based in', 'The Philippines'],
+                    ['Product', 'Meetly, video meetings with a live studio'],
+                    ['Plans', 'Free, ' . collect(Plans::all())->reject(fn ($p) => $p['key'] === 'free')->pluck('name')->implode(', ')],
+                    ['Payments', 'GCash and PayPal, in Philippine pesos'],
+                    ['Works on', 'Phones, tablets and computers, in the browser'],
+                ] as [$term, $value])
+                    <div class="bg-white p-6">
+                        <dt class="text-xs font-bold tracking-wide text-ink-500 uppercase">{{ $term }}</dt>
+                        <dd class="mt-1.5 font-semibold text-ink-900">{{ $value }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </div>
+    </section>
+
+    <x-marketing.cta />
+</x-layouts.marketing>

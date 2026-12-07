@@ -1,0 +1,15 @@
+{
+    "name": "Meetly",
+    "short_name": "Meetly",
+    "description": "Video meetings with a Live Studio, recording and a built-in editor.",
+    "start_url": "/dashboard",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#5B45F2",
+    "icons": [
+        { "src": "/brand/meetly-mark-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "/brand/meetly-mark-512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "/brand/meetly-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}

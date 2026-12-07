@@ -1,0 +1,13 @@
+[
+    { "path": "/", "name": "home", "login": null },
+    { "path": "/features", "name": "features", "login": null },
+    { "path": "/live-studio", "name": "studio", "login": null },
+    { "path": "/pricing", "name": "pricing", "login": null },
+    { "path": "/compare", "name": "compare", "login": null },
+    { "path": "/use-cases", "name": "use-cases", "login": null },
+    { "path": "/about", "name": "about", "login": null },
+    { "path": "/contact", "name": "contact", "login": null },
+    { "path": "/privacy", "name": "privacy", "login": null },
+    { "path": "/terms", "name": "terms", "login": null },
+    { "path": "/refunds", "name": "refunds", "login": null }
+]

@@ -30,6 +30,8 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            'plan' => 'free',
+            'status' => 'active',
         ];
     }
 
@@ -41,5 +43,20 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);
+    }
+
+    /** A paid plan running for the next month. */
+    public function onPlan(string $plan, int $days = 30): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'plan' => $plan,
+            'plan_started_at' => now(),
+            'plan_ends_at' => $plan === 'free' ? null : now()->addDays($days),
+        ]);
+    }
+
+    public function suspended(): static
+    {
+        return $this->state(fn (array $attributes) => ['status' => 'suspended', 'status_reason' => 'Suspended in tests']);
     }
 }

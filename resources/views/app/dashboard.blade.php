@@ -1,0 +1,215 @@
+@php
+    use App\Support\Plans;
+    use App\Services\Media\MediaStorage;
+    $hour = (int) now()->format('G');
+    $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
+    $plan = $summary['plan'];
+    $large = $summary['largeRoom'];
+@endphp
+<x-layouts.app title="Dashboard" :heading="$greeting . ', ' . $user->firstName()" :subheading="now()->format('l, F j')">
+    {{-- Quick actions --}}
+    <div class="grid gap-4 sm:grid-cols-3">
+        <form method="POST" action="{{ route('meetings.instant') }}" class="contents">
+            @csrf
+            <button type="submit" class="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-500 via-brand-600 to-brand-800 p-6 text-left text-white shadow-glow transition hover:-translate-y-0.5">
+                <span class="absolute -top-10 -right-10 size-40 rounded-full bg-white/10 blur-2xl"></span>
+                <span class="grid size-12 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25"><x-lucide-video class="size-6" /></span>
+                <span class="mt-5 block text-lg font-bold">New meeting</span>
+                <span class="mt-1 block text-sm text-white/80">Start now and share the link</span>
+                <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-white/70 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </button>
+        </form>
+        <a href="{{ route('meetings.index', ['schedule' => 1]) }}" class="group relative rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100 transition hover:-translate-y-0.5 hover:shadow-lift">
+            <span class="grid size-12 place-items-center rounded-2xl bg-accent-50 text-accent-600 ring-1 ring-accent-100"><x-lucide-calendar-plus class="size-6" /></span>
+            <span class="mt-5 block text-lg font-bold text-ink-900">Schedule</span>
+            <span class="mt-1 block text-sm text-ink-600">Plan a meeting and invite people</span>
+            <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-ink-300 transition group-hover:text-ink-600" />
+        </a>
+        <form method="GET" action="{{ route('join') }}" class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
+            <span class="grid size-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"><x-lucide-log-in class="size-6" /></span>
+            <label for="join-code" class="mt-5 block text-lg font-bold text-ink-900">Join a meeting</label>
+            <div class="mt-2 flex gap-2">
+                <input id="join-code" name="code" class="field" placeholder="Code or link" autocomplete="off" required>
+                <button type="submit" class="btn btn-dark px-3" aria-label="Join"><x-lucide-arrow-right class="size-5" /></button>
+            </div>
+        </form>
+    </div>
+
+    @if ($live->isNotEmpty())
+        <div class="mt-6 space-y-3">
+            @foreach ($live as $room)
+                <div class="flex flex-col gap-3 rounded-2xl bg-ink-900 p-4 text-white sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-center gap-3">
+                        <span class="live-dot"></span>
+                        <p class="font-semibold"><span class="text-white/70">Live now:</span> {{ $room->title }}</p>
+                    </div>
+                    <a href="{{ route('room', $room->code) }}" class="btn btn-accent btn-sm">Go back in <x-lucide-arrow-right class="size-4" /></a>
+                </div>
+            @endforeach
+        </div>
+    @endif
+
+    @if ($openPayment)
+        <div class="mt-6 flex flex-col gap-3 rounded-2xl p-4 ring-1 sm:flex-row sm:items-center sm:justify-between {{ $openPayment->status === 'review' ? 'bg-amber-50 ring-amber-200' : 'bg-brand-50 ring-brand-100' }}">
+            <div class="flex items-start gap-3">
+                <x-dynamic-component :component="$openPayment->status === 'review' ? 'lucide-hourglass' : 'lucide-wallet'" class="mt-0.5 size-5 shrink-0 {{ $openPayment->status === 'review' ? 'text-amber-700' : 'text-brand-700' }}" />
+                <div>
+                    <p class="font-semibold text-ink-900">{{ $openPayment->title }} — {{ Plans::money($openPayment->amount) }}</p>
+                    <p class="text-sm text-ink-700">{{ $openPayment->status === 'review' ? 'We are checking your GCash receipt. This usually takes a few minutes.' : 'Waiting for your payment.' }}</p>
+                </div>
+            </div>
+            <x-ui.button :href="route('pay.show', $openPayment->token)" variant="light" size="sm">Open payment</x-ui.button>
+        </div>
+    @endif
+
+    <div class="mt-8 grid gap-6 lg:grid-cols-3">
+        <div class="space-y-6 lg:col-span-2">
+            {{-- Upcoming --}}
+            <x-ui.card padding="p-0">
+                <div class="flex items-center justify-between px-5 pt-5 sm:px-6">
+                    <h2 class="text-base font-bold text-ink-900">Upcoming meetings</h2>
+                    <a href="{{ route('meetings.index') }}" class="text-sm font-semibold text-brand-700 hover:underline">All meetings</a>
+                </div>
+                @forelse ($upcoming as $room)
+                    <div class="flex items-center gap-4 border-b border-ink-100 px-5 py-4 last:border-0 sm:px-6">
+                        <div class="grid w-14 shrink-0 place-items-center rounded-2xl bg-ink-50 py-2 text-center ring-1 ring-ink-100">
+                            <span class="text-[11px] font-bold tracking-wide text-accent-600 uppercase">{{ $room->scheduledAt->format('M') }}</span>
+                            <span class="text-xl leading-none font-extrabold text-ink-900">{{ $room->scheduledAt->format('j') }}</span>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate font-semibold text-ink-900">{{ $room->title }}</p>
+                            <p class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-600">
+                                <span class="inline-flex items-center gap-1"><x-lucide-clock class="size-3.5" /> {{ $room->scheduledAt->format('g:i A') }}</span>
+                                @if ($room->isLarge())<x-ui.badge color="accent">Large room</x-ui.badge>@endif
+                            </p>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <button type="button" class="btn btn-ghost btn-sm hidden sm:inline-flex" x-on:click="Meetly.copy(@js($room->joinUrl()), 'Invite link copied')"><x-lucide-link class="size-4" /> Copy link</button>
+                            <x-ui.button :href="route('room', $room->code)" size="sm">Start</x-ui.button>
+                        </div>
+                    </div>
+                @empty
+                    <div class="px-6 pt-4 pb-8 text-center">
+                        <div class="mx-auto grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-600"><x-lucide-calendar class="size-7" /></div>
+                        <p class="mt-3 font-semibold text-ink-900">Nothing scheduled</p>
+                        <p class="mt-1 text-sm text-ink-600">Schedule a meeting and we'll keep the link ready for you.</p>
+                        <x-ui.button :href="route('meetings.index', ['schedule' => 1])" variant="light" size="sm" icon="calendar-plus" class="mt-4">Schedule a meeting</x-ui.button>
+                    </div>
+                @endforelse
+            </x-ui.card>
+
+            {{-- Recordings --}}
+            <x-ui.card>
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-bold text-ink-900">Recent recordings</h2>
+                    <a href="{{ route('recordings.index') }}" class="text-sm font-semibold text-brand-700 hover:underline">Library</a>
+                </div>
+                @if ($recordings->isEmpty())
+                    <div class="mt-4 flex flex-col items-center gap-4 rounded-2xl bg-ink-50 p-6 text-center ring-1 ring-ink-100 sm:flex-row sm:text-left">
+                        <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent-500 text-white shadow-[0_8px_20px_-8px_rgb(255_92_77/0.7)]"><x-lucide-circle-dot class="size-6" /></span>
+                        <div>
+                            <p class="font-semibold text-ink-900">Record your next meeting with the Live Studio</p>
+                            <p class="mt-0.5 text-sm text-ink-600">Press <strong>Record</strong> in a meeting. Recordings land here, ready to edit, transcribe and share.</p>
+                        </div>
+                    </div>
+                @else
+                    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                        @foreach ($recordings as $rec)
+                            <a href="{{ route('recordings.show', $rec->id) }}" class="group overflow-hidden rounded-2xl ring-1 ring-ink-100 transition hover:shadow-lift">
+                                <div class="relative aspect-video bg-ink-900">
+                                    @if ($rec->media?->thumbPath)
+                                        <img src="{{ route('media.file', ['id' => $rec->mediaId, 'thumb' => 1]) }}" alt="" class="size-full object-cover" loading="lazy">
+                                    @else
+                                        <div class="grid size-full place-items-center text-ink-400"><x-lucide-clapperboard class="size-8" /></div>
+                                    @endif
+                                    <span class="absolute right-2 bottom-2 rounded-md bg-ink-950/80 px-1.5 py-0.5 text-xs font-semibold text-white">{{ $rec->durationLabel() }}</span>
+                                    @if ($rec->status !== 'ready')
+                                        <span class="absolute top-2 left-2"><x-ui.badge color="amber">{{ ucfirst($rec->status) }}</x-ui.badge></span>
+                                    @endif
+                                </div>
+                                <div class="p-3">
+                                    <p class="truncate text-sm font-semibold text-ink-900 group-hover:text-brand-700">{{ $rec->title }}</p>
+                                    <p class="text-xs text-ink-500">{{ $rec->created_at->format('M j, Y · g:i A') }}</p>
+                                </div>
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
+            </x-ui.card>
+
+            {{-- Recent meetings --}}
+            @if ($recentSessions->isNotEmpty())
+                <x-ui.card padding="p-0">
+                    <h2 class="px-5 pt-5 text-base font-bold text-ink-900 sm:px-6">Recent meetings</h2>
+                    <ul class="mt-2">
+                        @foreach ($recentSessions as $session)
+                            <li class="flex items-center justify-between gap-4 border-b border-ink-100 px-5 py-3 last:border-0 sm:px-6">
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-semibold text-ink-900">{{ $session->room?->title ?? 'Meeting' }}</p>
+                                    <p class="text-xs text-ink-500">{{ $session->startedAt->format('M j · g:i A') }} · {{ $session->minutes() }} min · {{ $session->peakPeople }} {{ \Illuminate\Support\Str::plural('person', $session->peakPeople) }}</p>
+                                </div>
+                                @if ($session->room && $session->room->delete_status === 'active')
+                                    <a href="{{ route('room', $session->room->code) }}" class="btn btn-ghost btn-sm shrink-0">Reopen</a>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </x-ui.card>
+            @endif
+        </div>
+
+        {{-- Plan & usage --}}
+        <div class="space-y-6">
+            <x-ui.card>
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">Your plan</p>
+                        <p class="mt-1 text-2xl font-extrabold text-ink-900">{{ $plan['name'] }}</p>
+                    </div>
+                    <x-ui.badge :color="$plan['key'] === 'free' ? 'gray' : 'green'">{{ $plan['key'] === 'free' ? 'Free forever' : 'Active' }}</x-ui.badge>
+                </div>
+                @if ($user->planEndsAt())
+                    <p class="mt-1 text-sm text-ink-600">Paid until {{ $user->planEndsAt()->format('F j, Y') }}</p>
+                @endif
+
+                <dl class="mt-5 space-y-3 text-sm">
+                    <div class="flex items-center justify-between"><dt class="flex items-center gap-2 text-ink-600"><x-lucide-users class="size-4" /> People per meeting</dt><dd class="font-bold text-ink-900">{{ $plan['maxParticipants'] }}</dd></div>
+                    <div class="flex items-center justify-between"><dt class="flex items-center gap-2 text-ink-600"><x-lucide-timer class="size-4" /> Meeting length</dt><dd class="font-bold text-ink-900">{{ Plans::minutesLabel($plan['maxMeetingMinutes']) }}</dd></div>
+                </dl>
+
+                <div class="mt-5 space-y-4">
+                    @if ($large['allowance'] > 0)
+                        @php($largePct = min(100, (int) round($large['used'] * 100 / max(1, $large['allowance']))))
+                        <div>
+                            <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Large-room hours</span><span class="text-ink-600">{{ round($large['used'] / 60, 1) }} / {{ round($large['allowance'] / 60) }} h</span></div>
+                            <div class="mt-1.5 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full bg-gradient-to-r from-brand-500 to-accent-500" style="width: {{ max(2, $largePct) }}%"></div></div>
+                        </div>
+                    @endif
+                    <div>
+                        <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Storage</span><span class="text-ink-600">{{ MediaStorage::humanBytes($summary['storage']['used']) }} / {{ Plans::storageLabel($plan['storageMb']) }}</span></div>
+                        <div class="mt-1.5 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full {{ $summary['storage']['percent'] > 90 ? 'bg-red-500' : 'bg-brand-500' }}" style="width: {{ max(2, $summary['storage']['percent']) }}%"></div></div>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">AI transcripts</span><span class="text-ink-600">{{ $summary['transcription']['used'] }} / {{ $summary['transcription']['cap'] }} min</span></div>
+                        <div class="mt-1.5 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full bg-emerald-500" style="width: {{ max(2, $summary['transcription']['percent']) }}%"></div></div>
+                    </div>
+                </div>
+                <p class="mt-4 text-xs text-ink-500">Usage resets {{ $summary['periodEnd']->format('M j') }}.</p>
+
+                @if ($plan['key'] !== 'business')
+                    <x-ui.button :href="route('billing.index') . '#plans'" variant="primary" class="mt-5 w-full" icon="sparkles">
+                        {{ $plan['key'] === 'free' ? 'Upgrade from ₱200/month' : 'See bigger plans' }}
+                    </x-ui.button>
+                @endif
+            </x-ui.card>
+
+            <div class="relative overflow-hidden rounded-3xl bg-ink-900 p-6 text-white">
+                <div class="absolute -right-8 -bottom-8 size-32 rounded-full bg-brand-500/30 blur-2xl"></div>
+                <span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold ring-1 ring-white/15"><x-lucide-wand-sparkles class="size-3.5" /> Studio tip</span>
+                <p class="mt-3 font-bold">Make every meeting look like a show</p>
+                <p class="mt-1 text-sm text-white/75">Open <strong>Studio</strong> in a meeting to add your logo, lower thirds, frames, music and sound effects — live, for everyone.</p>
+                <a href="{{ route('settings.index') }}#brand" class="mt-4 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Set up your brand <x-lucide-arrow-right class="size-4" /></a>
+            </div>
+        </div>
+    </div>
+</x-layouts.app>

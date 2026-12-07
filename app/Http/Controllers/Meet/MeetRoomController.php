@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Http\Controllers\Meet;
+
+use App\Http\Controllers\Controller;
+use App\Models\MeetRoom;
+use App\Services\Media\MediaStorage;
+use App\Services\Meet\LiveKit;
+use App\Services\Meet\MeetRooms;
+use App\Services\Meet\MeetThemes;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * The meeting room and the way in (port of DS AXIS's MeetRoomController):
+ *
+ *   join  /join            type a code or paste a link (abc-defg-hjk, with or without dashes)
+ *   show  /m/{code}        the room: no login needed. Its script (resources/views/meet/room.blade.php,
+ *                          public/meet-app/js/meet-*.js) reads window.MEET, built here.
+ *   csrf  /meet/csrf       a fresh CSRF token for a long meeting (and keeps the host's session awake)
+ *
+ * The room's owner, signed in, also gets a ticket that makes them the host,
+ * and the library's upload and recording addresses, since the host's
+ * browser records the meeting. The room's looks come from the owner's brand.
+ */
+class MeetRoomController extends Controller
+{
+    public function join(Request $request): View|RedirectResponse
+    {
+        $typed = $request->query('code');
+        $error = null;
+        if (is_string($typed) && trim($typed) !== '') {
+            $code = MeetRooms::normalizeCode($typed);
+            $room = $code ? MeetRoom::active()->where('code', $code)->first() : null;
+            if ($room) {
+                return redirect()->route('room', $room->code);
+            }
+            $error = $code
+                ? 'We couldn’t find a meeting with that code. Check it with the host — the link may have changed.'
+                : 'That doesn’t look like a meeting code. Codes look like abc-defg-hjk.';
+        }
+
+        return view('meet.join', ['typed' => is_string($typed) ? $typed : '', 'error' => $error]);
+    }
+
+    public function show(Request $request, string $code): Response
+    {
+        $normal = MeetRooms::normalizeCode($code);
+        $room = $normal ? MeetRoom::active()->where('code', $normal)->first() : null;
+        if (! $room) {
+            return response()->view('meet.missing', ['reason' => 'missing'], 404);
+        }
+        if ($normal !== $code) {
+            return redirect()->route('room', $room->code);
+        }
+        $owner = MeetRooms::owner($room);
+        if (! $owner || $owner->isSuspended()) {
+            return response()->view('meet.missing', ['reason' => 'suspended'], 403);
+        }
+
+        $user = $request->user();
+        $isOwner = $user !== null && (int) $user->id === (int) $room->usersId;
+        $plan = $owner->currentPlan();
+        $brand = $owner->brandSettings();
+        $themes = MeetThemes::forOwner($owner);
+
+        $config = [
+            'code' => $room->code,
+            'prettyCode' => $room->prettyCode(),
+            'joinUrl' => $room->joinUrl(),
+            'title' => $room->title,
+            'description' => $room->description,
+            'mode' => $room->mode,
+            'engine' => $room->engine,
+            'hasPasscode' => ! $isOwner && $room->passcode !== null && $room->passcode !== '',
+            'api' => [
+                'join' => route('meet-api.join'),
+                'poll' => route('meet-api.poll'),
+                'signal' => route('meet-api.signal'),
+                'chat' => route('meet-api.chat'),
+                'scene' => route('meet-api.scene'),
+                'host' => route('meet-api.host'),
+                'caption' => route('meet-api.caption'),
+                'profile' => route('meet-api.profile'),
+                'leave' => route('meet-api.leave'),
+                'ice' => route('meet-api.ice'),
+                'livekitToken' => route('meet-api.livekit-token'),
+            ],
+            'ticket' => $isOwner ? MeetRooms::ticket($room, (int) $user->id) : null,
+            'isAdmin' => $isOwner,
+            'isOwner' => $isOwner,
+            'signedIn' => $user !== null,
+            'me' => $user ? ['name' => (string) $user->name, 'headline' => null] : null,
+            'brand' => [
+                'name' => (string) ($brand['name'] ?? $owner->name),
+                'logoUrl' => MediaStorage::assetUrl($brand['logoPath'] ?? null),
+            ],
+            'themeId' => 1,
+            'themes' => $themes,
+            'fonts' => MeetThemes::FONTS,
+            'settings' => array_merge($room->settingsArray(), ['maxPeople' => MeetRooms::maxPeople($room)]),
+            'plan' => ['key' => $plan['key'], 'name' => $plan['name'], 'maxMeetingMinutes' => (int) $plan['maxMeetingMinutes']],
+            'watermark' => (bool) $plan['watermark'],
+            'segmenter' => [
+                'wasm' => 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
+                'model' => 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
+            ],
+            'captionLangs' => ['en-US' => 'English (US)', 'en-PH' => 'English (Philippines)', 'fil-PH' => 'Filipino'],
+            'livekit' => $room->isLarge() ? [
+                'clientUrl' => MediaStorage::versioned('meet-app/vendor/livekit-client.umd.js'),
+                'configured' => app(LiveKit::class)->configured(),
+                'maxTiles' => 16,
+            ] : null,
+            'homeUrl' => url('/'),
+            'upgradeUrl' => $isOwner ? route('billing.index').'#plans' : null,
+        ];
+
+        if ($isOwner) {
+            $config['roomId'] = $room->id;
+            $config['csrfUrl'] = route('meet.csrf');
+            $config['studio'] = [
+                'routes' => [
+                    'uploadStart' => route('media.upload.start'),
+                    'uploadChunk' => route('media.upload.chunk'),
+                    'uploadFinish' => route('media.upload.finish'),
+                    'uploadAbort' => route('media.upload.abort'),
+                    'library' => route('meet.library'),
+                ],
+                'mediabunnyUrl' => asset('studio-app/vendor/mediabunny.min.js'),
+                'aacEncoderUrl' => asset('studio-app/vendor/mediabunny-aac-encoder.min.js'),
+            ];
+            $config['rec'] = [
+                'begin' => route('meet-rec.begin'),
+                'update' => route('meet-rec.update'),
+                'attach' => route('meet-rec.attach'),
+                'mediaLink' => route('meet.media-link'),
+                'recordingsUrl' => route('recordings.index'),
+            ];
+            $config['roomsUrl'] = route('meetings.index');
+        }
+
+        return response()->view('meet.room', ['config' => $config, 'room' => $room, 'fontsUrl' => MeetThemes::fontsUrl()])
+            ->header('Cache-Control', 'no-store, private')
+            ->header('Referrer-Policy', 'same-origin')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    /** A fresh CSRF token (the room page asks now and then: uploads after a long meeting still pass). */
+    public function csrf(Request $request): JsonResponse
+    {
+        return response()->json(['token' => csrf_token()])->header('Cache-Control', 'no-store, private');
+    }
+}

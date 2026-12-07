@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => '503', 'title' => "Meetly is getting an update", 'message' => "We'll be back in a few minutes. Please try again shortly."])

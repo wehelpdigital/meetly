@@ -2,17 +2,25 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\Media\MediaStorage;
+use App\Support\Plans;
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
+/**
+ * A Meetly account. The plan (free | starter | pro | business) and its end
+ * date are kept in step with DS AXIS; an ended paid plan reads as Free.
+ */
+#[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'last_seen_at', 'axis_synced_at', 'usage_settled_at'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -27,6 +35,102 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'plan_started_at' => 'datetime',
+            'plan_ends_at' => 'datetime',
+            'last_seen_at' => 'datetime',
+            'axis_synced_at' => 'datetime',
+            'usage_settled_at' => 'datetime',
+            'brand' => 'array',
         ];
+    }
+
+    public function rooms(): HasMany
+    {
+        return $this->hasMany(MeetRoom::class, 'usersId');
+    }
+
+    public function recordings(): HasMany
+    {
+        return $this->hasMany(MeetRecording::class, 'usersId');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    public function hourCredits(): HasMany
+    {
+        return $this->hasMany(HourCredit::class);
+    }
+
+    /** The plan key in effect now (a paid plan past its end date is Free). */
+    public function planKey(): string
+    {
+        $key = (string) ($this->plan ?: 'free');
+        if ($key !== 'free' && $this->plan_ends_at && $this->plan_ends_at->isPast()) {
+            return 'free';
+        }
+
+        return Plans::exists($key) ? $key : 'free';
+    }
+
+    /** The plan in effect now, with its limits (see config/plans.php). */
+    public function currentPlan(): array
+    {
+        return Plans::get($this->planKey());
+    }
+
+    public function planEndsAt(): ?CarbonInterface
+    {
+        return $this->planKey() === 'free' ? null : $this->plan_ends_at;
+    }
+
+    public function isPaying(): bool
+    {
+        return $this->planKey() !== 'free';
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->status === 'suspended';
+    }
+
+    /** The id DS AXIS knows this account by. */
+    public function axisRef(): string
+    {
+        return 'u_'.$this->id;
+    }
+
+    public static function findByAxisRef(string $ref): ?self
+    {
+        return preg_match('/^u_(\d+)$/', $ref, $m) ? self::find((int) $m[1]) : null;
+    }
+
+    public function avatarUrl(): ?string
+    {
+        return MediaStorage::assetUrl($this->avatar_path);
+    }
+
+    public function firstName(): string
+    {
+        return explode(' ', trim($this->name))[0] ?: $this->name;
+    }
+
+    /** The studio brand used in the meeting room (lower thirds, frames, colours). */
+    public function brandSettings(): array
+    {
+        return array_merge([
+            'name' => $this->name,
+            'tagline' => null,
+            'primary' => '#6E5BFF',
+            'accent' => '#FF5C4D',
+            'logoPath' => null,
+        ], (array) $this->brand);
     }
 }

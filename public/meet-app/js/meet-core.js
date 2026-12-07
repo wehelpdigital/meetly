@@ -1,0 +1,575 @@
+/*
+ * Meetly meeting room (ported from DS AXIS Meet): shared client code for the meeting page (window.Meet).
+ *
+ *   Meet.C                 the page config (window.MEET, MeetRoomController@show)
+ *   Meet.on/off/emit       a tiny event bus between the parts of the page
+ *   Meet.api(name, body)   a call to /api/meet/v1/* as this participant
+ *   Meet.now()             the server's clock in ms (corrected by every poll)
+ *   Meet.stageT()          seconds on the room's stage clock (same for everyone)
+ *   Meet.signal(to, kind, data)   WebRTC offers/answers/candidates, batched
+ *   Meet.startPolling()    presence, signals, chat, scene and people, about once a second
+ *
+ * Classic script, no build step. Order on the page: Studio's compositor
+ * (studio-core/-render/-fx/-stickers/-decor/-calendar/-occasions), then
+ * meet-core, meet-sfx, meet-backgrounds, meet-media, then the connections
+ * (meet-rtc for a standard room, or meet-livekit for a large room, with the
+ * same Meet.rtc interface), then meet-stage, meet-recorder, meet-ui.
+ *
+ *   Meet.large             a large room (LiveKit): fast events go over its data
+ *                          messages, so the poll (presence, billing) runs slower
+ *   events 'limit' (limit, hours) on every poll: the plan's countdown in the
+ *                          last 5 minutes, and (hosts of large rooms) the
+ *                          large-room minutes left
+ */
+(function () {
+    'use strict';
+
+    const Meet = window.Meet = window.Meet || {};
+    const C = Meet.C = window.MEET || {};
+
+    // ------------------------------------------------------------------
+    // Small helpers
+    // ------------------------------------------------------------------
+
+    Meet.esc = function (v) {
+        return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    };
+    Meet.clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    Meet.sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    Meet.uid = function (prefix) {
+        const a = new Uint8Array(9);
+        crypto.getRandomValues(a);
+        return (prefix || '') + Array.from(a, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 14);
+    };
+    Meet.fmt = function (sec) {
+        sec = Math.max(0, Math.floor(sec || 0));
+        const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+        return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+    };
+    Meet.initials = function (name) {
+        const w = String(name || '?').trim().split(/\s+/).filter(Boolean);
+        return ((w[0] || '?').charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : '')).toUpperCase();
+    };
+    /** A stable colour per person (their avatar and tile). */
+    Meet.colorFor = function (id) {
+        let h = 0;
+        for (const ch of String(id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+        return 'hsl(' + (h % 360) + ', 55%, 42%)';
+    };
+    // ------------------------------------------------------------------
+    // Phones (2026-12-06: a guest on a phone had no camera, no mic and saw
+    // nobody's camera)
+    // ------------------------------------------------------------------
+
+    /** A large room (LiveKit, meet-livekit.js) or a standard one (the mesh, meet-rtc.js). */
+    Meet.large = C.engine === 'livekit';
+
+    const UA = navigator.userAgent || '';
+    Meet.ios = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    Meet.android = /Android/i.test(UA);
+    Meet.mobile = Meet.ios || Meet.android || /Mobi/i.test(UA);
+    /**
+     * An app's built-in browser (Messenger, Facebook, Instagram, LINE, Viber,
+     * TikTok, an Android WebView...): they usually refuse the camera and the
+     * microphone, so the page asks to open the link in Chrome or Safari.
+     */
+    Meet.inApp = /FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|MicroMessenger|Viber|TikTok|musical_ly|Snapchat|Twitter for|; wv\)/i.test(UA);
+
+    /**
+     * iPhone Safari does not draw (or even play) a video that is not in the
+     * page, so every <video>/<audio> the meeting uses lives in a hidden
+     * corner of the page instead of off-page.
+     */
+    let pool = null;
+    Meet.pool = function (el, keepSound) {
+        if (!pool) {
+            pool = document.createElement('div');
+            pool.id = 'mtMediaPool';
+            pool.setAttribute('aria-hidden', 'true');
+            pool.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1;';
+            (document.body || document.documentElement).appendChild(pool);
+        }
+        if (el.tagName === 'VIDEO') {
+            if (!keepSound) {
+                el.muted = true;
+                el.setAttribute('muted', '');
+            }
+            el.playsInline = true;
+            el.setAttribute('playsinline', '');
+            el.setAttribute('webkit-playsinline', '');
+            el.autoplay = true;
+            el.style.cssText = 'width:2px;height:2px;';
+        } else {
+            el.setAttribute('playsinline', '');
+            el.autoplay = true;
+        }
+        if (el.parentNode !== pool) pool.appendChild(el);
+        return el;
+    };
+    /** Drops a pooled element (its stream let go). */
+    Meet.unpool = function (el) {
+        if (!el) return;
+        try {
+            el.srcObject = null;
+        } catch (e) { /* not a stream */ }
+        if (el.parentNode) el.parentNode.removeChild(el);
+    };
+
+    /**
+     * A toast in the corner (no toastr on Meetly's room page): type success |
+     * info | warning | error; the message is text, never HTML.
+     */
+    let toastBox = null;
+    Meet.toast = function (type, message, title) {
+        if (!document.body) {
+            console.log('[' + type + ']', message);
+            return;
+        }
+        if (!toastBox) {
+            toastBox = document.createElement('div');
+            toastBox.className = 'mt-toasts';
+            toastBox.setAttribute('aria-live', 'polite');
+            document.body.appendChild(toastBox);
+        }
+        const el = document.createElement('div');
+        el.className = 'mt-toast mt-toast-' + (['success', 'info', 'warning', 'error'].includes(type) ? type : 'info');
+        el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+        const icon = { success: 'bx-check-circle', info: 'bx-info-circle', warning: 'bx-error', error: 'bx-error-circle' }[type] || 'bx-info-circle';
+        el.innerHTML = '<i class="bx ' + icon + '"></i><div class="mt-toast-body">' + (title ? '<strong>' + Meet.esc(title) + '</strong>' : '') + '<span>' + Meet.esc(message) + '</span></div><button type="button" class="mt-toast-x" aria-label="Dismiss"><i class="bx bx-x"></i></button>';
+        const close = () => {
+            el.classList.add('mt-toast-out');
+            setTimeout(() => el.remove(), 250);
+        };
+        el.querySelector('.mt-toast-x').onclick = close;
+        toastBox.appendChild(el);
+        while (toastBox.children.length > 4) toastBox.firstChild.remove();
+        setTimeout(close, type === 'error' || type === 'warning' ? 7000 : 4000);
+    };
+
+    // ------------------------------------------------------------------
+    // Events
+    // ------------------------------------------------------------------
+
+    const handlers = new Map();
+    Meet.on = function (name, fn) {
+        if (!handlers.has(name)) handlers.set(name, new Set());
+        handlers.get(name).add(fn);
+        return () => Meet.off(name, fn);
+    };
+    Meet.off = (name, fn) => handlers.has(name) && handlers.get(name).delete(fn);
+    Meet.emit = function (name, ...args) {
+        const set = handlers.get(name);
+        if (!set) return;
+        for (const fn of Array.from(set)) {
+            try {
+                fn(...args);
+            } catch (e) {
+                console.error('Meet: a "' + name + '" handler failed', e);
+            }
+        }
+    };
+
+    // ------------------------------------------------------------------
+    // Session (who I am in this room) and the API
+    // ------------------------------------------------------------------
+
+    /** This page load: a peer that reloads gets the same peerId but a new instance, so the others start fresh with it. */
+    Meet.instance = Meet.uid('i');
+    Meet.me = { peerId: null, secret: null, role: 'guest', status: 'new', name: '', headline: '' };
+    const storeKey = 'meet:' + C.code;
+
+    Meet.saved = function () {
+        try {
+            return JSON.parse(sessionStorage.getItem(storeKey) || 'null');
+        } catch (e) {
+            return null;
+        }
+    };
+    Meet.save = function () {
+        try {
+            sessionStorage.setItem(storeKey, JSON.stringify({ peerId: Meet.me.peerId, secret: Meet.me.secret, name: Meet.me.name, headline: Meet.me.headline }));
+        } catch (e) { /* private mode: a reload joins as someone new */ }
+    };
+    Meet.forget = function () {
+        try {
+            sessionStorage.removeItem(storeKey);
+        } catch (e) { /* nothing kept */ }
+    };
+
+    Meet.isHost = () => Meet.me.role === 'host' || Meet.me.role === 'cohost';
+
+    Meet.api = async function (name, body, method) {
+        const url = (C.api || {})[name];
+        if (!url) throw new Error('Unknown call: ' + name);
+        const headers = { Accept: 'application/json', 'Content-Type': 'application/json' };
+        if (Meet.me.peerId) {
+            headers['X-Meet-Peer'] = Meet.me.peerId;
+            headers['X-Meet-Secret'] = Meet.me.secret;
+        }
+        const t0 = Date.now();
+        const res = await fetch(url, { method: method || 'POST', headers, body: method === 'GET' ? undefined : JSON.stringify(body || {}), credentials: 'same-origin', cache: 'no-store' });
+        const t1 = Date.now();
+        let data = null;
+        try {
+            data = await res.json();
+        } catch (e) {
+            data = null;
+        }
+        if (!res.ok || !data || data.success === false) {
+            const err = new Error((data && data.message) || ('The server answered ' + res.status + '.'));
+            err.status = res.status;
+            err.data = data;
+            throw err;
+        }
+        if (data.data && typeof data.data.now === 'number') clockSample(data.data.now, t0, t1);
+        return data.data || {};
+    };
+
+    // ------------------------------------------------------------------
+    // Clock: the server's time, so every browser agrees on the stage clock
+    // ------------------------------------------------------------------
+
+    let offset = 0, bestRtt = Infinity, samples = 0;
+    function clockSample(serverMs, t0, t1) {
+        const rtt = t1 - t0;
+        // keep the sample with the shortest round trip; let it age so a drift is followed
+        bestRtt = Math.min(bestRtt * 1.02 + 2, 1e9);
+        if (rtt <= bestRtt || samples < 3) {
+            bestRtt = Math.min(bestRtt, rtt);
+            const est = serverMs + rtt / 2 - t1;
+            offset = samples ? offset * 0.6 + est * 0.4 : est;
+            samples++;
+        }
+    }
+    Meet.now = () => Date.now() + offset;
+    Meet.epochMs = 0;
+    Meet.stageT = () => (Meet.epochMs ? Math.max(0, (Meet.now() - Meet.epochMs) / 1000) : performance.now() / 1000);
+
+    // ------------------------------------------------------------------
+    // Signals (batched, so a burst of ICE candidates is one request)
+    // ------------------------------------------------------------------
+
+    let outbox = [], flushTimer = null;
+    Meet.fastUntil = 0;
+    Meet.signal = function (to, kind, data) {
+        outbox.push({ to: to || null, kind, data: Object.assign({ n: Meet.instance }, data) });
+        Meet.fastUntil = Date.now() + 6000;
+        if (!flushTimer) flushTimer = setTimeout(flush, 40);
+    };
+    async function flush() {
+        flushTimer = null;
+        if (!outbox.length) return;
+        const batch = outbox.splice(0, 50);
+        try {
+            await Meet.api('signal', { signals: batch });
+        } catch (e) {
+            if (!e.status || e.status >= 500 || e.status === 429) {
+                outbox = batch.concat(outbox); // try again shortly
+                await Meet.sleep(800);
+            } else {
+                console.warn('Meet: signals refused', e.message);
+            }
+        }
+        if (outbox.length) flushTimer = setTimeout(flush, 30);
+    }
+
+    // ------------------------------------------------------------------
+    // Polling
+    // ------------------------------------------------------------------
+
+    const cursor = { sig: 0, chat: 0, sv: 0 };
+    let meta = {}, metaDirty = false, polling = false, fails = 0, pollNow = null;
+    Meet.meta = () => meta;
+    Meet.setMeta = function (patch) {
+        meta = Object.assign({}, meta, patch, { inst: Meet.instance });
+        metaDirty = true;
+        Meet.emit('meta', meta);
+    };
+    Meet.people = new Map(); // peerId -> participant (from the last poll)
+    Meet.waiting = [];
+    Meet.room = { title: C.title, settings: C.settings || {}, locked: false, status: 'live' };
+    Meet.recordingOn = false;
+
+    Meet.pollSoon = function () {
+        if (pollNow) pollNow();
+    };
+
+    Meet.startPolling = function () {
+        if (polling) return;
+        polling = true;
+        (async function loop() {
+            while (polling) {
+                const started = Date.now();
+                try {
+                    const body = { sig: cursor.sig, chat: cursor.chat, sv: cursor.sv };
+                    if (metaDirty) {
+                        body.meta = meta;
+                        metaDirty = false;
+                    }
+                    const d = await Meet.api('poll', body);
+                    if (fails >= 3) Meet.emit('online');
+                    fails = 0;
+                    handlePoll(d);
+                } catch (e) {
+                    fails++;
+                    metaDirty = true;
+                    if (e.status === 401 || e.status === 404 || e.status === 410) {
+                        Meet.emit('status', 'gone', e.message);
+                        polling = false;
+                        break;
+                    }
+                    if (fails === 3) Meet.emit('offline', e.message);
+                }
+                if (!polling) break;
+                const waiting = Meet.me.status === 'waiting';
+                // a large room's fast events travel over LiveKit's data messages: the poll is for presence, chat backup and billing
+                let gap = waiting ? 2000 : Meet.large ? (document.hidden ? 4000 : 2500) : Date.now() < Meet.fastUntil ? 350 : document.hidden ? 1600 : 1000;
+                if (fails) gap = Math.min(10000, 1000 * Math.pow(1.6, fails));
+                const wait = Math.max(60, gap - (Date.now() - started));
+                await new Promise((resolve) => {
+                    const t = setTimeout(resolve, wait);
+                    pollNow = () => {
+                        clearTimeout(t);
+                        pollNow = null;
+                        resolve();
+                    };
+                });
+                pollNow = null;
+            }
+        })();
+    };
+    Meet.stopPolling = () => (polling = false);
+
+    Meet.endMessage = null;
+    function handlePoll(d) {
+        const before = Meet.me.status;
+        if (d.message && (d.status === 'ended' || d.status === 'left')) Meet.endMessage = d.message;
+        if (d.status && d.status !== before) {
+            Meet.me.status = d.status;
+            if (d.role) Meet.me.role = d.role;
+            Meet.emit('status', d.status, before);
+        }
+        if (d.status !== 'in') return;
+        if (d.role && d.role !== Meet.me.role) {
+            Meet.me.role = d.role;
+            Meet.emit('role', d.role);
+        }
+        if (d.epochMs && d.epochMs !== Meet.epochMs) {
+            Meet.epochMs = d.epochMs;
+            Meet.emit('epoch', d.epochMs);
+        }
+        if (d.room) {
+            const was = Meet.room;
+            Meet.room = Object.assign({}, was, d.room);
+            Meet.emit('room', Meet.room, was);
+        }
+        Meet.emit('limit', d.limit || null, d.hours || null);
+        if (typeof d.recording === 'boolean' && d.recording !== Meet.recordingOn) {
+            Meet.recordingOn = d.recording;
+            Meet.emit('recording', d.recording);
+        }
+        if (Array.isArray(d.participants)) {
+            const next = new Map();
+            for (const p of d.participants) next.set(p.peerId, p);
+            // renamed (by me on another page load, or by a host): my own name follows the server
+            const mine = next.get(Meet.me.peerId);
+            if (mine && (mine.name !== Meet.me.name || (mine.headline || '') !== (Meet.me.headline || ''))) {
+                Meet.me.name = mine.name;
+                Meet.me.headline = mine.headline || '';
+                Meet.save();
+                Meet.emit('me-renamed', Meet.me);
+            }
+            const prev = Meet.people;
+            Meet.people = next;
+            Meet.emit('people', next, prev);
+        }
+        if (Array.isArray(d.waiting)) {
+            const changed = JSON.stringify(d.waiting.map((w) => w.peerId)) !== JSON.stringify(Meet.waiting.map((w) => w.peerId));
+            Meet.waiting = d.waiting;
+            if (changed) Meet.emit('waiting', d.waiting);
+        }
+        if (Array.isArray(d.signals)) {
+            for (const s of d.signals) {
+                cursor.sig = Math.max(cursor.sig, s.id);
+                Meet.emit('signal', s);
+            }
+            if (d.signals.length) Meet.fastUntil = Date.now() + 5000;
+        }
+        if (Array.isArray(d.chat)) {
+            for (const m of d.chat) {
+                cursor.chat = Math.max(cursor.chat, m.id);
+                Meet.emit('chat', m, 'server');
+            }
+        }
+        if (typeof d.sceneVersion === 'number') {
+            if (d.scene && d.sceneVersion > cursor.sv) {
+                cursor.sv = d.sceneVersion;
+                Meet.emit('scene', d.scene, d.sceneVersion, 'server');
+            } else {
+                cursor.sv = Math.max(cursor.sv, d.sceneVersion);
+            }
+        }
+    }
+    /** The scene version this page has applied (data channels can bring a newer one before the server does). */
+    Meet.sceneVersion = () => cursor.sv;
+    Meet.bumpSceneVersion = (v) => (cursor.sv = Math.max(cursor.sv, v || 0));
+    Meet.seed = function (d) {
+        if (d.epochMs) Meet.epochMs = d.epochMs;
+        if (d.sceneVersion) cursor.sv = d.sceneVersion;
+    };
+
+    // ------------------------------------------------------------------
+    // Dropdowns and dialogs. DS AXIS's page had Bootstrap; Meetly's room has
+    // no Bootstrap, so the few calls the room makes are answered here:
+    // bootstrap.Dropdown/Modal.getOrCreateInstance(el).toggle|show|hide(),
+    // [data-bs-toggle="dropdown"] (data-bs-auto-close="outside" keeps it open
+    // while clicking inside), [data-bs-dismiss="modal"], Esc and outside
+    // clicks. A menu is placed with position: fixed next to its button, so a
+    // scrolling side panel never clips it, and it stays on the screen.
+    // ------------------------------------------------------------------
+
+    const openMenus = new Set();
+    function menuOf(btn) {
+        const box = btn.closest('.dropdown, .dropup, .btn-group') || btn.parentElement;
+        return box ? box.querySelector(':scope > .dropdown-menu') : null;
+    }
+    function placeMenu(btn, menu) {
+        const r = btn.getBoundingClientRect();
+        menu.style.position = 'fixed';
+        menu.style.right = 'auto';
+        menu.style.bottom = 'auto';
+        menu.classList.add('show');
+        const mw = menu.offsetWidth, mh = menu.offsetHeight;
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const wantsUp = !!btn.closest('.dropup');
+        const up = wantsUp ? r.top - mh - 6 > 8 || r.bottom + mh + 6 > vh - 8 : r.bottom + mh + 6 > vh - 8 && r.top - mh - 6 > 8;
+        let top = up ? r.top - mh - 6 : r.bottom + 6;
+        let left = menu.classList.contains('dropdown-menu-end') ? r.right - mw : r.left;
+        left = Meet.clamp(left, 8, Math.max(8, vw - mw - 8));
+        top = Meet.clamp(top, 8, Math.max(8, vh - mh - 8));
+        menu.style.left = Math.round(left) + 'px';
+        menu.style.top = Math.round(top) + 'px';
+    }
+    function closeMenu(menu) {
+        if (!menu) return;
+        menu.classList.remove('show');
+        openMenus.delete(menu);
+        const box = menu.parentElement;
+        if (box) {
+            box.classList.remove('show');
+            const btn = box.querySelector('[aria-expanded]');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        }
+    }
+    const Dropdown = {
+        getOrCreateInstance(btn) {
+            return {
+                show() {
+                    const menu = menuOf(btn);
+                    if (!menu) return;
+                    for (const m of Array.from(openMenus)) if (m !== menu) closeMenu(m);
+                    placeMenu(btn, menu);
+                    openMenus.add(menu);
+                    btn.setAttribute('aria-expanded', 'true');
+                    if (menu.parentElement) menu.parentElement.classList.add('show');
+                },
+                hide() {
+                    closeMenu(menuOf(btn));
+                },
+                toggle() {
+                    const menu = menuOf(btn);
+                    if (menu && menu.classList.contains('show')) this.hide();
+                    else this.show();
+                },
+            };
+        },
+    };
+    let backdrop = null;
+    const Modal = {
+        getOrCreateInstance(el) {
+            return {
+                show() {
+                    if (!backdrop) {
+                        backdrop = document.createElement('div');
+                        backdrop.className = 'modal-backdrop';
+                        document.body.appendChild(backdrop);
+                    }
+                    backdrop.classList.add('show');
+                    el.style.display = 'flex';
+                    el.classList.add('show');
+                    el.removeAttribute('aria-hidden');
+                    el.setAttribute('aria-modal', 'true');
+                    document.body.classList.add('modal-open');
+                    const first = el.querySelector('input, select, textarea, button');
+                    if (first) setTimeout(() => first.focus(), 50);
+                },
+                hide() {
+                    el.classList.remove('show');
+                    el.style.display = 'none';
+                    el.setAttribute('aria-hidden', 'true');
+                    el.removeAttribute('aria-modal');
+                    if (backdrop) backdrop.classList.remove('show');
+                    document.body.classList.remove('modal-open');
+                },
+            };
+        },
+    };
+    if (!window.bootstrap) window.bootstrap = { Dropdown, Modal };
+
+    document.addEventListener('click', (e) => {
+        const t = e.target;
+        const toggle = t.closest && t.closest('[data-bs-toggle="dropdown"]');
+        if (toggle) {
+            e.preventDefault();
+            Dropdown.getOrCreateInstance(toggle).toggle();
+            return;
+        }
+        const dismiss = t.closest && t.closest('[data-bs-dismiss="modal"]');
+        if (dismiss) {
+            const m = dismiss.closest('.modal');
+            if (m) Modal.getOrCreateInstance(m).hide();
+            return;
+        }
+        if (t.classList && t.classList.contains('modal') && t.classList.contains('show')) {
+            Modal.getOrCreateInstance(t).hide(); // a click beside the dialog
+            return;
+        }
+        for (const menu of Array.from(openMenus)) {
+            const box = menu.parentElement;
+            const btn = box && box.querySelector('[data-bs-toggle="dropdown"]');
+            const outsideOnly = btn && btn.getAttribute('data-bs-auto-close') === 'outside';
+            if (menu.contains(t)) {
+                if (!outsideOnly && t.closest('.dropdown-item, button, a')) closeMenu(menu);
+                continue;
+            }
+            if (box && box.contains(t)) continue;
+            closeMenu(menu);
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        for (const menu of Array.from(openMenus)) closeMenu(menu);
+        document.querySelectorAll('.modal.show').forEach((m) => Modal.getOrCreateInstance(m).hide());
+    });
+    window.addEventListener('resize', () => Array.from(openMenus).forEach(closeMenu));
+
+    // ------------------------------------------------------------------
+    // A timer that keeps running in a background tab (a Worker's timers are
+    // not slowed down like the page's): the stage keeps drawing, so a
+    // recording does not freeze while the host is in another window.
+    // ------------------------------------------------------------------
+
+    Meet.ticker = function (fps, fn) {
+        let worker = null;
+        try {
+            const src = 'let t=null;onmessage=(e)=>{clearInterval(t);if(e.data>0)t=setInterval(()=>postMessage(0),e.data);};';
+            worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+            worker.onmessage = () => fn();
+            worker.postMessage(Math.round(1000 / fps));
+        } catch (e) {
+            const t = setInterval(fn, Math.round(1000 / fps));
+            return { stop: () => clearInterval(t) };
+        }
+        return { stop: () => { worker.postMessage(0); worker.terminate(); } };
+    };
+})();

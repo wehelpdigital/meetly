@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => '419', 'title' => "This page expired", 'message' => "You were away for a while, so we refreshed your session for safety. Go back, reload the page and try again."])

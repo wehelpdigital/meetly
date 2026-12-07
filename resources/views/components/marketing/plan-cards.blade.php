@@ -1,0 +1,107 @@
+@props(['plans', 'compact' => false])
+{{--
+    The four plans from Plans::all(), with a monthly/yearly switch (Alpine).
+    Guests go to sign-up with the plan pre-picked; signed-in users go to Billing.
+--}}
+@use('App\Support\Plans')
+@php
+    $standardMax = (int) config('plans.standard_room_max', 10);
+    $badges = ['starter' => 'Best value', 'pro' => 'Large rooms'];
+    $maxMonthsFree = collect($plans)->filter(fn ($p) => $p['price'] > 0 && $p['yearlyPrice'] > 0)->map(fn ($p) => (int) round(12 - $p['yearlyPrice'] / $p['price']))->max() ?? 0;
+@endphp
+<div x-data="{ yearly: false }" {{ $attributes }}>
+    @unless ($compact)
+        <div class="flex justify-center">
+            <div class="inline-flex items-center rounded-2xl bg-ink-100/80 p-1 ring-1 ring-ink-200/70" role="group" aria-label="Billing period">
+                <button type="button" class="rounded-xl px-4 py-2 text-sm font-bold transition" :class="!yearly ? 'bg-white text-ink-900 shadow-soft' : 'text-ink-600 hover:text-ink-900'" :aria-pressed="(!yearly).toString()" x-on:click="yearly = false">Monthly</button>
+                <button type="button" class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition" :class="yearly ? 'bg-white text-ink-900 shadow-soft' : 'text-ink-600 hover:text-ink-900'" :aria-pressed="yearly.toString()" x-on:click="yearly = true">
+                    Yearly @if ($maxMonthsFree > 0)<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700">{{ $maxMonthsFree }} months free</span>@endif
+                </button>
+            </div>
+        </div>
+    @endunless
+
+    <div class="{{ $compact ? '' : 'mt-10' }} grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        @foreach ($plans as $plan)
+            @php
+                $key = $plan['key'];
+                $featured = $key === 'starter';
+                $paid = $plan['price'] > 0;
+                $monthsFree = $paid && $plan['yearlyPrice'] > 0 ? (int) round(12 - $plan['yearlyPrice'] / $plan['price']) : 0;
+                $href = auth()->check() ? route('billing.index') : route('register', ['plan' => $key]);
+                $features = [];
+                $features[] = [true, 'Up to <strong>' . $plan['maxParticipants'] . ' people</strong> per meeting'];
+                $features[] = [true, 'Meetings up to ' . Plans::minutesLabel($plan['maxMeetingMinutes']) . ' long'];
+                if ($paid) {
+                    $features[] = [true, 'Unlimited meetings of up to ' . min($standardMax, $plan['maxParticipants']) . ' people'];
+                }
+                if ($plan['largeRoomMinutes'] > 0) {
+                    $features[] = [true, '<strong>' . number_format(intdiv($plan['largeRoomMinutes'], 60)) . ' large-room hours</strong> a month'];
+                }
+                $features[] = [true, 'Live Studio, recording & editor'];
+                $features[] = [true, Plans::storageLabel($plan['storageMb']) . ' recording storage'];
+                if (! $compact) {
+                    $features[] = [true, number_format($plan['transcriptionMinutes']) . ' min of AI transcripts a month'];
+                    $features[] = [$plan['aiClips'], 'AI highlight clips'];
+                    $features[] = [! $plan['watermark'], $plan['watermark'] ? 'Meetly watermark on recordings' : 'No watermark'];
+                }
+            @endphp
+            <div @class([
+                'relative flex flex-col rounded-3xl p-6 sm:p-7',
+                'bg-ink-950 text-white shadow-lift ring-1 ring-brand-500/40' => $featured,
+                'bg-white shadow-soft ring-1 ring-ink-100' => ! $featured,
+                'opacity-60' => ! $plan['active'],
+            ])>
+                @if (isset($badges[$key]))
+                    <span class="absolute -top-3 left-6 rounded-full px-3 py-1 text-xs font-extrabold {{ $featured ? 'bg-accent-500 text-white' : 'bg-brand-100 text-brand-800 ring-1 ring-brand-200' }}">{{ $badges[$key] }}</span>
+                @endif
+                <h3 class="text-lg font-extrabold {{ $featured ? 'text-white' : 'text-ink-900' }}">{{ $plan['name'] }}</h3>
+                <p class="mt-1 min-h-10 text-sm {{ $featured ? 'text-ink-300' : 'text-ink-500' }}">{{ $plan['tagline'] ?? '' }}</p>
+
+                <div class="mt-5 min-h-[4.5rem]">
+                    @if ($paid)
+                        <div x-show="!yearly">
+                            <p class="flex items-baseline gap-1"><span class="text-4xl font-extrabold tracking-tight">{{ Plans::money($plan['price']) }}</span><span class="text-sm font-semibold {{ $featured ? 'text-ink-300' : 'text-ink-500' }}">/month</span></p>
+                            <p class="mt-1 text-xs {{ $featured ? 'text-ink-400' : 'text-ink-500' }}">or {{ Plans::money($plan['yearlyPrice']) }} a year</p>
+                        </div>
+                        <div x-show="yearly" x-cloak>
+                            <p class="flex items-baseline gap-1"><span class="text-4xl font-extrabold tracking-tight">{{ Plans::money($plan['yearlyPrice']) }}</span><span class="text-sm font-semibold {{ $featured ? 'text-ink-300' : 'text-ink-500' }}">/year</span></p>
+                            <p class="mt-1 text-xs font-semibold {{ $featured ? 'text-emerald-300' : 'text-emerald-700' }}">
+                                ≈ {{ Plans::money(round($plan['yearlyPrice'] / 12)) }}/month @if ($monthsFree > 0)· {{ $monthsFree }} {{ $monthsFree === 1 ? 'month' : 'months' }} free @endif
+                            </p>
+                        </div>
+                    @else
+                        <p class="flex items-baseline gap-1"><span class="text-4xl font-extrabold tracking-tight">{{ Plans::money(0) }}</span><span class="text-sm font-semibold text-ink-500">forever</span></p>
+                        <p class="mt-1 text-xs text-ink-500">No card needed</p>
+                    @endif
+                </div>
+
+                <a href="{{ $href }}" @class([
+                    'btn mt-6 w-full py-3',
+                    'btn-primary' => $featured,
+                    'btn-dark' => ! $featured && $paid,
+                    'btn-light' => ! $paid,
+                ])>
+                    @auth
+                        {{ $paid ? 'Choose ' . $plan['name'] : 'Manage your plan' }}
+                    @else
+                        {{ $paid ? 'Get ' . $plan['name'] : 'Start free' }}
+                    @endauth
+                </a>
+
+                <ul class="mt-6 space-y-3 text-sm {{ $featured ? 'text-ink-200' : 'text-ink-700' }}">
+                    @foreach ($features as [$yes, $label])
+                        <li class="flex gap-2.5">
+                            @if ($yes)
+                                <x-lucide-check class="mt-0.5 size-4 shrink-0 {{ $featured ? 'text-emerald-400' : 'text-emerald-600' }}" />
+                            @else
+                                <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-400" />
+                            @endif
+                            <span class="{{ $yes ? '' : 'text-ink-400' }}">{!! $label !!}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        @endforeach
+    </div>
+</div>

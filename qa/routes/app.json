@@ -1,0 +1,18 @@
+[
+    { "path": "/login", "name": "login", "login": null },
+    { "path": "/register", "name": "register", "login": null },
+    { "path": "/register?plan=starter", "name": "register-starter", "login": null },
+    { "path": "/forgot-password", "name": "forgot-password", "login": null },
+    { "path": "/join", "name": "join", "login": null },
+    { "path": "/no-such-page", "name": "not-found", "login": null },
+    { "path": "/dashboard", "name": "dashboard", "login": "demo@meetly.test:password" },
+    { "path": "/dashboard", "name": "dashboard-pro", "login": "pro@meetly.test:password" },
+    { "path": "/meetings", "name": "meetings", "login": "pro@meetly.test:password" },
+    { "path": "/recordings", "name": "recordings", "login": "demo@meetly.test:password" },
+    { "path": "/recordings/1", "name": "recording", "login": "demo@meetly.test:password" },
+    { "path": "/billing", "name": "billing", "login": "demo@meetly.test:password" },
+    { "path": "/billing", "name": "billing-pro", "login": "pro@meetly.test:password" },
+    { "path": "/pay/demoCheckoutToken000000000000001", "name": "pay", "login": "demo@meetly.test:password" },
+    { "path": "/settings", "name": "settings", "login": "demo@meetly.test:password" },
+    { "path": "/support", "name": "support", "login": "demo@meetly.test:password" }
+]

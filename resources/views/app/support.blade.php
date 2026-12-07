@@ -1,0 +1,70 @@
+@php($email = \App\Support\Plans::payments()['supportEmail'] ?? config('meetly.support_email'))
+<x-layouts.app title="Help & support" heading="Help & support" subheading="Questions, problems or ideas — we read every message.">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <x-ui.card>
+            <h2 class="text-lg font-bold text-ink-900">Send us a message</h2>
+            <p class="mt-1 text-sm text-ink-600">We usually answer within a day, by email to {{ auth()->user()->email }}.</p>
+            <form method="POST" action="{{ route('support.store') }}" class="mt-6 space-y-5">
+                @csrf
+                <div>
+                    <label for="category" class="field-label">What's it about?</label>
+                    <select id="category" name="category" class="field" required>
+                        @foreach ($categories as $key => $label)
+                            <option value="{{ $key }}" @selected(old('category', request('category')) === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    @error('category')<p class="field-error">{{ $message }}</p>@enderror
+                </div>
+                <x-ui.input name="subject" label="Subject" required maxlength="160" placeholder="e.g. My recording has no sound" />
+                <div>
+                    <label for="message" class="field-label">Message</label>
+                    <textarea id="message" name="message" rows="6" class="field" required minlength="10" maxlength="5000" placeholder="Tell us what happened, and what you expected. For payments, include the GCash Ref No.">{{ old('message') }}</textarea>
+                    @error('message')<p class="field-error">{{ $message }}</p>@enderror
+                </div>
+                <x-ui.button type="submit" icon="send">Send message</x-ui.button>
+            </form>
+        </x-ui.card>
+
+        <div class="space-y-6">
+            <x-ui.card>
+                <h2 class="text-base font-bold text-ink-900">Quick answers</h2>
+                <div class="mt-3 divide-y divide-ink-100" x-data="{ open: null }">
+                    @foreach ([
+                        ['People can\'t hear or see me', 'Allow camera and microphone for this site (the lock icon next to the address), then rejoin. On iPhone use Safari; on Android use Chrome.'],
+                        ['How do I record?', 'In a meeting, open Studio and press Record. The recording is saved to Recordings when you stop, ready to edit and share.'],
+                        ['My GCash payment is "being checked"', 'Our AI couldn\'t read everything on the receipt, so a person is checking. This usually takes a few hours (8am–10pm). Your plan starts automatically once confirmed.'],
+                        ['What are large-room hours?', 'Meetings with more than 10 people run on our large-room network. Every hour one person spends in a large room counts as one hour. Pro and Business include hours each month.'],
+                    ] as $i => [$q, $a])
+                        <div class="py-3">
+                            <button type="button" class="flex w-full items-center justify-between gap-3 text-left text-sm font-semibold text-ink-900" x-on:click="open = open === {{ $i }} ? null : {{ $i }}" :aria-expanded="open === {{ $i }}">
+                                {{ $q }} <x-lucide-chevron-down class="size-4 shrink-0 text-ink-400 transition" ::class="open === {{ $i }} && 'rotate-180'" />
+                            </button>
+                            <p class="mt-2 text-sm text-ink-600" x-show="open === {{ $i }}" x-collapse>{{ $a }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </x-ui.card>
+            <x-ui.card>
+                <h2 class="text-base font-bold text-ink-900">Email</h2>
+                <a href="mailto:{{ $email }}" class="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-brand-700 hover:underline"><x-lucide-mail class="size-4" /> {{ $email }}</a>
+            </x-ui.card>
+        </div>
+    </div>
+
+    @if ($tickets->isNotEmpty())
+        <x-ui.card padding="p-0" class="mt-6">
+            <h2 class="px-6 pt-5 text-base font-bold text-ink-900">Your messages</h2>
+            <ul class="mt-3 divide-y divide-ink-100">
+                @foreach ($tickets as $ticket)
+                    <li class="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm">
+                        <div class="min-w-0">
+                            <p class="truncate font-semibold text-ink-900">{{ $ticket->subject }}</p>
+                            <p class="text-xs text-ink-500">{{ $categories[$ticket->category] ?? $ticket->category }} · {{ $ticket->created_at->format('M j, Y g:i A') }}{{ $ticket->number ? ' · #' . $ticket->number : '' }}</p>
+                        </div>
+                        <x-ui.badge :color="$ticket->status === 'sent' ? 'green' : ($ticket->status === 'closed' ? 'gray' : 'amber')">{{ $ticket->status === 'sent' ? 'Received' : ucfirst($ticket->status) }}</x-ui.badge>
+                    </li>
+                @endforeach
+            </ul>
+        </x-ui.card>
+    @endif
+</x-layouts.app>

@@ -1,0 +1,1932 @@
+/*
+ * Meetly meeting room (ported from DS AXIS Meet): the meeting page's screens and controls.
+ *
+ *   before joining   camera/mic check, background, name and title
+ *   lobby            waiting for a host to let you in
+ *   the meeting      the stage, the bar (mic, camera, background, share,
+ *                    reactions, hand, captions, sounds, record, chat,
+ *                    people, studio, leave) and the side panel:
+ *                    Chat · People (host controls) · Studio (layouts,
+ *                    occasions and effects, sounds, music, media, text,
+ *                    timer, cards, recording) · Me (background, look, devices)
+ *   afterwards       left / ended / removed, with the recording's progress
+ *
+ * Live captions: each browser captions its own speaker with the browser's
+ * speech service (Chrome/Edge), shows them to everyone over the data
+ * channels and saves the final lines (a free transcript if no AI is set up).
+ *
+ * Meetly: the host is the room's owner, signed in (C.ticket); guests may
+ * need the passcode (C.hasPasscode) and join muted when the host asks
+ * (settings.muteOnEntry); the owner's plan sets the length: a countdown
+ * shows in the last 5 minutes (toasts at 5 and 1), and the end screen says
+ * why ("Free meetings last 45 minutes — upgrade for longer"). Hosts of
+ * large rooms are warned at 10 minutes of large-room time left. Phones get
+ * a front/back camera switch. Music and media come from the owner's
+ * library (or an upload); there is no free-music search here.
+ */
+(function () {
+    'use strict';
+
+    const Meet = window.Meet;
+    const C = Meet.C;
+    const esc = Meet.esc;
+    const S = Meet.stage;
+    const M = Meet.media;
+    const R = window.Studio && Studio.R;
+    const $ = (id) => document.getElementById(id);
+    const qs = (sel, root) => (root || document).querySelector(sel);
+    const qsa = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+    const isAdmin = !!C.ticket;
+    if (isAdmin && C.studio && window.Studio) {
+        Studio.routes = C.studio.routes || {};
+        Studio.mediabunnyUrl = C.studio.mediabunnyUrl;
+        Studio.aacEncoderUrl = C.studio.aacEncoderUrl;
+        Studio.csrfUrl = C.csrfUrl || null;
+    }
+    const canRecord = () => isAdmin && Meet.recorder.available();
+
+    function show(id, on) {
+        const el = typeof id === 'string' ? $(id) : id;
+        if (el) el.hidden = !on;
+    }
+    function screen(name) {
+        for (const id of ['mtPre', 'mtLobby', 'mtRoom', 'mtEnd']) show(id, id === name);
+        document.body.classList.toggle('mt-in-room', name === 'mtRoom');
+    }
+    const sfxAllowed = () => Meet.isHost() || !!(Meet.room.settings || {}).guestsSfx;
+    function api(name, body, method) {
+        return Meet.api(name, body, method).catch((e) => {
+            Meet.toast('error', e.message);
+            throw e;
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Before joining
+    // ------------------------------------------------------------------
+
+    $('mtPreTitle').textContent = C.title || 'Meeting';
+    $('mtPreDesc').textContent = C.description || '';
+    if (C.brand && C.brand.name) {
+        $('mtBrandLine').innerHTML = (C.brand.logoUrl ? '<img src="' + esc(C.brand.logoUrl) + '" alt="">' : '') + '<span>' + esc(C.brand.name) + '</span>';
+    }
+    const saved = Meet.saved();
+    $('mtName').value = (saved && saved.name) || (C.me && C.me.name) || localStorage.getItem('meet:name') || '';
+    $('mtHeadline').value = (saved && saved.headline) || (C.me && C.me.headline) || localStorage.getItem('meet:headline') || '';
+    const lobbyOn = !!(C.settings || {}).lobby;
+    $('mtJoinBtn').querySelector('span').textContent = isAdmin ? 'Start the meeting' : lobbyOn ? 'Ask to join' : 'Join now';
+    if (isAdmin) $('mtPreNote').innerHTML = '<i class="bx bx-shield-quarter"></i> This is your meeting: you join as the host and can record it.';
+    else $('mtPreNote').innerHTML = '<i class="bx bx-info-circle"></i> ' + (lobbyOn ? 'The host lets you in.' : 'You join right away.') + ' No account needed.'
+        + ((C.settings || {}).muteOnEntry ? ' You join with your microphone off.' : '');
+    if (C.hasPasscode) show('mtPassWrap', true);
+    document.title = (C.title || 'Meeting') + ' · Meetly';
+
+    const pre = { raf: 0 };
+    function previewLoop() {
+        const cv = $('mtPreview'), g = cv.getContext('2d');
+        const src = M.camOn && M.camRaw ? (M.proc.active() ? M.proc.out : M.proc.video) : null;
+        if (src && (src.videoWidth || src.width > 2)) {
+            const sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
+            const s = Math.max(cv.width / sw, cv.height / sh);
+            g.save();
+            if (M.mirrored()) {
+                g.translate(cv.width, 0);
+                g.scale(-1, 1); // a mirror, like looking at yourself (not for a phone's back camera)
+            }
+            g.drawImage(src, (cv.width - sw * s) / 2, (cv.height - sh * s) / 2, sw * s, sh * s);
+            g.restore();
+            show('mtPreviewOff', false);
+        } else {
+            g.fillStyle = '#151a24';
+            g.fillRect(0, 0, cv.width, cv.height);
+            show('mtPreviewOff', true);
+            const label = $('mtPreviewOff').lastElementChild; // "Starting your camera…" until the first try is over
+            if (label && label.textContent !== 'Camera is off') label.textContent = 'Camera is off';
+        }
+        const lv = M.micOn ? (Meet.levels.level.get('me') || 0) : 0;
+        $('mtPreMeter').style.width = Math.round(Math.min(1, lv * 1.6) * 100) + '%';
+        if (!$('mtPre').hidden) pre.raf = requestAnimationFrame(previewLoop);
+    }
+
+    function setBtn(btn, on, iconOn, iconOff, offClass) {
+        if (!btn) return;
+        btn.classList.toggle(offClass || 'mt-off', !on);
+        const i = btn.querySelector('i');
+        if (i) i.className = 'bx ' + (on ? iconOn : iconOff);
+    }
+    function refreshLocalButtons() {
+        setBtn($('mtPreMic'), M.micOn, 'bx-microphone', 'bx-microphone-off');
+        setBtn($('mtPreCam'), M.camOn, 'bx-video', 'bx-video-off');
+        setBtn($('mtMic'), M.micOn, 'bx-microphone', 'bx-microphone-off');
+        setBtn($('mtCam'), M.camOn, 'bx-video', 'bx-video-off');
+        $('mtBgBtn').classList.toggle('mt-on', M.proc.bg.mode !== 'none');
+        $('mtPreBg').classList.toggle('mt-on', M.proc.bg.mode !== 'none');
+        $('mtShare').classList.toggle('mt-on', M.screens.some((s) => s.kind === 'screen'));
+        $('mtHand').classList.toggle('mt-on', !!Meet.meta().hand);
+    }
+    Meet.on('local-state', refreshLocalButtons);
+
+    async function toggleMic() {
+        try {
+            await M.setMic(!M.micOn);
+        } catch (e) {
+            Meet.toast('error', e.message);
+        }
+        refreshLocalButtons();
+        captionsCheck();
+    }
+    async function toggleCam() {
+        try {
+            await M.setCam(!M.camOn);
+        } catch (e) {
+            Meet.toast('error', e.message);
+        }
+        refreshLocalButtons();
+    }
+    $('mtPreMic').onclick = toggleMic;
+    $('mtPreCam').onclick = toggleCam;
+    // phones: the front or back camera
+    async function flipCam() {
+        try {
+            await M.flipCamera();
+        } catch (e) {
+            Meet.toast('error', e.message);
+        }
+        refreshLocalButtons();
+    }
+    if (Meet.mobile) {
+        show('mtPreFlip', true);
+        show('mtFlip', true);
+        $('mtPreFlip').onclick = flipCam;
+        $('mtFlip').onclick = flipCam;
+    }
+    $('mtPreBg').onclick = () => {
+        const box = $('mtPreBgs');
+        box.hidden = !box.hidden;
+        if (!box.hidden) renderBgPicker(box);
+    };
+
+    function fillDevices() {
+        const d = M.devices;
+        const opt = (list, cur, none) => (list.length ? list.map((x, i) => '<option value="' + esc(x.deviceId) + '"' + (x.deviceId === cur ? ' selected' : '') + '>' + esc(x.label || (none + ' ' + (i + 1))) + '</option>').join('') : '<option value="">No ' + none.toLowerCase() + ' found</option>');
+        $('mtPreMicSel').innerHTML = opt(d.mics, M.prefs.micId || (M.micTrack && M.micTrack.getSettings().deviceId), 'Microphone');
+        $('mtPreCamSel').innerHTML = opt(d.cams, M.prefs.camId || (M.camRaw && M.camRaw.getVideoTracks()[0].getSettings().deviceId), 'Camera');
+        if (!$('mtMe').hidden || true) renderMe(true);
+    }
+    Meet.on('devices', fillDevices);
+    $('mtPreMicSel').onchange = (e) => M.switchMic(e.target.value).catch((err) => Meet.toast('error', err.message));
+    $('mtPreCamSel').onchange = (e) => M.switchCam(e.target.value).catch((err) => Meet.toast('error', err.message));
+
+    async function startPreview() {
+        M.proc.light = M.prefs.light || 0;
+        try {
+            await M.setMic(true);
+        } catch (e) {
+            $('mtPreNote').innerHTML += '<div class="text-warning mt-1"><i class="bx bx-error"></i> ' + esc(e.message) + '</div>';
+        }
+        try {
+            await M.setCam(true);
+        } catch (e) {
+            $('mtPreNote').innerHTML += '<div class="text-warning mt-1"><i class="bx bx-error"></i> ' + esc(e.message) + '</div>';
+        }
+        const bg = M.prefs.bg;
+        if (bg && bg.mode && bg.mode !== 'none' && !bg.custom) M.setBackground(bg).catch(() => null);
+        M.listDevices();
+        refreshLocalButtons();
+        previewLoop();
+    }
+
+    // ------------------------------------------------------------------
+    // Background picker (before joining and in Me)
+    // ------------------------------------------------------------------
+
+    function renderBgPicker(box) {
+        const bgs = Meet.BACKGROUNDS || {};
+        const cur = M.proc.bg;
+        const tile = (spec, label, inner) => '<button type="button" class="mt-bgtile' + (sameBg(cur, spec) ? ' active' : '') + '" data-bg=\'' + esc(JSON.stringify(spec)) + '\' title="' + esc(label) + '">' + inner + '<span>' + esc(label) + '</span></button>';
+        let html = tile({ mode: 'none' }, 'None', '<i class="bx bx-block"></i>');
+        html += tile({ mode: 'blur' }, 'Blur', '<i class="bx bx-water"></i>');
+        html += tile({ mode: 'blur-strong' }, 'Strong blur', '<i class="bx bxs-droplet"></i>');
+        for (const key of Object.keys(bgs)) html += tile({ mode: 'image', key }, bgs[key].label, '<canvas data-thumb="' + esc(key) + '" width="160" height="90"></canvas>');
+        html += '<label class="mt-bgtile mt-bgupload" title="Use your own picture (stays on this computer)"><i class="bx bx-upload"></i><span>My picture</span><input type="file" accept="image/*" hidden></label>';
+        box.innerHTML = '<div class="mt-bggrid">' + html + '</div><div class="mt-bgstatus" hidden><i class="bx bx-loader-alt bx-spin"></i> Starting the background effect…</div>';
+        const colors = Meet.brandColors();
+        qsa('canvas[data-thumb]', box).forEach((c) => {
+            try {
+                const th = Meet.paintBackgroundThumb ? Meet.paintBackgroundThumb(c.dataset.thumb, 160, 90, colors) : Meet.paintBackground(c.dataset.thumb, 160, 90, colors);
+                c.getContext('2d').drawImage(th, 0, 0, 160, 90);
+            } catch (e) { /* no thumbnail */ }
+        });
+        if (cur.mode === 'image' && cur.img && !cur.key) qs('.mt-bgupload', box).classList.add('active');
+    }
+    function sameBg(a, b) {
+        return a.mode === b.mode && (a.mode !== 'image' || (a.key || null) === (b.key || null));
+    }
+    document.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-bg]');
+        if (!t) return;
+        const spec = JSON.parse(t.dataset.bg);
+        const box = t.closest('.mt-bgpicker, #mtPreBgs, #mtMe');
+        qsa('.mt-bgtile', box).forEach((x) => x.classList.toggle('active', x === t));
+        M.setBackground(spec).catch((err) => Meet.toast('error', err.message));
+    });
+    document.addEventListener('change', (e) => {
+        const inp = e.target;
+        if (!inp.closest || !inp.closest('.mt-bgupload') || !inp.files || !inp.files[0]) return;
+        const img = new Image();
+        img.onload = () => {
+            M.setBackground({ mode: 'image', img }).catch((err) => Meet.toast('error', err.message));
+            qsa('.mt-bgtile', inp.closest('.mt-bggrid')).forEach((x) => x.classList.toggle('active', x === inp.closest('.mt-bgupload')));
+        };
+        img.src = URL.createObjectURL(inp.files[0]);
+    });
+    Meet.on('bg-loading', (on) => qsa('.mt-bgstatus').forEach((el) => (el.hidden = !on)));
+
+    // ------------------------------------------------------------------
+    // Joining
+    // ------------------------------------------------------------------
+
+    $('mtJoinForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const name = $('mtName').value.trim();
+        const headline = $('mtHeadline').value.trim();
+        if (!name) {
+            $('mtName').focus();
+            return;
+        }
+        if (C.hasPasscode && !$('mtPass').value.trim() && !(Meet.saved() || {}).peerId) {
+            $('mtPass').focus();
+            Meet.toast('info', 'This meeting has a passcode. Type it to join.');
+            return;
+        }
+        const btn = $('mtJoinBtn');
+        btn.disabled = true;
+        const label = btn.querySelector('span').textContent;
+        btn.querySelector('span').textContent = 'Joining…';
+        Meet.audio.resume();
+        // the sound effects ready before the first press (the crowd ones take a moment to make)
+        if (Meet.sfxPrewarm) setTimeout(() => Meet.sfxPrewarm(Meet.audio.ctx).catch(() => null), 1500);
+        try {
+            localStorage.setItem('meet:name', name);
+            localStorage.setItem('meet:headline', headline);
+        } catch (err) { /* not kept */ }
+        try {
+            await join(name, headline);
+        } catch (err) {
+            Meet.toast('error', err.message);
+            if (err.status === 401 || (err.status === 403 && /passcode/i.test(err.message))) {
+                show('mtPassWrap', true);
+                $('mtPass').focus();
+                $('mtPass').select();
+            }
+        } finally {
+            btn.disabled = false;
+            btn.querySelector('span').textContent = label;
+        }
+    };
+
+    async function join(name, headline) {
+        const prev = Meet.saved();
+        const body = { code: C.code, name, headline };
+        if (C.ticket) body.ticket = C.ticket;
+        if (C.hasPasscode) body.passcode = $('mtPass').value.trim();
+        if (prev && prev.peerId && prev.secret) body.rejoin = { peerId: prev.peerId, secret: prev.secret };
+        const d = await Meet.api('join', body);
+        // the host asked guests to join with their microphone off
+        if (!isAdmin && d.room && d.room.settings && d.room.settings.muteOnEntry && M.micOn && d.role === 'guest') {
+            await M.setMic(false).catch(() => null);
+            refreshLocalButtons();
+            Meet.toast('info', 'The host asked everyone to join muted. Press the mic button (or M) to talk.');
+        }
+        Meet.me = Object.assign(Meet.me, { peerId: d.peerId, secret: d.secret, role: d.role, status: d.status, name, headline });
+        Meet.save();
+        if (d.room) Meet.room = Object.assign({}, Meet.room, d.room);
+        if (d.ice) Meet.rtc.setIce(d.ice);
+        Meet.seed(d);
+        if (d.scene) S.apply(d.scene);
+        M.publishStreams();
+        Meet.setMeta({ mic: M.micOn, cam: M.camOn, hand: false });
+        Meet.startPolling();
+        if (d.status === 'in') enterRoom();
+        else if (d.status === 'waiting') {
+            $('mtLobbyTitle').textContent = (d.room && d.room.title) || C.title;
+            screen('mtLobby');
+        }
+    }
+
+    Meet.on('status', (status, before) => {
+        if (status === 'in' && before !== 'in') {
+            enterRoom();
+            return;
+        }
+        if (status === 'gone' || status === 'removed' || status === 'denied' || status === 'ended' || status === 'left') {
+            const texts = {
+                removed: ['You were removed', 'A host removed you from this meeting.'],
+                denied: ['You were not let in', 'A host declined your request to join.'],
+                ended: ['The meeting has ended', Meet.endMessage || 'The host ended the meeting for everyone. Thanks for joining!'],
+                left: ['You left the meeting', Meet.endMessage || ''],
+                gone: ['You are no longer in the meeting', 'Join again to continue.'],
+            }[status];
+            // a plan limit ended it: the host can upgrade from here
+            if (status === 'ended' && Meet.endMessage && isAdmin && C.upgradeUrl && /upgrade|limit|hours/i.test(Meet.endMessage)) {
+                $('mtEndUpgrade').href = C.upgradeUrl;
+                show('mtEndUpgrade', true);
+            }
+            finish(texts[0], texts[1], status !== 'removed' && status !== 'denied');
+        }
+    });
+
+    // ------------------------------------------------------------------
+    // The meeting
+    // ------------------------------------------------------------------
+
+    let entered = false, joinedAt = 0;
+    function enterRoom() {
+        if (entered) return;
+        entered = true;
+        joinedAt = Date.now();
+        cancelAnimationFrame(pre.raf);
+        screen('mtRoom');
+        document.body.classList.toggle('mt-is-host', Meet.isHost());
+        document.body.classList.toggle('mt-can-record', canRecord());
+        $('mtTitle').textContent = Meet.room.title || C.title || 'Meeting';
+        const big = canRecord();
+        S.mount($('mtStage'), big ? 1920 : 1280, big ? 1080 : 720);
+        fitStage();
+        renderReactMenu();
+        renderSfxMenu();
+        renderPeople();
+        renderMe();
+        if (Meet.isHost()) renderStudio();
+        openSide(window.innerWidth >= 1200 ? 'chat' : null);
+        refreshLocalButtons();
+        captionsCheck();
+        if (canRecord()) checkLeftovers();
+        // TURN credentials expire: fetch fresh ones now and then
+        if (!Meet.large) setInterval(() => Meet.api('ice', null, 'GET').then((ice) => Meet.rtc.setIce(ice)).catch(() => null), 4 * 3600 * 1000);
+        // the host's page keeps its sign-in and CSRF token fresh through a long meeting (the recording's upload needs them)
+        if (isAdmin && C.csrfUrl) {
+            setInterval(() => fetch(C.csrfUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+                .then((r) => r.json()).then((d) => d && d.token && document.querySelector('meta[name="csrf-token"]').setAttribute('content', d.token)).catch(() => null), 20 * 60 * 1000);
+        }
+        Meet.toast('success', 'You are in. Share the invite link to bring people in.', '');
+    }
+
+    function fitStage() {
+        const wrap = $('mtStageWrap'), box = $('mtStageBox');
+        const w = wrap.clientWidth - 16, h = wrap.clientHeight - 16;
+        const s = Math.max(0.05, Math.min(w / 16, h / 9));
+        box.style.width = Math.floor(s * 16) + 'px';
+        box.style.height = Math.floor(s * 9) + 'px';
+    }
+    window.addEventListener('resize', fitStage);
+    if (window.ResizeObserver) new ResizeObserver(fitStage).observe($('mtStageWrap'));
+
+    // the clock, people count, REC badge
+    setInterval(() => {
+        if (!entered) return;
+        const since = Meet.epochMs ? (Meet.now() - Meet.epochMs) / 1000 : (Date.now() - joinedAt) / 1000;
+        $('mtClock').textContent = Meet.fmt(since);
+        $('mtCount').textContent = Math.max(1, Meet.people.size);
+        const Rec = Meet.recorder;
+        const recOn = Rec.state === 'recording' || Rec.state === 'paused' || Meet.recordingOn;
+        show('mtRecBadge', recOn);
+        $('mtRecBadge').classList.toggle('mt-paused', Rec.state === 'paused');
+        $('mtRecTime').textContent = Rec.state === 'recording' || Rec.state === 'paused' ? Meet.fmt(Rec.elapsed()) : '';
+        const rb = $('mtRecBtn');
+        rb.classList.toggle('mt-recording', Rec.state === 'recording' || Rec.state === 'paused');
+        rb.querySelector('span').textContent = Rec.state === 'recording' || Rec.state === 'paused' ? Meet.fmt(Rec.elapsed()) : 'Record';
+        const recEl = $('mtRecElapsed');
+        if (recEl) recEl.textContent = Meet.fmt(Rec.elapsed());
+        const fpsEl = $('mtRecFps');
+        if (fpsEl && Rec.state === 'recording') {
+            const fps = S.fps || 0;
+            fpsEl.textContent = fps ? fps + ' fps' : '';
+            fpsEl.className = fps && fps < 18 ? 'text-warning' : 'text-secondary';
+            if (fps && fps < 12 && Rec.elapsed() > 8 && !lowFpsTold) {
+                lowFpsTold = true;
+                Meet.toast('warning', 'This computer is drawing the recording at only ' + fps + ' frames a second. Close other apps, or record in 720p next time (Studio > Record).');
+            }
+        }
+    }, 500);
+    let lowFpsTold = false;
+    let toldRecording = false;
+    Meet.on('recording', (on) => {
+        if (on && !toldRecording && Meet.recorder.state === 'idle') {
+            toldRecording = true;
+            Meet.toast('warning', 'This meeting is being recorded.', 'REC');
+        }
+    });
+    Meet.on('room', (room, was) => {
+        $('mtTitle').textContent = room.title || C.title;
+        show('mtLockBadge', !!room.locked);
+        if (JSON.stringify(room.settings) !== JSON.stringify(was.settings)) {
+            renderPeople();
+            renderSfxMenu();
+            captionsCheck();
+        }
+    });
+    Meet.on('offline', () => show('mtNetBadge', true));
+    Meet.on('online', () => show('mtNetBadge', false));
+    Meet.on('role', () => {
+        document.body.classList.toggle('mt-is-host', Meet.isHost());
+        renderPeople();
+        if (Meet.isHost()) renderStudio();
+        Meet.toast('info', Meet.isHost() ? 'You are now a co-host.' : 'You are no longer a co-host.');
+    });
+
+    $('mtCopyLink').onclick = () => {
+        const url = C.joinUrl || location.origin + location.pathname;
+        (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => Meet.toast('success', 'Invite link copied: ' + url)).catch(() => window.prompt('Copy the invite link:', url));
+    };
+
+    // ------------------------------------------------------------------
+    // The plan's limits: a countdown in the last 5 minutes (toasts at 5 and
+    // 1), and (hosts of large rooms) the large-room minutes left
+    // ------------------------------------------------------------------
+
+    const limitTold = new Set();
+    let limitState = null;
+    Meet.on('limit', (limit, hours) => {
+        limitState = limit ? Object.assign({}, limit, { seenAt: Date.now() }) : null;
+        if (limit) {
+            const mins = limit.left > 60 ? 5 : 1;
+            const key = limit.reason + ':' + mins;
+            if (!limitTold.has(key)) {
+                limitTold.add(key);
+                Meet.toast('warning', limit.message + ' (' + (mins === 5 ? 'about 5 minutes' : 'less than a minute') + ' left)', mins === 5 ? 'Ending soon' : 'Ending in a minute');
+            }
+        }
+        if (hours && Meet.isHost()) {
+            if (hours.left <= 10 && hours.left > 0 && !limitTold.has('hours-low')) {
+                limitTold.add('hours-low');
+                Meet.toast('warning', 'You have ' + hours.left + ' minute' + (hours.left === 1 ? '' : 's') + ' of large-room time left this cycle. Add hours under Billing to keep going.', 'Large-room time');
+            }
+            if (hours.grace && !limitTold.has('hours-grace')) {
+                limitTold.add('hours-grace');
+                Meet.toast('error', 'Your large-room hours have run out. The meeting ends in 5 minutes unless hours are added under Billing.', 'Out of large-room time');
+            }
+        }
+        renderLimit();
+    });
+    function renderLimit() {
+        const box = $('mtLimit');
+        if (!box) return;
+        if (!limitState || finished) {
+            show(box, false);
+            return;
+        }
+        const left = Math.max(0, Math.round((limitState.endsAt - Meet.now()) / 1000));
+        box.innerHTML = '<i class="bx bx-time-five"></i><span>' + esc(limitState.message) + '</span><b>' + Meet.fmt(left) + '</b>'
+            + (isAdmin && C.upgradeUrl && limitState.reason === 'time' ? '<a href="' + esc(C.upgradeUrl) + '" target="_blank" rel="noopener">Upgrade</a>' : '');
+        box.classList.toggle('mt-limit-urgent', left <= 60);
+        show(box, true);
+    }
+    setInterval(renderLimit, 1000);
+
+    // ------------------------------------------------------------------
+    // The bar
+    // ------------------------------------------------------------------
+
+    $('mtMic').onclick = toggleMic;
+    $('mtCam').onclick = toggleCam;
+    $('mtBgBtn').onclick = () => openSide('me');
+    $('mtShare').onclick = async () => {
+        if (!Meet.isHost() && (Meet.room.settings || {}).guestsScreen === false) {
+            Meet.toast('info', 'The host turned screen sharing off for guests.');
+            return;
+        }
+        const mine = M.screens.filter((s) => s.kind === 'screen');
+        if (mine.length && !confirm('You are already sharing. Share another screen too?\n\n(Cancel stops your current share.)')) {
+            mine.forEach((s) => M.stopScreen(s.id));
+            return;
+        }
+        try {
+            await M.startScreen();
+        } catch (e) {
+            if (e && e.name !== 'NotAllowedError') Meet.toast('error', 'Sharing did not start: ' + e.message);
+        }
+    };
+    $('mtHand').onclick = () => setHand(!Meet.meta().hand);
+    function setHand(on) {
+        Meet.setMeta({ hand: on });
+        refreshLocalButtons();
+        if (on) Meet.rtc.broadcast({ t: 'react', e: '✋', name: Meet.me.name });
+    }
+    $('mtCC').onclick = () => {
+        captionsView = !captionsView;
+        $('mtCC').classList.toggle('mt-on', captionsView);
+        show('mtCaptions', captionsView);
+        if (captionsView && !Cap.supported) Meet.toast('info', 'Your browser cannot make captions of your voice (Chrome or Edge can), but you will see everyone else’s.');
+    };
+    $('mtChatBtn').onclick = () => toggleSide('chat');
+    $('mtPeopleBtn').onclick = () => toggleSide('people');
+    $('mtPeopleChip').onclick = () => toggleSide('people');
+    $('mtStudioBtn').onclick = () => toggleSide('studio');
+    $('mtSideClose').onclick = () => openSide(null);
+    $('mtRecBtn').onclick = () => recordToggle();
+    qsa('#mtTabs [data-tab]').forEach((b) => (b.onclick = () => openSide(b.dataset.tab)));
+
+    let sideTab = null;
+    function openSide(tab) {
+        sideTab = tab;
+        show('mtSide', !!tab);
+        document.body.classList.toggle('mt-side-open', !!tab);
+        qsa('#mtTabs [data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+        qsa('.mt-pane').forEach((p) => (p.hidden = p.dataset.pane !== tab));
+        $('mtChatBtn').classList.toggle('mt-on', tab === 'chat');
+        $('mtPeopleBtn').classList.toggle('mt-on', tab === 'people');
+        $('mtStudioBtn').classList.toggle('mt-on', tab === 'studio');
+        if (tab === 'chat') {
+            unread = 0;
+            updateUnread();
+            const list = $('mtChatList');
+            list.scrollTop = list.scrollHeight;
+            if (window.innerWidth > 800) setTimeout(() => $('mtChatInput').focus(), 50);
+        }
+        if (tab === 'me') renderMe();
+        if (tab === 'studio') renderStudio();
+        setTimeout(fitStage, 0);
+    }
+    const toggleSide = (tab) => openSide(sideTab === tab ? null : tab);
+
+    // leaving
+    $('mtLeave').onclick = (e) => {
+        if (Meet.isHost()) {
+            const menu = bootstrap.Dropdown.getOrCreateInstance($('mtLeave'));
+            menu.toggle();
+            e.stopPropagation();
+            return;
+        }
+        leave(false);
+    };
+    qsa('#mtLeaveMenu [data-leave]').forEach((b) => (b.onclick = () => leave(b.dataset.leave === 'all')));
+
+    async function leave(all) {
+        const Rec = Meet.recorder;
+        if (Rec.state === 'recording' || Rec.state === 'paused') {
+            if (!confirm('Stop the recording and leave? It will be saved to your library.')) return;
+            await Rec.stop();
+        }
+        if (all) {
+            if (!confirm('End the meeting for everyone?')) return;
+            await Meet.api('host', { action: 'end' }).catch((e) => Meet.toast('error', e.message));
+        }
+        await Meet.api('leave', {}).catch(() => null);
+        finish(all ? 'You ended the meeting' : 'You left the meeting', '', true);
+    }
+
+    let finished = false;
+    function finish(title, text, canRejoin) {
+        if (finished) return;
+        finished = true;
+        Meet.stopPolling();
+        Meet.rtc.closeAll();
+        stopCaptions();
+        M.screens.slice().forEach((s) => M.stopScreen(s.id));
+        if (Meet.recorder.state === 'recording' || Meet.recorder.state === 'paused') Meet.recorder.stop();
+        M.setCam(false).catch(() => null);
+        M.setMic(false).catch(() => null);
+        if (M.micStream) M.micStream.getTracks().forEach((t) => t.stop());
+        M.micStream = null;
+        M.micTrack = null;
+        if (Meet.music.el) Meet.music.el.pause();
+        Meet.applyMedia([]);
+        $('mtEndTitle').textContent = title;
+        $('mtEndText').textContent = (text || '') + (Meet.recorder.saving ? (text ? ' ' : '') + 'Keep this tab open until the recording is saved.' : '');
+        show('mtRejoin', !!canRejoin);
+        show('mtLimit', false);
+        if (isAdmin && C.rec && C.rec.recordingsUrl) {
+            const a = $('mtEndRecordings');
+            a.href = C.rec.recordingsUrl;
+            show(a, true);
+        }
+        if (isAdmin && C.roomsUrl) {
+            $('mtEndRooms').href = C.roomsUrl;
+            show('mtEndRooms', true);
+        }
+        screen('mtEnd');
+        if (Meet.recorder.saving) show('mtEndSaving', true);
+    }
+    $('mtRejoin').onclick = () => location.reload();
+    $('mtLobbyLeave').onclick = async () => {
+        await Meet.api('leave', {}).catch(() => null);
+        Meet.forget();
+        finish('You left', 'You were not let in yet.', true);
+    };
+    window.addEventListener('pagehide', () => {
+        if (!Meet.me.peerId || finished) return;
+        try {
+            navigator.sendBeacon(C.api.leave, new Blob([JSON.stringify({ peer: Meet.me.peerId, secret: Meet.me.secret })], { type: 'text/plain' }));
+        } catch (e) { /* the server notices by itself */ }
+    });
+
+    // keyboard: M mic, V camera, H hand, C chat
+    document.addEventListener('keydown', (e) => {
+        if (!entered || finished || e.ctrlKey || e.metaKey || e.altKey) return;
+        const tag = (e.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return;
+        const k = e.key.toLowerCase();
+        if (k === 'm') toggleMic();
+        else if (k === 'v') toggleCam();
+        else if (k === 'h') setHand(!Meet.meta().hand);
+        else if (k === 'c') toggleSide('chat');
+        else return;
+        e.preventDefault();
+    });
+
+    // ------------------------------------------------------------------
+    // Data channel messages and server events
+    // ------------------------------------------------------------------
+
+    const roleOf = (peerId) => {
+        const p = Meet.people.get(peerId);
+        return p ? p.role : 'guest';
+    };
+    Meet.on('dc', (msg, from) => {
+        if (!msg || !msg.t) return;
+        const fromHost = roleOf(from) === 'host' || roleOf(from) === 'cohost';
+        if (msg.t === 'chat' && msg.m) addChat(msg.m);
+        else if (msg.t === 'sfx' && (fromHost || (Meet.room.settings || {}).guestsSfx)) playSfxLocal(msg.key || (msg.url ? { url: msg.url } : null), msg.name);
+        else if (msg.t === 'react' && msg.e) S.react(String(msg.e).slice(0, 8), msg.name);
+        else if (msg.t === 'cap') onCaption(from, msg);
+        else if (msg.t === 'scene' && fromHost && msg.scene && msg.v > Meet.sceneVersion()) {
+            Meet.bumpSceneVersion(msg.v);
+            S.apply(msg.scene);
+        }
+    });
+    Meet.on('scene', (scene) => S.apply(scene));
+    Meet.on('signal', (s) => {
+        if (s.kind !== 'event' || !s.data) return;
+        const type = s.data.type;
+        if (type === 'mute' && M.micOn) {
+            M.setMic(false).then(refreshLocalButtons);
+            Meet.toast('info', 'A host muted your microphone. Press M to talk again.');
+        } else if (type === 'removed') {
+            Meet.me.status = 'removed';
+            Meet.emit('status', 'removed', 'in');
+        }
+    });
+    Meet.on('autoplay-blocked', () => show('mtUnlock', true));
+    qs('#mtUnlock button').onclick = () => {
+        Meet.audio.resume();
+        Meet.rtc.peers.forEach((p) => p.audio && p.audio.play().catch(() => null));
+        show('mtUnlock', false);
+    };
+
+    // ------------------------------------------------------------------
+    // Chat
+    // ------------------------------------------------------------------
+
+    const chatSeen = new Set();
+    let unread = 0;
+    function linkify(text) {
+        return esc(text).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)"'])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+    }
+    function addChat(m) {
+        const key = m.uid || ('id' + m.id);
+        if (chatSeen.has(key)) return;
+        chatSeen.add(key);
+        const list = $('mtChatList');
+        const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+        const mine = m.peerId === Meet.me.peerId;
+        const el = document.createElement('div');
+        if (m.kind === 'system') {
+            el.className = 'mt-msg-sys';
+            el.textContent = m.body;
+        } else {
+            el.className = 'mt-msg' + (mine ? ' mt-mine' : '');
+            const time = m.at ? new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+            el.innerHTML = '<div class="mt-msg-head"><strong>' + esc(mine ? 'You' : m.name) + '</strong><span>' + esc(time) + '</span>'
+                + (Meet.isHost() ? '<button type="button" class="mt-pin" title="Show this message on the stage" data-pin=\'' + esc(JSON.stringify({ name: m.name, body: m.body })) + '\'><i class="bx bx-pin"></i></button>' : '')
+                + '</div><div class="mt-msg-body">' + linkify(m.body) + '</div>';
+        }
+        list.appendChild(el);
+        if (atBottom || mine) list.scrollTop = list.scrollHeight;
+        if (sideTab !== 'chat' && m.kind !== 'system' && !mine) {
+            unread++;
+            updateUnread();
+        }
+    }
+    function updateUnread() {
+        $('mtChatCount').textContent = unread > 9 ? '9+' : unread;
+        show('mtChatCount', unread > 0);
+        show('mtChatDot', unread > 0);
+    }
+    Meet.on('chat', (m) => addChat(m));
+    $('mtChatForm').onsubmit = (e) => {
+        e.preventDefault();
+        const body = $('mtChatInput').value.trim();
+        if (!body) return;
+        if (!Meet.isHost() && (Meet.room.settings || {}).guestsChat === false) {
+            Meet.toast('info', 'The host turned the chat off for guests.');
+            return;
+        }
+        $('mtChatInput').value = '';
+        const m = { uid: Meet.uid('c'), peerId: Meet.me.peerId, name: Meet.me.name, body: body.slice(0, 2000), kind: 'chat', at: Meet.now() };
+        addChat(m);
+        Meet.rtc.broadcast({ t: 'chat', m });
+        Meet.api('chat', { body: m.body, uid: m.uid }).catch((err) => Meet.toast('error', 'Not sent to everyone: ' + err.message));
+    };
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pin]');
+        if (!b) return;
+        const m = JSON.parse(b.dataset.pin);
+        editScene((sc) => {
+            sc.chatPin = { name: m.name, body: String(m.body).slice(0, 240), start: Meet.stageT() };
+        });
+        Meet.toast('success', 'Shown on the stage. Clear it in Studio > Text.');
+    });
+
+    // ------------------------------------------------------------------
+    // Scene edits (hosts): applied here at once, sent to everyone over the
+    // data channels, and saved so latecomers get it
+    // ------------------------------------------------------------------
+
+    const clean = (scene) => JSON.parse(JSON.stringify(scene, (k, v) => (k.charAt(0) === '_' ? undefined : v)));
+    let saveTimer = null, pendingScene = null;
+    function editScene(fn) {
+        if (!Meet.isHost()) return;
+        const sc = clean(S.scene);
+        fn(sc);
+        S.prune(sc);
+        const v = Meet.sceneVersion() + 1;
+        Meet.bumpSceneVersion(v);
+        S.apply(sc);
+        Meet.rtc.broadcast({ t: 'scene', v, scene: sc });
+        pendingScene = sc;
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveScene, 250);
+    }
+    Meet.editScene = editScene;
+    async function saveScene() {
+        const sc = pendingScene;
+        pendingScene = null;
+        if (!sc) return;
+        try {
+            const d = await Meet.api('scene', { scene: sc });
+            if (d.sceneVersion > Meet.sceneVersion()) {
+                Meet.bumpSceneVersion(d.sceneVersion);
+                Meet.rtc.broadcast({ t: 'scene', v: d.sceneVersion, scene: sc });
+            }
+        } catch (e) {
+            Meet.toast('error', 'The stage change was not saved: ' + e.message);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Reactions and sound effects
+    // ------------------------------------------------------------------
+
+    const REACTIONS = ['👏', '❤️', '😂', '🎉', '👍', '😮', '🔥', '🙌', '💯', '🤯', '🙏', '☕'];
+    function renderReactMenu() {
+        $('mtReactMenu').innerHTML = '<div class="mt-react-grid">' + REACTIONS.map((r) => '<button type="button" data-react="' + r + '">' + r + '</button>').join('') + '</div>';
+    }
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-react]');
+        if (!b) return;
+        const em = b.dataset.react;
+        S.react(em, Meet.me.name);
+        Meet.rtc.broadcast({ t: 'react', e: em, name: Meet.me.name });
+    });
+
+    function sfxList() {
+        const out = [];
+        const own = Meet.SFX || {};
+        for (const k of Object.keys(own)) out.push({ key: k, label: own[k].label, icon: own[k].icon || '🔊', group: own[k].group || 'fun' });
+        if (window.Studio && Studio.SFX) for (const k of Object.keys(Studio.SFX)) if (!own[k]) out.push({ key: k, label: Studio.SFX[k].label, icon: '🔊', group: 'basic' });
+        return out;
+    }
+    function customSfx() {
+        try {
+            return JSON.parse(localStorage.getItem('meet:sfx') || '[]');
+        } catch (e) {
+            return [];
+        }
+    }
+    function sfxButtons(compact) {
+        const list = sfxList();
+        const custom = customSfx();
+        const heads = Object.assign({ react: 'Reactions', show: 'Show', game: 'Game show', fun: 'Fun', basic: 'Basic' }, Meet.SFX_GROUPS || {});
+        const btn = (s) => '<button type="button" class="mt-sfx" data-sfx="' + esc(s.key) + '" title="' + esc(s.label) + '"><b>' + esc(s.icon) + '</b><span>' + esc(s.label) + '</span></button>';
+        let html = '';
+        for (const g of Array.from(new Set(list.map((s) => s.group)))) {
+            const label = heads[g] && typeof heads[g] === 'object' ? heads[g].label : heads[g] || g;
+            html += '<div class="mt-sfx-head">' + esc(label) + '</div><div class="mt-sfx-grid">' + list.filter((s) => s.group === g).map(btn).join('') + '</div>';
+        }
+        if (custom.length) {
+            html += '<div class="mt-sfx-head">My sounds</div><div class="mt-sfx-grid">' + custom.map((s, i) => '<button type="button" class="mt-sfx" data-sfx-url="' + esc(s.url) + '" title="' + esc(s.title) + '"><b>🎵</b><span>' + esc(s.title) + '</span>' + (compact ? '' : '<i class="bx bx-x mt-sfx-del" data-sfx-del="' + i + '" title="Remove"></i>') + '</button>').join('') + '</div>';
+        }
+        return html;
+    }
+    /** A volume slider (kind: sfx | sfxRec | music); every copy on the page moves together. */
+    function volSlider(kind, label, hint) {
+        const v = Math.round(Meet.audio.volume(kind) * 100);
+        return '<div class="mt-vol"><label class="form-label small d-flex justify-content-between mb-0"><span><i class="bx ' + (kind === 'sfxRec' ? 'bx-radio-circle-marked' : v ? 'bx-volume-low' : 'bx-volume-mute') + '"></i> ' + esc(label) + '</span><span data-vol-val="' + kind + '">' + v + '%</span></label>'
+            + '<input type="range" class="form-range" min="0" max="100" step="5" value="' + v + '" data-vol="' + kind + '">' + (hint ? '<div class="mt-vol-hint">' + esc(hint) + '</div>' : '') + '</div>';
+    }
+    document.addEventListener('input', (e) => {
+        const kind = e.target.dataset && e.target.dataset.vol;
+        if (!kind) return;
+        const v = Number(e.target.value);
+        Meet.audio.setVolume(kind, v / 100);
+        qsa('[data-vol="' + kind + '"]').forEach((el) => el !== e.target && (el.value = v));
+        qsa('[data-vol-val="' + kind + '"]').forEach((el) => (el.textContent = v + '%'));
+    });
+    // a short preview so the new level can be heard (sound effects only, at most every 0.6 s)
+    let volPreviewAt = 0;
+    document.addEventListener('change', (e) => {
+        const kind = e.target.dataset && e.target.dataset.vol;
+        if (kind !== 'sfx' || Date.now() - volPreviewAt < 600) return;
+        volPreviewAt = Date.now();
+        Meet.audio.playSfx('pop', 1);
+    });
+    function renderSfxMenu() {
+        const menu = $('mtSfxMenu');
+        if (!sfxAllowed()) {
+            menu.innerHTML = '<div class="p-2">' + volSlider('sfx', 'Volume (just for you)') + '</div><div class="px-3 pb-2 small text-secondary">The host turned sound effects off for guests.</div>';
+            return;
+        }
+        menu.innerHTML = volSlider('sfx', 'Volume (just for you)') + '<div class="mt-menu-head">Play for everyone</div>' + sfxButtons(true);
+    }
+    function playSfxLocal(key, name) {
+        if (!key) return;
+        Meet.audio.playSfx(key, 0.9);
+        if (name) flashSfx(name);
+    }
+    let flashTimer = null;
+    function flashSfx(name) {
+        const b = $('mtSfxBtn');
+        b.classList.add('mt-flash');
+        b.title = name + ' played a sound';
+        clearTimeout(flashTimer);
+        flashTimer = setTimeout(() => b.classList.remove('mt-flash'), 700);
+    }
+    document.addEventListener('click', (e) => {
+        const del = e.target.closest('[data-sfx-del]');
+        if (del) {
+            e.stopPropagation();
+            const list = customSfx();
+            list.splice(Number(del.dataset.sfxDel), 1);
+            localStorage.setItem('meet:sfx', JSON.stringify(list));
+            renderSfxMenu();
+            renderStudio();
+            return;
+        }
+        const b = e.target.closest('[data-sfx], [data-sfx-url]');
+        if (!b || !entered) return;
+        if (!sfxAllowed()) return;
+        const key = b.dataset.sfx || null, url = b.dataset.sfxUrl || null;
+        Meet.audio.playSfx(key || { url }, 0.9);
+        Meet.rtc.broadcast({ t: 'sfx', key, url, name: Meet.me.name });
+    });
+
+    // ------------------------------------------------------------------
+    // Live captions
+    // ------------------------------------------------------------------
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const Cap = { supported: !!SR, rec: null, running: false, want: false, startMs: 0, queue: [], lastSend: 0 };
+    let captionsView = false;
+    function captionsCheck() {
+        const want = !!SR && entered && !finished && M.micOn && (Meet.room.settings || {}).captions !== false;
+        Cap.want = want;
+        if (want && !Cap.running) startCaptions();
+        if (!want && Cap.running) stopCaptions();
+    }
+    function startCaptions() {
+        if (!SR || Cap.running) return;
+        try {
+            const r = Cap.rec = new SR();
+            r.continuous = true;
+            r.interimResults = true;
+            r.lang = (Meet.room.settings || {}).captionLang || 'en-US';
+            r.onresult = (e) => {
+                for (let i = e.resultIndex; i < e.results.length; i++) {
+                    const res = e.results[i];
+                    const text = String(res[0].transcript || '').trim();
+                    if (!text) continue;
+                    if (!Cap.startMs) Cap.startMs = Math.round(Meet.now() - 1200);
+                    if (res.isFinal) {
+                        Cap.queue.push({ text: text.slice(0, 1000), startMs: Cap.startMs, endMs: Math.round(Meet.now()), lang: r.lang });
+                        Cap.startMs = 0;
+                        Meet.rtc.broadcast({ t: 'cap', text, final: true, name: Meet.me.name });
+                        onCaption(Meet.me.peerId, { text, final: true, name: Meet.me.name });
+                    } else if (Date.now() - Cap.lastSend > 280) {
+                        Cap.lastSend = Date.now();
+                        Meet.rtc.broadcast({ t: 'cap', text, final: false, name: Meet.me.name });
+                        onCaption(Meet.me.peerId, { text, final: false, name: Meet.me.name });
+                    }
+                }
+            };
+            r.onerror = (e) => {
+                if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+                    Cap.want = false;
+                    Cap.supported = false;
+                }
+            };
+            r.onend = () => {
+                Cap.running = false;
+                if (Cap.want && !finished) setTimeout(() => Cap.want && startCaptions(), 400);
+            };
+            r.start();
+            Cap.running = true;
+        } catch (e) {
+            Cap.running = false;
+        }
+    }
+    function stopCaptions() {
+        Cap.want = false;
+        if (Cap.rec) {
+            try {
+                Cap.rec.stop();
+            } catch (e) { /* stopped */ }
+        }
+        Cap.running = false;
+    }
+    setInterval(() => {
+        if (!Cap.queue.length || !Meet.me.peerId || Meet.me.status !== 'in') return;
+        const batch = Cap.queue.splice(0, 20);
+        Meet.api('caption', { segments: batch }).catch(() => null);
+    }, 5000);
+    function onCaption(peerId, msg) {
+        const p = Meet.people.get(peerId);
+        const name = msg.name || (p && p.name) || '';
+        S.captions.set(peerId, { text: String(msg.text).slice(-300), at: Date.now(), name, final: !!msg.final });
+        renderCaptions();
+    }
+    function renderCaptions() {
+        if (!captionsView) return;
+        const now = Date.now();
+        const lines = Array.from(S.captions.values()).filter((c) => now - c.at < 5000).sort((a, b) => a.at - b.at).slice(-3);
+        $('mtCaptions').innerHTML = lines.map((l) => '<div><b>' + esc(l.name) + '</b> ' + esc(l.text.slice(-160)) + '</div>').join('');
+    }
+    setInterval(renderCaptions, 1000);
+
+    // ------------------------------------------------------------------
+    // People (and the hosts' controls)
+    // ------------------------------------------------------------------
+
+    function personActions(p, self) {
+        if (!Meet.isHost()) {
+            // anyone can fix their own name
+            return self ? '<button class="mt-icon-btn" type="button" data-person="rename" data-peer="' + esc(p.peerId) + '" title="Change your name"><i class="bx bx-edit-alt"></i></button>' : '';
+        }
+        const sc = S.scene;
+        const key = p.peerId;
+        const hidden = (sc.hidden || []).includes(key);
+        const lower = sc.lower && sc.lower[key] && !sc.lower[key].end;
+        const items = [
+            ['rename', self ? 'Change my name' : 'Rename', 'bx-edit-alt'],
+            ['spotlight', sc.spotlight === key ? 'Stop spotlight' : 'Spotlight', 'bx-target-lock'],
+            ['stage', hidden ? 'Put on stage' : 'Take off stage', hidden ? 'bx-show' : 'bx-hide'],
+            ['lower', lower ? 'Hide name on screen' : 'Show name on screen', 'bx-id-card'],
+        ];
+        if (!self) {
+            items.push(['mute', 'Mute', 'bx-microphone-off']);
+            if (C.isOwner || Meet.me.role === 'host') items.push([p.role === 'cohost' ? 'uncohost' : 'cohost', p.role === 'cohost' ? 'Remove co-host' : 'Make co-host', 'bx-crown']);
+            items.push(['remove', 'Remove from meeting', 'bx-user-x']);
+        }
+        return '<div class="dropdown"><button class="mt-icon-btn" type="button" data-bs-toggle="dropdown" title="More"><i class="bx bx-dots-vertical-rounded"></i></button><div class="dropdown-menu dropdown-menu-end">'
+            + items.map(([a, label, icon]) => '<button class="dropdown-item' + (a === 'remove' ? ' text-danger' : '') + '" type="button" data-person="' + esc(a) + '" data-peer="' + esc(key) + '"><i class="bx ' + icon + ' me-2"></i>' + esc(label) + '</button>').join('')
+            + '</div></div>';
+    }
+    function renderPeople() {
+        const box = $('mtPeople');
+        if (!box || !entered) return;
+        const me = Meet.me.peerId;
+        const people = Array.from(Meet.people.values()).sort((a, b) => (a.peerId === me ? -1 : b.peerId === me ? 1 : (a.joinedAt || 0) - (b.joinedAt || 0)));
+        let html = '';
+        if (Meet.isHost() && Meet.waiting.length) {
+            html += '<div class="mt-sec-title">Waiting to join (' + Meet.waiting.length + ')<button class="btn btn-sm btn-success ms-auto" type="button" data-host="admitAll">Admit all</button></div>';
+            html += Meet.waiting.map((w) => '<div class="mt-person mt-waiting"><span class="mt-ava" style="background:' + Meet.colorFor(w.peerId) + '">' + esc(Meet.initials(w.name)) + '</span><div class="mt-pname"><strong>' + esc(w.name) + '</strong><small>' + esc(w.headline || 'Guest') + '</small></div>'
+                + '<button class="btn btn-sm btn-success" type="button" data-host="admit" data-peer="' + esc(w.peerId) + '">Admit</button><button class="btn btn-sm btn-outline-light ms-1" type="button" data-host="deny" data-peer="' + esc(w.peerId) + '">Deny</button></div>').join('');
+        }
+        html += '<div class="mt-sec-title">In the meeting (' + people.length + ')' + (Meet.isHost() ? '<button class="btn btn-sm btn-outline-light ms-auto" type="button" data-host="muteAll"><i class="bx bx-microphone-off"></i> Mute all</button>' : '') + '</div>';
+        for (const p of people) {
+            const self = p.peerId === me;
+            const meta = self ? Meet.meta() : p.meta || {};
+            const roleBadge = p.role === 'host' ? '<span class="badge bg-primary">Host</span>' : p.role === 'cohost' ? '<span class="badge bg-info text-white">Co-host</span>' : '';
+            const icons = (meta.hand ? '<span title="Hand raised">✋</span>' : '') + '<i class="bx ' + (meta.mic === false ? 'bx-microphone-off text-danger' : 'bx-microphone') + '"></i><i class="bx ' + (meta.cam === false ? 'bx-video-off text-danger' : 'bx-video') + '"></i>' + (meta.sharing ? '<i class="bx bx-desktop text-success" title="Sharing"></i>' : '') + (meta.rec ? '<i class="bx bxs-circle text-danger" title="Recording"></i>' : '');
+            html += '<div class="mt-person"><span class="mt-ava" style="background:' + Meet.colorFor(p.peerId) + '">' + esc(Meet.initials(p.name)) + '</span><div class="mt-pname"><strong>' + esc(p.name) + (self ? ' (you)' : '') + ' ' + roleBadge + '</strong><small>' + esc(p.headline || '') + '</small></div><div class="mt-picons">' + icons + '</div>' + personActions(p, self) + '</div>';
+        }
+        if (Meet.isHost()) {
+            const st = Meet.room.settings || {};
+            const sw = (key, label) => '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSet_' + key + '" data-setting="' + key + '"' + (st[key] ? ' checked' : '') + '><label class="form-check-label" for="mtSet_' + key + '">' + label + '</label></div>';
+            html += '<div class="mt-sec-title mt-2">Room</div><div class="mt-settings">'
+                + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSetLock" data-lock="1"' + (Meet.room.locked ? ' checked' : '') + '><label class="form-check-label" for="mtSetLock">Lock the meeting (nobody new can join)</label></div>'
+                + sw('lobby', 'Guests wait until a host lets them in') + sw('guestsScreen', 'Guests can share their screen') + sw('guestsSfx', 'Guests can play sound effects')
+                + sw('guestsChat', 'Guests can chat') + sw('captions', 'Live captions (and a free transcript)') + '</div>';
+        }
+        box.innerHTML = html;
+        $('mtWaitBadge').textContent = Meet.waiting.length;
+        show('mtWaitBadge', Meet.isHost() && Meet.waiting.length > 0);
+        $('mtWaitCount').textContent = Meet.waiting.length;
+        show('mtWaitCount', Meet.isHost() && Meet.waiting.length > 0);
+    }
+    let peopleSig = '';
+    Meet.on('people', (people) => {
+        const sig = JSON.stringify(Array.from(people.values()).map((p) => [p.peerId, p.name, p.role, p.meta && p.meta.mic, p.meta && p.meta.cam, p.meta && p.meta.hand, p.meta && p.meta.sharing, p.meta && p.meta.rec]));
+        if (sig !== peopleSig) {
+            const before = peopleSig ? JSON.parse(peopleSig) : [];
+            peopleSig = sig;
+            renderPeople();
+            // a raised hand gets noticed
+            if (Meet.isHost()) {
+                for (const p of people.values()) {
+                    const was = before.find((x) => x[0] === p.peerId);
+                    if (p.meta && p.meta.hand && was && !was[5] && p.peerId !== Meet.me.peerId) Meet.toast('info', p.name + ' raised a hand ✋');
+                }
+            }
+        }
+    });
+    Meet.on('meta', () => entered && renderPeople());
+    Meet.on('waiting', (list) => {
+        renderPeople();
+        if (Meet.isHost() && list.length) {
+            Meet.audio.playSfx('ding', 0.4);
+            Meet.toast('info', list[list.length - 1].name + ' wants to join. Open People to let them in.', 'Someone is waiting');
+        }
+    });
+    Meet.on('scene-applied', () => {
+        if (entered) {
+            renderPeople();
+            refreshStudioState();
+        }
+    });
+
+    document.addEventListener('click', async (e) => {
+        const h = e.target.closest('[data-host]');
+        if (h) {
+            const action = h.dataset.host;
+            if (action === 'muteAll' && !confirm('Mute everyone else?')) return;
+            await api('host', { action, peerId: h.dataset.peer || null }).catch(() => null);
+            Meet.pollSoon();
+            return;
+        }
+        const b = e.target.closest('[data-person]');
+        if (!b) return;
+        personAction(b.dataset.person, b.dataset.peer);
+    });
+    function personAction(action, key) {
+        const t = Meet.stageT();
+        if (action === 'rename') {
+            openRename(key);
+            return;
+        }
+        if (action === 'spotlight') {
+            editScene((sc) => {
+                sc.spotlight = sc.spotlight === key ? null : key;
+                if (sc.spotlight && (sc.layout === 'auto' || sc.layout === 'grid' || sc.layout === 'side')) sc.layout = 'speaker';
+            });
+        } else if (action === 'stage') {
+            editScene((sc) => {
+                sc.hidden = sc.hidden || [];
+                const i = sc.hidden.indexOf(key);
+                if (i >= 0) sc.hidden.splice(i, 1);
+                else sc.hidden.push(key);
+            });
+        } else if (action === 'lower') {
+            const p = Meet.people.get(key) || (key === Meet.me.peerId ? { name: Meet.me.name, headline: Meet.me.headline } : null);
+            editScene((sc) => {
+                sc.lower = sc.lower || {};
+                const cur = sc.lower[key];
+                if (cur && !cur.end) cur.end = t + 0.5;
+                else sc.lower[key] = { name: p ? p.name : '', title: p ? p.headline || '' : '', start: t };
+            });
+        } else if (['mute', 'remove', 'cohost', 'uncohost'].includes(action)) {
+            if (action === 'remove' && !confirm('Remove this person from the meeting?')) return;
+            api('host', { action, peerId: key }).then(() => Meet.pollSoon()).catch(() => null);
+        }
+    }
+    document.addEventListener('change', (e) => {
+        const el = e.target;
+        if (el.dataset && el.dataset.setting) {
+            const settings = {};
+            settings[el.dataset.setting] = el.checked;
+            api('host', { action: 'settings', settings }).then(() => Meet.pollSoon()).catch(() => (el.checked = !el.checked));
+        } else if (el.dataset && el.dataset.lock) {
+            api('host', { action: el.checked ? 'lock' : 'unlock' }).then(() => Meet.pollSoon()).catch(() => (el.checked = !el.checked));
+        }
+    });
+
+    // renaming: my own name (anyone), or someone else's (hosts and co-hosts)
+    function openRename(peerId) {
+        const self = peerId === Meet.me.peerId;
+        if (!self && !Meet.isHost()) return;
+        const p = self ? { name: Meet.me.name, headline: Meet.me.headline } : Meet.people.get(peerId);
+        if (!p) {
+            Meet.toast('info', 'That person has left the meeting.');
+            return;
+        }
+        $('mtRenameTitle').textContent = self ? 'Change your name' : 'Rename ' + p.name;
+        $('mtRenamePeer').value = peerId;
+        $('mtRenameName').value = p.name || '';
+        $('mtRenameHeadline').value = p.headline || '';
+        const modal = bootstrap.Modal.getOrCreateInstance($('mtRenameModal'));
+        modal.show();
+        setTimeout(() => $('mtRenameName').select(), 250);
+    }
+    Meet.openRename = openRename;
+    $('mtRenameForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const peerId = $('mtRenamePeer').value;
+        const name = $('mtRenameName').value.trim();
+        const headline = $('mtRenameHeadline').value.trim();
+        if (!name) {
+            $('mtRenameName').focus();
+            return;
+        }
+        const btn = $('mtRenameSave');
+        btn.disabled = true;
+        try {
+            if (peerId === Meet.me.peerId) {
+                await Meet.api('profile', { name, headline });
+                Meet.me.name = name;
+                Meet.me.headline = headline;
+                Meet.save();
+                try {
+                    localStorage.setItem('meet:name', name);
+                    localStorage.setItem('meet:headline', headline);
+                } catch (err) { /* not kept */ }
+                Meet.emit('me-renamed', Meet.me);
+            } else {
+                await Meet.api('host', { action: 'renamePerson', peerId, name, headline });
+                const p = Meet.people.get(peerId);
+                if (p) {
+                    p.name = name;
+                    p.headline = headline;
+                }
+                renderPeople();
+            }
+            bootstrap.Modal.getOrCreateInstance($('mtRenameModal')).hide();
+            Meet.toast('success', 'Name saved.');
+            Meet.pollSoon();
+        } catch (err) {
+            Meet.toast('error', err.message);
+        } finally {
+            btn.disabled = false;
+        }
+    };
+    Meet.on('me-renamed', () => {
+        renderMe();
+        renderPeople();
+    });
+
+    // clicking a picture on the stage (hosts): its menu
+    $('mtStage').addEventListener('click', (e) => {
+        const menu = $('mtTileMenu');
+        if (!Meet.isHost()) return;
+        const hit = S.hit(e.clientX, e.clientY);
+        if (!hit) {
+            menu.classList.remove('show');
+            return;
+        }
+        const isCam = hit.kind === 'cam';
+        const sc = S.scene;
+        const items = [['spotlight', sc.spotlight === hit.key ? 'Stop spotlight' : 'Spotlight', 'bx-target-lock'], ['stage', 'Take off stage', 'bx-hide']];
+        if (isCam) {
+            const lower = sc.lower && sc.lower[hit.key] && !sc.lower[hit.key].end;
+            items.unshift(['rename', hit.key === Meet.me.peerId ? 'Change my name' : 'Rename', 'bx-edit-alt']);
+            items.push(['lower', lower ? 'Hide name on screen' : 'Show name on screen', 'bx-id-card']);
+            if (hit.key !== Meet.me.peerId) items.push(['mute', 'Mute', 'bx-microphone-off']);
+        }
+        menu.innerHTML = '<h6 class="dropdown-header">' + esc(hit.name || '') + '</h6>' + items.map(([a, l, i]) => '<button class="dropdown-item" type="button" data-person="' + a + '" data-peer="' + esc(hit.key) + '"><i class="bx ' + i + ' me-2"></i>' + esc(l) + '</button>').join('');
+        const box = $('mtStageBox').getBoundingClientRect();
+        menu.style.left = Math.min(box.width - 200, e.clientX - box.left) + 'px';
+        menu.style.top = Math.min(box.height - 160, e.clientY - box.top) + 'px';
+        menu.classList.add('show');
+        e.stopPropagation();
+    });
+    document.addEventListener('click', () => $('mtTileMenu').classList.remove('show'));
+
+    // ------------------------------------------------------------------
+    // Me: background, look, devices
+    // ------------------------------------------------------------------
+
+    function renderMe(onlyDevices) {
+        const box = $('mtMe');
+        if (!box) return;
+        const d = M.devices;
+        const opts = (list, cur, label) => '<option value="">Default ' + label + '</option>' + list.map((x, i) => '<option value="' + esc(x.deviceId) + '"' + (x.deviceId === cur ? ' selected' : '') + '>' + esc(x.label || label + ' ' + (i + 1)) + '</option>').join('');
+        const devices = '<div class="mt-sec-title">Devices</div>'
+            + '<label class="form-label small">Microphone</label><select class="form-select form-select-sm mb-2" data-dev="mic">' + opts(d.mics, M.prefs.micId, 'microphone') + '</select>'
+            + '<label class="form-label small">Camera</label><select class="form-select form-select-sm mb-2" data-dev="cam">' + opts(d.cams, M.prefs.camId, 'camera') + '</select>'
+            + (d.spks.length ? '<label class="form-label small">Speaker</label><select class="form-select form-select-sm mb-2" data-dev="spk">' + opts(d.spks, M.prefs.spkId, 'speaker') + '</select>' : '')
+            + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtNoise"' + (M.prefs.noise ? ' checked' : '') + '><label class="form-check-label" for="mtNoise">Noise suppression</label></div>'
+            + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtHearFx"' + (M.prefs.hearFx !== false ? ' checked' : '') + '><label class="form-check-label" for="mtHearFx">Hear music and sound effects</label></div>'
+            + '<div class="mt-sec-title mt-2">Volume (just for you)</div>' + volSlider('sfx', 'Sound effects') + volSlider('music', 'Music');
+        if (onlyDevices) {
+            const slot = qs('[data-me-devices]', box);
+            if (slot) slot.innerHTML = devices;
+            return;
+        }
+        box.innerHTML = '<div class="mt-me-who"><span class="mt-ava" style="background:' + Meet.colorFor(Meet.me.peerId) + '">' + esc(Meet.initials(Meet.me.name)) + '</span><div class="flex-grow-1"><strong>' + esc(Meet.me.name) + '</strong><small>' + esc(Meet.me.headline || '') + '</small></div>'
+            + '<button class="btn btn-sm btn-outline-light" type="button" data-person="rename" data-peer="' + esc(Meet.me.peerId) + '"><i class="bx bx-edit-alt me-1"></i>Edit</button></div>'
+            + '<div class="mt-sec-title">Background</div><div class="mt-bgpicker"></div>'
+            + '<div class="mt-sec-title">Look</div><label class="form-label small d-flex justify-content-between">Touch-up lighting <span data-light-val>' + Math.round((M.prefs.light || 0) * 100) + '%</span></label><input type="range" class="form-range" min="0" max="100" value="' + Math.round((M.prefs.light || 0) * 100) + '" id="mtLight">'
+            + '<div data-me-devices>' + devices + '</div>'
+            + '<div class="mt-sec-title">Shortcuts</div><div class="small text-secondary">M mic · V camera · H hand · C chat</div>';
+        renderBgPicker(qs('.mt-bgpicker', box));
+    }
+    document.addEventListener('change', (e) => {
+        const el = e.target;
+        if (el.dataset && el.dataset.dev) {
+            const v = el.value;
+            const fn = el.dataset.dev === 'mic' ? M.switchMic : el.dataset.dev === 'cam' ? M.switchCam : M.setSpeaker;
+            fn(v).catch((err) => Meet.toast('error', err.message));
+        } else if (el.id === 'mtNoise') {
+            M.setNoise(el.checked).catch((err) => Meet.toast('error', err.message));
+        } else if (el.id === 'mtHearFx') {
+            M.prefs.hearFx = el.checked;
+            M.savePrefs();
+            Meet.audio.setHearEffects(el.checked);
+        }
+    });
+    document.addEventListener('input', (e) => {
+        if (e.target.id !== 'mtLight') return;
+        M.setLight(Number(e.target.value) / 100);
+        const v = qs('[data-light-val]');
+        if (v) v.textContent = e.target.value + '%';
+    });
+
+    // ------------------------------------------------------------------
+    // Studio (hosts): layouts, occasions, effects, sounds, music, media, text, recording
+    // ------------------------------------------------------------------
+
+    const LAYOUTS = [
+        ['auto', 'Auto', 'bx-customize'], ['grid', 'Grid', 'bx-grid-alt'], ['side', 'Side by side', 'bx-columns'], ['speaker', 'Speaker', 'bx-user-voice'],
+        ['solo', 'Solo', 'bx-user'], ['screen', 'Screen + people', 'bx-dock-right'], ['pip', 'Screen + bubble', 'bx-window'],
+    ];
+    const openSecs = new Set(['layout']);
+    function sec(key, title, icon, body) {
+        return '<details class="mt-sec" data-sec="' + key + '"' + (openSecs.has(key) ? ' open' : '') + '><summary><i class="bx ' + icon + '"></i> ' + title + '</summary><div class="mt-sec-body">' + body + '</div></details>';
+    }
+    document.addEventListener('toggle', (e) => {
+        const d = e.target;
+        if (!d.classList || !d.classList.contains('mt-sec')) return;
+        if (d.open) openSecs.add(d.dataset.sec);
+        else openSecs.delete(d.dataset.sec);
+    }, true);
+
+    function renderStudio() {
+        const box = $('mtStudio');
+        if (!box || !Meet.isHost() || !entered) return;
+        if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text') return; // typing
+        const sc = S.scene;
+        const themes = C.themes || [];
+        const bgs = Meet.BACKGROUNDS || {};
+        // layout
+        let layout = '<div class="mt-layouts">' + LAYOUTS.map(([k, l, i]) => '<button type="button" class="mt-lay" data-layout="' + k + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('') + '</div>';
+        layout += '<div class="row g-2 mt-1"><div class="col-6"><label class="form-label small">Backdrop</label><select class="form-select form-select-sm" data-scene-sel="backdrop"><option value="brand">Brand colours</option><option value="dark">Dark</option><option value="light">Light</option>'
+            + Object.keys(bgs).map((k) => '<option value="bg:' + esc(k) + '">' + esc(bgs[k].label) + '</option>').join('') + '</select></div>'
+            + '<div class="col-6"><label class="form-label small">Look (theme)</label><select class="form-select form-select-sm" data-scene-sel="themeId">' + themes.map((t) => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('') + '</select></div></div>';
+        layout += '<div class="mt-switches"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" data-scene-bool="names" id="mtScNames"><label class="form-check-label" for="mtScNames">Name tags on pictures</label></div>'
+            + (C.brand && C.brand.logoUrl ? '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" data-scene-bool="logo" id="mtScLogo"><label class="form-check-label" for="mtScLogo">Company logo</label></div>' : '')
+            + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" data-scene-bool="captionsOnStage" id="mtScCap"><label class="form-check-label" for="mtScCap">Captions on the stage (in the recording)</label></div></div>';
+
+        // occasions and effects
+        let occ = '';
+        if (R && R.OCCASIONS) {
+            const sorted = R.occasionsSorted('soon').slice(0, 14);
+            const anyDay = R.OCCASIONS.filter((o) => !o.when && !o.next);
+            occ += '<label class="form-label small">Occasion pack (frame + falling things + greeting)</label><div class="input-group input-group-sm mb-2"><select class="form-select" id="mtOccSel">'
+                + '<optgroup label="Coming up">' + sorted.map(({ o, w }) => '<option value="' + esc(o.key) + '">' + esc(o.name) + (w ? ' · ' + esc(w.text) : '') + '</option>').join('') + '</optgroup>'
+                + '<optgroup label="Any day">' + anyDay.map((o) => '<option value="' + esc(o.key) + '">' + esc(o.name) + '</option>').join('') + '</optgroup>'
+                + '</select><button class="btn btn-primary" type="button" data-occ="all">Apply</button><button class="btn btn-outline-light" type="button" data-occ="greet" title="Only the greeting">Greet</button></div><div class="mt-note" id="mtOccNote"></div>';
+            const fx = Object.keys(R.FX).filter((k) => R.FX[k].group === 'particles');
+            occ += '<label class="form-label small mt-2">Falling & floating things</label><div class="mt-chips">' + fx.map((k) => '<button type="button" class="mt-chip2" data-fx="' + esc(k) + '">' + esc(R.FX[k].label) + '</button>').join('') + '</div>';
+            occ += '<label class="form-label small mt-2">Animated frame</label><select class="form-select form-select-sm" id="mtFrameSel"><option value="">No frame</option>'
+                + Object.keys(R.FRAME_CATS).map((cat) => '<optgroup label="' + esc(R.FRAME_CATS[cat]) + '">' + Object.values(R.FRAMES).filter((f) => f.cat === cat).map((f) => '<option value="' + esc(f.key) + '">' + esc(f.label) + '</option>').join('') + '</optgroup>').join('') + '</select>';
+            occ += '<button class="btn btn-sm btn-outline-danger w-100 mt-2" type="button" data-clear-fx="1"><i class="bx bx-eraser"></i> Clear all effects</button>';
+        } else {
+            occ = '<div class="small text-secondary">Effects need the Studio compositor, which did not load.</div>';
+        }
+
+        // sounds
+        const sounds = volSlider('sfx', 'Volume (what you hear)')
+            + (canRecord() ? volSlider('sfxRec', 'Level in the recording', 'How loud the sound effects are in the saved video.') : '')
+            + sfxButtons(false) + (isAdmin && Studio.routes && Studio.routes.musicSearch ? '<div class="input-group input-group-sm mt-2"><input class="form-control" id="mtSfxQ" placeholder="Find more sounds (e.g. laugh, wow, applause)"><button class="btn btn-outline-light" type="button" id="mtSfxFind"><i class="bx bx-search"></i></button></div><div id="mtSfxResults" class="mt-results"></div>' : '');
+
+        // music
+        let music = '<div id="mtNowPlaying"></div>';
+        if (isAdmin && Studio.routes && Studio.routes.library) {
+            music += '<div class="d-flex flex-wrap gap-1 mt-2"><button class="btn btn-sm btn-outline-light" type="button" data-music-lib="1"><i class="bx bx-library"></i> From my library</button>'
+                + '<label class="btn btn-sm btn-outline-light mb-0"><i class="bx bx-upload"></i> Upload a song<input type="file" id="mtMusicUpload" accept="audio/*" hidden></label></div>'
+                + '<div class="small text-secondary mt-1">Use music you have the rights to. It plays for everyone and goes into the recording.</div><div id="mtMusicResults" class="mt-results"></div>';
+        } else {
+            music += '<div class="small text-secondary mt-2">Only the host can play music.</div>';
+        }
+
+        // media
+        let media = '<div class="d-flex flex-wrap gap-1"><button class="btn btn-sm btn-outline-light" type="button" data-media="screen"><i class="bx bx-desktop"></i> Another screen</button>'
+            + '<button class="btn btn-sm btn-outline-light" type="button" data-media="cam2"><i class="bx bx-camera"></i> Second camera</button>';
+        if (isAdmin && Studio.routes && Studio.routes.library) {
+            media += '<button class="btn btn-sm btn-outline-light" type="button" data-media="library"><i class="bx bx-images"></i> From library</button>'
+                + '<label class="btn btn-sm btn-outline-light mb-0"><i class="bx bx-upload"></i> Upload<input type="file" id="mtMediaUpload" accept="image/*,video/*" hidden></label>';
+        }
+        media += '</div><div id="mtMediaResults" class="mt-results"></div><div id="mtMediaList" class="mt-2"></div>';
+
+        // text
+        let text = '<button class="btn btn-sm btn-outline-light w-100 mb-2" type="button" data-names-all="1"><i class="bx bx-id-card"></i> Show everyone’s name for 8 seconds</button>'
+            + '<label class="form-label small">Banner</label><input class="form-control form-control-sm mb-1" id="mtBannerText" maxlength="160" placeholder="e.g. Friday Tech Talks · Episode 12 · Join us live!">'
+            + '<div class="d-flex gap-1 mb-2"><select class="form-select form-select-sm" id="mtBannerMode" style="max-width:120px"><option value="bar">Bar</option><option value="ticker">Ticker</option></select><button class="btn btn-sm btn-primary" type="button" data-banner="show">Show</button><button class="btn btn-sm btn-outline-light" type="button" data-banner="hide">Hide</button></div>'
+            + '<label class="form-label small">Full-screen card</label><div class="d-flex flex-wrap gap-1 mb-1">'
+            + '<button class="btn btn-sm btn-outline-light" type="button" data-card="starting">Starting soon</button><button class="btn btn-sm btn-outline-light" type="button" data-card="brb">Be right back</button>'
+            + '<button class="btn btn-sm btn-outline-light" type="button" data-card="ending">Thanks for watching</button><button class="btn btn-sm btn-outline-light" type="button" data-card="title">Title card</button>'
+            + '<button class="btn btn-sm btn-outline-danger" type="button" data-card="">Hide card</button></div>'
+            + '<div class="input-group input-group-sm mb-2"><span class="input-group-text">Countdown</span><input class="form-control" id="mtCardMin" type="number" min="0" max="120" value="5"><span class="input-group-text">min</span></div>'
+            + '<label class="form-label small">Hot-seat timer</label><div class="input-group input-group-sm mb-1"><input class="form-control" id="mtTimerLabel" placeholder="Label (e.g. Ana’s hot seat)" maxlength="40"><input class="form-control" id="mtTimerMin" type="number" min="1" max="180" value="10" style="max-width:70px"><span class="input-group-text">min</span></div>'
+            + '<div class="d-flex gap-1 mb-2"><button class="btn btn-sm btn-primary" type="button" data-timer="start">Start</button><button class="btn btn-sm btn-outline-light" type="button" data-timer="add">+1 min</button><button class="btn btn-sm btn-outline-light" type="button" data-timer="stop">Stop</button></div>'
+            + '<button class="btn btn-sm btn-outline-light w-100" type="button" data-chatpin-clear="1"><i class="bx bx-pin"></i> Clear the pinned chat message</button>'
+            + '<div class="small text-secondary mt-1">Pin a chat message with the <i class="bx bx-pin"></i> next to it in Chat.</div>';
+
+        // recording
+        let rec = '';
+        if (canRecord()) {
+            const q = localStorage.getItem('meet:quality') || '1080';
+            rec = '<div class="mt-recbox"><div class="mt-recstate" id="mtRecState"></div>'
+                + '<div class="input-group input-group-sm mt-2"><span class="input-group-text">Quality</span><select class="form-select" id="mtRecQuality"><option value="1080"' + (q === '1080' ? ' selected' : '') + '>1080p (YouTube)</option><option value="720"' + (q === '720' ? ' selected' : '') + '>720p (lighter computer)</option></select></div>'
+                + '<div class="d-flex gap-1 mt-2">'
+                + '<button class="btn btn-danger btn-sm flex-fill" type="button" data-rec="start"><i class="bx bx-radio-circle-marked"></i> Start recording</button>'
+                + '<button class="btn btn-outline-light btn-sm" type="button" data-rec="pause"><i class="bx bx-pause"></i> Pause</button>'
+                + '<button class="btn btn-outline-light btn-sm" type="button" data-rec="stop"><i class="bx bx-stop"></i> Stop</button></div>'
+                + '<div class="small text-secondary mt-2">Records the stage with every voice, music and sound effect, on this computer first (safe if the tab closes), then saves it to your Meetly library. Afterwards it is transcribed and AI finds highlights under Recordings.' + (C.watermark ? ' On the Free plan the video carries a small “Made with Meetly” mark.' : '') + '</div>'
+                + '<div id="mtRecProgress" class="mt-2"></div><div id="mtLeftovers" class="mt-2"></div></div>';
+        } else if (isAdmin) {
+            rec = '<div class="small text-secondary">Recording needs Chrome or Edge on a computer.</div>';
+        } else {
+            rec = '<div class="small text-secondary">Only the host can record (it is saved to their Meetly library).</div>';
+        }
+
+        box.innerHTML = sec('layout', 'Layout & look', 'bx-layout', layout)
+            + sec('occasion', 'Occasions & effects', 'bx-party', occ)
+            + sec('sounds', 'Sound effects', 'bx-volume-full', sounds)
+            + sec('music', 'Background music', 'bx-music', music)
+            + sec('media', 'Screens & media', 'bx-images', media)
+            + sec('text', 'Names, banner, cards & timer', 'bx-text', text)
+            + sec('record', 'Record', 'bx-radio-circle-marked', rec);
+        refreshStudioState();
+        renderLeftovers();
+    }
+
+    function refreshStudioState() {
+        const box = $('mtStudio');
+        if (!box || !box.innerHTML) return;
+        const sc = S.scene;
+        qsa('[data-layout]', box).forEach((b) => b.classList.toggle('active', (sc.layout || 'auto') === b.dataset.layout));
+        qsa('[data-scene-sel]', box).forEach((s) => {
+            const v = sc[s.dataset.sceneSel];
+            if (document.activeElement !== s) s.value = v === null || v === undefined ? (s.dataset.sceneSel === 'themeId' ? String(C.themeId || '') : 'brand') : String(v);
+        });
+        qsa('[data-scene-bool]', box).forEach((c) => (c.checked = sc[c.dataset.sceneBool] !== false && !!(sc[c.dataset.sceneBool] || c.dataset.sceneBool === 'names')));
+        const activeFx = new Set();
+        for (const it of sc.overlays || []) if (it.type === 'fx' && !it.pack && R && R.end(it) > Meet.stageT() + 0.2) Object.keys(it.fx || {}).forEach((k) => activeFx.add(k));
+        qsa('[data-fx]', box).forEach((b) => b.classList.toggle('active', activeFx.has(b.dataset.fx)));
+        const fr = (sc.overlays || []).find((it) => it.type === 'frame' && !it.pack && R && R.end(it) > Meet.stageT() + 0.2);
+        const fs = $('mtFrameSel');
+        if (fs && document.activeElement !== fs) fs.value = fr ? fr.frame.key : '';
+        const packs = Array.from(new Set((sc.overlays || []).filter((it) => it.pack && R && R.end(it) > Meet.stageT() + 0.2 && it.type !== 'text' && it.type !== 'sticker').map((it) => it.pack)));
+        const note = $('mtOccNote');
+        if (note) note.innerHTML = packs.length ? 'On now: ' + packs.map((k) => {
+            const o = R.occasion(k);
+            return '<span class="badge bg-info text-white me-1">' + esc(o ? o.name : k) + ' <i class="bx bx-x" role="button" data-occ-off="' + esc(k) + '"></i></span>';
+        }).join('') : '';
+        const occSel = $('mtOccSel');
+        if (occSel && R) {
+            const o = R.occasion(occSel.value);
+            if (o && o.note && note) note.innerHTML += '<div class="small text-secondary mt-1"><i class="bx bx-info-circle"></i> ' + esc(o.note) + '</div>';
+        }
+        const bt = $('mtBannerText');
+        if (bt && document.activeElement !== bt && sc.banner) {
+            bt.value = sc.banner.text || '';
+            $('mtBannerMode').value = sc.banner.mode || 'bar';
+        }
+        renderNowPlaying();
+        renderMediaList();
+        renderRecState();
+    }
+
+    document.addEventListener('change', (e) => {
+        const el = e.target;
+        if (el.dataset && el.dataset.sceneSel) {
+            const key = el.dataset.sceneSel, val = el.value;
+            editScene((sc) => (sc[key] = key === 'themeId' ? Number(val) || null : val));
+        } else if (el.dataset && el.dataset.sceneBool) {
+            const key = el.dataset.sceneBool, val = el.checked;
+            editScene((sc) => (sc[key] = val));
+        } else if (el.id === 'mtFrameSel') {
+            const key = el.value;
+            editScene((sc) => {
+                S.endItems(sc, (it) => it.type === 'frame' && !it.pack);
+                if (key) sc.overlays.push({ id: Meet.uid('f'), type: 'frame', start: Meet.stageT(), in: 0, out: 1e6, speed: 1, frame: { key }, opacity: 1, fadeIn: 0.8, fadeOut: 0.8 });
+            });
+        } else if (el.id === 'mtOccSel') {
+            refreshStudioState();
+        } else if (el.id === 'mtMediaUpload' && el.files && el.files[0]) {
+            uploadMedia(el.files[0]);
+            el.value = '';
+        } else if (el.id === 'mtMusicUpload' && el.files && el.files[0]) {
+            uploadMusic(el.files[0]);
+            el.value = '';
+        }
+    });
+
+    document.addEventListener('click', async (e) => {
+        const t = e.target;
+        const lay = t.closest('[data-layout]');
+        if (lay) {
+            editScene((sc) => (sc.layout = lay.dataset.layout));
+            return;
+        }
+        const occ = t.closest('[data-occ]');
+        if (occ) {
+            const key = $('mtOccSel').value;
+            const greetOnly = occ.dataset.occ === 'greet';
+            editScene((sc) => {
+                if (!greetOnly) S.endItems(sc, (it) => !!it.pack && (it.type === 'fx' || it.type === 'frame'));
+                sc.overlays.push(...S.occasionItems(key, greetOnly ? { frame: false, fx: false } : {}));
+            });
+            return;
+        }
+        const off = t.closest('[data-occ-off]');
+        if (off) {
+            editScene((sc) => S.endItems(sc, (it) => it.pack === off.dataset.occOff));
+            return;
+        }
+        const fx = t.closest('[data-fx]');
+        if (fx) {
+            const key = fx.dataset.fx;
+            editScene((sc) => {
+                const now = Meet.stageT();
+                const on = (sc.overlays || []).some((it) => it.type === 'fx' && !it.pack && it.fx && it.fx[key] && R.end(it) > now + 0.2);
+                if (on) S.endItems(sc, (it) => it.type === 'fx' && !it.pack && it.fx && it.fx[key]);
+                else sc.overlays.push({ id: Meet.uid('x'), type: 'fx', start: now, in: 0, out: 1e6, speed: 1, fx: { [key]: R.FX[key].def || 0.6 }, fadeIn: 1, fadeOut: 1 });
+            });
+            return;
+        }
+        if (t.closest('[data-clear-fx]')) {
+            editScene((sc) => S.endItems(sc, () => true));
+            return;
+        }
+        const card = t.closest('[data-card]');
+        if (card) {
+            const key = card.dataset.card;
+            let title = '';
+            if (key === 'title') {
+                title = prompt('Title on the card:', Meet.room.title || C.title || '');
+                if (title === null) return;
+            }
+            const min = Number(($('mtCardMin') || {}).value) || 0;
+            editScene((sc) => {
+                sc.card = key ? { key, title, start: Meet.stageT(), until: key === 'starting' && min > 0 ? Math.round(Meet.now() + min * 60000) : null } : null;
+            });
+            return;
+        }
+        const ban = t.closest('[data-banner]');
+        if (ban) {
+            const text = ($('mtBannerText').value || '').trim();
+            const mode = $('mtBannerMode').value;
+            editScene((sc) => (sc.banner = ban.dataset.banner === 'show' && text ? { text: text.slice(0, 160), mode, start: Meet.stageT() } : null));
+            return;
+        }
+        const tm = t.closest('[data-timer]');
+        if (tm) {
+            const a = tm.dataset.timer;
+            editScene((sc) => {
+                if (a === 'stop') sc.timer = null;
+                else if (a === 'add' && sc.timer) sc.timer.until = Math.max(sc.timer.until, Math.round(Meet.now())) + 60000;
+                else if (a === 'start') {
+                    const min = Math.max(1, Number($('mtTimerMin').value) || 10);
+                    sc.timer = { label: ($('mtTimerLabel').value || '').trim().slice(0, 40), until: Math.round(Meet.now() + min * 60000), dur: min * 60 };
+                }
+            });
+            return;
+        }
+        if (t.closest('[data-chatpin-clear]')) {
+            editScene((sc) => (sc.chatPin = null));
+            return;
+        }
+        if (t.closest('[data-names-all]')) {
+            const now = Meet.stageT();
+            editScene((sc) => {
+                sc.lower = sc.lower || {};
+                for (const p of Meet.people.values()) sc.lower[p.peerId] = { name: p.name, title: p.headline || '', start: now, end: now + 8 };
+            });
+            return;
+        }
+        const md = t.closest('[data-media]');
+        if (md) {
+            const a = md.dataset.media;
+            if (a === 'screen') M.startScreen().catch((err) => err && err.name !== 'NotAllowedError' && Meet.toast('error', err.message));
+            else if (a === 'cam2') pickSecondCamera();
+            else if (a === 'library') libraryPicker('media');
+            return;
+        }
+        const mctl = t.closest('[data-mctl]');
+        if (mctl) {
+            mediaControl(mctl.dataset.mctl, mctl.dataset.id);
+            return;
+        }
+        const r = t.closest('[data-rec]');
+        if (r) {
+            const a = r.dataset.rec;
+            if (a === 'start') recordStart();
+            else if (a === 'pause') Meet.recorder.pause();
+            else if (a === 'stop') recordStop();
+            return;
+        }
+        const mu = t.closest('[data-music]');
+        if (mu) {
+            musicControl(mu.dataset.music);
+            return;
+        }
+        if (t.closest('[data-music-lib]')) {
+            libraryPicker('music');
+            return;
+        }
+        const pick = t.closest('[data-pick]');
+        if (pick) {
+            pickResult(JSON.parse(pick.dataset.pick), pick);
+            return;
+        }
+        const prev = t.closest('[data-preview]');
+        if (prev) {
+            previewAudio(prev.dataset.preview, prev);
+            return;
+        }
+        const lo = t.closest('[data-leftover]');
+        if (lo) leftoverAction(lo.dataset.leftover, Number(lo.dataset.id));
+        if (t.id === 'mtSfxFind') search('sfx');
+        if (t.id === 'mtMusicFind') search('music');
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        if (e.target.id === 'mtSfxQ') {
+            e.preventDefault();
+            search('sfx');
+        } else if (e.target.id === 'mtMusicQ') {
+            e.preventDefault();
+            search('music');
+        }
+    });
+
+    // --- music, sounds and media from the owner's library (the host)
+
+    let previewEl = null;
+    function previewAudio(url, btn) {
+        if (previewEl && previewEl.src === url && !previewEl.paused) {
+            previewEl.pause();
+            btn.innerHTML = '<i class="bx bx-play"></i>';
+            return;
+        }
+        if (previewEl) previewEl.pause();
+        qsa('[data-preview]').forEach((b) => (b.innerHTML = '<i class="bx bx-play"></i>'));
+        previewEl = new Audio(url);
+        previewEl.volume = 0.6;
+        previewEl.play().catch(() => Meet.toast('error', 'That preview did not play.'));
+        btn.innerHTML = '<i class="bx bx-pause"></i>';
+        previewEl.onended = () => (btn.innerHTML = '<i class="bx bx-play"></i>');
+    }
+    async function search(kind) {
+        const q = ($(kind === 'sfx' ? 'mtSfxQ' : 'mtMusicQ').value || '').trim();
+        const out = $(kind === 'sfx' ? 'mtSfxResults' : 'mtMusicResults');
+        out.innerHTML = '<div class="small text-secondary p-2"><i class="bx bx-loader-alt bx-spin"></i> Searching the free library…</div>';
+        try {
+            const res = await Studio.get(Studio.routes.musicSearch, { q, category: kind === 'sfx' ? 'sfx' : 'music' });
+            const rows = (res.data && res.data.results) || [];
+            out.innerHTML = rows.length ? rows.map((r) => '<div class="mt-result"><button type="button" class="mt-icon-btn" data-preview="' + esc(r.previewUrl) + '" title="Listen (only you)"><i class="bx bx-play"></i></button><div class="mt-rtext"><strong>' + esc(r.title) + '</strong><small>' + esc((r.creator || '') + (r.duration ? ' · ' + Meet.fmt(r.duration) : '') + ' · ' + r.licenseLabel) + '</small></div>'
+                + '<button type="button" class="btn btn-sm btn-primary" data-pick=\'' + esc(JSON.stringify({ kind, openverseId: r.id, title: r.title, credit: r.needsCredit ? r.attribution : '' })) + '\'>' + (kind === 'sfx' ? 'Add' : 'Play') + '</button></div>').join('')
+                : '<div class="small text-secondary p-2">Nothing found. Try other words.</div>';
+        } catch (err) {
+            out.innerHTML = '<div class="small text-danger p-2">' + esc(err.message) + '</div>';
+        }
+    }
+    async function libraryPicker(kind) {
+        const out = $(kind === 'music' ? 'mtMusicResults' : 'mtMediaResults');
+        out.innerHTML = '<div class="small text-secondary p-2"><i class="bx bx-loader-alt bx-spin"></i> Loading your library…</div>';
+        try {
+            const params = { per: 40 };
+            if (kind === 'music') params.kind = 'audio';
+            const res = await Studio.get(Studio.routes.library, params);
+            let rows = (res.data || []).filter((m) => m.status === 'ready' && (kind === 'music' ? m.kind === 'audio' : m.kind === 'image' || m.kind === 'video'));
+            out.innerHTML = rows.length ? rows.map((m) => '<div class="mt-result">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : '<i class="bx ' + (m.kind === 'audio' ? 'bx-music' : m.kind === 'video' ? 'bx-movie' : 'bx-image') + ' mt-rico"></i>') + '<div class="mt-rtext"><strong>' + esc(m.name) + '</strong><small>' + esc(m.sourceLabel + (m.duration ? ' · ' + Meet.fmt(m.duration) : '')) + '</small></div>'
+                + '<button type="button" class="btn btn-sm btn-primary" data-pick=\'' + esc(JSON.stringify({ kind: kind === 'music' ? 'music' : 'media', mediaId: m.id, title: m.name, credit: m.attribution || '' })) + '\'>' + (kind === 'music' ? 'Play' : 'Add') + '</button></div>').join('')
+                : '<div class="small text-secondary p-2">Nothing in your library yet.</div>';
+        } catch (err) {
+            out.innerHTML = '<div class="small text-danger p-2">' + esc(err.message) + '</div>';
+        }
+    }
+    async function linkFor(mediaId) {
+        const res = await Studio.get(C.rec.mediaLink, { id: mediaId });
+        return res.data;
+    }
+    async function pickResult(p, btn) {
+        btn.disabled = true;
+        const label = btn.textContent;
+        btn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i>';
+        try {
+            let mediaId = p.mediaId;
+            if (!mediaId && p.openverseId) {
+                const imp = await Studio.api('POST', Studio.routes.musicImport, { openverseId: p.openverseId });
+                mediaId = imp.data.id;
+            }
+            const link = await linkFor(mediaId);
+            if (p.kind === 'sfx') {
+                const list = customSfx();
+                list.push({ title: p.title.slice(0, 40), url: link.url });
+                localStorage.setItem('meet:sfx', JSON.stringify(list.slice(-24)));
+                renderSfxMenu();
+                renderStudio();
+                Meet.toast('success', 'Added to your sound board. The link works for 12 hours; add it again for a later meeting.');
+            } else if (p.kind === 'music') {
+                editScene((sc) => (sc.music = { url: link.url, title: p.title, credit: p.credit || '', startedAt: Meet.stageT(), volume: (sc.music && sc.music.volume) || 0.35, loop: true, duck: true }));
+            } else {
+                addMediaToScene(link, p.title);
+            }
+        } catch (err) {
+            Meet.toast('error', err.message);
+        } finally {
+            btn.disabled = false;
+            btn.textContent = label;
+        }
+    }
+    function addMediaToScene(link, title) {
+        editScene((sc) => {
+            sc.media = (sc.media || []).concat([{ id: Meet.uid('m'), kind: link.kind === 'image' ? 'image' : 'video', url: link.url, name: title || link.name || 'Media', startedAt: Meet.stageT(), volume: 1, loop: false, onStage: true }]);
+            if (sc.layout === 'auto' || sc.layout === 'grid') sc.layout = 'screen';
+        });
+    }
+    async function uploadMedia(file) {
+        const out = $('mtMediaResults');
+        out.innerHTML = '<div class="small text-secondary p-2"><i class="bx bx-loader-alt bx-spin"></i> Uploading ' + esc(file.name) + '… <span id="mtUpPct">0%</span></div>';
+        try {
+            const m = await Studio.upload(file, { name: file.name, source: 'upload' }, (p) => {
+                const el = $('mtUpPct');
+                if (el) el.textContent = Math.round(p * 100) + '%';
+            });
+            addMediaToScene(await linkFor(m.id), file.name);
+            out.innerHTML = '';
+        } catch (err) {
+            out.innerHTML = '<div class="small text-danger p-2">' + esc(err.message) + '</div>';
+        }
+    }
+    async function uploadMusic(file) {
+        const out = $('mtMusicResults');
+        out.innerHTML = '<div class="small text-secondary p-2"><i class="bx bx-loader-alt bx-spin"></i> Uploading ' + esc(file.name) + '… <span id="mtMusicPct">0%</span></div>';
+        try {
+            const m = await Studio.upload(file, { kind: 'audio', name: file.name, source: 'upload' }, (p) => {
+                const el = $('mtMusicPct');
+                if (el) el.textContent = Math.round(p * 100) + '%';
+            });
+            const link = await linkFor(m.id);
+            const title = file.name.replace(/\.[a-z0-9]+$/i, '');
+            editScene((sc) => (sc.music = { url: link.url, title, credit: '', startedAt: Meet.stageT(), volume: (sc.music && sc.music.volume) || 0.35, loop: true, duck: true }));
+            out.innerHTML = '';
+        } catch (err) {
+            out.innerHTML = '<div class="small text-danger p-2">' + esc(err.message) + '</div>';
+        }
+    }
+    function renderMediaList() {
+        const box = $('mtMediaList');
+        if (!box) return;
+        const list = S.scene.media || [];
+        const mine = M.screens;
+        box.innerHTML = mine.map((s) => '<div class="mt-result"><i class="bx ' + (s.kind === 'cam2' ? 'bx-camera' : 'bx-desktop') + ' mt-rico"></i><div class="mt-rtext"><strong>' + esc(s.label) + '</strong><small>Yours, live</small></div><button class="btn btn-sm btn-outline-danger" type="button" data-mctl="unshare" data-id="' + esc(s.id) + '">Stop</button></div>').join('')
+            + list.map((m) => {
+                const paused = m.pausedAt !== undefined && m.pausedAt !== null;
+                return '<div class="mt-result"><i class="bx ' + (m.kind === 'image' ? 'bx-image' : 'bx-movie') + ' mt-rico"></i><div class="mt-rtext"><strong>' + esc(m.name) + '</strong><small>' + (m.kind === 'video' ? (paused ? 'Paused' : 'Playing') : 'Picture') + '</small></div>'
+                    + (m.kind === 'video' ? '<button class="mt-icon-btn" type="button" data-mctl="' + (paused ? 'play' : 'pause') + '" data-id="' + esc(m.id) + '"><i class="bx ' + (paused ? 'bx-play' : 'bx-pause') + '"></i></button><button class="mt-icon-btn" type="button" data-mctl="restart" data-id="' + esc(m.id) + '" title="From the start"><i class="bx bx-revision"></i></button>' : '')
+                    + '<button class="mt-icon-btn" type="button" data-mctl="remove" data-id="' + esc(m.id) + '" title="Remove"><i class="bx bx-trash"></i></button></div>';
+            }).join('');
+    }
+    Meet.on('local-screens', () => renderMediaList());
+    function mediaControl(a, id) {
+        if (a === 'unshare') {
+            M.stopScreen(id);
+            return;
+        }
+        editScene((sc) => {
+            const m = (sc.media || []).find((x) => x.id === id);
+            if (!m) return;
+            const t = Meet.stageT();
+            if (a === 'remove') sc.media = sc.media.filter((x) => x.id !== id);
+            else if (a === 'pause' && (m.pausedAt === undefined || m.pausedAt === null)) m.pausedAt = t;
+            else if (a === 'play' && m.pausedAt !== undefined && m.pausedAt !== null) {
+                m.startedAt = t - (m.pausedAt - m.startedAt);
+                m.pausedAt = null;
+            } else if (a === 'restart') {
+                m.startedAt = t;
+                m.pausedAt = null;
+            }
+        });
+    }
+    async function pickSecondCamera() {
+        await M.listDevices();
+        const cams = M.devices.cams;
+        if (cams.length < 2) {
+            Meet.toast('info', 'Only one camera is connected. Plug in another (or a capture card) and try again.');
+            return;
+        }
+        const cur = M.camRaw && M.camRaw.getVideoTracks()[0] ? M.camRaw.getVideoTracks()[0].getSettings().deviceId : M.prefs.camId;
+        const other = cams.find((c) => c.deviceId !== cur) || cams[1];
+        const names = cams.map((c, i) => (i + 1) + '. ' + (c.label || 'Camera ' + (i + 1))).join('\n');
+        const n = prompt('Which camera? Type its number:\n' + names, String(cams.indexOf(other) + 1));
+        if (n === null) return;
+        const pickCam = cams[Math.max(0, Math.min(cams.length - 1, Number(n) - 1))];
+        M.startExtraCam(pickCam.deviceId).catch((err) => Meet.toast('error', M.friendly(err, 'camera').message));
+    }
+    function renderNowPlaying() {
+        const box = $('mtNowPlaying');
+        if (!box) return;
+        const m = S.scene.music;
+        if (!m) {
+            box.innerHTML = '<div class="small text-secondary">No music playing.</div>';
+            return;
+        }
+        const paused = m.pausedAt !== undefined && m.pausedAt !== null;
+        box.innerHTML = '<div class="mt-now"><i class="bx bx-music"></i><div class="mt-rtext"><strong>' + esc(m.title || 'Music') + '</strong><small>' + esc(m.credit ? 'Credit: ' + m.credit : 'Playing for everyone') + '</small></div>'
+            + '<button class="mt-icon-btn" type="button" data-music="' + (paused ? 'play' : 'pause') + '"><i class="bx ' + (paused ? 'bx-play' : 'bx-pause') + '"></i></button><button class="mt-icon-btn" type="button" data-music="stop" title="Stop"><i class="bx bx-stop"></i></button></div>'
+            + '<label class="form-label small d-flex justify-content-between mt-1">Volume <span>' + Math.round((m.volume || 0.35) * 100) + '%</span></label><input type="range" class="form-range" min="0" max="100" value="' + Math.round((m.volume || 0.35) * 100) + '" id="mtMusicVol">'
+            + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtMusicDuck"' + (m.duck !== false ? ' checked' : '') + '><label class="form-check-label" for="mtMusicDuck">Lower the music while people talk</label></div>';
+    }
+    function musicControl(a) {
+        editScene((sc) => {
+            const m = sc.music;
+            if (!m) return;
+            const t = Meet.stageT();
+            if (a === 'stop') sc.music = null;
+            else if (a === 'pause' && (m.pausedAt === undefined || m.pausedAt === null)) m.pausedAt = t;
+            else if (a === 'play' && m.pausedAt !== undefined && m.pausedAt !== null) {
+                m.startedAt = t - (m.pausedAt - m.startedAt);
+                m.pausedAt = null;
+            }
+        });
+    }
+    let volTimer = null;
+    document.addEventListener('input', (e) => {
+        if (e.target.id !== 'mtMusicVol') return;
+        const v = Number(e.target.value) / 100;
+        Meet.music.volume = v;
+        if (Meet.audio.music) Meet.audio.music.gain.value = v;
+        clearTimeout(volTimer);
+        volTimer = setTimeout(() => editScene((sc) => sc.music && (sc.music.volume = v)), 300);
+    });
+    document.addEventListener('change', (e) => {
+        if (e.target.id === 'mtMusicDuck') {
+            const on = e.target.checked;
+            editScene((sc) => sc.music && (sc.music.duck = on));
+        }
+    });
+
+    // --- recording
+
+    async function recordStart() {
+        if (!canRecord()) return;
+        const people = Math.max(0, Meet.people.size - 1);
+        if (!confirm('Start recording?\n\nEveryone' + (people ? ' (' + people + ' other' + (people > 1 ? 's' : '') + ')' : '') + ' will see a REC sign. Keep this tab open while recording; you can use other windows.')) return;
+        try {
+            const quality = ($('mtRecQuality') || {}).value || localStorage.getItem('meet:quality') || '1080';
+            try {
+                localStorage.setItem('meet:quality', quality);
+            } catch (e) { /* not kept */ }
+            await Meet.recorder.start({ quality });
+            Meet.toast('success', 'Recording. Everyone sees the REC sign.');
+            Meet.audio.playSfx('ding', 0.3);
+        } catch (e) {
+            Meet.toast('error', e.message, 'Recording did not start');
+        }
+        renderRecState();
+    }
+    async function recordStop() {
+        const Rec = Meet.recorder;
+        if (Rec.state !== 'recording' && Rec.state !== 'paused') return;
+        if (!confirm('Stop the recording? It will be saved to your library and transcribed.')) return;
+        await Rec.stop();
+        renderRecState();
+    }
+    function recordToggle() {
+        const Rec = Meet.recorder;
+        if (Rec.state === 'recording' || Rec.state === 'paused') recordStop();
+        else recordStart();
+    }
+    function renderRecState() {
+        const el = $('mtRecState');
+        if (!el) return;
+        const Rec = Meet.recorder;
+        const st = Rec.state;
+        el.innerHTML = st === 'recording' ? '<span class="mt-recdot"></span> Recording <b id="mtRecElapsed">' + Meet.fmt(Rec.elapsed()) + '</b> <small class="text-secondary" id="mtRecFps"></small>' + (Rec.inMemory ? ' <span class="badge bg-warning text-dark">in memory</span>' : '')
+            : st === 'paused' ? '<i class="bx bx-pause-circle"></i> Paused at <b id="mtRecElapsed">' + Meet.fmt(Rec.elapsed()) + '</b>'
+                : st === 'starting' || st === 'stopping' ? '<i class="bx bx-loader-alt bx-spin"></i> ' + (st === 'starting' ? 'Starting…' : 'Stopping…')
+                    : '<i class="bx bx-radio-circle"></i> Not recording';
+        qsa('[data-rec]').forEach((b) => {
+            const a = b.dataset.rec;
+            b.disabled = a === 'start' ? st !== 'idle' : st !== 'recording' && st !== 'paused';
+            if (a === 'pause') b.innerHTML = st === 'paused' ? '<i class="bx bx-play"></i> Resume' : '<i class="bx bx-pause"></i> Pause';
+        });
+    }
+    Meet.on('rec-state', () => {
+        renderRecState();
+        refreshLocalButtons();
+    });
+    Meet.on('rec-progress', ({ phase, p, info }) => {
+        const html = phase === 'done'
+            ? '<div class="alert alert-success py-2 small mb-0"><i class="bx bx-check-circle"></i> Saved. ' + (info.url ? '<a href="' + esc(info.url) + '" target="_blank" rel="noopener">Open the recording</a> (the transcript and highlights appear there).' : 'Find it under Recordings.') + '</div>'
+            : phase === 'error'
+                ? '<div class="alert alert-danger py-2 small mb-0"><i class="bx bx-error"></i> Not saved yet: ' + esc(info.error || '') + '. It is safe on this computer; try again below.</div>'
+                : '<div class="small">' + esc(Meet.recorder.label(phase)) + '… ' + Math.round(p * 100) + '%</div><div class="progress mt-1" style="height:6px"><div class="progress-bar" style="width:' + Math.round(p * 100) + '%"></div></div>';
+        const box = $('mtRecProgress');
+        if (box) box.innerHTML = html;
+        const end = $('mtEndSaving');
+        if (end) {
+            end.innerHTML = html;
+            show(end, true);
+        }
+        if (phase === 'done') {
+            Meet.toast('success', 'The recording is saved to your library.', 'Saved');
+            $('mtEndText').textContent = '';
+            renderLeftovers();
+        }
+        if (phase === 'error') renderLeftovers();
+    });
+
+    let leftovers = [];
+    async function checkLeftovers() {
+        leftovers = await Meet.recorder.leftovers();
+        renderLeftovers();
+        if (leftovers.length) Meet.toast('warning', 'A recording from earlier was not saved yet. Open Studio > Record to save it.', 'Unsaved recording');
+    }
+    function renderLeftovers() {
+        const box = $('mtLeftovers');
+        if (!box) return;
+        Meet.recorder.leftovers().then((list) => {
+            leftovers = list.filter((l) => !Meet.recorder.saving || !Meet.recorder.info || l.info.id !== Meet.recorder.info.id);
+            box.innerHTML = leftovers.map((l) => '<div class="mt-leftover"><div><strong>' + esc(l.info.title) + '</strong><small>' + Studio.bytes(l.bytes) + (l.info.durationMs ? ' · ' + Meet.fmt(l.info.durationMs / 1000) : '') + (l.info.error ? ' · ' + esc(l.info.error) : '') + '</small></div>'
+                + '<div class="d-flex gap-1 mt-1"><button class="btn btn-sm btn-primary" type="button" data-leftover="save" data-id="' + l.info.id + '">Save now</button><button class="btn btn-sm btn-outline-light" type="button" data-leftover="download" data-id="' + l.info.id + '">Download</button><button class="btn btn-sm btn-outline-danger" type="button" data-leftover="discard" data-id="' + l.info.id + '">Discard</button></div></div>').join('');
+        }).catch(() => null);
+    }
+    async function leftoverAction(a, id) {
+        const l = leftovers.find((x) => x.info.id === id);
+        if (!l) return;
+        if (a === 'save') {
+            Meet.recorder.resume(l.info).catch((e) => Meet.toast('error', e.message));
+        } else if (a === 'download') {
+            Meet.recorder.download(l.info).catch((e) => Meet.toast('error', e.message));
+        } else if (a === 'discard') {
+            if (!confirm('Delete this unsaved recording from this computer? This cannot be undone.')) return;
+            await Meet.recorder.discard(l.info);
+            renderLeftovers();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Start
+    // ------------------------------------------------------------------
+
+    // Opened inside Messenger / Facebook / Instagram...: those built-in browsers usually refuse the camera and mic
+    function inAppNote() {
+        const link = C.joinUrl || location.origin + location.pathname;
+        const chrome = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(link) + ';end';
+        const box = document.createElement('div');
+        box.className = 'mt-inapp';
+        box.innerHTML = '<div class="mt-inapp-title"><i class="bx bx-error-circle"></i> Open this in ' + (Meet.ios ? 'Safari' : 'Chrome') + ' to use your camera and mic</div>'
+            + '<p>You opened the link inside an app (like Messenger or Facebook). Its built-in browser blocks the camera and microphone.</p>'
+            + (Meet.android
+                ? '<a class="btn btn-light btn-sm" href="' + esc(chrome) + '"><i class="bx bxl-chrome me-1"></i>Open in Chrome</a> '
+                : '<p class="mb-2"><b>Tap ••• (or the share icon) at the top or bottom → "Open in Safari" / "Open in browser".</b></p>')
+            + '<button type="button" class="btn btn-outline-light btn-sm" id="mtCopyJoin"><i class="bx bx-copy me-1"></i>Copy the link</button>';
+        const form = qs('.mt-pre-form');
+        form.insertBefore(box, form.firstChild);
+        $('mtCopyJoin').onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject())
+            .then(() => Meet.toast('success', 'Link copied. Paste it in ' + (Meet.ios ? 'Safari' : 'Chrome') + '.'))
+            .catch(() => window.prompt('Copy this link and open it in your browser:', link));
+    }
+    if (Meet.inApp) inAppNote();
+
+    // phones start the sound only after a tap: the first tap anywhere wakes it (and any voice already waiting)
+    const wake = () => {
+        try {
+            Meet.audio.resume();
+        } catch (e) { /* no sound engine */ }
+        Meet.rtc.peers.forEach((p) => p.audio && p.audio.paused && p.audio.play().catch(() => null));
+    };
+    document.addEventListener('touchend', wake, { passive: true });
+    document.addEventListener('click', wake);
+
+    if (!window.RTCPeerConnection || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        $('mtPreNote').innerHTML = '<div class="text-warning"><i class="bx bx-error"></i> ' + (Meet.inApp
+            ? 'This app\'s built-in browser cannot join video meetings. Open the link in ' + (Meet.ios ? 'Safari' : 'Chrome') + ' (see above).'
+            : 'This browser cannot join video meetings. Use Chrome, Edge, Firefox or Safari (up to date).') + '</div>';
+        $('mtJoinBtn').disabled = true;
+    } else {
+        // a sound engine problem must never stop the camera and microphone from starting
+        try {
+            Meet.audio.init();
+            Meet.audio.setHearEffects(M.prefs.hearFx !== false);
+        } catch (e) {
+            console.warn('Meet: the sound engine did not start', e);
+        }
+        startPreview();
+    }
+    screen('mtPre');
+})();

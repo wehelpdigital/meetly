@@ -1,0 +1,1 @@
+@include('errors.layout', ['code' => '404', 'title' => "We couldn't find that page", 'message' => "The link may be old or mistyped. If someone sent you a meeting link, check that the code is complete."])

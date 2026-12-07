@@ -2,8 +2,202 @@
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+@source '../js/**/*.js';
 
+@plugin '@tailwindcss/forms' {
+    strategy: 'class';
+}
+
+/*
+ * Meetly design tokens.
+ *   brand   indigo-violet (primary actions, links, focus)
+ *   accent  coral "live" (recording dots, live badges, highlights)
+ *   ink     midnight navy (dark sections, the meeting room, footer)
+ */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-brand-50: #f2f0ff;
+    --color-brand-100: #e6e2ff;
+    --color-brand-200: #cfc8ff;
+    --color-brand-300: #ada1ff;
+    --color-brand-400: #8b78ff;
+    --color-brand-500: #6e5bff;
+    --color-brand-600: #5b45f2;
+    --color-brand-700: #4b36d1;
+    --color-brand-800: #3d2ca8;
+    --color-brand-900: #302485;
+    --color-brand-950: #1d1552;
+
+    --color-accent-50: #fff3f1;
+    --color-accent-100: #ffe3df;
+    --color-accent-200: #ffcbc4;
+    --color-accent-300: #ffa69a;
+    --color-accent-400: #ff7a69;
+    --color-accent-500: #ff5c4d;
+    --color-accent-600: #ec3b2c;
+    --color-accent-700: #c72c1f;
+    --color-accent-800: #a4281e;
+    --color-accent-900: #87271f;
+
+    --color-ink-50: #f5f6fb;
+    --color-ink-100: #e9ebf5;
+    --color-ink-200: #d3d6e8;
+    --color-ink-300: #aeb3d0;
+    --color-ink-400: #8389ad;
+    --color-ink-500: #5f6590;
+    --color-ink-600: #474c74;
+    --color-ink-700: #33375a;
+    --color-ink-800: #1f2240;
+    --color-ink-900: #0f1024;
+    --color-ink-950: #090a1a;
+
+    --shadow-soft: 0 1px 2px rgb(15 16 36 / 0.04), 0 8px 24px -8px rgb(15 16 36 / 0.12);
+    --shadow-lift: 0 2px 4px rgb(15 16 36 / 0.05), 0 24px 48px -16px rgb(48 36 133 / 0.28);
+    --shadow-glow: 0 0 0 1px rgb(110 91 255 / 0.15), 0 20px 60px -20px rgb(110 91 255 / 0.55);
+
+    --radius-4xl: 2rem;
+
+    --animate-float: float 6s ease-in-out infinite;
+    --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
+    --animate-fade-up: fade-up 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+    @keyframes float {
+        0%,
+        100% {
+            transform: translateY(0);
+        }
+        50% {
+            transform: translateY(-10px);
+        }
+    }
+    @keyframes pulse-dot {
+        0%,
+        100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+        50% {
+            opacity: 0.55;
+            transform: scale(0.82);
+        }
+    }
+    @keyframes fade-up {
+        from {
+            opacity: 0;
+            transform: translateY(16px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}
+
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+        scroll-behavior: smooth;
+    }
+    body {
+        @apply bg-white text-ink-900 antialiased;
+        font-feature-settings: 'ss01', 'cv11';
+    }
+    ::selection {
+        @apply bg-brand-200 text-brand-950;
+    }
+    [x-cloak] {
+        display: none !important;
+    }
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-brand-500;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        html {
+            scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+@layer components {
+    /* Buttons ---------------------------------------------------------------- */
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition duration-150 select-none disabled:pointer-events-none disabled:opacity-55;
+    }
+    .btn-lg {
+        @apply rounded-2xl px-6 py-3.5 text-base;
+    }
+    .btn-sm {
+        @apply rounded-lg px-3 py-1.5 text-xs;
+    }
+    .btn-primary {
+        @apply bg-brand-600 text-white shadow-[0_8px_20px_-8px_rgb(91_69_242/0.7)] hover:bg-brand-700 active:bg-brand-800;
+    }
+    .btn-accent {
+        @apply bg-accent-500 text-white shadow-[0_8px_20px_-8px_rgb(255_92_77/0.7)] hover:bg-accent-600;
+    }
+    .btn-dark {
+        @apply bg-ink-900 text-white hover:bg-ink-800;
+    }
+    .btn-light {
+        @apply bg-white text-ink-900 ring-1 ring-ink-200 hover:bg-ink-50 hover:ring-ink-300;
+    }
+    .btn-ghost {
+        @apply text-ink-700 hover:bg-ink-100 hover:text-ink-900;
+    }
+    .btn-danger {
+        @apply bg-red-600 text-white hover:bg-red-700;
+    }
+    .btn-white {
+        @apply bg-white text-brand-700 hover:bg-brand-50;
+    }
+
+    /* Forms ------------------------------------------------------------------ */
+    .field-label {
+        @apply mb-1.5 block text-sm font-semibold text-ink-800;
+    }
+    .field {
+        @apply block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-sm text-ink-900 shadow-xs ring-1 ring-ink-200 transition ring-inset placeholder:text-ink-400 focus:ring-2 focus:ring-brand-500 focus:outline-none disabled:bg-ink-50 disabled:text-ink-500;
+    }
+    .field-error {
+        @apply mt-1.5 text-sm font-medium text-red-600;
+    }
+    .field-hint {
+        @apply mt-1.5 text-xs text-ink-500;
+    }
+    .checkbox {
+        @apply size-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500;
+    }
+
+    /* Surfaces --------------------------------------------------------------- */
+    .card {
+        @apply rounded-2xl bg-white shadow-soft ring-1 ring-ink-100;
+    }
+    .badge {
+        @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap;
+    }
+    .eyebrow {
+        @apply inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold tracking-wide text-brand-700 uppercase ring-1 ring-brand-100;
+    }
+    .live-dot {
+        @apply inline-block size-2 animate-pulse-dot rounded-full bg-accent-500;
+    }
+    .text-gradient {
+        @apply bg-gradient-to-r from-brand-600 via-brand-500 to-accent-500 bg-clip-text text-transparent;
+    }
+    .container-page {
+        @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+    }
+    .prose-meetly {
+        @apply text-ink-700 [&_a]:font-semibold [&_a]:text-brand-700 [&_a]:underline-offset-2 hover:[&_a]:underline [&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-ink-900 [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-ink-900 [&_li]:mt-1.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_p]:leading-7 [&_ul]:list-disc [&_ul]:pl-6;
+    }
 }
