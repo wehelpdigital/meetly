@@ -8,7 +8,9 @@ use Illuminate\Support\Str;
 
 /**
  * One file in a user's library (port of DS AXIS's StudioMedia): a meeting
- * recording, its audio copy, an edited copy, a clip, a brand logo. The bytes
+ * recording, its audio copy, an edited copy, a clip, a brand logo, a file
+ * someone shared in a meeting's chat (kind "file", source "chat": counted in
+ * the owner's storage, kept out of the Studio's pickers). The bytes
  * live on the media disk (local in development, the bucket in production)
  * under media/{usersId}/...; the browser always reads them through
  * route('media.file') (same origin, so canvases are never tainted).
@@ -21,7 +23,7 @@ class MeetMedia extends MeetModel
 
     public const SOURCES = [
         'record' => 'Recorded', 'upload' => 'Uploaded', 'export' => 'Export', 'clip' => 'Clip',
-        'edit' => 'Edited copy', 'brand' => 'Brand', 'meet' => 'Meeting',
+        'edit' => 'Edited copy', 'brand' => 'Brand', 'meet' => 'Meeting', 'chat' => 'Shared in a meeting',
     ];
 
     protected $fillable = [

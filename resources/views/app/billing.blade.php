@@ -25,7 +25,7 @@
             <ul class="mt-5 space-y-2 text-sm text-white/90">
                 <li class="flex items-center gap-2"><x-lucide-users class="size-4 text-white/70" /> Up to {{ $current['maxParticipants'] }} people per meeting</li>
                 <li class="flex items-center gap-2"><x-lucide-timer class="size-4 text-white/70" /> Meetings up to {{ Plans::minutesLabel($current['maxMeetingMinutes']) }}</li>
-                <li class="flex items-center gap-2"><x-lucide-hard-drive class="size-4 text-white/70" /> {{ Plans::storageLabel($current['storageMb']) }} of recordings</li>
+                <li class="flex items-center gap-2"><x-lucide-hard-drive class="size-4 text-white/70" /> {{ Plans::storageLabel($current['storageMb']) }} of storage{{ $summary['storage']['boostMb'] > 0 ? ' + ' . Plans::storageLabel($summary['storage']['boostMb']) . ' extra' : '' }}</li>
             </ul>
             @if ($user->planEndsAt())
                 <div class="mt-6 rounded-2xl bg-white/10 p-3 text-sm ring-1 ring-white/15">
@@ -58,7 +58,8 @@
                     <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-hard-drive class="size-4 text-brand-600" /> Storage</p>
                     <p class="mt-2 text-2xl font-extrabold text-ink-900">{{ MediaStorage::humanBytes($summary['storage']['used']) }}</p>
                     <div class="mt-2 h-2 rounded-full bg-ink-200"><div class="h-2 rounded-full {{ $summary['storage']['percent'] > 90 ? 'bg-red-500' : 'bg-brand-500' }}" style="width: {{ max(2, $summary['storage']['percent']) }}%"></div></div>
-                    <p class="mt-2 text-xs text-ink-500">of {{ Plans::storageLabel($current['storageMb']) }}</p>
+                    <p class="mt-2 text-xs text-ink-500">of {{ Plans::storageLabel($summary['storage']['planMb'] + $summary['storage']['boostMb']) }}</p>
+                    <a href="#storage" class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline">More storage <x-lucide-arrow-down class="size-3.5" /></a>
                 </div>
                 <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
                     <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-captions class="size-4 text-brand-600" /> AI transcripts</p>
@@ -273,6 +274,101 @@
                 </button>
             @endif
         </x-credits.calculator>
+    </section>
+
+    {{-- Storage packs --}}
+    @php
+        $storage = $summary['storage'];
+        $creditsLeft = (float) $credits['left'];
+    @endphp
+    <section id="storage" class="mt-10 scroll-mt-24">
+        <div>
+            <h2 class="text-xl font-extrabold text-ink-900">Storage</h2>
+            <p class="mt-1 max-w-3xl text-sm text-ink-600">Recordings, uploads and files shared in your meetings all count. {{ Plans::get('free')['name'] }} has {{ Plans::storageLabel(Plans::get('free')['storageMb']) }}, {{ $starter['name'] }} {{ Plans::storageLabel($starter['storageMb']) }}. Need more? Add a pack with your credits: it works at once and lasts {{ collect($storagePacks)->first()['days'] ?? 30 }} days.</p>
+        </div>
+        <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <x-ui.card>
+                <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">In use</p>
+                <p class="mt-2 text-3xl font-extrabold text-ink-900 tabular-nums">{{ MediaStorage::humanBytes($storage['used']) }}</p>
+                <div class="mt-3 h-2 rounded-full bg-ink-200"><div class="h-2 rounded-full {{ $storage['percent'] > 90 ? 'bg-red-500' : 'bg-brand-500' }}" style="width: {{ max(2, $storage['percent']) }}%"></div></div>
+                <p class="mt-2 text-sm text-ink-600">of {{ Plans::storageLabel($storage['planMb'] + $storage['boostMb']) }}: {{ Plans::storageLabel($storage['planMb']) }} with {{ $current['name'] }}{{ $storage['boostMb'] > 0 ? ', ' . Plans::storageLabel($storage['boostMb']) . ' from packs' : '' }}</p>
+                @if ($storageBoosts->isNotEmpty())
+                    <ul class="mt-5 space-y-3 border-t border-ink-100 pt-4 text-sm">
+                        @foreach ($storageBoosts as $boost)
+                            <li class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <p class="font-semibold text-ink-900">+{{ Plans::storageLabel($boost->mb) }}</p>
+                                    <p class="text-xs text-ink-500">
+                                        @if ($boost->starts_at->isFuture())
+                                            Starts {{ $boost->starts_at->format('M j') }}, ends {{ $boost->expires_at->format('M j, Y') }}
+                                        @elseif ($boost->renewed_at)
+                                            Until {{ $boost->expires_at->format('M j, Y') }}, then the renewal
+                                        @else
+                                            Until {{ $boost->expires_at->format('M j, Y') }}
+                                        @endif
+                                    </p>
+                                </div>
+                                @unless ($boost->renewed_at)
+                                    <form method="POST" action="{{ route('billing.storage.renewal', $boost) }}">
+                                        @csrf
+                                        @method('PUT')
+                                        <input type="hidden" name="auto_renew" value="{{ $boost->auto_renew ? 0 : 1 }}">
+                                        <button type="submit" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 {{ $boost->auto_renew ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-ink-50 text-ink-600 ring-ink-200' }}" title="{{ $boost->auto_renew ? 'Turn auto-renew off' : 'Turn auto-renew on' }}">
+                                            <x-lucide-refresh-cw class="size-3.5" /> {{ $boost->auto_renew ? 'Renews' : 'Ends' }}
+                                        </button>
+                                    </form>
+                                @endunless
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+                <p class="mt-5 text-xs leading-5 text-ink-500">Over your space? Nothing is deleted: new recordings and files just can't be saved until you free some up or add a pack.</p>
+            </x-ui.card>
+
+            <x-ui.card class="lg:col-span-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-base font-bold text-ink-900">Add storage</h3>
+                    @if ($storagePaid)
+                        <p class="text-sm text-ink-600">You have <strong class="text-ink-900">{{ Credits::label($creditsLeft) }}</strong></p>
+                    @endif
+                </div>
+                @if (! $storagePaid)
+                    <div class="mt-4 rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-100">
+                        <p class="text-sm font-bold text-ink-900">More storage comes with {{ $starter['name'] }}</p>
+                        <p class="mt-1 text-sm text-ink-600">Get {{ $starter['name'] }} ({{ Plans::money($starter['price']) }}/month) for {{ Plans::storageLabel($starter['storageMb']) }}, then add packs with credits whenever you need more.</p>
+                        <a href="#plans" class="btn btn-primary mt-3">See {{ $starter['name'] }}</a>
+                    </div>
+                @endif
+                <form method="POST" action="{{ route('billing.storage') }}" class="mt-4">
+                    @csrf
+                    <div class="grid gap-4 sm:grid-cols-3">
+                        @foreach ($storagePacks as $pack)
+                            @php $short = max(0, $pack['credits'] - $creditsLeft); @endphp
+                            <div class="flex flex-col rounded-2xl p-4 ring-1 ring-ink-200">
+                                <p class="text-2xl font-extrabold text-ink-900">+{{ $pack['label'] }}</p>
+                                <p class="mt-1 text-sm text-ink-600">{{ $pack['days'] }} days · {{ Credits::label($pack['credits']) }}</p>
+                                <button type="submit" name="pack" value="{{ $pack['key'] }}" class="btn {{ $loop->index === 1 ? 'btn-primary' : 'btn-white' }} mt-4 w-full" @disabled(! $storagePaid || $short > 0)>
+                                    <x-lucide-hard-drive class="size-4" /> Add {{ $pack['label'] }}
+                                </button>
+                                @if ($storagePaid && $short > 0)
+                                    <p class="mt-2 text-xs text-ink-500">{{ Credits::label(ceil($short)) }} short. <a href="#credits" class="font-semibold text-brand-700 hover:underline">Buy credits</a></p>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                    @if ($storagePaid)
+                        <label class="mt-4 flex items-center gap-2 text-sm text-ink-700">
+                            <input type="hidden" name="auto_renew" value="0">
+                            <input type="checkbox" name="auto_renew" value="1" class="checkbox">
+                            Renew it from my credits when it ends (turn off any time)
+                        </label>
+                    @endif
+                    @error('pack')
+                        <p class="mt-2 text-sm text-red-700">{{ $message }}</p>
+                    @enderror
+                </form>
+            </x-ui.card>
+        </div>
     </section>
 
     {{-- Methods + history --}}

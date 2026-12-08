@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Meet\MeetingManageController;
 use App\Http\Controllers\Meet\MeetingsController;
 use App\Http\Controllers\Meet\MeetRecordController;
+use App\Http\Controllers\Meet\MeetRegistrationController;
 use App\Http\Controllers\Meet\MeetRoomController;
 use App\Http\Controllers\Meet\MeetSceneTemplateController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +20,10 @@ use Illuminate\Support\Facades\Route;
  *   meetings.store    POST /meetings         schedule a meeting
  *   meetings.update   PUT  /meetings/{room}  edit it
  *   meetings.destroy  DELETE /meetings/{room} delete it (its link stops working)
+ *   meetings.show     GET  /meetings/{room}  one meeting: people (registered, came in) + CSV, join form, reminders, webhook, shared files
+ *
+ *   room.register     GET|POST /m/{code}/register   a meeting's join form (paid plans), then the room or "registered"
+ *   room.registered   GET  /m/{code}/r/{token}      "You're registered": personal link, add to calendar (+ /ics)
  *
  * The room's owner (the host) records in the browser: meet-rec.begin|update|attach
  * keep the recording's row; the files go into the library through media.upload.*.
@@ -26,6 +32,12 @@ use Illuminate\Support\Facades\Route;
  */
 Route::get('/join', [MeetRoomController::class, 'join'])->name('join');
 Route::get('/m/{code}', [MeetRoomController::class, 'show'])->where('code', '[A-Za-z0-9\-]{6,20}')->middleware('noindex')->name('room');
+Route::middleware('noindex')->where(['code' => '[A-Za-z0-9\-]{6,20}', 'token' => '[A-Za-z0-9]{40}'])->group(function () {
+    Route::get('/m/{code}/register', [MeetRegistrationController::class, 'show'])->name('room.register');
+    Route::post('/m/{code}/register', [MeetRegistrationController::class, 'store'])->middleware('throttle:10,1')->name('room.register.store');
+    Route::get('/m/{code}/r/{token}', [MeetRegistrationController::class, 'done'])->name('room.registered');
+    Route::get('/m/{code}/r/{token}/ics', [MeetRegistrationController::class, 'ics'])->name('room.registered.ics');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/meetings', [MeetingsController::class, 'index'])->name('meetings.index');
@@ -33,6 +45,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/meetings', [MeetingsController::class, 'store'])->middleware('throttle:30,1')->name('meetings.store');
     Route::put('/meetings/{room}', [MeetingsController::class, 'update'])->whereNumber('room')->name('meetings.update');
     Route::delete('/meetings/{room}', [MeetingsController::class, 'destroy'])->whereNumber('room')->name('meetings.destroy');
+
+    Route::whereNumber(['room', 'registration', 'media'])->group(function () {
+        Route::get('/meetings/{room}', [MeetingManageController::class, 'show'])->name('meetings.show');
+        Route::put('/meetings/{room}/join-form', [MeetingManageController::class, 'saveForm'])->name('meetings.join-form');
+        Route::put('/meetings/{room}/webhook', [MeetingManageController::class, 'saveWebhook'])->name('meetings.webhook');
+        Route::post('/meetings/{room}/webhook/test', [MeetingManageController::class, 'testWebhook'])->middleware('throttle:10,1')->name('meetings.webhook.test');
+        Route::get('/meetings/{room}/registrations.csv', [MeetingManageController::class, 'exportRegistrations'])->name('meetings.export.registrations');
+        Route::get('/meetings/{room}/attendance.csv', [MeetingManageController::class, 'exportAttendance'])->name('meetings.export.attendance');
+        Route::delete('/meetings/{room}/registrations/{registration}', [MeetingManageController::class, 'cancelRegistration'])->name('meetings.registrations.cancel');
+        Route::delete('/meetings/{room}/files/{media}', [MeetingManageController::class, 'deleteFile'])->name('meetings.files.destroy');
+    });
 });
 
 // The host's room page (signed in, the room's owner): recording, the library pickers, a fresh CSRF token.

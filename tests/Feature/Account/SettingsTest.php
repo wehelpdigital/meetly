@@ -3,6 +3,7 @@
 namespace Tests\Feature\Account;
 
 use App\Models\User;
+use App\Support\JoinBrand;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -26,8 +27,29 @@ class SettingsTest extends TestCase
         $this->actingAs(User::factory()->create())->get(route('settings.index'))
             ->assertOk()
             ->assertSee('Profile')
-            ->assertSee('Studio brand')
+            ->assertSee('Brand')
+            ->assertSee('Colour theme')
             ->assertSee('Delete account');
+    }
+
+    public function test_the_brand_keeps_a_theme_a_page_style_and_the_join_pages_switch(): void
+    {
+        $user = User::factory()->onPlan('starter')->create();
+
+        $this->actingAs($user)->put(route('settings.brand'), [
+            'brand_name' => 'Acme Coaching', 'primary' => '#0B6BCB', 'accent' => '#22C3B5',
+            'theme' => 'ocean', 'page_style' => 'dark', 'join_pages' => 1,
+        ])->assertRedirect(route('settings.index').'#brand');
+
+        $brand = $user->fresh()->brandSettings();
+        $this->assertSame('ocean', $brand['theme']);
+        $this->assertSame('dark', $brand['pageStyle']);
+        $this->assertTrue($brand['joinPages']);
+
+        $guestBrand = JoinBrand::for($user->fresh());
+        $this->assertSame('#0B6BCB', $guestBrand['primary']);
+        $this->assertSame('#FFFFFF', $guestBrand['primaryInk']);
+        $this->assertNull(JoinBrand::for(User::factory()->create(['brand' => $brand])), 'Free accounts keep Meetly’s look');
     }
 
     public function test_the_profile_and_photo_can_be_changed(): void

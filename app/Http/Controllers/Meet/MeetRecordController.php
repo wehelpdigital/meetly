@@ -182,13 +182,16 @@ class MeetRecordController extends Controller
         return $this->ok($this->answer($rec), $kind === 'video' ? 'The recording is saved.' : 'The audio is saved.');
     }
 
-    /** ?kind=audio|image|video&per=40: the owner's ready library files, newest first (the Studio's pickers). */
+    /**
+     * ?kind=audio|image|video&per=40: the owner's ready library files, newest first (the Studio's pickers).
+     * Only pictures, sound and video: files shared in a meeting's chat (kind file) never show here.
+     */
     public function library(Request $request): JsonResponse
     {
         $kind = $request->query('kind');
         $per = max(1, min(100, (int) $request->query('per', 40)));
         $rows = MeetMedia::active()->forUser($request->user()->id)->ready()
-            ->when(in_array($kind, MeetMedia::KINDS, true), fn ($q) => $q->where('kind', $kind))
+            ->when(in_array($kind, MeetMedia::KINDS, true), fn ($q) => $q->where('kind', $kind), fn ($q) => $q->whereIn('kind', MeetMedia::KINDS))
             ->orderByDesc('id')->limit($per)->get();
 
         return $this->ok($rows->map->toLibrary()->values()->all());

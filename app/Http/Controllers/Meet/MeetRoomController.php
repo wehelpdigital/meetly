@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\MeetRoom;
 use App\Services\Media\MediaStorage;
 use App\Services\Meet\LiveKit;
+use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetThemes;
+use App\Support\JoinBrand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +32,12 @@ use Symfony\Component\HttpFoundation\Response;
  * room.engine in place (meet-engine.js). A room that may use credits carries
  * the LiveKit client's address (livekit.clientUrl, loaded when the room
  * grows past 10); webinars carry their stage size (webinar.stageMax).
+ *
+ * Paid plans: a room with a join form sends guests to it first
+ * (MeetRegistrationController) unless they come back with their personal
+ * link (?r=) or this browser already filled it in (cookie); the page then
+ * carries registration {token, name, email} so the join is tied to it. The
+ * join screen wears the host's brand (joinBrand, App\Support\JoinBrand).
  */
 class MeetRoomController extends Controller
 {
@@ -68,6 +76,14 @@ class MeetRoomController extends Controller
 
         $user = $request->user();
         $isOwner = $user !== null && (int) $user->id === (int) $room->usersId;
+
+        // a personal link (?r=, a join form's or a booking's) or this browser's earlier registration; with the join
+        // form on, nobody comes in without one: fill it in first
+        $registration = $isOwner ? null : MeetRegistrationController::remembered($request, $room);
+        if (! $isOwner && ! $registration && MeetJoinForms::active($room)) {
+            return redirect()->route('room.register', $room->code);
+        }
+
         $plan = $owner->currentPlan();
         $brand = $owner->brandSettings();
         $themes = MeetThemes::forOwner($owner);
@@ -94,6 +110,8 @@ class MeetRoomController extends Controller
                 'ice' => route('meet-api.ice'),
                 'livekitToken' => route('meet-api.livekit-token'),
                 'stage' => route('meet-api.stage'),
+                'board' => route('meet-api.board'),
+                'fileUpload' => route('meet-api.file-upload'),
             ],
             'ticket' => $isOwner ? MeetRooms::ticket($room, (int) $user->id) : null,
             'isAdmin' => $isOwner,
@@ -122,6 +140,8 @@ class MeetRoomController extends Controller
                 'configured' => app(LiveKit::class)->configured(),
                 'maxTiles' => 16,
             ] : null,
+            'joinBrand' => JoinBrand::for($owner),
+            'registration' => $registration ? ['token' => $registration->token, 'name' => $registration->name, 'email' => $registration->email] : null,
             'homeUrl' => url('/'),
             'upgradeUrl' => $isOwner ? route('billing.index').'#plans' : null,
             'creditsUrl' => $isOwner ? route('billing.index').'#credits' : null,
@@ -153,7 +173,12 @@ class MeetRoomController extends Controller
             $config['roomsUrl'] = route('meetings.index');
         }
 
-        return response()->view('meet.room', ['config' => $config, 'room' => $room, 'fontsUrl' => MeetThemes::fontsUrl()])
+        $response = response()->view('meet.room', ['config' => $config, 'room' => $room, 'fontsUrl' => MeetThemes::fontsUrl()]);
+        if ($registration) {
+            $response->withCookie(cookie(MeetRegistrationController::cookieName($room), $registration->token, MeetRegistrationController::COOKIE_DAYS * 24 * 60));
+        }
+
+        return $response
             ->header('Cache-Control', 'no-store, private')
             ->header('Referrer-Policy', 'same-origin')
             ->header('X-Robots-Tag', 'noindex, nofollow');

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Meet;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
 use App\Models\MeetParticipant;
 use App\Models\MeetRecording;
 use App\Models\MeetRoom;
 use App\Models\User;
+use App\Services\Bookings\BookingMaker;
 use App\Services\Meet\LiveKit;
 use App\Services\Meet\MeetRooms;
 use App\Services\Usage\UsageMeter;
@@ -53,7 +55,7 @@ class MeetingsController extends Controller
         $now = now();
         $rooms = MeetRoom::active()->forUser($user->id)
             ->orderByDesc('lastActiveAt')->orderByDesc('id')->limit(200)
-            ->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'lastActiveAt', 'created_at']);
+            ->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'joinForm', 'bookingId', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'lastActiveAt', 'created_at']);
         $ids = $rooms->pluck('id')->all();
         $present = $ids ? MeetParticipant::whereIn('roomId', $ids)->present()->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
         $recordings = $ids ? MeetRecording::active()->whereIn('roomId', $ids)->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
@@ -122,6 +124,10 @@ class MeetingsController extends Controller
             return back()->with('error', 'Your account is on hold, so you can’t change meetings right now.');
         }
         $fields = $this->validated($request, $user, $model);
+        if ($model->bookingId) {
+            // A booked meeting keeps the time it was booked for: moving it means cancelling and booking again.
+            unset($fields['scheduledAt'], $fields['durationMinutes']);
+        }
         $model->forceFill($fields)->save();
 
         return redirect()->route('meetings.index')->with('success', ($model->isWebinar() ? 'Webinar' : 'Meeting').' saved.');
@@ -130,6 +136,10 @@ class MeetingsController extends Controller
     public function destroy(Request $request, int $room): RedirectResponse
     {
         $model = MeetRoom::active()->forUser($request->user()->id)->findOrFail($room);
+        $booking = $model->bookingId ? Booking::find($model->bookingId) : null;
+        if ($booking && app(BookingMaker::class)->cancel($booking, 'host')) {
+            return redirect()->route('meetings.index')->with('success', 'Booking with '.$booking->name.' cancelled. We e-mailed them, and the time is free again.');
+        }
         if ($model->status === 'live' && MeetRooms::presentCount((int) $model->id) > 0) {
             MeetRooms::end($model, 'host');
         }
@@ -326,6 +336,9 @@ class MeetingsController extends Controller
             'dayNumber' => $local ? $local->format('j') : null,
             'hasPasscode' => $r->passcode !== null && $r->passcode !== '',
             'lobby' => (bool) $settings['lobby'],
+            'joinForm' => (bool) (((array) $r->joinForm)['enabled'] ?? false),
+            'booked' => $r->bookingId !== null,
+            'manageUrl' => route('meetings.show', $r->id),
             'lastLabel' => $r->lastActiveAt ? 'Last used '.$r->lastActiveAt->diffForHumans() : 'Created '.$r->created_at?->diffForHumans(),
             'form' => [
                 'id' => $r->id,
@@ -343,6 +356,7 @@ class MeetingsController extends Controller
                 'lobby' => (bool) $settings['lobby'],
                 'muteOnEntry' => (bool) $settings['muteOnEntry'],
                 'guestsScreen' => (bool) $settings['guestsScreen'],
+                'booked' => $r->bookingId !== null,
                 'action' => route('meetings.update', $r->id),
             ],
         ];

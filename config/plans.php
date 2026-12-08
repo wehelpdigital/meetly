@@ -8,9 +8,11 @@
  *
  * What is on sale (Dec 2026):
  *
- *   Free     PHP 0: 3 people, 45-minute meetings. No webinars, no credits.
- *   Starter  PHP 200 a month / PHP 2,000 a year: 10 people, 4-hour meetings.
- *            A paid subscription unlocks webinars and credits.
+ *   Free     PHP 0: 3 people, 90-minute meetings, 500 MB storage. No webinars, no credits.
+ *   Starter  PHP 200 a month / PHP 2,000 a year: 10 people, 4-hour meetings, 1 GB storage.
+ *            A paid subscription unlocks webinars, credits and the paid features
+ *            (App\Support\PaidFeatures: branding, join forms, reminders, webhooks,
+ *            attendance exports, booking pages, more storage with credits).
  *   Credits  anything over 10 people: 1 credit = 1 person for 1 hour while a
  *            room runs on LiveKit, charged per person per second
  *            (meet_participants.livekitSeconds), kept as minutes in
@@ -27,7 +29,8 @@
  *   maxMeetingMinutes     how long one meeting may run (credit rooms: credits.maxSessionMinutes)
  *   largeRoomMinutes      LiveKit attendee-minutes included per monthly cycle (legacy plans only;
  *                         0 on every plan on sale: large rooms are paid with credits)
- *   storageMb             recordings + edited copies kept in the library
+ *   storageMb             recordings, edited copies and files shared in meetings kept in the library
+ *                         (paid plans add more with credits: storage_packs)
  *   transcriptionMinutes  AI transcripts per monthly cycle
  *
  * Cost model (Dec 2026, LiveKit Cloud: $50/month plan + $0.0005 per
@@ -50,7 +53,7 @@ return [
             'maxParticipants' => 3,
             'maxMeetingMinutes' => 90,
             'largeRoomMinutes' => 0,
-            'storageMb' => 1024,
+            'storageMb' => 500,
             'transcriptionMinutes' => 30,
             'aiClips' => false,
             'watermark' => true,
@@ -64,7 +67,7 @@ return [
             'maxParticipants' => 10,
             'maxMeetingMinutes' => 240,
             'largeRoomMinutes' => 0,
-            'storageMb' => 10240,
+            'storageMb' => 1024,
             'transcriptionMinutes' => 120,
             'aiClips' => true,
             'watermark' => false,
@@ -120,6 +123,18 @@ return [
         'maxPeople' => 100,
         // A room that may use credits can run this long, whatever the plan's meeting length.
         'maxSessionMinutes' => 480,
+    ],
+
+    // More storage for paid plans, paid with credits (App\Services\Usage\StorageBoosts): each pack adds its
+    // space for `days` days and renews itself from the credit balance unless switched off. Cloud storage costs
+    // about PHP 1 per GB a month (Cloudflare R2), so a credit (PHP 8-10) buys a lot of room.
+    'storage_packs' => [
+        'days' => 30,
+        'packs' => [
+            '5gb' => ['mb' => 5120, 'credits' => 3],
+            '20gb' => ['mb' => 20480, 'credits' => 10],
+            '50gb' => ['mb' => 51200, 'credits' => 20],
+        ],
     ],
 
     // Hour packs (retired: not offered; lots already bought still count as credit minutes until they expire).

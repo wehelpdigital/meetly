@@ -1,0 +1,292 @@
+<?php
+
+namespace App\Http\Controllers\Meet;
+
+use App\Http\Controllers\Controller;
+use App\Models\MeetMedia;
+use App\Models\MeetParticipant;
+use App\Models\MeetRegistration;
+use App\Models\MeetRoom;
+use App\Models\MeetSession;
+use App\Services\Meet\MeetJoinForms;
+use App\Services\Meet\MeetWebhooks;
+use App\Support\MeetTime;
+use App\Support\PaidFeatures;
+use App\Support\Plans;
+use App\Support\PublicUrl;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * One meeting's own page (/meetings/{room}, the owner's), for what paid plans add:
+ *
+ *   show                 People (who registered and who came in, by session), the join form, the webhook
+ *   saveForm             the join form (on/off, intro, phone, questions), the thank-you link and e-mail reminders
+ *   saveWebhook          the webhook URL (public https only) and its signing secret
+ *   testWebhook          sends a "test" event now and says how it went
+ *   exportRegistrations  registrations as CSV (answers as columns)
+ *   exportAttendance     everyone who came in, per session, as CSV
+ *   cancelRegistration   takes someone off the list (their personal link stops working)
+ *   deleteFile           deletes a file shared in the meeting's chat (frees the owner's storage)
+ *
+ * Free accounts see the page with the paid parts locked (the Files tab is on every plan).
+ */
+class MeetingManageController extends Controller
+{
+    public function show(Request $request, int $room): View
+    {
+        $user = $request->user();
+        $model = $this->room($request, $room);
+        $form = MeetJoinForms::config($model);
+        $reminders = MeetJoinForms::reminders($model);
+        $registrations = $model->registrations()->whereNull('cancelledAt')->orderByDesc('id')->limit(300)->get();
+        $local = $model->scheduledAt?->copy()->timezone(MeetTime::HOME);
+
+        return view('meet.manage', [
+            'room' => $model,
+            'paid' => [
+                'joinForm' => PaidFeatures::allows($user, 'joinForm'),
+                'reminders' => PaidFeatures::allows($user, 'reminders'),
+                'redirect' => PaidFeatures::allows($user, 'redirect'),
+                'attendance' => PaidFeatures::allows($user, 'attendance'),
+                'webhooks' => PaidFeatures::allows($user, 'webhooks'),
+            ],
+            'planName' => PaidFeatures::planName(),
+            'upgradeUrl' => route('billing.index').'#plans',
+            'whenLabel' => $local ? $local->format('D, M j, Y · g:i A').($model->durationMinutes ? ' · '.Plans::minutesLabel((int) $model->durationMinutes) : '') : null,
+            'form' => array_merge($form, ['fields' => array_map(fn (array $f) => $f + ['optionsText' => implode("\n", $f['options'])], $form['fields'])]),
+            'reminders' => $reminders,
+            'registrations' => $registrations,
+            'registeredCount' => $model->registrations()->whereNull('cancelledAt')->count(),
+            'joinedCount' => $model->registrations()->whereNull('cancelledAt')->whereNotNull('joinedAt')->count(),
+            'attendance' => $this->attendance($model, 300),
+            'sessionsCount' => MeetSession::where('roomId', $model->id)->count(),
+            'webhookLog' => (array) $model->webhookLog,
+            'webhookSecret' => (string) $model->webhookSecret,
+            'files' => $this->sharedFiles($model)->limit(200)->get(),
+        ]);
+    }
+
+    public function deleteFile(Request $request, int $room, int $media): RedirectResponse
+    {
+        $model = $this->room($request, $room);
+        $file = $this->sharedFiles($model)->findOrFail($media);
+        $file->removeFromLibrary();
+
+        return redirect()->to(route('meetings.show', $model->id).'#files')->with('success', $file->name.' was deleted. Links to it in the chat stop working.');
+    }
+
+    public function saveForm(Request $request, int $room): RedirectResponse
+    {
+        $model = $this->room($request, $room);
+        if (! PaidFeatures::allows($request->user(), 'joinForm')) {
+            return $this->locked('Join forms');
+        }
+        $data = Validator::make($request->all(), [
+            'enabled' => ['nullable', 'boolean'],
+            'intro' => ['nullable', 'string', 'max:300'],
+            'phone' => ['required', Rule::in(array_keys(MeetJoinForms::PHONE))],
+            'fields' => ['nullable', 'array', 'max:'.MeetJoinForms::MAX_FIELDS],
+            'fields.*.label' => ['nullable', 'string', 'max:120'],
+            'fields.*.type' => ['nullable', Rule::in(array_keys(MeetJoinForms::FIELD_TYPES))],
+            'fields.*.options' => ['nullable', 'string', 'max:2000'],
+            'redirectUrl' => ['nullable', 'string', 'max:500', 'url:http,https'],
+            'reminders' => ['nullable', 'array'],
+            'reminders.*' => ['integer', Rule::in(array_keys(MeetJoinForms::REMINDER_OFFSETS))],
+        ], [
+            'fields.max' => 'A form can have up to '.MeetJoinForms::MAX_FIELDS.' questions.',
+            'redirectUrl.url' => 'The thank-you link must be a full address starting with https://.',
+        ])->validateWithBag('form');
+
+        $form = MeetJoinForms::normalize([
+            'enabled' => $request->boolean('enabled'),
+            'intro' => $data['intro'] ?? null,
+            'phone' => $data['phone'],
+            'fields' => $data['fields'] ?? [],
+            'redirectUrl' => $data['redirectUrl'] ?? null,
+        ]);
+        $current = MeetJoinForms::reminders($model);
+        $model->forceFill([
+            'joinForm' => $form,
+            'reminders' => ['offsets' => array_map('intval', $data['reminders'] ?? []), 'host' => $current['host']],
+        ])->save();
+
+        return redirect()->to(route('meetings.show', $model->id).'#form')->with('success', $form['enabled'] ? 'Join form saved and switched on.' : 'Join form saved. It’s off: guests join without it.');
+    }
+
+    public function saveWebhook(Request $request, int $room): RedirectResponse
+    {
+        $model = $this->room($request, $room);
+        if (! PaidFeatures::allows($request->user(), 'webhooks')) {
+            return $this->locked('Webhooks');
+        }
+        $data = $request->validateWithBag('webhook', [
+            'webhookUrl' => ['nullable', 'string', 'max:500'],
+            'regenerate' => ['nullable', 'boolean'],
+        ]);
+        $url = trim((string) ($data['webhookUrl'] ?? ''));
+        if ($url === '') {
+            $model->forceFill(['webhookUrl' => null, 'webhookSecret' => null, 'webhookLog' => null])->save();
+
+            return redirect()->to(route('meetings.show', $model->id).'#webhook')->with('success', 'Webhook removed.');
+        }
+        $check = PublicUrl::check($url);
+        if (! $check['ok']) {
+            return redirect()->to(route('meetings.show', $model->id).'#webhook')->withErrors(['webhookUrl' => $check['error']], 'webhook')->withInput();
+        }
+        $secret = $request->boolean('regenerate') || ! $model->webhookSecret ? Str::random(40) : $model->webhookSecret;
+        $model->forceFill(['webhookUrl' => $url, 'webhookSecret' => $secret])->save();
+
+        return redirect()->to(route('meetings.show', $model->id).'#webhook')->with('success', 'Webhook saved. Send a test to check it.');
+    }
+
+    public function testWebhook(Request $request, int $room): RedirectResponse
+    {
+        $model = $this->room($request, $room);
+        if (! PaidFeatures::allows($request->user(), 'webhooks')) {
+            return $this->locked('Webhooks');
+        }
+        if (! $model->webhookUrl) {
+            return redirect()->to(route('meetings.show', $model->id).'#webhook')->with('error', 'Save a webhook URL first.');
+        }
+        $result = MeetWebhooks::deliver($model, 'test', [
+            'participant' => ['id' => 'test', 'name' => 'Ana Santos', 'headline' => 'Test guest', 'role' => 'guest', 'joinedAt' => now()->toIso8601String()],
+            'registration' => ['id' => 0, 'name' => 'Ana Santos', 'email' => 'ana@example.com', 'phone' => null, 'answers' => (object) [], 'timezone' => 'Asia/Manila', 'source' => 'form', 'registeredAt' => now()->toIso8601String()],
+        ]);
+
+        return redirect()->to(route('meetings.show', $model->id).'#webhook')
+            ->with($result['ok'] ? 'success' : 'error', $result['ok'] ? 'Test sent: your server answered '.$result['status'].'.' : 'The test didn’t go through. '.$result['error']);
+    }
+
+    public function exportRegistrations(Request $request, int $room): StreamedResponse|RedirectResponse
+    {
+        $model = $this->room($request, $room);
+        if (! PaidFeatures::allows($request->user(), 'attendance')) {
+            return $this->locked('Exports');
+        }
+        $fields = MeetJoinForms::config($model)['fields'];
+
+        return $this->csv('registrations', $model, function ($out) use ($model, $fields) {
+            fputcsv($out, array_merge(['Name', 'E-mail', 'Phone', 'Registered (PH time)', 'Joined (PH time)', 'Time zone', 'Source'], array_column($fields, 'label')));
+            $model->registrations()->whereNull('cancelledAt')->orderBy('id')->chunk(500, function (Collection $rows) use ($out, $fields) {
+                foreach ($rows as $r) {
+                    $answers = (array) $r->answers;
+                    fputcsv($out, array_map([$this, 'cell'], array_merge([
+                        $r->name, $r->email, $r->phone,
+                        $r->created_at?->copy()->timezone(MeetTime::HOME)->format('Y-m-d H:i'),
+                        $r->joinedAt?->copy()->timezone(MeetTime::HOME)->format('Y-m-d H:i'),
+                        $r->timezone, $r->source,
+                    ], array_map(fn (array $f) => $answers[$f['id']]['value'] ?? '', $fields))));
+                }
+            });
+        });
+    }
+
+    public function exportAttendance(Request $request, int $room): StreamedResponse|RedirectResponse
+    {
+        $model = $this->room($request, $room);
+        if (! PaidFeatures::allows($request->user(), 'attendance')) {
+            return $this->locked('Exports');
+        }
+
+        return $this->csv('attendance', $model, function ($out) use ($model) {
+            fputcsv($out, ['Session (PH time)', 'Name', 'E-mail', 'Phone', 'Role', 'Status', 'First came in (PH time)', 'Left (PH time)', 'Minutes in the room']);
+            foreach ($this->attendance($model) as $row) {
+                fputcsv($out, array_map([$this, 'cell'], [
+                    $row['session'], $row['name'], $row['email'], $row['phone'], $row['role'], $row['status'], $row['joined'], $row['left'], $row['minutes'],
+                ]));
+            }
+        });
+    }
+
+    public function cancelRegistration(Request $request, int $room, int $registration): RedirectResponse
+    {
+        $model = $this->room($request, $room);
+        $row = MeetRegistration::where('roomId', $model->id)->whereNull('cancelledAt')->findOrFail($registration);
+        $row->forceFill(['cancelledAt' => now()])->save();
+
+        return redirect()->to(route('meetings.show', $model->id).'#people')->with('success', $row->name.' was taken off the list. Their personal link no longer works.');
+    }
+
+    // ------------------------------------------------------------------
+
+    private function room(Request $request, int $id): MeetRoom
+    {
+        return MeetRoom::active()->forUser($request->user()->id)->findOrFail($id);
+    }
+
+    /** Files shared in this meeting's chat (kept in the owner's library), newest first. */
+    private function sharedFiles(MeetRoom $room): Builder
+    {
+        return MeetMedia::active()->where('usersId', $room->usersId)->where('source', 'chat')
+            ->where('meta->roomId', $room->id)->orderByDesc('id');
+    }
+
+    private function locked(string $what): RedirectResponse
+    {
+        return back()->with('error', $what.' come with the '.PaidFeatures::planName().' plan.');
+    }
+
+    /**
+     * Everyone who came to the room (or waited at the door), newest session first.
+     *
+     * @return list<array{session: string, name: string, email: ?string, phone: ?string, role: string, status: string, joined: ?string, left: ?string, minutes: int}>
+     */
+    private function attendance(MeetRoom $room, ?int $limit = null): array
+    {
+        $sessions = MeetSession::where('roomId', $room->id)->pluck('startedAt', 'id');
+        $query = MeetParticipant::inRoom($room->id)->with('registration')
+            ->orderByDesc('sessionId')->orderBy('created_at')->orderBy('id');
+        if ($limit) {
+            $query->limit($limit);
+        }
+        $owner = $room->owner;
+        $statuses = ['in' => 'In the room', 'left' => 'Left', 'waiting' => 'Waiting', 'denied' => 'Not let in', 'removed' => 'Removed'];
+
+        return $query->get()->map(function (MeetParticipant $p) use ($sessions, $owner, $statuses) {
+            $started = $p->sessionId && isset($sessions[$p->sessionId]) ? Carbon::parse($sessions[$p->sessionId]) : null;
+            $left = $p->leftAt ?? ($p->status === 'in' ? null : $p->lastSeenAt);
+
+            return [
+                'session' => $started ? $started->copy()->timezone(MeetTime::HOME)->format('Y-m-d H:i') : '—',
+                'name' => $p->name,
+                'email' => $p->registration?->email ?? ($p->role === 'host' ? $owner?->email : null),
+                'phone' => $p->registration?->phone,
+                'role' => ['host' => 'Host', 'cohost' => 'Co-host'][$p->role] ?? 'Guest',
+                'status' => $statuses[$p->status] ?? ucfirst((string) $p->status),
+                'joined' => $p->created_at?->copy()->timezone(MeetTime::HOME)->format('Y-m-d H:i'),
+                'left' => $left?->copy()->timezone(MeetTime::HOME)->format('Y-m-d H:i'),
+                'minutes' => (int) round($p->seconds / 60),
+            ];
+        })->all();
+    }
+
+    /** @param  callable(resource): void  $write */
+    private function csv(string $what, MeetRoom $room, callable $write): StreamedResponse
+    {
+        $name = Str::slug($room->title ?: 'meeting').'-'.$what.'-'.now(MeetTime::HOME)->format('Y-m-d').'.csv';
+
+        return response()->streamDownload(function () use ($write) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // so Excel reads names with ñ and é right
+            $write($out);
+            fclose($out);
+        }, $name, ['Content-Type' => 'text/csv; charset=utf-8', 'Cache-Control' => 'no-store, private']);
+    }
+
+    /** A spreadsheet cell that can't run as a formula (CSV injection). */
+    public function cell(mixed $value): string
+    {
+        $value = (string) ($value ?? '');
+
+        return $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'".$value : $value;
+    }
+}

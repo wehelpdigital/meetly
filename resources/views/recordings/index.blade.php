@@ -22,12 +22,14 @@
                         <div class="h-full rounded-full transition-all duration-500" :class="storage.percent >= 95 ? 'bg-red-500' : (storage.percent >= 80 ? 'bg-amber-500' : 'bg-brand-600')" :style="'width:' + Math.max(storage.percent, storage.used > 0 ? 2 : 0) + '%'"></div>
                     </div>
                     <p class="mt-1.5 text-xs text-ink-500" x-show="storage.percent < 80">Deleting a recording deletes its video, audio, edited copy and saved clips, and frees the space at once.</p>
-                    <p class="mt-1.5 text-xs font-semibold text-amber-700" x-show="storage.percent >= 80 && storage.percent < 100" x-cloak>Your storage is almost full. Delete old recordings or upgrade for more space.</p>
-                    <p class="mt-1.5 text-xs font-semibold text-red-700" x-show="storage.percent >= 100" x-cloak>Your storage is full, so new recordings can't be saved. Delete old recordings or upgrade.</p>
+                    <p class="mt-1.5 text-xs font-semibold text-amber-700" x-show="storage.percent >= 80 && storage.percent < 100" x-cloak>Your storage is almost full. Delete old recordings or add more space.</p>
+                    <p class="mt-1.5 text-xs font-semibold text-red-700" x-show="storage.percent >= 100" x-cloak>Your storage is full, so new recordings can't be saved. Delete old recordings or add more space.</p>
                 </div>
             </div>
             @if (\App\Support\Plans::hasUpgradeFrom($plan['key']))
                 <a href="{{ route('billing.index') }}#plans" class="btn btn-light btn-sm shrink-0 self-start sm:self-center"><x-lucide-crown class="size-4 text-brand-600" /> More storage</a>
+            @elseif (\App\Support\PaidFeatures::allows(auth()->user(), 'storageBoost'))
+                <a href="{{ route('billing.index') }}#storage" class="btn btn-light btn-sm shrink-0 self-start sm:self-center"><x-lucide-hard-drive class="size-4 text-brand-600" /> Add storage</a>
             @endif
         </div>
 

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Jobs\SyncClientToAxis;
 use App\Services\Account\AccountDeletion;
 use App\Services\Media\MediaStorage;
+use App\Support\JoinBrand;
+use App\Support\PaidFeatures;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,12 +15,19 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
-/** Profile, password, the studio brand used in the meeting room, and deleting the account. */
+/**
+ * Profile, password, the brand (the Live Studio's in the meeting room and, on a paid plan, the join,
+ * registration and booking pages': App\Support\JoinBrand), and deleting the account.
+ */
 class SettingsController extends Controller
 {
     public function index(Request $request): View
     {
-        return view('app.settings', ['user' => $request->user(), 'brand' => $request->user()->brandSettings()]);
+        return view('app.settings', [
+            'user' => $request->user(),
+            'brand' => $request->user()->brandSettings(),
+            'brandingPaid' => PaidFeatures::allows($request->user(), 'branding'),
+        ]);
     }
 
     public function profile(Request $request): RedirectResponse
@@ -79,9 +88,15 @@ class SettingsController extends Controller
             'accent' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'remove_logo' => ['nullable', 'boolean'],
+            'theme' => ['nullable', Rule::in(array_merge(array_keys(JoinBrand::THEMES), ['custom']))],
+            'page_style' => ['nullable', Rule::in(array_keys(JoinBrand::STYLES))],
+            'join_pages' => ['nullable', 'boolean'],
         ]);
 
         $brand = $user->brandSettings();
+        $brand['theme'] = $data['theme'] ?? 'custom';
+        $brand['pageStyle'] = $data['page_style'] ?? $brand['pageStyle'];
+        $brand['joinPages'] = $request->boolean('join_pages');
         $brand['name'] = $data['brand_name'] ?: $user->name;
         $brand['tagline'] = $data['tagline'] ?? null;
         $brand['primary'] = strtoupper($data['primary']);
@@ -100,7 +115,7 @@ class SettingsController extends Controller
 
         $user->forceFill(['brand' => $brand])->save();
 
-        return redirect()->to(route('settings.index').'#brand')->with('success', 'Studio brand saved. Your next meeting uses it.');
+        return redirect()->to(route('settings.index').'#brand')->with('success', 'Brand saved. Your next meeting and your guest pages use it.');
     }
 
     public function destroy(Request $request, AccountDeletion $deletion): RedirectResponse

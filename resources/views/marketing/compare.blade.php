@@ -58,7 +58,7 @@
         ],
         [
             'label' => 'Recording',
-            'meetly' => '<strong>Every plan</strong>, in the browser, with studio effects (' . Plans::storageLabel($free['storageMb']) . ' on Free, ' . Plans::storageLabel($starter['storageMb']) . ' on ' . $starter['name'] . ')',
+            'meetly' => '<strong>Every plan</strong>, in the browser, with studio effects (' . Plans::storageLabel($free['storageMb']) . ' on Free, ' . Plans::storageLabel($starter['storageMb']) . ' on ' . $starter['name'] . ', more with credits)',
             'zoom' => 'Basic: local only. Pro: local + 10 GB cloud',
             'meet' => 'Business Standard and up',
             'teams' => 'Teams Essentials includes recordings and transcripts',
@@ -79,6 +79,62 @@
             'meet' => 'Backgrounds, blur, filters; studio lighting on some editions',
             'teams' => 'Background blur and background images',
             'messenger' => 'AI backgrounds, noise suppression',
+        ],
+        [
+            'label' => 'Whiteboard',
+            'meetly' => '<strong>Every plan</strong>: draw and highlight together on the stage, and save the board as a picture',
+            'zoom' => 'Basic and Pro: Whiteboard Basic with 3 editable boards; unlimited boards are a US$7/month add-on or come with Business',
+            'meet' => 'No built-in board since Jamboard closed at the end of 2024; add-ons such as FigJam, Lucidspark or Miro',
+            'teams' => 'Microsoft Whiteboard in meetings with business licences; not in Teams (free)',
+            'messenger' => 'Not documented',
+        ],
+        [
+            'label' => 'File sharing in the meeting',
+            'meetly' => '<strong>Every plan</strong>: files of up to 25 MB in the chat, kept with the meeting so you can download or delete them later',
+            'zoom' => 'File transfer in the meeting chat, when the account admin allows it',
+            'meet' => 'Business Starter and up, for meetings scheduled in Calendar (Google Chat files up to 200 MB)',
+            'teams' => 'Files in chat; up to 100 MB per file on paid plans',
+            'messenger' => 'Files of up to 100 MB in chats',
+        ],
+        [
+            'label' => 'Your brand on join pages',
+            'meetly' => '<strong>' . $starter['name'] . '</strong>: your logo and colours on the join screen, the sign-up form, booking pages and guest e-mails',
+            'zoom' => 'Pro: a banner and logo on meeting registration pages and e-mails; more account branding on Business and up',
+            'meet' => 'No built-in branding; Google points to its partner Brandlive (a separate licence) for branded events',
+            'teams' => 'Webinar sign-up pages take a banner, logo and colour; branded meeting themes need Teams Premium',
+            'messenger' => 'No',
+        ],
+        [
+            'label' => 'Sign-up forms & reminders',
+            'meetly' => '<strong>' . $starter['name'] . '</strong>: your own questions, optional phone, reminder e-mails from a week to 15 minutes before, and your own thank-you link',
+            'zoom' => 'Pro: meeting registration with custom questions; automatic reminder e-mails are documented for Zoom Webinars',
+            'meet' => 'No built-in registration; Google points to Brandlive',
+            'teams' => 'Teams Essentials: event registration with custom questions; choosing reminder times needs an Enterprise-tier licence',
+            'messenger' => 'No',
+        ],
+        [
+            'label' => 'Who joined, with export',
+            'meetly' => '<strong>' . $starter['name'] . '</strong>: everyone who registered and everyone who came in, with join and leave times, as CSV',
+            'zoom' => 'Pro: participant reports, exported as CSV',
+            'meet' => 'Business Plus and up: an attendance report sent as a Google Sheet',
+            'teams' => 'Teams Essentials: organisers download the attendance report as CSV',
+            'messenger' => 'No',
+        ],
+        [
+            'label' => 'Send joiners to another app',
+            'meetly' => '<strong>' . $starter['name'] . '</strong>: paste a webhook URL on a meeting or booking page; signed JSON for each sign-up and each person who joins, no developer account',
+            'zoom' => 'Marketplace webhooks for registrations and participants joining; you build an app with your own HTTPS endpoint',
+            'meet' => 'Workspace Events API for people joining and leaving, through a Google Cloud project and Pub/Sub; no registration events',
+            'teams' => 'Microsoft Graph change notifications; needs an Entra app with admin consent and your own HTTPS endpoint',
+            'messenger' => 'No',
+        ],
+        [
+            'label' => 'Booking pages',
+            'meetly' => '<strong>' . $starter['name'] . '</strong>: each booking creates the meeting; visitors pick in their own time zone and you see it in Philippine time; e-mail reminders for both',
+            'zoom' => 'Basic: one booking page with Zoom Scheduler; the full Scheduler is US$5.99/user/month (US$4.99 billed yearly), included in Business',
+            'meet' => 'Google Calendar: one booking page on free and Business Starter; reminders and more pages from Business Standard',
+            'teams' => 'Teams Essentials includes Microsoft Bookings, which adds Teams meeting links',
+            'messenger' => 'No',
         ],
         [
             'label' => 'Transcripts & AI',
@@ -117,11 +173,35 @@
         ['Messenger Help: video calls', 'https://www.messenger.com/help/messenger-app/1414800065460231'],
         ['Meta: Messenger Rooms update', 'https://about.fb.com/news/2020/04/privacy-matters-messenger-rooms/'],
         ['Meta: AI backgrounds in Messenger calls', 'https://about.fb.com/news/2024/11/introducing-ai-backgrounds-noise-suppression-and-more-messenger-calling/'],
+        ['Zoom: meeting registration and branding', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0065026'],
+        ['Zoom Webinars: reminder e-mails', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0065074'],
+        ['Zoom: meeting reports', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0073594'],
+        ['Zoom: webhooks', 'https://developers.zoom.us/docs/api/webhooks/'],
+        ['Zoom Scheduler pricing', 'https://zoom.us/pricing/scheduler'],
+        ['Zoom Whiteboard pricing', 'https://zoom.us/pricing/whiteboard'],
+        ['Zoom: sending files in meeting chat', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0058822'],
+        ['Google Meet and Brandlive', 'https://workspace.google.com/blog/product-announcements/google-meet-partners-brandlive-broadens-support-large-scale-online-events-and-webinars'],
+        ['Google Meet: attendance reports', 'https://support.google.com/meet/answer/10090454'],
+        ['Google Workspace Events API for Meet', 'https://developers.google.com/workspace/events/guides/events-meet'],
+        ['Google Calendar: appointment schedules', 'https://support.google.com/calendar/answer/16287038'],
+        ['Google Workspace: the next phase of whiteboarding', 'https://workspaceupdates.googleblog.com/2023/09/the-next-phase-of-digital-whiteboarding-for-google-workspace.html'],
+        ['Google Meet: chat continues in Google Chat', 'https://workspaceupdates.googleblog.com/2025/11/continue-conversations-google-chat-google-meet.html'],
+        ['Google Chat: file limits', 'https://support.google.com/chat/answer/7651457'],
+        ['Microsoft Teams: customise a webinar', 'https://support.microsoft.com/office/customize-a-webinar-in-microsoft-teams-20491c28-863f-479b-8f61-85046d124f10'],
+        ['Microsoft Teams: meetings and events features', 'https://learn.microsoft.com/en-us/microsoftteams/meetings-events-feature-comparison'],
+        ['Microsoft Teams: events licensing', 'https://learn.microsoft.com/en-us/microsoftteams/events-licensing'],
+        ['Microsoft Teams: attendance reports', 'https://support.microsoft.com/teams/meetings/manage-meeting-attendance-reports-in-microsoft-teams'],
+        ['Microsoft Graph: online meeting notifications', 'https://learn.microsoft.com/en-us/graph/changenotifications-for-onlinemeeting'],
+        ['Microsoft Bookings overview', 'https://learn.microsoft.com/en-us/microsoft-365/bookings/bookings-overview'],
+        ['Microsoft Teams (free): subscriptions', 'https://support.microsoft.com/en-US/teams/free/get-started/learn-more-about-subscriptions-for-microsoft-teams-free'],
+        ['Microsoft Teams: limits and specifications', 'https://learn.microsoft.com/en-us/microsoftteams/limits-specifications-teams'],
+        ['Meta: files in Messenger chats', 'https://about.fb.com/news/2024/04/hd-photos-shared-albums-and-more-on-messenger/'],
+        ['Messenger features', 'https://www.messenger.com/features'],
     ];
 @endphp
 <x-layouts.marketing
     title="Meetly vs Zoom, Google Meet, Teams & Messenger"
-    description="A fair comparison of Meetly with Zoom, Google Meet, Microsoft Teams and Messenger: free plans, prices, webinars, recording and a built-in studio."
+    description="A fair comparison of Meetly with Zoom, Google Meet, Teams and Messenger: prices, webinars, recording, a studio, whiteboard, branding and booking pages."
     :canonical="route('compare')"
     :schema="$schema">
 
@@ -140,8 +220,8 @@
                 @foreach ([
                     ['coins', 'Priced in pesos', Plans::money($starter['price']) . ' a month for meetings of up to ' . $starter['maxParticipants'] . ' people, and pay-as-you-go credits for webinars of up to ' . $maxPeople . '.'],
                     ['wallet', 'GCash & PayPal', 'Pay for a month or a year. Nothing renews by itself, so there are no surprise charges.'],
-                    ['wand-sparkles', 'Studio + editor built in', 'Scenes, layers and an audio mixer live, so you can drop OBS. Then cut, blur and mute without another app.'],
-                    ['sparkles', 'AI clips', 'Transcripts on every plan, and AI highlight clips for reels from ' . $starter['name'] . '.'],
+                    ['wand-sparkles', 'Studio, editor & AI built in', 'Scenes, layers and an audio mixer live, so you can drop OBS. Then cut, blur and mute, and let AI find the clips for reels.'],
+                    ['calendar-check', 'Your brand, forms & bookings', 'Your logo on join pages, sign-up forms with reminders, attendance export, webhooks and booking pages, all in ' . $starter['name'] . '.'],
                 ] as [$icon, $title, $text])
                     <div class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
                         <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white shadow-glow"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
@@ -157,7 +237,7 @@
     <section id="table" class="py-16 sm:py-20" aria-labelledby="table-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Side by side" id="table-title" title="How the plans compare"
-                lead="Free plans, the cheapest paid plan of each, webinars and studio tools, as published by each company. Competitor prices are their list prices in US dollars, per user." />
+                lead="Free plans, the cheapest paid plan of each, webinars, studio and collaboration tools, sign-ups and bookings, as published by each company. Competitor prices are their list prices in US dollars, per user." />
             <p class="mt-6 text-center text-xs font-semibold text-ink-500 md:hidden">Swipe the table sideways to see every app <x-lucide-arrow-right class="inline size-3.5" /></p>
             <div class="mt-6 overflow-x-auto rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 md:mt-12">
                 <table class="w-full min-w-[66rem] text-left text-sm">

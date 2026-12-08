@@ -5,6 +5,7 @@
     $nav = [
         ['Dashboard', 'dashboard', 'layout-dashboard', 'dashboard'],
         ['Meetings', 'meetings.index', 'video', 'meetings.*'],
+        ['Bookings', 'bookings.index', 'calendar-check', 'bookings.*'],
         ['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'],
         ['Billing', 'billing.index', 'credit-card', 'billing.*'],
         ['Settings', 'settings.index', 'settings', 'settings.*'],
@@ -86,6 +87,7 @@
                                 </div>
                                 <div class="my-1 border-t border-ink-100"></div>
                                 <a href="{{ route('settings.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-user class="size-4" /> Profile & settings</a>
+                                <a href="{{ route('bookings.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 lg:hidden" role="menuitem"><x-lucide-calendar-check class="size-4" /> Bookings</a>
                                 <a href="{{ route('billing.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-credit-card class="size-4" /> Plan & billing</a>
                                 <a href="{{ route('support.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-life-buoy class="size-4" /> Help & support</a>
                                 @if ($user->isAdmin())
@@ -135,7 +137,7 @@
                     @csrf
                     <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-brand-600 text-white shadow-glow" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
                 </form>
-                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|billing.*|support.*']] as [$label, $route, $icon, $pattern])
+                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|billing.*|support.*|bookings.*']] as [$label, $route, $icon, $pattern])
                     <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ request()->routeIs(...explode('|', $pattern)) ? 'text-brand-700' : 'text-ink-500' }}">
                         <x-dynamic-component :component="'lucide-' . $icon" class="size-6" />{{ $label }}
                     </a>

@@ -26,6 +26,13 @@ use Illuminate\Support\Str;
  *                        rooms made as v1 "large rooms" count as on)
  *   settings.maxPeople   the host's cap when useCredits is on (11–100); otherwise the plan decides
  *   settings.openFloor   webinars: everyone may use their mic and camera
+ *   settings.guestsDraw  guests may draw on the whiteboard (webinars: only people on the stage)
+ *   settings.guestsFiles guests may share files in the chat (they count toward the owner's storage)
+ *
+ * Paid plans (App\Support\PaidFeatures) add a join form (joinForm: fields, phone, intro, redirect link),
+ * e-mail reminders before a scheduled meeting (reminders: offsets in minutes, host), a webhook when someone
+ * registers or joins (webhookUrl + webhookSecret, last delivery in webhookLog) and bookings (bookingId: the
+ * booking that made this room). The whiteboard's state is boardOn + boardOpId (the last drawing op).
  */
 class MeetRoom extends MeetModel
 {
@@ -48,15 +55,18 @@ class MeetRoom extends MeetModel
         'muteOnEntry' => false,   // guests join with their microphone off
         'useCredits' => false,    // may grow past 10 people, paid with credits (webinars: on)
         'openFloor' => false,     // webinars: everyone may use their mic and camera
+        'guestsDraw' => true,     // guests may draw on the whiteboard
+        'guestsFiles' => true,    // guests may share files in the chat
     ];
 
     protected $fillable = [
         'usersId', 'code', 'title', 'description', 'mode', 'engine', 'engineAt', 'smallSince', 'passcode', 'settings',
         'scene', 'sceneVersion', 'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt', 'durationMinutes',
-        'seriesToken', 'lastActiveAt', 'delete_status',
+        'seriesToken', 'lastActiveAt', 'delete_status', 'joinForm', 'reminders', 'remindersSent', 'webhookUrl',
+        'webhookSecret', 'webhookLog', 'bookingId', 'boardOn', 'boardOpId',
     ];
 
-    protected $hidden = ['passcode'];
+    protected $hidden = ['passcode', 'webhookSecret'];
 
     protected function casts(): array
     {
@@ -72,6 +82,13 @@ class MeetRoom extends MeetModel
             'lockedAt' => 'datetime',
             'scheduledAt' => 'datetime',
             'lastActiveAt' => 'datetime',
+            'joinForm' => 'array',
+            'reminders' => 'array',
+            'remindersSent' => 'array',
+            'webhookLog' => 'array',
+            'bookingId' => 'integer',
+            'boardOn' => 'boolean',
+            'boardOpId' => 'integer',
         ];
     }
 
@@ -93,6 +110,11 @@ class MeetRoom extends MeetModel
     public function recordings(): HasMany
     {
         return $this->hasMany(MeetRecording::class, 'roomId');
+    }
+
+    public function registrations(): HasMany
+    {
+        return $this->hasMany(MeetRegistration::class, 'roomId');
     }
 
     /** Running on LiveKit right now (more than 10 people, or less than 120 seconds since there were). */

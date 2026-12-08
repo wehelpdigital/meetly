@@ -95,6 +95,12 @@ return [
             'source' => 'https://www.pexels.com/photo/flowers-on-the-chair-7317676/',
             'used_for' => 'Use cases: online wakes & memorials',
         ],
+        'images/marketing/freelancer-client-call.webp' => [
+            'pexels_id' => 4474047,
+            'photographer' => 'Ketut Subiyanto',
+            'source' => 'https://www.pexels.com/photo/woman-working-at-home-and-making-video-call-on-laptop-4474047/',
+            'used_for' => 'Use cases: freelancers',
+        ],
         'images/marketing/remote-work-cafe.webp' => [
             'pexels_id' => 29937548,
             'photographer' => 'Hồng Thắng Lê',

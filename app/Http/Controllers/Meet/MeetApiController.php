@@ -4,15 +4,18 @@ namespace App\Http\Controllers\Meet;
 
 use App\Http\Controllers\Concerns\JsonEnvelope;
 use App\Http\Controllers\Controller;
+use App\Models\MeetBoardOp;
 use App\Models\MeetCaption;
 use App\Models\MeetMessage;
 use App\Models\MeetParticipant;
 use App\Models\MeetRecording;
+use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Models\MeetSignal;
 use App\Services\Meet\LiveKit;
 use App\Services\Meet\LiveKitRooms;
 use App\Services\Meet\MeetIce;
+use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetScenes;
 use App\Services\Meet\MeetSessions;
@@ -56,9 +59,14 @@ class MeetApiController extends Controller
 
     private const ROOM_COLUMNS = ['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'engineAt',
         'smallSince', 'settings', 'sceneVersion', 'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt',
-        'lastActiveAt', 'delete_status', 'created_at', 'updated_at'];
+        'lastActiveAt', 'delete_status', 'created_at', 'updated_at', 'boardOn', 'boardOpId'];
 
     private const SIGNAL_MAX = 65536;
+
+    /** Whiteboard ops one poll sends at most (a page that just opened the board gets a bigger first batch). */
+    private const BOARD_OPS = 300;
+
+    private const BOARD_OPS_FIRST = 3000;
 
     private const META_MAX = 8192;
 
@@ -131,6 +139,17 @@ class MeetApiController extends Controller
                 }
             }
 
+            // a join form or a booking (paid plans): the page sends the registration it came with (the form's,
+            // or a personal link's); a room whose join form is on lets nobody else in
+            $registrationId = $p?->registrationId;
+            $token = $request->input('registration');
+            if (! $host && is_string($token) && $token !== '') {
+                $registrationId = MeetRegistration::where('roomId', $room->id)->where('token', $token)->whereNull('cancelledAt')->value('id') ?? $registrationId;
+            }
+            if (! $host && ! $registrationId && MeetJoinForms::active($room)) {
+                return $this->fail('Fill in the join form first: open the meeting link again.', 403);
+            }
+
             if (MeetSessions::current($room) === null) {
                 MeetSessions::credits($room, true); // a new run reads the owner's credits fresh
             }
@@ -154,6 +173,7 @@ class MeetApiController extends Controller
                 'headline' => $headline,
                 'role' => $role,
                 'usersId' => $host ? $host->id : ($p ? $p->usersId : null),
+                'registrationId' => $registrationId,
                 'ip' => $request->ip(),
                 'userAgent' => mb_substr((string) $request->userAgent(), 0, 255),
                 'lastSeenAt' => now(),
@@ -307,11 +327,11 @@ class MeetApiController extends Controller
             ->map(fn ($s) => ['id' => (int) $s->id, 'from' => $s->fromPeer, 'kind' => $s->kind, 'data' => self::decode($s->payload)])
             ->all();
 
-        // chat: what is new; on the first poll the last 50 of this session
+        // chat: what is new; on the first poll the last 50 of this session (files with their library row)
         if ($chat > 0) {
-            $messages = MeetMessage::active()->where('roomId', $room->id)->where('id', '>', $chat)->orderBy('id')->limit(100)->get();
+            $messages = MeetMessage::active()->with('media')->where('roomId', $room->id)->where('id', '>', $chat)->orderBy('id')->limit(100)->get();
         } else {
-            $messages = MeetMessage::active()->where('roomId', $room->id)
+            $messages = MeetMessage::active()->with('media')->where('roomId', $room->id)
                 ->when($room->epochMs > 0, fn ($q) => $q->where('created_at', '>=', Carbon::createFromTimestampMs((int) $room->epochMs)->timezone(config('app.timezone'))->startOfSecond()))
                 ->orderByDesc('id')->limit(50)->get()->reverse()->values();
         }
@@ -321,7 +341,17 @@ class MeetApiController extends Controller
             $scene = self::decode(MeetRoom::whereKey($room->id)->value('scene'));
         }
 
+        // the whiteboard: only for a page that asks (wb = the last op it has, -1 = not watching) and is behind
+        $boardOps = null;
+        $wb = $request->input('wb');
+        if (is_numeric($wb) && (int) $wb >= 0 && (int) $room->boardOpId > (int) $wb) {
+            $boardOps = MeetBoardOp::where('roomId', $room->id)->where('id', '>', (int) $wb)->orderBy('id')
+                ->limit((int) $wb === 0 ? self::BOARD_OPS_FIRST : self::BOARD_OPS)->get()
+                ->map->toClient()->all();
+        }
+
         return $this->ok([
+            'boardOps' => $boardOps,
             'now' => $nowMs,
             'status' => 'in',
             'role' => $p->role,

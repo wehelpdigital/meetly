@@ -19,6 +19,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
     Route::post('/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
+    Route::post('/billing/storage', [BillingController::class, 'buyStorage'])->middleware('throttle:10,1')->name('billing.storage');
+    Route::put('/billing/storage/{boost}', [BillingController::class, 'storageRenewal'])->whereNumber('boost')->name('billing.storage.renewal');
 
     Route::middleware('noindex')->group(function () {
         Route::get('/pay/{token}', [PayController::class, 'show'])->name('pay.show');

@@ -73,12 +73,12 @@ class RetiredPlansTest extends TestCase
         $this->assertSame('free', $client->fresh()->planKey());
     }
 
-    public function test_starter_is_the_top_plan_so_it_is_not_offered_more_storage(): void
+    public function test_starter_is_the_top_plan_so_more_storage_comes_from_packs(): void
     {
         $this->assertTrue(Plans::hasUpgradeFrom('free'));
         $this->assertFalse(Plans::hasUpgradeFrom('starter'));
 
-        $this->actingAs(User::factory()->create())->get(route('recordings.index'))->assertOk()->assertSee('More storage');
-        $this->actingAs(User::factory()->onPlan('starter')->create())->get(route('recordings.index'))->assertOk()->assertDontSee('More storage');
+        $this->actingAs(User::factory()->create())->get(route('recordings.index'))->assertOk()->assertSee('More storage')->assertDontSee('Add storage');
+        $this->actingAs(User::factory()->onPlan('starter')->create())->get(route('recordings.index'))->assertOk()->assertDontSee('More storage')->assertSee('Add storage');
     }
 }

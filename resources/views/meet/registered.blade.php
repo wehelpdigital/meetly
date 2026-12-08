@@ -1,0 +1,65 @@
+{{-- "You're registered" (/m/{code}/r/{token}, MeetRegistrationController@done): when (in the guest's own time too),
+     their personal link, add to calendar, and the reminders they'll get. --}}
+@php
+    use App\Services\Meet\MeetJoinForms;
+    $what = $room->isWebinar() ? 'webinar' : 'meeting';
+@endphp
+<x-layouts.guest-page :title="'You’re registered: ' . $room->title" :brand="$brand">
+    <div class="card overflow-hidden p-0">
+        <div class="h-1.5 bg-(--brand)"></div>
+        <div class="p-6 text-center sm:p-8">
+            <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-(--brand) text-(--brand-ink) shadow-lift"><x-lucide-check class="size-7" /></span>
+            <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">You’re registered</h1>
+            <p class="mt-1 text-ink-600">for <strong class="text-ink-900">{{ $room->title }}</strong>, hosted by {{ $hostName }}.</p>
+
+            @if ($whenLabel)
+                <div class="mx-auto mt-5 max-w-md rounded-2xl bg-ink-50 p-4 text-sm ring-1 ring-ink-100">
+                    <p class="flex items-center justify-center gap-1.5 font-semibold text-ink-900"><x-lucide-calendar-days class="size-4 text-ink-400" /> {{ $whenLabel }}</p>
+                    <p class="mt-1 hidden text-ink-700" data-local-time="{{ $startsAtMs }}">Your time: <strong><span></span></strong></p>
+                    @if ($lengthLabel)<p class="mt-1 text-ink-500">{{ $lengthLabel }}</p>@endif
+                </div>
+            @endif
+
+            <div class="mx-auto mt-6 max-w-md text-left">
+                <label class="field-label" for="my-link">Your personal link</label>
+                <div class="flex gap-2">
+                    <input id="my-link" class="field font-mono text-xs" value="{{ $joinUrl }}" readonly onclick="this.select()">
+                    <button type="button" class="btn btn-light shrink-0" x-data x-on:click="Meetly.copy(@js($joinUrl), 'Link copied')"><x-lucide-copy class="size-4" /> Copy</button>
+                </div>
+                <p class="field-hint">Use it to come in without the form. Keep it to yourself: it’s yours.</p>
+            </div>
+
+            <div class="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+                @if ($straightIn)
+                    <a href="{{ $joinUrl }}" class="btn btn-lg bg-(--brand) text-(--brand-ink) hover:opacity-90"><x-lucide-log-in class="size-5" /> Join the {{ $what }} now</a>
+                @endif
+                @if ($googleUrl)
+                    <a href="{{ $googleUrl }}" target="_blank" rel="noopener" class="btn btn-light"><x-lucide-calendar-plus class="size-4" /> Google Calendar</a>
+                @endif
+                @if ($icsUrl)
+                    <a href="{{ $icsUrl }}" class="btn btn-light"><x-lucide-download class="size-4" /> Apple / Outlook (.ics)</a>
+                @endif
+            </div>
+
+            <p class="mt-6 text-sm text-ink-600">
+                @if ($room->scheduledAt)We sent the link to <strong class="text-ink-900">{{ $registration->email }}</strong>.@endif
+                @if ($reminders)
+                    You’ll get a reminder {{ collect($reminders)->map(fn ($m) => MeetJoinForms::REMINDER_OFFSETS[$m] ?? '')->filter()->join(', ', ' and ') }}.
+                @endif
+            </p>
+        </div>
+    </div>
+
+    <x-slot:scripts>
+        <script>
+            (function () {
+                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+                document.querySelectorAll('[data-local-time]').forEach((el) => {
+                    if (!tz || tz === 'Asia/Manila') return;
+                    el.querySelector('span').textContent = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(Number(el.dataset.localTime)));
+                    el.classList.remove('hidden');
+                });
+            })();
+        </script>
+    </x-slot:scripts>
+</x-layouts.guest-page>

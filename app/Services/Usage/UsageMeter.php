@@ -24,14 +24,16 @@ use Illuminate\Support\Facades\DB;
  *   large-room minutes   SUM(meet_participants.livekitSeconds) in rooms the user owns
  *                        (by joinedAt): every person's time while the room ran on LiveKit
  *   transcription        SUM(meet_recordings.transcribedSeconds) transcribed this cycle
- *   storage              SUM(meet_media.sizeBytes) of the user's library files
+ *   storage              SUM(meet_media.sizeBytes) of the user's library files (and files shared
+ *                        in their meetings), against the plan's space plus storage packs
  *
  * Credits (App\Support\Credits; bought, or added by support; legacy hour packs
  * count too) are lots of minutes in hour_credits (1 credit = 60 minutes). They
  * pay for large-room minutes beyond the plan's own allowance (0 on every plan
  * on sale), oldest-expiring first, and carry over between cycles until they
  * expire. Finished cycles are charged to the lots once ("settled", see
- * settle()); the running cycle is worked out live.
+ * settle()); the running cycle is worked out live. Credits can also buy
+ * storage packs (StorageBoosts), taken off the lots at once.
  */
 class UsageMeter
 {
@@ -140,6 +142,39 @@ class UsageMeter
     public function creditMinutesLeft(User $user): int
     {
         return $this->largeRoom($user)['creditLeft'];
+    }
+
+    /**
+     * Spends credit minutes on something other than meetings (storage packs): takes them off the lots,
+     * oldest-expiring first, from what the running cycle's meetings have not already claimed. False (and
+     * nothing spent) when there aren't enough.
+     */
+    public function spendCreditMinutes(User $user, int $minutes): bool
+    {
+        if ($minutes <= 0) {
+            return true;
+        }
+
+        return DB::transaction(function () use ($user, $minutes) {
+            User::query()->whereKey($user->id)->lockForUpdate()->value('id');
+            $large = $this->largeRoom($user);
+            if ($large['creditLeft'] < $minutes) {
+                return false;
+            }
+            $need = $minutes;
+            foreach ($large['lots'] as $lot) {
+                if ($need <= 0) {
+                    break;
+                }
+                $take = min($lot['left'], $need);
+                if ($take > 0) {
+                    HourCredit::query()->whereKey($lot['id'])->increment('used_minutes', $take);
+                    $need -= $take;
+                }
+            }
+
+            return $need <= 0;
+        });
     }
 
     /** Credits left now, rounded down to one decimal. */
@@ -293,9 +328,10 @@ class UsageMeter
             ->sum('sizeBytes');
     }
 
+    /** The plan's storage plus any storage packs running now (StorageBoosts). */
     public function storageCapBytes(User $user): int
     {
-        return (int) $user->currentPlan()['storageMb'] * 1024 * 1024;
+        return ((int) $user->currentPlan()['storageMb'] + StorageBoosts::activeMb($user)) * 1024 * 1024;
     }
 
     public function storageLeftBytes(User $user): int
@@ -328,6 +364,7 @@ class UsageMeter
      *
      * credits: {enabled, canBuy, left (credits), minutesLeft, used (credits this cycle), usedMinutes,
      *           lots: list<{credits, left, expiresAt, source, note, createdAt}>}
+     * storage: {used, cap (bytes, plan + packs), planMb, boostMb, percent}
      */
     public function summary(User $user): array
     {
@@ -358,7 +395,13 @@ class UsageMeter
                     'createdAt' => $lot['createdAt'],
                 ], array_filter($large['lots'], fn (array $lot) => $lot['left'] > 0))),
             ],
-            'storage' => ['used' => $storageUsed, 'cap' => $storageCap, 'percent' => $storageCap > 0 ? min(100, (int) round($storageUsed * 100 / $storageCap)) : 0],
+            'storage' => [
+                'used' => $storageUsed,
+                'cap' => $storageCap,
+                'planMb' => (int) $plan['storageMb'],
+                'boostMb' => StorageBoosts::activeMb($user),
+                'percent' => $storageCap > 0 ? min(100, (int) round($storageUsed * 100 / $storageCap)) : 0,
+            ],
             'transcription' => [
                 'used' => $transcriptionUsed,
                 'cap' => (int) $plan['transcriptionMinutes'],

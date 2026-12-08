@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SupportTicket;
+use App\Services\Usage\StorageBoosts;
 use App\Support\Credits;
 use App\Support\Plans;
 use Illuminate\Support\Facades\Route;
@@ -283,6 +284,14 @@ class MarketingController extends Controller
     }
 
     /** @return array<int, array{q: string, a: string}> */
+    /** "5 GB for 3 credits": the smallest storage pack on sale. */
+    private static function smallestStoragePack(): string
+    {
+        $pack = collect(StorageBoosts::packs())->sortBy('mb')->first();
+
+        return $pack ? $pack['label'].' for '.Credits::label($pack['credits']) : 'a few credits';
+    }
+
     private function pricingFaqs(): array
     {
         $starter = Plans::get('starter');
@@ -316,6 +325,10 @@ class MarketingController extends Controller
             [
                 'q' => 'What happens if I run out of credits during a meeting?',
                 'a' => 'The host sees the credits left during the meeting and gets a warning about 10 minutes before they run out. When they reach zero there is a 5-minute grace period: buy more and the meeting carries on, or it ends for everyone.',
+            ],
+            [
+                'q' => 'How much storage do I get?',
+                'a' => Plans::get('free')['name'].' has '.Plans::storageLabel(Plans::get('free')['storageMb']).' and '.$starter['name'].' '.Plans::storageLabel($starter['storageMb']).', for recordings, uploads and files shared in your meetings. On '.$starter['name'].' you can add a storage pack with credits whenever you need more, starting at '.self::smallestStoragePack().'. A pack lasts 30 days, and renews from your credits only if you ask it to.',
             ],
             [
                 'q' => 'Does my plan renew automatically?',

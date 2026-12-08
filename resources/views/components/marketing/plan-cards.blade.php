@@ -42,7 +42,13 @@
                     $features[] = [true, '<strong>Webinars</strong>, and credits for rooms of up to ' . $creditPeople . ' people'];
                 }
                 $features[] = [true, 'Live Studio, recording & editor'];
-                $features[] = [true, Plans::storageLabel($plan['storageMb']) . ' recording storage'];
+                $features[] = [true, 'Whiteboard, screen sharing & file sharing'];
+                $features[] = [true, Plans::storageLabel($plan['storageMb']) . ' storage' . ($paid ? ', <strong>more with credits</strong>' : '')];
+                if ($paid) {
+                    $features[] = [true, '<strong>Your brand</strong> on join pages: logo & colours'];
+                    $features[] = [true, 'Join forms, reminders, attendance export & webhooks'];
+                    $features[] = [true, '<strong>Booking pages</strong> that create meetings'];
+                }
                 if (! $compact) {
                     $features[] = [true, number_format($plan['transcriptionMinutes']) . ' min of AI transcripts a month'];
                     $features[] = [$plan['aiClips'], 'AI highlight clips'];

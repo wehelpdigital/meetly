@@ -138,6 +138,9 @@
         const sc = S.scene;
         const hidden = new Set(all ? [] : sc.hidden || []);
         const me = Meet.me.peerId;
+        // the whiteboard (meet-board.js) comes first among the screens, so the auto layout makes it the big picture
+        const board = Meet.boardSource ? Meet.boardSource() : null;
+        if (board && !hidden.has(board.key)) out.push(board);
         const people = Array.from(Meet.people.values()).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
         if (me && !Meet.people.has(me) && Meet.me.status === 'in') people.unshift({ peerId: me, name: Meet.me.name, headline: Meet.me.headline, role: Meet.me.role, meta: Meet.meta() });
         for (const p of people) {

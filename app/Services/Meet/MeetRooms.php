@@ -4,6 +4,7 @@ namespace App\Services\Meet;
 
 use App\Models\MeetMessage;
 use App\Models\MeetParticipant;
+use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Models\User;
 use App\Support\Credits;
@@ -392,6 +393,10 @@ final class MeetRooms
         self::balanceEngine($room, $present);
         if (! $wasIn) {
             self::system($room->id, $p->name.' joined');
+            if ($p->registrationId) {
+                MeetRegistration::whereKey($p->registrationId)->whereNull('joinedAt')->update(['joinedAt' => $now]);
+            }
+            MeetWebhooks::joined($room, $p);
         }
     }
 
@@ -448,9 +453,10 @@ final class MeetRooms
     /**
      * What every browser in the room is told about it: the engine to be on
      * (each browser moves over in place when it changes), the mode and the
-     * settings with the real cap (maxPeople).
+     * settings with the real cap (maxPeople), and the whiteboard (on the stage or not, and its newest
+     * op: a page behind it asks the poll for the ops it misses).
      *
-     * @return array{title: string, mode: string, settings: array<string, mixed>, locked: bool, status: string, engine: string}
+     * @return array{title: string, mode: string, settings: array<string, mixed>, locked: bool, status: string, engine: string, board: array{on: bool, last: int}}
      */
     public static function state(MeetRoom $room): array
     {
@@ -461,6 +467,7 @@ final class MeetRooms
             'locked' => $room->lockedAt !== null,
             'status' => $room->status,
             'engine' => (string) $room->engine,
+            'board' => ['on' => (bool) $room->boardOn, 'last' => (int) $room->boardOpId],
         ];
     }
 }

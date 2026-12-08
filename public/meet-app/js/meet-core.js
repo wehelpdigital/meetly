@@ -8,6 +8,7 @@
  *   Meet.stageT()          seconds on the room's stage clock (same for everyone)
  *   Meet.signal(to, kind, data)   WebRTC offers/answers/candidates, batched
  *   Meet.startPolling()    presence, signals, chat, scene and people, about once a second
+ *   Meet.pollExtra         optional () => {...}: more fields for every poll (the whiteboard's cursor)
  *
  * Classic script, no build step. Order on the page: Studio's compositor
  * (studio-core/-render/-fx/-stickers/-decor/-calendar/-occasions), then
@@ -311,6 +312,8 @@
                 const started = Date.now();
                 try {
                     const body = { sig: cursor.sig, chat: cursor.chat, sv: cursor.sv };
+                    // other parts add their own cursors (the whiteboard's wb: meet-board.js)
+                    if (Meet.pollExtra) Object.assign(body, Meet.pollExtra());
                     if (metaDirty) {
                         body.meta = meta;
                         metaDirty = false;

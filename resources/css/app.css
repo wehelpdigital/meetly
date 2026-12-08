@@ -177,6 +177,9 @@
     .checkbox {
         @apply size-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500;
     }
+    .radio {
+        @apply size-4 rounded-full border-ink-300 text-brand-600 focus:ring-brand-500;
+    }
 
     /* Surfaces --------------------------------------------------------------- */
     .card {

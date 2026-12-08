@@ -1,6 +1,7 @@
-{{-- A meeting card's actions (meet.index): copy the link, start, edit (the shared form), delete. --}}
+{{-- A meeting card's actions (meet.index): copy the link, people & join form (the meeting's page), edit (the shared form), delete, start. --}}
 <div class="flex shrink-0 flex-wrap items-center gap-2">
     <button type="button" class="btn btn-ghost btn-sm" x-on:click="Meetly.copy(@js($room['joinUrl']), 'Invite link copied')" aria-label="Copy the invite link for {{ $room['title'] }}"><x-lucide-link class="size-3.5" /> Copy link</button>
+    <a href="{{ $room['manageUrl'] }}" class="btn btn-ghost btn-sm" aria-label="People, join form and webhook for {{ $room['title'] }}"><x-lucide-users-round class="size-3.5" /> People &amp; form</a>
     <button type="button" class="btn btn-ghost btn-sm" x-on:click="show(@js($room['form']))" aria-label="Edit {{ $room['title'] }}" @disabled($suspended)><x-lucide-pencil class="size-3.5" /> Edit</button>
     <form method="POST" action="{{ route('meetings.destroy', $room['id']) }}" x-on:submit="if (!confirm(@js('Delete “' . $room['title'] . '”? Its link will stop working. Recordings stay in your library.'))) $event.preventDefault()">
         @csrf

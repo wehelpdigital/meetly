@@ -241,7 +241,10 @@
                     <textarea id="mf-desc" name="description" rows="2" class="field" maxlength="2000" x-model="form.description"></textarea>
                 </div>
 
-                <div>
+                <p class="flex items-start gap-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900 ring-1 ring-brand-100" x-show="form.booked" x-cloak>
+                    <x-lucide-calendar-check class="mt-0.5 size-4 shrink-0" /> Booked from your booking page, so its time stays as booked. To move it, cancel it (delete) and ask them to book again.
+                </p>
+                <div x-show="!form.booked">
                     <label class="flex items-center gap-2 text-sm font-semibold text-ink-800">
                         <input type="checkbox" class="checkbox" x-model="dated"> Set a date and time
                     </label>

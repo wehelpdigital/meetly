@@ -72,7 +72,9 @@
         $('mtBrandLine').innerHTML = (C.brand.logoUrl ? '<img src="' + esc(C.brand.logoUrl) + '" alt="">' : '') + '<span>' + esc(C.brand.name) + '</span>';
     }
     const saved = Meet.saved();
-    $('mtName').value = (saved && saved.name) || (C.me && C.me.name) || localStorage.getItem('meet:name') || '';
+    // a guest who came through the host's join form: the name they registered with
+    const registered = C.registration && C.registration.name ? String(C.registration.name) : '';
+    $('mtName').value = (saved && saved.name) || registered || (C.me && C.me.name) || localStorage.getItem('meet:name') || '';
     $('mtHeadline').value = (saved && saved.headline) || (C.me && C.me.headline) || localStorage.getItem('meet:headline') || '';
     const lobbyOn = !!(C.settings || {}).lobby;
     $('mtJoinBtn').querySelector('span').textContent = isAdmin ? 'Start the meeting' : lobbyOn ? 'Ask to join' : 'Join now';
@@ -290,6 +292,7 @@
         const prev = Meet.saved();
         const body = { code: C.code, name, headline };
         if (C.ticket) body.ticket = C.ticket;
+        if (C.registration && C.registration.token) body.registration = C.registration.token;
         if (C.hasPasscode) body.passcode = $('mtPass').value.trim();
         if (prev && prev.peerId && prev.secret) body.rejoin = { peerId: prev.peerId, secret: prev.secret };
         const d = await Meet.api('join', body);
@@ -695,9 +698,10 @@
         } else {
             el.className = 'mt-msg' + (mine ? ' mt-mine' : '');
             const time = m.at ? new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+            const file = m.kind === 'file';
             el.innerHTML = '<div class="mt-msg-head"><strong>' + esc(mine ? 'You' : m.name) + '</strong><span>' + esc(time) + '</span>'
-                + (Meet.isHost() ? '<button type="button" class="mt-pin" title="Show this message on the stage" data-pin=\'' + esc(JSON.stringify({ name: m.name, body: m.body })) + '\'><i class="bx bx-pin"></i></button>' : '')
-                + '</div><div class="mt-msg-body">' + linkify(m.body) + '</div>';
+                + (Meet.isHost() && !file ? '<button type="button" class="mt-pin" title="Show this message on the stage" data-pin=\'' + esc(JSON.stringify({ name: m.name, body: m.body })) + '\'><i class="bx bx-pin"></i></button>' : '')
+                + '</div>' + (file ? fileCard(m) : '<div class="mt-msg-body">' + linkify(m.body) + '</div>');
         }
         list.appendChild(el);
         if (atBottom || mine) list.scrollTop = list.scrollHeight;
@@ -712,6 +716,140 @@
         show('mtChatDot', unread > 0);
     }
     Meet.on('chat', (m) => addChat(m));
+
+    // ------------------------------------------------------------------
+    // Files in the chat: up to 25 MB each, kept in the host's library (they
+    // count toward the host's storage); everyone gets a download link
+    // ------------------------------------------------------------------
+
+    const FILE_MAX = 25 * 1024 * 1024;
+    /** A link from this site only (a data-channel message could carry anything). */
+    function sameSite(url) {
+        try {
+            const u = new URL(String(url || ''), location.href);
+            return u.origin === location.origin && /^https?:$/.test(u.protocol) ? u.href : null;
+        } catch (e) {
+            return null;
+        }
+    }
+    function fileIcon(f) {
+        const mime = String(f.mime || ''), name = String(f.name || '').toLowerCase();
+        if (mime.indexOf('image/') === 0) return 'bx-image';
+        if (mime === 'application/pdf' || name.endsWith('.pdf')) return 'bxs-file-pdf';
+        if (mime.indexOf('video/') === 0) return 'bx-movie';
+        if (mime.indexOf('audio/') === 0) return 'bx-music';
+        if (/\.(zip|rar|7z|gz|tar)$/.test(name)) return 'bx-archive';
+        if (/\.(xlsx?|csv|ods)$/.test(name)) return 'bx-spreadsheet';
+        return 'bx-file';
+    }
+    function fileCard(m) {
+        const f = m.file || { name: m.body, removed: true };
+        const url = f.removed ? null : sameSite(f.url);
+        if (!url) return '<div class="mt-file mt-file-gone"><i class="bx bx-file"></i><span class="mt-file-meta"><strong>' + esc(f.name || m.body || 'File') + '</strong><small>No longer available</small></span></div>';
+        return '<a class="mt-file" href="' + esc(url) + '" download="' + esc(f.name || 'file') + '" target="_blank" rel="noopener" title="Download ' + esc(f.name || '') + '">'
+            + '<i class="bx ' + fileIcon(f) + '"></i><span class="mt-file-meta"><strong>' + esc(f.name || 'File') + '</strong><small>' + esc(f.sizeLabel || '') + '</small></span><i class="bx bx-download"></i></a>'
+            + (f.image ? '<a href="' + esc(url) + '" target="_blank" rel="noopener"><img class="mt-file-img" src="' + esc(url) + '" alt="' + esc(f.name || 'Shared picture') + '" loading="lazy"></a>' : '');
+    }
+    function canShareFiles() {
+        if (Meet.isHost()) return true;
+        const st = Meet.room.settings || {};
+        return st.guestsChat !== false && st.guestsFiles !== false;
+    }
+    function refreshAttach() {
+        show('mtAttach', canShareFiles());
+    }
+    Meet.on('room', refreshAttach);
+    Meet.on('role', refreshAttach);
+
+    let uploading = false;
+    function shareFile(file) {
+        if (!file) return;
+        if (!canShareFiles()) {
+            Meet.toast('info', 'The host turned file sharing off for guests.');
+            return;
+        }
+        if (uploading) {
+            Meet.toast('info', 'One file at a time: wait for this one to finish.');
+            return;
+        }
+        if (file.size > FILE_MAX) {
+            Meet.toast('warning', 'That file is too big: the most you can share is 25 MB.');
+            return;
+        }
+        if (!file.size) {
+            Meet.toast('warning', 'That file is empty.');
+            return;
+        }
+        const box = $('mtUpload');
+        box.innerHTML = '<div class="mt-upload-name"><strong>' + esc(file.name) + '</strong><span id="mtUploadPct">0%</span></div><div class="progress"><div class="progress-bar" id="mtUploadBar" style="width:0%"></div></div>';
+        show('mtUpload', true);
+        uploading = true;
+        const uid = Meet.uid('f');
+        const form = new FormData();
+        form.append('file', file, file.name);
+        form.append('uid', uid);
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', C.api.fileUpload);
+        xhr.setRequestHeader('Accept', 'application/json');
+        xhr.setRequestHeader('X-Meet-Peer', Meet.me.peerId || '');
+        xhr.setRequestHeader('X-Meet-Secret', Meet.me.secret || '');
+        xhr.upload.onprogress = (e) => {
+            if (!e.lengthComputable) return;
+            const pct = Math.round((e.loaded / e.total) * 100);
+            const bar = $('mtUploadBar'), label = $('mtUploadPct');
+            if (bar) bar.style.width = pct + '%';
+            if (label) label.textContent = pct + '%';
+        };
+        const done = () => {
+            uploading = false;
+            show('mtUpload', false);
+        };
+        xhr.onerror = () => {
+            done();
+            Meet.toast('error', 'The file did not upload. Check your connection and try again.');
+        };
+        xhr.onload = () => {
+            done();
+            let d = null;
+            try {
+                d = JSON.parse(xhr.responseText);
+            } catch (e) {
+                d = null;
+            }
+            if (xhr.status === 413 && !(d && d.message)) {
+                Meet.toast('warning', 'That file is too big to share here.');
+                return;
+            }
+            if (xhr.status >= 400 || !d || d.success === false || !d.data || !d.data.message) {
+                Meet.toast('error', (d && d.message) || 'The file did not upload. Try again in a moment.');
+                return;
+            }
+            const m = d.data.message;
+            addChat(m);
+            Meet.rtc.broadcast({ t: 'chat', m });
+        };
+        xhr.send(form);
+    }
+    $('mtFileInput').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        shareFile(f);
+    });
+    const chatList = $('mtChatList');
+    chatList.addEventListener('dragover', (e) => {
+        if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') < 0) return;
+        e.preventDefault();
+        chatList.classList.add('mt-drop');
+    });
+    chatList.addEventListener('dragleave', () => chatList.classList.remove('mt-drop'));
+    chatList.addEventListener('drop', (e) => {
+        chatList.classList.remove('mt-drop');
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        e.preventDefault();
+        shareFile(f);
+    });
+
     $('mtChatForm').onsubmit = (e) => {
         e.preventDefault();
         const body = $('mtChatInput').value.trim();
@@ -1021,7 +1159,8 @@
             html += '<div class="mt-sec-title mt-2">Room</div><div class="mt-settings">'
                 + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSetLock" data-lock="1"' + (Meet.room.locked ? ' checked' : '') + '><label class="form-check-label" for="mtSetLock">Lock the meeting (nobody new can join)</label></div>'
                 + sw('lobby', 'Guests wait until a host lets them in') + sw('guestsScreen', 'Guests can share their screen') + sw('guestsSfx', 'Guests can play sound effects')
-                + sw('guestsChat', 'Guests can chat') + sw('captions', 'Live captions (and a free transcript)') + '</div>';
+                + sw('guestsChat', 'Guests can chat') + sw('guestsFiles', 'Guests can share files in the chat') + sw('guestsDraw', 'Guests can draw on the whiteboard')
+                + sw('captions', 'Live captions (and a free transcript)') + '</div>';
         }
         box.innerHTML = html;
         $('mtWaitBadge').textContent = Meet.waiting.length;

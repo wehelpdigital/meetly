@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *                   billing flag any more: a visit that ever ran on LiveKit has livekitSeconds > 0.
  *   stage           webinars: audience | invited | on (see the 2026_12_08 webinar migration)
  *   handAt          when this person raised a hand (null: hand down)
+ *   registrationId  the join form they filled in (meet_registrations), when the room has one
  */
 class MeetParticipant extends MeetModel
 {
@@ -29,7 +30,7 @@ class MeetParticipant extends MeetModel
     public const STAGES = ['audience', 'invited', 'on'];
 
     protected $fillable = [
-        'roomId', 'sessionId', 'engine', 'peerId', 'secretHash', 'usersId', 'name', 'headline', 'role', 'stage', 'handAt',
+        'roomId', 'sessionId', 'engine', 'peerId', 'secretHash', 'usersId', 'registrationId', 'name', 'headline', 'role', 'stage', 'handAt',
         'status', 'meta', 'ip', 'userAgent', 'joinedAt', 'lastSeenAt', 'leftAt', 'seconds', 'livekitSeconds',
     ];
 
@@ -41,6 +42,7 @@ class MeetParticipant extends MeetModel
             'roomId' => 'integer',
             'sessionId' => 'integer',
             'usersId' => 'integer',
+            'registrationId' => 'integer',
             'meta' => 'array',
             'joinedAt' => 'datetime',
             'lastSeenAt' => 'datetime',
@@ -54,6 +56,11 @@ class MeetParticipant extends MeetModel
     public function room(): BelongsTo
     {
         return $this->belongsTo(MeetRoom::class, 'roomId');
+    }
+
+    public function registration(): BelongsTo
+    {
+        return $this->belongsTo(MeetRegistration::class, 'registrationId');
     }
 
     public function scopeInRoom(Builder $query, int $roomId): Builder

@@ -135,7 +135,13 @@ class User extends Authenticatable implements MustVerifyEmail
         return explode(' ', trim($this->name))[0] ?: $this->name;
     }
 
-    /** The studio brand used in the meeting room (lower thirds, frames, colours). */
+    /**
+     * The brand: the Studio's (lower thirds, frames, colours in the meeting room) and, on a paid plan, the
+     * guest pages' (App\Support\JoinBrand): theme (a ready-made colour pair, or custom), pageStyle
+     * (light | dark | brand) and joinPages (use it on join, registration and booking pages).
+     *
+     * @return array{name: string, tagline: ?string, primary: string, accent: string, logoPath: ?string, theme: string, pageStyle: string, joinPages: bool}
+     */
     public function brandSettings(): array
     {
         return array_merge([
@@ -144,6 +150,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'primary' => '#6E5BFF',
             'accent' => '#FF5C4D',
             'logoPath' => null,
+            'theme' => 'meetly',
+            'pageStyle' => 'light',
+            'joinPages' => true,
         ], (array) $this->brand);
     }
 }

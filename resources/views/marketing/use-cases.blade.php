@@ -38,6 +38,17 @@
             'alt' => 'A coach in a blazer talking with three clients on a laptop video call',
         ],
         [
+            'id' => 'freelancers',
+            'icon' => 'calendar-check',
+            'eyebrow' => 'Freelancers & meetups',
+            'title' => 'Let clients book a call in their own time zone',
+            'text' => 'Share your booking page instead of trading messages about schedules. A client in Sydney or New York picks a free slot in their own time; Meetly makes the meeting and puts it on your list in Philippine time, so nobody misses a call by an hour.',
+            'points' => ['Booking pages with your weekly hours, breaks between calls and notice time', 'Times shown in each client’s zone and saved in yours', 'Your logo and colours on the booking and join pages', 'E-mail reminders for both of you, and a webhook to your CRM'],
+            'plan' => $p['starter']['name'] . ' for booking pages, branding and reminders',
+            'img' => 'freelancer-client-call',
+            'alt' => 'A smiling freelancer taking notes on a tablet during a video call on her laptop',
+        ],
+        [
             'id' => 'podcasts',
             'icon' => 'mic',
             'eyebrow' => 'Podcasts & live shows',
@@ -85,7 +96,7 @@
 @endphp
 <x-layouts.marketing
     title="Use Cases: Teams, Classes, Coaches & Podcasts · Meetly"
-    description="How teams, teachers, coaches, podcasters, churches, sellers and families holding online wakes in the Philippines use Meetly."
+    description="How teams, teachers, coaches, freelancers, podcasters, churches, sellers and families holding online wakes in the Philippines use Meetly."
     :canonical="route('use-cases')"
     :schema="$schema">
 

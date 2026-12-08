@@ -1,0 +1,67 @@
+/*
+ * Meetly meeting room: working together. The whiteboard's toolbar over the
+ * stage (meet-board.js) and files in the chat (meet-ui.js).
+ */
+
+/* ---- Whiteboard ---- */
+body.mt-board-draw #mtStage { touch-action: none; }
+.mt-boardbar {
+    position: absolute; z-index: 25; top: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
+    max-width: calc(100% - 20px); padding: 6px 8px; border-radius: 14px;
+    background: rgba(20, 22, 46, .92); border: 1px solid rgba(255, 255, 255, .12);
+    box-shadow: 0 14px 34px -12px rgba(0, 0, 0, .7); color: var(--mt-text); font-size: 12px;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.mt-boardbar[hidden] { display: none; }
+.mt-bb-title { display: inline-flex; align-items: center; gap: 5px; padding: 0 4px; font-weight: 700; color: #fff; }
+.mt-bb-title i { font-size: 16px; color: var(--mt-accent); }
+.mt-bb-group { display: inline-flex; align-items: center; gap: 3px; padding-left: 6px; border-left: 1px solid rgba(255, 255, 255, .1); }
+.mt-bb-note { color: var(--mt-sub); padding: 0 6px; }
+.mt-bb {
+    display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px;
+    background: transparent; color: var(--mt-text); cursor: pointer; transition: background-color .15s;
+}
+.mt-bb i { font-size: 18px; }
+.mt-bb:hover { background: rgba(255, 255, 255, .1); }
+.mt-bb.mt-sel { background: var(--mt-accent-2); color: #fff; }
+.mt-bb-color {
+    width: 20px; height: 20px; margin: 0 2px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25);
+    background: var(--c); cursor: pointer;
+}
+.mt-bb-color.mt-sel { border-color: #fff; box-shadow: 0 0 0 2px var(--mt-accent); }
+.mt-bb-size span { display: block; border-radius: 50%; background: currentColor; }
+.mt-dot-s { width: 4px; height: 4px; }
+.mt-dot-m { width: 8px; height: 8px; }
+.mt-dot-l { width: 13px; height: 13px; }
+@media (max-width: 720px) {
+    .mt-boardbar { top: 6px; gap: 3px; padding: 4px; border-radius: 12px; }
+    .mt-bb-title span { display: none; }
+    .mt-bb { width: 28px; height: 28px; }
+    .mt-bb-color { width: 17px; height: 17px; margin: 0 1px; }
+    .mt-bb-group { padding-left: 3px; }
+}
+
+/* ---- Files in the chat ---- */
+.mt-visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+.mt-attach { position: relative; flex: none; width: 42px; padding: 0; cursor: pointer; }
+.mt-attach i { font-size: 18px; }
+.mt-attach[hidden] { display: none; }
+.mt-upload { margin: 0 10px; padding: 8px 10px; border-radius: 12px; background: var(--mt-panel-2); font-size: 12px; color: var(--mt-sub); }
+.mt-upload[hidden] { display: none; }
+.mt-upload-name { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.mt-upload-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mt-text); font-weight: 600; }
+.mt-upload .progress { height: 5px; }
+.mt-file {
+    display: flex; align-items: center; gap: 10px; margin-top: 4px; padding: 8px 10px; border-radius: 12px;
+    background: rgba(0, 0, 0, .22); color: var(--mt-text); text-decoration: none; max-width: 100%;
+}
+.mt-file:hover { background: rgba(0, 0, 0, .34); color: #fff; }
+.mt-file > i { flex: none; font-size: 26px; color: var(--mt-accent); }
+.mt-file-meta { min-width: 0; display: flex; flex-direction: column; }
+.mt-file-meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; }
+.mt-file-meta small { color: var(--mt-sub); font-size: 11px; }
+.mt-file .bx-download { margin-left: auto; font-size: 18px; color: var(--mt-sub); }
+.mt-file-gone { opacity: .6; font-style: italic; }
+.mt-file-img { display: block; margin-top: 6px; max-width: 100%; max-height: 180px; border-radius: 10px; object-fit: contain; background: rgba(0, 0, 0, .25); }
+.mt-chat.mt-drop { outline: 2px dashed var(--mt-accent); outline-offset: -8px; border-radius: 14px; }

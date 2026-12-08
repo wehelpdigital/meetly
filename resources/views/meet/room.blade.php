@@ -3,11 +3,14 @@
      the Studio compositor (public/studio-app/js). Both connection engines are on the page, with the same interface:
      peer-to-peer (meet-rtc.js, up to 10 people) and LiveKit (meet-livekit.js + vendor/livekit-client.umd.js, loaded
      when the room grows); meet-engine.js follows the server's choice in place. Webinars (audience, stage, raised
-     hands) are meet-webinar.js + meet-webinar.css. No Vite here: the page stands on its own (public/meet-app/css). --}}
+     hands) are meet-webinar.js + meet-webinar.css; the whiteboard (a picture on the stage everyone can draw on) is
+     meet-board.js and files in the chat are meet-ui.js, both styled by meet-collab.css. No Vite here: the page stands
+     on its own (public/meet-app/css). --}}
 @php
     use App\Services\Media\MediaStorage;
     $v = fn (string $path) => MediaStorage::versioned($path);
     $large = ($config['engine'] ?? 'p2p') === 'livekit';
+    $jb = $config['joinBrand'] ?? null; // the host's brand on the join, waiting and goodbye screens (paid plans)
 @endphp
 <!DOCTYPE html>
 <html lang="en-PH">
@@ -26,13 +29,29 @@
     <link href="{{ $v('meet-app/css/meet.css') }}" rel="stylesheet">
     <link href="{{ $v('meet-app/css/meet-webinar.css') }}" rel="stylesheet">
     <link href="{{ $v('meet-app/css/meet-studio.css') }}" rel="stylesheet">
+    <link href="{{ $v('meet-app/css/meet-collab.css') }}" rel="stylesheet">
+    @if ($jb)
+    <style>
+        body.mt-body.mt-branded { background: radial-gradient(1100px 680px at 85% -15%, color-mix(in srgb, {{ $jb['primary'] }} 42%, transparent) 0%, transparent 60%), radial-gradient(800px 500px at -10% 110%, color-mix(in srgb, {{ $jb['accent'] }} 18%, transparent) 0%, transparent 60%), var(--mt-bg); }
+        .mt-branded #mtJoinBtn, .mt-branded #mtRejoin { background: {{ $jb['primary'] }}; color: {{ $jb['primaryInk'] }}; box-shadow: 0 10px 24px -12px color-mix(in srgb, {{ $jb['primary'] }} 90%, transparent); }
+        .mt-branded #mtJoinBtn:hover, .mt-branded #mtRejoin:hover { filter: brightness(1.08); }
+        .mt-brand-top { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 19px; letter-spacing: -.02em; min-width: 0; }
+        .mt-brand-top img { max-height: 40px; max-width: 180px; object-fit: contain; }
+        .mt-brand-top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mt-brand-chip { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: {{ $jb['primary'] }}; color: {{ $jb['primaryInk'] }}; font-size: 17px; flex: none; }
+    </style>
+    @endif
 </head>
-<body class="mt-body">
+<body class="mt-body{{ $jb ? ' mt-branded' : '' }}">
 
 {{-- 1. Before joining: check the camera and microphone, pick a background, type a name --}}
 <section id="mtPre" class="mt-pre">
     <div class="mt-pre-top">
-        <a href="{{ $config['homeUrl'] }}" class="mt-logo" aria-label="Meetly"><x-brand.mark /><span>meetly</span></a>
+        @if ($jb)
+            <span class="mt-brand-top">@if ($jb['logoUrl'])<img src="{{ $jb['logoUrl'] }}" alt="{{ $jb['name'] }}">@else<b class="mt-brand-chip">{{ mb_strtoupper(mb_substr($jb['name'], 0, 1)) }}</b>@endif<span>{{ $jb['name'] }}</span></span>
+        @else
+            <a href="{{ $config['homeUrl'] }}" class="mt-logo" aria-label="Meetly"><x-brand.mark /><span>meetly</span></a>
+        @endif
         @if (! empty($config['roomsUrl']))
             <a href="{{ $config['roomsUrl'] }}" class="btn btn-outline-light btn-sm"><i class="bx bx-arrow-back"></i> My meetings</a>
         @endif
@@ -112,6 +131,7 @@
                 <canvas id="mtStage" aria-label="The meeting stage"></canvas>
                 <div class="mt-captions" id="mtCaptions" hidden></div>
                 <div class="mt-tilemenu dropdown-menu" id="mtTileMenu"></div>
+                <div class="mt-boardbar" id="mtBoardBar" role="toolbar" aria-label="Whiteboard" hidden></div>
             </div>
         </div>
         <aside class="mt-side" id="mtSide" hidden>
@@ -127,7 +147,9 @@
             <div class="mt-side-body">
                 <div class="mt-pane" data-pane="chat">
                     <div class="mt-chat" id="mtChatList" aria-live="polite"></div>
+                    <div class="mt-upload" id="mtUpload" role="status" hidden></div>
                     <form class="mt-chat-form" id="mtChatForm">
+                        <label class="btn btn-outline-light mt-attach" id="mtAttach" title="Share a file (up to 25 MB)" aria-label="Share a file"><i class="bx bx-paperclip"></i><input type="file" id="mtFileInput" class="mt-visually-hidden" tabindex="-1"></label>
                         <input class="form-control" id="mtChatInput" maxlength="2000" placeholder="Message everyone" autocomplete="off" aria-label="Message">
                         <button class="btn btn-primary" type="submit" title="Send" aria-label="Send"><i class="bx bx-send"></i></button>
                     </form>
@@ -148,6 +170,7 @@
         </div>
         <div class="mt-bar-group">
             <button type="button" class="mt-btn" id="mtShare" title="Share a screen, window or tab" aria-label="Share your screen"><i class="bx bx-desktop"></i><span>Share</span></button>
+            <button type="button" class="mt-btn" id="mtBoardBtn" title="Whiteboard: draw together on the stage" aria-label="Whiteboard"><i class="bx bx-chalkboard"></i><span>Board</span></button>
             <div class="dropup">
                 <button type="button" class="mt-btn" id="mtReactBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="Reactions" aria-label="Reactions" aria-expanded="false"><i class="bx bx-happy-alt"></i><span>React</span></button>
                 <div class="dropdown-menu mt-react-menu" id="mtReactMenu"></div>
@@ -224,7 +247,7 @@
 @if ($large)
 <script src="{{ $v('meet-app/vendor/livekit-client.umd.js') }}"></script>
 @endif
-@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-media', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar'] as $file)
+@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-media', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board'] as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

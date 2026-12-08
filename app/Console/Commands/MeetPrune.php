@@ -26,6 +26,8 @@ use Illuminate\Support\Carbon;
  *     minutes), and a recording still marked "recording" there is marked
  *     failed: no browser can still be recording it;
  *   - sessions past their plan's end (nobody polled to end them) are closed;
+ *   - a whiteboard left on the stage of a room that is no longer live comes
+ *     off it (its drawing stays for next time);
  *   - chunked uploads nobody finished are aborted (MediaUploads::abortExpired).
  */
 #[Signature('meet:prune')]
@@ -89,9 +91,11 @@ class MeetPrune extends Command
 
         [$idled, $failed] = $this->idleRooms($now);
         $expired = $this->closeExpired($now);
+        $boards = MeetRoom::where('boardOn', true)->where('status', '!=', 'live')->update(['boardOn' => false, 'updated_at' => $now]);
 
         $this->info('Pruned '.$signals.' signal(s), marked '.$stale->count().' person(s) gone, idled '.$idled.' room(s)'
             .($expired ? ', closed '.$expired.' session(s) past their limit' : '')
+            .($boards ? ', took '.$boards.' whiteboard(s) off empty stages' : '')
             .($failed ? ', '.$failed.' unsaved recording(s) failed' : '').'.');
     }
 

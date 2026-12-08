@@ -9,7 +9,7 @@
 @endphp
 <x-layouts.marketing
     title="Features: Meetings, Webinars, Studio & AI · Meetly"
-    description="HD video meetings and webinars, a live studio that replaces OBS, browser recording, a built-in editor, AI transcripts and share pages, all in your browser."
+    description="Video meetings and webinars, a studio that replaces OBS, recording, AI transcripts, a whiteboard, join forms and booking pages, all in your browser."
     :canonical="route('features')"
     :schema="$schema">
 
@@ -20,7 +20,7 @@
         <a href="{{ route('studio') }}" class="btn btn-lg btn-light"><x-lucide-wand-sparkles class="size-5 text-brand-600" /> See the Live Studio</a>
         <x-slot:below>
             <nav aria-label="On this page" class="mx-auto mt-12 flex max-w-4xl flex-wrap justify-center gap-2">
-                @foreach (['meetings' => 'HD meetings', 'webinars' => 'Webinars', 'studio' => 'Live Studio', 'recording' => 'Recording', 'editor' => 'Editor', 'ai' => 'AI transcripts & clips', 'share' => 'Share pages', 'devices' => 'Any device', 'payments' => 'GCash & PayPal'] as $id => $label)
+                @foreach (['meetings' => 'HD meetings', 'collab' => 'Whiteboard & files', 'webinars' => 'Webinars', 'studio' => 'Live Studio', 'recording' => 'Recording', 'editor' => 'Editor', 'ai' => 'AI transcripts & clips', 'share' => 'Share pages', 'branding' => 'Your brand', 'registration' => 'Join forms & attendance', 'bookings' => 'Booking pages', 'devices' => 'Any device', 'payments' => 'GCash & PayPal'] as $id => $label)
                     <a href="#{{ $id }}" class="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:text-brand-700 hover:ring-brand-200">{{ $label }}</a>
                 @endforeach
             </nav>
@@ -62,8 +62,31 @@
         </div>
     </section>
 
+    {{-- Work together --}}
+    <section id="collab" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="collab-title">
+        <div class="container-page">
+            <x-marketing.section-heading eyebrow="Work together" id="collab-title"
+                title="Draw, show and hand over files without leaving the call"
+                lead="The things you reach for in every working session are built in, on every plan, Free included." />
+            <ul class="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
+                @foreach ([
+                    ['pen-line', 'Whiteboard', 'Open a shared board on the stage. Draw and highlight in colour, erase and undo, and save the board as a picture. Everyone sees each stroke as it happens, and you decide whether guests can draw.'],
+                    ['monitor-up', 'Screen sharing', 'Share a tab with its sound, a window or your whole screen. Hosts choose whether guests may share too.'],
+                    ['paperclip', 'File sharing', 'Send a PDF, a deck or a photo in the chat, up to 25 MB. Files are kept with the meeting, so you can download or delete them later.'],
+                ] as [$icon, $title, $text])
+                    <li class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
+                        <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
+                        <h3 class="mt-4 font-extrabold text-ink-900">{{ $title }}</h3>
+                        <p class="mt-2 text-sm leading-6 text-ink-600">{{ $text }}</p>
+                    </li>
+                @endforeach
+            </ul>
+            <p class="mt-6 text-center text-sm text-ink-500">Shared files count toward your storage: {{ collect($plans)->map(fn ($p) => Plans::storageLabel($p['storageMb']) . ' on ' . $p['name'])->implode(', ') }}, and more with credits.</p>
+        </div>
+    </section>
+
     {{-- Webinars --}}
-    <section id="webinars" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="webinars-title">
+    <section id="webinars" class="py-16 sm:py-24" aria-labelledby="webinars-title">
         <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
             <div>
                 <p class="eyebrow"><x-lucide-presentation class="size-3.5" /> Webinars</p>
@@ -139,7 +162,7 @@
                     <li class="flex gap-3"><x-lucide-shield-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Saved to your device as it records: a crash or a closed tab costs seconds, not the meeting.</li>
                     <li class="flex gap-3"><x-lucide-cloud-upload class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Uploaded to your Meetly library when you stop, ready to edit and share.</li>
                     <li class="flex gap-3"><x-lucide-hard-drive class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Storage on every plan:
-                        {{ collect($plans)->map(fn ($p) => $p['name'] . ' ' . Plans::storageLabel($p['storageMb']))->implode(', ') }}.</li>
+                        {{ collect($plans)->map(fn ($p) => $p['name'] . ' ' . Plans::storageLabel($p['storageMb']))->implode(', ') }}. Need more on {{ $starter['name'] }}? Add a storage pack with credits.</li>
                 </ul>
             </div>
         </div>
@@ -260,8 +283,98 @@
         </div>
     </section>
 
+    {{-- Your brand --}}
+    <section id="branding" class="py-16 sm:py-24" aria-labelledby="branding-title">
+        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
+            <div>
+                <p class="eyebrow"><x-lucide-palette class="size-3.5" /> Your brand · {{ $starter['name'] }}</p>
+                <h2 id="branding-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Your logo and colours, from the invite to the meeting</h2>
+                <p class="mt-4 text-lg leading-8 text-ink-600">People who join your meetings and webinars see your business, not ours. Add your logo once, pick a colour theme or your own two colours, and Meetly uses them everywhere a guest looks.</p>
+                <ul class="mt-6 space-y-3 text-ink-700">
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> The join screen, registration form and thank-you page</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your booking pages and the e-mails guests get</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Eight ready colour themes, or your own; light, dark or full-colour pages</li>
+                </ul>
+            </div>
+            <div class="mx-auto w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-lift ring-1 ring-ink-100" aria-hidden="true">
+                <div class="bg-gradient-to-br from-[#0F766E] to-[#0EA5E9] p-6 text-white">
+                    <div class="flex items-center gap-3">
+                        <span class="grid size-10 place-items-center rounded-xl bg-white/20 text-sm font-extrabold">BC</span>
+                        <span><span class="block font-extrabold">Bayanihan Clinic</span><span class="block text-xs text-white/80">Online consultations</span></span>
+                    </div>
+                    <p class="mt-6 text-xl font-extrabold">Free health talk: caring for seniors</p>
+                    <p class="mt-1 text-sm text-white/85">Sat, Jan 9 · 10:00 AM (Philippine time)</p>
+                </div>
+                <div class="space-y-3 p-6">
+                    <div class="h-10 rounded-xl bg-ink-50 ring-1 ring-ink-200"></div>
+                    <div class="h-10 rounded-xl bg-ink-50 ring-1 ring-ink-200"></div>
+                    <span class="flex h-11 items-center justify-center rounded-xl bg-[#0F766E] text-sm font-bold text-white">Register</span>
+                    <p class="text-center text-xs text-ink-400">Meetings by Meetly</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {{-- Join forms, reminders, attendance, webhooks --}}
+    <section id="registration" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="registration-title">
+        <div class="container-page">
+            <x-marketing.section-heading :eyebrow="'Join forms & attendance · ' . $starter['name']" id="registration-title"
+                title="Know who is coming, and who came"
+                lead="Ask a few questions before people join a scheduled meeting or webinar, remind them before it starts, and take the list with you after." />
+            <ul class="mx-auto mt-12 grid max-w-6xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                @foreach ([
+                    ['clipboard-list', 'Your own join form', 'Name and e-mail, an optional or required phone number, and up to 10 questions of your own: short answer, paragraph, dropdown or checkbox.'],
+                    ['bell-ring', 'E-mail reminders', 'Remind registrants a week, a day, 3 hours, 1 hour or 15 minutes before a scheduled meeting, in their own time zone, with their personal join link. The confirmation adds it to their calendar.'],
+                    ['external-link', 'Your thank-you link', 'Send people to your own page after they register, such as a welcome video, a payment page or a group chat.'],
+                    ['users-round', 'Who joined', 'See everyone who registered and everyone who came in, with join and leave times for each session.'],
+                    ['file-spreadsheet', 'Export to CSV', 'Download registrations, with every answer as a column, and attendance, ready for Excel or Google Sheets.'],
+                    ['webhook', 'Webhooks', 'Send each registration and each person who joins to Zapier, Make, n8n or your own app, signed so you know it came from Meetly.'],
+                ] as [$icon, $title, $text])
+                    <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
+                        <span class="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
+                        <h3 class="mt-4 font-bold text-ink-900">{{ $title }}</h3>
+                        <p class="mt-1 text-sm leading-6 text-ink-600">{{ $text }}</p>
+                    </li>
+                @endforeach
+            </ul>
+            <p class="mt-6 text-center text-sm text-ink-500">Instant meetings skip the form and the reminders, so a quick call stays quick.</p>
+        </div>
+    </section>
+
+    {{-- Booking pages --}}
+    <section id="bookings" class="py-16 sm:py-24" aria-labelledby="bookings-title">
+        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
+            <div class="lg:order-2">
+                <p class="eyebrow"><x-lucide-calendar-check class="size-3.5" /> Booking pages · {{ $starter['name'] }}</p>
+                <h2 id="bookings-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Let people book you, in their time. See it in yours.</h2>
+                <p class="mt-4 text-lg leading-8 text-ink-600">Share one link. Clients see your free times in their own time zone and pick one; Meetly creates the meeting and puts it on your list in Philippine time. No more "is that your 3 PM or mine?"</p>
+                <ul class="mt-6 space-y-3 text-ink-700">
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your weekly hours, breaks between calls, notice time and how far ahead people can book</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> No double bookings: taken times and your other meetings are skipped</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your brand on the page, your questions on the form</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Confirmation and reminder e-mails for both of you, each in their own time</li>
+                </ul>
+            </div>
+            <div class="lg:order-1">
+                <div class="mx-auto max-w-md rounded-3xl bg-white p-6 shadow-lift ring-1 ring-ink-100" aria-hidden="true">
+                    <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">30-minute discovery call</p>
+                    <p class="mt-1 text-sm text-ink-600">Times in <strong class="text-ink-900">Sydney time</strong></p>
+                    <div class="mt-5 grid grid-cols-3 gap-2 text-sm font-semibold">
+                        @foreach (['11:00 AM', '11:30 AM', '1:00 PM', '1:30 PM', '2:00 PM', '3:30 PM'] as $i => $slot)
+                            <span class="rounded-xl px-2 py-2.5 text-center ring-1 {{ $i === 2 ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-ink-800 ring-ink-200' }}">{{ $slot }}</span>
+                        @endforeach
+                    </div>
+                    <div class="mt-5 rounded-2xl bg-brand-50 p-4 text-sm ring-1 ring-brand-100">
+                        <p class="font-bold text-ink-900">Tue 1:00 PM in Sydney</p>
+                        <p class="mt-0.5 text-ink-600">That's 10:00 AM Philippine time for your host.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
     {{-- Devices & payments --}}
-    <section class="py-16 sm:py-24">
+    <section class="bg-ink-50/70 py-16 sm:py-24">
         <div class="container-page grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div id="devices" class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-10">
                 <p class="eyebrow"><x-lucide-smartphone class="size-3.5" /> Any device</p>

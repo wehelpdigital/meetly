@@ -1,10 +1,11 @@
 @php
     use App\Services\Media\MediaStorage;
+    use App\Support\JoinBrand;
     $logoUrl = ! empty($brand['logoPath']) ? MediaStorage::assetUrl($brand['logoPath']) : null;
-    $tabs = ['profile' => ['Profile', 'user-round'], 'password' => ['Password', 'key-round'], 'brand' => ['Studio brand', 'palette'], 'delete' => ['Delete account', 'trash-2']];
+    $tabs = ['profile' => ['Profile', 'user-round'], 'password' => ['Password', 'key-round'], 'brand' => ['Brand', 'palette'], 'delete' => ['Delete account', 'trash-2']];
     $firstError = collect(array_keys($tabs))->first(fn ($bag) => $errors->getBag($bag)->any());
 @endphp
-<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, password and the brand your Live Studio uses.">
+<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, password and your brand: in the Live Studio and on your join and booking pages.">
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]"
         x-data="{ tab: @js($firstError ?? 'profile') }"
         x-init="if (['profile','password','brand','delete'].includes(location.hash.slice(1))) tab = location.hash.slice(1)">
@@ -71,14 +72,29 @@
             {{-- Studio brand --}}
             <section id="brand" x-show="tab === 'brand'" x-cloak class="scroll-mt-24">
                 <x-ui.card>
-                    <h2 class="text-lg font-bold text-ink-900">Studio brand</h2>
-                    <p class="mt-1 text-sm text-ink-600">Your Live Studio uses these for name tags, lower thirds, banners and your logo bug — on every meeting and recording.</p>
+                    <h2 class="text-lg font-bold text-ink-900">Brand</h2>
+                    <p class="mt-1 text-sm text-ink-600">Your Live Studio uses these for name tags, lower thirds, banners and your logo bug — on every meeting and recording. On {{ \App\Support\PaidFeatures::planName() }}, your join, registration and booking pages and their e-mails wear them too.</p>
                     <form method="POST" action="{{ route('settings.brand') }}" enctype="multipart/form-data" class="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]"
-                        x-data="{ name: @js(old('brand_name', $brand['name'])), tagline: @js(old('tagline', $brand['tagline'])), primary: @js(old('primary', $brand['primary'])), accent: @js(old('accent', $brand['accent'])), logo: @js($logoUrl), removeLogo: false }">
+                        x-data="{ name: @js(old('brand_name', $brand['name'])), tagline: @js(old('tagline', $brand['tagline'])), primary: @js(old('primary', $brand['primary'])), accent: @js(old('accent', $brand['accent'])), logo: @js($logoUrl), removeLogo: false,
+                            theme: @js(old('theme', $brand['theme'])), style: @js(old('page_style', $brand['pageStyle'])), joinPages: @js((bool) old('join_pages', $brand['joinPages'])), themes: @js(JoinBrand::THEMES),
+                            pick(key) { this.theme = key; this.primary = this.themes[key][1]; this.accent = this.themes[key][2]; } }"
+                        x-effect="if (theme !== 'custom' && themes[theme] && (themes[theme][1] !== primary.toUpperCase() || themes[theme][2] !== accent.toUpperCase())) theme = 'custom'">
                         @csrf @method('PUT')
                         <div class="space-y-5">
                             <x-ui.input name="brand_name" label="Name shown on screen" :value="$brand['name']" bag="brand" maxlength="60" x-model="name" />
                             <x-ui.input name="tagline" label="Tagline" :value="$brand['tagline']" bag="brand" maxlength="80" placeholder="e.g. Weekly team sync" x-model="tagline" />
+                            <div>
+                                <span class="field-label">Colour theme</span>
+                                <input type="hidden" name="theme" :value="theme">
+                                <div class="flex flex-wrap gap-2">
+                                    @foreach (JoinBrand::THEMES as $key => [$themeName, $themePrimary, $themeAccent])
+                                        <button type="button" class="inline-flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold ring-1 transition" :class="theme === '{{ $key }}' ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-300'" x-on:click="pick('{{ $key }}')" data-theme="{{ $key }}">
+                                            <span class="flex"><span class="size-4 rounded-full ring-2 ring-white" style="background: {{ $themePrimary }}"></span><span class="-ml-1.5 size-4 rounded-full ring-2 ring-white" style="background: {{ $themeAccent }}"></span></span>{{ $themeName }}
+                                        </button>
+                                    @endforeach
+                                    <span class="inline-flex items-center rounded-xl px-2.5 py-1.5 text-xs font-semibold text-ink-500 border border-dashed border-ink-300" x-show="theme === 'custom'">Custom</span>
+                                </div>
+                            </div>
                             <div class="grid grid-cols-2 gap-5">
                                 <div>
                                     <label class="field-label" for="primary">Main colour</label>
@@ -105,6 +121,23 @@
                                 <p class="field-hint">A PNG with a transparent background looks best.</p>
                                 @if ($errors->brand->first('logo'))<p class="field-error">{{ $errors->brand->first('logo') }}</p>@endif
                             </div>
+                            <div class="rounded-2xl p-4 ring-1 {{ $brandingPaid ? 'ring-ink-200' : 'bg-ink-50 ring-ink-100' }}">
+                                <label class="flex items-start gap-3">
+                                    <input type="checkbox" name="join_pages" value="1" class="checkbox mt-0.5" x-model="joinPages">
+                                    <span class="text-sm">
+                                        <span class="flex flex-wrap items-center gap-1.5 font-semibold text-ink-900">Use it on my join, registration and booking pages
+                                            @unless ($brandingPaid)<x-ui.badge color="accent">{{ \App\Support\PaidFeatures::planName() }}</x-ui.badge>@endunless
+                                        </span>
+                                        <span class="block text-ink-600">Guests see your logo and colours before they join, and in the e-mails Meetly sends them.@unless ($brandingPaid) <a href="{{ route('billing.index') }}#plans" class="font-semibold text-brand-700 hover:underline">Upgrade</a> to switch it on.@endunless</span>
+                                    </span>
+                                </label>
+                                <div class="mt-3 flex flex-wrap items-center gap-3 pl-7" x-show="joinPages">
+                                    <span class="text-sm font-semibold text-ink-800">Page style</span>
+                                    @foreach (JoinBrand::STYLES as $styleKey => $styleName)
+                                        <label class="inline-flex items-center gap-1.5 text-sm text-ink-700"><input type="radio" name="page_style" value="{{ $styleKey }}" class="radio" x-model="style"> {{ $styleName }}</label>
+                                    @endforeach
+                                </div>
+                            </div>
                             <x-ui.button type="submit" icon="check">Save brand</x-ui.button>
                         </div>
 
@@ -121,6 +154,21 @@
                                 </div>
                             </div>
                             <p class="mt-2 text-xs text-ink-500">Name tag and logo bug as people see them in your meeting.</p>
+
+                            <p class="field-label mt-6">Join page</p>
+                            <div class="overflow-hidden rounded-2xl ring-1 ring-ink-200" :style="style === 'dark' ? 'background:#090a1a' : (style === 'brand' ? `background:${primary}` : 'background:#f4f4fb')">
+                                <div class="flex items-center justify-center gap-2 pt-4">
+                                    <template x-if="logo && !removeLogo"><img :src="logo" alt="" class="h-6 max-w-20 object-contain"></template>
+                                    <span class="text-xs font-extrabold" :class="style === 'light' ? 'text-ink-900' : 'text-white'" x-text="name || 'Your brand'"></span>
+                                </div>
+                                <div class="m-4 rounded-xl bg-white p-3 shadow-soft">
+                                    <div class="h-1 rounded-full" :style="`background:${primary}`"></div>
+                                    <p class="mt-2 text-[11px] font-bold uppercase" :style="`color:${primary}`">Register for the webinar</p>
+                                    <div class="mt-2 h-2 w-3/4 rounded bg-ink-100"></div>
+                                    <div class="mt-1.5 h-2 w-1/2 rounded bg-ink-100"></div>
+                                    <div class="mt-3 rounded-lg py-1.5 text-center text-[11px] font-bold text-white" :style="`background:${primary}`">Register</div>
+                                </div>
+                            </div>
                         </div>
                     </form>
                 </x-ui.card>

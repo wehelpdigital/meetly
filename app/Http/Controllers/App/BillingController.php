@@ -4,11 +4,14 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
+use App\Models\StorageBoost;
 use App\Models\User;
 use App\Services\Billing\Subscriptions;
 use App\Services\Mother\MotherClient;
+use App\Services\Usage\StorageBoosts;
 use App\Services\Usage\UsageMeter;
 use App\Support\Credits;
+use App\Support\PaidFeatures;
 use App\Support\Plans;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,17 +25,19 @@ use Throwable;
  * calculator and a buy form; /billing?credits=N prefills the amount) and the
  * payment history. A purchase asks DS AXIS for a checkout (DS AXIS prices it
  * from its own settings) and opens /pay/{token}. Only accounts with a paid
- * subscription may buy credits.
+ * subscription may buy credits. Storage packs are bought here with credits
+ * (no payment page: the credits are already paid for).
  */
 class BillingController extends Controller
 {
     public function __construct(private MotherClient $mother, private Subscriptions $subscriptions) {}
 
-    public function index(Request $request, UsageMeter $usage): View
+    public function index(Request $request, UsageMeter $usage, StorageBoosts $boosts): View
     {
         $user = $request->user();
         $this->refreshOpenPayments($user);
         $user = $user->fresh();
+        $boosts->renewDue($user);
         $pricing = Credits::pricing();
         $wanted = (int) $request->query('credits', 0);
         $current = $user->planKey();
@@ -49,7 +54,39 @@ class BillingController extends Controller
             'payments' => Payment::query()->where('user_id', $user->id)->latest()->limit(30)->get(),
             'paymentsOpen' => $this->mother->configured(),
             'highlight' => Plans::exists((string) $request->query('plan')) ? (string) $request->query('plan') : null,
+            'storagePacks' => StorageBoosts::packs(),
+            'storageBoosts' => StorageBoost::query()->where('user_id', $user->id)->where('expires_at', '>', now())->orderBy('starts_at')->get(),
+            'storagePaid' => PaidFeatures::allows($user, 'storageBoost'),
         ]);
+    }
+
+    /** Buys a storage pack with credits. */
+    public function buyStorage(Request $request, StorageBoosts $boosts): RedirectResponse
+    {
+        $data = $request->validate([
+            'pack' => ['required', 'string', Rule::in(array_keys(StorageBoosts::packs()))],
+            'auto_renew' => ['nullable', 'boolean'],
+        ], ['pack.in' => 'Pick one of the storage packs.']);
+
+        $result = $boosts->buy($request->user(), $data['pack'], $request->boolean('auto_renew'));
+        if (! $result['ok']) {
+            return redirect()->to(route('billing.index').'#storage')->with('error', $result['error']);
+        }
+        $boost = $result['boost'];
+
+        return redirect()->to(route('billing.index').'#storage')
+            ->with('status', '+'.Plans::storageLabel($boost->mb).' added until '.$boost->expires_at->format('M j, Y').'.');
+    }
+
+    /** Turns a storage pack's auto-renew on or off. */
+    public function storageRenewal(Request $request, StorageBoost $boost): RedirectResponse
+    {
+        abort_unless((int) $boost->user_id === (int) $request->user()->id, 404);
+        $request->validate(['auto_renew' => ['required', 'boolean']]);
+        $boost->update(['auto_renew' => $request->boolean('auto_renew')]);
+
+        return redirect()->to(route('billing.index').'#storage')
+            ->with('status', $boost->auto_renew ? 'This pack will renew from your credits.' : 'This pack will end on '.$boost->expires_at->format('M j, Y').'.');
     }
 
     public function checkout(Request $request): RedirectResponse

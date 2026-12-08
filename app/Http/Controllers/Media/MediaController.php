@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Media;
 
 use App\Http\Controllers\Concerns\JsonEnvelope;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Meet\MeetCollabController;
 use App\Models\MeetMedia;
 use App\Models\MeetUpload;
 use App\Services\Media\MediaStorage;
@@ -184,9 +185,12 @@ class MediaController extends Controller
             return $this->nosniff(MediaStorage::serve($request, $media->thumbPath, 'image/jpeg', null, 'private, max-age=86400'));
         }
         abort_unless($media->status === 'ready' && $media->path, 404);
-        $download = $request->boolean('download') ? (pathinfo($media->name, PATHINFO_FILENAME).'.'.$media->extension()) : null;
+        $mime = (string) ($media->mime ?: 'application/octet-stream');
+        // A file a guest shared in the chat is never shown inline unless it's a plain, safe type.
+        $untrusted = $media->source === 'chat' && ! in_array($mime, MeetCollabController::SAFE_MIMES, true);
+        $download = $request->boolean('download') || $untrusted ? (pathinfo($media->name, PATHINFO_FILENAME).'.'.$media->extension()) : null;
 
-        return $this->nosniff(MediaStorage::serve($request, $media->path, (string) ($media->mime ?: 'application/octet-stream'), $download, 'private, max-age=86400'));
+        return $this->nosniff(MediaStorage::serve($request, $media->path, $untrusted ? 'application/octet-stream' : $mime, $download, 'private, max-age=86400'));
     }
 
     /** rename | delete */

@@ -184,7 +184,7 @@
                         </div>
                     @endif
                     <div>
-                        <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Storage</span><span class="text-ink-600">{{ MediaStorage::humanBytes($summary['storage']['used']) }} / {{ Plans::storageLabel($plan['storageMb']) }}</span></div>
+                        <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Storage</span><span class="text-ink-600">{{ MediaStorage::humanBytes($summary['storage']['used']) }} / {{ Plans::storageLabel($summary['storage']['planMb'] + $summary['storage']['boostMb']) }}</span></div>
                         <div class="mt-1.5 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full {{ $summary['storage']['percent'] > 90 ? 'bg-red-500' : 'bg-brand-500' }}" style="width: {{ max(2, $summary['storage']['percent']) }}%"></div></div>
                     </div>
                     <div>
