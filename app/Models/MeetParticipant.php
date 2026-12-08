@@ -8,7 +8,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One person's visit to a room (a guest by link, or the signed-in owner).
  * The browser proves who it is with a secret it got at join time; only its
- * sha256 is stored. `seconds` = time actually in the room (large-room billing).
+ * sha256 is stored.
+ *
+ *   seconds         every second this person was in the room (kept up to date on every poll)
+ *   livekitSeconds  the seconds of those spent while the room ran on LiveKit: what credits pay for
+ *   engine          the engine this visit is connected through NOW (p2p | livekit): set from the
+ *                   room's engine when the person comes in and kept in step whenever the room
+ *                   switches while they are in or waiting (MeetRooms::balanceEngine). It is not a
+ *                   billing flag any more: a visit that ever ran on LiveKit has livekitSeconds > 0.
+ *   stage           webinars: audience | invited | on (see the 2026_12_08 webinar migration)
+ *   handAt          when this person raised a hand (null: hand down)
  */
 class MeetParticipant extends MeetModel
 {
@@ -17,9 +26,11 @@ class MeetParticipant extends MeetModel
     /** Seconds without a poll after which someone counts as gone. */
     public const GONE_AFTER = 25;
 
+    public const STAGES = ['audience', 'invited', 'on'];
+
     protected $fillable = [
-        'roomId', 'sessionId', 'engine', 'peerId', 'secretHash', 'usersId', 'name', 'headline', 'role', 'status', 'meta',
-        'ip', 'userAgent', 'joinedAt', 'lastSeenAt', 'leftAt', 'seconds',
+        'roomId', 'sessionId', 'engine', 'peerId', 'secretHash', 'usersId', 'name', 'headline', 'role', 'stage', 'handAt',
+        'status', 'meta', 'ip', 'userAgent', 'joinedAt', 'lastSeenAt', 'leftAt', 'seconds', 'livekitSeconds',
     ];
 
     protected $hidden = ['secretHash'];
@@ -34,7 +45,9 @@ class MeetParticipant extends MeetModel
             'joinedAt' => 'datetime',
             'lastSeenAt' => 'datetime',
             'leftAt' => 'datetime',
+            'handAt' => 'datetime',
             'seconds' => 'integer',
+            'livekitSeconds' => 'integer',
         ];
     }
 

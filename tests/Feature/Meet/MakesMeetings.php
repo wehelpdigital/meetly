@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Meet;
 
+use App\Models\HourCredit;
 use App\Models\MeetParticipant;
 use App\Models\MeetRoom;
 use App\Models\User;
@@ -12,8 +13,9 @@ use Illuminate\Testing\TestResponse;
 /**
  * Rooms and people for the meeting tests (the meet tables have no
  * factories): a room of a given owner, joining it through the live API as a
- * guest or as the host (with the owner's ticket), polling, and LiveKit
- * switched on or off with config() overrides (never real keys).
+ * guest or as the host (with the owner's ticket), polling, credits for the
+ * owner (credit lots) and rooms that may use them, and LiveKit switched on
+ * or off with config() overrides (never real keys).
  */
 trait MakesMeetings
 {
@@ -111,7 +113,7 @@ trait MakesMeetings
         return $this->postJson(route('meet-api.host'), $body, $this->peerHeaders($joined));
     }
 
-    /** Attendee time already spent in the owner's large rooms this cycle (to use their hours up). */
+    /** Attendee time already spent on LiveKit in the owner's rooms this cycle (to use their credits up). */
     protected function spendLargeRoomMinutes(MeetRoom $room, int $minutes): void
     {
         MeetParticipant::create([
@@ -126,7 +128,53 @@ trait MakesMeetings
             'lastSeenAt' => now()->subMinutes(5),
             'leftAt' => now()->subMinutes(5),
             'seconds' => $minutes * 60,
+            'livekitSeconds' => $minutes * 60,
         ]);
+    }
+
+    /** A bought credit lot for $owner (1 credit = 60 attendee-minutes on LiveKit). */
+    protected function giveCredits(User $owner, float $credits): HourCredit
+    {
+        return HourCredit::create([
+            'user_id' => $owner->id,
+            'minutes' => (int) round($credits * 60),
+            'expires_at' => now()->addYear(),
+            'source' => 'payment',
+            'note' => 'Test credits',
+        ]);
+    }
+
+    /**
+     * A room that may grow past 10 people on credits ("Let more than 10 people in"), of a Starter
+     * owner with $credits credits unless an owner is given.
+     *
+     * @param  array<string, mixed>  $attributes  columns, as for meetRoom()
+     */
+    protected function creditRoom(?User $owner = null, array $attributes = [], int $maxPeople = 30, float $credits = 50): MeetRoom
+    {
+        $owner ??= User::factory()->onPlan('starter')->create();
+        if ($credits > 0) {
+            $this->giveCredits($owner, $credits);
+        }
+        $room = $this->meetRoom($owner, $attributes);
+        $room->forceFill(['settings' => array_merge((array) $room->settings, ['useCredits' => true, 'maxPeople' => $maxPeople])])->save();
+
+        return $room;
+    }
+
+    /**
+     * $count guests joined (asserting each worked), named Guest 1, Guest 2...
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function fillWithGuests(MeetRoom $room, int $count, int $from = 1): array
+    {
+        $joined = [];
+        foreach (range($from, $from + $count - 1) as $n) {
+            $joined[] = $this->joinAsGuest($room, 'Guest '.$n);
+        }
+
+        return $joined;
     }
 
     /**

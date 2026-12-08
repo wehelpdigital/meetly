@@ -1,14 +1,14 @@
 <x-layouts.marketing
-    title="Live Studio: Record Meetings With Live Effects · Meetly"
-    description="Layouts, lower thirds, banners, soundboard, music, falling effects and Philippine occasion packs in every meeting. Record it, then edit it in the browser."
+    title="Live Studio: Replace OBS in Your Browser · Meetly"
+    description="Scenes with cut and fade, freely placed sources, layers, an audio mixer and a branding kit in every meeting. Recorded as you see it. No OBS to install."
     :canonical="route('studio')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Live Studio" eyebrow="Live Studio"
         title="Your meeting is <span class='text-gradient'>the studio</span>"
-        lead="Layouts, lower thirds, banners, music, a soundboard and effects, live inside every Meetly meeting. Record it exactly as everyone sees it, then polish it in the built-in editor.">
+        lead="Scenes, sources, layers and an audio mixer, live inside every Meetly meeting. Everything OBS did for your calls, with nothing to install. Record it exactly as everyone sees it, then polish it in the built-in editor.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Try it free <x-lucide-arrow-right class="size-5" /></a>
-        <a href="#record" class="btn btn-lg btn-light">How recording works</a>
+        <a href="#replace-obs" class="btn btn-lg btn-light">Why you can drop OBS</a>
         <x-slot:below>
             <div class="mx-auto mt-14 max-w-6xl">
                 <x-marketing.studio-mockup priority />
@@ -16,11 +16,58 @@
         </x-slot:below>
     </x-marketing.page-hero>
 
+    {{-- Replace OBS --}}
+    <section id="replace-obs" class="py-16 sm:py-24" aria-labelledby="obs-title">
+        <div class="container-page">
+            <x-marketing.section-heading eyebrow="Replace OBS" id="obs-title"
+                title="Everything you used OBS for, inside the meeting"
+                lead="No streaming software, no virtual camera, no audio routing apps. Build your scenes in Meetly and the whole room sees them, live." />
+
+            <div class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                @foreach ([
+                    ['clapperboard', 'Scenes', 'Make an intro, a talk, an interview and a break scene. Switch with a cut or a smooth fade, or use keys 1 to 9.'],
+                    ['move', 'Sources anywhere', 'Drop in cameras, screen shares, images, video clips, text and colour blocks. Drag and resize them wherever you like.'],
+                    ['layers', 'Layers', 'Put your logo on top and the background at the back. Lock, hide, crop or fade any layer.'],
+                    ['sliders-horizontal', 'Audio mixer', 'A fader, mute button and live meter for your mic, each guest, music, clips and sound effects.'],
+                    ['mic', 'Extra cameras & mics', 'Add a second camera or another microphone from the same computer and mix it into the show.'],
+                    ['palette', 'Branding kit', 'Your logo as a corner bug and your brand colours on text and lower thirds, one click away.'],
+                    ['layout-template', 'Scene templates', 'Save a set of scenes once and reuse it in every room, every week.'],
+                    ['circle-dot', 'Recorded as you see it', 'The recording is the same stage and the same mix your audience saw. No second app, no export step.'],
+                ] as [$icon, $title, $text])
+                    <article class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
+                        <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white shadow-glow"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
+                        <h3 class="mt-4 font-extrabold text-ink-900">{{ $title }}</h3>
+                        <p class="mt-1.5 text-sm leading-6 text-ink-600">{{ $text }}</p>
+                    </article>
+                @endforeach
+            </div>
+
+            <div class="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-2">
+                <div class="rounded-3xl bg-ink-50 p-6 ring-1 ring-ink-100 sm:p-8">
+                    <h3 class="text-lg font-extrabold text-ink-900">The old way</h3>
+                    <ol class="mt-4 space-y-3 text-sm leading-6 text-ink-600">
+                        @foreach (['Install OBS and learn it', 'Set up a virtual camera for the meeting app', 'Route your music and mics with extra software', 'Record in yet another place, then fix the sound'] as $step)
+                            <li class="flex gap-3"><x-lucide-x class="mt-0.5 size-4 shrink-0 text-ink-400" /> {{ $step }}</li>
+                        @endforeach
+                    </ol>
+                </div>
+                <div class="rounded-3xl bg-ink-950 p-6 text-white shadow-lift sm:p-8">
+                    <h3 class="text-lg font-extrabold">With Meetly</h3>
+                    <ol class="mt-4 space-y-3 text-sm leading-6 text-ink-300">
+                        @foreach (['Open your meeting in the browser', 'Pick a scene template or build your own', 'Set your levels in the mixer', 'Press record. What they see is what you get'] as $step)
+                            <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-400" /> {{ $step }}</li>
+                        @endforeach
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </section>
+
     {{-- Effects --}}
-    <section class="py-16 sm:py-24" aria-labelledby="effects-title">
+    <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="effects-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Real-time effects" id="effects-title"
-                title="Look like a live show, without OBS"
+                title="Effects that make it feel like a show"
                 lead="The host runs the studio from a panel next to the meeting. Everyone sees the same stage at the same moment, on phones and computers alike." />
 
             <div class="mt-14 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">

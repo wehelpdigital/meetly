@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Models\SupportTicket;
 use App\Services\Mother\MotherClient;
+use App\Services\Support\SupportThreads;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -13,17 +14,20 @@ use Illuminate\View\View;
 /**
  * Help & support. Messages are kept here and forwarded to the support desk in
  * DS AXIS (POST /support); when DS AXIS can't be reached the ticket stays
- * "queued" and the scheduler sends it later (meetly:sync).
+ * "queued" and the scheduler sends it later (meetly:sync). Each ticket is a
+ * thread: staff replies arrive from DS AXIS (ticket.message) and the customer
+ * answers here (SupportThreads).
  */
 class SupportController extends Controller
 {
-    public function __construct(private MotherClient $mother) {}
+    public function __construct(private MotherClient $mother, private SupportThreads $threads) {}
 
     public function index(Request $request): View
     {
         return view('app.support', [
-            'tickets' => SupportTicket::query()->where('user_id', $request->user()->id)->latest()->limit(20)->get(),
+            'tickets' => SupportTicket::query()->with('messages')->where('user_id', $request->user()->id)->latest()->limit(20)->get(),
             'categories' => SupportTicket::CATEGORIES,
+            'openTicket' => (int) $request->query('ticket', 0),
         ]);
     }
 
@@ -46,6 +50,20 @@ class SupportController extends Controller
             : 'Message received. We usually answer within one business day.');
     }
 
+    /** The customer answers in one of their threads. */
+    public function reply(Request $request, SupportTicket $ticket): RedirectResponse
+    {
+        abort_unless($ticket->user_id === $request->user()->id, 404);
+        $data = $request->validateWithBag('reply'.$ticket->id, ['body' => ['required', 'string', 'min:2', 'max:5000']]);
+
+        $message = $this->threads->customerReply($ticket, trim($data['body']));
+        $back = redirect()->to(route('support.index', ['ticket' => $ticket->id]).'#ticket-'.$ticket->id);
+
+        return $back->with('success', $message->status === 'sent'
+            ? 'Reply sent. We\'ll answer by e-mail and here.'
+            : 'Reply saved. It goes to our team as soon as we can reach them.');
+    }
+
     /** The public contact form on the website (no login; a honeypot keeps bots out). */
     public function contact(Request $request): RedirectResponse
     {
@@ -59,6 +77,7 @@ class SupportController extends Controller
         return back()->with('success', 'Thanks, '.explode(' ', trim($data['name']))[0].'! We got your message'.($ticket->number ? ' ('.$ticket->number.')' : '').' and will reply to '.$data['email'].'.');
     }
 
+    /** meetly:sync: tickets, then thread replies, that waited while DS AXIS was away. */
     public function sendQueued(): int
     {
         $sent = 0;
@@ -69,7 +88,7 @@ class SupportController extends Controller
                 }
             });
 
-        return $sent;
+        return $sent + $this->threads->sendQueued();
     }
 
     private function rules(bool $guest): array
@@ -105,7 +124,11 @@ class SupportController extends Controller
         if (! $answer['ok']) {
             return false;
         }
-        $ticket->forceFill(['status' => 'sent', 'number' => $answer['data']['number'] ?? null])->save();
+        $ticket->forceFill([
+            'status' => 'sent',
+            'number' => $answer['data']['number'] ?? null,
+            'axis_id' => isset($answer['data']['id']) ? (int) $answer['data']['id'] : null,
+        ])->save();
 
         return true;
     }

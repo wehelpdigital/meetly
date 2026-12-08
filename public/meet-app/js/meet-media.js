@@ -9,6 +9,11 @@
  *   Meet.music     the room's background music, in time with everyone
  *   Meet.mediaEls  pictures and videos the host put on the stage
  *
+ * The Studio's audio mixer (meet-mixer.js) sets the levels of the buses here
+ * (A.musicMix, A.clips, A.media, A.sfx, each voice's recording gain) and may
+ * send my voice through Web Audio: M.micRaw is the microphone, M.micTrack
+ * the track the connections send (the same track until the mixer is needed).
+ *
  * Background replacement cuts the person out with MediaPipe's selfie
  * segmenter (loaded from a CDN only when someone picks a background), then
  * draws them over a blur of their room or a picture. The result is a canvas
@@ -42,8 +47,10 @@
         A.out = ctx.createGain();                 // what this person hears from the page (not the voices: those play in <audio>)
         A.out.connect(ctx.destination);
         A.rec = ctx.createMediaStreamDestination(); // the recording's mix
+        A.recIn = ctx.createGain();                 // everything bound for the recording passes here (the mixer's master meter)
+        A.recIn.connect(A.rec);
         A.voices = ctx.createGain();
-        A.voices.connect(A.rec);
+        A.voices.connect(A.recIn);
         // sound effects and music: one level for what I hear (mine to set) and one for the
         // recording (the recording host's), so a loud clap can be turned down either way
         const prefs = (Meet.media && Meet.media.prefs) || {};
@@ -53,16 +60,24 @@
         A.sfxRec = ctx.createGain();
         A.sfxRec.gain.value = A.level(prefs.sfxRecVol, 0.45);
         A.sfx.connect(A.sfxHear).connect(A.out);
-        A.sfx.connect(A.sfxRec).connect(A.rec);
+        A.sfx.connect(A.sfxRec).connect(A.recIn);
+        // music: the room's level and the ducking (A.music), then the mixer's fader (A.musicMix)
         A.music = ctx.createGain();
         A.music.gain.value = 0.35;
+        A.musicMix = ctx.createGain();
         A.musicHear = ctx.createGain();
         A.musicHear.gain.value = A.level(prefs.musicVol, 1);
-        A.music.connect(A.musicHear).connect(A.out);
-        A.music.connect(A.rec);
+        A.music.connect(A.musicMix);
+        A.musicMix.connect(A.musicHear).connect(A.out);
+        A.musicMix.connect(A.recIn);
         A.media = ctx.createGain();
         A.media.connect(A.out);
-        A.media.connect(A.rec);
+        A.media.connect(A.recIn);
+        // the Studio's video clips (meet-scenes.js)
+        A.clips = ctx.createGain();
+        A.clips.connect(A.out);
+        A.clips.connect(A.recIn);
+        Meet.emit('audio-ready', ctx);
         return ctx;
     };
     A.level = (v, def) => (v === undefined || v === null || v === '' || isNaN(Number(v)) ? def : Meet.clamp(Number(v), 0, 1));
@@ -122,6 +137,11 @@
     // ------------------------------------------------------------------
 
     const L = Meet.levels = { meters: new Map(), level: new Map(), speaking: new Set(), active: null };
+    /**
+     * Listens to a voice (or a shared screen's sound): its level (before the
+     * mixer's fader, so who is talking stays right) and, through its own
+     * gain (the mixer's fader for that channel), into the recording.
+     */
     L.watch = function (id, track) {
         L.unwatch(id);
         if (!track) return;
@@ -131,14 +151,18 @@
         an.fftSize = 512;
         an.smoothingTimeConstant = 0.3;
         src.connect(an);
-        src.connect(A.voices); // into the recording
-        L.meters.set(id, { src, an, buf: new Float32Array(an.fftSize), since: 0, quietSince: 0, on: false });
+        const gain = A.ctx.createGain();
+        gain.gain.value = Meet.mixer ? Meet.mixer.recGain(id) : 1;
+        src.connect(gain).connect(A.voices); // into the recording
+        L.meters.set(id, { src, an, gain, buf: new Float32Array(an.fftSize), since: 0, quietSince: 0, on: false });
+        Meet.emit('level-watch', id);
     };
     L.unwatch = function (id) {
         const m = L.meters.get(id);
         if (!m) return;
         try {
             m.src.disconnect();
+            if (m.gain) m.gain.disconnect();
         } catch (e) { /* gone */ }
         L.meters.delete(id);
         L.level.delete(id);
@@ -396,7 +420,7 @@
 
     const M = Meet.media = {
         prefs: loadPrefs(),
-        micStream: null, micTrack: null, micOn: false,
+        micStream: null, micRaw: null, micTrack: null, micOn: false, // micRaw: the microphone; micTrack: what is sent (see refreshSend)
         camRaw: null, camOn: false,
         proc: new CamProcessor(),
         camStream: new MediaStream(), // what goes to the others: my mic + my (processed) camera
@@ -447,24 +471,36 @@
         });
         if (M.micStream) M.micStream.getTracks().forEach((t) => t.stop());
         M.micStream = stream;
-        const track = M.micTrack = stream.getAudioTracks()[0];
-        M.micTrack.enabled = M.micOn;
+        const track = M.micRaw = stream.getAudioTracks()[0];
+        track.enabled = M.micOn;
         track.addEventListener('ended', () => {
-            if (M.micTrack !== track) return;
-            M.micTrack = null;
+            if (M.micRaw !== track) return;
+            M.micRaw = null;
             M.micOn = false;
             Meet.setMeta({ mic: false });
-            syncCamStream();
+            M.refreshSend();
             Meet.emit('local-state');
             Meet.toast('warning', 'Your microphone stopped (unplugged or used by another app). Press the mic button to try again.');
         });
-        Meet.levels.watch('me', M.micTrack);
+        Meet.levels.watch('me', track);
         M.listDevices();
+        M.refreshSend(true);
+        return track;
+    };
+    /**
+     * The track the others get for my voice (M.micTrack): the microphone
+     * itself, or the Studio mixer's mix of it with my extra audio inputs
+     * (meet-mixer.js). Both connections (meet-rtc / meet-livekit) send
+     * whatever M.micTrack is when 'local-tracks' fires.
+     */
+    M.refreshSend = function (force) {
+        const want = (Meet.mixer && Meet.mixer.sendTrack ? Meet.mixer.sendTrack(M.micRaw) : M.micRaw) || null;
+        if (want === M.micTrack && !force) return;
+        M.micTrack = want;
         syncCamStream();
-        return M.micTrack;
     };
     M.setMic = async function (on) {
-        if (on && !M.micTrack) {
+        if (on && !M.micRaw) {
             M.micOn = true;
             try {
                 await M.openMic();
@@ -475,7 +511,7 @@
             }
         }
         M.micOn = !!on;
-        if (M.micTrack) M.micTrack.enabled = M.micOn;
+        if (M.micRaw) M.micRaw.enabled = M.micOn;
         Meet.setMeta({ mic: M.micOn });
         Meet.emit('local-state');
     };
@@ -537,7 +573,7 @@
     M.switchMic = async function (id) {
         M.prefs.micId = id;
         M.savePrefs();
-        if (M.micTrack) await M.openMic();
+        if (M.micRaw) await M.openMic();
     };
     M.switchCam = async function (id) {
         M.prefs.camId = id;
@@ -569,7 +605,8 @@
     M.setNoise = async function (on) {
         M.prefs.noise = !!on;
         M.savePrefs();
-        if (M.micTrack) await M.openMic();
+        if (M.micRaw) await M.openMic();
+        Meet.emit('noise', M.prefs.noise);
     };
     M.setSpeaker = async function (id) {
         M.prefs.spkId = id;

@@ -34,7 +34,7 @@ class UsageMeterTest extends TestCase
         $this->assertSame('2026-04-05', $end->toDateString());
     }
 
-    public function test_large_room_minutes_count_only_livekit_attendee_time_this_cycle(): void
+    public function test_large_room_minutes_count_only_time_spent_on_livekit_this_cycle(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-03-20 10:00'));
         $user = User::factory()->create(['plan' => 'pro', 'plan_started_at' => '2026-03-01 00:00', 'plan_ends_at' => '2026-04-01 00:00']);
@@ -44,12 +44,117 @@ class UsageMeterTest extends TestCase
         $this->attend($room, '2026-03-10 10:00', 90, 'livekit');            // 1.5 min → rounds up overall
         $this->attend($room, '2026-02-25 10:00', 60 * 60, 'livekit');       // last cycle
         $this->attend($this->room($user, 'p2p'), '2026-03-10 10:00', 600, 'p2p'); // small rooms are free
+        // A room that moved to LiveKit for 10 of this person's 40 minutes: only those 10 count.
+        $this->attend($room, '2026-03-11 10:00', 40 * 60, 'p2p', 10 * 60);
 
         $large = $this->meter->largeRoom($user);
 
-        $this->assertSame(32, $large['used']);
+        $this->assertSame(42, $large['used']);
         $this->assertSame((int) config('plans.plans.pro.largeRoomMinutes'), $large['cap']);
-        $this->assertSame($large['cap'] - 32, $large['left']);
+        $this->assertSame($large['cap'] - 42, $large['left']);
+    }
+
+    public function test_starter_large_rooms_are_paid_with_credits_and_carry_over(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-02-10 10:00'));
+        $user = User::factory()->create(['plan' => 'starter', 'plan_started_at' => '2026-02-01 00:00', 'plan_ends_at' => '2027-02-01 00:00']);
+        $this->lot($user, 100, '2027-02-01');
+
+        $room = $this->room($user, 'livekit');
+        $this->attend($room, '2026-02-12 10:00', 30 * 60, 'livekit');   // 12 people × 2.5 h would be 30 credits;
+        $this->attend($room, '2026-02-12 10:00', 45 * 60, 'livekit');   // here: 75 attendee-minutes
+
+        $this->assertSame(100 * 60 - 75, $this->meter->creditMinutesLeft($user));
+        $this->assertSame(98.7, $this->meter->creditsLeft($user));
+        $this->assertSame($this->meter->creditMinutesLeft($user), $this->meter->largeRoomMinutesLeft($user));
+
+        // Next cycle: February's use is settled into the lot once, and still counts.
+        $this->travelTo(CarbonImmutable::parse('2026-03-05 10:00'));
+        $this->assertSame(100 * 60 - 75, $this->meter->creditMinutesLeft($user));
+        $this->assertSame(75, HourCredit::firstOrFail()->used_minutes);
+        $this->meter->creditMinutesLeft($user);
+        $this->assertSame(75, HourCredit::firstOrFail()->used_minutes, 'Settling twice must not charge twice.');
+    }
+
+    public function test_credits_are_spent_oldest_expiring_first_and_expired_lots_do_not_count(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-06-10 10:00'));
+        $user = User::factory()->create(['plan' => 'starter', 'plan_started_at' => '2026-06-01 00:00', 'plan_ends_at' => '2026-07-01 00:00']);
+        $late = $this->lot($user, 10, '2027-06-01');
+        $soon = $this->lot($user, 2, '2026-08-01');
+        $this->lot($user, 50, '2026-06-05');   // expired before this cycle's use: never counts
+
+        $this->attend($this->room($user, 'livekit'), '2026-06-09 10:00', 3 * 3600, 'livekit');
+
+        $large = $this->meter->largeRoom($user);
+        $lots = collect($large['lots'])->keyBy('id');
+
+        $this->assertSame(0, $lots[$soon->id]['left'], 'The lot expiring first is used up first.');
+        $this->assertSame(10 * 60 - 60, $lots[$late->id]['left']);
+        $this->assertSame(9 * 60, $large['creditLeft']);
+        $this->assertCount(2, $large['lots'], 'Expired lots are not listed.');
+    }
+
+    public function test_a_lot_that_expires_mid_cycle_only_pays_for_use_before_it_expired(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-06-02 10:00'));
+        $user = User::factory()->create(['plan' => 'starter', 'plan_started_at' => '2026-06-01 00:00', 'plan_ends_at' => '2026-07-01 00:00']);
+        $expiring = $this->lot($user, 5, '2026-06-15');
+        $fresh = $this->lot($user, 10, '2027-06-01');
+        $room = $this->room($user, 'livekit');
+
+        $this->attend($room, '2026-06-10 10:00', 60 * 60, 'livekit');   // before the first lot expires
+        $this->attend($room, '2026-06-20 10:00', 120 * 60, 'livekit');  // after
+
+        $this->travelTo(CarbonImmutable::parse('2026-06-25 10:00'));
+        $this->assertSame(10 * 60 - 120, $this->meter->creditMinutesLeft($user));
+
+        $this->travelTo(CarbonImmutable::parse('2026-07-02 10:00'));
+        $this->meter->creditMinutesLeft($user);
+        $this->assertSame(60, $expiring->fresh()->used_minutes);
+        $this->assertSame(120, $fresh->fresh()->used_minutes);
+    }
+
+    public function test_only_paid_accounts_with_credits_and_livekit_can_use_credits(): void
+    {
+        config(['meetly.livekit.url' => '']);
+        $paid = User::factory()->onPlan('starter')->create();
+        $this->lot($paid, 20, now()->addYear()->toDateTimeString());
+
+        $this->assertFalse($this->meter->canUseCredits($paid), 'LiveKit is not configured.');
+
+        config(['meetly.livekit.url' => 'wss://example.livekit.cloud', 'meetly.livekit.api_key' => 'key', 'meetly.livekit.api_secret' => str_repeat('s', 32)]);
+        $this->assertTrue($this->meter->canUseCredits($paid));
+        $this->assertSame(20.0, $this->meter->creditsLeft($paid));
+
+        $noCredits = User::factory()->onPlan('starter')->create();
+        $this->assertFalse($this->meter->canUseCredits($noCredits));
+
+        $lapsed = User::factory()->create(['plan' => 'starter', 'plan_started_at' => now()->subMonths(2), 'plan_ends_at' => now()->subDay()]);
+        $this->lot($lapsed, 20, now()->addYear()->toDateTimeString());
+        $this->assertFalse($this->meter->canUseCredits($lapsed), 'Credits stay, but need a running subscription.');
+        $this->assertSame(20.0, $this->meter->creditsLeft($lapsed));
+
+        config(['plans.credits.enabled' => false]);
+        $this->assertFalse($this->meter->canUseCredits($paid));
+    }
+
+    public function test_summary_lists_credits_left_lots_and_use_this_cycle(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-06-10 10:00'));
+        $user = User::factory()->create(['plan' => 'starter', 'plan_started_at' => '2026-06-01 00:00', 'plan_ends_at' => '2026-07-01 00:00']);
+        $this->lot($user, 30, '2027-06-01');
+        $this->attend($this->room($user, 'livekit'), '2026-06-09 10:00', 90 * 60, 'livekit');
+
+        $credits = $this->meter->summary($user)['credits'];
+
+        $this->assertTrue($credits['canBuy']);
+        $this->assertSame(28.5, $credits['left']);
+        $this->assertSame(1.5, $credits['used']);
+        $this->assertCount(1, $credits['lots']);
+        $this->assertSame(30.0, $credits['lots'][0]['credits']);
+        $this->assertSame('2027-06-01', $credits['lots'][0]['expiresAt']->toDateString());
+        $this->assertFalse($this->meter->summary(User::factory()->create())['credits']['canBuy']);
     }
 
     public function test_hour_credits_cover_overage_and_carry_over_between_cycles(): void
@@ -57,7 +162,7 @@ class UsageMeterTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-02-10 10:00'));
         $user = User::factory()->create(['plan' => 'pro', 'plan_started_at' => '2026-02-01 00:00', 'plan_ends_at' => '2026-12-01 00:00']);
         $cap = (int) config('plans.plans.pro.largeRoomMinutes');
-        HourCredit::create(['user_id' => $user->id, 'minutes' => 600, 'expires_at' => '2026-05-01', 'source' => 'payment', 'note' => 'pack']);
+        $this->lot($user, 10, '2026-05-01');
 
         // February: 100 minutes over the monthly hours.
         $room = $this->room($user, 'livekit');
@@ -80,7 +185,7 @@ class UsageMeterTest extends TestCase
         $this->assertSame(100, HourCredit::firstOrFail()->used_minutes, 'Settling twice must not charge twice.');
     }
 
-    public function test_only_pro_and_business_get_large_rooms(): void
+    public function test_only_the_retired_pro_and_business_plans_include_large_rooms(): void
     {
         config(['meetly.livekit.url' => 'wss://example.livekit.cloud', 'meetly.livekit.api_key' => 'key', 'meetly.livekit.api_secret' => str_repeat('s', 32)]);
 
@@ -115,13 +220,20 @@ class UsageMeterTest extends TestCase
         ]);
     }
 
-    private function attend(int $roomId, string $joinedAt, int $seconds, string $engine): void
+    /** One visit; $livekitSeconds defaults to all of it in a LiveKit room and none in a peer-to-peer one. */
+    private function attend(int $roomId, string $joinedAt, int $seconds, string $engine, ?int $livekitSeconds = null): void
     {
         DB::table('meet_participants')->insert([
             'roomId' => $roomId, 'engine' => $engine, 'peerId' => (string) Str::uuid(), 'secretHash' => str_repeat('0', 64),
             'name' => 'Guest', 'status' => 'left', 'joinedAt' => $joinedAt, 'seconds' => $seconds,
+            'livekitSeconds' => $livekitSeconds ?? ($engine === 'livekit' ? $seconds : 0),
             'created_at' => now(), 'updated_at' => now(),
         ]);
+    }
+
+    private function lot(User $user, int $credits, string $expiresAt): HourCredit
+    {
+        return HourCredit::create(['user_id' => $user->id, 'minutes' => $credits * 60, 'expires_at' => $expiresAt, 'source' => 'payment', 'note' => 'Credits']);
     }
 
     /** @return array<string, mixed> */

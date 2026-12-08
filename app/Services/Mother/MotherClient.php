@@ -48,7 +48,12 @@ class MotherClient
         ]);
     }
 
-    /** @param  array{type: string, plan?: string, months?: int, packs?: int}  $item */
+    /**
+     * Opens a checkout in DS AXIS, which prices it: a plan ({type: plan, plan, months}) or credits
+     * ({type: credits, credits}); retired hour packs ({type: hours, packs}) are no longer offered.
+     *
+     * @param  array{type: string, plan?: string, months?: int, packs?: int, credits?: int}  $item
+     */
     public function createCheckout(User $user, array $item, ?string $ip): array
     {
         return $this->post('/checkouts', [
@@ -109,6 +114,16 @@ class MotherClient
     public function support(array $ticket): array
     {
         return $this->post('/support', $ticket);
+    }
+
+    /**
+     * The customer's reply in a support thread (DS AXIS reopens the ticket) → {id, ticketId, status}.
+     *
+     * @param  array{ref: ?string, body: string, name?: string, email?: string}  $message
+     */
+    public function supportMessage(string $number, array $message): array
+    {
+        return $this->post('/support/'.rawurlencode($number).'/messages', $message);
     }
 
     private function get(string $path, array $query = []): array

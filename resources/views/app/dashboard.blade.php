@@ -4,7 +4,6 @@
     $hour = (int) now()->format('G');
     $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
     $plan = $summary['plan'];
-    $large = $summary['largeRoom'];
 @endphp
 <x-layouts.app title="Dashboard" :heading="$greeting . ', ' . $user->firstName()" :subheading="now()->format('l, F j')">
     {{-- Quick actions --}}
@@ -178,11 +177,10 @@
                 </dl>
 
                 <div class="mt-5 space-y-4">
-                    @if ($large['allowance'] > 0)
-                        @php($largePct = min(100, (int) round($large['used'] * 100 / max(1, $large['allowance']))))
+                    @if ($summary['credits']['canBuy'] || $summary['credits']['left'] > 0)
                         <div>
-                            <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Large-room hours</span><span class="text-ink-600">{{ round($large['used'] / 60, 1) }} / {{ round($large['allowance'] / 60) }} h</span></div>
-                            <div class="mt-1.5 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full bg-gradient-to-r from-brand-500 to-accent-500" style="width: {{ max(2, $largePct) }}%"></div></div>
+                            <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Credits</span><span class="text-ink-600">{{ number_format($summary['credits']['left'], 1) }} left</span></div>
+                            <p class="mt-1 text-xs text-ink-500">{{ \App\Support\Credits::label($summary['credits']['used']) }} used this month · for rooms over {{ \App\Support\Credits::pricing()['freePeople'] }} people</p>
                         </div>
                     @endif
                     <div>
@@ -196,9 +194,13 @@
                 </div>
                 <p class="mt-4 text-xs text-ink-500">Usage resets {{ $summary['periodEnd']->format('M j') }}.</p>
 
-                @if ($plan['key'] !== 'business')
+                @if ($plan['key'] === 'free')
                     <x-ui.button :href="route('billing.index') . '#plans'" variant="primary" class="mt-5 w-full" icon="sparkles">
-                        {{ $plan['key'] === 'free' ? 'Upgrade from ₱200/month' : 'See bigger plans' }}
+                        Upgrade from {{ Plans::money(Plans::get('starter')['price']) }}/month
+                    </x-ui.button>
+                @elseif ($summary['credits']['canBuy'])
+                    <x-ui.button :href="route('billing.index') . '#credits'" variant="light" class="mt-5 w-full" icon="coins">
+                        Add credits for big rooms
                     </x-ui.button>
                 @endif
             </x-ui.card>

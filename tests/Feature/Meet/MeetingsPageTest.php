@@ -13,7 +13,8 @@ use Tests\TestCase;
 /**
  * The Meetings page: listing, scheduling (times typed in Manila time),
  * instant meetings, editing and deleting; suspended accounts can't create
- * or host; large rooms only with LiveKit set up and large-room hours left.
+ * or host; webinars and rooms that grow past 10 people on credits (a paid
+ * plan, LiveKit set up, and a balance that covers the estimate).
  */
 class MeetingsPageTest extends TestCase
 {
@@ -58,7 +59,7 @@ class MeetingsPageTest extends TestCase
             ->assertOk()
             ->assertSee('Our product review')
             ->assertSee('Monday stand-up')
-            ->assertSee('Standard')
+            ->assertSee('Meeting')
             ->assertSee('Passcode')
             ->assertDontSee('Somebody else’s call')
             ->assertDontSee('Deleted one');
@@ -75,7 +76,6 @@ class MeetingsPageTest extends TestCase
             'date' => '2026-12-10',
             'time' => '09:30',
             'duration' => 90,
-            'engine' => 'p2p',
             'passcode' => 'plan2027',
             'lobby' => '1',
             'muteOnEntry' => '1',
@@ -103,7 +103,7 @@ class MeetingsPageTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Open office hours', 'engine' => 'p2p'])
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Open office hours'])
             ->assertRedirect(route('meetings.index'));
 
         $room = MeetRoom::where('usersId', $user->id)->sole();
@@ -118,7 +118,6 @@ class MeetingsPageTest extends TestCase
         $this->actingAs($user)->from(route('meetings.index'))->post(route('meetings.store'), [
             'title' => '',
             'date' => '2026-12-10',
-            'engine' => 'p2p',
             'passcode' => 'no!',
         ])->assertRedirect(route('meetings.index'))
             ->assertSessionHasErrors(['title', 'time', 'passcode'])
@@ -146,7 +145,6 @@ class MeetingsPageTest extends TestCase
 
         $this->actingAs($user)->put(route('meetings.update', $room->id), [
             'title' => 'New name',
-            'engine' => 'p2p',
             'guestsScreen' => '1',
         ])->assertRedirect(route('meetings.index'));
 
@@ -161,7 +159,7 @@ class MeetingsPageTest extends TestCase
         $room = $this->meetRoom(User::factory()->create(), ['title' => 'Not yours']);
         $intruder = User::factory()->create();
 
-        $this->actingAs($intruder)->put(route('meetings.update', $room->id), ['title' => 'Mine now', 'engine' => 'p2p'])->assertNotFound();
+        $this->actingAs($intruder)->put(route('meetings.update', $room->id), ['title' => 'Mine now'])->assertNotFound();
         $this->actingAs($intruder)->delete(route('meetings.destroy', $room->id))->assertNotFound();
         $this->assertSame('Not yours', $room->fresh()->title);
         $this->assertSame('active', $room->fresh()->delete_status);
@@ -185,59 +183,128 @@ class MeetingsPageTest extends TestCase
         $room = $this->meetRoom($user);
 
         $this->actingAs($user)->post(route('meetings.instant'))->assertSessionHas('error');
-        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Nope', 'engine' => 'p2p'])->assertSessionHas('error');
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Nope'])->assertSessionHas('error');
         $this->assertSame(1, MeetRoom::count());
 
         $this->get(route('room', $room->code))->assertForbidden()->assertSee('on hold');
         $this->join($room)->assertForbidden();
     }
 
-    public function test_free_plans_cant_make_large_rooms(): void
+    public function test_free_accounts_see_webinars_and_credits_as_a_starter_feature(): void
     {
         $this->withLiveKit();
         $user = User::factory()->create();
 
-        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('come with the Pro and Business plans');
-        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'engine' => 'livekit'])
-            ->assertSessionHasErrors('engine');
+        $this->actingAs($user)->get(route('meetings.index'))->assertOk()
+            ->assertSee('Webinars and rooms of more than 10 people come with the Starter plan.')
+            ->assertSee(route('billing.index').'#plans', false);
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'mode' => 'webinar'])
+            ->assertSessionHasErrors(['mode' => 'Webinars come with the Starter plan.']);
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 30, 'duration' => 60])
+            ->assertSessionHasErrors(['useCredits' => 'Webinars and rooms of more than 10 people come with the Starter plan.']);
         $this->assertSame(0, MeetRoom::count());
     }
 
-    public function test_large_rooms_are_refused_when_livekit_is_not_set_up(): void
+    public function test_credit_rooms_are_refused_when_livekit_is_not_set_up(): void
     {
-        $user = User::factory()->onPlan('pro')->create();
+        $user = User::factory()->onPlan('starter')->create();
+        $this->giveCredits($user, 100);
 
-        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('Large rooms unavailable');
-        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'engine' => 'livekit'])
-            ->assertSessionHasErrors(['engine' => 'Large rooms are switched off on Meetly right now (the large-room server is not set up). Standard rooms work as usual.']);
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 30, 'duration' => 60])
+            ->assertSessionHasErrors(['useCredits' => 'Rooms of more than 10 people are switched off on Meetly right now. Rooms of up to 10 people work as usual.']);
         $this->assertSame(0, MeetRoom::count());
     }
 
-    public function test_large_rooms_are_refused_without_large_room_hours(): void
+    public function test_the_estimate_must_fit_the_credit_balance(): void
     {
         $this->withLiveKit();
-        $user = User::factory()->onPlan('pro')->create();
-        $earlier = $this->meetRoom($user, ['engine' => 'livekit', 'title' => 'Last town hall']);
-        $this->spendLargeRoomMinutes($earlier, (int) config('plans.plans.pro.largeRoomMinutes'));
+        $user = User::factory()->onPlan('starter')->create();
+        $this->giveCredits($user, 10);
 
-        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'engine' => 'livekit'])
-            ->assertSessionHasErrors('engine');
-        $this->assertSame(1, MeetRoom::count());
-        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('used all your large-room hours');
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 30, 'duration' => 120])
+            ->assertSessionHasErrors(['useCredits' => 'This could use up to 60 credits (30 people for 2 hours) and you have 10 credits. Buy 50 more credits to save it — you only pay for what is really used.'])
+            ->assertSessionHas('buyCredits', 50);
+        $this->assertSame(0, MeetRoom::count());
+
+        // a small shortfall still buys at least the minimum
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 12, 'duration' => 60])
+            ->assertSessionHasErrors('useCredits')
+            ->assertSessionHas('buyCredits', (int) config('plans.credits.min'));
     }
 
-    public function test_a_pro_plan_with_livekit_and_hours_makes_a_large_room(): void
+    public function test_a_refused_save_reopens_the_form_with_a_link_to_buy_what_is_missing(): void
     {
         $this->withLiveKit();
-        $user = User::factory()->onPlan('pro')->create();
+        $user = User::factory()->onPlan('starter')->create();
 
-        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('up to 50 people', false);
-        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'engine' => 'livekit'])
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('meetings.index'));
+        $this->actingAs($user)
+            // the error bag as the JSON session keeps it (config/session.php serialization)
+            ->withSession(['form' => 'new', 'buyCredits' => 50, 'errors' => ['default' => ['format' => ':message', 'messages' => ['useCredits' => ['Not enough credits.']]]]])
+            ->get(route('meetings.index'))->assertOk()
+            ->assertSee('Not enough credits.')
+            ->assertSee(route('billing.index', ['credits' => 50]), false)
+            ->assertSee('Buy 50 credits');
+    }
+
+    public function test_credit_rooms_take_steps_of_30_minutes_up_to_8_hours(): void
+    {
+        $this->withLiveKit();
+        $user = User::factory()->onPlan('starter')->create();
+        $this->giveCredits($user, 1000);
+
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 30, 'duration' => 45])
+            ->assertSessionHasErrors('duration');
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 30, 'duration' => 510])
+            ->assertSessionHasErrors('duration');
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 101, 'duration' => 60])
+            ->assertSessionHasErrors('maxPeople');
+        $this->assertSame(0, MeetRoom::count());
+    }
+
+    public function test_a_paid_account_with_enough_credits_saves_a_webinar_that_grows(): void
+    {
+        $this->withLiveKit();
+        $user = User::factory()->onPlan('starter')->create();
+        $this->giveCredits($user, 100);
+
+        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('Let more than 10 people in');
+        $this->actingAs($user)->post(route('meetings.store'), [
+            'title' => 'Product launch', 'mode' => 'webinar', 'useCredits' => '1', 'maxPeople' => 50, 'duration' => 90, 'openFloor' => '1',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('meetings.index'));
 
         $room = MeetRoom::where('usersId', $user->id)->sole();
-        $this->assertSame('livekit', $room->engine);
-        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('Large');
+        $this->assertSame('webinar', $room->mode);
+        $this->assertSame('p2p', $room->engine);
+        $this->assertSame(90, (int) $room->durationMinutes);
+        $settings = $room->settingsArray();
+        $this->assertTrue($settings['useCredits']);
+        $this->assertSame(50, (int) $settings['maxPeople']);
+        $this->assertTrue($settings['openFloor']);
+        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('Webinar')->assertSee('Up to 50 · credits');
+    }
+
+    public function test_a_meeting_without_credits_stays_at_ten(): void
+    {
+        $this->withLiveKit();
+        $user = User::factory()->onPlan('starter')->create();
+
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Team sync', 'mode' => 'meeting', 'openFloor' => '1'])
+            ->assertSessionHasNoErrors();
+
+        $settings = MeetRoom::where('usersId', $user->id)->sole()->settingsArray();
+        $this->assertFalse($settings['useCredits']);
+        $this->assertFalse($settings['openFloor']);
+        $this->assertSame(10, MeetRooms::maxPeople(MeetRoom::where('usersId', $user->id)->sole()));
+    }
+
+    public function test_an_old_large_room_shows_as_a_room_that_uses_credits(): void
+    {
+        $user = User::factory()->onPlan('pro')->create();
+        $room = $this->meetRoom($user, ['engine' => 'livekit', 'title' => 'Last town hall']);
+        $settings = (array) $room->settings;
+        unset($settings['useCredits'], $settings['maxPeople']);
+        $room->forceFill(['settings' => $settings])->save();
+
+        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('Last town hall')->assertSee('· credits');
     }
 }

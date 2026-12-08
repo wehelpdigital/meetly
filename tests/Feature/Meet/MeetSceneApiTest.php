@@ -1,0 +1,145 @@
+<?php
+
+namespace Tests\Feature\Meet;
+
+use App\Models\User;
+use App\Services\Meet\MeetRooms;
+use App\Services\Meet\MeetScenes;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/**
+ * The room's stage (/api/meet/v1/scene) with the Studio's scenes: hosts
+ * save it, guests can't; a stage with named scenes is checked (count,
+ * sources, size), an old flat stage still saves; the version follows the
+ * one the host's browser already sent everyone, never going backwards; the
+ * poll hands the stage to the others with objects kept as objects.
+ */
+class MeetSceneApiTest extends TestCase
+{
+    use MakesMeetings;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::fake();
+        MeetRooms::flush();
+        $this->withoutLiveKit();
+    }
+
+    /**
+     * A stage with two scenes, as the Studio sends it.
+     *
+     * @return array<string, mixed>
+     */
+    private function stage(): array
+    {
+        return [
+            'layout' => 'auto',
+            'lower' => (object) [],
+            'scenes' => [
+                ['id' => 'main', 'n' => 'Main', 'items' => [['id' => 'people', 't' => 'people', 'x' => 0, 'y' => 0, 'w' => 1, 'h' => 1]]],
+                ['id' => 's2', 'n' => 'Interview', 'items' => [
+                    ['id' => 'a', 't' => 'cam', 'who' => 'speaker', 'x' => 0, 'y' => 0, 'w' => 0.5, 'h' => 1],
+                    ['id' => 'b', 't' => 'text', 'tx' => 'Hello', 'x' => 0.55, 'y' => 0.4, 'w' => 0.4, 'h' => 0.2],
+                ]],
+            ],
+            'live' => 's2',
+            'tr' => ['f' => 'main', 'k' => 'fade', 'at' => 12.5, 'd' => 0.6],
+        ];
+    }
+
+    public function test_a_host_saves_named_scenes_and_the_others_get_them(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+        $guest = $this->joinAsGuest($room, 'Ben');
+
+        $this->postJson(route('meet-api.scene'), ['scene' => $this->stage()], $this->peerHeaders($host))
+            ->assertOk()->assertJsonPath('data.sceneVersion', 1);
+
+        $this->poll($guest, ['sv' => 0])->assertOk()
+            ->assertJsonPath('data.sceneVersion', 1)
+            ->assertJsonPath('data.scene.live', 's2')
+            ->assertJsonPath('data.scene.scenes.1.items.0.who', 'speaker')
+            ->assertJsonPath('data.scene.tr.k', 'fade');
+        $this->assertStringContainsString('"lower":{}', (string) $room->fresh()->scene, 'An empty object stays an object.');
+    }
+
+    public function test_only_hosts_change_the_stage(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $this->joinAsHost($room);
+        $guest = $this->joinAsGuest($room, 'Ben');
+
+        $this->postJson(route('meet-api.scene'), ['scene' => $this->stage()], $this->peerHeaders($guest))->assertForbidden();
+        $this->assertNull($room->fresh()->scene);
+    }
+
+    public function test_an_old_flat_stage_still_saves(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+
+        $this->postJson(route('meet-api.scene'), ['scene' => ['layout' => 'grid', 'banner' => ['text' => 'Hi', 'mode' => 'bar', 'start' => 1]]], $this->peerHeaders($host))
+            ->assertOk()->assertJsonPath('data.sceneVersion', 1);
+        $this->assertSame('grid', json_decode((string) $room->fresh()->scene, true)['layout']);
+    }
+
+    public function test_the_stage_has_limits(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+        $headers = $this->peerHeaders($host);
+
+        $tooMany = $this->stage();
+        $tooMany['scenes'] = array_fill(0, MeetScenes::MAX_SCENES + 1, ['id' => 'x', 'n' => 'X', 'items' => []]);
+        $this->postJson(route('meet-api.scene'), ['scene' => $tooMany], $headers)->assertStatus(422)->assertJsonPath('success', false);
+
+        $crowded = $this->stage();
+        $crowded['scenes'][0]['items'] = array_fill(0, MeetScenes::MAX_ITEMS + 1, ['t' => 'color', 'c' => '#000']);
+        $this->postJson(route('meet-api.scene'), ['scene' => $crowded], $headers)->assertStatus(422);
+
+        $unknown = $this->stage();
+        $unknown['scenes'][0]['items'][] = ['t' => 'hologram'];
+        $this->postJson(route('meet-api.scene'), ['scene' => $unknown], $headers)
+            ->assertStatus(422)->assertJsonPath('message', 'A scene has a source of an unknown type.');
+
+        $notList = $this->stage();
+        $notList['scenes'] = ['a' => ['items' => []]];
+        $this->postJson(route('meet-api.scene'), ['scene' => $notList], $headers)->assertStatus(422);
+
+        $huge = $this->stage();
+        $huge['scenes'][1]['items'][1]['tx'] = str_repeat('a', MeetScenes::MAX_BYTES);
+        $this->postJson(route('meet-api.scene'), ['scene' => $huge], $headers)->assertStatus(413);
+
+        $this->assertNull($room->fresh()->scene, 'Nothing was saved.');
+        $this->assertSame(0, (int) $room->fresh()->sceneVersion);
+    }
+
+    public function test_a_bigger_stage_than_before_fits(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+        $stage = $this->stage();
+        $stage['scenes'][1]['items'][1]['tx'] = str_repeat('a', 100000);
+
+        $this->postJson(route('meet-api.scene'), ['scene' => $stage], $this->peerHeaders($host))->assertOk();
+        $this->assertGreaterThan(65536, strlen((string) $room->fresh()->scene));
+    }
+
+    public function test_the_version_follows_the_hosts_browser_and_never_goes_back(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+        $headers = $this->peerHeaders($host);
+
+        $this->postJson(route('meet-api.scene'), ['scene' => $this->stage(), 'v' => 5], $headers)->assertOk()->assertJsonPath('data.sceneVersion', 5);
+        $this->postJson(route('meet-api.scene'), ['scene' => $this->stage(), 'v' => 3], $headers)->assertOk()->assertJsonPath('data.sceneVersion', 6);
+        $this->postJson(route('meet-api.scene'), ['scene' => $this->stage()], $headers)->assertOk()->assertJsonPath('data.sceneVersion', 7);
+        $this->postJson(route('meet-api.scene'), ['scene' => $this->stage(), 'v' => 99999999], $headers)->assertOk()->assertJsonPath('data.sceneVersion', 10007);
+        $this->assertSame(10007, (int) $room->fresh()->sceneVersion);
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Models\HourCredit;
 use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,10 +25,81 @@ class CheckoutTest extends TestCase
         $this->actingAs($user)->get(route('billing.index'))
             ->assertOk()
             ->assertSee('Starter')
-            ->assertSee('Pro')
-            ->assertSee('Business')
             ->assertSee('₱200')
-            ->assertSee('This month');
+            ->assertSee('This month')
+            ->assertSee('Credits')
+            ->assertSee('id="billing-calc-people"', false)
+            ->assertSee('Get Starter first')
+            ->assertDontSee('Upgrade to Pro')
+            ->assertDontSee('Business')
+            ->assertDontSee('name="credits"', false);
+    }
+
+    public function test_a_starter_user_sees_their_credits_and_the_buy_form_prefilled_from_the_link(): void
+    {
+        $this->linkAxis();
+        $this->fakeAxis();
+        $user = User::factory()->onPlan('starter')->create();
+        HourCredit::create(['user_id' => $user->id, 'minutes' => 45 * 60, 'expires_at' => now()->addMonths(11), 'source' => 'payment', 'note' => 'Meetly credits × 45']);
+
+        $this->actingAs($user)->get(route('billing.index', ['credits' => 37]))
+            ->assertOk()
+            ->assertSee('45.0')
+            ->assertSee('Expires '.now()->addMonths(11)->format('M j, Y'))
+            ->assertSee('name="credits"', false)
+            ->assertSee('value="37"', false)
+            ->assertDontSee('Get Starter first');
+
+        $this->actingAs($user)->get(route('billing.index', ['credits' => 3]))
+            ->assertSee('value="'.config('plans.credits.min').'"', false);
+    }
+
+    public function test_a_starter_user_can_buy_credits(): void
+    {
+        $this->linkAxis();
+        $user = User::factory()->onPlan('starter')->create();
+        $data = $this->axisPayment($user, ['item' => ['type' => 'credits', 'credits' => 120], 'title' => 'Meetly credits × 120', 'amount' => 1200]);
+        $this->fakeAxis(['/checkouts' => Http::response(['data' => $data], 201)]);
+
+        $this->actingAs($user)->post(route('billing.checkout'), ['type' => 'credits', 'credits' => 120])
+            ->assertRedirect(route('pay.show', $data['token']));
+        $this->actingAs($user)->post(route('billing.checkout'), ['type' => 'credits', 'credits' => 120])
+            ->assertRedirect(route('pay.show', $data['token']));
+
+        $payment = Payment::firstOrFail();
+        $this->assertSame('credits', $payment->item_type);
+        $this->assertSame(120, $payment->credits);
+        $this->assertSame(1, Payment::count(), 'An open checkout for the same amount is reused.');
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/api/meetly/v1/checkouts')
+            && $request['item'] === ['type' => 'credits', 'credits' => 120]);
+
+        $this->actingAs($user)->get(route('pay.show', $data['token']))
+            ->assertOk()
+            ->assertSee('120 credits for rooms of more than 10 people');
+    }
+
+    public function test_credits_need_a_paid_plan_and_an_amount_within_the_limits(): void
+    {
+        $this->linkAxis();
+        $this->fakeAxis();
+        $free = User::factory()->create();
+        $starter = User::factory()->onPlan('starter')->create();
+
+        $this->actingAs($free)->from(route('billing.index'))
+            ->post(route('billing.checkout'), ['type' => 'credits', 'credits' => 50])
+            ->assertRedirect(route('billing.index'))
+            ->assertSessionHas('error', 'Credits come with a paid plan. Get Starter first, then add credits.');
+
+        $this->actingAs($starter)->post(route('billing.checkout'), ['type' => 'credits', 'credits' => config('plans.credits.min') - 1])->assertSessionHasErrors('credits');
+        $this->actingAs($starter)->post(route('billing.checkout'), ['type' => 'credits', 'credits' => config('plans.credits.max') + 1])->assertSessionHasErrors('credits');
+        $this->actingAs($starter)->post(route('billing.checkout'), ['type' => 'credits'])->assertSessionHasErrors('credits');
+
+        config(['plans.credits.enabled' => false]);
+        $this->actingAs($starter)->from(route('billing.index'))
+            ->post(route('billing.checkout'), ['type' => 'credits', 'credits' => 50])
+            ->assertSessionHas('error');
+
+        $this->assertSame(0, Payment::count());
     }
 
     public function test_the_billing_page_says_so_when_payments_are_not_linked(): void
@@ -91,29 +163,16 @@ class CheckoutTest extends TestCase
         $this->assertSame(0, Payment::count());
     }
 
-    public function test_hour_packs_are_only_for_pro_and_business(): void
+    public function test_retired_plans_and_hour_packs_are_no_longer_sold(): void
     {
         $this->linkAxis();
         $this->fakeAxis();
-        $starter = User::factory()->onPlan('starter')->create();
+        $user = User::factory()->onPlan('starter')->create();
 
-        $this->actingAs($starter)->from(route('billing.index'))
-            ->post(route('billing.checkout'), ['type' => 'hours', 'packs' => 1])
-            ->assertRedirect(route('billing.index'))
-            ->assertSessionHas('error');
-    }
-
-    public function test_a_pro_user_can_buy_hour_packs(): void
-    {
-        $this->linkAxis();
-        $user = User::factory()->onPlan('pro')->create();
-        $data = $this->axisPayment($user, ['item' => ['type' => 'hours', 'packs' => 2, 'hours' => 100], 'title' => '100 large-room hours', 'amount' => 798]);
-        $this->fakeAxis(['/checkouts' => Http::response(['data' => $data], 201)]);
-
-        $this->actingAs($user)->post(route('billing.checkout'), ['type' => 'hours', 'packs' => 2])
-            ->assertRedirect(route('pay.show', $data['token']));
-
-        $this->assertSame(100, Payment::firstOrFail()->hours);
+        $this->actingAs($user)->post(route('billing.checkout'), ['type' => 'plan', 'plan' => 'pro'])->assertSessionHasErrors('plan');
+        $this->actingAs($user)->post(route('billing.checkout'), ['type' => 'plan', 'plan' => 'business'])->assertSessionHasErrors('plan');
+        $this->actingAs($user)->post(route('billing.checkout'), ['type' => 'hours', 'packs' => 1])->assertSessionHasErrors('type');
+        $this->assertSame(0, Payment::count());
     }
 
     public function test_a_suspended_account_cannot_buy(): void

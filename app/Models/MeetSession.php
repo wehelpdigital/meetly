@@ -5,7 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** One live run of a room: from the first person in to the last one out (or the plan's time cap). */
+/**
+ * One live run of a room: from the first person in to the last one out (or the plan's time cap).
+ *
+ *   engine     p2p, or livekit once the room ran on LiveKit at any point of this run
+ *   endReason  host | empty | time | credits (the owner's credits ran out) | hours (v1, the same)
+ *   graceAt    when the owner's credits reached 0 while on LiveKit; the run ends 5 minutes later
+ */
 class MeetSession extends MeetModel
 {
     protected $table = 'meet_sessions';

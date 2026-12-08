@@ -9,7 +9,9 @@ use Throwable;
 /**
  * The plan catalogue: config/plans.php merged with DS AXIS's overrides from
  * GET /api/meetly/v1/site (cached; the defaults are used whenever DS AXIS
- * can't be reached). Every plan is returned with its key and every field.
+ * can't be reached). Every plan is returned with its key and every field;
+ * onSale() is what the public sees (Pro and Business are retired). Credits
+ * have their own math in App\Support\Credits.
  */
 final class Plans
 {
@@ -70,12 +72,22 @@ final class Plans
         return array_filter(self::all(), fn (array $p) => $p['key'] !== 'free' && $p['active'] && $p['price'] > 0);
     }
 
+    /**
+     * The plans shown to the public: Free plus every plan that is switched on (Pro and Business are retired).
+     *
+     * @return array<string, array>
+     */
+    public static function onSale(): array
+    {
+        return array_filter(self::all(), fn (array $p) => $p['key'] === 'free' || $p['active']);
+    }
+
     public static function rank(string $key): int
     {
         return (int) array_search($key, self::ORDER, true);
     }
 
-    /** The hour pack (extra large-room hours) for Pro and Business. */
+    /** The retired hour pack (no longer sold; kept so old payments still read). */
     public static function hourPack(): array
     {
         $remote = (array) (self::site()['hourPack'] ?? []);

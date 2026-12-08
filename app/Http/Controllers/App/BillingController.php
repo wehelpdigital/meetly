@@ -4,9 +4,11 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
+use App\Models\User;
 use App\Services\Billing\Subscriptions;
 use App\Services\Mother\MotherClient;
 use App\Services\Usage\UsageMeter;
+use App\Support\Credits;
 use App\Support\Plans;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,9 +17,12 @@ use Illuminate\View\View;
 use Throwable;
 
 /**
- * Plan & billing: the current plan and usage, the plans to buy, hour packs,
- * and the payment history. A purchase asks DS AXIS for a checkout (DS AXIS
- * prices it from its own settings) and opens /pay/{token}.
+ * Plan & billing: the current plan and usage, the plans to buy (Free and
+ * Starter), credits for rooms of more than 10 people (balance, lots, the
+ * calculator and a buy form; /billing?credits=N prefills the amount) and the
+ * payment history. A purchase asks DS AXIS for a checkout (DS AXIS prices it
+ * from its own settings) and opens /pay/{token}. Only accounts with a paid
+ * subscription may buy credits.
  */
 class BillingController extends Controller
 {
@@ -27,16 +32,21 @@ class BillingController extends Controller
     {
         $user = $request->user();
         $this->refreshOpenPayments($user);
+        $user = $user->fresh();
+        $pricing = Credits::pricing();
+        $wanted = (int) $request->query('credits', 0);
+        $current = $user->planKey();
 
         return view('app.billing', [
-            'user' => $user->fresh(),
+            'user' => $user,
             'summary' => $usage->summary($user),
-            'plans' => Plans::all(),
-            'hourPack' => Plans::hourPack(),
-            'canBuyHours' => Plans::canBuyHours($user->planKey()),
+            'plans' => array_filter(Plans::all(), fn (array $plan) => $plan['key'] === 'free' || $plan['key'] === $current || ($plan['active'] && $plan['price'] > 0)),
+            'pricing' => $pricing,
+            'tiers' => Credits::tierTable(),
+            'creditsWanted' => $wanted > 0 ? Credits::clamp($wanted) : null,
+            'creditsAmount' => Credits::clamp($wanted > 0 ? $wanted : $pricing['min']),
             'methods' => Plans::payments(),
             'payments' => Payment::query()->where('user_id', $user->id)->latest()->limit(30)->get(),
-            'credits' => $user->hourCredits()->where('expires_at', '>', now())->orderBy('expires_at')->get(),
             'paymentsOpen' => $this->mother->configured(),
             'highlight' => Plans::exists((string) $request->query('plan')) ? (string) $request->query('plan') : null,
         ]);
@@ -45,24 +55,31 @@ class BillingController extends Controller
     public function checkout(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $pricing = Credits::pricing();
         $data = $request->validate([
-            'type' => ['required', Rule::in(['plan', 'hours'])],
+            'type' => ['required', Rule::in(['plan', 'credits'])],
             'plan' => ['required_if:type,plan', 'nullable', Rule::in(array_keys(Plans::purchasable()))],
             'months' => ['nullable', Rule::in([1, 12, '1', '12'])],
-            'packs' => ['required_if:type,hours', 'nullable', 'integer', 'min:1', 'max:10'],
+            'credits' => ['required_if:type,credits', 'nullable', 'integer', 'min:'.$pricing['min'], 'max:'.$pricing['max']],
         ], [
             'plan.in' => 'That plan can\'t be bought right now.',
+            'credits.required_if' => 'Choose how many credits you want.',
+            'credits.min' => 'The smallest purchase is '.Credits::label($pricing['min']).'.',
+            'credits.max' => 'You can buy up to '.Credits::label($pricing['max']).' at a time.',
         ]);
 
         if ($user->isSuspended()) {
             return back()->with('error', 'Your account is on hold. Please contact support.');
         }
 
-        if ($data['type'] === 'hours') {
-            if (! Plans::canBuyHours($user->planKey())) {
-                return back()->with('error', 'Hour packs are for the Pro and Business plans.');
+        if ($data['type'] === 'credits') {
+            if (! $pricing['enabled']) {
+                return back()->with('error', 'Credits are not on sale just now. Please try again later.');
             }
-            $item = ['type' => 'hours', 'packs' => (int) $data['packs']];
+            if (! $user->isPaying()) {
+                return back()->with('error', 'Credits come with a paid plan. Get Starter first, then add credits.');
+            }
+            $item = ['type' => 'credits', 'credits' => (int) $data['credits']];
         } else {
             $item = ['type' => 'plan', 'plan' => $data['plan'], 'months' => (int) ($data['months'] ?? 1)];
         }
@@ -71,7 +88,7 @@ class BillingController extends Controller
         $open = Payment::query()->where('user_id', $user->id)->where('status', 'pending')
             ->where('item_type', $item['type'])
             ->when($item['type'] === 'plan', fn ($q) => $q->where('plan', $item['plan'])->where('months', $item['months']))
-            ->when($item['type'] === 'hours', fn ($q) => $q->where('packs', $item['packs']))
+            ->when($item['type'] === 'credits', fn ($q) => $q->where('credits', $item['credits']))
             ->where('created_at', '>', now()->subHours(48))
             ->latest()->first();
         if ($open) {
@@ -89,7 +106,7 @@ class BillingController extends Controller
     }
 
     /** Re-reads open payments from DS AXIS (a paid one is applied here if its event hasn't arrived). */
-    private function refreshOpenPayments($user): void
+    private function refreshOpenPayments(User $user): void
     {
         if (! $this->mother->configured()) {
             return;

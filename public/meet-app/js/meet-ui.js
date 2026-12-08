@@ -20,7 +20,8 @@
  * (settings.muteOnEntry); the owner's plan sets the length: a countdown
  * shows in the last 5 minutes (toasts at 5 and 1), and the end screen says
  * why ("Free meetings last 45 minutes — upgrade for longer"). Hosts of
- * large rooms are warned at 10 minutes of large-room time left. Phones get
+ * rooms that use credits see the credits left (meet-engine.js); a webinar's
+ * audience, stage and raised hands are meet-webinar.js. Phones get
  * a front/back camera switch. Music and media come from the owner's
  * library (or an upload); there is no free-music search here.
  */
@@ -303,6 +304,7 @@
         if (d.room) Meet.room = Object.assign({}, Meet.room, d.room);
         if (d.ice) Meet.rtc.setIce(d.ice);
         Meet.seed(d);
+        Meet.emit('joined', d); // meet-engine (the room's connection now), meet-webinar (my place)
         if (d.scene) S.apply(d.scene);
         M.publishStreams();
         Meet.setMeta({ mic: M.micOn, cam: M.camOn, hand: false });
@@ -327,8 +329,12 @@
                 left: ['You left the meeting', Meet.endMessage || ''],
                 gone: ['You are no longer in the meeting', 'Join again to continue.'],
             }[status];
-            // a plan limit ended it: the host can upgrade from here
-            if (status === 'ended' && Meet.endMessage && isAdmin && C.upgradeUrl && /upgrade|limit|hours/i.test(Meet.endMessage)) {
+            // a plan limit ended it: the host can upgrade from here (or buy credits, when they ran out)
+            if (status === 'ended' && Meet.endMessage && isAdmin && C.creditsUrl && /credits/i.test(Meet.endMessage)) {
+                $('mtEndUpgrade').href = C.creditsUrl;
+                $('mtEndUpgrade').innerHTML = '<i class="bx bx-coin-stack"></i>Buy credits';
+                show('mtEndUpgrade', true);
+            } else if (status === 'ended' && Meet.endMessage && isAdmin && C.upgradeUrl && /upgrade|limit/i.test(Meet.endMessage)) {
                 $('mtEndUpgrade').href = C.upgradeUrl;
                 show('mtEndUpgrade', true);
             }
@@ -363,7 +369,7 @@
         captionsCheck();
         if (canRecord()) checkLeftovers();
         // TURN credentials expire: fetch fresh ones now and then
-        if (!Meet.large) setInterval(() => Meet.api('ice', null, 'GET').then((ice) => Meet.rtc.setIce(ice)).catch(() => null), 4 * 3600 * 1000);
+        setInterval(() => Meet.api('ice', null, 'GET').then((ice) => Meet.emit('ice', ice)).catch(() => null), 4 * 3600 * 1000); // meet-engine: for direct connections
         // the host's page keeps its sign-in and CSRF token fresh through a long meeting (the recording's upload needs them)
         if (isAdmin && C.csrfUrl) {
             setInterval(() => fetch(C.csrfUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
@@ -442,12 +448,12 @@
 
     // ------------------------------------------------------------------
     // The plan's limits: a countdown in the last 5 minutes (toasts at 5 and
-    // 1), and (hosts of large rooms) the large-room minutes left
+    // 1), or when the host's credits ran out (the credits left: meet-engine)
     // ------------------------------------------------------------------
 
     const limitTold = new Set();
     let limitState = null;
-    Meet.on('limit', (limit, hours) => {
+    Meet.on('limit', (limit) => {
         limitState = limit ? Object.assign({}, limit, { seenAt: Date.now() }) : null;
         if (limit) {
             const mins = limit.left > 60 ? 5 : 1;
@@ -455,16 +461,6 @@
             if (!limitTold.has(key)) {
                 limitTold.add(key);
                 Meet.toast('warning', limit.message + ' (' + (mins === 5 ? 'about 5 minutes' : 'less than a minute') + ' left)', mins === 5 ? 'Ending soon' : 'Ending in a minute');
-            }
-        }
-        if (hours && Meet.isHost()) {
-            if (hours.left <= 10 && hours.left > 0 && !limitTold.has('hours-low')) {
-                limitTold.add('hours-low');
-                Meet.toast('warning', 'You have ' + hours.left + ' minute' + (hours.left === 1 ? '' : 's') + ' of large-room time left this cycle. Add hours under Billing to keep going.', 'Large-room time');
-            }
-            if (hours.grace && !limitTold.has('hours-grace')) {
-                limitTold.add('hours-grace');
-                Meet.toast('error', 'Your large-room hours have run out. The meeting ends in 5 minutes unless hours are added under Billing.', 'Out of large-room time');
             }
         }
         renderLimit();
@@ -478,7 +474,8 @@
         }
         const left = Math.max(0, Math.round((limitState.endsAt - Meet.now()) / 1000));
         box.innerHTML = '<i class="bx bx-time-five"></i><span>' + esc(limitState.message) + '</span><b>' + Meet.fmt(left) + '</b>'
-            + (isAdmin && C.upgradeUrl && limitState.reason === 'time' ? '<a href="' + esc(C.upgradeUrl) + '" target="_blank" rel="noopener">Upgrade</a>' : '');
+            + (isAdmin && C.upgradeUrl && limitState.reason === 'time' ? '<a href="' + esc(C.upgradeUrl) + '" target="_blank" rel="noopener">Upgrade</a>' : '')
+            + (isAdmin && C.creditsUrl && limitState.reason === 'credits' ? '<a href="' + esc(C.creditsUrl) + '" target="_blank" rel="noopener">Buy credits</a>' : '');
         box.classList.toggle('mt-limit-urgent', left <= 60);
         show(box, true);
     }
@@ -509,6 +506,7 @@
     };
     $('mtHand').onclick = () => setHand(!Meet.meta().hand);
     function setHand(on) {
+        if (Meet.webinarHand && Meet.webinarHand(on)) return; // a webinar's audience: the host's list of hands
         Meet.setMeta({ hand: on });
         refreshLocalButtons();
         if (on) Meet.rtc.broadcast({ t: 'react', e: '✋', name: Meet.me.name });
@@ -744,7 +742,7 @@
     // ------------------------------------------------------------------
 
     const clean = (scene) => JSON.parse(JSON.stringify(scene, (k, v) => (k.charAt(0) === '_' ? undefined : v)));
-    let saveTimer = null, pendingScene = null;
+    let saveTimer = null, pendingScene = null, pendingV = 0;
     function editScene(fn) {
         if (!Meet.isHost()) return;
         const sc = clean(S.scene);
@@ -753,21 +751,26 @@
         const v = Meet.sceneVersion() + 1;
         Meet.bumpSceneVersion(v);
         S.apply(sc);
-        Meet.rtc.broadcast({ t: 'scene', v, scene: sc });
+        // the Studio's scenes (meet-scenes.js) send a small patch when they can
+        if (Meet.scenes) Meet.scenes.broadcast(v, sc);
+        else Meet.rtc.broadcast({ t: 'scene', v, scene: sc });
         pendingScene = sc;
+        pendingV = v;
         clearTimeout(saveTimer);
         saveTimer = setTimeout(saveScene, 250);
     }
     Meet.editScene = editScene;
     async function saveScene() {
-        const sc = pendingScene;
+        const sc = pendingScene, v = pendingV;
         pendingScene = null;
         if (!sc) return;
         try {
-            const d = await Meet.api('scene', { scene: sc });
+            // v: the server stores the same version the data channels carried (a missed patch is then fetched by the poll)
+            const d = await Meet.api('scene', { scene: sc, v });
             if (d.sceneVersion > Meet.sceneVersion()) {
                 Meet.bumpSceneVersion(d.sceneVersion);
-                Meet.rtc.broadcast({ t: 'scene', v: d.sceneVersion, scene: sc });
+                if (Meet.scenes) Meet.scenes.broadcast(d.sceneVersion, sc);
+                else Meet.rtc.broadcast({ t: 'scene', v: d.sceneVersion, scene: sc });
             }
         } catch (e) {
             Meet.toast('error', 'The stage change was not saved: ' + e.message);
@@ -1002,8 +1005,10 @@
             html += Meet.waiting.map((w) => '<div class="mt-person mt-waiting"><span class="mt-ava" style="background:' + Meet.colorFor(w.peerId) + '">' + esc(Meet.initials(w.name)) + '</span><div class="mt-pname"><strong>' + esc(w.name) + '</strong><small>' + esc(w.headline || 'Guest') + '</small></div>'
                 + '<button class="btn btn-sm btn-success" type="button" data-host="admit" data-peer="' + esc(w.peerId) + '">Admit</button><button class="btn btn-sm btn-outline-light ms-1" type="button" data-host="deny" data-peer="' + esc(w.peerId) + '">Deny</button></div>').join('');
         }
-        html += '<div class="mt-sec-title">In the meeting (' + people.length + ')' + (Meet.isHost() ? '<button class="btn btn-sm btn-outline-light ms-auto" type="button" data-host="muteAll"><i class="bx bx-microphone-off"></i> Mute all</button>' : '') + '</div>';
-        for (const p of people) {
+        const webinar = Meet.webinarPeople ? Meet.webinarPeople(people, personActions) : null; // Hosts · On stage · Raised hands · Audience
+        if (webinar !== null) html += webinar;
+        else html += '<div class="mt-sec-title">In the meeting (' + people.length + ')' + (Meet.isHost() ? '<button class="btn btn-sm btn-outline-light ms-auto" type="button" data-host="muteAll"><i class="bx bx-microphone-off"></i> Mute all</button>' : '') + '</div>';
+        for (const p of webinar !== null ? [] : people) {
             const self = p.peerId === me;
             const meta = self ? Meet.meta() : p.meta || {};
             const roleBadge = p.role === 'host' ? '<span class="badge bg-primary">Host</span>' : p.role === 'cohost' ? '<span class="badge bg-info text-white">Co-host</span>' : '';
@@ -1026,7 +1031,7 @@
     }
     let peopleSig = '';
     Meet.on('people', (people) => {
-        const sig = JSON.stringify(Array.from(people.values()).map((p) => [p.peerId, p.name, p.role, p.meta && p.meta.mic, p.meta && p.meta.cam, p.meta && p.meta.hand, p.meta && p.meta.sharing, p.meta && p.meta.rec]));
+        const sig = JSON.stringify(Array.from(people.values()).map((p) => [p.peerId, p.name, p.role, p.meta && p.meta.mic, p.meta && p.meta.cam, p.meta && p.meta.hand, p.meta && p.meta.sharing, p.meta && p.meta.rec, p.stage, p.hand, p.speaker]));
         if (sig !== peopleSig) {
             const before = peopleSig ? JSON.parse(peopleSig) : [];
             peopleSig = sig;
@@ -1926,7 +1931,7 @@
         } catch (e) {
             console.warn('Meet: the sound engine did not start', e);
         }
-        startPreview();
+        if (!Meet.audienceFirst) startPreview(); // a webinar's audience joins with just a name (meet-webinar.js)
     }
     screen('mtPre');
 })();

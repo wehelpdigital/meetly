@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SupportTicket;
+use App\Support\Credits;
 use App\Support\Plans;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
@@ -10,7 +11,9 @@ use Illuminate\View\View;
 /**
  * The public site: home, product pages, pricing, compare, use cases and the
  * company/legal pages. Prices and limits always come from the live plan
- * catalogue (Plans), so a change in DS AXIS shows up here without a deploy.
+ * catalogue (Plans::onSale(): Free and Starter) and the credit prices
+ * (Credits), so a change in DS AXIS shows up here without a deploy. Pro,
+ * Business and hour packs are retired and never shown.
  */
 class MarketingController extends Controller
 {
@@ -19,7 +22,8 @@ class MarketingController extends Controller
         $faqs = $this->homeFaqs();
 
         return view('marketing.home', [
-            'plans' => Plans::all(),
+            'plans' => Plans::onSale(),
+            'pricing' => Credits::pricing(),
             'faqs' => $faqs,
             'schema' => [$this->softwareApplication(), $this->faqPage($faqs, route('home'))],
         ]);
@@ -28,7 +32,8 @@ class MarketingController extends Controller
     public function features(): View
     {
         return view('marketing.features', [
-            'plans' => Plans::all(),
+            'plans' => Plans::onSale(),
+            'pricing' => Credits::pricing(),
             'schema' => [$this->softwareApplication(), $this->breadcrumbs(['Features' => route('features')])],
         ]);
     }
@@ -38,7 +43,7 @@ class MarketingController extends Controller
         $faqs = $this->studioFaqs();
 
         return view('marketing.studio', [
-            'plans' => Plans::all(),
+            'plans' => Plans::onSale(),
             'faqs' => $faqs,
             'schema' => [
                 $this->breadcrumbs(['Live Studio' => route('studio')]),
@@ -49,14 +54,13 @@ class MarketingController extends Controller
 
     public function pricing(): View
     {
-        $plans = Plans::all();
         $faqs = $this->pricingFaqs();
 
         return view('marketing.pricing', [
-            'plans' => $plans,
-            'hourPack' => Plans::hourPack(),
-            'hourPackPlans' => array_values(array_intersect_key($plans, array_flip((array) config('plans.hour_pack_plans')))),
-            'standardMax' => (int) config('plans.standard_room_max', 10),
+            'plans' => Plans::onSale(),
+            'pricing' => Credits::pricing(),
+            'tiers' => Credits::tierTable(),
+            'standardMax' => Credits::pricing()['freePeople'],
             'faqs' => $faqs,
             'schema' => [
                 $this->softwareApplication(),
@@ -71,7 +75,8 @@ class MarketingController extends Controller
         $faqs = $this->compareFaqs();
 
         return view('marketing.compare', [
-            'plans' => Plans::all(),
+            'plans' => Plans::onSale(),
+            'pricing' => Credits::pricing(),
             'faqs' => $faqs,
             'schema' => [
                 $this->breadcrumbs(['Compare' => route('compare')]),
@@ -83,7 +88,8 @@ class MarketingController extends Controller
     public function useCases(): View
     {
         return view('marketing.use-cases', [
-            'plans' => Plans::all(),
+            'plans' => Plans::onSale(),
+            'pricing' => Credits::pricing(),
             'schema' => [$this->breadcrumbs(['Use cases' => route('use-cases')])],
         ]);
     }
@@ -91,7 +97,7 @@ class MarketingController extends Controller
     public function about(): View
     {
         return view('marketing.about', [
-            'plans' => Plans::all(),
+            'plans' => Plans::onSale(),
             'schema' => [$this->breadcrumbs(['About' => route('about')])],
         ]);
     }
@@ -124,33 +130,56 @@ class MarketingController extends Controller
     private function legal(string $page, string $label): View
     {
         return view('marketing.'.$page, [
-            'plans' => Plans::all(),
-            'hourPack' => Plans::hourPack(),
+            'plans' => Plans::onSale(),
+            'pricing' => Credits::pricing(),
             'supportEmail' => Plans::payments()['supportEmail'] ?? config('meetly.support_email'),
-            'updated' => '7 December 2026',
+            'updated' => '8 December 2026',
             'schema' => [$this->breadcrumbs([$label => route($page)])],
         ]);
     }
 
     /**
-     * Meetly as a web app, with one offer per plan someone can pick (prices from Plans).
+     * Meetly as a web app: one offer per plan on sale, plus credits with their bulk prices (from Plans/Credits).
      *
      * @return array<string, mixed>
      */
     private function softwareApplication(): array
     {
         $offers = [];
-        foreach (Plans::all() as $plan) {
-            if (! $plan['active']) {
-                continue;
-            }
+        foreach (Plans::onSale() as $plan) {
             $offers[] = [
                 '@type' => 'Offer',
                 'name' => 'Meetly '.$plan['name'],
-                'description' => 'Meetings of up to '.$plan['maxParticipants'].' people'.($plan['price'] > 0 ? ', billed monthly' : ', free forever'),
+                'description' => 'Meetings of up to '.$plan['maxParticipants'].' people'.($plan['price'] > 0 ? ', billed monthly; unlocks webinars and credits' : ', free forever'),
                 'price' => number_format($plan['price'], 2, '.', ''),
                 'priceCurrency' => 'PHP',
                 'url' => route('pricing'),
+                'availability' => 'https://schema.org/InStock',
+            ];
+        }
+
+        $pricing = Credits::pricing();
+        if ($pricing['enabled']) {
+            $tiers = Credits::tierTable();
+            $offers[] = [
+                '@type' => 'Offer',
+                'name' => 'Meetly credits',
+                'description' => '1 credit = 1 person for 1 hour in a meeting or webinar of more than '.$pricing['freePeople'].' people. Valid '.Credits::validityLabel().'.',
+                'price' => number_format($tiers[0]['price'], 2, '.', ''),
+                'priceCurrency' => 'PHP',
+                'priceSpecification' => array_map(fn (array $tier) => [
+                    '@type' => 'UnitPriceSpecification',
+                    'price' => number_format($tier['price'], 2, '.', ''),
+                    'priceCurrency' => 'PHP',
+                    'unitText' => 'credit',
+                    'eligibleQuantity' => array_filter([
+                        '@type' => 'QuantitativeValue',
+                        'minValue' => $tier['from'],
+                        'maxValue' => $tier['to'] ?? $pricing['max'],
+                        'unitText' => 'credit',
+                    ]),
+                ], $tiers),
+                'url' => route('pricing').'#credits',
                 'availability' => 'https://schema.org/InStock',
             ];
         }
@@ -164,12 +193,15 @@ class MarketingController extends Controller
             'operatingSystem' => 'Web',
             'url' => route('home'),
             'image' => asset('brand/og-image.png'),
-            'description' => 'Video meeting app for the Philippines with a live studio, browser recording, a built-in editor, AI transcripts and highlight clips. Prices in pesos; pay with GCash or PayPal.',
+            'description' => 'Video meeting and webinar app for the Philippines with a live studio that replaces OBS, browser recording, a built-in editor, AI transcripts and highlight clips. Prices in pesos; pay with GCash or PayPal.',
             'featureList' => [
                 'HD video meetings in the browser',
-                'Live Studio: layouts, backgrounds and blur, frames, lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
+                'Webinars with a stage, raised hands and audience chat',
+                'Pay-as-you-go credits for meetings and webinars of up to '.$pricing['maxPeople'].' people',
+                'Live Studio: scenes with cut and fade transitions, cameras, screens, images, logos, text and video clips placed freely, layers, an audio mixer, a branding kit and scene templates',
+                'Lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
                 'Screen sharing, chat, reactions, live captions and a lobby',
-                'Recording in the browser',
+                'Recording in the browser, exactly as everyone sees it',
                 'Built-in editor: split, move, trim, cut, blur faces or screens, mute parts',
                 'AI transcripts and highlight clips',
                 'Share pages for recordings',
@@ -213,19 +245,19 @@ class MarketingController extends Controller
     /** @return array<int, array{q: string, a: string}> */
     private function homeFaqs(): array
     {
-        $plans = Plans::all();
-        $free = $plans['free'];
-        $starter = $plans['starter'];
-        $top = $plans['business'];
+        $free = Plans::get('free');
+        $starter = Plans::get('starter');
+        $pricing = Credits::pricing();
+        $lowest = min(array_column(Credits::tierTable(), 'price'));
 
         return [
             [
                 'q' => 'Is Meetly a good Zoom alternative in the Philippines?',
-                'a' => 'Yes. Meetly gives you Zoom-style video meetings in your browser, with prices in pesos and payment by GCash or PayPal. Every plan also includes a Live Studio, browser recording and a built-in editor. Zoom still offers things Meetly does not, such as very large webinars and phone dial-in. Our compare page lists both sides.',
+                'a' => 'Yes. Meetly gives you Zoom-style video meetings and webinars in your browser, with prices in pesos and payment by GCash or PayPal. Every plan also includes a Live Studio, browser recording and a built-in editor. Zoom still offers things Meetly does not, such as very large webinars and phone dial-in. Our compare page lists both sides.',
             ],
             [
                 'q' => 'Is Meetly free?',
-                'a' => 'Yes. The Free plan lets you host meetings of up to '.$free['maxParticipants'].' people, each up to '.Plans::minutesLabel($free['maxMeetingMinutes']).' long, with no card needed. Starter costs '.Plans::money($starter['price']).' a month for meetings of up to '.$starter['maxParticipants'].' people.',
+                'a' => 'Yes. The Free plan lets you host meetings of up to '.$free['maxParticipants'].' people, each up to '.Plans::minutesLabel($free['maxMeetingMinutes']).' long, with no card needed. '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for meetings of up to '.$starter['maxParticipants'].' people.',
             ],
             [
                 'q' => 'Do my guests need an account or an app?',
@@ -233,15 +265,19 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'How do I pay?',
-                'a' => 'With GCash or PayPal. Pick a plan for a month or a year and pay once. Nothing renews by itself: when a paid plan ends, your account goes back to Free.',
+                'a' => 'With GCash or PayPal. Pick a plan for a month or a year and pay once. Buy credits only when you need a bigger room. Nothing renews by itself: when a paid plan ends, your account goes back to Free.',
             ],
             [
                 'q' => 'Can I record and edit my meetings?',
-                'a' => 'Yes. The host records the meeting in the browser, exactly as everyone sees it, studio effects included. Then you can split, move, trim and cut it, blur faces or screens, and mute parts in the built-in editor. When you are done, share it on its own page.',
+                'a' => 'Yes. The host records the meeting in the browser, exactly as everyone sees it, studio scenes and effects included. Then you can split, move, trim and cut it, blur faces or screens, and mute parts in the built-in editor. When you are done, share it on its own page.',
             ],
             [
                 'q' => 'How many people can join a meeting?',
-                'a' => 'Free: up to '.$free['maxParticipants'].'. Starter: up to '.$starter['maxParticipants'].'. Pro: up to '.$plans['pro']['maxParticipants'].'. Business: up to '.$top['maxParticipants'].'. Meetings of more than '.config('plans.standard_room_max', 10).' people use large-room hours, which come with Pro and Business.',
+                'a' => 'Free: up to '.$free['maxParticipants'].'. '.$starter['name'].': up to '.$starter['maxParticipants'].', as many meetings as you like. For bigger meetings and webinars of up to '.$pricing['maxPeople'].' people, '.$starter['name'].' accounts use credits: 1 credit is 1 person for 1 hour, from '.Plans::money($lowest).' each.',
+            ],
+            [
+                'q' => 'Can I run webinars on Meetly?',
+                'a' => 'Yes, on '.$starter['name'].'. You and your speakers are on stage; everyone else watches, chats, reacts and raises a hand, and you can invite anyone up to speak. Webinars of up to '.$pricing['freePeople'].' people are free. Bigger ones use credits, so you only pay for the webinars you actually run.',
             ],
         ];
     }
@@ -249,22 +285,37 @@ class MarketingController extends Controller
     /** @return array<int, array{q: string, a: string}> */
     private function pricingFaqs(): array
     {
-        $plans = Plans::all();
-        $pack = Plans::hourPack();
-        $standardMax = (int) config('plans.standard_room_max', 10);
+        $starter = Plans::get('starter');
+        $pricing = Credits::pricing();
+        $free = $pricing['freePeople'];
+        $tiers = Credits::tierTable();
+        $tierText = implode(', ', array_map(fn (array $tier) => Plans::money($tier['price']).' each '.($tier['to'] ? 'for '.number_format($tier['from']).'–'.number_format($tier['to']) : 'from '.number_format($tier['from'])), $tiers));
+        $example = Credits::estimate(50, 60);
 
         return [
             [
-                'q' => 'What are large-room hours?',
-                'a' => 'Meetings of '.($standardMax + 1).' or more people run on our large-room servers. They are measured in attendee-hours: people × hours. A 1-hour meeting with 30 people uses 30 large-room hours. Pro includes '.intdiv($plans['pro']['largeRoomMinutes'], 60).' hours a month and Business includes '.intdiv($plans['business']['largeRoomMinutes'], 60).'.',
+                'q' => 'What is a credit?',
+                'a' => '1 credit = 1 person for 1 hour in a meeting or webinar of more than '.$free.' people. We count each person by the second, and only while the room has more than '.$free.' people in it. A 1-hour webinar with 50 people uses '.$example.' credits ('.Plans::money(Credits::priceFor($example)).').',
             ],
             [
-                'q' => 'Are meetings of up to '.$standardMax.' people really unlimited?',
-                'a' => 'Yes. On every paid plan, meetings of up to '.$standardMax.' people never use large-room hours. Hold as many as you like, each up to your plan\'s meeting length.',
+                'q' => 'Are meetings of up to '.$free.' people really unlimited?',
+                'a' => 'Yes. On '.$starter['name'].', meetings and webinars of up to '.$free.' people never use credits. Hold as many as you like, each up to '.Plans::minutesLabel($starter['maxMeetingMinutes']).' long.',
             ],
             [
-                'q' => 'What happens if I run out of large-room hours?',
-                'a' => 'You can still hold standard meetings of up to '.$standardMax.' people. To keep hosting bigger meetings, buy an hour pack: +'.$pack['hours'].' large-room hours for '.Plans::money($pack['price']).', valid for '.$pack['validDays'].' days. Your included hours also refill at the start of each monthly cycle.',
+                'q' => 'How much do credits cost?',
+                'a' => 'Credits get cheaper the more you buy: '.$tierText.'. The smallest purchase is '.Credits::label($pricing['min']).' ('.Plans::money(Credits::priceFor($pricing['min'])).'), and you can buy up to '.Credits::label($pricing['max']).' at a time.',
+            ],
+            [
+                'q' => 'Do credits expire?',
+                'a' => 'Credits last '.Credits::validityLabel().' from the day you buy them. We always use the credits that expire first, and you can see each batch and its end date on your Billing page.',
+            ],
+            [
+                'q' => 'Who can buy credits?',
+                'a' => 'Anyone with a paid plan ('.$starter['name'].' or higher). If your plan ends, your credits stay until they expire, but your rooms go back to '.$starter['maxParticipants'].' people until you renew.',
+            ],
+            [
+                'q' => 'What happens if I run out of credits during a meeting?',
+                'a' => 'The host sees the credits left during the meeting and gets a warning about 10 minutes before they run out. When they reach zero there is a 5-minute grace period: buy more and the meeting carries on, or it ends for everyone.',
             ],
             [
                 'q' => 'Does my plan renew automatically?',
@@ -275,12 +326,8 @@ class MarketingController extends Controller
                 'a' => 'At checkout you send the amount to our GCash account, then upload the receipt and the reference number. Most payments are confirmed automatically. A few go to a person for review, and you can see the status on your payment page.',
             ],
             [
-                'q' => 'Can I change plans later?',
-                'a' => 'Yes. Buying more time on the same plan extends it from its current end date. Switching to a different plan starts it right away, and the unused days of your old plan are added to the new one as extra days.',
-            ],
-            [
-                'q' => 'Do you offer refunds?',
-                'a' => 'If something is wrong with a payment or the service does not work for you, contact us within 7 days of paying. Our refund policy page has the details.',
+                'q' => 'Can I get a refund?',
+                'a' => 'Unused credits can be refunded if you ask within 7 days of buying them; credits you have used cannot. For plans, contact us within 7 days of paying. Our refund policy page has the details.',
             ],
         ];
     }
@@ -290,16 +337,20 @@ class MarketingController extends Controller
     {
         return [
             [
-                'q' => 'Do I need OBS or other streaming software?',
-                'a' => 'No. The Live Studio runs inside the meeting in your browser. Layouts, lower thirds, banners, music and effects are all built in.',
+                'q' => 'Can Meetly replace OBS?',
+                'a' => 'For meetings, shows, classes and webinars, yes. The Live Studio has scenes with cut and fade transitions, sources you place anywhere on the stage (cameras, screens, images, logos, text and video clips), layers and an audio mixer. It all runs inside the meeting in your browser, so there is nothing to install and no virtual camera to set up.',
             ],
             [
-                'q' => 'Does the recording include the studio effects?',
-                'a' => 'Yes. The recording is the host\'s stage, exactly what everyone sees: the layout, lower thirds, frames and effects, plus every voice, music and sound effect.',
+                'q' => 'Does the recording include the studio?',
+                'a' => 'Yes. The recording is the host\'s stage, exactly what everyone sees: the scene, every source and overlay, lower thirds and effects, plus the audio mix of every voice, music, video clip and sound effect.',
+            ],
+            [
+                'q' => 'Can I add more microphones or cameras?',
+                'a' => 'Yes. Add extra cameras from your device as sources, and extra audio inputs to the mixer. Each channel has its own fader, mute button and live level meter.',
             ],
             [
                 'q' => 'Is the Live Studio included on the Free plan?',
-                'a' => 'Yes. The Live Studio and the editor come with every plan, including Free. On Free, recordings carry a small Meetly watermark.',
+                'a' => 'Yes. The Live Studio and the editor come with every plan, including Free. On Free, recordings carry a small Meetly mark.',
             ],
             [
                 'q' => 'What happens if my browser crashes while recording?',
@@ -308,21 +359,33 @@ class MarketingController extends Controller
         ];
     }
 
-    /** @return array<int, array{q: string, a: string}> */
+    /**
+     * Competitor facts here were checked on the competitors' own sites on 8 December 2026
+     * (sources listed on the compare page, resources/views/marketing/compare.blade.php).
+     *
+     * @return array<int, array{q: string, a: string}>
+     */
     private function compareFaqs(): array
     {
+        $starter = Plans::get('starter');
+        $pricing = Credits::pricing();
+
         return [
             [
                 'q' => 'Is Meetly cheaper than Zoom?',
-                'a' => 'For small groups, usually yes. Meetly Starter costs '.Plans::money(Plans::get('starter')['price']).' a month for meetings of up to '.Plans::get('starter')['maxParticipants'].' people, priced in pesos. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked in December 2026. Zoom Pro allows 100 participants, so compare it with the Meetly plan that fits your group.',
+                'a' => 'For small groups, usually yes. Meetly '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for meetings of up to '.$starter['maxParticipants'].' people, priced in pesos. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked on 8 December 2026. Zoom Pro allows 100 participants, so for bigger groups compare it with '.$starter['name'].' plus credits.',
+            ],
+            [
+                'q' => 'Do I pay a monthly fee for webinars?',
+                'a' => 'No. Webinars come with '.$starter['name'].'. Up to '.$pricing['freePeople'].' people is free, and bigger webinars use credits you buy only when you need them. Zoom sells webinars as a separate plan, listed from US$89 a month (billed monthly) when we checked on 8 December 2026.',
             ],
             [
                 'q' => 'Can I use Meetly instead of Google Meet or Microsoft Teams?',
-                'a' => 'Yes, for meetings, classes, coaching and shows. If your organisation lives in Google Workspace or Microsoft 365 and needs their calendars, files and admin tools, those suites may suit you better.',
+                'a' => 'Yes, for meetings, classes, coaching, webinars and shows. If your organisation lives in Google Workspace or Microsoft 365 and needs their calendars, files and admin tools, those suites may suit you better.',
             ],
             [
                 'q' => 'Why not just use Messenger for group calls?',
-                'a' => 'Messenger is great for quick, free calls with friends and family. Meetly adds what Messenger does not document: recording, a built-in editor, transcripts, a live studio, and a meeting link guests can open in a browser without an account.',
+                'a' => 'Messenger is great for quick, free calls with friends and family. Meetly adds what Messenger does not document: recording, a built-in editor, transcripts, a live studio, webinars, and a meeting link guests can open in a browser without an account.',
             ],
         ];
     }

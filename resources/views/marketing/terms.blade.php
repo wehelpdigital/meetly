@@ -1,13 +1,14 @@
+@use('App\Support\Credits')
 @use('App\Support\Plans')
 <x-layouts.marketing
     title="Terms of Service · Meetly"
-    description="The terms for using Meetly: your account, prepaid plans paid with GCash or PayPal, large-room hours, recordings you own and fair use. Plain language."
+    description="The terms for using Meetly: your account, prepaid plans and credits paid with GCash or PayPal, recordings you own and fair use. Plain language."
     :canonical="route('terms')"
     :schema="$schema">
 
     <x-marketing.legal title="Terms of service" crumb="Terms" :updated="$updated"
         lead="These terms are the agreement between you and us when you use Meetly. We have written them in plain language. Please read them before you sign up."
-        :toc="['about' => 'About these terms', 'account' => 'Your account', 'plans' => 'Plans & payments', 'hours' => 'Large-room hours', 'content' => 'Your recordings & content', 'rules' => 'Acceptable use', 'ai' => 'AI features', 'service' => 'Availability & changes', 'ending' => 'Closing an account', 'liability' => 'Liability', 'law' => 'Governing law', 'contact' => 'Contact']">
+        :toc="['about' => 'About these terms', 'account' => 'Your account', 'plans' => 'Plans & payments', 'credits' => 'Credits', 'content' => 'Your recordings & content', 'rules' => 'Acceptable use', 'ai' => 'AI features', 'service' => 'Availability & changes', 'ending' => 'Closing an account', 'liability' => 'Liability', 'law' => 'Governing law', 'contact' => 'Contact']">
 
         <h2 id="about">About these terms</h2>
         <p>Meetly is a video meeting service operated by <strong>Dragon Scale Web Company</strong> in the Philippines ("we", "us"). By creating an account, or by joining a meeting as a guest, you agree to these terms and to our <a href="{{ route('privacy') }}">privacy policy</a>. If you use Meetly for a company, school or group, you confirm that you may accept these terms for it.</p>
@@ -23,19 +24,23 @@
         <h2 id="plans">Plans & payments</h2>
         <ul>
             <li><strong>Free plan.</strong> You can use the Free plan for as long as you like, within its limits ({{ $plans['free']['maxParticipants'] }} people and {{ Plans::minutesLabel((int) $plans['free']['maxMeetingMinutes']) }} per meeting).</li>
-            <li><strong>Paid plans are prepaid.</strong> You pay for one month or one year in Philippine pesos with GCash or PayPal. Prices are shown on our <a href="{{ route('pricing') }}">pricing page</a> before you pay.</li>
+            <li><strong>Paid plans are prepaid.</strong> You pay for one month or one year in Philippine pesos with GCash or PayPal, and buy credits separately when you need them. Prices are shown on our <a href="{{ route('pricing') }}">pricing page</a> before you pay.</li>
             <li><strong>Nothing renews by itself.</strong> We never charge you automatically. When a paid plan ends, your account goes back to the Free plan. You can renew from Billing at any time.</li>
-            <li><strong>GCash payments.</strong> You send the amount to our GCash account and give us the reference number and receipt. Most payments are confirmed automatically; some are checked by a person. Your plan starts once the payment is confirmed.</li>
+            <li><strong>GCash payments.</strong> You send the amount to our GCash account and give us the reference number and receipt. Most payments are confirmed automatically; some are checked by a person. Your plan or credits start once the payment is confirmed.</li>
             <li><strong>PayPal payments</strong> are handled by PayPal under its own terms.</li>
             <li>Payments and plans are managed in Dragon Scale Web Company's own admin system. Refunds follow our <a href="{{ route('refunds') }}">refund policy</a>.</li>
-            <li>We may change prices for future purchases. A change never affects a plan you have already paid for.</li>
+            <li>We may change prices for future purchases. A change never affects a plan or credits you have already paid for.</li>
         </ul>
 
-        <h2 id="hours">Large-room hours</h2>
-        <p>Meetings with up to {{ (int) config('plans.standard_room_max', 10) }} people use a standard room. Bigger meetings on plans that allow them use a large room, which counts <em>attendee-hours</em>: the minutes each participant spends in the room, added together. Each eligible plan includes a monthly amount of large-room hours, shown on the pricing page.</p>
-        @if ($hourPack)
-            <p>On eligible plans you can buy an hour pack of +{{ $hourPack['hours'] }} attendee-hours for {{ Plans::money($hourPack['price']) }}. Hour packs are valid for {{ $hourPack['validDays'] }} days from purchase and cannot be exchanged for cash.</p>
-        @endif
+        <h2 id="credits">Credits</h2>
+        <ul>
+            <li><strong>What a credit is.</strong> Meetings and webinars with up to {{ $pricing['freePeople'] }} people never use credits. When a room has more than {{ $pricing['freePeople'] }} people (up to {{ $pricing['maxPeople'] }}), it uses credits: 1 credit = 1 person for 1 hour, counted by the second, and only while the room has more than {{ $pricing['freePeople'] }} people in it.</li>
+            <li><strong>Who can buy and use them.</strong> Credits need a paid plan. If your plan ends, your credits stay until they expire, but your rooms go back to your plan's size until you renew.</li>
+            <li><strong>How long they last.</strong> Credits are valid for {{ Credits::validityLabel() }} from the day you buy them. We use the credits that expire first. Expired credits can't be used or refunded.</li>
+            <li><strong>Prices.</strong> The price per credit is shown on our <a href="{{ route('pricing') }}">pricing page</a> and at checkout before you pay. Credits have no cash value and can't be moved to another account.</li>
+            <li><strong>Running out.</strong> The host sees the credits left during a meeting. When they reach zero, the meeting continues for a 5-minute grace period; if no more credits are added, it ends for everyone.</li>
+            <li><strong>Refunds.</strong> Unused credits can be refunded if you ask within 7 days of buying them. Credits you have used can't be refunded. See our <a href="{{ route('refunds') }}">refund policy</a>.</li>
+        </ul>
 
         <h2 id="content">Your recordings & content</h2>
         <ul>

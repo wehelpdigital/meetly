@@ -8,6 +8,7 @@
  *   app.php         the signed-in app: dashboard, billing + checkout, settings, support, library files
  *   meet.php        meetings: list/create, join by code, the meeting room
  *   recordings.php  recordings, transcripts, AI clips, the editor, public share pages
+ *   admin.php       the admin area (/admin, admins only) and the one-time sign-in links it sends
  *
  * The meeting room's live calls are in meet-api.php (loaded by api.php) and
  * DS AXIS's signed calls into Meetly are in api.php.
@@ -17,3 +18,4 @@ require __DIR__.'/auth.php';
 require __DIR__.'/app.php';
 require __DIR__.'/meet.php';
 require __DIR__.'/recordings.php';
+require __DIR__.'/admin.php';

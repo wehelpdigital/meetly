@@ -1,23 +1,39 @@
 <?php
 
 /*
- * Meetly plans (defaults). DS AXIS (the mother app) is the authority for
- * prices and may override any field through GET /api/meetly/v1/site; the
- * merged catalogue is App\Support\Plans. Limits:
+ * Meetly plans and credits (defaults). DS AXIS (the mother app) is the
+ * authority for prices and may override any field through
+ * GET /api/meetly/v1/site; the merged catalogue is App\Support\Plans and the
+ * credit math is App\Support\Credits.
  *
- *   maxParticipants       people in one meeting (host included)
- *   maxMeetingMinutes     how long one meeting may run
- *   largeRoomMinutes      attendee-minutes per monthly cycle in LiveKit "large rooms"
- *                         (people x minutes). Standard rooms (<= 10 people,
- *                         peer-to-peer) never use them.
+ * What is on sale (Dec 2026):
+ *
+ *   Free     PHP 0: 3 people, 45-minute meetings. No webinars, no credits.
+ *   Starter  PHP 200 a month / PHP 2,000 a year: 10 people, 4-hour meetings.
+ *            A paid subscription unlocks webinars and credits.
+ *   Credits  anything over 10 people: 1 credit = 1 person for 1 hour while a
+ *            room runs on LiveKit, charged per person per second
+ *            (meet_participants.livekitSeconds), kept as minutes in
+ *            hour_credits and spent oldest-expiring first.
+ *
+ * Pro and Business are retired (`active => false`): never shown or sold, but
+ * the keys stay so anyone who still holds one keeps it until it ends. Hour
+ * packs are retired the same way: not offered, but lots already bought still
+ * count as credit minutes until they expire.
+ *
+ * Plan limits:
+ *
+ *   maxParticipants       people in one meeting (host included) without credits
+ *   maxMeetingMinutes     how long one meeting may run (credit rooms: credits.maxSessionMinutes)
+ *   largeRoomMinutes      LiveKit attendee-minutes included per monthly cycle (legacy plans only;
+ *                         0 on every plan on sale: large rooms are paid with credits)
  *   storageMb             recordings + edited copies kept in the library
  *   transcriptionMinutes  AI transcripts per monthly cycle
  *
- * Cost model (Dec 2026, LiveKit Cloud "Ship": $0.0005 per participant-minute +
- * $0.12/GB downstream; large rooms publish <= 540p with simulcast and at most
- * 16 tiles): about $0.084 (~PHP 5) per attendee-hour. Worst case (every hour
- * used, all transcripts, full storage) Pro costs ~PHP 650 of PHP 899 and
- * Business ~PHP 1,940 of PHP 2,499; typical use is far below that.
+ * Cost model (Dec 2026, LiveKit Cloud: $50/month plan + $0.0005 per
+ * participant-minute + about $0.12/GB): a webinar viewer costs about
+ * PHP 3.5-4.5 an hour and a person in an interactive grid about PHP 5-6.5, so
+ * PHP 8-10 per credit keeps a 35-60% margin before payment fees.
  */
 return [
 
@@ -54,6 +70,7 @@ return [
             'watermark' => false,
             'active' => true,
         ],
+        // Retired: never shown or sold; kept for anyone who still holds it until it ends.
         'pro' => [
             'name' => 'Pro',
             'tagline' => 'For webinars, big classes and town halls',
@@ -66,8 +83,9 @@ return [
             'transcriptionMinutes' => 600,
             'aiClips' => true,
             'watermark' => false,
-            'active' => true,
+            'active' => false,
         ],
+        // Retired, like Pro.
         'business' => [
             'name' => 'Business',
             'tagline' => 'For organisations running events every week',
@@ -80,17 +98,37 @@ return [
             'transcriptionMinutes' => 1500,
             'aiClips' => true,
             'watermark' => false,
-            'active' => true,
+            'active' => false,
         ],
     ],
 
-    // Extra large-room hours for Pro and Business.
+    // Webinar / large-room credits (App\Support\Credits): 1 credit = 1 person for 1 hour on LiveKit.
+    // DS AXIS may override enabled, price, tiers, min, max and validDays through /site.
+    'credits' => [
+        'enabled' => true,
+        'price' => 10,
+        'tiers' => [
+            ['from' => 200, 'price' => 9],
+            ['from' => 1000, 'price' => 8],
+        ],
+        'min' => 20,
+        'max' => 10000,
+        'validDays' => 365,
+        // Up to this many people a room is peer-to-peer and never uses credits.
+        'freePeople' => 10,
+        // The most people a credit room may hold.
+        'maxPeople' => 100,
+        // A room that may use credits can run this long, whatever the plan's meeting length.
+        'maxSessionMinutes' => 480,
+    ],
+
+    // Hour packs (retired: not offered; lots already bought still count as credit minutes until they expire).
     'hour_pack' => [
         'hours' => 50,
         'price' => 399,
         'validDays' => 90,
     ],
 
-    // Plans that may buy hour packs.
-    'hour_pack_plans' => ['pro', 'business'],
+    // Plans that may buy hour packs: none (retired).
+    'hour_pack_plans' => [],
 ];

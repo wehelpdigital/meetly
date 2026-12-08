@@ -18,12 +18,23 @@
  *   Meet.rtc.broadcast(msg)  to everyone's data channel (sound effects,
  *                            reactions, live captions, instant scene changes)
  *   events: 'remote-streams' (peerId), 'peer-state' (peerId, state), 'dc' (msg, peerId)
+ *
+ * One of two engines (Meet.engines.p2p; meet-livekit.js is the other):
+ * meet-engine.js makes it Meet.rtc and calls start() / stop() when the room
+ * switches. Stopped, it keeps no connections and parks the offers that
+ * arrive (replayed on start). It only connects to people whose meta says
+ * they are on this engine too (meta.eng, set by meet-engine; none: an older
+ * page, taken as p2p), so nobody waits for an offer from someone who has
+ * not switched yet.
  */
 (function () {
     'use strict';
 
     const Meet = window.Meet;
-    const R = Meet.rtc = { peers: new Map(), ice: null };
+    const R = { peers: new Map(), ice: null, engine: 'p2p', active: false };
+    Meet.engines = Meet.engines || {};
+    Meet.engines.p2p = R;
+    if (!Meet.rtc) Meet.rtc = R;
 
     class Peer {
         constructor(id, inst) {
@@ -363,12 +374,25 @@
     }
     R.reset = resetPeer;
 
+    /** Someone on the other engine (their page has not switched yet, or already has): no connection with them. */
+    const elsewhere = (info) => !!(info && info.meta && info.meta.eng && info.meta.eng !== 'p2p');
+
     /** Keeps one connection per person in the room (called after every poll). */
     function reconcile(people) {
-        if (Meet.me.status !== 'in') return;
+        if (!R.active || Meet.me.status !== 'in') return;
         for (const [id, info] of people) {
             if (id === Meet.me.peerId) continue;
             const inst = info.meta && info.meta.inst;
+            if (elsewhere(info)) {
+                const stale = R.peers.get(id);
+                if (stale) {
+                    stale.close();
+                    R.peers.delete(id);
+                    Meet.emit('peer-gone', id);
+                }
+                firstSeen.delete(id + '|' + inst);
+                continue;
+            }
             // perfect negotiation sorts out later offers that cross (renegotiation); the first one comes from one side
             const existing = R.peers.get(id);
             if (existing) {
@@ -408,10 +432,17 @@
     }
 
     Meet.on('people', (people) => reconcile(people));
-    Meet.on('signal', (s) => {
+    /** Offers and candidates that came while stopped: replayed on start (at most 20 seconds old). */
+    let parked = [];
+    function onSignal(s) {
         if (s.kind === 'event') return; // meet-ui handles events (mute, removed...)
         if (s.kind !== 'sdp' && s.kind !== 'ice') return;
         if (Meet.me.status !== 'in' || s.from === Meet.me.peerId) return;
+        if (!R.active) {
+            parked.push({ s, at: Date.now() });
+            if (parked.length > 300) parked = parked.slice(-300);
+            return;
+        }
         const inst = s.data && s.data.n;
         // meant for an earlier page of mine (before a reload): not for this one
         if (s.data && s.data.t && s.data.t !== Meet.instance) return;
@@ -421,7 +452,8 @@
         }
         const p = peerFor(s.from, inst);
         p.onSignal(s);
-    });
+    }
+    Meet.on('signal', onSignal);
     Meet.on('local-tracks', (tracks) => R.peers.forEach((p) => p.updateLocal(tracks)));
     Meet.on('local-screens', (screens) => R.peers.forEach((p) => p.updateScreens(screens)));
     Meet.on('speaker-device', (id) => R.peers.forEach((p) => {
@@ -456,6 +488,29 @@
     R.closeAll = function () {
         R.peers.forEach((p) => p.close());
         R.peers.clear();
+    };
+    /** Becomes the room's engine (meet-engine.js): connects to everyone on p2p, with my current mic, camera and screens. */
+    R.start = function () {
+        R.active = true;
+        firstSeen.clear();
+        const now = Date.now();
+        const replay = parked.filter((x) => now - x.at < 20000 && Meet.people.has(x.s.from));
+        parked = [];
+        replay.forEach((x) => onSignal(x.s));
+        reconcile(Meet.people);
+    };
+    /** Another engine takes over: every connection closes (their sound and level meters with it). */
+    R.stop = function () {
+        R.active = false;
+        const ids = Array.from(R.peers.keys());
+        R.closeAll();
+        firstSeen.clear();
+        parked = [];
+        ids.forEach((id) => {
+            Meet.emit('peer-gone', id);
+            Meet.emit('remote-streams', id);
+        });
+        return Promise.resolve();
     };
     R.setIce = function (ice) {
         R.ice = ice;

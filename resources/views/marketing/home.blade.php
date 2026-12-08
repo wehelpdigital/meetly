@@ -2,8 +2,10 @@
 @php
     $free = $plans['free'];
     $starter = $plans['starter'];
-    $business = $plans['business'];
     $perDay = Plans::money(ceil($starter['price'] / 30));
+    $freeSize = (int) $pricing['freePeople'];
+    $lowestCredit = min(array_column(\App\Support\Credits::tierTable(), 'price'));
+    $webinarExample = \App\Support\Credits::estimate(50, 60);
 @endphp
 <x-layouts.marketing
     title="Meetly — Video Meeting App Philippines, Zoom Alternative"
@@ -21,7 +23,7 @@
             <div class="mx-auto max-w-4xl text-center">
                 <a href="{{ route('studio') }}" class="group inline-flex items-center gap-2 rounded-full bg-white py-1 pr-3 pl-1 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:ring-brand-200">
                     <span class="flex items-center gap-1.5 rounded-full bg-accent-500 px-2.5 py-0.5 text-xs font-bold text-white"><span class="size-1.5 animate-pulse-dot rounded-full bg-white"></span> New</span>
-                    A live studio in every meeting
+                    Webinars, and a studio that replaces OBS
                     <x-lucide-arrow-right class="size-4 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
                 </a>
                 <h1 class="mt-7 text-[2.6rem] leading-[1.04] font-extrabold tracking-[-0.035em] text-balance text-ink-900 sm:text-6xl lg:text-7xl">
@@ -111,10 +113,10 @@
                     <div class="relative grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center">
                         <div>
                             <p class="flex items-center gap-2 text-sm font-bold text-brand-300"><x-lucide-wand-sparkles class="size-4" /> Live Studio</p>
-                            <h3 class="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">Real-time effects, right in the call</h3>
-                            <p class="mt-3 leading-7 text-ink-300">Give your meeting the look of a live show, with no OBS and no extra software.</p>
+                            <h3 class="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">Replace OBS, right in the call</h3>
+                            <p class="mt-3 leading-7 text-ink-300">Scenes, sources, layers and an audio mixer inside the meeting. No streaming software, no virtual camera. Everything is recorded exactly as you see it.</p>
                             <ul class="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
-                                @foreach (['Layouts', 'Backgrounds & blur', 'Frames', 'Lower thirds', 'Banners', 'Soundboard', 'Music', 'Falling effects', 'Philippine occasion packs', 'Hot-seat timer'] as $chip)
+                                @foreach (['Scenes with cut & fade', 'Cameras & screens anywhere', 'Images, logos & overlays', 'Text & lower thirds', 'Video clips', 'Layers', 'Audio mixer', 'Branding kit', 'Scene templates', 'Soundboard & music'] as $chip)
                                     <li class="rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/15">{{ $chip }}</li>
                                 @endforeach
                             </ul>
@@ -137,7 +139,7 @@
                 <article class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8 lg:col-span-2">
                     <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-lucide-video class="size-5" /></span>
                     <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">HD meetings</h3>
-                    <p class="mt-2 leading-7 text-ink-600">Crisp video for up to {{ $business['maxParticipants'] }} people, with all the basics built in.</p>
+                    <p class="mt-2 leading-7 text-ink-600">Crisp video for up to {{ $pricing['maxPeople'] }} people, with all the basics built in.</p>
                     <ul class="mt-5 space-y-2.5 text-sm font-medium text-ink-700">
                         @foreach ([['monitor-up', 'Screen sharing'], ['message-square', 'Chat'], ['smile', 'Reactions'], ['captions', 'Live captions'], ['door-open', 'Lobby for guests']] as [$icon, $label])
                             <li class="flex items-center gap-2.5"><x-dynamic-component :component="'lucide-' . $icon" class="size-4 text-brand-600" /> {{ $label }}</li>
@@ -214,6 +216,37 @@
         </div>
     </section>
 
+    {{-- Webinars --}}
+    <section id="webinars" class="relative isolate overflow-hidden bg-ink-950 py-20 text-white sm:py-28" aria-labelledby="webinars-title">
+        <div aria-hidden="true" class="absolute -top-32 -left-24 -z-10 size-[30rem] rounded-full bg-brand-600/30 blur-3xl"></div>
+        <div aria-hidden="true" class="absolute -right-24 -bottom-40 -z-10 size-[26rem] rounded-full bg-accent-500/20 blur-3xl"></div>
+        <div class="container-page grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
+            <div>
+                <x-marketing.section-heading dark align="left" eyebrow="Webinars" id="webinars-title"
+                    title="Webinars without the monthly add-on"
+                    lead="Speakers on stage, everyone else in the audience with chat, reactions and a raised hand. Free up to {{ $freeSize }} people on {{ $starter['name'] }}; bigger webinars use credits, so you only pay for the ones you run." />
+                <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+                    <a href="{{ route('pricing') }}#credits" class="btn btn-lg btn-white">See credit prices <x-lucide-arrow-right class="size-5" /></a>
+                    <a href="{{ route('features') }}#webinars" class="btn btn-lg btn-ghost text-white! hover:bg-white/10!">How webinars work</a>
+                </div>
+            </div>
+            <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                @foreach ([
+                    ['coins', 'Pay for what you use', 'A 1-hour webinar for 50 people uses ' . $webinarExample . ' credits (' . Plans::money(\App\Support\Credits::priceFor($webinarExample)) . '). Nothing to pay in months without one.'],
+                    ['users', 'Free up to ' . $freeSize . ' people', 'Small webinars and meetings never use credits on ' . $starter['name'] . '.'],
+                    ['hand', 'Raise hands, join the stage', 'See who wants to speak and invite them up with one click. Send them back to the audience when they are done.'],
+                    ['message-square', 'An audience that talks back', 'Chat and reactions for everyone, without cameras and microphones getting in the way.'],
+                ] as [$icon, $title, $text])
+                    <li class="rounded-3xl bg-white/5 p-6 ring-1 ring-white/10">
+                        <x-dynamic-component :component="'lucide-' . $icon" class="size-6 text-brand-300" />
+                        <h3 class="mt-4 font-extrabold">{{ $title }}</h3>
+                        <p class="mt-1.5 text-sm leading-6 text-ink-300">{{ $text }}</p>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    </section>
+
     {{-- How it works --}}
     <section class="py-20 sm:py-28" aria-labelledby="how-title">
         <div class="container-page">
@@ -279,19 +312,25 @@
                         </tr>
                         <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Studio effects in the call</th>
-                            <td class="bg-brand-600/10 px-5 py-4">Lower thirds, banners, soundboard, music, frames</td>
+                            <td class="bg-brand-600/10 px-5 py-4">Scenes, layers, overlays, audio mixer</td>
                             <td class="px-5 py-4">Backgrounds, filters, Immersive View</td>
-                            <td class="px-5 py-4">Backgrounds, filters, effects</td>
+                            <td class="px-5 py-4">Backgrounds, blur, filters</td>
                         </tr>
                         <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Edit recordings in the app</th>
                             <td class="bg-brand-600/10 px-5 py-4">Cut, move, blur, mute</td>
-                            <td class="px-5 py-4">Trim cloud recordings, Clips</td>
-                            <td class="px-5 py-4">Separate app (Google Vids)</td>
+                            <td class="px-5 py-4">Trim cloud recordings</td>
+                            <td class="px-5 py-4">Not documented</td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="px-5 py-4 font-semibold text-white">Webinars</th>
+                            <td class="bg-brand-600/10 px-5 py-4">Free up to {{ $freeSize }}; then credits, from {{ Plans::money($lowestCredit) }} per person-hour</td>
+                            <td class="px-5 py-4">Separate plan, from US$89/month</td>
+                            <td class="px-5 py-4">Live streaming on Enterprise editions</td>
                         </tr>
                     </tbody>
                 </table>
-                <p class="border-t border-white/10 px-5 py-3 text-xs text-ink-400">Competitor list prices as checked in December 2026 (US$, per user); they may change. Sources on our <a href="{{ route('compare') }}#sources" class="underline hover:text-white">compare page</a>.</p>
+                <p class="border-t border-white/10 px-5 py-3 text-xs text-ink-400">Competitor facts and list prices as checked on their own sites on 8 December 2026 (US$, per user); they may change. Sources on our <a href="{{ route('compare') }}#sources" class="underline hover:text-white">compare page</a>.</p>
             </div>
         </div>
     </section>
@@ -303,10 +342,16 @@
                 title="Simple prices, in pesos"
                 lead="Start free. Upgrade when your meetings grow. Pay for a month or a year with GCash or PayPal. No auto-renewal, no surprises." />
             <x-marketing.plan-cards :plans="$plans" compact class="mt-14" />
-            <p class="mt-8 text-center text-sm text-ink-600">
-                Meetings of up to {{ config('plans.standard_room_max', 10) }} people are unlimited on every paid plan.
-                <a href="{{ route('pricing') }}#large-rooms" class="font-bold text-brand-700 hover:underline">How large rooms work →</a>
-            </p>
+            <div class="mx-auto mt-6 flex max-w-4xl flex-col items-start gap-4 rounded-3xl bg-ink-950 p-6 text-white shadow-lift sm:flex-row sm:items-center sm:justify-between sm:p-7">
+                <div class="flex items-start gap-4">
+                    <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-600"><x-lucide-coins class="size-5" /></span>
+                    <div>
+                        <p class="font-extrabold">More than {{ $freeSize }} people? Add credits.</p>
+                        <p class="mt-1 text-sm leading-6 text-ink-300">1 credit = 1 person for 1 hour, from {{ Plans::money($lowestCredit) }}. Meetings of up to {{ $freeSize }} stay unlimited on {{ $starter['name'] }}.</p>
+                    </div>
+                </div>
+                <a href="{{ route('pricing') }}#credits" class="btn btn-white shrink-0">Work out the cost <x-lucide-arrow-right class="size-4" /></a>
+            </div>
         </div>
     </section>
 

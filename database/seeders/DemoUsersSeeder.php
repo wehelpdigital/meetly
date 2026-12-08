@@ -2,18 +2,24 @@
 
 namespace Database\Seeders;
 
+use App\Models\HourCredit;
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\Credits;
 use Illuminate\Database\Seeder;
 
 /**
  * Demo accounts for local development and visual QA (password "password"),
- * plus an open demo checkout for demo@meetly.test so /pay can be seen
- * without DS AXIS. Never run in production: it refuses to.
+ * an open demo checkout for demo@meetly.test so /pay can be seen without
+ * DS AXIS, and credits for starter@meetly.test (a paid lot of 120 and a
+ * small welcome lot that expires sooner). pro@ and business@ hold the
+ * retired plans. Never run in production: it refuses to.
  */
 class DemoUsersSeeder extends Seeder
 {
     public const DEMO_CHECKOUT_TOKEN = 'demoCheckoutToken000000000000001';
+
+    public const DEMO_CREDITS_TOKEN = 'demoCreditsToken0000000000000001';
 
     public function run(): void
     {
@@ -43,6 +49,41 @@ class DemoUsersSeeder extends Seeder
         }
 
         $this->demoCheckout(User::where('email', 'demo@meetly.test')->firstOrFail());
+        $this->demoCredits(User::where('email', 'starter@meetly.test')->firstOrFail());
+    }
+
+    /** A paid credits purchase (applied) and a welcome lot from support, so Billing shows lots with expiry. */
+    private function demoCredits(User $user): void
+    {
+        $paidAt = now()->subDays(2);
+        Payment::updateOrCreate(['token' => self::DEMO_CREDITS_TOKEN], [
+            'user_id' => $user->id,
+            'item_type' => 'credits',
+            'credits' => 120,
+            'title' => 'Meetly credits × 120',
+            'amount' => Credits::priceFor(120),
+            'currency' => 'PHP',
+            'status' => 'paid',
+            'method' => 'gcash',
+            'data' => ['token' => self::DEMO_CREDITS_TOKEN, 'ref' => $user->axisRef(), 'status' => 'paid', 'item' => ['type' => 'credits', 'credits' => 120]],
+            'paid_at' => $paidAt,
+            'applied_at' => $paidAt,
+        ]);
+
+        HourCredit::updateOrCreate(['payment_token' => self::DEMO_CREDITS_TOKEN], [
+            'user_id' => $user->id,
+            'minutes' => Credits::toMinutes(120),
+            'used_minutes' => 0,
+            'expires_at' => $paidAt->copy()->addDays(Credits::pricing()['validDays']),
+            'source' => 'payment',
+            'note' => 'Meetly credits × 120',
+        ]);
+
+        HourCredit::updateOrCreate(['user_id' => $user->id, 'source' => 'admin', 'note' => 'Demo welcome credits'], [
+            'minutes' => Credits::toMinutes(10),
+            'used_minutes' => 0,
+            'expires_at' => now()->addDays(30),
+        ]);
     }
 
     private function demoCheckout(User $user): void

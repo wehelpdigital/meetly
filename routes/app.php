@@ -37,6 +37,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/support', [SupportController::class, 'index'])->name('support.index');
     Route::post('/support', [SupportController::class, 'store'])->middleware('throttle:5,1')->name('support.store');
+    Route::post('/support/{ticket}/reply', [SupportController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:10,1')->name('support.reply');
 
     // The library (recordings, edited copies, clips): chunked uploads in, files out.
     Route::post('/media/upload/start', [MediaController::class, 'start'])->name('media.upload.start');

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Meet\MeetingsController;
 use App\Http\Controllers\Meet\MeetRecordController;
 use App\Http\Controllers\Meet\MeetRoomController;
+use App\Http\Controllers\Meet\MeetSceneTemplateController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Route;
  *
  * The room's owner (the host) records in the browser: meet-rec.begin|update|attach
  * keep the recording's row; the files go into the library through media.upload.*.
+ * The Studio's scene templates (meet.templates.*) are the owner's, reused across rooms.
  * The room's live calls are /api/meet/v1 (routes/meet-api.php).
  */
 Route::get('/join', [MeetRoomController::class, 'join'])->name('join');
@@ -41,4 +43,10 @@ Route::middleware('auth')->prefix('meet')->group(function () {
     Route::get('/library', [MeetRecordController::class, 'library'])->name('meet.library');
     Route::get('/media-link', [MeetRecordController::class, 'mediaLink'])->name('meet.media-link');
     Route::get('/csrf', [MeetRoomController::class, 'csrf'])->name('meet.csrf');
+
+    // The Studio's scene templates: scenes saved to reuse in any of the account's rooms.
+    Route::get('/scene-templates', [MeetSceneTemplateController::class, 'index'])->name('meet.templates.index');
+    Route::post('/scene-templates', [MeetSceneTemplateController::class, 'store'])->middleware('throttle:60,1')->name('meet.templates.store');
+    Route::put('/scene-templates/{template}', [MeetSceneTemplateController::class, 'update'])->whereNumber('template')->middleware('throttle:60,1')->name('meet.templates.update');
+    Route::delete('/scene-templates/{template}', [MeetSceneTemplateController::class, 'destroy'])->whereNumber('template')->name('meet.templates.destroy');
 });

@@ -1,12 +1,16 @@
 @php
+    use App\Support\Credits;
     use App\Support\Plans;
     use App\Services\Media\MediaStorage;
     $current = $summary['plan'];
     $large = $summary['largeRoom'];
+    $credits = $summary['credits'];
     $gcashOn = (bool) ($methods['gcash']['enabled'] ?? false);
     $paypalOn = (bool) ($methods['paypal']['enabled'] ?? false);
+    $starter = Plans::get('starter');
+    $quickPicks = collect([$pricing['min'], 50, 100, 200, 500, 1000])->filter(fn ($n) => $n >= $pricing['min'] && $n <= $pricing['max'])->unique()->sort()->values();
 @endphp
-<x-layouts.app title="Plan & billing" heading="Plan & billing" subheading="Your plan, what you've used this month, and your payments.">
+<x-layouts.app title="Plan & billing" heading="Plan & billing" subheading="Your plan, your credits, what you've used this month, and your payments.">
     @if (session('error'))
         <div class="mb-6 flex items-start gap-3 rounded-2xl bg-red-50 p-4 text-sm font-medium text-red-800 ring-1 ring-red-200"><x-lucide-circle-alert class="mt-0.5 size-5 shrink-0" /> {{ session('error') }}</div>
     @endif
@@ -38,13 +42,16 @@
             </div>
             <div class="mt-5 grid gap-5 sm:grid-cols-3">
                 <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
-                    <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-users-round class="size-4 text-brand-600" /> Large-room hours</p>
-                    @if ($large['allowance'] > 0)
-                        <p class="mt-2 text-2xl font-extrabold text-ink-900">{{ round($large['left'] / 60, 1) }} <span class="text-sm font-semibold text-ink-500">h left</span></p>
-                        <div class="mt-2 h-2 rounded-full bg-ink-200"><div class="h-2 rounded-full bg-gradient-to-r from-brand-500 to-accent-500" style="width: {{ max(2, min(100, (int) round($large['used'] * 100 / max(1, $large['allowance'])))) }}%"></div></div>
-                        <p class="mt-2 text-xs text-ink-500">{{ round($large['used'] / 60, 1) }} of {{ round($large['allowance'] / 60) }} h used{{ $large['creditLeft'] > 0 ? ' · includes hour packs' : '' }}</p>
+                    <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-coins class="size-4 text-brand-600" /> Credits</p>
+                    @if ($credits['canBuy'] || $credits['left'] > 0)
+                        <p class="mt-2 text-2xl font-extrabold text-ink-900">{{ number_format($credits['left'], 1) }} <span class="text-sm font-semibold text-ink-500">left</span></p>
+                        <p class="mt-2 text-xs text-ink-500">{{ Credits::label($credits['used']) }} used this month</p>
+                        @if ($large['cap'] > 0)
+                            <p class="mt-1 text-xs text-ink-500">Plus {{ round(max(0, $large['cap'] - $large['used']) / 60, 1) }} h included with {{ $current['name'] }}</p>
+                        @endif
+                        <a href="#credits" class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline">Add credits <x-lucide-arrow-down class="size-3.5" /></a>
                     @else
-                        <p class="mt-2 text-sm text-ink-600">Rooms of 11–100 people come with Pro and Business.</p>
+                        <p class="mt-2 text-sm text-ink-600">Rooms of more than {{ $pricing['freePeople'] }} people use credits. They come with {{ $starter['name'] }}.</p>
                     @endif
                 </div>
                 <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
@@ -83,7 +90,7 @@
             </div>
         </div>
 
-        <div class="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+        <div @class(['mt-6 grid grid-cols-1 gap-5', 'md:grid-cols-2' => count($plans) <= 2, 'md:grid-cols-3' => count($plans) > 2])>
             @foreach ($plans as $key => $plan)
                 @php
                     $isCurrent = $key === $current['key'];
@@ -101,7 +108,7 @@
                         <span class="absolute -top-3 left-6 rounded-full bg-brand-600 px-3 py-1 text-xs font-bold text-white">Most popular</span>
                     @endif
                     <h3 class="text-lg font-bold text-ink-900">{{ $plan['name'] }}</h3>
-                    <p class="mt-1 min-h-10 text-sm text-ink-600">{{ $plan['tagline'] ?? '' }}</p>
+                    <p class="mt-1 min-h-10 text-sm text-ink-600">{{ $plan['active'] ? ($plan['tagline'] ?? '') : 'No longer sold. Yours stays until it ends; then pick Starter and add credits for big rooms.' }}</p>
                     <div class="mt-4">
                         @if ($plan['price'] <= 0)
                             <p class="text-4xl font-extrabold text-ink-900">₱0</p>
@@ -114,8 +121,8 @@
                     <ul class="mt-5 flex-1 space-y-2.5 text-sm text-ink-700">
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>Up to <strong>{{ $plan['maxParticipants'] }}</strong> people</span></li>
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Meetings up to {{ Plans::minutesLabel($plan['maxMeetingMinutes']) }}</li>
-                        @if ($plan['largeRoomMinutes'] > 0)
-                            <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> {{ intdiv($plan['largeRoomMinutes'], 60) }} large-room hours / month</li>
+                        @if ($plan['price'] > 0)
+                            <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>Webinars, and <strong>credits</strong> for rooms of up to {{ $pricing['maxPeople'] }}</span></li>
                         @endif
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Live Studio, recording &amp; editor</li>
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage · {{ $plan['transcriptionMinutes'] }} min AI transcripts</span></li>
@@ -130,13 +137,15 @@
                     <div class="mt-6">
                         @if ($key === 'free')
                             <button type="button" class="btn btn-light w-full" disabled>{{ $isCurrent ? 'Current plan' : 'Included' }}</button>
+                        @elseif (! $plan['active'])
+                            <button type="button" class="btn btn-light w-full" disabled>No longer sold</button>
                         @else
                             <form method="POST" action="{{ route('billing.checkout') }}">
                                 @csrf
                                 <input type="hidden" name="type" value="plan">
                                 <input type="hidden" name="plan" value="{{ $key }}">
                                 <input type="hidden" name="months" :value="yearly ? 12 : 1" value="1">
-                                <button type="submit" @class(['btn w-full', 'btn-primary' => $rank >= 0, 'btn-light' => $rank < 0]) @disabled(! $paymentsOpen || ! $plan['active'])>
+                                <button type="submit" @class(['btn w-full', 'btn-primary' => $rank >= 0, 'btn-light' => $rank < 0]) @disabled(! $paymentsOpen)>
                                     @if ($isCurrent) Renew @elseif ($rank > 0) Upgrade to {{ $plan['name'] }} @else Switch to {{ $plan['name'] }} @endif
                                 </button>
                             </form>
@@ -148,39 +157,123 @@
         <p class="mt-4 text-xs text-ink-500">Switching plans before your paid time ends? We add the unused value of your current plan as extra days on the new one.</p>
     </section>
 
-    {{-- Hour packs --}}
-    @if ($canBuyHours)
-        <section class="mt-10" x-data="{ packs: 1, price: {{ (float) $hourPack['price'] }}, hours: {{ (int) $hourPack['hours'] }} }">
+    {{-- Credits --}}
+    <section id="credits" class="mt-10 scroll-mt-24"
+        x-data="{
+            amount: {{ (int) $creditsAmount }},
+            p: @js(Credits::forCalculator()),
+            peso(n) { return '₱' + Number(n).toLocaleString('en-PH', { maximumFractionDigits: 2 }); },
+            unit(n) { let price = this.p.price; for (const t of this.p.tiers) { if (n >= t.from) { price = t.price; } } return price; },
+            get valid() { return Number.isInteger(this.amount) && this.amount >= this.p.min && this.amount <= this.p.max; },
+            get total() { return Math.round(this.amount * this.unit(this.amount) * 100) / 100; },
+            step(by) { this.amount = Math.min(this.p.max, Math.max(this.p.min, (parseInt(this.amount) || 0) + by)); },
+        }"
+        x-on:credits-picked.window="amount = $event.detail.credits; $nextTick(() => $refs.buy && $refs.buy.scrollIntoView({ behavior: 'smooth', block: 'center' }))"
+        @if ($creditsWanted) x-init="$nextTick(() => $el.scrollIntoView({ behavior: 'smooth' }))" @endif>
+        <div>
+            <h2 class="text-xl font-extrabold text-ink-900">Credits</h2>
+            <p class="mt-1 max-w-3xl text-sm text-ink-600">For meetings and webinars of more than {{ $pricing['freePeople'] }} people. <strong class="text-ink-800">1 credit = 1 person for 1 hour</strong>, counted by the second, and only while your room is over {{ $pricing['freePeople'] }}. Rooms of up to {{ $pricing['freePeople'] }} never use credits.</p>
+        </div>
+
+        <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
             <x-ui.card>
-                <div class="grid gap-6 md:grid-cols-[1fr_auto] md:items-center">
-                    <div>
-                        <h2 class="text-lg font-bold text-ink-900">Need more large-room hours?</h2>
-                        <p class="mt-1 text-sm text-ink-600">Add {{ $hourPack['hours'] }} hours for {{ Plans::money($hourPack['price']) }}. Used after your monthly hours, valid for {{ $hourPack['validDays'] }} days.</p>
-                        @if ($credits->isNotEmpty())
-                            <ul class="mt-3 space-y-1 text-sm text-ink-700">
-                                @foreach ($credits as $credit)
-                                    <li class="flex items-center gap-2"><x-lucide-package class="size-4 text-brand-600" /> {{ round(($credit->minutes - $credit->used_minutes) / 60, 1) }} h left · expires {{ $credit->expires_at->format('M j, Y') }}</li>
-                                @endforeach
-                            </ul>
-                        @endif
-                    </div>
-                    <form method="POST" action="{{ route('billing.checkout') }}" class="flex flex-wrap items-center gap-3">
-                        @csrf
-                        <input type="hidden" name="type" value="hours">
-                        <label class="sr-only" for="packs">Packs</label>
-                        <div class="flex items-center rounded-xl ring-1 ring-ink-200">
-                            <button type="button" class="px-3 py-2.5 text-ink-600 hover:text-ink-900" x-on:click="packs = Math.max(1, packs - 1)" aria-label="Fewer"><x-lucide-minus class="size-4" /></button>
-                            <input id="packs" name="packs" type="number" min="1" max="10" x-model.number="packs" class="w-12 border-0 p-0 text-center text-sm font-bold focus:ring-0">
-                            <button type="button" class="px-3 py-2.5 text-ink-600 hover:text-ink-900" x-on:click="packs = Math.min(10, packs + 1)" aria-label="More"><x-lucide-plus class="size-4" /></button>
+                <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">Credits left</p>
+                <p class="mt-2 text-4xl font-extrabold text-ink-900 tabular-nums">{{ number_format($credits['left'], 1) }}</p>
+                <p class="mt-1 text-sm text-ink-600">{{ Credits::label($credits['used']) }} used since {{ $summary['periodStart']->format('M j') }}</p>
+                @if (! $user->isPaying() && $credits['left'] > 0)
+                    <p class="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 ring-1 ring-amber-200">Your credits are kept until they expire. Renew {{ $starter['name'] }} to use them again.</p>
+                @endif
+                @if (count($credits['lots']) > 0)
+                    <ul class="mt-5 space-y-3 border-t border-ink-100 pt-4 text-sm">
+                        @foreach ($credits['lots'] as $lot)
+                            <li class="flex items-start gap-3">
+                                <span class="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl {{ $lot['source'] === 'admin' ? 'bg-accent-50 text-accent-600' : 'bg-brand-50 text-brand-600' }}">
+                                    <x-dynamic-component :component="$lot['source'] === 'admin' ? 'lucide-gift' : 'lucide-package'" class="size-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="font-semibold text-ink-900">{{ Credits::label($lot['left']) }} left <span class="font-normal text-ink-500">of {{ number_format($lot['credits'], 1) }}</span></p>
+                                    <p class="text-xs text-ink-500">Expires {{ $lot['expiresAt']->format('M j, Y') }}{{ $lot['source'] === 'admin' ? ' · added by Meetly' : '' }}</p>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <p class="mt-4 text-xs text-ink-500">We use the credits that expire first.</p>
+                @else
+                    <p class="mt-5 border-t border-ink-100 pt-4 text-sm text-ink-600">No credits yet.</p>
+                @endif
+            </x-ui.card>
+
+            <x-ui.card class="lg:col-span-2">
+                <div x-ref="buy">
+                    <h3 class="text-base font-bold text-ink-900">Buy credits</h3>
+                    @if (! $pricing['enabled'])
+                        <p class="mt-2 text-sm text-ink-600">Credits are not on sale just now. Please check back soon.</p>
+                    @elseif (! $credits['canBuy'])
+                        <div class="mt-3 flex flex-col gap-4 rounded-2xl bg-brand-50 p-5 ring-1 ring-brand-100 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <p class="font-semibold text-ink-900">Credits come with a paid plan.</p>
+                                <p class="mt-1 text-sm text-ink-600">Get {{ $starter['name'] }} ({{ Plans::money($starter['price']) }}/month) to unlock webinars and credits for rooms of up to {{ $pricing['maxPeople'] }} people.</p>
+                            </div>
+                            <a href="#plans" class="btn btn-primary shrink-0">Get {{ $starter['name'] }} first</a>
                         </div>
-                        <button type="submit" class="btn btn-primary" @disabled(! $paymentsOpen)>
-                            Buy <span x-text="packs * hours"></span>&nbsp;h · ₱<span x-text="(packs * price).toLocaleString()"></span>
-                        </button>
-                    </form>
+                    @else
+                        <form method="POST" action="{{ route('billing.checkout') }}" class="mt-4">
+                            @csrf
+                            <input type="hidden" name="type" value="credits">
+                            <div class="flex flex-col gap-5 sm:flex-row sm:items-end">
+                                <div>
+                                    <label for="buy-credits" class="field-label">How many credits</label>
+                                    <div class="mt-1 flex items-center rounded-xl bg-white ring-1 ring-ink-200">
+                                        <button type="button" class="px-3 py-2.5 text-ink-600 hover:text-ink-900" x-on:click="step(-10)" aria-label="10 fewer"><x-lucide-minus class="size-4" /></button>
+                                        <input id="buy-credits" name="credits" type="number" inputmode="numeric" min="{{ $pricing['min'] }}" max="{{ $pricing['max'] }}" step="1" x-model.number="amount" value="{{ (int) $creditsAmount }}" class="w-24 border-0 p-0 text-center text-lg font-extrabold tabular-nums focus:ring-0" required>
+                                        <button type="button" class="px-3 py-2.5 text-ink-600 hover:text-ink-900" x-on:click="step(10)" aria-label="10 more"><x-lucide-plus class="size-4" /></button>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    @foreach ($quickPicks as $pick)
+                                        <button type="button" class="rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition" :class="amount === {{ $pick }} ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" x-on:click="amount = {{ $pick }}">{{ number_format($pick) }}</button>
+                                    @endforeach
+                                </div>
+                            </div>
+                            @error('credits')
+                                <p class="field-error mt-2">{{ $message }}</p>
+                            @enderror
+
+                            <div class="mt-5 flex flex-col gap-4 rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100 sm:flex-row sm:items-center sm:justify-between">
+                                <p class="text-sm text-ink-600" x-show="valid">
+                                    <span class="font-bold text-ink-900" x-text="amount.toLocaleString('en-PH')"></span> credits ×
+                                    <span class="font-bold text-ink-900" x-text="peso(unit(amount))"></span> =
+                                    <span class="text-xl font-extrabold text-ink-900" x-text="peso(total)"></span>
+                                </p>
+                                <p class="text-sm text-red-700" x-show="!valid" x-cloak>Choose {{ number_format($pricing['min']) }} to {{ number_format($pricing['max']) }} credits.</p>
+                                <button type="submit" class="btn btn-primary" @disabled(! $paymentsOpen) :disabled="{{ $paymentsOpen ? '!valid' : 'true' }}">
+                                    <x-lucide-shopping-cart class="size-4" /> <span x-text="valid ? 'Buy ' + amount.toLocaleString('en-PH') + ' credits' : 'Buy credits'">Buy credits</span>
+                                </button>
+                            </div>
+                        </form>
+                    @endif
+
+                    <div @class(['mt-5 grid grid-cols-1 gap-3', 'sm:grid-cols-2' => count($tiers) === 2, 'sm:grid-cols-3' => count($tiers) >= 3])>
+                        @foreach ($tiers as $tier)
+                            <div class="rounded-2xl p-4 ring-1 ring-ink-100">
+                                <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">{{ number_format($tier['from']) }}{{ $tier['to'] ? '–' . number_format($tier['to']) : '+' }} credits</p>
+                                <p class="mt-1 text-xl font-extrabold text-ink-900">{{ Plans::money($tier['price']) }} <span class="text-sm font-semibold text-ink-500">each</span></p>
+                            </div>
+                        @endforeach
+                    </div>
+                    <p class="mt-4 text-xs leading-5 text-ink-500">Pay with GCash or PayPal. Credits last {{ Credits::validityLabel() }} from the day you buy them. Unused credits can be refunded within 7 days of buying; used credits can't (see our <a href="{{ route('refunds') }}" class="font-semibold text-brand-700 hover:underline">refund policy</a>).</p>
                 </div>
             </x-ui.card>
-        </section>
-    @endif
+        </div>
+
+        <x-credits.calculator class="mt-6" id-prefix="billing-calc" heading="Not sure how many? Work it out" lead="Pick the size and length of your meeting or webinar.">
+            @if ($credits['canBuy'])
+                <button type="button" class="btn btn-white mt-7 w-full" x-show="needsCredits" x-on:click="$dispatch('credits-picked', { credits: buyable })">
+                    <span x-text="'Buy ' + label(buyable)">Buy these credits</span>
+                </button>
+            @endif
+        </x-credits.calculator>
+    </section>
 
     {{-- Methods + history --}}
     <section class="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-3">

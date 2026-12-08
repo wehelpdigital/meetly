@@ -25,6 +25,11 @@ use Symfony\Component\HttpFoundation\Response;
  * The room's owner, signed in, also gets a ticket that makes them the host,
  * and the library's upload and recording addresses, since the host's
  * browser records the meeting. The room's looks come from the owner's brand.
+ *
+ * engine is where the room runs right now; the page follows the poll's
+ * room.engine in place (meet-engine.js). A room that may use credits carries
+ * the LiveKit client's address (livekit.clientUrl, loaded when the room
+ * grows past 10); webinars carry their stage size (webinar.stageMax).
  */
 class MeetRoomController extends Controller
 {
@@ -88,6 +93,7 @@ class MeetRoomController extends Controller
                 'leave' => route('meet-api.leave'),
                 'ice' => route('meet-api.ice'),
                 'livekitToken' => route('meet-api.livekit-token'),
+                'stage' => route('meet-api.stage'),
             ],
             'ticket' => $isOwner ? MeetRooms::ticket($room, (int) $user->id) : null,
             'isAdmin' => $isOwner,
@@ -109,13 +115,16 @@ class MeetRoomController extends Controller
                 'model' => 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
             ],
             'captionLangs' => ['en-US' => 'English (US)', 'en-PH' => 'English (Philippines)', 'fil-PH' => 'Filipino'],
-            'livekit' => $room->isLarge() ? [
+            'freePeople' => MeetRooms::freePeople(),
+            'webinar' => $room->isWebinar() ? ['stageMax' => MeetRooms::STAGE_MAX] : null,
+            'livekit' => $room->isLarge() || $room->settingsArray()['useCredits'] ? [
                 'clientUrl' => MediaStorage::versioned('meet-app/vendor/livekit-client.umd.js'),
                 'configured' => app(LiveKit::class)->configured(),
                 'maxTiles' => 16,
             ] : null,
             'homeUrl' => url('/'),
             'upgradeUrl' => $isOwner ? route('billing.index').'#plans' : null,
+            'creditsUrl' => $isOwner ? route('billing.index').'#credits' : null,
         ];
 
         if ($isOwner) {
@@ -128,6 +137,8 @@ class MeetRoomController extends Controller
                     'uploadFinish' => route('media.upload.finish'),
                     'uploadAbort' => route('media.upload.abort'),
                     'library' => route('meet.library'),
+                    // the account's scene templates (GET/POST here, PUT/DELETE at /{id})
+                    'templates' => route('meet.templates.index'),
                 ],
                 'mediabunnyUrl' => asset('studio-app/vendor/mediabunny.min.js'),
                 'aacEncoderUrl' => asset('studio-app/vendor/mediabunny-aac-encoder.min.js'),

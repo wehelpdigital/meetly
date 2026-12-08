@@ -1,0 +1,1551 @@
+/*
+ * Meetly meeting room: the Studio's scenes, sources and audio mixer panel
+ * (window.Meet.studio), above the classic Studio sections in the side panel,
+ * and the stage editor: drag and resize handles drawn on a layer over the
+ * stage (never in the recording), and the Studio mode's preview.
+ *
+ *   Scenes     switch with a Cut or a Fade (keys 1-9), add, duplicate,
+ *              rename, reorder, delete, save as a template, add from a template
+ *   Sources    add People, cameras, screens, pictures, clips, text, colour
+ *              blocks, lower thirds, the timer, banner and card; the layers
+ *              list (order, show/hide, lock) and the selected source's
+ *              properties (position, size, opacity, crop, fit, ...)
+ *   Mixer      a fader, mute and live level per channel (meet-mixer.js)
+ *
+ * Studio mode: the scene being edited shows over the stage as a preview
+ * (with a small live picture in the corner); Go live puts it on air. On a
+ * phone the panel switches scenes and has the mixer; building scenes is for
+ * a computer.
+ */
+(function () {
+    'use strict';
+
+    const Meet = window.Meet;
+    const C = Meet.C;
+    const S = Meet.stage;
+    const SC = Meet.scenes;
+    const MX = Meet.mixer;
+    const M = Meet.media;
+    const esc = Meet.esc;
+    const clamp = Meet.clamp;
+    const $ = (id) => document.getElementById(id);
+    const qsa = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+    if (!SC || !S) return;
+
+    const REF_W = 1920, REF_H = 1080; // positions are shown in pixels of a 1920 x 1080 stage
+    const round = SC.round;
+    const PREF = 'meet:studio';
+    const prefs = (function () {
+        const def = { tr: 'fade', dur: 0.6, studio: false, open: { scenes: 1, sources: 1, mixer: 0 } };
+        try {
+            const p = Object.assign(def, JSON.parse(localStorage.getItem(PREF) || '{}'));
+            p.open = Object.assign({ scenes: 1, sources: 1, mixer: 0 }, p.open || {});
+            return p;
+        } catch (e) {
+            return def;
+        }
+    })();
+    function savePrefs() {
+        try {
+            localStorage.setItem(PREF, JSON.stringify(prefs));
+        } catch (e) { /* not kept */ }
+    }
+    const phone = () => !!Meet.mobile || window.matchMedia('(max-width: 760px)').matches;
+    const canLibrary = () => !!(C.studio && window.Studio && Studio.routes && Studio.routes.library && C.rec && C.rec.mediaLink);
+    const templatesUrl = () => (C.studio && C.studio.routes && C.studio.routes.templates) || null;
+
+    const ST = Meet.studio = { editId: null, sel: null, editing: false, menuFor: null, ask: null, pick: null, tpl: null };
+    let inRoom = false;
+
+    // ------------------------------------------------------------------
+    // The model: which scene is edited, edits, undo
+    // ------------------------------------------------------------------
+
+    const liveId = () => (SC.live() || {}).id;
+    function edited() {
+        return SC.byId(S.scene, ST.editId) || SC.live();
+    }
+    function sceneIn(sc, id) {
+        return (sc.scenes || []).find((x) => x.id === id) || null;
+    }
+    function findItem(id) {
+        for (const s of SC.list(S.scene)) for (const it of s.items || []) if (it.id === id) return { scene: s, item: it };
+        return null;
+    }
+    const isTyping = (el) => {
+        const tag = ((el && el.tagName) || '').toLowerCase();
+        return tag === 'input' || tag === 'textarea' || tag === 'select' || !!(el && el.isContentEditable);
+    };
+
+    const undoStack = [], redoStack = [];
+    const snap = () => JSON.stringify(SC.list(S.scene), (k, v) => (k.charAt(0) === '_' ? undefined : v));
+    function pushUndo() {
+        const s = snap();
+        if (undoStack[undoStack.length - 1] !== s) {
+            undoStack.push(s);
+            if (undoStack.length > 40) undoStack.shift();
+        }
+        redoStack.length = 0;
+    }
+    function restore(json) {
+        const scenes = JSON.parse(json);
+        Meet.editScene((sc) => {
+            sc.scenes = scenes;
+            if (!scenes.some((x) => x.id === sc.live)) sc.live = scenes[0].id;
+        });
+    }
+    function undo() {
+        const cur = snap();
+        while (undoStack.length && undoStack[undoStack.length - 1] === cur) undoStack.pop();
+        if (!undoStack.length) return;
+        redoStack.push(cur);
+        restore(undoStack.pop());
+    }
+    function redo() {
+        if (!redoStack.length) return;
+        undoStack.push(snap());
+        restore(redoStack.pop());
+    }
+
+    /** A Studio edit: everyone gets it (meet-ui.js editScene), the scenes stored first if they were not yet. */
+    function edit(fn, opts) {
+        if (!Meet.isHost() || !Meet.editScene) return;
+        if (!(opts && opts.noUndo)) pushUndo();
+        Meet.editScene((sc) => {
+            SC.ensure(sc);
+            fn(sc);
+        });
+    }
+    /** The scenes stored in the stage (a room's first edit turns its classic stage into the main scene). */
+    function ensureStored() {
+        if (!SC.has(S.scene) && Meet.editScene) Meet.editScene((sc) => SC.ensure(sc));
+    }
+    // a drag or a slider changes this browser's stage at once and reaches the others ~8 times a second
+    let commitTimer = null;
+    function commitSoon() {
+        if (commitTimer) return;
+        commitTimer = setTimeout(() => {
+            commitTimer = null;
+            Meet.editScene(() => null);
+        }, 120);
+    }
+    function commitNow() {
+        clearTimeout(commitTimer);
+        commitTimer = null;
+        Meet.editScene(() => null);
+    }
+    function mutate(id, fn, now) {
+        ensureStored();
+        const f = findItem(id);
+        if (!f) return;
+        fn(f.item, f.scene);
+        if (now) commitNow();
+        else commitSoon();
+    }
+
+    function goLive(id, kind) {
+        const before = liveId();
+        if (!id || id === before) return;
+        edit((sc) => SC.goLive(sc, id, kind || prefs.tr, prefs.dur), { noUndo: true });
+        // Studio mode: the scene that was live comes into the preview, ready to change
+        ST.editId = prefs.studio ? before : id;
+        if (ST.sel && !(edited().items || []).some((it) => it.id === ST.sel)) ST.sel = null;
+        renderSoon();
+    }
+    function pickScene(id) {
+        if (prefs.studio && !phone()) {
+            ST.editId = id;
+            ST.sel = null;
+            renderSoon();
+        } else {
+            goLive(id);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Scenes
+    // ------------------------------------------------------------------
+
+    function addScene() {
+        if (SC.list(S.scene).length >= SC.MAX_SCENES) {
+            Meet.toast('warning', 'A room can have ' + SC.MAX_SCENES + ' scenes. Delete one you no longer need first.');
+            return;
+        }
+        let id = null;
+        edit((sc) => {
+            id = SC.uid('s', sc);
+            sc.scenes.push({ id, n: 'Scene ' + (sc.scenes.length + 1), items: [SC.newItem('people', {}, sc)] });
+        });
+        afterNewScene(id);
+    }
+    function afterNewScene(id) {
+        if (!id) return;
+        if (!prefs.studio && !phone()) {
+            prefs.studio = true; // a new scene is built in the preview, not on air
+            savePrefs();
+            Meet.toast('info', 'Studio mode is on: build the new scene in the preview, then press Go live.');
+        }
+        ST.editId = id;
+        ST.sel = null;
+        renderSoon();
+    }
+    function duplicateScene(id) {
+        const src = SC.byId(S.scene, id);
+        if (!src) return;
+        if (SC.list(S.scene).length >= SC.MAX_SCENES) {
+            Meet.toast('warning', 'A room can have ' + SC.MAX_SCENES + ' scenes.');
+            return;
+        }
+        let nid = null;
+        edit((sc) => {
+            const copy = SC.copyScene(sceneIn(sc, id) || src, sc, (src.n || 'Scene') + ' copy');
+            nid = copy.id;
+            sc.scenes.splice(sc.scenes.findIndex((x) => x.id === id) + 1, 0, copy);
+        });
+        afterNewScene(nid);
+    }
+    function moveScene(id, by) {
+        edit((sc) => {
+            const i = sc.scenes.findIndex((x) => x.id === id), j = i + by;
+            if (i < 0 || j < 0 || j >= sc.scenes.length) return;
+            const [s] = sc.scenes.splice(i, 1);
+            sc.scenes.splice(j, 0, s);
+        });
+    }
+    function deleteScene(id) {
+        const list = SC.list(S.scene);
+        if (list.length <= 1) {
+            Meet.toast('info', 'A room keeps at least one scene.');
+            return;
+        }
+        edit((sc) => {
+            const i = sc.scenes.findIndex((x) => x.id === id);
+            if (i < 0) return;
+            if (sc.live === id) SC.goLive(sc, sc.scenes[i === 0 ? 1 : i - 1].id, 'cut');
+            sc.scenes.splice(i, 1);
+            if (sc.tr && sc.tr.f === id) delete sc.tr.f;
+        });
+        if (ST.editId === id) ST.editId = liveId();
+        ST.menuFor = null;
+        renderSoon();
+    }
+    function renameScene(id, name) {
+        name = String(name || '').trim().slice(0, 60);
+        if (!name) return;
+        edit((sc) => {
+            const s = sceneIn(sc, id);
+            if (s) s.n = name;
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Templates (the account's, kept on the server)
+    // ------------------------------------------------------------------
+
+    const cleanCopy = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k.charAt(0) === '_' ? undefined : v)));
+    async function loadTemplates() {
+        const url = templatesUrl();
+        if (!url) return;
+        ST.tpl = 'loading';
+        renderScenes();
+        try {
+            const res = await Studio.get(url);
+            ST.tpl = res.data || [];
+        } catch (e) {
+            ST.tpl = { error: e.message };
+        }
+        renderScenes();
+    }
+    async function saveTemplate(sceneId, name) {
+        const url = templatesUrl();
+        const s = SC.byId(S.scene, sceneId);
+        if (!url || !s) return;
+        name = String(name || '').trim().slice(0, 80);
+        if (!name) return;
+        try {
+            await Studio.api('POST', url, { name, scene: { n: s.n, items: cleanCopy(s.items || []) } });
+            Meet.toast('success', 'Saved as the template “' + name + '”. Add it to any room from Templates.');
+            if (Array.isArray(ST.tpl)) loadTemplates();
+        } catch (e) {
+            Meet.toast('error', e.message);
+        }
+    }
+    function addFromTemplate(tid) {
+        const t = Array.isArray(ST.tpl) && ST.tpl.find((x) => String(x.id) === String(tid));
+        if (!t || !t.scene) return;
+        if (SC.list(S.scene).length >= SC.MAX_SCENES) {
+            Meet.toast('warning', 'A room can have ' + SC.MAX_SCENES + ' scenes.');
+            return;
+        }
+        let nid = null;
+        edit((sc) => {
+            const copy = SC.copyScene(t.scene, sc, t.name);
+            nid = copy.id;
+            sc.scenes.push(copy);
+        });
+        Meet.toast('success', 'Added “' + t.name + '” as a new scene.');
+        afterNewScene(nid);
+        SC.renewLinks();
+    }
+    async function deleteTemplate(tid) {
+        const url = templatesUrl();
+        if (!url) return;
+        try {
+            await Studio.api('DELETE', url + '/' + encodeURIComponent(tid));
+            if (Array.isArray(ST.tpl)) ST.tpl = ST.tpl.filter((x) => String(x.id) !== String(tid));
+            renderScenes();
+        } catch (e) {
+            Meet.toast('error', e.message);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Sources
+    // ------------------------------------------------------------------
+
+    function addItem(t, opts) {
+        const scene = edited();
+        if ((scene.items || []).length >= SC.MAX_ITEMS) {
+            Meet.toast('warning', 'A scene can have ' + SC.MAX_ITEMS + ' sources. Remove one first.');
+            return null;
+        }
+        let nid = null;
+        edit((sc) => {
+            const s = sceneIn(sc, scene.id) || sc.scenes[0];
+            const it = SC.newItem(t, opts, sc);
+            nid = it.id;
+            s.items.push(it);
+        });
+        ST.sel = nid;
+        if (!ST.editing && !phone()) ST.editing = true;
+        ST.pick = null;
+        renderSoon();
+        return nid;
+    }
+    /** A box for a picture of this shape (w/h in pixels), as wide as asked but never taller than maxH. */
+    function boxFor(pw, ph, w, maxH) {
+        const aspect = pw > 0 && ph > 0 ? pw / ph : 16 / 9;
+        let h = w * (S.W / S.H) / aspect;
+        if (h > maxH) {
+            w *= maxH / h;
+            h = maxH;
+        }
+        return { w: round(w), h: round(h) };
+    }
+    function addLogo() {
+        const url = C.brand && C.brand.logoUrl;
+        if (!url) return;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+            const b = boxFor(img.naturalWidth, img.naturalHeight, 0.13, 0.16);
+            addItem('img', { src: url, n: 'Logo', fit: 'contain', x: round(0.97 - b.w), y: 0.04, w: b.w, h: b.h });
+        };
+        img.onerror = () => Meet.toast('error', 'Your logo could not be loaded. Check it in Settings > Brand.');
+        img.src = url;
+    }
+    function removeItem(id) {
+        edit((sc) => {
+            for (const s of sc.scenes) s.items = (s.items || []).filter((it) => it.id !== id);
+        });
+        if (ST.sel === id) ST.sel = null;
+        renderSoon();
+    }
+    function duplicateItem(id) {
+        const f = findItem(id);
+        if (!f) return;
+        if ((f.scene.items || []).length >= SC.MAX_ITEMS) {
+            Meet.toast('warning', 'A scene can have ' + SC.MAX_ITEMS + ' sources.');
+            return;
+        }
+        let nid = null;
+        edit((sc) => {
+            const s = sceneIn(sc, f.scene.id);
+            const i = s.items.findIndex((it) => it.id === id);
+            const copy = cleanCopy(s.items[i]);
+            copy.id = SC.uid('i', sc);
+            copy.x = round(Math.min(0.98, copy.x + 0.02));
+            copy.y = round(Math.min(0.98, copy.y + 0.02));
+            delete copy.lock;
+            nid = copy.id;
+            s.items.splice(i + 1, 0, copy);
+        });
+        ST.sel = nid;
+        renderSoon();
+    }
+    function moveItem(id, by) {
+        edit((sc) => {
+            for (const s of sc.scenes) {
+                const i = (s.items || []).findIndex((it) => it.id === id);
+                if (i < 0) continue;
+                const j = by === 'top' ? s.items.length - 1 : by === 'bottom' ? 0 : i + by;
+                if (j < 0 || j >= s.items.length || j === i) return;
+                const [it] = s.items.splice(i, 1);
+                s.items.splice(j, 0, it);
+                return;
+            }
+        });
+    }
+    function toggleFlag(id, flag) {
+        edit((sc) => {
+            for (const s of sc.scenes) {
+                const it = (s.items || []).find((x) => x.id === id);
+                if (!it) continue;
+                if (it[flag]) delete it[flag];
+                else it[flag] = 1;
+            }
+        });
+    }
+
+    // the owner's library: pictures and clips
+    async function openPicker(kind, replaceId) {
+        if (!canLibrary()) return;
+        ST.pick = { kind, replaceId: replaceId || null, rows: null, error: null, busy: '' };
+        renderPick();
+        try {
+            const res = await Studio.get(Studio.routes.library, { per: 48, kind });
+            if (!ST.pick) return;
+            ST.pick.rows = (res.data || []).filter((m) => m.status === 'ready' && m.kind === kind);
+        } catch (e) {
+            if (ST.pick) ST.pick.error = e.message;
+        }
+        renderPick();
+    }
+    async function linkFor(mediaId) {
+        const res = await Studio.get(C.rec.mediaLink, { id: mediaId });
+        return res.data;
+    }
+    async function useMedia(mediaId, name) {
+        const p = ST.pick;
+        if (!p) return;
+        p.busy = 'Adding…';
+        renderPick();
+        try {
+            const link = await linkFor(mediaId);
+            const kind = p.kind === 'video' ? 'video' : 'img';
+            const shape = boxFor(link.width, link.height, kind === 'video' ? 0.5 : 0.34, 0.8);
+            if (p.replaceId) {
+                mutate(p.replaceId, (it) => {
+                    it.src = link.url;
+                    it.mid = Number(mediaId);
+                    if (link.width && link.height) it.h = round(it.w * (S.W / S.H) / (link.width / link.height));
+                }, true);
+                ST.pick = null;
+                renderSoon();
+            } else {
+                addItem(kind, { src: link.url, mid: Number(mediaId), n: String(name || link.name || '').slice(0, 40) || undefined, w: shape.w, h: shape.h, x: round((1 - shape.w) / 2), y: round((1 - shape.h) / 2) });
+            }
+        } catch (e) {
+            if (ST.pick) {
+                ST.pick.busy = '';
+                ST.pick.error = e.message;
+                renderPick();
+            }
+        }
+    }
+    async function uploadMedia(file) {
+        const p = ST.pick;
+        if (!p || !file) return;
+        p.busy = 'Uploading ' + file.name + '… 0%';
+        renderPick();
+        try {
+            const m = await Studio.upload(file, { name: file.name, source: 'upload' }, (pct) => {
+                if (!ST.pick) return;
+                ST.pick.busy = 'Uploading ' + file.name + '… ' + Math.round(pct * 100) + '%';
+                const el = document.querySelector('[data-pro-busy]');
+                if (el) el.textContent = ST.pick.busy;
+            });
+            await useMedia(m.id, file.name.replace(/\.[a-z0-9]+$/i, ''));
+        } catch (e) {
+            if (ST.pick) {
+                ST.pick.busy = '';
+                ST.pick.error = e.message;
+                renderPick();
+            }
+        }
+    }
+
+    // a property typed or slid in the panel
+    const HEX = /^#[0-9a-f]{6}$/i;
+    function setField(it, key, raw, checked) {
+        const n = Number(raw);
+        switch (key) {
+            case 'x': if (isFinite(n)) it.x = round(clamp(n / REF_W, -1, 2)); break;
+            case 'y': if (isFinite(n)) it.y = round(clamp(n / REF_H, -1, 2)); break;
+            case 'w': if (isFinite(n)) it.w = round(clamp(n / REF_W, 0.01, 3)); break;
+            case 'h': if (isFinite(n)) it.h = round(clamp(n / REF_H, 0.01, 3)); break;
+            case 'op': if (n >= 100) delete it.op; else it.op = round(clamp(n / 100, 0, 1), 100); break;
+            case 'rad': it.rad = round(clamp(n / 100, 0, 0.5), 1000); break;
+            case 'fit': it.fit = raw === 'contain' ? 'contain' : 'cover'; break;
+            case 'crop0': case 'crop1': case 'crop2': case 'crop3': {
+                const c = (it.crop || [0, 0, 0, 0]).slice();
+                c[Number(key.slice(4))] = round(clamp((n || 0) / 100, 0, 0.45), 1000);
+                if (c.every((v) => !v)) delete it.crop;
+                else it.crop = c;
+                break;
+            }
+            case 'n': if (String(raw).trim()) it.n = String(raw).trim().slice(0, 40); else delete it.n; break;
+            case 'lay': if (raw) it.lay = raw; else delete it.lay; break;
+            case 'ex': if (checked) delete it.ex; else it.ex = 0; break;
+            case 'who':
+                if (raw) {
+                    it.who = raw;
+                    const p = raw === Meet.me.peerId ? { name: Meet.me.name } : Meet.people.get(raw);
+                    if (p && p.name) it.nm = String(p.name).slice(0, 60);
+                    else if (raw === 'speaker') delete it.nm;
+                } else {
+                    delete it.who;
+                    delete it.nm;
+                }
+                break;
+            case 'nt': if (checked) delete it.nt; else it.nt = 0; break;
+            case 'i': if (n > 1) it.i = Math.min(8, Math.round(n) - 1); else delete it.i; break;
+            case 'loop': if (checked) delete it.loop; else it.loop = 0; break;
+            case 'snd': if (checked) it.snd = 1; else delete it.snd; break;
+            case 'vol': if (n >= 100) delete it.vol; else it.vol = round(clamp(n / 100, 0, 1), 100); break;
+            case 'tx': it.tx = String(raw).slice(0, 500); break;
+            case 'f': if (raw) it.f = raw; else delete it.f; break;
+            case 's': it.s = round(clamp(n / 100, 0.01, 0.6), 1000); break;
+            case 'wt': it.wt = clamp(Math.round(n) || 700, 300, 900); break;
+            case 'c': case 'c2': case 'bg': if (HEX.test(raw)) it[key] = raw.toLowerCase(); break;
+            case 'bgOn': if (checked) it.bg = it.bg || '#0f1024'; else delete it.bg; break;
+            case 'grad': if (checked) it.c2 = it.c2 || Meet.brandColors().accent; else delete it.c2; break;
+            case 'sh': if (checked) it.sh = 1; else delete it.sh; break;
+            case 'al': it.al = raw === 'l' || raw === 'r' ? raw : 'c'; break;
+            case 'ang': it.ang = Math.round(clamp(n || 0, 0, 360)); break;
+            case 'ti': it.ti = String(raw).slice(0, 80); break;
+            case 'sub': it.sub = String(raw).slice(0, 120); break;
+        }
+    }
+    const RESHAPE = new Set(['bgOn', 'grad', 'who', 'fit']); // fields that change what the form shows
+
+    // ------------------------------------------------------------------
+    // The panel
+    // ------------------------------------------------------------------
+
+    function mount() {
+        let box = $('mtStudioPro');
+        if (box) return box;
+        const host = $('mtStudio');
+        if (!host || !host.parentNode) return null;
+        box = document.createElement('div');
+        box.id = 'mtStudioPro';
+        box.className = 'mt-pro';
+        host.parentNode.insertBefore(box, host);
+        box.addEventListener('click', onClick);
+        box.addEventListener('input', onInput);
+        box.addEventListener('change', onChange);
+        box.addEventListener('submit', onSubmit);
+        box.addEventListener('focusin', (e) => {
+            if (e.target.dataset && e.target.dataset.proF) pushUndo();
+        });
+        box.addEventListener('focusout', () => setTimeout(() => {
+            if (propsStale) renderProps();
+            if (scenesStale) renderScenes();
+        }, 0));
+        box.addEventListener('toggle', (e) => {
+            const d = e.target;
+            if (!d.dataset || !d.dataset.proSec) return;
+            prefs.open[d.dataset.proSec] = d.open ? 1 : 0;
+            savePrefs();
+            if (d.dataset.proSec === 'mixer' && d.open) startMeters();
+        }, true);
+        box.addEventListener('pointerdown', (e) => {
+            if (e.target.dataset && e.target.dataset.proFader !== undefined) faderBusy = true;
+        });
+        window.addEventListener('pointerup', () => {
+            if (faderBusy) {
+                faderBusy = false;
+                if (mixerStale) renderMixer();
+            }
+        });
+        return box;
+    }
+    function section(key, title, icon, body) {
+        return '<details class="mt-sec mt-pro-sec" data-pro-sec="' + key + '"' + (prefs.open[key] ? ' open' : '') + '><summary><i class="bx ' + icon + '"></i> ' + title + '</summary><div class="mt-sec-body">' + body + '</div></details>';
+    }
+    let renderTimer = null;
+    function renderSoon() {
+        clearTimeout(renderTimer);
+        renderTimer = setTimeout(render, 60);
+    }
+    function render() {
+        clearTimeout(renderTimer);
+        const box = mount();
+        if (!box) return;
+        if (!inRoom || !Meet.isHost()) {
+            box.hidden = true;
+            updateLayer();
+            return;
+        }
+        box.hidden = false;
+        const mode = phone() ? 'phone' : 'desk';
+        if (box.dataset.built !== mode) {
+            box.dataset.built = mode;
+            box.innerHTML = section('scenes', 'Scenes', 'bx-collection', '<div id="mtProScenes"></div>')
+                + (mode === 'desk' ? section('sources', 'Sources & layers', 'bx-layer', '<div id="mtProSources"><div id="mtProSrcHead"></div><div id="mtProPick"></div><div id="mtProLayers"></div><div id="mtProProps"></div></div>') : '')
+                + section('mixer', 'Audio mixer', 'bx-slider', '<div id="mtProMixer"></div>');
+        }
+        if (!SC.byId(S.scene, ST.editId) || !(prefs.studio && mode === 'desk')) ST.editId = liveId();
+        if (ST.sel && !(edited().items || []).some((it) => it.id === ST.sel)) ST.sel = null;
+        renderScenes();
+        renderSources();
+        renderMixer();
+        updateLayer();
+    }
+
+    let scenesStale = false;
+    function renderScenes() {
+        const box = $('mtProScenes');
+        if (!box) return;
+        if (busyField(box) && box.querySelector('[data-pro-ask]')) {
+            scenesStale = true; // naming a scene or a template
+            return;
+        }
+        scenesStale = false;
+        const sc = S.scene, list = SC.list(sc), live = liveId(), ed = edited().id;
+        const desk = !phone(), studio = prefs.studio && desk;
+        let h = '<div class="mt-pro-row">'
+            + '<div class="mt-seg" role="group" aria-label="Transition"><button type="button" data-pro="tr" data-k="fade" class="' + (prefs.tr !== 'cut' ? 'active' : '') + '">Fade</button><button type="button" data-pro="tr" data-k="cut" class="' + (prefs.tr === 'cut' ? 'active' : '') + '">Cut</button></div>'
+            + (prefs.tr !== 'cut' ? '<select class="form-select form-select-sm mt-pro-dur" data-pro-dur aria-label="Fade length">' + [0.3, 0.6, 1, 1.5, 2].map((d) => '<option value="' + d + '"' + (Math.abs(prefs.dur - d) < 0.01 ? ' selected' : '') + '>' + d + ' s</option>').join('') + '</select>' : '')
+            + (desk ? '<label class="form-check form-switch mt-pro-switch" title="Build a scene in a preview, then put it live"><input type="checkbox" class="form-check-input" data-pro-studio' + (studio ? ' checked' : '') + '><span>Studio mode</span></label>' : '')
+            + '</div><div class="mt-pro-scenes">';
+        list.forEach((s, i) => {
+            const isLive = s.id === live, isEd = studio && s.id === ed;
+            h += '<div class="mt-pro-scene' + (isLive ? ' is-live' : '') + (isEd ? ' is-edit' : '') + '">'
+                + '<button type="button" class="mt-pro-scene-main" data-pro="scene-pick" data-id="' + esc(s.id) + '" title="' + (studio ? 'Show in the preview' : 'Put live') + (i < 9 ? ' (key ' + (i + 1) + ')' : '') + '">'
+                + '<span class="mt-pro-num">' + (i < 9 ? i + 1 : '·') + '</span><span class="mt-pro-sname">' + esc(s.n || 'Scene') + '</span>'
+                + (isLive ? '<em class="mt-pro-badge is-live">Live</em>' : '') + (isEd && !isLive ? '<em class="mt-pro-badge is-pv">Preview</em>' : '') + '</button>'
+                + (studio && !isLive ? '<button type="button" class="mt-icon-btn" data-pro="scene-live" data-id="' + esc(s.id) + '" title="Put live now"><i class="bx bx-play-circle"></i></button>' : '')
+                + (desk ? '<button type="button" class="mt-icon-btn" data-pro="scene-menu" data-id="' + esc(s.id) + '" title="More" aria-label="More for this scene"><i class="bx bx-dots-horizontal-rounded"></i></button>' : '')
+                + '</div>';
+            if (desk && ST.menuFor === s.id) {
+                h += '<div class="mt-pro-menu">'
+                    + '<button type="button" data-pro="scene-rename" data-id="' + esc(s.id) + '"><i class="bx bx-rename"></i>Rename</button>'
+                    + '<button type="button" data-pro="scene-dup" data-id="' + esc(s.id) + '"><i class="bx bx-duplicate"></i>Duplicate</button>'
+                    + '<button type="button" data-pro="scene-up" data-id="' + esc(s.id) + '"' + (i === 0 ? ' disabled' : '') + '><i class="bx bx-up-arrow-alt"></i>Up</button>'
+                    + '<button type="button" data-pro="scene-down" data-id="' + esc(s.id) + '"' + (i === list.length - 1 ? ' disabled' : '') + '><i class="bx bx-down-arrow-alt"></i>Down</button>'
+                    + (templatesUrl() ? '<button type="button" data-pro="tpl-save" data-id="' + esc(s.id) + '"><i class="bx bx-bookmark-plus"></i>Save as template</button>' : '')
+                    + '<button type="button" class="is-danger" data-pro="scene-del" data-id="' + esc(s.id) + '"' + (list.length <= 1 ? ' disabled' : '') + '><i class="bx bx-trash"></i>Delete</button></div>';
+            }
+            if (ST.ask && ST.ask.id === s.id) h += askForm();
+        });
+        h += '</div>';
+        if (studio) {
+            const pv = SC.byId(sc, ed);
+            h += '<button type="button" class="btn btn-primary w-100 mt-2" data-pro="go-live"' + (ed === live ? ' disabled' : '') + '><i class="bx bx-broadcast"></i>' + (ed === live ? 'This scene is live' : 'Go live with “' + esc((pv && pv.n) || 'Scene') + '”') + '</button>';
+        }
+        if (desk) {
+            h += '<div class="mt-pro-row mt-2"><button type="button" class="btn btn-sm btn-outline-light" data-pro="scene-add"><i class="bx bx-plus"></i>New scene</button>'
+                + (templatesUrl() ? '<button type="button" class="btn btn-sm btn-outline-light" data-pro="tpl-list"><i class="bx bx-book-bookmark"></i>Templates</button>' : '') + '</div>';
+            h += renderTemplates();
+            h += '<div class="mt-pro-note">Keys 1–9 switch scenes' + (studio ? ' into the preview (Shift + key: straight to live; Enter: Go live)' : '') + '.</div>';
+        } else {
+            h += '<div class="mt-pro-note">Tap a scene to put it live. Building and changing scenes works on a computer.</div>';
+        }
+        box.innerHTML = h;
+        const ask = box.querySelector('[data-pro-ask] input');
+        if (ask && !ask.dataset.focused) {
+            ask.dataset.focused = '1';
+            ask.focus();
+            ask.select();
+        }
+    }
+    function askForm() {
+        const a = ST.ask;
+        return '<form class="mt-pro-ask" data-pro-ask><input class="form-control form-control-sm" maxlength="' + (a.kind === 'template' ? 80 : 60) + '" value="' + esc(a.value || '') + '" placeholder="' + (a.kind === 'template' ? 'Template name' : 'Scene name') + '" aria-label="Name">'
+            + '<button type="submit" class="btn btn-sm btn-primary">' + (a.kind === 'template' ? 'Save template' : 'Rename') + '</button><button type="button" class="mt-icon-btn" data-pro="ask-cancel" aria-label="Cancel"><i class="bx bx-x"></i></button></form>';
+    }
+    function renderTemplates() {
+        const t = ST.tpl;
+        if (t === null) return '';
+        let h = '<div class="mt-pro-tpl"><div class="mt-pro-row"><strong>Your templates</strong><button type="button" class="mt-icon-btn ms-auto" data-pro="tpl-close" aria-label="Close"><i class="bx bx-x"></i></button></div>';
+        if (t === 'loading') h += '<div class="mt-pro-note"><i class="bx bx-loader-alt bx-spin"></i> Loading…</div>';
+        else if (t.error) h += '<div class="mt-pro-note text-danger">' + esc(t.error) + '</div>';
+        else if (!t.length) h += '<div class="mt-pro-note">No templates yet. Open a scene’s ⋯ menu and choose “Save as template”.</div>';
+        else {
+            h += t.map((x) => '<div class="mt-pro-trow"><span>' + esc(x.name) + '</span><small>' + ((x.scene && x.scene.items) || []).length + ' sources</small>'
+                + '<button type="button" class="btn btn-sm btn-primary" data-pro="tpl-add" data-id="' + esc(x.id) + '">Add</button>'
+                + '<button type="button" class="mt-icon-btn" data-pro="tpl-del" data-id="' + esc(x.id) + '" title="Delete template"><i class="bx bx-trash"></i></button></div>').join('');
+        }
+        return h + '</div>';
+    }
+
+    const ADD = [['people', 'People'], ['cam', 'Camera'], ['screen', 'Screen'], ['cam2', 'Extra camera'], ['img', 'Image'], ['video', 'Video clip'], ['text', 'Text'], ['color', 'Colour'], ['lower', 'Lower third'], ['timer', 'Timer'], ['banner', 'Banner'], ['card', 'Card']];
+    function renderSources() {
+        const head = $('mtProSrcHead'), layers = $('mtProLayers');
+        if (!head || !layers) return;
+        const sc = edited(), live = liveId(), missing = layerMissing();
+        let h = '<div class="mt-pro-row mt-pro-head"><strong class="flex-grow-1">' + esc(sc.n || 'Scene') + '</strong>'
+            + (sc.id === live ? '<em class="mt-pro-badge is-live">On air</em>' : '<em class="mt-pro-badge is-pv">Not on air</em>')
+            + '<button type="button" class="mt-icon-btn" data-pro="undo" title="Undo (Ctrl+Z)"' + (undoStack.length ? '' : ' disabled') + '><i class="bx bx-undo"></i></button>'
+            + '<button type="button" class="mt-icon-btn" data-pro="redo" title="Redo (Ctrl+Y)"' + (redoStack.length ? '' : ' disabled') + '><i class="bx bx-redo"></i></button></div>'
+            + '<button type="button" class="btn btn-sm w-100 ' + (ST.editing ? 'btn-primary' : 'btn-outline-light') + '" data-pro="edit-toggle"><i class="bx ' + (ST.editing ? 'bx-check' : 'bx-move') + '"></i>' + (ST.editing ? 'Done editing on the stage' : 'Edit on the stage (drag, resize)') + '</button>';
+        h += '<div class="mt-pro-sub">Add a source</div><div class="mt-pro-add">'
+            + ADD.filter(([t]) => (t !== 'img' && t !== 'video') || canLibrary()).map(([t, l]) => '<button type="button" data-pro="add" data-t="' + t + '"><i class="bx ' + SC.TYPES[t].icon + '"></i>' + l + '</button>').join('')
+            + (C.brand && C.brand.logoUrl ? '<button type="button" data-pro="add-logo" title="Your logo in the top right corner"><i class="bx bx-badge-check"></i>My logo</button>' : '')
+            + '</div>';
+        head.innerHTML = h;
+        const items = (sc.items || []).slice().reverse();
+        h = '<div class="mt-pro-sub">Layers <span class="mt-hint">(top first)</span></div><div class="mt-pro-layers">'
+            + (items.length ? items.map((it) => {
+                const T = SC.TYPES[it.t] || { icon: 'bx-square' };
+                return '<div class="mt-pro-layer' + (it.id === ST.sel ? ' is-sel' : '') + (it.hide ? ' is-hidden' : '') + '">'
+                    + '<button type="button" class="mt-pro-lname" data-pro="sel" data-id="' + esc(it.id) + '"><i class="bx ' + T.icon + '"></i><span>' + esc(SC.label(it)) + '</span>' + (missing.has(it.id) && !it.hide ? '<small>' + esc(waitingText(it)) + '</small>' : '') + '</button>'
+                    + '<button type="button" class="mt-icon-btn" data-pro="vis" data-id="' + esc(it.id) + '" title="' + (it.hide ? 'Show' : 'Hide') + '"><i class="bx ' + (it.hide ? 'bx-hide' : 'bx-show') + '"></i></button>'
+                    + '<button type="button" class="mt-icon-btn" data-pro="lock" data-id="' + esc(it.id) + '" title="' + (it.lock ? 'Unlock' : 'Lock in place') + '"><i class="bx ' + (it.lock ? 'bx-lock-alt' : 'bx-lock-open-alt') + '"></i></button>'
+                    + '<button type="button" class="mt-icon-btn" data-pro="up" data-id="' + esc(it.id) + '" title="Bring forward"><i class="bx bx-chevron-up"></i></button>'
+                    + '<button type="button" class="mt-icon-btn" data-pro="down" data-id="' + esc(it.id) + '" title="Send backward"><i class="bx bx-chevron-down"></i></button>'
+                    + '<button type="button" class="mt-icon-btn" data-pro="del" data-id="' + esc(it.id) + '" title="Remove"><i class="bx bx-trash"></i></button></div>';
+            }).join('') : '<div class="mt-pro-note">This scene is empty. Add a source above.</div>')
+            + '</div>';
+        layers.innerHTML = h;
+        renderPick();
+        renderProps();
+    }
+    function waitingText(it) {
+        if (it.t === 'cam') return 'not here';
+        if (it.t === 'screen' || it.t === 'cam2') return 'nothing shared';
+        if (it.t === 'timer') return 'shows while a timer runs';
+        if (it.t === 'banner') return 'shows while a banner is up';
+        if (it.t === 'card') return 'shows while a card is up';
+        if (it.t === 'img') return 'loading';
+        return '';
+    }
+    function renderPick() {
+        const box = $('mtProPick');
+        if (!box) return;
+        const p = ST.pick;
+        if (!p) {
+            box.innerHTML = '';
+            return;
+        }
+        const img = p.kind === 'image';
+        let h = '<div class="mt-pro-pick"><div class="mt-pro-row"><strong class="flex-grow-1">' + (p.replaceId ? 'Replace with' : 'Add') + ' ' + (img ? 'a picture' : 'a video clip') + '</strong><button type="button" class="mt-icon-btn" data-pro="pick-close" aria-label="Close"><i class="bx bx-x"></i></button></div>'
+            + '<label class="btn btn-sm btn-outline-light w-100"><i class="bx bx-upload"></i>Upload from this computer<input type="file" hidden accept="' + (img ? 'image/png,image/jpeg,image/webp,image/gif' : 'video/mp4,video/webm,video/quicktime') + '" data-pro-upload></label>';
+        if (p.busy) h += '<div class="mt-pro-note" data-pro-busy><i class="bx bx-loader-alt bx-spin"></i> ' + esc(p.busy) + '</div>';
+        if (p.error) h += '<div class="mt-pro-note text-danger">' + esc(p.error) + '</div>';
+        if (!p.rows && !p.error) h += '<div class="mt-pro-note"><i class="bx bx-loader-alt bx-spin"></i> Loading your library…</div>';
+        else if (p.rows && !p.rows.length) h += '<div class="mt-pro-note">Nothing in your library yet: upload one.</div>';
+        else if (p.rows) {
+            h += '<div class="mt-pro-media">' + p.rows.map((m) => '<button type="button" data-pro="pick" data-mid="' + esc(m.id) + '" data-name="' + esc(m.name) + '" title="' + esc(m.name) + '">'
+                + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="" loading="lazy">' : '<i class="bx ' + (img ? 'bx-image' : 'bx-movie') + '"></i>') + '<span>' + esc(m.name) + '</span></button>').join('') + '</div>';
+        }
+        box.innerHTML = h + '</div>';
+    }
+
+    const LAYS = [['', 'The room’s layout'], ['auto', 'Automatic'], ['grid', 'Grid'], ['speaker', 'Speaker + strip'], ['side', 'Side by side'], ['screen', 'Screen + people'], ['pip', 'Picture in picture'], ['solo', 'One person']];
+    let propsStale = false;
+    /** A field being typed in, slid or picked from (redrawing the form then would take it away). */
+    const busyField = (box) => {
+        const el = document.activeElement;
+        return !!el && box.contains(el) && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && el.type !== 'checkbox'));
+    };
+    function renderProps() {
+        const box = $('mtProProps');
+        if (!box) return;
+        if (busyField(box)) {
+            propsStale = true;
+            return;
+        }
+        propsStale = false;
+        const f = ST.sel && findItem(ST.sel);
+        if (!f || f.scene.id !== edited().id) {
+            box.innerHTML = (edited().items || []).length ? '<div class="mt-pro-note">Select a source (here or on the stage) to change it.</div>' : '';
+            return;
+        }
+        box.innerHTML = propsHtml(f.item);
+    }
+    const num = (key, label, v, min, max, step) => '<label class="mt-pro-num-f"><span>' + label + '</span><input type="number" class="form-control form-control-sm" data-pro-f="' + key + '" value="' + v + '"' + (min !== undefined ? ' min="' + min + '"' : '') + (max !== undefined ? ' max="' + max + '"' : '') + ' step="' + (step || 1) + '"></label>';
+    const range = (key, label, v, min, max, unit) => '<label class="mt-pro-range"><span>' + label + ' <b data-pro-val="' + key + '">' + v + (unit || '') + '</b></span><input type="range" class="form-range" data-pro-f="' + key + '" data-unit="' + (unit || '') + '" min="' + min + '" max="' + max + '" value="' + v + '"></label>';
+    const check = (key, label, on) => '<label class="form-check form-switch mt-pro-check"><input type="checkbox" class="form-check-input" data-pro-f="' + key + '"' + (on ? ' checked' : '') + '><span>' + label + '</span></label>';
+    const select = (key, label, v, opts) => '<label class="mt-pro-sel"><span>' + label + '</span><select class="form-select form-select-sm" data-pro-f="' + key + '">' + opts.map(([k, l]) => '<option value="' + esc(k) + '"' + (String(k) === String(v === undefined || v === null ? '' : v) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select></label>';
+    function colour(key, label, v) {
+        const b = Meet.brandColors();
+        const sw = [[b.primary, 'Brand colour'], [b.accent, 'Brand accent'], ['#ffffff', 'White'], ['#0f1024', 'Ink'], ['#000000', 'Black']];
+        return '<div class="mt-pro-colour"><span>' + label + '</span><input type="color" data-pro-f="' + key + '" value="' + esc(HEX.test(v || '') ? v : '#ffffff') + '" aria-label="' + esc(label) + '">'
+            + sw.map(([c, l]) => '<button type="button" class="mt-pro-sw" style="background:' + esc(c) + '" data-pro="swatch" data-f="' + key + '" data-c="' + esc(c) + '" title="' + esc(l) + '"></button>').join('') + '</div>';
+    }
+    function propsHtml(it) {
+        const T = SC.TYPES[it.t] || { label: it.t };
+        const tile = ['cam', 'screen', 'cam2'].includes(it.t);
+        const picture = tile || it.t === 'img' || it.t === 'video';
+        let h = '<div class="mt-pro-props"><div class="mt-pro-sub">' + esc(T.label) + ' settings</div>'
+            + '<label class="mt-pro-sel"><span>Name in the layers list</span><input class="form-control form-control-sm" data-pro-f="n" maxlength="40" value="' + esc(it.n || '') + '" placeholder="' + esc(SC.label(Object.assign({}, it, { n: '' }))) + '"></label>'
+            + '<div class="mt-pro-grid">' + num('x', 'X', Math.round(it.x * REF_W)) + num('y', 'Y', Math.round(it.y * REF_H)) + num('w', 'W', Math.round(it.w * REF_W), 10) + num('h', 'H', Math.round(it.h * REF_H), 10) + '</div>'
+            + '<div class="mt-pro-row mt-pro-quick"><button type="button" data-pro="box-full">Whole stage</button><button type="button" data-pro="box-center">Centre</button>'
+            + (it.t === 'img' || it.t === 'video' ? '<button type="button" data-pro="box-shape">Match its shape</button>' : '')
+            + '<button type="button" data-pro="item-dup">Duplicate</button></div>'
+            + range('op', 'Opacity', Math.round((it.op === undefined ? 1 : it.op) * 100), 0, 100, '%');
+        if (picture || it.t === 'color' || (it.t === 'text' && it.bg)) h += range('rad', 'Rounded corners', Math.round((it.rad !== undefined ? it.rad : tile ? 0.045 : 0) * 100), 0, 50, '%');
+        if (picture) {
+            h += select('fit', 'Fit', it.fit || (it.t === 'img' || it.t === 'screen' ? 'contain' : 'cover'), [['cover', 'Fill the box (crop the edges)'], ['contain', 'Show all of it']]);
+            const c = it.crop || [0, 0, 0, 0];
+            h += '<div class="mt-pro-sub">Crop (% off each side)</div><div class="mt-pro-grid">' + num('crop0', 'Left', Math.round(c[0] * 100), 0, 45) + num('crop1', 'Top', Math.round(c[1] * 100), 0, 45) + num('crop2', 'Right', Math.round(c[2] * 100), 0, 45) + num('crop3', 'Bottom', Math.round(c[3] * 100), 0, 45) + '</div>';
+        }
+        const people = S.sources({ all: true }).filter((s) => s.kind === 'cam').map((s) => [s.key, s.self ? s.name + ' (you)' : s.name || 'Guest']);
+        if (it.t === 'people') {
+            h += select('lay', 'Layout in this box', it.lay || '', LAYS) + check('ex', 'Leave out people who have their own camera box', it.ex !== 0);
+        } else if (it.t === 'cam') {
+            const opts = [['speaker', 'Whoever is talking']].concat(people);
+            if (it.who && it.who !== 'speaker' && !people.some(([k]) => k === it.who)) opts.push([it.who, (it.nm || 'Someone') + ' (not here now)']);
+            h += select('who', 'Who', it.who || 'speaker', opts) + check('nt', 'Name tag', it.nt !== 0);
+        } else if (it.t === 'screen' || it.t === 'cam2') {
+            const opts = [['', 'Anyone’s']].concat(people);
+            if (it.who && !people.some(([k]) => k === it.who)) opts.push([it.who, (it.nm || 'Someone') + ' (not here now)']);
+            h += select('who', 'Whose', it.who || '', opts) + num('i', 'Which one (1 = first)', (Number(it.i) || 0) + 1, 1, 9);
+            if (it.t === 'cam2') h += check('nt', 'Name tag', it.nt !== 0);
+        } else if (it.t === 'img') {
+            if (canLibrary()) h += '<button type="button" class="btn btn-sm btn-outline-light w-100 mt-2" data-pro="replace" data-k="image"><i class="bx bx-image"></i>Replace the picture</button>';
+        } else if (it.t === 'video') {
+            h += check('loop', 'Loop', it.loop !== 0) + check('snd', 'Sound on (in the mix and the recording)', !!it.snd)
+                + (it.snd ? range('vol', 'Clip volume', Math.round((it.vol === undefined ? 1 : it.vol) * 100), 0, 100, '%') : '')
+                + '<div class="mt-pro-row mt-pro-quick"><button type="button" data-pro="restart">Play from the start</button>' + (canLibrary() ? '<button type="button" data-pro="replace" data-k="video">Replace the clip</button>' : '') + '</div>';
+        } else if (it.t === 'text') {
+            h += '<label class="mt-pro-sel"><span>Text</span><textarea class="form-control form-control-sm" rows="3" maxlength="500" data-pro-f="tx">' + esc(it.tx || '') + '</textarea></label>'
+                + select('f', 'Font', it.f || '', [['', 'The look’s font']].concat((C.fonts || []).map((x) => [x, x])))
+                + '<div class="mt-pro-grid2">' + range('s', 'Size', Math.round((Number(it.s) || 0.08) * 100), 2, 40, '%') + select('wt', 'Weight', it.wt || 700, [[400, 'Regular'], [600, 'Semi-bold'], [700, 'Bold'], [800, 'Extra bold']]) + '</div>'
+                + '<div class="mt-seg mt-pro-align" role="group" aria-label="Alignment">' + [['l', 'bx-align-left'], ['c', 'bx-align-middle'], ['r', 'bx-align-right']].map(([k, i]) => '<button type="button" data-pro="align" data-k="' + k + '" class="' + ((it.al || 'c') === k ? 'active' : '') + '"><i class="bx ' + i + '"></i></button>').join('') + '</div>'
+                + colour('c', 'Colour', it.c || '#ffffff') + check('sh', 'Shadow', !!it.sh) + check('bgOn', 'Box behind the text', !!it.bg)
+                + (it.bg ? colour('bg', 'Box colour', it.bg) : '');
+        } else if (it.t === 'color') {
+            h += colour('c', it.c2 ? 'From' : 'Colour', it.c || '#6e5bff') + check('grad', 'Gradient', !!it.c2)
+                + (it.c2 ? colour('c2', 'To', it.c2) + range('ang', 'Direction', Math.round(Number(it.ang) || 0), 0, 360, '°') : '');
+        } else if (it.t === 'lower') {
+            h += '<label class="mt-pro-sel"><span>Name line</span><input class="form-control form-control-sm" data-pro-f="ti" maxlength="80" value="' + esc(it.ti || '') + '"></label>'
+                + '<label class="mt-pro-sel"><span>Second line</span><input class="form-control form-control-sm" data-pro-f="sub" maxlength="120" value="' + esc(it.sub || '') + '"></label>'
+                + '<div class="mt-pro-note">In your brand’s colours (the room’s look).</div><div class="mt-pro-row mt-pro-quick"><button type="button" data-pro="restart">Play it again</button></div>';
+        } else if (it.t === 'timer') {
+            h += '<div class="mt-pro-note">Shows the hot-seat timer here while one runs (start it in Studio &gt; Text).</div>';
+        } else if (it.t === 'banner') {
+            h += '<div class="mt-pro-note">Shows the banner or ticker here while one is up (Studio &gt; Text).</div>';
+        } else if (it.t === 'card') {
+            h += '<div class="mt-pro-note">Shows the card (“Starting soon”, “Be right back”, …) in this box instead of the whole stage.</div>';
+        }
+        return h + '</div>';
+    }
+
+    // ------------------------------------------------------------------
+    // Panel events
+    // ------------------------------------------------------------------
+
+    function onClick(e) {
+        const b = e.target.closest('[data-pro]');
+        if (!b || b.disabled) return;
+        const a = b.dataset.pro, id = b.dataset.id;
+        switch (a) {
+            case 'tr':
+                prefs.tr = b.dataset.k === 'cut' ? 'cut' : 'fade';
+                savePrefs();
+                renderScenes();
+                break;
+            case 'scene-pick': pickScene(id); break;
+            case 'scene-live': goLive(id); break;
+            case 'go-live': goLive(ST.editId); break;
+            case 'scene-menu':
+                ST.menuFor = ST.menuFor === id ? null : id;
+                ST.ask = null;
+                renderScenes();
+                break;
+            case 'scene-rename': {
+                const s = SC.byId(S.scene, id);
+                ST.ask = { kind: 'rename', id, value: s ? s.n : '' };
+                ST.menuFor = null;
+                renderScenes();
+                break;
+            }
+            case 'tpl-save': {
+                const s = SC.byId(S.scene, id);
+                ST.ask = { kind: 'template', id, value: s ? s.n : '' };
+                ST.menuFor = null;
+                renderScenes();
+                break;
+            }
+            case 'ask-cancel':
+                ST.ask = null;
+                renderScenes();
+                break;
+            case 'scene-dup': ST.menuFor = null; duplicateScene(id); break;
+            case 'scene-up': moveScene(id, -1); break;
+            case 'scene-down': moveScene(id, 1); break;
+            case 'scene-del': deleteScene(id); break;
+            case 'scene-add': addScene(); break;
+            case 'tpl-list': loadTemplates(); break;
+            case 'tpl-close': ST.tpl = null; renderScenes(); break;
+            case 'tpl-add': addFromTemplate(id); break;
+            case 'tpl-del': deleteTemplate(id); break;
+            case 'undo': undo(); break;
+            case 'redo': redo(); break;
+            case 'edit-toggle':
+                ST.editing = !ST.editing;
+                if (ST.editing) ensureStored();
+                renderSources();
+                updateLayer();
+                break;
+            case 'add': {
+                const t = b.dataset.t;
+                if (t === 'img') openPicker('image');
+                else if (t === 'video') openPicker('video');
+                else addItem(t);
+                break;
+            }
+            case 'add-logo': addLogo(); break;
+            case 'pick-close': ST.pick = null; renderPick(); break;
+            case 'pick': useMedia(b.dataset.mid, b.dataset.name); break;
+            case 'replace': openPicker(b.dataset.k === 'video' ? 'video' : 'image', ST.sel); break;
+            case 'sel':
+                ST.sel = ST.sel === id ? null : id;
+                renderSources();
+                break;
+            case 'vis': toggleFlag(id, 'hide'); break;
+            case 'lock': toggleFlag(id, 'lock'); break;
+            case 'up': moveItem(id, 1); break;
+            case 'down': moveItem(id, -1); break;
+            case 'del': removeItem(id); break;
+            case 'item-dup': if (ST.sel) duplicateItem(ST.sel); break;
+            case 'box-full': if (ST.sel) { pushUndo(); mutate(ST.sel, (it) => Object.assign(it, { x: 0, y: 0, w: 1, h: 1 }), true); renderPropsSoon(); } break;
+            case 'box-center': if (ST.sel) { pushUndo(); mutate(ST.sel, (it) => Object.assign(it, { x: round((1 - it.w) / 2), y: round((1 - it.h) / 2) }), true); renderPropsSoon(); } break;
+            case 'box-shape': if (ST.sel) matchShape(ST.sel); break;
+            case 'restart': if (ST.sel) { pushUndo(); mutate(ST.sel, (it) => (it.st = round(Meet.stageT() + 0.2, 100)), true); } break;
+            case 'align': if (ST.sel) { pushUndo(); mutate(ST.sel, (it) => setField(it, 'al', b.dataset.k), true); renderPropsSoon(); } break;
+            case 'swatch':
+                if (ST.sel) {
+                    pushUndo();
+                    mutate(ST.sel, (it) => setField(it, b.dataset.f, b.dataset.c), true);
+                    renderPropsSoon();
+                }
+                break;
+            case 'mx-mute': {
+                const k = b.dataset.k;
+                MX.mute(k, k === 'mic' ? M.micOn : !MX.muted(k));
+                setTimeout(renderMixer, k === 'mic' ? 300 : 0);
+                break;
+            }
+            case 'mx-remove': MX.removeInput(b.dataset.k.slice(3)); break;
+            case 'mx-add': {
+                const sel = $('mtProInput');
+                if (!sel || !sel.value) return;
+                b.disabled = true;
+                MX.addInput(sel.value, sel.options[sel.selectedIndex].text).then(() => renderMixer()).catch((err) => {
+                    Meet.toast('error', err.message);
+                    b.disabled = false;
+                });
+                break;
+            }
+        }
+    }
+    let propsTimer = null;
+    function renderPropsSoon() {
+        clearTimeout(propsTimer);
+        propsTimer = setTimeout(renderProps, 30);
+    }
+    function matchShape(id) {
+        const f = findItem(id);
+        if (!f) return;
+        const it = f.item;
+        let w = 0, h = 0;
+        if (it.t === 'img') {
+            const img = SC.imageFor(it);
+            if (img) {
+                w = img.naturalWidth;
+                h = img.naturalHeight;
+            }
+        } else if (it.t === 'video') {
+            const v = qsa('video').find((x) => x.currentSrc === it.src || x.src === it.src);
+            if (v) {
+                w = v.videoWidth;
+                h = v.videoHeight;
+            }
+        }
+        if (!w || !h) return;
+        pushUndo();
+        mutate(id, (x) => {
+            x.h = round(x.w * (S.W / S.H) / (w / h));
+            const crop = x.crop;
+            if (crop) {
+                const cw = 1 - crop[0] - crop[2], ch = 1 - crop[1] - crop[3];
+                x.h = round(x.w * (S.W / S.H) / ((w * cw) / (h * ch)));
+            }
+        }, true);
+        renderPropsSoon();
+    }
+    function onInput(e) {
+        const el = e.target;
+        if (el.dataset.proFader !== undefined) {
+            const k = el.dataset.proFader, v = Number(el.value) / 100;
+            MX.set(k, v);
+            const lab = el.closest('.mt-mx-ch') && el.closest('.mt-mx-ch').querySelector('.mt-mx-val');
+            if (lab) lab.textContent = Math.round(v * 100) + '%';
+            return;
+        }
+        const key = el.dataset.proF;
+        if (!key || !ST.sel || el.type === 'checkbox' || el.tagName === 'SELECT') return;
+        if (el.type === 'range') {
+            const lab = el.closest('label') && el.closest('label').querySelector('[data-pro-val]');
+            if (lab) lab.textContent = el.value + (el.dataset.unit || '');
+        }
+        mutate(ST.sel, (it) => setField(it, key, el.value, el.checked), false);
+    }
+    function onChange(e) {
+        const el = e.target;
+        if (el.dataset.proStudio !== undefined) {
+            prefs.studio = el.checked;
+            savePrefs();
+            if (prefs.studio) {
+                const other = SC.list(S.scene).find((s) => s.id !== liveId());
+                ST.editId = other ? other.id : liveId();
+                ST.sel = null;
+            }
+            render();
+            return;
+        }
+        if (el.dataset.proDur !== undefined) {
+            prefs.dur = clamp(Number(el.value) || 0.6, 0.1, 3);
+            savePrefs();
+            return;
+        }
+        if (el.dataset.proUpload !== undefined) {
+            const file = el.files && el.files[0];
+            el.value = '';
+            uploadMedia(file);
+            return;
+        }
+        if (el.id === 'mtProNoise') {
+            M.setNoise(el.checked).catch((err) => Meet.toast('error', err.message));
+            return;
+        }
+        if (el.dataset.proFader !== undefined) return;
+        const key = el.dataset.proF;
+        if (!key || !ST.sel) return;
+        mutate(ST.sel, (it) => setField(it, key, el.value, el.checked), true);
+        if (RESHAPE.has(key) || el.type === 'checkbox') renderPropsSoon();
+    }
+    function onSubmit(e) {
+        if (!e.target.matches('[data-pro-ask]')) return;
+        e.preventDefault();
+        const a = ST.ask;
+        const val = e.target.querySelector('input').value;
+        ST.ask = null;
+        if (a && a.kind === 'rename') renameScene(a.id, val);
+        else if (a && a.kind === 'template') saveTemplate(a.id, val);
+        renderScenes();
+    }
+
+    // ------------------------------------------------------------------
+    // The audio mixer
+    // ------------------------------------------------------------------
+
+    let faderBusy = false, mixerStale = false, meterEls = [];
+    function renderMixer() {
+        const box = $('mtProMixer');
+        if (!box || !MX) return;
+        if (faderBusy) {
+            mixerStale = true;
+            return;
+        }
+        mixerStale = false;
+        const chans = MX.channels();
+        let h = '<div class="mt-mx-master"><span><i class="bx bx-radio-circle-marked"></i> Recording mix</span><div class="mt-mx-meter is-master"><i data-mx-meter="master"></i></div></div>';
+        h += chans.map((c) => {
+            const lv = Math.round(MX.level(c.key) * 100);
+            const muted = c.key === 'mic' ? !M.micOn : MX.muted(c.key);
+            return '<div class="mt-mx-ch' + (muted ? ' is-muted' : '') + '"><div class="mt-mx-top"><i class="bx ' + c.icon + '"></i><span class="mt-mx-name" title="' + esc(c.label) + '">' + esc(c.label) + '</span><span class="mt-mx-val">' + lv + '%</span>'
+                + '<button type="button" class="mt-icon-btn' + (muted ? ' is-on' : '') + '" data-pro="mx-mute" data-k="' + esc(c.key) + '" title="' + (muted ? 'Unmute' : 'Mute') + '" aria-pressed="' + muted + '"><i class="bx ' + (muted ? 'bx-volume-mute' : 'bx-volume-full') + '"></i></button>'
+                + (c.kind === 'input' ? '<button type="button" class="mt-icon-btn" data-pro="mx-remove" data-k="' + esc(c.key) + '" title="Remove this input"><i class="bx bx-x"></i></button>' : '')
+                + '</div><input type="range" class="form-range" min="0" max="150" step="1" value="' + lv + '" data-pro-fader="' + esc(c.key) + '" aria-label="' + esc(c.label) + ' level">'
+                + '<div class="mt-mx-meter"><i data-mx-meter="' + esc(c.key) + '"></i></div></div>';
+        }).join('');
+        h += '<label class="form-check form-switch mt-pro-check"><input type="checkbox" class="form-check-input" id="mtProNoise"' + (M.prefs.noise ? ' checked' : '') + '><span>Noise suppression on my mic</span></label>';
+        if (!phone()) {
+            const used = new Set(Array.from(MX.inputs.keys()));
+            const mics = (M.devices.mics || []).filter((d) => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications' && !used.has(d.deviceId) && d.deviceId !== M.prefs.micId);
+            h += '<div class="mt-pro-sub">Extra audio input</div>'
+                + (mics.length ? '<div class="mt-pro-row"><select class="form-select form-select-sm flex-grow-1" id="mtProInput" aria-label="Audio input">' + mics.map((d, i) => '<option value="' + esc(d.deviceId) + '">' + esc(d.label || 'Input ' + (i + 1)) + '</option>').join('') + '</select><button type="button" class="btn btn-sm btn-outline-light" data-pro="mx-add"' + (MX.inputs.size >= 4 ? ' disabled' : '') + '><i class="bx bx-plus"></i>Add</button></div>'
+                    : '<div class="mt-pro-note">Plug in another microphone or an audio interface to mix it into your voice.</div>');
+        }
+        h += '<div class="mt-pro-note">100% is as it comes in. For guests this sets what you hear and their level in your recording; above 100% only the recording gets louder. Your levels are kept in this browser.</div>';
+        box.innerHTML = h;
+        meterEls = qsa('[data-mx-meter]', box).map((el) => [el.dataset.mxMeter, el]);
+        startMeters();
+    }
+    let meterRaf = 0;
+    function meterLoop() {
+        meterRaf = 0;
+        const box = $('mtProMixer');
+        if (!box || !box.offsetParent || !prefs.open.mixer || document.hidden) return;
+        for (const [k, el] of meterEls) {
+            const v = clamp(MX.meter(k), 0, 1);
+            el.style.clipPath = 'inset(0 ' + (100 - v * 100).toFixed(1) + '% 0 0)';
+        }
+        meterRaf = requestAnimationFrame(meterLoop);
+    }
+    function startMeters() {
+        if (!meterRaf && MX) meterRaf = requestAnimationFrame(meterLoop);
+    }
+    setInterval(startMeters, 1000); // the panel opened again
+    let mixTimer = null;
+    const mixerSoon = () => {
+        clearTimeout(mixTimer);
+        mixTimer = setTimeout(renderMixer, 250);
+    };
+    Meet.on('mixer-inputs', mixerSoon);
+    Meet.on('remote-streams', mixerSoon);
+    Meet.on('people', mixerSoon);
+
+    // ------------------------------------------------------------------
+    // The stage layer: the preview (Studio mode) and the editing handles
+    // ------------------------------------------------------------------
+
+    const LY = { layer: null, pv: null, ed: null, mon: null, tag: null, go: null, hint: null, frame: 0, showPv: false, pvMissing: new Set(), drag: null, hover: null, guides: [] };
+    function ensureLayer() {
+        if (LY.layer) return LY.layer;
+        const box = $('mtStageBox');
+        if (!box) return null;
+        const layer = document.createElement('div');
+        layer.className = 'mt-studio-layer';
+        layer.hidden = true;
+        layer.innerHTML = '<canvas class="mt-pv" hidden></canvas><canvas class="mt-ed"></canvas>'
+            + '<div class="mt-pv-tag" hidden></div>'
+            + '<div class="mt-pv-mon" hidden><canvas width="320" height="180"></canvas><span>Live</span></div>'
+            + '<button type="button" class="btn btn-primary btn-sm mt-pv-go" hidden><i class="bx bx-broadcast"></i><span>Go live</span></button>'
+            + '<div class="mt-ed-hint" hidden></div>';
+        box.appendChild(layer);
+        LY.layer = layer;
+        LY.pv = layer.querySelector('.mt-pv');
+        LY.ed = layer.querySelector('.mt-ed');
+        LY.mon = layer.querySelector('.mt-pv-mon canvas');
+        LY.monBox = layer.querySelector('.mt-pv-mon');
+        LY.tag = layer.querySelector('.mt-pv-tag');
+        LY.go = layer.querySelector('.mt-pv-go');
+        LY.hint = layer.querySelector('.mt-ed-hint');
+        LY.go.addEventListener('click', (e) => {
+            e.stopPropagation();
+            goLive(ST.editId);
+        });
+        LY.ed.addEventListener('pointerdown', onPointerDown);
+        LY.ed.addEventListener('pointermove', onPointerMove);
+        LY.ed.addEventListener('pointerup', onPointerUp);
+        LY.ed.addEventListener('pointercancel', onPointerUp);
+        LY.ed.addEventListener('dblclick', onDblClick);
+        LY.ed.addEventListener('click', (e) => e.stopPropagation()); // not the stage's picture menu
+        if (window.ResizeObserver) new ResizeObserver(sizeLayer).observe(layer);
+        window.addEventListener('resize', sizeLayer);
+        return layer;
+    }
+    function sizeLayer() {
+        if (!LY.layer || LY.layer.hidden) return;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = LY.layer.clientWidth, h = LY.layer.clientHeight;
+        if (!w || !h) return;
+        LY.dpr = dpr;
+        const ew = Math.round(w * dpr), eh = Math.round(h * dpr);
+        if (LY.ed.width !== ew || LY.ed.height !== eh) {
+            LY.ed.width = ew;
+            LY.ed.height = eh;
+        }
+        // the preview is for looking, not the recording: at most 960 pixels wide keeps the stage's frame rate up
+        const pw = Math.min(S.W, 960, Math.round(w * dpr)), ph = Math.round(pw * S.H / S.W);
+        if (LY.pv.width !== pw || LY.pv.height !== ph) {
+            LY.pv.width = pw;
+            LY.pv.height = ph;
+        }
+    }
+    function updateLayer() {
+        const layer = ensureLayer();
+        if (!layer) return;
+        const desk = !phone(), host = inRoom && Meet.isHost();
+        const showPv = LY.showPv = desk && host && prefs.studio;
+        const editing = desk && host && ST.editing;
+        layer.hidden = !(showPv || editing);
+        layer.classList.toggle('is-editing', editing);
+        LY.pv.hidden = !showPv;
+        LY.monBox.hidden = !showPv;
+        LY.go.hidden = !showPv;
+        LY.tag.hidden = !showPv;
+        const live = liveId(), ed = edited();
+        if (showPv) {
+            const onAir = ed.id === live;
+            LY.tag.innerHTML = onAir ? '<b>Preview</b> <span>this scene is live: changes show right away</span>' : '<b>Preview</b> <span>' + esc(ed.n || 'Scene') + ' · not on air</span>';
+            LY.tag.classList.toggle('is-live', onAir);
+            LY.go.disabled = onAir;
+            LY.go.querySelector('span').textContent = onAir ? 'On air' : 'Go live';
+        }
+        if (!editing && LY.ed.width) LY.ed.getContext('2d').clearRect(0, 0, LY.ed.width, LY.ed.height); // no handles left behind
+        LY.hint.hidden = !(editing && !showPv);
+        if (!LY.hint.hidden) LY.hint.textContent = 'Editing the live scene: everyone sees your changes. Studio mode lets you prepare a scene first.';
+        if (!layer.hidden) sizeLayer();
+    }
+    function layerMissing() {
+        return LY.showPv ? LY.pvMissing : SC.missing();
+    }
+    Meet.on('rendered', () => {
+        if (!LY.layer || LY.layer.hidden) return;
+        LY.frame++;
+        if (LY.showPv && (LY.frame % 3 === 0 || LY.drag)) {
+            const m = SC.drawPreview(LY.pv, edited());
+            if (m) LY.pvMissing = m;
+        }
+        if (LY.showPv && LY.frame % 6 === 1) {
+            const g = LY.mon.getContext('2d');
+            g.drawImage(S.canvas, 0, 0, LY.mon.width, LY.mon.height);
+        }
+        if (ST.editing && (LY.drag || LY.frame % 2 === 0)) drawHandles();
+    });
+
+    const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+    const CURSORS = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize' };
+    function handlePoints(it) {
+        const { x, y, w, h } = it;
+        return { nw: [x, y], n: [x + w / 2, y], ne: [x + w, y], e: [x + w, y + h / 2], se: [x + w, y + h], s: [x + w / 2, y + h], sw: [x, y + h], w: [x, y + h / 2] };
+    }
+    function drawHandles() {
+        const cv = LY.ed, g = cv.getContext('2d');
+        const cw = cv.width, ch = cv.height, dpr = LY.dpr || 1;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, cw, ch);
+        const scene = edited(), missing = layerMissing();
+        g.lineWidth = Math.max(1, dpr);
+        g.font = '600 ' + Math.round(11 * dpr) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+        g.textBaseline = 'middle';
+        for (const it of scene.items || []) {
+            if (it.hide) continue;
+            const r = [it.x * cw, it.y * ch, it.w * cw, it.h * ch];
+            const sel = it.id === ST.sel, hov = it.id === LY.hover;
+            if (missing.has(it.id)) {
+                g.fillStyle = 'rgba(110,91,255,.14)';
+                g.fillRect(r[0], r[1], r[2], r[3]);
+                g.fillStyle = 'rgba(255,255,255,.75)';
+                g.textAlign = 'center';
+                g.fillText(SC.label(it) + ' · ' + waitingText(it), r[0] + r[2] / 2, r[1] + r[3] / 2, Math.max(20, r[2] - 8 * dpr));
+            }
+            if (!sel) {
+                g.setLineDash([5 * dpr, 4 * dpr]);
+                g.strokeStyle = hov ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.38)';
+                g.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1);
+                g.setLineDash([]);
+            }
+        }
+        const sel = ST.sel && (scene.items || []).find((it) => it.id === ST.sel && !it.hide);
+        if (sel) {
+            const r = [sel.x * cw, sel.y * ch, sel.w * cw, sel.h * ch];
+            g.strokeStyle = '#8b78ff';
+            g.lineWidth = 2 * dpr;
+            g.strokeRect(r[0], r[1], r[2], r[3]);
+            const label = SC.label(sel) + '  ' + Math.round(sel.w * REF_W) + ' × ' + Math.round(sel.h * REF_H) + (sel.lock ? '  (locked)' : '');
+            g.textAlign = 'left';
+            const tw = g.measureText(label).width + 12 * dpr, th = 18 * dpr;
+            const ly = r[1] > th + 4 * dpr ? r[1] - th - 3 * dpr : r[1] + 3 * dpr;
+            g.fillStyle = '#5b45f2';
+            g.fillRect(r[0], ly, tw, th);
+            g.fillStyle = '#ffffff';
+            g.fillText(label, r[0] + 6 * dpr, ly + th / 2);
+            if (!sel.lock) {
+                const s = 8 * dpr, pts = handlePoints(sel);
+                for (const k of HANDLES) {
+                    const [hx, hy] = pts[k];
+                    g.fillStyle = '#ffffff';
+                    g.strokeStyle = '#5b45f2';
+                    g.lineWidth = 1.5 * dpr;
+                    g.fillRect(hx * cw - s / 2, hy * ch - s / 2, s, s);
+                    g.strokeRect(hx * cw - s / 2, hy * ch - s / 2, s, s);
+                }
+            }
+        }
+        if (LY.guides.length) {
+            g.strokeStyle = '#ff5c4d';
+            g.lineWidth = Math.max(1, dpr);
+            g.setLineDash([]);
+            for (const gd of LY.guides) {
+                g.beginPath();
+                if (gd.x !== undefined) {
+                    g.moveTo(gd.x * cw, 0);
+                    g.lineTo(gd.x * cw, ch);
+                } else {
+                    g.moveTo(0, gd.y * ch);
+                    g.lineTo(cw, gd.y * ch);
+                }
+                g.stroke();
+            }
+        }
+    }
+
+    function frac(e) {
+        const b = LY.ed.getBoundingClientRect();
+        return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height, bw: b.width, bh: b.height };
+    }
+    function handleAt(it, p) {
+        const tx = 9 / p.bw, ty = 9 / p.bh, pts = handlePoints(it);
+        for (const k of HANDLES) if (Math.abs(p.x - pts[k][0]) <= tx && Math.abs(p.y - pts[k][1]) <= ty) return k;
+        return null;
+    }
+    function itemAt(p) {
+        const items = edited().items || [];
+        for (let i = items.length - 1; i >= 0; i--) {
+            const it = items[i];
+            if (it.hide) continue;
+            if (p.x >= it.x && p.x <= it.x + it.w && p.y >= it.y && p.y <= it.y + it.h) return it;
+        }
+        return null;
+    }
+    function onPointerDown(e) {
+        if (e.button !== 0) return;
+        ensureStored();
+        const p = frac(e);
+        const scene = edited();
+        const cur = ST.sel && (scene.items || []).find((it) => it.id === ST.sel && !it.hide);
+        const h = cur && !cur.lock ? handleAt(cur, p) : null;
+        let it = h ? cur : itemAt(p);
+        if (!it) {
+            if (ST.sel) {
+                ST.sel = null;
+                renderSources();
+            }
+            return;
+        }
+        if (ST.sel !== it.id) {
+            ST.sel = it.id;
+            renderSources();
+        }
+        if (it.lock) return;
+        pushUndo();
+        LY.drag = { id: it.id, mode: h ? 'resize' : 'move', h, p0: p, box0: { x: it.x, y: it.y, w: it.w, h: it.h }, moved: false };
+        LY.ed.setPointerCapture(e.pointerId);
+        e.preventDefault();
+    }
+    function snapLines(skipId) {
+        const xs = [0, 0.5, 1], ys = [0, 0.5, 1];
+        for (const o of edited().items || []) {
+            if (o.id === skipId || o.hide) continue;
+            xs.push(o.x, o.x + o.w / 2, o.x + o.w);
+            ys.push(o.y, o.y + o.h / 2, o.y + o.h);
+        }
+        return { xs, ys };
+    }
+    function bestSnap(edges, cands, tol) {
+        let best = null;
+        for (const e of edges) for (const c of cands) {
+            const d = c - e;
+            if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: c };
+        }
+        return best;
+    }
+    function onPointerMove(e) {
+        const p = frac(e);
+        const d = LY.drag;
+        if (!d) {
+            const scene = edited();
+            const cur = ST.sel && (scene.items || []).find((it) => it.id === ST.sel && !it.hide);
+            const h = cur && !cur.lock ? handleAt(cur, p) : null;
+            const over = h ? cur : itemAt(p);
+            LY.ed.style.cursor = h ? CURSORS[h] : over ? (over.lock ? 'default' : 'move') : 'default';
+            const hid = over ? over.id : null;
+            if (hid !== LY.hover) LY.hover = hid;
+            return;
+        }
+        const dx = p.x - d.p0.x, dy = p.y - d.p0.y;
+        if (!d.moved && Math.abs(dx * p.bw) < 2 && Math.abs(dy * p.bh) < 2) return;
+        d.moved = true;
+        const b = Object.assign({}, d.box0);
+        const tolX = 7 / p.bw, tolY = 7 / p.bh, MIN = 0.02;
+        const lines = e.altKey ? null : snapLines(d.id);
+        LY.guides = [];
+        if (d.mode === 'move') {
+            b.x += dx;
+            b.y += dy;
+            if (lines) {
+                const sx = bestSnap([b.x, b.x + b.w / 2, b.x + b.w], lines.xs, tolX);
+                if (sx) {
+                    b.x += sx.d;
+                    LY.guides.push({ x: sx.at });
+                }
+                const sy = bestSnap([b.y, b.y + b.h / 2, b.y + b.h], lines.ys, tolY);
+                if (sy) {
+                    b.y += sy.d;
+                    LY.guides.push({ y: sy.at });
+                }
+            }
+        } else {
+            const h = d.h, x2 = d.box0.x + d.box0.w, y2 = d.box0.y + d.box0.h;
+            if (h.indexOf('w') >= 0) {
+                let nx = d.box0.x + dx;
+                const s = lines && bestSnap([nx], lines.xs, tolX);
+                if (s) {
+                    nx += s.d;
+                    LY.guides.push({ x: s.at });
+                }
+                b.x = Math.min(nx, x2 - MIN);
+                b.w = x2 - b.x;
+            }
+            if (h.indexOf('e') >= 0) {
+                let nr = x2 + dx;
+                const s = lines && bestSnap([nr], lines.xs, tolX);
+                if (s) {
+                    nr += s.d;
+                    LY.guides.push({ x: s.at });
+                }
+                b.w = Math.max(MIN, nr - d.box0.x);
+            }
+            if (h.indexOf('n') >= 0) {
+                let ny = d.box0.y + dy;
+                const s = lines && bestSnap([ny], lines.ys, tolY);
+                if (s) {
+                    ny += s.d;
+                    LY.guides.push({ y: s.at });
+                }
+                b.y = Math.min(ny, y2 - MIN);
+                b.h = y2 - b.y;
+            }
+            if (h.indexOf('s') >= 0) {
+                let nb = y2 + dy;
+                const s = lines && bestSnap([nb], lines.ys, tolY);
+                if (s) {
+                    nb += s.d;
+                    LY.guides.push({ y: s.at });
+                }
+                b.h = Math.max(MIN, nb - d.box0.y);
+            }
+            // Shift on a corner: keep the shape
+            if (e.shiftKey && h.length === 2) {
+                const aspect = d.box0.w / d.box0.h;
+                b.h = Math.max(MIN, b.w / aspect);
+                if (h.indexOf('n') >= 0) b.y = y2 - b.h;
+                LY.guides = [];
+            }
+        }
+        mutate(d.id, (it) => {
+            it.x = round(b.x);
+            it.y = round(b.y);
+            it.w = round(b.w);
+            it.h = round(b.h);
+        }, false);
+        updateNumbers();
+    }
+    function onPointerUp() {
+        const d = LY.drag;
+        LY.drag = null;
+        LY.guides = [];
+        if (d && d.moved) {
+            commitNow();
+            renderPropsSoon();
+        }
+    }
+    function onDblClick() {
+        const f = ST.sel && findItem(ST.sel);
+        if (!f) return;
+        const el = document.querySelector('#mtProProps [data-pro-f="' + (f.item.t === 'text' ? 'tx' : f.item.t === 'lower' ? 'ti' : 'n') + '"]');
+        if (el) {
+            prefs.open.sources = 1;
+            const det = el.closest('details');
+            if (det) det.open = true;
+            el.focus();
+            if (el.select) el.select();
+        }
+    }
+    /** The X/Y/W/H fields follow a drag without redrawing the form. */
+    function updateNumbers() {
+        const f = ST.sel && findItem(ST.sel);
+        if (!f) return;
+        const vals = { x: f.item.x * REF_W, y: f.item.y * REF_H, w: f.item.w * REF_W, h: f.item.h * REF_H };
+        for (const k of Object.keys(vals)) {
+            const el = document.querySelector('#mtProProps [data-pro-f="' + k + '"]');
+            if (el && document.activeElement !== el) el.value = Math.round(vals[k]);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Keys: 1-9 scenes; while editing: arrows, Delete, Ctrl+Z / Ctrl+Y / Ctrl+D
+    // ------------------------------------------------------------------
+
+    document.addEventListener('keydown', (e) => {
+        if (!inRoom || !Meet.isHost() || isTyping(e.target)) return;
+        const digit = /^(Digit|Numpad)([1-9])$/.exec(e.code || '');
+        if (digit && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const s = SC.list(S.scene)[Number(digit[2]) - 1];
+            if (!s) return;
+            e.preventDefault();
+            if (e.shiftKey) goLive(s.id);
+            else pickScene(s.id);
+            return;
+        }
+        const desk = !phone();
+        if (e.key === 'Enter' && prefs.studio && desk && !e.ctrlKey && !e.metaKey && (e.target === document.body || e.target === LY.ed)) {
+            e.preventDefault();
+            goLive(ST.editId);
+            return;
+        }
+        const inPanel = $('mtStudioPro') && $('mtStudioPro').contains(e.target);
+        if (!desk || !(ST.editing || inPanel)) return;
+        const mod = e.ctrlKey || e.metaKey;
+        const k = e.key.toLowerCase();
+        if (mod && k === 'z' && !e.shiftKey) {
+            e.preventDefault();
+            undo();
+        } else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) {
+            e.preventDefault();
+            redo();
+        } else if (mod && k === 'd' && ST.sel) {
+            e.preventDefault();
+            duplicateItem(ST.sel);
+        } else if (!mod && ST.editing && ST.sel && (e.key === 'Delete' || e.key === 'Backspace')) {
+            e.preventDefault();
+            removeItem(ST.sel);
+        } else if (!mod && ST.editing && e.key === 'Escape') {
+            ST.sel = null;
+            renderSources();
+        } else if (!mod && ST.editing && ST.sel && e.key.indexOf('Arrow') === 0) {
+            const f = findItem(ST.sel);
+            if (!f || f.item.lock) return;
+            e.preventDefault();
+            const step = e.shiftKey ? 10 : 1;
+            if (!e.repeat) pushUndo();
+            mutate(ST.sel, (it) => {
+                if (e.key === 'ArrowLeft') it.x = round(it.x - step / REF_W);
+                if (e.key === 'ArrowRight') it.x = round(it.x + step / REF_W);
+                if (e.key === 'ArrowUp') it.y = round(it.y - step / REF_H);
+                if (e.key === 'ArrowDown') it.y = round(it.y + step / REF_H);
+            }, false);
+            updateNumbers();
+        }
+    });
+
+    // ------------------------------------------------------------------
+    // Keeping up with the room
+    // ------------------------------------------------------------------
+
+    // in the room: meet-ui.js puts the class on the page (no event for a direct join)
+    function roomCheck() {
+        const now = document.body.classList.contains('mt-in-room');
+        if (now === inRoom) return;
+        inRoom = now;
+        if (!inRoom) ST.editing = false;
+        render();
+        if (inRoom && Meet.isHost() && MX && !phone()) MX.restoreInputs().then(() => renderMixer()).catch(() => null);
+    }
+    new MutationObserver(roomCheck).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    let lastHost = null;
+    Meet.on('people', () => {
+        const host = Meet.isHost();
+        if (host !== lastHost) {
+            lastHost = host;
+            if (!host) ST.editing = false;
+            render();
+        }
+    });
+    Meet.on('scene-applied', () => {
+        if (!inRoom) return;
+        renderSoon();
+    });
+    let wasPhone = phone();
+    window.addEventListener('resize', () => {
+        if (phone() !== wasPhone) {
+            wasPhone = phone();
+            if (wasPhone) ST.editing = false;
+            render();
+        }
+    });
+    roomCheck();
+    // the mic button changes the mixer's mic mute
+    document.addEventListener('click', (e) => {
+        if (e.target.closest && e.target.closest('#mtMic')) setTimeout(renderMixer, 400);
+    });
+})();

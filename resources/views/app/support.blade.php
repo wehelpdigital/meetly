@@ -33,7 +33,7 @@
                         ['People can\'t hear or see me', 'Allow camera and microphone for this site (the lock icon next to the address), then rejoin. On iPhone use Safari; on Android use Chrome.'],
                         ['How do I record?', 'In a meeting, open Studio and press Record. The recording is saved to Recordings when you stop, ready to edit and share.'],
                         ['My GCash payment is "being checked"', 'Our AI couldn\'t read everything on the receipt, so a person is checking. This usually takes a few hours (8am–10pm). Your plan starts automatically once confirmed.'],
-                        ['What are large-room hours?', 'Meetings with more than 10 people run on our large-room network. Every hour one person spends in a large room counts as one hour. Pro and Business include hours each month.'],
+                        ['What are credits?', 'Meetings with more than 10 people run on our large-room network and use credits: 1 credit is one person for one hour. You can buy credits any time on the Billing page.'],
                     ] as $i => [$q, $a])
                         <div class="py-3">
                             <button type="button" class="flex w-full items-center justify-between gap-3 text-left text-sm font-semibold text-ink-900" x-on:click="open = open === {{ $i }} ? null : {{ $i }}" :aria-expanded="open === {{ $i }}">
@@ -54,14 +54,48 @@
     @if ($tickets->isNotEmpty())
         <x-ui.card padding="p-0" class="mt-6">
             <h2 class="px-6 pt-5 text-base font-bold text-ink-900">Your messages</h2>
+            <p class="px-6 text-sm text-ink-600">Open a message to see our answers and reply.</p>
             <ul class="mt-3 divide-y divide-ink-100">
                 @foreach ($tickets as $ticket)
-                    <li class="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-sm">
-                        <div class="min-w-0">
-                            <p class="truncate font-semibold text-ink-900">{{ $ticket->subject }}</p>
-                            <p class="text-xs text-ink-500">{{ $categories[$ticket->category] ?? $ticket->category }} · {{ $ticket->created_at->format('M j, Y g:i A') }}{{ $ticket->number ? ' · #' . $ticket->number : '' }}</p>
+                    @php($bag = 'reply' . $ticket->id)
+                    <li id="ticket-{{ $ticket->id }}" class="scroll-mt-24" x-data="{ open: {{ $openTicket === $ticket->id || $errors->getBag($bag)->any() ? 'true' : 'false' }} }">
+                        <button type="button" class="flex w-full flex-wrap items-center justify-between gap-2 px-6 py-3 text-left text-sm hover:bg-ink-50/60" x-on:click="open = !open" :aria-expanded="open" aria-controls="ticket-thread-{{ $ticket->id }}">
+                            <span class="min-w-0">
+                                <span class="block truncate font-semibold text-ink-900">{{ $ticket->subject }}</span>
+                                <span class="block text-xs text-ink-500">{{ $categories[$ticket->category] ?? $ticket->category }} · {{ $ticket->created_at->format('M j, Y g:i A') }}{{ $ticket->number ? ' · #' . $ticket->number : '' }}{{ $ticket->messages->isNotEmpty() ? ' · ' . $ticket->messages->count() . ' ' . str('reply')->plural($ticket->messages->count()) : '' }}</span>
+                            </span>
+                            <span class="flex items-center gap-2">
+                                <x-ui.badge :color="$ticket->statusColor()">{{ $ticket->statusLabel() }}</x-ui.badge>
+                                <x-lucide-chevron-down class="size-4 shrink-0 text-ink-400 transition" ::class="open && 'rotate-180'" />
+                            </span>
+                        </button>
+                        <div id="ticket-thread-{{ $ticket->id }}" class="space-y-3 px-6 pb-5" x-show="open" x-collapse x-cloak>
+                            <div class="rounded-2xl bg-ink-50 p-4">
+                                <p class="text-xs font-semibold text-ink-500">You · {{ $ticket->created_at->format('M j, g:i A') }}</p>
+                                <p class="mt-1 whitespace-pre-line break-words text-sm text-ink-800">{{ $ticket->message }}</p>
+                            </div>
+                            @foreach ($ticket->messages as $message)
+                                @if ($message->isStaff())
+                                    <div class="rounded-2xl border border-brand-100 bg-brand-50 p-4 sm:mr-10">
+                                        <p class="text-xs font-semibold text-brand-700">{{ $message->name ?: 'Meetly support' }} · Meetly support · {{ $message->created_at->format('M j, g:i A') }}</p>
+                                        <p class="mt-1 whitespace-pre-line break-words text-sm text-ink-800">{{ $message->body }}</p>
+                                    </div>
+                                @else
+                                    <div class="rounded-2xl bg-ink-50 p-4 sm:ml-10">
+                                        <p class="text-xs font-semibold text-ink-500">You · {{ $message->created_at->format('M j, g:i A') }}{{ $message->status === 'queued' ? ' · sending…' : '' }}</p>
+                                        <p class="mt-1 whitespace-pre-line break-words text-sm text-ink-800">{{ $message->body }}</p>
+                                    </div>
+                                @endif
+                            @endforeach
+
+                            <form method="POST" action="{{ route('support.reply', $ticket) }}" class="space-y-3 pt-1">
+                                @csrf
+                                <label for="reply-{{ $ticket->id }}" class="field-label">{{ $ticket->isClosed() ? 'Need more help? Reply to open this again' : 'Reply' }}</label>
+                                <textarea id="reply-{{ $ticket->id }}" name="body" rows="3" class="field" required minlength="2" maxlength="5000" placeholder="Write your reply…">{{ $errors->getBag($bag)->any() ? old('body') : '' }}</textarea>
+                                @if ($errors->getBag($bag)->has('body'))<p class="field-error">{{ $errors->getBag($bag)->first('body') }}</p>@endif
+                                <x-ui.button type="submit" size="sm" icon="send">Send reply</x-ui.button>
+                            </form>
                         </div>
-                        <x-ui.badge :color="$ticket->status === 'sent' ? 'green' : ($ticket->status === 'closed' ? 'gray' : 'amber')">{{ $ticket->status === 'sent' ? 'Received' : ucfirst($ticket->status) }}</x-ui.badge>
                     </li>
                 @endforeach
             </ul>

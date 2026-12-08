@@ -86,7 +86,7 @@
                 <div class="rounded-3xl bg-ink-950 p-6 text-white">
                     <h2 class="font-extrabold">Quick answers</h2>
                     <ul class="mt-3 space-y-2 text-sm">
-                        <li><a href="{{ route('pricing') }}#large-rooms" class="text-ink-300 hover:text-white">How large-room hours work →</a></li>
+                        <li><a href="{{ route('pricing') }}#credits" class="text-ink-300 hover:text-white">How credits work →</a></li>
                         <li><a href="{{ route('refunds') }}" class="text-ink-300 hover:text-white">Refund policy →</a></li>
                         <li><a href="{{ route('compare') }}" class="text-ink-300 hover:text-white">Meetly vs Zoom and others →</a></li>
                     </ul>

@@ -1,12 +1,15 @@
 @use('App\Support\Plans')
 @php
     $standardMax = (int) config('plans.standard_room_max', 10);
-    $largest = collect($plans)->max('maxParticipants');
+    $largest = (int) $pricing['maxPeople'];
+    $freeSize = (int) $pricing['freePeople'];
+    $starter = $plans['starter'];
+    $lowestCredit = \App\Support\Plans::money(min(array_column(\App\Support\Credits::tierTable(), 'price')));
     $clipPlans = collect($plans)->filter(fn ($p) => $p['aiClips'])->pluck('name')->all();
 @endphp
 <x-layouts.marketing
-    title="Features: HD Meetings, Recording, Editor & AI · Meetly"
-    description="HD video meetings with screen share, chat, captions and a lobby, plus a live studio, browser recording, a built-in editor, AI transcripts and share pages."
+    title="Features: Meetings, Webinars, Studio & AI · Meetly"
+    description="HD video meetings and webinars, a live studio that replaces OBS, browser recording, a built-in editor, AI transcripts and share pages, all in your browser."
     :canonical="route('features')"
     :schema="$schema">
 
@@ -17,7 +20,7 @@
         <a href="{{ route('studio') }}" class="btn btn-lg btn-light"><x-lucide-wand-sparkles class="size-5 text-brand-600" /> See the Live Studio</a>
         <x-slot:below>
             <nav aria-label="On this page" class="mx-auto mt-12 flex max-w-4xl flex-wrap justify-center gap-2">
-                @foreach (['meetings' => 'HD meetings', 'studio' => 'Live Studio', 'recording' => 'Recording', 'editor' => 'Editor', 'ai' => 'AI transcripts & clips', 'share' => 'Share pages', 'devices' => 'Any device', 'payments' => 'GCash & PayPal'] as $id => $label)
+                @foreach (['meetings' => 'HD meetings', 'webinars' => 'Webinars', 'studio' => 'Live Studio', 'recording' => 'Recording', 'editor' => 'Editor', 'ai' => 'AI transcripts & clips', 'share' => 'Share pages', 'devices' => 'Any device', 'payments' => 'GCash & PayPal'] as $id => $label)
                     <a href="#{{ $id }}" class="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:text-brand-700 hover:ring-brand-200">{{ $label }}</a>
                 @endforeach
             </nav>
@@ -39,7 +42,7 @@
             <div>
                 <p class="eyebrow"><x-lucide-video class="size-3.5" /> HD meetings</p>
                 <h2 id="meetings-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Video calls that just work, on any connection</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">Meetings of up to {{ $standardMax }} people connect browser to browser. Bigger rooms of up to {{ $largest }} people run on our large-room servers, which adapt the video to each person's connection.</p>
+                <p class="mt-4 text-lg leading-8 text-ink-600">Meetings of up to {{ $standardMax }} people connect browser to browser. With credits, rooms grow to {{ $largest }} people on our large-room servers, which adapt the video to each person's connection.</p>
                 <ul class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     @foreach ([
                         ['monitor-up', 'Screen sharing', 'Share a tab with its sound, a window or your whole screen.'],
@@ -47,7 +50,7 @@
                         ['smile', 'Reactions', 'Quick reactions float across the stage for everyone.'],
                         ['captions', 'Live captions', 'Follow along in noisy places, or show captions on the stage.'],
                         ['door-open', 'Lobby', 'Guests wait until you let them in.'],
-                        ['users', 'Up to ' . $largest . ' people', 'Large rooms on Pro and Business plans.'],
+                        ['users', 'Up to ' . $largest . ' people', 'Rooms of more than ' . $freeSize . ' use credits on ' . $starter['name'] . '.'],
                     ] as [$icon, $title, $text])
                         <li class="flex gap-3">
                             <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
@@ -59,6 +62,32 @@
         </div>
     </section>
 
+    {{-- Webinars --}}
+    <section id="webinars" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="webinars-title">
+        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
+            <div>
+                <p class="eyebrow"><x-lucide-presentation class="size-3.5" /> Webinars</p>
+                <h2 id="webinars-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Webinars you only pay for when you run one</h2>
+                <p class="mt-4 text-lg leading-8 text-ink-600">Turn any room into a webinar. Speakers are on stage; everyone else watches, chats and reacts. Up to {{ $freeSize }} people it is free on {{ $starter['name'] }}. Bigger webinars of up to {{ $largest }} people use credits, from {{ $lowestCredit }} per person per hour, with no monthly add-on.</p>
+                <a href="{{ route('pricing') }}#credits" class="btn btn-primary mt-8">Work out the cost <x-lucide-arrow-right class="size-4" /></a>
+            </div>
+            <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                @foreach ([
+                    ['presentation', 'A stage for speakers', 'Hosts and invited speakers talk, show their camera and share their screen.'],
+                    ['video-off', 'A calm audience', 'The audience joins without camera or microphone, so nobody talks over the speakers.'],
+                    ['hand', 'Raise a hand', 'See who wants to speak, invite them to the stage, and send them back when they are done.'],
+                    ['message-square', 'Chat & reactions', 'Questions and reactions from everyone, live on the stage if you like.'],
+                ] as [$icon, $title, $text])
+                    <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
+                        <span class="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
+                        <h3 class="mt-4 font-bold text-ink-900">{{ $title }}</h3>
+                        <p class="mt-1 text-sm leading-6 text-ink-600">{{ $text }}</p>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    </section>
+
     {{-- Live Studio --}}
     <section id="studio" class="relative isolate overflow-hidden bg-ink-950 py-16 text-white sm:py-24" aria-labelledby="studio-title">
         <div aria-hidden="true" class="absolute -top-40 -right-20 -z-10 size-[32rem] rounded-full bg-brand-600/30 blur-3xl"></div>
@@ -66,22 +95,22 @@
             <div class="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end">
                 <div>
                     <p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-brand-200 uppercase ring-1 ring-white/15"><x-lucide-wand-sparkles class="size-3.5" /> Live Studio</p>
-                    <h2 id="studio-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">A live studio in every meeting</h2>
+                    <h2 id="studio-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">A studio that replaces OBS</h2>
                 </div>
-                <p class="text-lg leading-8 text-ink-300">Real-time effects that everyone in the meeting sees, and that end up in your recording. No OBS, no plug-ins, nothing to install. <a href="{{ route('studio') }}" class="font-bold text-white underline decoration-brand-400 underline-offset-4 hover:decoration-white">Tour the Live Studio</a></p>
+                <p class="text-lg leading-8 text-ink-300">Scenes, sources, layers and an audio mixer, right inside the meeting. Everyone sees the same show, and the recording looks exactly like it. No OBS, no virtual camera, nothing to install. <a href="{{ route('studio') }}" class="font-bold text-white underline decoration-brand-400 underline-offset-4 hover:decoration-white">Tour the Live Studio</a></p>
             </div>
             <ul class="mt-12 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
                 @foreach ([
-                    ['layout-grid', 'Layouts', 'Grid, speaker, side by side, screen, picture-in-picture, solo'],
+                    ['clapperboard', 'Scenes', 'Build scenes ahead, then switch with a cut or a fade'],
+                    ['move', 'Sources anywhere', 'Place and resize cameras, screens, images, video and text'],
+                    ['layers', 'Layers', 'Stack sources, lock them, fade them, hide them'],
+                    ['sliders-horizontal', 'Audio mixer', 'A fader and level meter for every voice, clip and song'],
+                    ['mic', 'Extra inputs', 'Add a second camera or microphone to your mix'],
+                    ['palette', 'Branding kit', 'Your logo and brand colours, one click away'],
+                    ['layout-template', 'Scene templates', 'Save a look once, reuse it in every room'],
+                    ['type', 'Lower thirds & banners', 'Names, titles, headlines and tickers'],
                     ['image', 'Backgrounds & blur', 'Blur your room or swap it for a background'],
-                    ['frame', 'Frames', 'Animated frames around the whole stage'],
-                    ['type', 'Lower thirds', 'Names and titles in your brand colours'],
-                    ['megaphone', 'Banners', 'A headline bar or a scrolling ticker'],
-                    ['volume-2', 'Soundboard', 'Applause, drumroll, ta-da, air horn and more'],
-                    ['music', 'Music', 'Background music for intros and breaks'],
-                    ['sparkles', 'Falling effects', 'Confetti, hearts, snow and more'],
-                    ['party-popper', 'Occasion packs', 'Pasko, Simbang Gabi, New Year, Holy Week, Independence Day and more'],
-                    ['timer', 'Hot-seat timer', 'A countdown everyone can see'],
+                    ['party-popper', 'Effects & sound', 'Soundboard, music, confetti, frames and Philippine occasion packs'],
                 ] as [$icon, $title, $text])
                     <li class="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 sm:p-5">
                         <x-dynamic-component :component="'lucide-' . $icon" class="size-6 text-brand-300" />

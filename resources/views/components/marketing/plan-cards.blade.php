@@ -1,12 +1,15 @@
 @props(['plans', 'compact' => false])
 {{--
-    The four plans from Plans::all(), with a monthly/yearly switch (Alpine).
-    Guests go to sign-up with the plan pre-picked; signed-in users go to Billing.
+    The plans on sale (Plans::onSale(): Free and Starter; retired plans are
+    skipped), with a monthly/yearly switch (Alpine). Guests go to sign-up with
+    the plan pre-picked; signed-in users go to Billing.
 --}}
 @use('App\Support\Plans')
 @php
+    $plans = array_filter($plans, fn (array $p) => $p['key'] === 'free' || $p['active']);
     $standardMax = (int) config('plans.standard_room_max', 10);
-    $badges = ['starter' => 'Best value', 'pro' => 'Large rooms'];
+    $creditPeople = (int) \App\Support\Credits::pricing()['maxPeople'];
+    $badges = ['starter' => 'Best value'];
     $maxMonthsFree = collect($plans)->filter(fn ($p) => $p['price'] > 0 && $p['yearlyPrice'] > 0)->map(fn ($p) => (int) round(12 - $p['yearlyPrice'] / $p['price']))->max() ?? 0;
 @endphp
 <div x-data="{ yearly: false }" {{ $attributes }}>
@@ -21,7 +24,7 @@
         </div>
     @endunless
 
-    <div class="{{ $compact ? '' : 'mt-10' }} grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+    <div @class(['grid grid-cols-1 gap-5 sm:grid-cols-2', 'mt-10' => ! $compact, 'mx-auto max-w-4xl' => count($plans) <= 2, 'xl:grid-cols-4' => count($plans) > 3, 'lg:grid-cols-3' => count($plans) === 3])>
         @foreach ($plans as $plan)
             @php
                 $key = $plan['key'];
@@ -35,8 +38,8 @@
                 if ($paid) {
                     $features[] = [true, 'Unlimited meetings of up to ' . min($standardMax, $plan['maxParticipants']) . ' people'];
                 }
-                if ($plan['largeRoomMinutes'] > 0) {
-                    $features[] = [true, '<strong>' . number_format(intdiv($plan['largeRoomMinutes'], 60)) . ' large-room hours</strong> a month'];
+                if ($paid) {
+                    $features[] = [true, '<strong>Webinars</strong>, and credits for rooms of up to ' . $creditPeople . ' people'];
                 }
                 $features[] = [true, 'Live Studio, recording & editor'];
                 $features[] = [true, Plans::storageLabel($plan['storageMb']) . ' recording storage'];

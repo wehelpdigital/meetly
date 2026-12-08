@@ -2,19 +2,18 @@
 
 namespace Tests\Feature\Meet;
 
+use App\Models\MeetRoom;
 use App\Models\MeetSession;
-use App\Models\User;
 use App\Services\Meet\MeetRooms;
-use App\Services\Meet\MeetSessions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Large rooms (LiveKit): refused when LiveKit is not set up or the owner has
- * no large-room hours; the access token's claims (only the host is
- * roomAdmin); the host is told the hours left; ending the meeting or
+ * Rooms while they run on LiveKit (moved there by the dynamic engine:
+ * EngineSwitchTest): the access token's claims (only the host is roomAdmin),
+ * tokens only for people in a room on LiveKit now, and ending the meeting or
  * removing someone also tells LiveKit (DeleteRoom / RemoveParticipant).
  * LiveKit's server API is faked; the keys are test values set with config().
  */
@@ -32,57 +31,24 @@ class LargeRoomTest extends TestCase
         $this->withLiveKit();
     }
 
-    public function test_a_large_room_cant_start_when_livekit_is_not_set_up(): void
+    /**
+     * A credit room with its host in, moved to LiveKit (as when an 11th person joins).
+     *
+     * @return array{0: MeetRoom, 1: array<string, mixed>}
+     */
+    private function roomOnLiveKit(): array
     {
-        $this->withoutLiveKit();
-        $room = $this->meetRoom(User::factory()->onPlan('pro')->create(), ['engine' => 'livekit']);
-
-        $this->join($room)->assertStatus(503);
-        $this->postJson(route('meet-api.join'), ['code' => $room->code, 'ticket' => MeetRooms::ticket($room, (int) $room->usersId)])->assertStatus(503);
-        $this->assertSame(0, MeetSession::count());
-    }
-
-    public function test_a_large_room_cant_start_without_large_room_hours(): void
-    {
-        $room = $this->meetRoom(User::factory()->onPlan('pro')->create(), ['engine' => 'livekit']);
-        $this->spendLargeRoomMinutes($room, (int) config('plans.plans.pro.largeRoomMinutes'));
-
-        $this->postJson(route('meet-api.join'), ['code' => $room->code, 'ticket' => MeetRooms::ticket($room, (int) $room->usersId)])
-            ->assertForbidden()
-            ->assertJsonPath('message', 'The host has no large-room hours left this month, so this large meeting can’t start.');
-        $this->assertSame(0, MeetSession::count());
-    }
-
-    public function test_a_large_room_needs_a_plan_with_large_rooms(): void
-    {
-        $owner = User::factory()->onPlan('pro')->create();
-        $room = $this->meetRoom($owner, ['engine' => 'livekit']);
-        $owner->forceFill(['plan' => 'starter'])->save();
-        MeetRooms::flush();
-
-        $this->join($room)->assertForbidden()->assertJsonPath('message', 'This large room needs the host to be on a plan with large rooms (Pro or Business).');
-    }
-
-    public function test_a_large_room_holds_the_plans_full_number_of_people(): void
-    {
-        $room = $this->meetRoom(User::factory()->onPlan('pro')->create(), ['engine' => 'livekit']);
-
+        $room = $this->creditRoom();
         $host = $this->joinAsHost($room);
+        $room->refresh();
+        MeetRooms::switchEngine($room, 'livekit');
 
-        $this->assertSame(50, $host['room']['settings']['maxPeople']);
-        $this->assertSame('livekit', $host['room']['engine']);
-        // no TURN credentials: media goes through LiveKit
-        $this->assertCount(1, $host['ice']['iceServers']);
-        foreach (range(1, 11) as $n) {
-            $this->joinAsGuest($room, 'Guest '.$n);
-        }
-        $this->assertSame(12, MeetRooms::presentCount((int) $room->id));
+        return [$room->fresh(), $host];
     }
 
     public function test_the_access_tokens_carry_the_right_grants(): void
     {
-        $room = $this->meetRoom(User::factory()->onPlan('pro')->create(), ['engine' => 'livekit']);
-        $host = $this->joinAsHost($room);
+        [$room, $host] = $this->roomOnLiveKit();
         $ana = $this->joinAsGuest($room, 'Ana Cruz');
         $session = MeetSession::where('roomId', $room->id)->sole();
         $name = 'meetly-'.$room->id.'-'.$session->id;
@@ -91,6 +57,7 @@ class LargeRoomTest extends TestCase
         $this->assertSame('wss://lk.meetly.test', $hostAccess['url']);
         $this->assertSame($name, $hostAccess['room']);
         $this->assertSame($host['peerId'], $hostAccess['identity']);
+        $this->assertTrue($hostAccess['canPublish']);
 
         $claims = $this->jwtClaims($hostAccess['token']);
         $this->assertSame('APItestkey', $claims['iss']);
@@ -112,70 +79,41 @@ class LargeRoomTest extends TestCase
         $this->assertSame($ana['peerId'], $guest['sub']);
         $this->assertSame('Ana Cruz', $guest['name']);
         $this->assertArrayNotHasKey('roomAdmin', $guest['video']);
+        $this->assertTrue($guest['video']['canPublish']);
         $this->assertSame($name, $guest['video']['room']);
         $this->assertSame(['role' => 'guest'], json_decode($guest['metadata'], true));
     }
 
-    public function test_tokens_are_only_for_people_in_a_live_large_room(): void
+    public function test_tokens_are_only_for_people_in_a_room_on_livekit_now(): void
     {
-        $owner = User::factory()->onPlan('pro')->create();
-        $standard = $this->meetRoom($owner);
+        $standard = $this->creditRoom();
         $inStandard = $this->joinAsGuest($standard, 'Ana');
-        $this->postJson(route('meet-api.livekit-token'), [], $this->peerHeaders($inStandard))->assertStatus(409);
+        $this->postJson(route('meet-api.livekit-token'), [], $this->peerHeaders($inStandard))
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'This meeting is on direct connections right now: there is nothing to connect to.');
 
-        $large = $this->meetRoom($owner, ['engine' => 'livekit', 'settings' => ['lobby' => true]]);
-        $waiting = $this->joinAsGuest($large, 'Ben');
+        [$room, $host] = $this->roomOnLiveKit();
+        $room->forceFill(['settings' => array_merge((array) $room->settings, ['lobby' => true])])->save();
+        $waiting = $this->joinAsGuest($room, 'Ben');
         $this->assertSame('waiting', $waiting['status']);
         $this->postJson(route('meet-api.livekit-token'), [], $this->peerHeaders($waiting))->assertForbidden();
         $this->postJson(route('meet-api.livekit-token'))->assertUnauthorized();
 
-        $host = $this->joinAsHost($large);
         $this->withoutLiveKit();
-        $this->postJson(route('meet-api.livekit-token'), [], $this->peerHeaders($host))->assertStatus(503);
-    }
-
-    public function test_the_host_is_told_the_hours_left_and_guests_are_not(): void
-    {
-        $room = $this->meetRoom(User::factory()->onPlan('pro')->create(), ['engine' => 'livekit']);
-        $host = $this->joinAsHost($room);
-        $ana = $this->joinAsGuest($room, 'Ana');
-
-        $hours = $this->poll($host)->assertOk()->json('data.hours');
-        $this->assertSame((int) config('plans.plans.pro.largeRoomMinutes'), $hours['left']);
-        $this->assertFalse($hours['grace']);
-        $this->poll($ana)->assertOk()->assertJsonPath('data.hours', null);
-    }
-
-    public function test_when_the_hours_run_out_the_meeting_ends_after_the_grace(): void
-    {
-        $room = $this->meetRoom(User::factory()->onPlan('pro')->create(), ['engine' => 'livekit']);
-        $host = $this->joinAsHost($room);
-        $this->spendLargeRoomMinutes($room, (int) config('plans.plans.pro.largeRoomMinutes'));
-        $this->travel(MeetSessions::HOURS_CACHE + 1)->seconds();
-
-        $data = $this->poll($host)->assertOk()->json('data');
-        $this->assertSame('hours', $data['limit']['reason']);
-        $this->assertSame(MeetSessions::GRACE_MINUTES * 60, $data['limit']['left']);
-        $this->assertTrue($data['hours']['grace']);
-
-        $this->travel(MeetSessions::GRACE_MINUTES)->minutes();
-        $this->travel(1)->seconds();
-        $this->poll($host)->assertOk()
-            ->assertJsonPath('data.status', 'ended')
-            ->assertJsonPath('data.message', 'The host’s large-room hours ran out, so the meeting ended. More hours can be added under Billing.');
-        $this->assertSame('hours', MeetSession::where('roomId', $room->id)->sole()->endReason);
-        Http::assertSent(fn (HttpRequest $request) => str_ends_with($request->url(), '/twirp/livekit.RoomService/DeleteRoom'));
+        $this->postJson(route('meet-api.livekit-token'), [], $this->peerHeaders($host))
+            ->assertStatus(503)
+            ->assertJsonPath('message', 'Big meetings are switched off on Meetly right now.');
     }
 
     public function test_ending_for_everyone_deletes_the_livekit_room(): void
     {
-        $room = $this->meetRoom(User::factory()->onPlan('pro')->create(), ['engine' => 'livekit']);
-        $host = $this->joinAsHost($room);
+        [$room, $host] = $this->roomOnLiveKit();
         $this->joinAsGuest($room, 'Ana');
         $name = 'meetly-'.$room->id.'-'.$room->fresh()->sessionId;
 
         $this->hostAction($host, ['action' => 'end'])->assertOk()->assertJsonPath('data.ended', 2);
 
+        $this->assertSame('p2p', $room->fresh()->engine);
         Http::assertSent(function (HttpRequest $request) use ($name) {
             if ($request->url() !== 'https://lk.meetly.test/twirp/livekit.RoomService/DeleteRoom') {
                 return false;
@@ -188,8 +126,7 @@ class LargeRoomTest extends TestCase
 
     public function test_removing_someone_disconnects_them_from_livekit(): void
     {
-        $room = $this->meetRoom(User::factory()->onPlan('pro')->create(), ['engine' => 'livekit']);
-        $host = $this->joinAsHost($room);
+        [$room, $host] = $this->roomOnLiveKit();
         $ana = $this->joinAsGuest($room, 'Ana');
 
         $this->hostAction($host, ['action' => 'remove', 'peerId' => $ana['peerId']])->assertOk();
@@ -199,12 +136,14 @@ class LargeRoomTest extends TestCase
             && $request['identity'] === $ana['peerId']);
     }
 
-    public function test_standard_rooms_never_call_livekit(): void
+    public function test_rooms_on_direct_connections_never_call_livekit(): void
     {
-        $room = $this->meetRoom(User::factory()->onPlan('pro')->create());
+        $room = $this->creditRoom();
         $host = $this->joinAsHost($room);
+        $ana = $this->joinAsGuest($room, 'Ana');
+        $this->hostAction($host, ['action' => 'remove', 'peerId' => $ana['peerId']])->assertOk();
         $this->hostAction($host, ['action' => 'end'])->assertOk();
 
-        Http::assertNothingSent();
+        Http::assertNotSent(fn (HttpRequest $request) => str_contains($request->url(), 'livekit'));
     }
 }

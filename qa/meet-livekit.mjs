@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 /**
+ * OUT OF DATE since the dynamic engine (Meetly v2): rooms no longer pick LiveKit when they are
+ * made; every run starts on direct connections and moves to LiveKit when an 11th person joins a
+ * room that uses credits (meet-engine.js). This script needs reworking before it can pass again.
+ *
  * Meetly large-room QA (Playwright): a LiveKit room whose server can't be
  * reached. Proves the page side of meet-livekit.js without a LiveKit server:
  *   - a Pro owner can make a large room when LiveKit is set up (the Schedule form);
  *   - the room page loads the LiveKit client (window.LivekitClient) and the
  *     LiveKit adapter (Meet.rtc.engine === 'livekit'), not the direct connections;
  *   - joining fetches an access token (/api/meet/v1/livekit-token) and, as the
- *     server doesn't answer, shows "We couldn’t connect to the large-room
- *     server" with a Try again button (after its own retries), on a desktop and a phone;
+ *     server doesn't answer, shows "We couldn’t connect the video" with a Try again
+ *     button (after its own retries), on a desktop and a phone;
  *   - chat and the people list still work through the poll;
  *   - no page errors (console errors from the failed connection itself are listed, not failures).
  *
@@ -155,8 +159,8 @@ try {
         }
         const card = who.page.locator('.mt-lk-state.mt-lk-failed');
         const text = (await card.textContent().catch(() => '')) || '';
-        check(`${who.label}: shows “couldn’t connect to the large-room server” with Try again`,
-            state === 'failed' && (await card.isVisible()) && /couldn.t connect to the large-room server/i.test(text) && (await card.locator('[data-lk-retry]').isVisible()),
+        check(`${who.label}: shows “couldn’t connect the video” with Try again`,
+            state === 'failed' && (await card.isVisible()) && /couldn.t connect the video/i.test(text) && (await card.locator('[data-lk-retry]').isVisible()),
             { state, text: text.trim().replace(/\s+/g, ' ').slice(0, 200) });
         check(`${who.label}: the access token was handed out`, who.tokenCalls.includes(200), { tokenCalls: who.tokenCalls });
     }

@@ -50,7 +50,8 @@ class MeetApiTest extends TestCase
             ->assertJsonPath('data.status', 'in')
             ->assertJsonPath('data.participants.0.name', 'Ana Cruz')
             ->assertJsonPath('data.limit', null)
-            ->assertJsonPath('data.hours', null);
+            ->assertJsonPath('data.credits', null)
+            ->assertJsonPath('data.stage.stage', null);
         $this->assertSame('live', $room->fresh()->status);
     }
 

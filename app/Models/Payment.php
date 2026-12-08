@@ -7,14 +7,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Meetly's copy of a checkout made in DS AXIS. DS AXIS owns the money and the
- * status; `applied_at` records that a paid payment's plan or hours were given.
+ * status; `applied_at` records that a paid payment's plan, credits or (retired)
+ * hours were given. item_type: plan | credits | hours.
  */
 class Payment extends Model
 {
     public const OPEN = ['pending', 'review'];
 
     protected $fillable = [
-        'user_id', 'token', 'item_type', 'plan', 'months', 'packs', 'hours', 'title', 'amount', 'currency', 'status',
+        'user_id', 'token', 'item_type', 'plan', 'months', 'packs', 'hours', 'credits', 'title', 'amount', 'currency', 'status',
         'method', 'reference', 'note', 'data', 'paid_at', 'applied_at',
     ];
 
@@ -24,6 +25,7 @@ class Payment extends Model
             'months' => 'integer',
             'packs' => 'integer',
             'hours' => 'integer',
+            'credits' => 'integer',
             'amount' => 'decimal:2',
             'data' => 'array',
             'paid_at' => 'datetime',

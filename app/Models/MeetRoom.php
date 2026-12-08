@@ -7,38 +7,53 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 /**
- * A meeting room: its link (code), title, settings, engine and the live stage
- * ("scene") the host and co-hosts control. A room can be used again and again
- * (a weekly "Friday Team Sync" keeps one link).
+ * A meeting room: its link (code), title, mode, settings, engine and the live
+ * stage ("scene") the host and co-hosts control. A room can be used again and
+ * again (a weekly "Friday Team Sync" keeps one link).
  *
- *   engine  p2p      standard room: peer-to-peer mesh, up to 10 people, unlimited
- *           livekit  large room: LiveKit SFU, up to the plan's max, uses large-room minutes
+ *   mode    meeting  everyone may talk and show a camera
+ *           webinar  hosts, co-hosts and people on stage talk; everyone else is audience
+ *                    (chat, reactions, raise a hand) unless settings.openFloor is on
+ *           talk     a talk / podcast (like a meeting)
+ *
+ *   engine  the engine the room runs on NOW, decided by the server (MeetRooms::balanceEngine),
+ *           never by the host: every live run starts on p2p (peer-to-peer, free, up to 10 people);
+ *           a room that may use credits (settings.useCredits, a paid owner with credits) moves to
+ *           livekit when the 11th person comes in, and back to p2p after 120 seconds with 10 or
+ *           fewer (smallSince). Every person present spends credits while it is on livekit.
+ *
+ *   settings.useCredits  may grow past 10 people on credits (default on for webinars, off for meetings;
+ *                        rooms made as v1 "large rooms" count as on)
+ *   settings.maxPeople   the host's cap when useCredits is on (11–100); otherwise the plan decides
+ *   settings.openFloor   webinars: everyone may use their mic and camera
  */
 class MeetRoom extends MeetModel
 {
     protected $table = 'meet_rooms';
 
-    public const MODES = ['meeting' => 'Meeting', 'talk' => 'Talk / podcast'];
+    public const MODES = ['meeting' => 'Meeting', 'webinar' => 'Webinar', 'talk' => 'Talk / podcast'];
 
-    public const ENGINES = ['p2p' => 'Standard room', 'livekit' => 'Large room'];
+    public const ENGINES = ['p2p' => 'Peer-to-peer', 'livekit' => 'LiveKit'];
 
     public const DEFAULT_SETTINGS = [
         'lobby' => false,         // guests wait until a host lets them in
         'guestsScreen' => true,   // guests may share their screen
         'guestsSfx' => false,     // guests may play sound effects for everyone
         'guestsChat' => true,
-        'maxPeople' => 10,
+        'maxPeople' => 10,        // the host's cap when useCredits is on (11–100)
         'captions' => true,       // live captions (each browser captions its own speaker)
         'captionLang' => 'en-US',
         'autoClips' => true,      // transcribe and find highlight clips after each recording
         'publicSeries' => false,  // the room's public episode list
         'muteOnEntry' => false,   // guests join with their microphone off
+        'useCredits' => false,    // may grow past 10 people, paid with credits (webinars: on)
+        'openFloor' => false,     // webinars: everyone may use their mic and camera
     ];
 
     protected $fillable = [
-        'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'scene', 'sceneVersion',
-        'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt', 'durationMinutes', 'seriesToken', 'lastActiveAt',
-        'delete_status',
+        'usersId', 'code', 'title', 'description', 'mode', 'engine', 'engineAt', 'smallSince', 'passcode', 'settings',
+        'scene', 'sceneVersion', 'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt', 'durationMinutes',
+        'seriesToken', 'lastActiveAt', 'delete_status',
     ];
 
     protected $hidden = ['passcode'];
@@ -52,6 +67,8 @@ class MeetRoom extends MeetModel
             'epochMs' => 'integer',
             'sessionId' => 'integer',
             'durationMinutes' => 'integer',
+            'engineAt' => 'datetime',
+            'smallSince' => 'datetime',
             'lockedAt' => 'datetime',
             'scheduledAt' => 'datetime',
             'lastActiveAt' => 'datetime',
@@ -78,9 +95,15 @@ class MeetRoom extends MeetModel
         return $this->hasMany(MeetRecording::class, 'roomId');
     }
 
+    /** Running on LiveKit right now (more than 10 people, or less than 120 seconds since there were). */
     public function isLarge(): bool
     {
         return $this->engine === 'livekit';
+    }
+
+    public function isWebinar(): bool
+    {
+        return $this->mode === 'webinar';
     }
 
     public function isLive(): bool
@@ -88,10 +111,22 @@ class MeetRoom extends MeetModel
         return $this->status === 'live';
     }
 
-    /** The settings with every default filled in. */
+    /**
+     * The settings with every default filled in. A room saved before useCredits
+     * existed counts as using credits when it is a webinar or was made as a
+     * v1 "large room" (engine livekit).
+     *
+     * @return array<string, mixed>
+     */
     public function settingsArray(): array
     {
-        return array_merge(self::DEFAULT_SETTINGS, array_intersect_key((array) $this->settings, self::DEFAULT_SETTINGS));
+        $stored = (array) $this->settings;
+        $settings = array_merge(self::DEFAULT_SETTINGS, array_intersect_key($stored, self::DEFAULT_SETTINGS));
+        if (! array_key_exists('useCredits', $stored)) {
+            $settings['useCredits'] = $this->mode === 'webinar' || $this->engine === 'livekit';
+        }
+
+        return $settings;
     }
 
     public function sceneArray(): ?array

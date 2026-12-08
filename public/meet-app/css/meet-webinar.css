@@ -1,0 +1,54 @@
+/*
+ * Meetly meeting room: webinars (meet-webinar.js) and the credits chip (meet-engine.js).
+ * Loaded after meet.css; uses its colours (--mt-*).
+ */
+
+/* Before joining: the audience types a name, nothing else */
+.mt-audience-pre .mt-pre-preview,
+.mt-audience-pre label[for="mtHeadline"],
+.mt-audience-pre #mtHeadline { display: none; }
+.mt-audience-pre .mt-pre-card { grid-template-columns: minmax(0, 1fr); width: min(480px, 100%); }
+
+/* The audience's bar: chat, reactions, the hand and leave */
+body.mt-audience #mtMic,
+body.mt-audience #mtCam,
+body.mt-audience #mtFlip,
+body.mt-audience #mtBgBtn,
+body.mt-audience #mtShare,
+body.mt-audience #mtCC,
+body.mt-audience .mt-sfx-quick,
+body.mt-audience #mtRecBtn,
+body.mt-audience #mtPeopleBtn { display: none !important; }
+body.mt-audience .mt-bar { justify-content: center; }
+body.mt-audience .mt-bar-group:last-child { margin-left: 0; position: static; padding: 0; background: none; }
+
+/* Invited on stage */
+.mt-invite { position: fixed; inset: 0; z-index: 1060; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(9, 10, 26, .6); backdrop-filter: blur(3px); }
+.mt-invite-card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(420px, 100%); padding: 24px 20px; border-radius: 20px; text-align: center; background: var(--mt-panel, #14162e); border: 1px solid rgba(110, 91, 255, .45); box-shadow: 0 24px 60px -16px rgba(0, 0, 0, .8); }
+.mt-invite-card > i { font-size: 40px; color: var(--mt-accent, #6e5bff); }
+.mt-invite-card strong { font-size: 18px; color: #fff; }
+.mt-invite-card > span { font-size: 14px; color: var(--mt-sub, #a4a9c9); }
+.mt-invite-card .form-check { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 14px; cursor: pointer; }
+.mt-invite-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; width: 100%; }
+.mt-invite-actions .btn { flex: 1 1 140px; }
+
+/* People: Hosts · On stage · Raised hands · Audience */
+.mt-floor { margin-bottom: 10px; }
+.mt-stage-btn { padding: 4px 9px; font-size: 12px; border-radius: 9px; gap: 4px; }
+.mt-stage-btn + .mt-stage-btn { margin-left: 4px; }
+.mt-stage-btn.mt-stage-icon span { display: none; }
+.mt-person .mt-pname { min-width: 64px; }
+.mt-empty { margin: 0 0 8px; padding: 2px 4px 6px; font-size: 13px; color: var(--mt-sub, #a4a9c9); }
+
+/* The credits chip (hosts of rooms that may use credits) */
+.mt-credits { text-decoration: none; }
+.mt-credits i { color: var(--mt-ok, #2fd4a0); }
+.mt-credits.mt-credits-low { border-color: rgba(255, 181, 71, .5); background: rgba(255, 181, 71, .14); color: #ffe1b0; }
+.mt-credits.mt-credits-low i { color: var(--mt-warn, #ffb547); }
+.mt-credits.mt-credits-out { border-color: rgba(255, 92, 77, .6); background: rgba(255, 92, 77, .18); color: #ffc7c0; }
+.mt-credits.mt-credits-out i { color: var(--mt-coral, #ff5c4d); }
+
+@media (max-width: 760px) {
+    .mt-stage-btn span { display: none; }
+    .mt-credits span { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
+}

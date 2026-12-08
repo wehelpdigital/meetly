@@ -1,9 +1,11 @@
 @use('App\Support\Plans')
+@use('App\Support\Credits')
 @php
     $free = $plans['free'];
     $starter = $plans['starter'];
-    $pro = $plans['pro'];
-    $business = $plans['business'];
+    $freeSize = (int) $pricing['freePeople'];
+    $maxPeople = (int) $pricing['maxPeople'];
+    $lowestCredit = Plans::money(min(array_column(Credits::tierTable(), 'price')));
     $columns = ['meetly' => 'Meetly', 'zoom' => 'Zoom Workplace', 'meet' => 'Google Meet', 'teams' => 'Microsoft Teams', 'messenger' => 'Messenger'];
     $rows = [
         [
@@ -24,7 +26,7 @@
         ],
         [
             'label' => 'People per meeting on that plan',
-            'meetly' => $starter['maxParticipants'] . ' (' . $pro['name'] . ' ' . $pro['maxParticipants'] . ', ' . $business['name'] . ' ' . $business['maxParticipants'] . ')',
+            'meetly' => $starter['maxParticipants'] . ', unlimited use; <strong>up to ' . $maxPeople . ' with credits</strong>',
             'zoom' => '100',
             'meet' => '100',
             'teams' => '300',
@@ -32,41 +34,57 @@
         ],
         [
             'label' => 'Longest meeting on that plan',
-            'meetly' => Plans::minutesLabel($starter['maxMeetingMinutes']) . ' (' . $pro['name'] . ' ' . Plans::minutesLabel($pro['maxMeetingMinutes']) . ', ' . $business['name'] . ' ' . Plans::minutesLabel($business['maxMeetingMinutes']) . ')',
+            'meetly' => Plans::minutesLabel($starter['maxMeetingMinutes']),
             'zoom' => '30 hours',
             'meet' => '24 hours',
             'teams' => '30 hours',
             'messenger' => 'Not published',
         ],
         [
+            'label' => 'Webinars',
+            'meetly' => '<strong>Included</strong>: stage, audience chat and raised hands. Free up to ' . $freeSize . ' people on ' . $starter['name'] . '; bigger webinars use credits, from ' . $lowestCredit . ' per person-hour',
+            'zoom' => 'Separate Zoom Webinars plan, from US$89/month billed monthly (US$66.67 billed yearly)',
+            'meet' => 'No webinar plan documented; live streaming on Enterprise editions',
+            'teams' => 'Teams webinars and town halls with Teams Enterprise: up to 1,000 interactive attendees',
+            'messenger' => 'Not documented',
+        ],
+        [
+            'label' => 'Built-in studio',
+            'meetly' => '<strong>Replaces OBS</strong>: scenes with cut or fade, cameras, screens and images placed anywhere, layers, audio mixer, branding kit. Recorded as you see it',
+            'zoom' => 'Zoom Webinars Plus adds a private backstage, layouts and scenes; webinars can stream out over RTMP',
+            'meet' => 'Not documented',
+            'teams' => 'Meeting themes with Teams Premium; events can take an external encoder over RTMP-In or SRT-In',
+            'messenger' => 'Not documented',
+        ],
+        [
             'label' => 'Recording',
-            'meetly' => '<strong>Every plan</strong>, in the browser, with studio effects (' . Plans::storageLabel($free['storageMb']) . ' to ' . Plans::storageLabel($business['storageMb']) . ' of storage)',
+            'meetly' => '<strong>Every plan</strong>, in the browser, with studio effects (' . Plans::storageLabel($free['storageMb']) . ' on Free, ' . Plans::storageLabel($starter['storageMb']) . ' on ' . $starter['name'] . ')',
             'zoom' => 'Basic: local only. Pro: local + 10 GB cloud',
             'meet' => 'Business Standard and up',
-            'teams' => 'Not on the free version; Essentials includes recordings and transcripts',
+            'teams' => 'Teams Essentials includes recordings and transcripts',
             'messenger' => 'Not documented',
         ],
         [
             'label' => 'Built-in video editor',
             'meetly' => '<strong>Yes</strong>: split, move, trim, cut, blur faces or screens, mute parts',
-            'zoom' => 'Trim cloud recordings; Zoom Clips for short videos',
-            'meet' => 'Not in Meet; Google Vids is a separate app',
-            'teams' => 'Through Clipchamp, when your Microsoft 365 licence includes it',
+            'zoom' => 'Trim cloud recordings',
+            'meet' => 'Not documented',
+            'teams' => 'Edit in Clipchamp, when your Microsoft 365 plan includes it (e.g. Business Standard or Premium)',
             'messenger' => 'Not documented',
         ],
         [
             'label' => 'Effects during the call',
-            'meetly' => '<strong>Live Studio</strong>: layouts, lower thirds, banners, frames, soundboard, music, falling effects, occasion packs, hot-seat timer',
-            'zoom' => 'Virtual backgrounds, Immersive View, avatars',
+            'meetly' => '<strong>Live Studio</strong>: backgrounds and blur, lower thirds, banners, frames, soundboard, music, falling effects, occasion packs',
+            'zoom' => 'Virtual backgrounds, filters, Immersive View, avatars',
             'meet' => 'Backgrounds, blur, filters; studio lighting on some editions',
-            'teams' => 'Backgrounds, blur, Together mode',
-            'messenger' => 'AI backgrounds, AR effects',
+            'teams' => 'Background blur and background images',
+            'messenger' => 'AI backgrounds, noise suppression',
         ],
         [
-            'label' => 'Captions, transcripts & AI',
-            'meetly' => 'Live captions; AI transcripts on every plan (' . $free['transcriptionMinutes'] . ' min/month on Free); <strong>AI highlight clips</strong> from ' . $starter['name'],
-            'zoom' => 'Automated captions on Basic; transcripts and unlimited AI summaries on Pro',
-            'meet' => 'Live captions for everyone; transcripts and Gemini notes from Business Standard',
+            'label' => 'Transcripts & AI',
+            'meetly' => 'Live captions; AI transcripts on every plan (' . $free['transcriptionMinutes'] . ' min/month on Free); <strong>AI highlight clips</strong> on ' . $starter['name'],
+            'zoom' => '3 AI summaries a month on Basic; transcripts and unlimited AI summaries on Pro',
+            'meet' => 'Transcripts and Gemini notes from Business Standard',
             'teams' => 'Intelligent recap needs a Teams Premium or Copilot licence',
             'messenger' => 'Not documented',
         ],
@@ -75,31 +93,35 @@
             'meetly' => '<strong>Prices in ₱; GCash or PayPal</strong>; no auto-renewal',
             'zoom' => 'GCash is a listed payment method in the Philippines',
             'meet' => 'Card payments; GCash not listed',
-            'teams' => 'Card payments; GCash not listed',
+            'teams' => 'Credit or debit card; other methods vary by country',
             'messenger' => 'Free, nothing to pay',
         ],
     ];
     $sources = [
         ['Zoom pricing', 'https://zoom.us/pricing'],
+        ['Zoom Webinars pricing', 'https://zoom.us/pricing/events'],
+        ['Zoom Webinars features', 'https://www.zoom.com/en/products/webinars/'],
+        ['Zoom: backgrounds and filters', 'https://www.zoom.com/en/products/virtual-meetings/features/backgrounds-filters/'],
         ['Zoom: supported payment methods (GCash)', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0061567'],
         ['Zoom: trimming cloud recordings', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0064204'],
         ['Google Workspace pricing (Philippines)', 'https://workspace.google.com/intl/en_ph/pricing'],
         ['Google Meet: free meeting limits', 'https://support.google.com/meet/answer/7317473'],
         ['Google Meet features by Workspace edition', 'https://knowledge.workspace.google.com/admin/meet/compare-meet-features-across-google-workspace-editions'],
+        ['Google Meet: backgrounds and effects', 'https://support.google.com/meet/answer/10058482'],
         ['Google: payment options by country', 'https://knowledge.workspace.google.com/admin/billing/payment-options-in-my-country'],
         ['Microsoft Teams Essentials', 'https://www.microsoft.com/en-us/microsoft-teams/essentials'],
-        ['Microsoft Teams business plans', 'https://www.microsoft.com/en-us/microsoft-teams/compare-microsoft-teams-business-options'],
         ['Microsoft Teams (free): meetings', 'https://support.microsoft.com/en-US/teams/free/meetings/create-a-meeting-in-microsoft-teams-free'],
-        ['Microsoft Teams: intelligent recap', 'https://learn.microsoft.com/en-us/microsoftteams/intelligent-recap-calls-meetings'],
+        ['Microsoft Teams: plan meetings, webinars and town halls', 'https://learn.microsoft.com/en-us/microsoftteams/plan-events'],
         ['Microsoft Clipchamp for work accounts', 'https://support.microsoft.com/en-gb/clipchamp/how-to-access-microsoft-clipchamp-with-your-work-or-school-account'],
+        ['Microsoft 365: payment methods', 'https://learn.microsoft.com/en-us/microsoft-365/commerce/billing-and-payments/manage-payment-methods'],
         ['Messenger Help: video calls', 'https://www.messenger.com/help/messenger-app/1414800065460231'],
-        ['Meta: Messenger Rooms update', 'https://about.fb.com/news/2020/04/introducing-messenger-rooms/'],
+        ['Meta: Messenger Rooms update', 'https://about.fb.com/news/2020/04/privacy-matters-messenger-rooms/'],
         ['Meta: AI backgrounds in Messenger calls', 'https://about.fb.com/news/2024/11/introducing-ai-backgrounds-noise-suppression-and-more-messenger-calling/'],
     ];
 @endphp
 <x-layouts.marketing
     title="Meetly vs Zoom, Google Meet, Teams & Messenger"
-    description="A fair comparison of Meetly with Zoom, Google Meet, Microsoft Teams and Messenger: free plans, list prices, recording, editing and studio effects."
+    description="A fair comparison of Meetly with Zoom, Google Meet, Microsoft Teams and Messenger: free plans, prices, webinars, recording and a built-in studio."
     :canonical="route('compare')"
     :schema="$schema">
 
@@ -116,9 +138,9 @@
             <h2 id="wins-title" class="sr-only">Where Meetly is ahead</h2>
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
-                    ['coins', 'Priced in pesos', Plans::money($starter['price']) . ' a month for meetings of up to ' . $starter['maxParticipants'] . ' people. Only the host needs a plan.'],
+                    ['coins', 'Priced in pesos', Plans::money($starter['price']) . ' a month for meetings of up to ' . $starter['maxParticipants'] . ' people, and pay-as-you-go credits for webinars of up to ' . $maxPeople . '.'],
                     ['wallet', 'GCash & PayPal', 'Pay for a month or a year. Nothing renews by itself, so there are no surprise charges.'],
-                    ['wand-sparkles', 'Studio + editor built in', 'Lower thirds, music and effects live, then cut, blur and mute without another app.'],
+                    ['wand-sparkles', 'Studio + editor built in', 'Scenes, layers and an audio mixer live, so you can drop OBS. Then cut, blur and mute without another app.'],
                     ['sparkles', 'AI clips', 'Transcripts on every plan, and AI highlight clips for reels from ' . $starter['name'] . '.'],
                 ] as [$icon, $title, $text])
                     <div class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
@@ -135,7 +157,7 @@
     <section id="table" class="py-16 sm:py-20" aria-labelledby="table-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Side by side" id="table-title" title="How the plans compare"
-                lead="Free plans and the cheapest paid plan of each, as published by each company. Competitor prices are their list prices in US dollars, per user." />
+                lead="Free plans, the cheapest paid plan of each, webinars and studio tools, as published by each company. Competitor prices are their list prices in US dollars, per user." />
             <p class="mt-6 text-center text-xs font-semibold text-ink-500 md:hidden">Swipe the table sideways to see every app <x-lucide-arrow-right class="inline size-3.5" /></p>
             <div class="mt-6 overflow-x-auto rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 md:mt-12">
                 <table class="w-full min-w-[66rem] text-left text-sm">
@@ -163,7 +185,7 @@
                 </table>
             </div>
             <p class="mt-4 text-xs leading-5 text-ink-500">
-                List prices as checked in December 2026; competitors may change them. Zoom, Google and Microsoft prices are the US-dollar list prices shown on their own pages (Google's Philippine page also shows US dollars), before tax.
+                List prices as checked in December 2026; competitors may change them. Every competitor fact comes from the company's own pages, checked on 8 December 2026. Zoom, Google and Microsoft prices are the US-dollar list prices shown on their own pages (Google's Philippine page also shows US dollars), before tax.
                 Messenger Rooms was discontinued in 2023, so we compare Messenger's group video calls. "Not documented" means we could not find it in the company's own help pages. <a href="#sources" class="font-semibold text-brand-700 hover:underline">Sources</a>
             </p>
         </div>
@@ -190,7 +212,7 @@
             </div>
             <div class="mt-5 rounded-3xl bg-ink-950 p-6 text-white sm:p-8">
                 <h3 class="text-lg font-extrabold">And Meetly's own limits</h3>
-                <p class="mt-2 leading-7 text-ink-300">Meetly is a new product. It runs in the browser rather than as a desktop app, and meetings top out at {{ $business['maxParticipants'] }} people on {{ $business['name'] }}. If you need town halls of 1,000 or a dial-in phone number, one of the tools above is the better choice. If you meet in groups of up to {{ $business['maxParticipants'] }} and want great-looking recordings for less, try Meetly.</p>
+                <p class="mt-2 leading-7 text-ink-300">Meetly is a new product. It runs in the browser rather than as a desktop app, and meetings and webinars top out at {{ $maxPeople }} people, using credits above {{ $freeSize }}. If you need town halls of 1,000 or a dial-in phone number, one of the tools above is the better choice. If you meet in groups of up to {{ $maxPeople }} and want great-looking recordings for less, try Meetly.</p>
             </div>
         </div>
     </section>
@@ -202,7 +224,7 @@
         <div class="container-page">
             <div class="rounded-3xl bg-ink-50 p-6 ring-1 ring-ink-100 sm:p-8">
                 <h2 id="sources-title" class="text-base font-extrabold text-ink-900">Sources</h2>
-                <p class="mt-1 text-xs text-ink-500">Checked on 7 December 2026. Product names and trademarks belong to their owners; Meetly is not affiliated with them.</p>
+                <p class="mt-1 text-xs text-ink-500">Checked on 8 December 2026. Product names and trademarks belong to their owners; Meetly is not affiliated with them.</p>
                 <ul class="mt-4 grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
                     @foreach ($sources as [$label, $url])
                         <li><a href="{{ $url }}" rel="nofollow noopener" target="_blank" class="inline-flex items-start gap-1.5 text-ink-600 hover:text-brand-700"><x-lucide-external-link class="mt-0.5 size-3.5 shrink-0" /> {{ $label }}</a></li>

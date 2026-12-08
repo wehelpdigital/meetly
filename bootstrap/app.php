@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\NoIndex;
 use App\Http\Middleware\TouchLastSeen;
 use App\Http\Middleware\VerifyAxisSignature;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'noindex' => NoIndex::class,
             'axis.signed' => VerifyAxisSignature::class,
+            'admin' => EnsureUserIsAdmin::class,
         ]);
         $middleware->web(append: [TouchLastSeen::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));

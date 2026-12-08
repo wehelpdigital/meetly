@@ -17,6 +17,7 @@ use Illuminate\Notifications\Notifiable;
 /**
  * A Meetly account. The plan (free | starter | pro | business) and its end
  * date are kept in step with DS AXIS; an ended paid plan reads as Free.
+ * `is_admin` opens /admin (never mass-assigned: meetly:admin or an admin grants it).
  */
 #[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'last_seen_at', 'axis_synced_at', 'usage_settled_at'])]
 #[Hidden(['password', 'remember_token'])]
@@ -41,7 +42,19 @@ class User extends Authenticatable implements MustVerifyEmail
             'axis_synced_at' => 'datetime',
             'usage_settled_at' => 'datetime',
             'brand' => 'array',
+            'is_admin' => 'boolean',
         ];
+    }
+
+    public function supportTickets(): HasMany
+    {
+        return $this->hasMany(SupportTicket::class);
+    }
+
+    /** May open /admin (a suspended admin may not). */
+    public function isAdmin(): bool
+    {
+        return (bool) $this->is_admin && ! $this->isSuspended();
     }
 
     public function rooms(): HasMany

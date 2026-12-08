@@ -4,14 +4,11 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\SyncClientToAxis;
-use App\Models\MeetMedia;
-use App\Models\MeetRecording;
-use App\Models\MeetRoom;
+use App\Services\Account\AccountDeletion;
 use App\Services\Media\MediaStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -106,7 +103,7 @@ class SettingsController extends Controller
         return redirect()->to(route('settings.index').'#brand')->with('success', 'Studio brand saved. Your next meeting uses it.');
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, AccountDeletion $deletion): RedirectResponse
     {
         $request->validateWithBag('delete', [
             'password' => ['required', 'current_password'],
@@ -118,27 +115,8 @@ class SettingsController extends Controller
 
         $user = $request->user();
 
-        MeetMedia::query()->where('usersId', $user->id)->get()->each(function (MeetMedia $media) {
-            MediaStorage::delete($media->path);
-            MediaStorage::delete($media->thumbPath);
-        });
-        MeetMedia::query()->where('usersId', $user->id)->update(['delete_status' => 'deleted']);
-        MeetRecording::query()->where('usersId', $user->id)->update(['delete_status' => 'deleted']);
-        MeetRoom::query()->where('usersId', $user->id)->update(['delete_status' => 'deleted']);
-        MediaStorage::delete($user->avatar_path);
-
         Auth::guard('web')->logout();
-        $user->forceFill([
-            'name' => 'Deleted account',
-            'email' => 'deleted+'.$user->id.'@meetly.invalid',
-            'phone' => null,
-            'avatar_path' => null,
-            'brand' => null,
-            'status' => 'suspended',
-            'status_reason' => 'Deleted by the account owner on '.now()->toDateString(),
-            'password' => Hash::make(bin2hex(random_bytes(16))),
-        ])->save();
-        SyncClientToAxis::dispatch($user->id);
+        $deletion->delete($user, 'Deleted by the account owner on '.now()->toDateString());
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

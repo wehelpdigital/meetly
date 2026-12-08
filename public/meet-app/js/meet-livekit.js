@@ -1,7 +1,9 @@
 /*
- * Meetly meeting room: large rooms on LiveKit (an SFU), in place of the
+ * Meetly meeting room: big rooms on LiveKit (an SFU), in place of the
  * mesh in meet-rtc.js. Same interface, so the stage, the recorder and the
- * controls do not know which one runs:
+ * controls do not know which one runs (Meet.engines.livekit; meet-engine.js
+ * makes it Meet.rtc and calls start() / stop() when the server moves the
+ * room up past 10 people or back down; the client library is loaded then):
  *
  *   Meet.rtc.peers           peerId -> LkPeer {id, cam(), extras(), audio, send()}
  *   Meet.rtc.broadcast(msg)  to everyone (LiveKit data messages, topic "meet")
@@ -29,19 +31,23 @@
  *   - reactions, sound effects, captions, chat and instant scene changes go
  *     over data messages; the HTTP poll keeps presence, billing and the
  *     chat's history (meet-core polls slower in large rooms).
- * If the large-room server cannot be reached, the stage says so ("We
- * couldn't connect to the large-room server") with a Try again button;
- * chat and the people list keep working through the poll.
+ * If LiveKit cannot be reached, the stage says so ("We couldn't connect the
+ * video") with a Try again button; chat and the people list keep working
+ * through the poll. A webinar's audience may not publish (its token says
+ * so): its mic and camera stay off, and when the host brings someone on
+ * stage the server changes their permission and the page publishes then.
  */
 (function () {
     'use strict';
 
     const Meet = window.Meet;
     const C = Meet.C;
-    const LK = window.LivekitClient || null;
+    let LK = window.LivekitClient || null; // loaded by meet-engine when the room moves to LiveKit
     const MAX_DATA = 15000; // bytes: bigger messages (a large scene) reach the others through the poll instead
 
-    const R = Meet.rtc = { peers: new Map(), ice: null, engine: 'livekit', state: 'idle', room: null };
+    const R = { peers: new Map(), ice: null, engine: 'livekit', state: 'idle', room: null, active: false };
+    Meet.engines = Meet.engines || {};
+    Meet.engines.livekit = R;
 
     // ------------------------------------------------------------------
     // The connection's state, on the stage
@@ -66,16 +72,16 @@
         stateEl.hidden = false;
         stateEl.classList.toggle('mt-lk-failed', state === 'failed');
         if (state === 'failed') {
-            stateEl.innerHTML = '<div class="mt-lk-card"><i class="bx bx-error-circle"></i><strong>We couldn’t connect to the large-room server</strong>'
+            stateEl.innerHTML = '<div class="mt-lk-card"><i class="bx bx-error-circle"></i><strong>We couldn’t connect the video</strong>'
                 + '<span>' + Meet.esc(message || 'The connection did not open.') + '</span>'
                 + '<span class="mt-lk-hint">Chat and the people list still work. Check your internet, then try again.</span>'
                 + '<button type="button" class="btn btn-primary btn-sm" data-lk-retry="1"><i class="bx bx-revision me-1"></i>Try again</button></div>';
         } else {
-            stateEl.innerHTML = '<div class="mt-lk-pill"><i class="bx bx-loader-alt bx-spin"></i> ' + (state === 'reconnecting' ? 'Reconnecting to the large-room server…' : 'Connecting to the large-room server…') + '</div>';
+            stateEl.innerHTML = '<div class="mt-lk-pill"><i class="bx bx-loader-alt bx-spin"></i> ' + (state === 'reconnecting' ? 'Reconnecting the video…' : 'Connecting the video…') + '</div>';
         }
     }
     document.addEventListener('click', (e) => {
-        if (e.target.closest && e.target.closest('[data-lk-retry]')) {
+        if (R.active && e.target.closest && e.target.closest('[data-lk-retry]')) {
             retries = 0;
             start();
         }
@@ -322,19 +328,23 @@
     }
 
     async function start() {
-        if (starting || closed || Meet.me.status !== 'in') return;
-        if (!LK) {
-            setState('failed', 'The large-room software did not load. Reload the page.');
-            return;
-        }
+        if (starting || closed || !R.active || Meet.me.status !== 'in') return;
         if (C.livekit && C.livekit.configured === false) {
-            setState('failed', 'Large rooms are switched off on Meetly right now.');
+            setState('failed', 'Big meetings are switched off on Meetly right now.');
             return;
         }
         starting = true;
         clearTimeout(retryTimer);
         setState(retries ? 'reconnecting' : 'connecting');
         try {
+            LK = LK || window.LivekitClient || null;
+            if (!LK && Meet.engine && Meet.engine.loadLiveKit) LK = await Meet.engine.loadLiveKit().catch(() => null);
+            if (!LK) {
+                const err = new Error('The video software for big meetings did not load. Check your internet, then try again.');
+                err.status = 400; // no automatic retries: the button tries again
+                throw err;
+            }
+            if (closed) return;
             if (room) {
                 try {
                     await room.disconnect(false);
@@ -343,6 +353,7 @@
             }
             const access = await Meet.api('livekitToken', {});
             if (closed) return;
+            R.canPublish = access.canPublish !== false;
             room = R.room = new LK.Room(roomOptions());
             wire(room);
             await room.connect(access.url, access.token, { autoSubscribe: true });
@@ -364,12 +375,22 @@
             if (!room.canPlaybackAudio) Meet.emit('autoplay-blocked');
             syncLocal();
         } catch (e) {
-            console.warn('Meet: the large-room server did not answer', e);
+            console.warn('Meet: LiveKit did not answer', e);
+            if (closed) return;
+            if (e && e.status === 409) {
+                // the room is back on direct connections: the next poll moves this page too
+                setState('idle');
+                Meet.pollSoon();
+                return;
+            }
             const msg = e && e.status ? e.message : 'The connection did not open (' + ((e && e.message) || 'no answer') + ').';
             retries++;
+            if (room) room.disconnect(false).catch(() => null);
+            room = R.room = null;
+            R.peers.forEach((p, id) => dropPeer(id));
             setState('failed', msg);
             // a few tries on our own, then the button
-            if (!closed && retries < 3 && !(e && e.status && e.status < 500)) retryTimer = setTimeout(() => start(), 2500 * retries);
+            if (retries < 3 && !(e && e.status && e.status < 500)) retryTimer = setTimeout(() => start(), 2500 * retries);
         } finally {
             starting = false;
         }
@@ -398,6 +419,13 @@
             if (from && from !== Meet.me.peerId) Meet.emit('dc', msg, from);
         });
         rm.on(E.AudioPlaybackStatusChanged, (playing) => !playing && Meet.emit('autoplay-blocked'));
+        // a host brought me on stage (or sent me back): publish what I may
+        rm.on(E.ParticipantPermissionsChanged, (prev, part) => {
+            if (part && part !== rm.localParticipant) return;
+            const perm = rm.localParticipant && rm.localParticipant.permissions;
+            R.canPublish = !perm || perm.canPublish !== false;
+            syncLocal();
+        });
         rm.on(E.Reconnecting, () => setState('reconnecting'));
         rm.on(E.Reconnected, () => setState('connected'));
         rm.on(E.Disconnected, (reason) => {
@@ -413,7 +441,7 @@
                 setState('failed', 'You joined this meeting in another tab or device, so this one was disconnected.');
                 return;
             }
-            setState('failed', 'The connection to the large-room server dropped.');
+            setState('failed', 'The video connection dropped.');
             retries++;
             if (retries < 4) retryTimer = setTimeout(() => start(), 2000 * retries);
         });
@@ -447,11 +475,18 @@
         if (!room || room.state !== 'connected') return;
         const M = Meet.media;
         const T = LK.Track.Source;
-        await one(local, 'mic', M.micTrack || null, { source: T.Microphone, name: 'mic' });
-        await one(local, 'cam', M.camTrack() || null, { source: T.Camera, name: 'cam', simulcast: true });
+        const lp = room.localParticipant;
+        // the server unpublished them (permission taken back): forget them, so they publish again when allowed
+        const live = new Set(Array.from(lp.trackPublications.values()).map((pub) => pub.trackSid));
+        for (const key of ['mic', 'cam']) if (local[key] && local[key].pub && !live.has(local[key].pub.trackSid)) local[key] = null;
+        for (const [key, v] of Array.from(local.screens)) if (v && v.pub && !live.has(v.pub.trackSid)) local.screens.delete(key);
+        // a webinar's audience: nothing to publish until a host brings them on stage
+        const may = R.canPublish !== false && (!Meet.canSpeak || Meet.canSpeak());
+        await one(local, 'mic', may ? M.micTrack || null : null, { source: T.Microphone, name: 'mic' });
+        await one(local, 'cam', may ? M.camTrack() || null : null, { source: T.Camera, name: 'cam', simulcast: true });
         // screens and extra cameras: video (and a shared tab's sound)
         const want = new Map();
-        for (const s of M.screens) {
+        for (const s of may ? M.screens : []) {
             const v = s.stream.getVideoTracks()[0];
             const a = s.stream.getAudioTracks()[0];
             if (v) want.set((s.kind === 'cam2' ? 'cam2:' : 'screen:') + s.id, { mst: v, opts: { source: s.kind === 'cam2' ? T.Unknown : T.ScreenShare, name: (s.kind === 'cam2' ? 'cam2:' : 'screen:') + s.id, simulcast: s.kind === 'cam2' } });
@@ -460,8 +495,9 @@
         for (const key of Array.from(local.screens.keys())) if (!want.has(key)) await one(local.screens, key, null);
         for (const [key, w] of want) await one(local.screens, key, w.mst, w.opts);
     }
-    Meet.on('local-tracks', () => syncLocal());
-    Meet.on('local-screens', () => syncLocal());
+    Meet.on('local-tracks', () => room && syncLocal());
+    Meet.on('local-screens', () => room && syncLocal());
+    Meet.on('can-speak', () => room && syncLocal());
 
     // ------------------------------------------------------------------
     // The interface the page uses
@@ -490,13 +526,34 @@
         room = R.room = null;
         setState('closed');
     };
+    /** Becomes the room's engine (meet-engine.js): connects once I am in the room, and publishes my mic, camera and screens. */
+    R.start = function () {
+        R.active = true;
+        closed = false;
+        retries = 0;
+        start();
+    };
+    /** Direct connections take over: leave LiveKit (its sound and level meters go with each person). */
+    R.stop = function () {
+        R.active = false;
+        closed = true;
+        clearTimeout(retryTimer);
+        R.peers.forEach((p, id) => dropPeer(id));
+        const rm = room;
+        room = R.room = null;
+        local.mic = null;
+        local.cam = null;
+        local.screens.clear();
+        setState('idle');
+        return rm ? rm.disconnect(false).catch(() => null) : Promise.resolve();
+    };
     R.setIce = function (ice) {
         R.ice = ice; // LiveKit hands out its own ICE servers
     };
 
     // in the room (the first poll that says so): connect; out of it: leave
     Meet.on('people', () => {
-        if (Meet.me.status === 'in' && !room && !starting && !closed && R.state !== 'failed') start();
+        if (R.active && Meet.me.status === 'in' && !room && !starting && !closed && R.state !== 'failed') start();
     });
     Meet.on('status', (status) => {
         if (status !== 'in' && status !== 'waiting' && room) R.closeAll();
@@ -513,13 +570,12 @@
         document.addEventListener('click', unlock);
     });
 
-    // before joining: a large room that cannot run says so at once
-    if (!LK || (C.livekit && C.livekit.configured === false)) {
+    // before joining: a room running on LiveKit right now that cannot connect says so at once
+    if (C.engine === 'livekit' && C.livekit && C.livekit.configured === false) {
         document.addEventListener('DOMContentLoaded', () => {
             const note = document.getElementById('mtPreNote');
             if (note) {
-                note.insertAdjacentHTML('beforeend', '<div class="text-warning mt-1"><i class="bx bx-error"></i> '
-                    + (!LK ? 'The large-room software did not load. Reload the page.' : 'Large rooms are switched off on Meetly right now, so this meeting can’t start. Ask the host for a standard-room link.') + '</div>');
+                note.insertAdjacentHTML('beforeend', '<div class="text-warning mt-1"><i class="bx bx-error"></i> Big meetings are switched off on Meetly right now, so the video may not connect. Chat still works.</div>');
             }
         });
     }

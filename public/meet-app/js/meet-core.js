@@ -12,14 +12,19 @@
  * Classic script, no build step. Order on the page: Studio's compositor
  * (studio-core/-render/-fx/-stickers/-decor/-calendar/-occasions), then
  * meet-core, meet-sfx, meet-backgrounds, meet-media, then the connections
- * (meet-rtc for a standard room, or meet-livekit for a large room, with the
- * same Meet.rtc interface), then meet-stage, meet-recorder, meet-ui.
+ * (meet-rtc: browser to browser, up to 10 people; meet-livekit: LiveKit for
+ * bigger rooms; both with the same Meet.rtc interface) and meet-engine, which
+ * picks the one the server says and switches in place when the room grows or
+ * shrinks, then meet-stage, meet-recorder, meet-ui and meet-webinar.
  *
- *   Meet.large             a large room (LiveKit): fast events go over its data
+ *   Meet.large             the room runs on LiveKit right now (meet-engine keeps
+ *                          it up to date): fast events go over its data
  *                          messages, so the poll (presence, billing) runs slower
- *   events 'limit' (limit, hours) on every poll: the plan's countdown in the
- *                          last 5 minutes, and (hosts of large rooms) the
- *                          large-room minutes left
+ *   events 'limit' (limit, credits) on every poll: the plan's countdown in the
+ *                          last 5 minutes, and (hosts of rooms that use
+ *                          credits) the credits left: meet-engine shows them
+ *          'poll' (data)   every poll's answer while in the room (the stage
+ *                          of a webinar: meet-webinar)
  */
 (function () {
     'use strict';
@@ -61,8 +66,12 @@
     // nobody's camera)
     // ------------------------------------------------------------------
 
-    /** A large room (LiveKit, meet-livekit.js) or a standard one (the mesh, meet-rtc.js). */
+    /** On LiveKit right now (meet-livekit.js) or browser to browser (meet-rtc.js): meet-engine.js follows the server. */
     Meet.large = C.engine === 'livekit';
+    /** A webinar (meet-webinar.js): guests join the audience with just a name and talk only on the stage. */
+    Meet.webinar = !!C.webinar;
+    /** A guest of a webinar (the owner hosts): no camera or microphone check before joining. */
+    Meet.audienceFirst = Meet.webinar && !C.ticket;
 
     const UA = navigator.userAgent || '';
     Meet.ios = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -363,7 +372,7 @@
             Meet.room = Object.assign({}, was, d.room);
             Meet.emit('room', Meet.room, was);
         }
-        Meet.emit('limit', d.limit || null, d.hours || null);
+        Meet.emit('limit', d.limit || null, d.credits || null);
         if (typeof d.recording === 'boolean' && d.recording !== Meet.recordingOn) {
             Meet.recordingOn = d.recording;
             Meet.emit('recording', d.recording);
@@ -409,6 +418,7 @@
                 cursor.sv = Math.max(cursor.sv, d.sceneVersion);
             }
         }
+        Meet.emit('poll', d);
     }
     /** The scene version this page has applied (data channels can bring a newer one before the server does). */
     Meet.sceneVersion = () => cursor.sv;

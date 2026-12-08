@@ -1,8 +1,9 @@
 {{-- The meeting room (/m/{code}, MeetRoomController@show): no login needed; the room's owner, signed in, is the host.
      window.MEET = $config. Everything live happens in public/meet-app/js (meet-core → meet-ui); the stage is drawn with
-     the Studio compositor (public/studio-app/js). A standard room connects browsers directly (meet-rtc.js); a large
-     room goes through LiveKit (vendor/livekit-client.umd.js + meet-livekit.js, same interface). No Vite here: the
-     page stands on its own (public/meet-app/css/meet.css). --}}
+     the Studio compositor (public/studio-app/js). Both connection engines are on the page, with the same interface:
+     peer-to-peer (meet-rtc.js, up to 10 people) and LiveKit (meet-livekit.js + vendor/livekit-client.umd.js, loaded
+     when the room grows); meet-engine.js follows the server's choice in place. Webinars (audience, stage, raised
+     hands) are meet-webinar.js + meet-webinar.css. No Vite here: the page stands on its own (public/meet-app/css). --}}
 @php
     use App\Services\Media\MediaStorage;
     $v = fn (string $path) => MediaStorage::versioned($path);
@@ -23,6 +24,8 @@
     <link href="{{ $fontsUrl }}" rel="stylesheet">
     <link href="{{ $v('meet-app/vendor/boxicons/boxicons.min.css') }}" rel="stylesheet">
     <link href="{{ $v('meet-app/css/meet.css') }}" rel="stylesheet">
+    <link href="{{ $v('meet-app/css/meet-webinar.css') }}" rel="stylesheet">
+    <link href="{{ $v('meet-app/css/meet-studio.css') }}" rel="stylesheet">
 </head>
 <body class="mt-body">
 
@@ -69,7 +72,7 @@
                 <button class="btn btn-primary btn-lg w-100" id="mtJoinBtn" type="submit"><i class="bx bx-log-in-circle"></i><span>Join now</span></button>
                 <div class="mt-pre-note" id="mtPreNote"></div>
             </form>
-            <div class="mt-pre-code">Meeting code <b>{{ $config['prettyCode'] }}</b>@if ($large) · Large room @endif</div>
+            <div class="mt-pre-code">{{ ($config['mode'] ?? 'meeting') === 'webinar' ? 'Webinar' : 'Meeting' }} code <b>{{ $config['prettyCode'] }}</b></div>
         </div>
     </div>
 </section>
@@ -221,7 +224,7 @@
 @if ($large)
 <script src="{{ $v('meet-app/vendor/livekit-client.umd.js') }}"></script>
 @endif
-@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-media', $large ? 'meet-livekit' : 'meet-rtc', 'meet-stage', 'meet-recorder', 'meet-ui'] as $file)
+@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-media', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar'] as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

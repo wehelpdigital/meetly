@@ -45,6 +45,12 @@ class MarketingPagesTest extends TestCase
         ];
     }
 
+    /** @return array<string, array{0: string}> every marketing page's route name */
+    public static function pageRoutes(): array
+    {
+        return array_map(fn (array $page): array => [$page[0]], self::pages());
+    }
+
     /**
      * @param  list<string>  $expectedTypes
      */
@@ -65,7 +71,7 @@ class MarketingPagesTest extends TestCase
         }
     }
 
-    #[DataProvider('pages')]
+    #[DataProvider('pageRoutes')]
     public function test_each_page_has_a_short_unique_title_and_description(string $routeName): void
     {
         $html = $this->get(route($routeName))->assertOk()->getContent();
@@ -90,30 +96,47 @@ class MarketingPagesTest extends TestCase
         $this->assertSame($titles->count(), $titles->unique()->count());
     }
 
-    public function test_the_software_application_offers_match_the_plans(): void
+    public function test_the_software_application_offers_match_the_plans_and_credits(): void
     {
         $graph = $this->graph($this->get(route('pricing')));
         $app = collect($graph)->firstWhere('@type', 'SoftwareApplication');
 
         $this->assertNotNull($app);
-        $prices = collect($app['offers'])->pluck('price')->map(fn ($price) => (float) $price)->all();
+        $offers = collect($app['offers']);
+        $prices = $offers->pluck('price')->filter()->map(fn ($price) => (float) $price)->all();
         $this->assertContains((float) Plans::get('starter')['price'], $prices);
         $this->assertSame('PHP', $app['offers'][0]['priceCurrency']);
+        $this->assertNull($offers->firstWhere('name', 'Meetly Pro'));
+        $this->assertNull($offers->firstWhere('name', 'Meetly Business'));
+
+        $credits = $offers->firstWhere('name', 'Meetly credits');
+        $this->assertNotNull($credits);
+        $unitPrices = collect($credits['priceSpecification'])->pluck('price')->map(fn ($price) => (float) $price)->all();
+        $this->assertSame([10.0, 9.0, 8.0], $unitPrices);
     }
 
-    public function test_the_pricing_page_shows_every_plan_and_the_hour_pack(): void
+    public function test_the_pricing_page_shows_free_starter_and_the_credits_calculator(): void
     {
         $response = $this->get(route('pricing'))->assertOk();
 
-        foreach (Plans::all() as $plan) {
-            if ($plan['active']) {
-                $response->assertSee($plan['name']);
-            }
-        }
-        $response->assertSee(Plans::money(Plans::get('starter')['price']))
-            ->assertSee('+'.Plans::hourPack()['hours'].' hours')
+        $response->assertSee(Plans::get('free')['name'])
+            ->assertSee(Plans::get('starter')['name'])
+            ->assertSee(Plans::money(Plans::get('starter')['price']))
+            ->assertSee('id="pricing-calc-people"', false)
+            ->assertSee('id="pricing-calc-hours"', false)
+            ->assertSee('id="credits"', false)
+            ->assertSee('1 credit = 1 person for 1 hour')
+            ->assertSee(Plans::money(10))
+            ->assertSee(Plans::money(9))
+            ->assertSee(Plans::money(8))
             ->assertSee('GCash')
-            ->assertSee('PayPal');
+            ->assertSee('PayPal')
+            ->assertDontSee('Upgrade to Pro')
+            ->assertDontSee('hour pack')
+            ->assertDontSee('large-room hours');
+
+        // "BusinessApplication" is the schema.org category, not a plan.
+        $this->assertDoesNotMatchRegularExpression('/\b(Pro|Business)\b(?!Application)/', strip_tags($response->getContent()));
     }
 
     public function test_guests_choose_a_plan_by_registering(): void
@@ -121,7 +144,28 @@ class MarketingPagesTest extends TestCase
         $this->get(route('pricing'))
             ->assertOk()
             ->assertSee(route('register', ['plan' => 'starter']), false)
-            ->assertSee(route('register', ['plan' => 'pro']), false);
+            ->assertDontSee(route('register', ['plan' => 'pro']), false)
+            ->assertDontSee(route('register', ['plan' => 'business']), false);
+    }
+
+    public function test_the_home_and_features_pages_sell_webinars_and_the_studio(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('id="webinars"', false)
+            ->assertSee('Replace OBS')
+            ->assertSee(route('pricing').'#credits', false);
+
+        $this->get(route('features'))
+            ->assertOk()
+            ->assertSee('id="webinars"', false)
+            ->assertSee('A studio that replaces OBS');
+
+        $this->get(route('studio'))
+            ->assertOk()
+            ->assertSee('id="replace-obs"', false)
+            ->assertSee('Audio mixer')
+            ->assertSee('Branding kit');
     }
 
     public function test_signed_in_users_choose_a_plan_from_billing(): void
@@ -163,8 +207,12 @@ class MarketingPagesTest extends TestCase
         $this->get(route('compare'))
             ->assertOk()
             ->assertSee('List prices as checked in December 2026; competitors may change them')
+            ->assertSee('Checked on 8 December 2026')
             ->assertSee('id="sources"', false)
-            ->assertSee('zoom.com', false);
+            ->assertSee('zoom.com', false)
+            ->assertSee('Webinars')
+            ->assertSee('Built-in studio')
+            ->assertSee('https://zoom.us/pricing/events', false);
     }
 
     public function test_the_use_cases_page_has_its_anchors(): void

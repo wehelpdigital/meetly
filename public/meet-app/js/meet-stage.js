@@ -88,6 +88,7 @@
         return { primary: c.primary || '#6E5BFF', accent: c.accent || '#FF5C4D', name: (C.brand && C.brand.name) || '', logo: brandLogo && brandLogo.complete && brandLogo.naturalWidth ? brandLogo : null };
     };
     const env = { getSource: () => null, theme: (id) => S.theme(id), logo: (t) => themeLogo(t), bounds: null };
+    S.env = env; // Studio's text renderer's view of the room (meet-scenes.js draws lower thirds with it)
 
     // ------------------------------------------------------------------
     // Sources: who and what can be on the stage
@@ -126,15 +127,21 @@
     const ready = (el) => !!el && (el.tagName === 'CANVAS' ? el.width > 2 : el.tagName === 'IMG' ? el.complete && el.naturalWidth > 0 : el.readyState >= 2 && el.videoWidth > 0);
     const dims = (el) => (el.tagName === 'CANVAS' ? [el.width, el.height] : el.tagName === 'IMG' ? [el.naturalWidth, el.naturalHeight] : [el.videoWidth, el.videoHeight]);
 
-    /** Everything that could be on stage, in order: [{key, kind: cam|screen|media, ...}] */
-    S.sources = function () {
+    /**
+     * Everything that could be on stage, in order: [{key, kind: cam|screen|media, ...}].
+     * opts.all: also the people taken off the stage and those a large room leaves out
+     * (a Studio source can show any one person: meet-scenes.js).
+     */
+    S.sources = function (opts) {
+        const all = !!(opts && opts.all);
         const out = [];
         const sc = S.scene;
-        const hidden = new Set(sc.hidden || []);
+        const hidden = new Set(all ? [] : sc.hidden || []);
         const me = Meet.me.peerId;
         const people = Array.from(Meet.people.values()).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
         if (me && !Meet.people.has(me) && Meet.me.status === 'in') people.unshift({ peerId: me, name: Meet.me.name, headline: Meet.me.headline, role: Meet.me.role, meta: Meet.meta() });
         for (const p of people) {
+            if (Meet.isOffStage && Meet.isOffStage(p)) continue; // a webinar's audience (meet-webinar.js)
             const self = p.peerId === me;
             const meta = self ? Meet.meta() : p.meta || {};
             let el = null;
@@ -161,7 +168,7 @@
                 out.push({ key, kind: x.kind === 'cam2' ? 'cam2' : 'screen', self, owner: src.name, name: x.kind === 'cam2' ? src.name : (src.name || 'Someone') + '’s screen', el: ready(v) ? v : null });
             }
         }
-        capTiles(out);
+        if (!all) capTiles(out);
         for (const m of sc.media || []) {
             const key = 'media:' + m.id;
             if (hidden.has(key) || m.onStage === false) continue;
@@ -218,8 +225,8 @@
         return rects;
     }
 
-    S.modeFor = function (cams, shows) {
-        let mode = S.scene.layout || 'auto';
+    S.modeFor = function (cams, shows, layoutKey) {
+        let mode = layoutKey || S.scene.layout || 'auto';
         if (mode === 'auto') mode = shows.length ? 'screen' : cams.length <= 1 ? 'solo' : cams.length === 2 ? 'side' : 'grid';
         if ((mode === 'screen' || mode === 'pip') && !shows.length) mode = cams.length <= 1 ? 'solo' : 'grid';
         // a screen or video someone just put up is never hidden by a cameras-only layout
@@ -236,16 +243,23 @@
         return cams.length ? cams[0].key : null;
     }
 
-    function layout(list) {
-        const W = S.W, H = S.H;
+    /**
+     * The auto layouts. box: [x, y, w, h] px to lay out in (the whole stage
+     * by default; a Studio "People" source passes its own box), opts:
+     * {layout: a layout key instead of the room's, banner: leave room for the banner}.
+     */
+    function layout(list, box, opts) {
+        opts = opts || {};
+        const ox = box ? box[0] : 0, oy = box ? box[1] : 0;
+        const W = box ? box[2] : S.W, H = box ? box[3] : S.H;
         const m = Math.round(H * 0.035), gap = Math.round(H * 0.018);
         const cams = list.filter((s) => s.kind === 'cam' || s.kind === 'cam2');
         let shows = list.filter((s) => s.kind === 'screen' || s.kind === 'media');
         const sp = S.scene.spotlight;
         if (sp && shows.some((s) => s.key === sp)) shows = shows.filter((s) => s.key === sp).concat(shows.filter((s) => s.key !== sp));
-        const mode = S.modeFor(cams, shows);
+        const mode = S.modeFor(cams, shows, opts.layout);
         const rects = new Map();
-        const top = S.scene.banner ? H * 0.085 : 0; // room for the banner at the bottom
+        const top = (opts.banner !== undefined ? opts.banner : S.scene.banner) ? S.H * 0.085 : 0; // room for the banner at the bottom
         const AH = H - 2 * m - top;
         if (mode === 'grid' || !cams.length && !shows.length) {
             const all = cams.concat(shows);
@@ -284,8 +298,13 @@
             cams.forEach((c) => rects.set(c.key, c.key === fk ? [W - m - bw, H - top - m - bh, bw, bh] : null));
             shows.slice(1).forEach((s) => rects.set(s.key, null));
         }
+        if (ox || oy) for (const r of rects.values()) if (r) {
+            r[0] += ox;
+            r[1] += oy;
+        }
         return { mode, rects };
     }
+    S.layout = layout;
 
     // ------------------------------------------------------------------
     // Drawing helpers
@@ -305,19 +324,45 @@
     const font = (w, px, fam) => w + ' ' + Math.round(px) + 'px "' + (fam || 'Plus Jakarta Sans') + '", "Segoe UI", Arial, sans-serif';
     const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
 
-    function drawCover(g, el, x, y, w, h, fy) {
-        const [sw, sh] = dims(el);
-        if (!sw || !sh) return;
-        const s = Math.max(w / sw, h / sh);
-        const dw = sw * s, dh = sh * s;
-        g.drawImage(el, x + (w - dw) / 2, y + (h - dh) * (fy === undefined ? 0.5 : fy), dw, dh);
+    /**
+     * A picture into a box: fit cover (fills the box, the overflow is cut off
+     * from the source, so no clipping is needed) or contain (all of it, centred).
+     * crop: [left, top, right, bottom] fractions trimmed off the source first;
+     * fy: where a cover crop sits vertically (0 top .. 1 bottom).
+     */
+    function drawFit(g, el, x, y, w, h, fit, crop, fy) {
+        let [sw, sh] = dims(el);
+        if (!sw || !sh || w < 1 || h < 1) return;
+        let sx = 0, sy = 0;
+        if (crop) {
+            const l = clamp(+crop[0] || 0, 0, 0.95), t = clamp(+crop[1] || 0, 0, 0.95), r = clamp(+crop[2] || 0, 0, 0.95), b = clamp(+crop[3] || 0, 0, 0.95);
+            sx = sw * l;
+            sy = sh * t;
+            sw *= Math.max(0.02, 1 - l - r);
+            sh *= Math.max(0.02, 1 - t - b);
+        }
+        if (fit === 'contain') {
+            const s = Math.min(w / sw, h / sh);
+            g.drawImage(el, sx, sy, sw, sh, x + (w - sw * s) / 2, y + (h - sh * s) / 2, sw * s, sh * s);
+            return;
+        }
+        const ba = w / h;
+        if (sw / sh > ba) {
+            const nw = sh * ba;
+            sx += (sw - nw) / 2;
+            sw = nw;
+        } else {
+            const nh = sw / ba;
+            sy += (sh - nh) * (fy === undefined ? 0.5 : fy);
+            sh = nh;
+        }
+        g.drawImage(el, sx, sy, sw, sh, x, y, w, h);
     }
-    function drawContain(g, el, x, y, w, h) {
-        const [sw, sh] = dims(el);
-        if (!sw || !sh) return;
-        const s = Math.min(w / sw, h / sh);
-        g.drawImage(el, x + (w - sw * s) / 2, y + (h - sh * s) / 2, sw * s, sh * s);
-    }
+    S.drawFit = drawFit;
+    S.ready = ready;
+    S.dims = dims;
+    S.font = font;
+    S.ease = ease;
 
     function backdrop(g, W, H) {
         const b = S.scene.backdrop || 'brand';
@@ -364,15 +409,23 @@
         return 'rgba(' + rgb(hex).join(',') + ',' + a + ')';
     }
     S.hexA = hexA;
+    S.backdrop = backdrop;
+    S.mix = mix;
 
-    function drawTile(g, src, r, alpha, now) {
+    /**
+     * One picture of a person, a screen or a video. opts (a Studio source,
+     * meet-scenes.js): {fit: cover|contain, crop: [l, t, r, b], rad: corner
+     * radius as a share of the short side, names: false (no name tag)}.
+     */
+    function drawTile(g, src, r, alpha, now, opts) {
+        opts = opts || {};
         const [x, y, w, h] = r;
         const W = S.W;
-        const rad = Math.round(Math.min(w, h) * 0.045);
+        const rad = Math.round(Math.min(w, h) * (opts.rad !== undefined ? opts.rad : 0.045));
         const c = S.theme().colors || {};
         const speaking = src.kind === 'cam' && Meet.levels.speaking.has(src.self ? 'me' : src.key) && src.mic;
         g.save();
-        g.globalAlpha = alpha;
+        g.globalAlpha *= alpha;
         // shadow under the tile
         g.save();
         g.shadowColor = 'rgba(0,0,0,.35)';
@@ -386,13 +439,12 @@
         rr(g, x, y, w, h, rad);
         g.clip();
         if (src.el) {
-            if (src.kind === 'screen' || src.kind === 'media') {
+            const fit = opts.fit || (src.kind === 'screen' || src.kind === 'media' ? 'contain' : 'cover');
+            if (fit === 'contain') {
                 g.fillStyle = '#0b0d12';
                 g.fillRect(x, y, w, h);
-                drawContain(g, src.el, x, y, w, h);
-            } else {
-                drawCover(g, src.el, x, y, w, h, 0.42);
             }
+            drawFit(g, src.el, x, y, w, h, fit, opts.crop, src.kind === 'cam' ? 0.42 : 0.5);
         } else if (src.kind === 'cam') {
             const col = Meet.colorFor(src.key);
             const gr = g.createLinearGradient(x, y, x + w, y + h);
@@ -441,7 +493,7 @@
         // name tag (hidden while that person's lower third shows)
         const lower = S.scene.lower && S.scene.lower[src.key];
         const lowerOn = lower && (!lower.end || Meet.stageT() < lower.end);
-        if (S.scene.names !== false && !lowerOn && src.name && h > S.H * 0.12) {
+        if (S.scene.names !== false && opts.names !== false && !lowerOn && src.name && h > S.H * 0.12) {
             const px = clamp(h * 0.055, S.H * 0.016, S.H * 0.03);
             g.font = font(600, px, S.theme().bodyFont);
             const label = src.name + (src.kind === 'cam' && src.self ? ' (you)' : '');
@@ -473,6 +525,7 @@
         }
         g.restore();
     }
+    S.drawTile = drawTile;
     function micOff(g, cx, cy, s) {
         g.save();
         g.strokeStyle = '#ff6b6b';
@@ -520,7 +573,8 @@
         if (!R || !S.scene.lower) return;
         for (const src of list) {
             const lw = S.scene.lower[src.key];
-            const r = S.tiles.get(src.key) && S.tiles.get(src.key).cur;
+            // where that person is now: the Studio scene's biggest picture of them (meet-scenes.js), else their tile
+            const r = (S.rectOf && S.rectOf(src.key)) || (S.tiles.get(src.key) && S.tiles.get(src.key).cur);
             if (!lw || !r || (lw.end && t >= lw.end)) continue;
             const [x, y, w, h] = r;
             const size = clamp(h / S.H * 1.05, 0.42, 0.95);
@@ -540,41 +594,50 @@
             } catch (e) { /* skip this frame */ }
         }
     }
+    S.drawLowers = drawLowers;
 
-    function drawBanner(g, t) {
+    /** The banner, across the bottom, or in box ([x, y, w, h] px: a Studio "Banner" source). */
+    function drawBanner(g, t, box) {
         const b = S.scene.banner;
         if (!b || !b.text) return;
-        const W = S.W, H = S.H, th = S.theme(), c = th.colors || {};
-        const bh = H * 0.075, y = H - bh;
+        const th = S.theme(), c = th.colors || {};
+        const x0 = box ? box[0] : 0, W = box ? box[2] : S.W;
+        const bh = box ? box[3] : S.H * 0.075, y = box ? box[1] : S.H - bh;
         const k = clamp((t - (b.start || 0)) / 0.5, 0, 1);
         g.save();
-        g.globalAlpha = k;
+        g.globalAlpha *= k;
+        if (box) {
+            g.beginPath();
+            g.rect(x0, y, W, bh);
+            g.clip();
+        }
         g.translate(0, (1 - ease(k)) * bh);
         g.fillStyle = c.primary || '#6E5BFF';
-        g.fillRect(0, y, W, bh);
+        g.fillRect(x0, y, W, bh);
         g.fillStyle = c.accent || '#FF5C4D';
-        g.fillRect(0, y, W, Math.max(2, bh * 0.06));
+        g.fillRect(x0, y, W, Math.max(2, bh * 0.06));
         g.font = font(700, bh * 0.42, th.headingFont);
         g.fillStyle = c.text || '#ffffff';
         g.textBaseline = 'middle';
         if (b.mode === 'ticker') {
             const text = b.text + '     •     ';
             const tw = g.measureText(text).width;
-            const speed = W * 0.07;
-            let x = -(((t - (b.start || 0)) * speed) % tw);
+            const speed = S.W * 0.07;
+            let x = x0 - (((t - (b.start || 0)) * speed) % tw);
             g.save();
             g.beginPath();
-            g.rect(0, y, W, bh);
+            g.rect(x0, y, W, bh);
             g.clip();
             g.textAlign = 'left';
-            for (; x < W; x += tw) g.fillText(text, x, y + bh * 0.55);
+            for (; x < x0 + W; x += tw) g.fillText(text, x, y + bh * 0.55);
             g.restore();
         } else {
             g.textAlign = 'center';
-            g.fillText(b.text, W / 2, y + bh * 0.55, W * 0.92);
+            g.fillText(b.text, x0 + W / 2, y + bh * 0.55, W * 0.92);
         }
         g.restore();
     }
+    S.drawBanner = drawBanner;
 
     function drawLogo(g) {
         if (!S.scene.logo || !brandLogo || !brandLogo.complete || !brandLogo.naturalWidth) return;
@@ -651,23 +714,32 @@
         } catch (e) { /* skip */ }
     }
 
-    function drawTimer(g) {
+    /** The hot-seat timer, top right, or centred in box ([x, y, w, h] px: a Studio "Timer" source). */
+    function drawTimer(g, box) {
         const tm = S.scene.timer;
         if (!tm || !tm.until) return;
         const left = (tm.until - Meet.now()) / 1000;
         const W = S.W, H = S.H, th = S.theme(), c = th.colors || {};
         const over = left <= 0;
         const txt = over ? 'Time’s up' : Meet.fmt(Math.ceil(left));
-        const px = H * 0.04;
+        let px = box ? box[3] / 1.7 : H * 0.04;
         g.save();
         g.font = font(800, px, th.headingFont);
         const label = tm.label ? tm.label + '  ' : '';
         g.font = font(600, px * 0.6, th.bodyFont);
-        const lw = label ? g.measureText(label).width : 0;
+        let lw = label ? g.measureText(label).width : 0;
         g.font = font(800, px, th.headingFont);
-        const tw = g.measureText(txt).width;
+        let tw = g.measureText(txt).width;
+        if (box && lw + tw + px * 1.4 > box[2]) {
+            // narrower box: smaller text
+            const k = box[2] / (lw + tw + px * 1.4);
+            px *= k;
+            lw *= k;
+            tw *= k;
+        }
         const bw = lw + tw + px * 1.4, bh = px * 1.7;
-        const x = W - bw - H * 0.04, y = (S.scene.logo && brandLogo ? H * 0.13 : H * 0.04);
+        const x = box ? box[0] + (box[2] - bw) / 2 : W - bw - H * 0.04;
+        const y = box ? box[1] + (box[3] - bh) / 2 : (S.scene.logo && brandLogo ? H * 0.13 : H * 0.04);
         const warn = !over && left <= 30;
         const pulse = over || warn ? 0.6 + 0.4 * Math.abs(Math.sin(performance.now() / (over ? 260 : 420))) : 1;
         g.fillStyle = over ? 'rgba(220,53,69,' + (0.75 * pulse + 0.2) + ')' : warn ? 'rgba(241,180,76,.92)' : 'rgba(10,12,18,.72)';
@@ -689,6 +761,7 @@
             Meet.audio.playSfx('timesup', 0.8);
         }
     }
+    S.drawTimer = drawTimer;
 
     const CARDS = {
         starting: { title: 'Starting soon', sub: 'Grab a coffee, we’ll begin in a moment.' },
@@ -697,13 +770,29 @@
         title: { title: '', sub: '' },
     };
     S.CARDS = CARDS;
-    function drawCard(g, t, P) {
+    /** A full-screen card, or the same card shrunk into box ([x, y, w, h] px: a Studio "Card" source). */
+    function drawCard(g, t, P, box) {
+        if (!S.scene.card) return false;
+        if (!box) return cardBody(g, t, P);
+        const s = Math.max(box[2] / S.W, box[3] / S.H);
+        g.save();
+        g.beginPath();
+        g.rect(box[0], box[1], box[2], box[3]);
+        g.clip();
+        g.translate(box[0] + (box[2] - S.W * s) / 2, box[1] + (box[3] - S.H * s) / 2);
+        g.scale(s, s);
+        const done = cardBody(g, t, P);
+        g.restore();
+        return done;
+    }
+    S.drawCard = drawCard;
+    function cardBody(g, t, P) {
         const cd = S.scene.card;
         if (!cd) return false;
         const W = S.W, H = S.H, th = S.theme(), c = th.colors || {};
         const k = clamp((t - (cd.start || 0)) / 0.6, 0, 1);
         g.save();
-        g.globalAlpha = ease(k);
+        g.globalAlpha *= ease(k);
         const gr = g.createLinearGradient(0, 0, W, H);
         gr.addColorStop(0, mix(c.stroke || '#111827', '#000000', 0.2));
         gr.addColorStop(1, mix(c.primary || '#334155', '#000000', 0.35));
@@ -734,7 +823,7 @@
             } catch (e) { /* skip */ }
         }
         g.save();
-        g.globalAlpha = ease(k);
+        g.globalAlpha *= ease(k);
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.fillStyle = 'rgba(255,255,255,.86)';
@@ -819,6 +908,14 @@
     // ------------------------------------------------------------------
 
     let lastSig = '';
+    /** Where each picture settled ({key: [x, y, w, h] fractions}): the recording's speaker log and layout timeline. */
+    S.setTargets = function (targets) {
+        const sig = JSON.stringify(targets);
+        if (sig === lastSig) return;
+        lastSig = sig;
+        S.targets = targets;
+        S.layoutVersion++;
+    };
     S.render = function () {
         const g = S.g;
         if (!g) return;
@@ -836,64 +933,66 @@
         g.filter = 'none';
         backdrop(g, W, H);
 
-        const cardFull = S.scene.card && (t - (S.scene.card.start || 0)) > 0.6;
+        // a Studio scene can place the card, the banner and the timer itself (meet-scenes.js); else they take their usual spots
+        const placed = S.placed ? S.placed() : null;
+        const cardFull = S.scene.card && !(placed && placed.card) && (t - (S.scene.card.start || 0)) > 0.6;
         const list = S.sources();
-        const { mode, rects } = layout(list);
-        S.mode = mode;
-        // the settled layout, for the recording's speaker framing
-        const targets = {};
-        for (const [key, r] of rects) if (r) targets[key] = [r[0] / W, r[1] / H, r[2] / W, r[3] / H].map((v) => Math.round(v * 1000) / 1000);
-        const sig = JSON.stringify(targets);
-        if (sig !== lastSig) {
-            lastSig = sig;
-            S.targets = targets;
-            S.layoutVersion++;
-        }
-        // tiles glide to their new places
-        S.hitboxes = [];
-        if (!cardFull) {
-            const seen = new Set();
-            for (const src of list) {
-                const r = rects.get(src.key);
-                seen.add(src.key);
-                let tile = S.tiles.get(src.key);
-                if (!r) {
-                    if (tile) tile.hidden = true;
-                    continue;
-                }
-                if (!tile) {
-                    tile = { cur: r.slice(), from: r.slice(), target: r.slice(), t0: now, born: now };
-                    S.tiles.set(src.key, tile);
-                } else if (tile.hidden || tile.target.some((v, i) => Math.abs(v - r[i]) > 0.5)) {
-                    tile.from = tile.hidden ? r.slice() : tile.cur.slice();
-                    tile.target = r.slice();
-                    tile.t0 = now;
-                    if (tile.hidden) tile.born = now;
-                    tile.hidden = false;
-                }
-                const p = ease(clamp((now - tile.t0) / 450, 0, 1));
-                tile.cur = tile.from.map((v, i) => v + (tile.target[i] - v) * p);
-                const alpha = clamp((now - tile.born) / 350, 0, 1);
-                drawTile(g, src, tile.cur, alpha, now);
-                S.hitboxes.push({ key: src.key, kind: src.kind, name: src.name, rect: tile.cur });
-            }
-            for (const key of Array.from(S.tiles.keys())) if (!seen.has(key)) S.tiles.delete(key);
-            drawLowers(g, t, P, list);
+        // the Studio's scenes: the live scene's sources, and a Cut or Fade from the one before (meet-scenes.js);
+        // it keeps S.mode, S.targets and S.hitboxes up to date itself, and says false for a room without scenes
+        if (!(S.drawScene && S.drawScene(g, t, now, P, list, cardFull))) {
+            const { mode, rects } = layout(list);
+            S.mode = mode;
+            // the settled layout, for the recording's speaker framing
+            const targets = {};
+            for (const [key, r] of rects) if (r) targets[key] = [r[0] / W, r[1] / H, r[2] / W, r[3] / H].map((v) => Math.round(v * 1000) / 1000);
+            S.setTargets(targets);
+            S.hitboxes = [];
+            if (!cardFull) legacyTiles(g, t, now, P, list, rects);
         }
         drawOverlays(g, t, P);
         if (!cardFull) {
             drawChatPin(g, t, P);
-            drawBanner(g, t);
-            drawTimer(g);
+            if (!(placed && placed.banner)) drawBanner(g, t);
+            if (!(placed && placed.timer)) drawTimer(g);
             drawCaptions(g);
         }
-        drawCard(g, t, P);
+        if (!(placed && placed.card)) drawCard(g, t, P);
         drawLogo(g);
         drawReactions(g, now);
         drawWatermark(g);
         g.restore();
         Meet.emit('rendered');
     };
+    /** The stage before the Studio's scenes: one auto layout over the whole stage, tiles gliding to their places. */
+    function legacyTiles(g, t, now, P, list, rects) {
+        const seen = new Set();
+        for (const src of list) {
+            const r = rects.get(src.key);
+            seen.add(src.key);
+            let tile = S.tiles.get(src.key);
+            if (!r) {
+                if (tile) tile.hidden = true;
+                continue;
+            }
+            if (!tile) {
+                tile = { cur: r.slice(), from: r.slice(), target: r.slice(), t0: now, born: now };
+                S.tiles.set(src.key, tile);
+            } else if (tile.hidden || tile.target.some((v, i) => Math.abs(v - r[i]) > 0.5)) {
+                tile.from = tile.hidden ? r.slice() : tile.cur.slice();
+                tile.target = r.slice();
+                tile.t0 = now;
+                if (tile.hidden) tile.born = now;
+                tile.hidden = false;
+            }
+            const p = ease(clamp((now - tile.t0) / 450, 0, 1));
+            tile.cur = tile.from.map((v, i) => v + (tile.target[i] - v) * p);
+            const alpha = clamp((now - tile.born) / 350, 0, 1);
+            drawTile(g, src, tile.cur, alpha, now);
+            S.hitboxes.push({ key: src.key, kind: src.kind, name: src.name, rect: tile.cur });
+        }
+        for (const key of Array.from(S.tiles.keys())) if (!seen.has(key)) S.tiles.delete(key);
+        drawLowers(g, t, P, list);
+    }
 
     /** The source under a point of the canvas (CSS pixels of its element). */
     S.hit = function (clientX, clientY) {

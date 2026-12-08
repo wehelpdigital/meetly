@@ -51,8 +51,10 @@
                 @if ($user->planEndsAt())
                     <p class="mt-1 text-xs text-white/70">Renews by {{ $user->planEndsAt()->format('M j, Y') }}</p>
                 @endif
-                @if ($plan['key'] !== 'business')
+                @if ($plan['key'] === 'free')
                     <a href="{{ route('billing.index') }}#plans" class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Upgrade <x-lucide-arrow-right class="size-4" /></a>
+                @else
+                    <a href="{{ route('billing.index') }}#credits" class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Add credits <x-lucide-arrow-right class="size-4" /></a>
                 @endif
             </div>
         </aside>
@@ -86,6 +88,9 @@
                                 <a href="{{ route('settings.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-user class="size-4" /> Profile & settings</a>
                                 <a href="{{ route('billing.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-credit-card class="size-4" /> Plan & billing</a>
                                 <a href="{{ route('support.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-life-buoy class="size-4" /> Help & support</a>
+                                @if ($user->isAdmin())
+                                    <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-shield-check class="size-4" /> Admin</a>
+                                @endif
                                 <a href="{{ route('home') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-globe class="size-4" /> Meetly website</a>
                                 <div class="my-1 border-t border-ink-100"></div>
                                 <form method="POST" action="{{ route('logout') }}">

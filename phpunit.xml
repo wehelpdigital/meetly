@@ -19,6 +19,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_KEY" value="base64:8JuR4ED7zt8jQuWsPEZqMoojk1p02/HfEbfa6BqgLD8="/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
@@ -27,6 +28,15 @@
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="MOTHER_API_TOKEN" value=""/>
+        <env name="MOTHER_API_URL" value="https://axis.test"/>
+        <env name="LIVEKIT_URL" value=""/>
+        <env name="LIVEKIT_API_KEY" value=""/>
+        <env name="LIVEKIT_API_SECRET" value=""/>
+        <env name="CLOUDFLARE_TURN_KEY_ID" value=""/>
+        <env name="CLOUDFLARE_TURN_API_TOKEN" value=""/>
+        <env name="OPENAI_API_KEY" value=""/>
+        <env name="GEMINI_API_KEY" value=""/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
