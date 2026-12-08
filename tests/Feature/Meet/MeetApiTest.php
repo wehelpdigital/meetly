@@ -157,7 +157,7 @@ class MeetApiTest extends TestCase
 
         $session = MeetSession::where('roomId', $room->id)->sole();
         $this->assertNull($session->endedAt);
-        $this->assertSame(45 * 60, (int) $session->startedAt->diffInSeconds($session->endsAt));
+        $this->assertSame(90 * 60, (int) $session->startedAt->diffInSeconds($session->endsAt));
         $this->assertSame(2, (int) $session->peakPeople);
         $this->assertSame($session->id, (int) $room->fresh()->sessionId);
 
@@ -233,17 +233,17 @@ class MeetApiTest extends TestCase
         $this->travel(30)->minutes();
         $this->poll($host)->assertOk()->assertJsonPath('data.limit', null);
 
-        $this->travel(11)->minutes();
+        $this->travel(56)->minutes();
         $limit = $this->poll($ana)->assertOk()->json('data.limit');
         $this->assertSame('time', $limit['reason']);
         $this->assertSame(240, $limit['left']);
-        $this->assertSame('Free meetings last 45 minutes: this one ends soon.', $limit['message']);
+        $this->assertSame('Free meetings last 1 hour 30 minutes: this one ends soon.', $limit['message']);
 
         $this->travel(4)->minutes();
         $this->travel(1)->seconds();
         $this->poll($ana)->assertOk()
             ->assertJsonPath('data.status', 'ended')
-            ->assertJsonPath('data.message', 'Free meetings last 45 minutes — upgrade for longer.');
+            ->assertJsonPath('data.message', 'Free meetings last 1 hour 30 minutes — upgrade for longer.');
         $this->poll($host)->assertOk()->assertJsonPath('data.status', 'ended');
 
         $session = MeetSession::where('roomId', $room->id)->sole();

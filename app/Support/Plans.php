@@ -178,14 +178,17 @@ final class Plans
         return $mb >= 1024 ? rtrim(rtrim(number_format($mb / 1024, 1), '0'), '.').' GB' : $mb.' MB';
     }
 
+    /** 45 → "45 min", 120 → "2 hours", 90 → "1 hr 30 min". */
     public static function minutesLabel(int $minutes): string
     {
-        if ($minutes % 60 === 0 && $minutes >= 60) {
-            $hours = intdiv($minutes, 60);
-
+        if ($minutes < 60) {
+            return $minutes.' min';
+        }
+        $hours = intdiv($minutes, 60);
+        if ($minutes % 60 === 0) {
             return $hours.' '.($hours === 1 ? 'hour' : 'hours');
         }
 
-        return $minutes.' min';
+        return $hours.' hr '.($minutes % 60).' min';
     }
 }

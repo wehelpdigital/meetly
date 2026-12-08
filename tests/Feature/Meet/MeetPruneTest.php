@@ -137,6 +137,6 @@ class MeetPruneTest extends TestCase
         $this->assertSame('time', $session->fresh()->endReason);
         $this->assertSame('ended', $room->fresh()->status);
         $this->poll($ana)->assertOk()->assertJsonPath('data.status', 'ended')
-            ->assertJsonPath('data.message', 'Free meetings last 45 minutes — upgrade for longer.');
+            ->assertJsonPath('data.message', 'Free meetings last 1 hour 30 minutes — upgrade for longer.');
     }
 }

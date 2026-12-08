@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Cache;
  * Live runs of a room (meet_sessions) and the owner's limits on them:
  *
  *   - a session opens when the first person comes in; endsAt = start + the
- *     plan's maxMeetingMinutes (Free: 45 minutes), or up to
+ *     plan's maxMeetingMinutes (Free: 1 hour 30 minutes), or up to
  *     plans.credits.maxSessionMinutes (480) for a room that may use credits;
  *   - it closes when the last person leaves or times out (reopened when
  *     someone is back within a minute: a reload never resets the clock), when
@@ -107,7 +107,7 @@ final class MeetSessions
     public static function lengthMinutes(MeetRoom $room): int
     {
         $owner = MeetRooms::owner($room);
-        $minutes = $owner ? (int) $owner->currentPlan()['maxMeetingMinutes'] : 45;
+        $minutes = (int) ($owner ? $owner->currentPlan() : Plans::get('free'))['maxMeetingMinutes'];
         if ($minutes > 0 && MeetRooms::canGrow($room)) {
             $minutes = max($minutes, (int) Credits::pricing()['maxSessionMinutes']);
         }
@@ -318,15 +318,15 @@ final class MeetSessions
         };
     }
 
-    /** 45 → "45 minutes", 240 → "4 hours", 90 → "90 minutes". */
+    /** 45 → "45 minutes", 240 → "4 hours", 90 → "1 hour 30 minutes". */
     public static function duration(int $minutes): string
     {
-        if ($minutes >= 60 && $minutes % 60 === 0) {
-            $hours = intdiv($minutes, 60);
-
-            return $hours.' '.($hours === 1 ? 'hour' : 'hours');
+        $label = fn (int $n, string $unit): string => $n.' '.$unit.($n === 1 ? '' : 's');
+        if ($minutes < 60) {
+            return $label($minutes, 'minute');
         }
+        $hours = $label(intdiv($minutes, 60), 'hour');
 
-        return $minutes.' '.($minutes === 1 ? 'minute' : 'minutes');
+        return $minutes % 60 === 0 ? $hours : $hours.' '.$label($minutes % 60, 'minute');
     }
 }

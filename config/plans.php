@@ -48,7 +48,7 @@ return [
             'price' => 0,
             'yearlyPrice' => 0,
             'maxParticipants' => 3,
-            'maxMeetingMinutes' => 45,
+            'maxMeetingMinutes' => 90,
             'largeRoomMinutes' => 0,
             'storageMb' => 1024,
             'transcriptionMinutes' => 30,
