@@ -10,12 +10,17 @@ use Throwable;
  * The plan catalogue: config/plans.php merged with DS AXIS's overrides from
  * GET /api/meetly/v1/site (cached; the defaults are used whenever DS AXIS
  * can't be reached). Every plan is returned with its key and every field;
- * onSale() is what the public sees (Pro and Business are retired). Credits
- * have their own math in App\Support\Credits.
+ * onSale() is what the public sees. Pro and Business are retired for good
+ * (RETIRED): always switched off, whatever DS AXIS says, so they are never
+ * shown or sold; anyone who still holds one keeps its limits until it ends.
+ * Credits have their own math in App\Support\Credits.
  */
 final class Plans
 {
     public const ORDER = ['free', 'starter', 'pro', 'business'];
+
+    /** Plans that are no longer sold (rooms over 10 people use credits instead). */
+    public const RETIRED = ['pro', 'business'];
 
     private const FIELDS = [
         'name', 'tagline', 'price', 'yearlyPrice', 'maxParticipants', 'maxMeetingMinutes', 'largeRoomMinutes',
@@ -50,6 +55,9 @@ final class Plans
             foreach (['aiClips', 'watermark', 'active'] as $bool) {
                 $plan[$bool] = (bool) ($plan[$bool] ?? false);
             }
+            if (self::isRetired($key)) {
+                $plan['active'] = false;
+            }
             $plans[$key] = $plan;
         }
 
@@ -64,6 +72,11 @@ final class Plans
     public static function exists(string $key): bool
     {
         return in_array($key, self::ORDER, true);
+    }
+
+    public static function isRetired(string $key): bool
+    {
+        return in_array($key, self::RETIRED, true);
     }
 
     /** Plans someone can buy (paid and switched on). */
@@ -85,6 +98,18 @@ final class Plans
     public static function rank(string $key): int
     {
         return (int) array_search($key, self::ORDER, true);
+    }
+
+    /** Whether a bigger plan than this one is on sale (Starter is the top plan while Pro and Business are retired). */
+    public static function hasUpgradeFrom(string $key): bool
+    {
+        foreach (array_keys(self::purchasable()) as $purchasableKey) {
+            if (self::rank($purchasableKey) > self::rank($key)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** The retired hour pack (no longer sold; kept so old payments still read). */

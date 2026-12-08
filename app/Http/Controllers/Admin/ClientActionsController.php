@@ -52,10 +52,11 @@ class ClientActionsController extends Controller
     public function plan(Request $request, User $user): RedirectResponse
     {
         $data = $request->validateWithBag('plan', [
-            'plan' => ['required', Rule::in(Plans::ORDER)],
+            'plan' => ['required', Rule::in(array_diff(Plans::ORDER, Plans::RETIRED))],
             'ends_at' => ['nullable', 'required_unless:plan,free', 'date', 'after:today'],
             'reason' => ['required', 'string', 'max:250'],
         ], [
+            'plan.in' => 'Choose Free or '.Plans::get('starter')['name'].'. Rooms over 10 people use credits.',
             'ends_at.required_unless' => 'A paid plan needs an end date.',
             'ends_at.after' => 'The end date must be after today.',
         ]);

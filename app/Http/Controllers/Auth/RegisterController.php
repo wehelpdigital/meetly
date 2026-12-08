@@ -19,11 +19,12 @@ class RegisterController extends Controller
     public function create(Request $request): View
     {
         $plan = (string) $request->query('plan', '');
-        if (Plans::exists($plan) && $plan !== 'free') {
+        $onSale = array_key_exists($plan, Plans::purchasable());
+        if ($onSale) {
             $request->session()->put('signup.plan', $plan);
         }
 
-        return view('auth.register', ['plan' => Plans::exists($plan) ? Plans::get($plan) : null]);
+        return view('auth.register', ['plan' => $onSale ? Plans::get($plan) : null]);
     }
 
     public function store(Request $request): RedirectResponse

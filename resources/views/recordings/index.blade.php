@@ -26,7 +26,7 @@
                     <p class="mt-1.5 text-xs font-semibold text-red-700" x-show="storage.percent >= 100" x-cloak>Your storage is full, so new recordings can't be saved. Delete old recordings or upgrade.</p>
                 </div>
             </div>
-            @if ($plan['key'] !== 'business')
+            @if (\App\Support\Plans::hasUpgradeFrom($plan['key']))
                 <a href="{{ route('billing.index') }}#plans" class="btn btn-light btn-sm shrink-0 self-start sm:self-center"><x-lucide-crown class="size-4 text-brand-600" /> More storage</a>
             @endif
         </div>

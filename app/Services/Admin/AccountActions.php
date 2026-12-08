@@ -130,6 +130,9 @@ class AccountActions
         if (! Plans::exists($plan)) {
             throw new AccountActionException('Choose a plan.');
         }
+        if (Plans::isRetired($plan)) {
+            throw new AccountActionException(Plans::get($plan)['name'].' is no longer offered. Choose Free or '.Plans::get('starter')['name'].'; rooms over 10 people use credits.');
+        }
 
         $before = ['plan' => $target->planKey(), 'endsAt' => $target->planEndsAt()?->toDateString()];
         $ends = $plan === 'free' || ! $endsAt ? null : Carbon::parse($endsAt)->endOfDay()->toIso8601String();

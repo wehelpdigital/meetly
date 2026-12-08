@@ -206,7 +206,8 @@
                                 <label for="plan-key" class="field-label">Plan</label>
                                 <select id="plan-key" name="plan" class="field">
                                     @foreach ($plans as $key => $option)
-                                        <option value="{{ $key }}" @selected(old('plan', $client->planKey()) === $key)>{{ $option['name'] }}{{ $option['active'] || $key === 'free' ? '' : ' (retired)' }}</option>
+                                        @continue(\App\Support\Plans::isRetired($key))
+                                        <option value="{{ $key }}" @selected(old('plan', $client->planKey()) === $key)>{{ $option['name'] }}</option>
                                     @endforeach
                                 </select>
                             </div>
