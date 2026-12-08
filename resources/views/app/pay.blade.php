@@ -239,7 +239,7 @@
                 @endif
                 <p class="mt-4 text-xs text-ink-400">Ref {{ \Illuminate\Support\Str::limit($payment->token, 12, '') }}</p>
                 @if ($payment->status === 'pending')
-                    <form method="POST" action="{{ route('pay.cancel', $payment->token) }}" class="mt-4 border-t border-ink-100 pt-4" x-show="status === 'pending'" x-on:submit="if (! confirm('Cancel this checkout?')) $event.preventDefault()">
+                    <form method="POST" action="{{ route('pay.cancel', $payment->token) }}" class="mt-4 border-t border-ink-100 pt-4" x-show="status === 'pending'" data-confirm="Cancel this checkout?" data-confirm-body="Nothing is charged. You can start a new checkout any time." data-confirm-ok="Cancel checkout" data-confirm-cancel="Keep it">
                         @csrf
                         <button type="submit" class="text-sm font-semibold text-ink-500 hover:text-red-600">Cancel this checkout</button>
                     </form>

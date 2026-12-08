@@ -460,8 +460,9 @@
         let left = menu.classList.contains('dropdown-menu-end') ? r.right - mw : r.left;
         left = Meet.clamp(left, 8, Math.max(8, vw - mw - 8));
         top = Meet.clamp(top, 8, Math.max(8, vh - mh - 8));
-        menu.style.left = Math.round(left) + 'px';
-        menu.style.top = Math.round(top) + 'px';
+        // important: .dropdown-menu-end's "left: auto !important" would otherwise push a right-aligned menu off the screen
+        menu.style.setProperty('left', Math.round(left) + 'px', 'important');
+        menu.style.setProperty('top', Math.round(top) + 'px', 'important');
     }
     function closeMenu(menu) {
         if (!menu) return;
@@ -565,6 +566,98 @@
         document.querySelectorAll('.modal.show').forEach((m) => Modal.getOrCreateInstance(m).hide());
     });
     window.addEventListener('resize', () => Array.from(openMenus).forEach(closeMenu));
+
+    /**
+     * The room's own dialog instead of the browser's confirm(), prompt() and
+     * alert(). Resolves when it closes:
+     *
+     *   await Meet.ask({title, body, ok: 'End meeting', danger: true})   true | false
+     *   await Meet.ask({title, input: {value, label, readonly}})          the text | null
+     *   await Meet.ask({title, select: {options: [[value, label]], value}}) the value | null
+     *   await Meet.ask({title, choices: [{value, label, cls}]})            the value | null
+     *
+     * body: plain text (a blank line starts a paragraph); cancel: false hides
+     * the Cancel button (a notice: one button). Esc, the X and a click beside
+     * the dialog count as Cancel.
+     */
+    let askEl = null, askDone = null;
+    function askDialog() {
+        if (askEl) return askEl;
+        askEl = document.createElement('div');
+        askEl.className = 'modal fade mt-ask';
+        askEl.id = 'mtAsk';
+        askEl.tabIndex = -1;
+        askEl.setAttribute('aria-hidden', 'true');
+        askEl.setAttribute('aria-labelledby', 'mtAskTitle');
+        askEl.setAttribute('role', 'dialog');
+        askEl.innerHTML = '<div class="modal-dialog modal-dialog-centered"><form class="modal-content mt-modal" autocomplete="off" novalidate>'
+            + '<div class="modal-header"><h5 class="modal-title" id="mtAskTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>'
+            + '<div class="modal-body"></div><div class="modal-footer"></div></form></div>';
+        document.body.appendChild(askEl);
+        const form = askEl.querySelector('form');
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const btn = e.submitter && e.submitter.dataset.askValue !== undefined ? e.submitter : form.querySelector('[data-ask-ok]');
+            finishAsk(btn ? btn.dataset.askValue : null);
+        });
+        form.addEventListener('click', (e) => {
+            const b = e.target.closest('button[type="button"][data-ask-value]');
+            if (b) finishAsk(b.dataset.askValue);
+        });
+        // closed another way (Esc, the X, a click beside it): Cancel
+        new MutationObserver(() => {
+            if (!askEl.classList.contains('show') && askDone) finishAsk(null);
+        }).observe(askEl, { attributes: true, attributeFilter: ['class'] });
+        return askEl;
+    }
+    function finishAsk(value) {
+        const done = askDone;
+        askDone = null;
+        if (askEl.classList.contains('show')) Modal.getOrCreateInstance(askEl).hide();
+        if (done) done(value);
+    }
+    Meet.ask = function (o) {
+        o = o || {};
+        const el = askDialog();
+        if (askDone) finishAsk(null); // one question at a time: the earlier one counts as Cancel
+        const esc = Meet.esc;
+        const field = o.input || o.select;
+        el.querySelector('.modal-title').textContent = o.title || 'Are you sure?';
+        let body = String(o.body || '').split(/\n{2,}/).filter((p) => p.trim()).map((p) => '<p class="mt-ask-text">' + esc(p).replace(/\n/g, '<br>') + '</p>').join('');
+        if (o.input) {
+            body += (o.input.label ? '<label class="form-label" for="mtAskField">' + esc(o.input.label) + '</label>' : '')
+                + '<input class="form-control" id="mtAskField" value="' + esc(o.input.value || '') + '"' + (o.input.readonly ? ' readonly' : '') + (o.input.placeholder ? ' placeholder="' + esc(o.input.placeholder) + '"' : '') + ' maxlength="' + (o.input.maxlength || 200) + '">';
+        } else if (o.select) {
+            body += (o.select.label ? '<label class="form-label" for="mtAskField">' + esc(o.select.label) + '</label>' : '')
+                + '<select class="form-select" id="mtAskField">' + o.select.options.map(([v, l]) => '<option value="' + esc(v) + '"' + (String(v) === String(o.select.value) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
+        }
+        el.querySelector('.modal-body').innerHTML = body;
+        el.querySelector('.modal-body').hidden = !body;
+        const cancel = o.cancel === false ? '' : '<button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">' + esc(o.cancel || 'Cancel') + '</button>';
+        const choices = o.choices || [{ value: '1', label: o.ok || 'OK', cls: o.danger ? 'btn-danger' : 'btn-primary' }];
+        el.querySelector('.modal-footer').innerHTML = cancel + choices.map((c, i) => '<button type="' + (i === choices.length - 1 ? 'submit' : 'button') + '" class="btn ' + esc(c.cls || 'btn-outline-light') + '" data-ask-value="' + esc(c.value) + '"' + (i === choices.length - 1 ? ' data-ask-ok' : '') + '>' + esc(c.label) + '</button>').join('');
+        Modal.getOrCreateInstance(el).show();
+        setTimeout(() => {
+            const f = el.querySelector('#mtAskField');
+            if (f) {
+                f.focus();
+                if (f.select && o.input) f.select();
+            } else {
+                const okBtn = el.querySelector(o.danger ? '[data-bs-dismiss="modal"].btn' : '[data-ask-ok]') || el.querySelector('[data-ask-ok]');
+                if (okBtn) okBtn.focus();
+            }
+        }, 80);
+        return new Promise((resolve) => {
+            askDone = (value) => {
+                if (value === null || value === undefined) return resolve(field || o.choices ? null : false);
+                if (field) {
+                    const f = el.querySelector('#mtAskField');
+                    return resolve(f ? f.value : null);
+                }
+                resolve(o.choices ? value : true);
+            };
+        });
+    };
 
     // ------------------------------------------------------------------
     // A timer that keeps running in a background tab (a Worker's timers are

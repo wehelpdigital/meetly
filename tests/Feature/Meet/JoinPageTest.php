@@ -128,6 +128,15 @@ class JoinPageTest extends TestCase
         $this->assertStringEndsWith('/face_landmarker.task', $config['faces']['model']);
     }
 
+    public function test_the_room_loads_the_free_layouts_dragging_after_the_whiteboard(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+
+        $this->get(route('room', $room->code))
+            ->assertOk()
+            ->assertSeeInOrder(['meet-app/js/meet-board.js', 'meet-app/js/meet-arrange.js'], false);
+    }
+
     public function test_a_room_that_may_grow_knows_where_the_livekit_client_is(): void
     {
         $this->withLiveKit();

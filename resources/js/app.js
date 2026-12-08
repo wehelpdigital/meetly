@@ -14,10 +14,21 @@ Alpine.plugin(intersect);
  *   Meetly.toast('Could not save', 'error')
  *   Meetly.copy(text, 'Link copied')           copy to the clipboard, then a toast
  *   Meetly.api('POST', url, body)              fetch with CSRF + JSON; throws {message, status, errors}
+ *   await Meetly.confirm({ title, body, ok, danger })   our dialog instead of the browser's confirm(): true | false
+ *
+ * A form asks first with data-confirm="Delete this meeting?" (the dialog's title),
+ * plus data-confirm-body, data-confirm-ok, data-confirm-cancel and data-confirm-tone="primary" (else the
+ * button is red), and sends itself once the person agrees.
  */
 const Meetly = {
     toast(message, type = 'success') {
         window.dispatchEvent(new CustomEvent('toast', { detail: { message, type } }));
+    },
+
+    confirm({ title = 'Are you sure?', body = '', ok = 'Yes', cancel = 'Cancel', danger = true } = {}) {
+        return new Promise((resolve) => {
+            window.dispatchEvent(new CustomEvent('confirm-dialog', { detail: { title, body, ok, cancel, danger, resolve } }));
+        });
     },
 
     async copy(text, message = 'Copied to clipboard') {
@@ -68,6 +79,47 @@ const Meetly = {
 };
 
 window.Meetly = Meetly;
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.dataset.confirm || form.dataset.confirmed) {
+        return;
+    }
+    event.preventDefault();
+    const { confirm: title, confirmBody: body = '', confirmOk: ok = 'Yes', confirmCancel: cancel = 'Cancel', confirmTone: tone } = form.dataset;
+    Meetly.confirm({ title, body, ok, cancel, danger: tone !== 'primary' }).then((agreed) => {
+        if (!agreed) {
+            return;
+        }
+        form.dataset.confirmed = '1';
+        form.requestSubmit ? form.requestSubmit(event.submitter || undefined) : form.submit();
+        delete form.dataset.confirmed;
+    });
+});
+
+/** The confirm dialog (rendered once by <x-ui.confirm />), opened by Meetly.confirm(). */
+Alpine.data('confirmDialog', () => ({
+    open: false,
+    title: '',
+    body: '',
+    ok: 'Yes',
+    cancel: 'Cancel',
+    danger: true,
+    resolve: null,
+    show(detail) {
+        this.finish(false);
+        Object.assign(this, detail, { open: true });
+        this.$nextTick(() => this.$refs[this.danger ? 'cancelButton' : 'okButton']?.focus());
+    },
+    finish(agreed) {
+        const resolve = this.resolve;
+        this.resolve = null;
+        this.open = false;
+        if (resolve) {
+            resolve(agreed);
+        }
+    },
+}));
 
 /** The toast stack (rendered once by <x-ui.toasts />). */
 Alpine.data('toasts', () => ({

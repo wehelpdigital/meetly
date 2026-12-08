@@ -270,7 +270,7 @@
         const cur = M.proc.filter ? M.proc.filter.key : '';
         const group = fxGroup || (cur ? M.proc.filter.cat : FX.cats[0].key);
         const tabs = FX.cats.map((c) => '<button type="button" class="mt-fxcat' + (c.key === group ? ' active' : '') + '" data-fxcat="' + esc(c.key) + '" aria-pressed="' + (c.key === group) + '">' + esc(c.label) + '</button>').join('');
-        const tile = (key, label, inner) => '<button type="button" class="mt-bgtile mt-fxtile' + (key === cur ? ' active' : '') + '" data-fx="' + esc(key) + '" title="' + esc(label) + '" aria-pressed="' + (key === cur) + '">' + inner + '<span>' + esc(label) + '</span></button>';
+        const tile = (key, label, inner) => '<button type="button" class="mt-bgtile mt-fxtile' + (key === cur ? ' active' : '') + '" data-fun-fx="' + esc(key) + '" title="' + esc(label) + '" aria-pressed="' + (key === cur) + '">' + inner + '<span>' + esc(label) + '</span></button>';
         let html = tile('', 'None', '<i class="bx bx-block"></i>');
         for (const f of FX.list) if (f.cat === group) html += tile(f.key, f.label, '<canvas data-fxthumb="' + esc(f.key) + '" width="120" height="90"></canvas>');
         box.innerHTML = '<div class="mt-fxcats" aria-label="Filter groups">' + tabs + '</div><div class="mt-bggrid mt-fxgrid">' + html + '</div>'
@@ -288,11 +288,11 @@
             renderFxPicker(tab.closest('.mt-fxpicker, #mtPreFxs'));
             return;
         }
-        const t = e.target.closest('[data-fx]');
+        const t = e.target.closest('[data-fun-fx]');
         if (!t) return;
-        const key = t.dataset.fx;
+        const key = t.dataset.funFx;
         qsa('.mt-fxtile').forEach((x) => {
-            const on = x.dataset.fx === key;
+            const on = x.dataset.funFx === key;
             x.classList.toggle('active', on);
             x.setAttribute('aria-pressed', on);
         });
@@ -301,7 +301,7 @@
             if (f && f.hint) Meet.toast('info', f.hint);
         }).catch((err) => {
             Meet.toast('error', err.message);
-            qsa('.mt-fxtile').forEach((x) => x.classList.toggle('active', x.dataset.fx === (M.prefs.filter || '')));
+            qsa('.mt-fxtile').forEach((x) => x.classList.toggle('active', x.dataset.funFx === (M.prefs.filter || '')));
         });
     });
     Meet.on('fx-loading', (on) => {
@@ -510,7 +510,8 @@
 
     $('mtCopyLink').onclick = () => {
         const url = C.joinUrl || location.origin + location.pathname;
-        (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => Meet.toast('success', 'Invite link copied: ' + url)).catch(() => window.prompt('Copy the invite link:', url));
+        (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => Meet.toast('success', 'Invite link copied: ' + url))
+            .catch(() => Meet.ask({ title: 'Copy the invite link', body: 'Select the link and copy it, then send it to the people you are inviting.', input: { value: url, readonly: true }, ok: 'Done', cancel: false }));
     };
 
     // ------------------------------------------------------------------
@@ -566,9 +567,13 @@
             return;
         }
         const mine = M.screens.filter((s) => s.kind === 'screen');
-        if (mine.length && !confirm('You are already sharing. Share another screen too?\n\n(Cancel stops your current share.)')) {
-            mine.forEach((s) => M.stopScreen(s.id));
-            return;
+        if (mine.length) {
+            const pick = await Meet.ask({
+                title: 'You are already sharing', body: 'Share another screen too, or stop sharing the one on the stage?',
+                choices: [{ value: 'stop', label: 'Stop sharing', cls: 'btn-outline-light' }, { value: 'more', label: 'Share another too', cls: 'btn-primary' }],
+            });
+            if (pick === 'stop') mine.forEach((s) => M.stopScreen(s.id));
+            if (pick !== 'more') return;
         }
         try {
             await M.startScreen();
@@ -635,11 +640,11 @@
     async function leave(all) {
         const Rec = Meet.recorder;
         if (Rec.state === 'recording' || Rec.state === 'paused') {
-            if (!confirm('Stop the recording and leave? It will be saved to your library.')) return;
+            if (!(await Meet.ask({ title: 'Stop the recording and leave?', body: 'The recording is saved to your library.', ok: 'Stop and leave', danger: true }))) return;
             await Rec.stop();
         }
         if (all) {
-            if (!confirm('End the meeting for everyone?')) return;
+            if (!(await Meet.ask({ title: 'End the meeting for everyone?', body: 'Everyone in the room leaves and the call closes.', ok: 'End meeting', danger: true }))) return;
             await Meet.api('host', { action: 'end' }).catch((e) => Meet.toast('error', e.message));
         }
         await Meet.api('leave', {}).catch(() => null);
@@ -1272,7 +1277,7 @@
         const h = e.target.closest('[data-host]');
         if (h) {
             const action = h.dataset.host;
-            if (action === 'muteAll' && !confirm('Mute everyone else?')) return;
+            if (action === 'muteAll' && !(await Meet.ask({ title: 'Mute everyone else?', body: 'They can turn their microphones back on.', ok: 'Mute all' }))) return;
             await api('host', { action, peerId: h.dataset.peer || null }).catch(() => null);
             Meet.pollSoon();
             return;
@@ -1308,8 +1313,10 @@
                 else sc.lower[key] = { name: p ? p.name : '', title: p ? p.headline || '' : '', start: t };
             });
         } else if (['mute', 'remove', 'cohost', 'uncohost'].includes(action)) {
-            if (action === 'remove' && !confirm('Remove this person from the meeting?')) return;
-            api('host', { action, peerId: key }).then(() => Meet.pollSoon()).catch(() => null);
+            const run = () => api('host', { action, peerId: key }).then(() => Meet.pollSoon()).catch(() => null);
+            if (action !== 'remove') return run();
+            const p = Meet.people.get(key);
+            Meet.ask({ title: 'Remove ' + (p && p.name ? p.name : 'this person') + ' from the meeting?', body: 'They leave the call right away.', ok: 'Remove', danger: true }).then((yes) => yes && run());
         }
     }
     document.addEventListener('change', (e) => {
@@ -1471,7 +1478,7 @@
 
     const LAYOUTS = [
         ['auto', 'Auto', 'bx-customize'], ['grid', 'Grid', 'bx-grid-alt'], ['side', 'Side by side', 'bx-columns'], ['speaker', 'Speaker', 'bx-user-voice'],
-        ['solo', 'Solo', 'bx-user'], ['screen', 'Screen + people', 'bx-dock-right'], ['pip', 'Screen + bubble', 'bx-window'],
+        ['solo', 'Solo', 'bx-user'], ['screen', 'Screen + people', 'bx-dock-right'], ['pip', 'Screen + bubble', 'bx-window'], ['free', 'Free (drag)', 'bx-move'],
     ];
     const openSecs = new Set(['layout']);
     function sec(key, title, icon, body) {
@@ -1493,6 +1500,8 @@
         const bgs = Meet.BACKGROUNDS || {};
         // layout
         let layout = '<div class="mt-layouts">' + LAYOUTS.map(([k, l, i]) => '<button type="button" class="mt-lay" data-layout="' + k + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('') + '</div>';
+        layout += '<div class="mt-freebox" id="mtFreeBox" hidden><div class="mt-note"><i class="bx bx-move"></i> Drag a picture on the stage to move it. Drag its bottom-right corner to make it bigger or smaller. Everyone sees it, and so does the recording.</div>'
+            + '<button type="button" class="btn btn-sm btn-outline-light mt-1" data-free-reset="1"><i class="bx bx-reset"></i> Put everyone back in place</button></div>';
         layout += '<div class="row g-2 mt-1"><div class="col-6"><label class="form-label small">Backdrop</label><select class="form-select form-select-sm" data-scene-sel="backdrop"><option value="brand">Brand colours</option><option value="dark">Dark</option><option value="light">Light</option>'
             + Object.keys(bgs).map((k) => '<option value="bg:' + esc(k) + '">' + esc(bgs[k].label) + '</option>').join('') + '</select></div>'
             + '<div class="col-6"><label class="form-label small">Look (theme)</label><select class="form-select form-select-sm" data-scene-sel="themeId">' + themes.map((t) => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('') + '</select></div></div>';
@@ -1590,6 +1599,8 @@
         if (!box || !box.innerHTML) return;
         const sc = S.scene;
         qsa('[data-layout]', box).forEach((b) => b.classList.toggle('active', (sc.layout || 'auto') === b.dataset.layout));
+        const freeBox = $('mtFreeBox');
+        if (freeBox) freeBox.hidden = sc.layout !== 'free';
         qsa('[data-scene-sel]', box).forEach((s) => {
             const v = sc[s.dataset.sceneSel];
             if (document.activeElement !== s) s.value = v === null || v === undefined ? (s.dataset.sceneSel === 'themeId' ? String(C.themeId || '') : 'brand') : String(v);
@@ -1651,7 +1662,13 @@
         const t = e.target;
         const lay = t.closest('[data-layout]');
         if (lay) {
+            const was = S.scene.layout;
             editScene((sc) => (sc.layout = lay.dataset.layout));
+            if (lay.dataset.layout === 'free' && was !== 'free') Meet.toast('info', 'Drag pictures on the stage to move them; drag a corner to resize.');
+            return;
+        }
+        if (t.closest('[data-free-reset]')) {
+            editScene((sc) => delete sc.free);
             return;
         }
         const occ = t.closest('[data-occ]');
@@ -1689,7 +1706,7 @@
             const key = card.dataset.card;
             let title = '';
             if (key === 'title') {
-                title = prompt('Title on the card:', Meet.room.title || C.title || '');
+                title = await Meet.ask({ title: 'Title card', input: { label: 'Title on the card', value: Meet.room.title || C.title || '', maxlength: 120 }, ok: 'Show card' });
                 if (title === null) return;
             }
             const min = Number(($('mtCardMin') || {}).value) || 0;
@@ -1945,10 +1962,9 @@
         }
         const cur = M.camRaw && M.camRaw.getVideoTracks()[0] ? M.camRaw.getVideoTracks()[0].getSettings().deviceId : M.prefs.camId;
         const other = cams.find((c) => c.deviceId !== cur) || cams[1];
-        const names = cams.map((c, i) => (i + 1) + '. ' + (c.label || 'Camera ' + (i + 1))).join('\n');
-        const n = prompt('Which camera? Type its number:\n' + names, String(cams.indexOf(other) + 1));
-        if (n === null) return;
-        const pickCam = cams[Math.max(0, Math.min(cams.length - 1, Number(n) - 1))];
+        const id = await Meet.ask({ title: 'Add a second camera', select: { label: 'Which camera?', options: cams.map((c, i) => [c.deviceId, c.label || 'Camera ' + (i + 1)]), value: other.deviceId }, ok: 'Add camera' });
+        if (id === null) return;
+        const pickCam = cams.find((c) => c.deviceId === id) || other;
         M.startExtraCam(pickCam.deviceId).catch((err) => Meet.toast('error', M.friendly(err, 'camera').message));
     }
     function renderNowPlaying() {
@@ -1999,7 +2015,7 @@
     async function recordStart() {
         if (!canRecord()) return;
         const people = Math.max(0, Meet.people.size - 1);
-        if (!confirm('Start recording?\n\nEveryone' + (people ? ' (' + people + ' other' + (people > 1 ? 's' : '') + ')' : '') + ' will see a REC sign. Keep this tab open while recording; you can use other windows.')) return;
+        if (!(await Meet.ask({ title: 'Start recording?', body: 'Everyone' + (people ? ' (' + people + ' other' + (people > 1 ? 's' : '') + ')' : '') + ' will see a REC sign. Keep this tab open while recording; you can use other windows.', ok: 'Start recording' }))) return;
         try {
             const quality = ($('mtRecQuality') || {}).value || localStorage.getItem('meet:quality') || '1080';
             try {
@@ -2016,7 +2032,7 @@
     async function recordStop() {
         const Rec = Meet.recorder;
         if (Rec.state !== 'recording' && Rec.state !== 'paused') return;
-        if (!confirm('Stop the recording? It will be saved to your library and transcribed.')) return;
+        if (!(await Meet.ask({ title: 'Stop the recording?', body: 'It is saved to your library and transcribed.', ok: 'Stop recording', danger: true }))) return;
         await Rec.stop();
         renderRecState();
     }
@@ -2088,7 +2104,7 @@
         } else if (a === 'download') {
             Meet.recorder.download(l.info).catch((e) => Meet.toast('error', e.message));
         } else if (a === 'discard') {
-            if (!confirm('Delete this unsaved recording from this computer? This cannot be undone.')) return;
+            if (!(await Meet.ask({ title: 'Delete this unsaved recording?', body: 'It is removed from this computer. This cannot be undone.', ok: 'Delete', danger: true }))) return;
             await Meet.recorder.discard(l.info);
             renderLeftovers();
         }
@@ -2114,7 +2130,7 @@
         form.insertBefore(box, form.firstChild);
         $('mtCopyJoin').onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject())
             .then(() => Meet.toast('success', 'Link copied. Paste it in ' + (Meet.ios ? 'Safari' : 'Chrome') + '.'))
-            .catch(() => window.prompt('Copy this link and open it in your browser:', link));
+            .catch(() => Meet.ask({ title: 'Copy this link', body: 'Copy it and open it in your browser.', input: { value: link, readonly: true }, ok: 'Done', cancel: false }));
     }
     if (Meet.inApp) inAppNote();
 

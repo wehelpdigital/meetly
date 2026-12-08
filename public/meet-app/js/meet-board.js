@@ -436,9 +436,9 @@
         apply(op);
         send(op);
     }
-    function clear() {
+    async function clear() {
         if (!Meet.isHost()) return;
-        if (B.strokes.length && !confirm('Clear the whiteboard for everyone?')) return;
+        if (B.strokes.length && !(await Meet.ask({ title: 'Clear the whiteboard?', body: 'Every drawing goes, for everyone. Save the board as a picture first if you want to keep it.', ok: 'Clear board', danger: true }))) return;
         const op = { kind: 'clear', uid: Meet.uid('c') };
         apply(op);
         send(op);

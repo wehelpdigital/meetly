@@ -285,6 +285,13 @@ body.modal-open { overflow: hidden; }
 .mt-stage-box { position: relative; border-radius: 18px; overflow: hidden; background: #000; box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .05); }
 .mt-stage-box canvas { width: 100%; height: 100%; display: block; cursor: default; }
 .mt-is-host .mt-stage-box canvas { cursor: pointer; }
+/* the free layout (meet-arrange.js): an outline and a corner grip over the picture under the pointer, never in the recording */
+.mt-stage-box canvas.mt-arranging { touch-action: none; }
+.mt-arrange-sel { position: absolute; z-index: 3; pointer-events: none; border: 2px dashed rgba(255, 255, 255, .85); border-radius: 10px; box-shadow: 0 0 0 1px rgba(15, 16, 36, .45), inset 0 0 0 1px rgba(15, 16, 36, .35); }
+.mt-arrange-sel[hidden] { display: none; }
+.mt-arrange-grip { position: absolute; right: -7px; bottom: -7px; width: 16px; height: 16px; border-radius: 5px; background: #fff; border: 3px solid var(--mt-accent-2); box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+.mt-arrange-sel.is-resizing .mt-arrange-grip { transform: scale(1.2); }
+.mt-freebox { margin-top: 8px; }
 .mt-captions { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); width: min(86%, 900px); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
 .mt-captions div { background: rgba(9, 10, 26, .78); color: #fff; padding: 4px 12px; border-radius: 9px; font-size: clamp(13px, 1.4vw, 18px); max-width: 100%; }
 .mt-captions b { color: #ffb3aa; font-weight: 700; margin-right: 4px; }
@@ -401,6 +408,13 @@ body.modal-open { overflow: hidden; }
 .mt-vol .form-label { color: var(--mt-text); display: flex; justify-content: space-between; }
 .mt-vol-hint { font-size: 11px; color: var(--mt-sub); margin-top: -2px; margin-bottom: 4px; }
 .mt-modal { background: var(--mt-panel); color: var(--mt-text); border: 1px solid var(--mt-line); }
+/* Meet.ask: the room's confirm / prompt dialog */
+.mt-ask { z-index: 90; }
+.mt-ask .modal-dialog { max-width: 420px; }
+.mt-ask-text { margin: 0 0 10px; font-size: 14.5px; line-height: 1.55; color: var(--mt-sub); }
+.mt-ask-text:last-child { margin-bottom: 0; }
+.mt-ask .mt-ask-text + .form-label, .mt-ask .mt-ask-text + .form-control { margin-top: 4px; }
+.mt-ask .modal-footer { flex-wrap: wrap; }
 
 /* the bar */
 .mt-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); }

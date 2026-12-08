@@ -87,6 +87,7 @@
         </div>
     </div>
     <x-ui.toasts />
+    <x-ui.confirm />
     {{ $scripts ?? '' }}
 </body>
 </html>

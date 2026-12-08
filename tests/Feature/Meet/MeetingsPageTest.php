@@ -65,6 +65,19 @@ class MeetingsPageTest extends TestCase
             ->assertDontSee('Deleted one');
     }
 
+    public function test_deleting_a_meeting_asks_in_the_sites_own_dialog(): void
+    {
+        $user = User::factory()->create();
+        $this->meetRoom($user, ['title' => 'Monday stand-up']);
+
+        $this->actingAs($user)->get(route('meetings.index'))
+            ->assertOk()
+            ->assertSee('data-confirm="Delete “Monday stand-up”?"', false)
+            ->assertSee('data-confirm-ok="Delete meeting"', false)
+            ->assertSee('role="alertdialog"', false)
+            ->assertDontSee('confirm(', false);
+    }
+
     public function test_a_meeting_is_scheduled_in_manila_time(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-07 08:00', 'Asia/Manila'));

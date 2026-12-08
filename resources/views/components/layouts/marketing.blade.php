@@ -26,5 +26,6 @@
     @include('partials.marketing-footer')
 
     <x-ui.toasts />
+    <x-ui.confirm />
 </body>
 </html>

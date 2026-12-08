@@ -33,5 +33,6 @@
         </aside>
     </div>
     <x-ui.toasts />
+    <x-ui.confirm />
 </body>
 </html>

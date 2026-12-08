@@ -10,7 +10,8 @@
  * shared clock (Meet.stageT), so everyone sees what the host sees, and the
  * host's stage is exactly what gets recorded.
  *
- * scene = {layout: auto|grid|speaker|side|screen|pip|solo, spotlight, hidden: [keys],
+ * scene = {layout: auto|grid|speaker|side|screen|pip|solo|free, spotlight, hidden: [keys],
+ *          free: {key: [x, y, w, h, z]} where the host dragged each picture (fractions of its box, z: stacking),
  *          overlays: [Studio items: fx|frame|sticker|text], lower: {peerId: {title, start, end?}},
  *          banner: {text, mode: bar|ticker, start}|null, logo: bool, names: bool,
  *          card: {key, title, sub, until?, start}|null, chatPin: {name, body, start}|null,
@@ -41,7 +42,8 @@
         reactions: [],
         captions: new Map(),  // peerId -> {text, at, final}
         videos: new Map(),    // streamId -> <video>
-        hitboxes: [],
+        hitboxes: [],         // [{key, kind, name, rect, box, free}] what is drawn where (the last is on top)
+        drag: null,           // {key, box, f: [x, y, w, h]} a picture this host is dragging (meet-arrange.js)
     };
 
     S.defaultScene = function () {
@@ -230,6 +232,7 @@
 
     S.modeFor = function (cams, shows, layoutKey) {
         let mode = layoutKey || S.scene.layout || 'auto';
+        if (mode === 'free') return mode;
         if (mode === 'auto') mode = shows.length ? 'screen' : cams.length <= 1 ? 'solo' : cams.length === 2 ? 'side' : 'grid';
         if ((mode === 'screen' || mode === 'pip') && !shows.length) mode = cams.length <= 1 ? 'solo' : 'grid';
         // a screen or video someone just put up is never hidden by a cameras-only layout
@@ -300,6 +303,8 @@
             const bw = W * 0.22, bh = bw * 9 / 16;
             cams.forEach((c) => rects.set(c.key, c.key === fk ? [W - m - bw, H - top - m - bh, bw, bh] : null));
             shows.slice(1).forEach((s) => rects.set(s.key, null));
+        } else if (mode === 'free') {
+            freeRects(list, [ox, oy, W, H], opts, rects);
         }
         if (ox || oy) for (const r of rects.values()) if (r) {
             r[0] += ox;
@@ -308,6 +313,62 @@
         return { mode, rects };
     }
     S.layout = layout;
+
+    /** Where the host left a picture in the free layout: [x, y, w, h, z] fractions of its box, or null. */
+    function freeSpot(key) {
+        const f = (S.scene.free || {})[key];
+        return Array.isArray(f) && f.length >= 4 && f.slice(0, 4).every((v) => Number.isFinite(v)) && f[2] > 0 && f[3] > 0 ? f : null;
+    }
+    /**
+     * The free layout: each picture where the host left it. Until the host
+     * moves one, it looks like Auto; after that, a newcomer takes the emptiest
+     * spot, small (a screen or a clip a little bigger), so nobody is covered.
+     * The picture being dragged follows the pointer; the others stay put.
+     */
+    function freeRects(list, box, opts, rects) {
+        const [, , W, H] = box;
+        if (!list.some((s) => freeSpot(s.key))) {
+            for (const [k, r] of layout(list, [0, 0, W, H], { layout: 'auto', banner: opts.banner }).rects) rects.set(k, r);
+        } else {
+            const taken = [];
+            for (const s of list) {
+                const f = freeSpot(s.key);
+                if (!f) continue;
+                const r = [f[0] * W, f[1] * H, f[2] * W, f[3] * H];
+                rects.set(s.key, r);
+                taken.push(r);
+            }
+            for (const s of list) {
+                if (rects.has(s.key)) continue;
+                const w = W * (s.kind === 'screen' || s.kind === 'media' || s.key === 'board' ? 0.42 : 0.24), h = w * 9 / 16;
+                const r = emptiest(taken, w, h, W, H);
+                rects.set(s.key, r);
+                taken.push(r);
+            }
+        }
+        const d = S.drag;
+        if (d && rects.get(d.key) && d.box.every((v, i) => Math.abs(v - box[i]) < 1)) rects.set(d.key, [d.f[0] * W, d.f[1] * H, d.f[2] * W, d.f[3] * H]);
+    }
+    /** Where a w x h picture overlaps the others least (ties: lower, then further right). */
+    function emptiest(taken, w, h, W, H) {
+        const m = Math.round(H * 0.035);
+        const sx = Math.max(1, (W - 2 * m - w) / 10), sy = Math.max(1, (H - 2 * m - h) / 8);
+        let best = null;
+        for (let y = m; y <= H - m - h + 0.5; y += sy) {
+            for (let x = m; x <= W - m - w + 0.5; x += sx) {
+                let over = 0;
+                for (const r of taken) over += Math.max(0, Math.min(x + w, r[0] + r[2]) - Math.max(x, r[0])) * Math.max(0, Math.min(y + h, r[1] + r[3]) - Math.max(y, r[1]));
+                if (!best || over < best.over - 1 || (Math.abs(over - best.over) <= 1 && (y > best.y + 0.5 || (Math.abs(y - best.y) <= 0.5 && x > best.x)))) best = { x, y, over };
+            }
+        }
+        return best ? [best.x, best.y, w, h] : [m, m, w, h];
+    }
+    /** The free layout's stacking: the picture moved last (or being moved) on top. */
+    S.freeOrder = function (list) {
+        const free = S.scene.free || {};
+        const z = (s) => (S.drag && S.drag.key === s.key ? 1e9 : Number((free[s.key] || [])[4]) || 0);
+        return list.slice().sort((a, b) => z(a) - z(b));
+    };
 
     // ------------------------------------------------------------------
     // Drawing helpers
@@ -945,12 +1006,13 @@
         if (!(S.drawScene && S.drawScene(g, t, now, P, list, cardFull))) {
             const { mode, rects } = layout(list);
             S.mode = mode;
+            const order = mode === 'free' ? S.freeOrder(list) : list;
             // the settled layout, for the recording's speaker framing
             const targets = {};
             for (const [key, r] of rects) if (r) targets[key] = [r[0] / W, r[1] / H, r[2] / W, r[3] / H].map((v) => Math.round(v * 1000) / 1000);
             S.setTargets(targets);
             S.hitboxes = [];
-            if (!cardFull) legacyTiles(g, t, now, P, list, rects);
+            if (!cardFull) legacyTiles(g, t, now, P, order, rects, mode === 'free');
         }
         drawOverlays(g, t, P);
         if (!cardFull) {
@@ -967,7 +1029,7 @@
         Meet.emit('rendered');
     };
     /** The stage before the Studio's scenes: one auto layout over the whole stage, tiles gliding to their places. */
-    function legacyTiles(g, t, now, P, list, rects) {
+    function legacyTiles(g, t, now, P, list, rects, free) {
         const seen = new Set();
         for (const src of list) {
             const r = rects.get(src.key);
@@ -989,9 +1051,10 @@
             }
             const p = ease(clamp((now - tile.t0) / 450, 0, 1));
             tile.cur = tile.from.map((v, i) => v + (tile.target[i] - v) * p);
+            if (S.drag && S.drag.key === src.key) tile.cur = tile.from = tile.target = r.slice(); // follows the pointer, no glide
             const alpha = clamp((now - tile.born) / 350, 0, 1);
             drawTile(g, src, tile.cur, alpha, now);
-            S.hitboxes.push({ key: src.key, kind: src.kind, name: src.name, rect: tile.cur });
+            S.hitboxes.push({ key: src.key, kind: src.kind, name: src.name, rect: tile.cur, box: [0, 0, S.W, S.H], free });
         }
         for (const key of Array.from(S.tiles.keys())) if (!seen.has(key)) S.tiles.delete(key);
         drawLowers(g, t, P, list);

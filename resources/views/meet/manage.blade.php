@@ -86,7 +86,7 @@
                                                     @if ($r->joinedAt)<x-ui.badge color="green"><x-lucide-check class="size-3" /> {{ $r->joinedAt->timezone('Asia/Manila')->format('M j, g:i A') }}</x-ui.badge>@else<span class="text-ink-400">Not yet</span>@endif
                                                 </td>
                                                 <td class="px-3 py-3 text-right">
-                                                    <form method="POST" action="{{ route('meetings.registrations.cancel', [$room->id, $r->id]) }}" x-on:submit="if (!confirm(@js('Take ' . $r->name . ' off the list? Their personal link will stop working.'))) $event.preventDefault()">
+                                                    <form method="POST" action="{{ route('meetings.registrations.cancel', [$room->id, $r->id]) }}" data-confirm="Take {{ $r->name }} off the list?" data-confirm-body="Their personal link will stop working." data-confirm-ok="Remove">
                                                         @csrf @method('DELETE')
                                                         <button type="submit" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50" aria-label="Remove {{ $r->name }}"><x-lucide-user-x class="size-3.5" /></button>
                                                     </form>
@@ -315,7 +315,7 @@
                                     </div>
                                     <div class="flex shrink-0 gap-2 pl-13 sm:pl-0">
                                         <a href="{{ $file->downloadUrl() }}" class="btn btn-light btn-sm"><x-lucide-download class="size-4" /> Download</a>
-                                        <form method="POST" action="{{ route('meetings.files.destroy', [$room->id, $file->id]) }}" x-data x-on:submit="if (! confirm('Delete this file? Links to it in the chat stop working.')) $event.preventDefault()">
+                                        <form method="POST" action="{{ route('meetings.files.destroy', [$room->id, $file->id]) }}" data-confirm="Delete this file?" data-confirm-body="Links to it in the chat stop working." data-confirm-ok="Delete file">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="btn btn-ghost btn-sm text-red-700"><x-lucide-trash-2 class="size-4" /> Delete</button>
                                         </form>

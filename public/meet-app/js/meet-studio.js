@@ -734,7 +734,7 @@
         box.innerHTML = h + '</div>';
     }
 
-    const LAYS = [['', 'The room’s layout'], ['auto', 'Automatic'], ['grid', 'Grid'], ['speaker', 'Speaker + strip'], ['side', 'Side by side'], ['screen', 'Screen + people'], ['pip', 'Picture in picture'], ['solo', 'One person']];
+    const LAYS = [['', 'The room’s layout'], ['auto', 'Automatic'], ['grid', 'Grid'], ['speaker', 'Speaker + strip'], ['side', 'Side by side'], ['screen', 'Screen + people'], ['pip', 'Picture in picture'], ['solo', 'One person'], ['free', 'Free (drag pictures)']];
     let propsStale = false;
     /** A field being typed in, slid or picked from (redrawing the form then would take it away). */
     const busyField = (box) => {

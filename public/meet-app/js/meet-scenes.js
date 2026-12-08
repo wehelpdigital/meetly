@@ -383,11 +383,12 @@
         }
         return f.all;
     }
-    function noteDrawn(f, src, rect) {
+    /** extra: {box, free} for a People box's pictures (the free layout's dragging: meet-arrange.js). */
+    function noteDrawn(f, src, rect, extra) {
         if (f.preview) return;
         const d = f.drawn.get(src.key);
         if (!d || rect[2] * rect[3] > d.rect[2] * d.rect[3]) f.drawn.set(src.key, { src, rect });
-        f.hits.push({ key: src.key, kind: src.kind, name: src.name, rect });
+        f.hits.push(Object.assign({ key: src.key, kind: src.kind, name: src.name, rect }, extra || {}));
     }
     /** Where a person (or screen) is on the stage now: their biggest picture. */
     S.rectOf = function (key) {
@@ -397,8 +398,8 @@
     /** The ids of this frame's sources that had nothing to show (a camera of someone not here, a timer not running): the editor marks them. */
     SC.missing = () => frame.missing;
 
-    /** A picture that glides to its place, like the classic stage's tiles. */
-    function glide(key, r, now, f) {
+    /** A picture that glides to its place, like the classic stage's tiles (snap: one being dragged follows the pointer). */
+    function glide(key, r, now, f, snap) {
         f.seen.add(key);
         let tile = S.tiles.get(key);
         if (!tile) {
@@ -413,6 +414,7 @@
         }
         const p = S.ease(clamp((now - tile.t0) / 450, 0, 1));
         tile.cur = tile.from.map((v, i) => v + (tile.target[i] - v) * p);
+        if (snap) tile.cur = tile.from = tile.target = r.slice();
         return { rect: tile.cur, alpha: clamp((now - tile.born) / 350, 0, 1) };
     }
     /** A box that moved (dragged, typed in): its tiles move with it at once instead of gliding behind. */
@@ -465,7 +467,8 @@
             if (!f.preview && !f.mode) f.mode = mode;
             const prefix = ctx.prefix;
             followBox(it, box, prefix);
-            for (const src of list) {
+            const free = mode === 'free';
+            for (const src of free ? S.freeOrder(list) : list) {
                 const r = rects.get(src.key);
                 const key = prefix + it.id + '|' + src.key;
                 if (!r) {
@@ -473,9 +476,9 @@
                     if (tile) tile.hidden = true;
                     continue;
                 }
-                const gl = glide(key, r, ctx.now, f);
+                const gl = glide(key, r, ctx.now, f, free && !f.preview && !!S.drag && S.drag.key === src.key);
                 S.drawTile(g, src, gl.rect, gl.alpha, ctx.now);
-                noteDrawn(f, src, gl.rect);
+                noteDrawn(f, src, gl.rect, { box: box.slice(), free });
             }
         },
         cam(g, it, box, ctx) {

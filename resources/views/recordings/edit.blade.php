@@ -214,6 +214,7 @@
 
     @include('recordings.partials.icons', ['icons' => $icons])
     <x-ui.toasts />
+    <x-ui.confirm />
 
     <script>window.MEET_EDIT = @json($config);</script>
     <script src="{{ MediaStorage::versioned('studio-app/js/studio-core.js') }}"></script>

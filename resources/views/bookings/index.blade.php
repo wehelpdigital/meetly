@@ -54,7 +54,7 @@
                         </div>
                         <div class="flex shrink-0 flex-wrap items-center gap-2">
                             @if ($b['cancellable'])
-                                <form method="POST" action="{{ route('bookings.cancel', $b['id']) }}" x-on:submit="if (!confirm(@js('Cancel the booking with ' . $b['name'] . '? We’ll e-mail them.'))) $event.preventDefault()">
+                                <form method="POST" action="{{ route('bookings.cancel', $b['id']) }}" data-confirm="Cancel the booking with {{ $b['name'] }}?" data-confirm-body="We’ll e-mail them to say it’s cancelled." data-confirm-ok="Cancel booking" data-confirm-cancel="Keep it">
                                     @csrf
                                     <button type="submit" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50 hover:text-red-700"><x-lucide-x class="size-3.5" /> Cancel</button>
                                 </form>
@@ -109,7 +109,7 @@
                         <button type="button" class="btn btn-ghost btn-sm" x-on:click="Meetly.copy(@js($page->publicUrl()), 'Booking link copied')"><x-lucide-link class="size-3.5" /> Copy link</button>
                         <a href="{{ $page->publicUrl() }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm"><x-lucide-external-link class="size-3.5" /> Open</a>
                         <a href="{{ route('bookings.edit', $page->id) }}" class="btn btn-ghost btn-sm"><x-lucide-pencil class="size-3.5" /> Edit</a>
-                        <form method="POST" action="{{ route('bookings.destroy', $page->id) }}" x-on:submit="if (!confirm(@js('Delete “' . $page->title . '”? Its link will stop taking bookings. Meetings already booked stay.'))) $event.preventDefault()">
+                        <form method="POST" action="{{ route('bookings.destroy', $page->id) }}" data-confirm="Delete “{{ $page->title }}”?" data-confirm-body="Its link will stop taking bookings. Meetings already booked stay." data-confirm-ok="Delete page">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50 hover:text-red-700" aria-label="Delete {{ $page->title }}"><x-lucide-trash-2 class="size-3.5" /></button>
