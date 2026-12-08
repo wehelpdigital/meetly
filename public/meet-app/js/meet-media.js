@@ -246,8 +246,9 @@
     }
 
     /**
-     * Draws the camera into a canvas with the chosen background and look;
-     * its captureStream is what is sent. bg: {mode: 'none'|'blur'|'blur-strong'|'image', key?, img?}
+     * Draws the camera into a canvas with the chosen background, look and fun filter;
+     * its captureStream is what is sent. bg: {mode: 'none'|'blur'|'blur-strong'|'image', key?, img?};
+     * filter: a Meet.filters entry (meet-filters.js) or null.
      */
     class CamProcessor {
         constructor() {
@@ -262,6 +263,8 @@
             this.mg = this.maskC.getContext('2d');
             this.bg = { mode: 'none' };
             this.light = 0;
+            this.filter = null;
+            this.fx = null; // the filter's renderer, made on first use
             this.prev = null;
             this.img = null;
             this.ticker = null;
@@ -274,7 +277,7 @@
             if (track) this.video.play().catch(() => null);
         }
         active() {
-            return this.bg.mode !== 'none' || this.light > 0.01;
+            return this.bg.mode !== 'none' || this.light > 0.01 || !!this.filter;
         }
         start() {
             if (this.ticker) return;
@@ -302,18 +305,35 @@
                 const cost = performance.now() - t0;
                 this.avg = this.avg ? this.avg * 0.85 + cost * 0.15 : cost;
                 this.minGap = Math.max(1000 / 30, this.avg * 2.2);
-                if (this.bg.mode !== 'none' && seg && this.avg > 110 && ++this.slow > 20) {
+                const heavy = this.avg > 110;
+                if (heavy && this.bg.mode !== 'none' && seg && ++this.slow > 20) {
                     this.slow = 0;
                     this.avg = 0;
                     this.minGap = 0;
                     Meet.toast('warning', 'The background effect is too heavy for this computer, so it was turned off.');
                     M.setBackground({ mode: 'none' }).catch(() => null);
-                } else if (this.avg <= 110) {
+                } else if (heavy && this.bg.mode === 'none' && this.filter && ++this.slow > 30) {
+                    this.slow = 0;
+                    this.avg = 0;
+                    this.minGap = 0;
+                    Meet.toast('warning', 'The filter is too heavy for this computer, so it was turned off.');
+                    M.setFilter(null).catch(() => null);
+                } else if (!heavy) {
                     this.slow = 0;
                 }
             }
         }
         draw(v) {
+            this.drawBase(v);
+            if (!this.filter || !Meet.filters) return;
+            if (!this.fx) this.fx = Meet.filters.runner();
+            try {
+                this.fx.draw(this.g, v, this.out.width, this.out.height, this.filter, this.out);
+            } catch (e) {
+                // the filter skips this frame; the camera picture is already there
+            }
+        }
+        drawBase(v) {
             const W = v.videoWidth, H = v.videoHeight;
             // each canvas checked on its own: the output starts at 1280×720, so a 1280×720
             // camera (most webcams) once left the cut-out canvas at its 300×150 default and
@@ -327,7 +347,10 @@
                 this.person.height = H;
             }
             const g = this.g;
-            const look = this.light > 0.01 ? 'brightness(' + (1 + this.light * 0.22).toFixed(3) + ') contrast(' + (1 + this.light * 0.06).toFixed(3) + ') saturate(' + (1 + this.light * 0.12).toFixed(3) + ')' : 'none';
+            const touch = this.light > 0.01 ? 'brightness(' + (1 + this.light * 0.22).toFixed(3) + ') contrast(' + (1 + this.light * 0.06).toFixed(3) + ') saturate(' + (1 + this.light * 0.12).toFixed(3) + ')' : '';
+            // a filter's colour grade (Noir, Vintage...) is drawn in the same pass as the camera
+            this.grade = (this.filter && this.filter.look && this.filter.look.css) || '';
+            const look = [touch, this.grade].filter(Boolean).join(' ') || 'none';
             if (this.bg.mode === 'none' || !seg) {
                 g.filter = look;
                 g.drawImage(v, 0, 0, W, H);
@@ -384,6 +407,7 @@
             g.save();
             if (this.bg.mode === 'image' && this.img) {
                 const iw = this.img.width, ih = this.img.height, s = Math.max(W / iw, H / ih);
+                g.filter = this.grade || 'none';
                 g.drawImage(this.img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
             } else {
                 const px2 = Math.round(Math.max(W, H) / (this.bg.mode === 'blur-strong' ? 50 : 110));
@@ -412,9 +436,9 @@
     const prefKey = 'meet:prefs';
     function loadPrefs() {
         try {
-            return Object.assign({ micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, noise: true, hearFx: true }, JSON.parse(localStorage.getItem(prefKey) || '{}'));
+            return Object.assign({ micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, filter: '', noise: true, hearFx: true }, JSON.parse(localStorage.getItem(prefKey) || '{}'));
         } catch (e) {
-            return { micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, noise: true, hearFx: true };
+            return { micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, filter: '', noise: true, hearFx: true };
         }
     }
 
@@ -450,7 +474,7 @@
     };
     if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => M.listDevices());
 
-    /** The camera track the others get: processed when a background or touch-up is on. */
+    /** The camera track the others get: processed when a background, touch-up or filter is on. */
     M.camTrack = function () {
         if (!M.camOn || !M.camRaw) return null;
         return M.proc.active() ? M.proc.track : M.camRaw.getVideoTracks()[0] || null;
@@ -644,6 +668,36 @@
                 throw new Error('Background effects could not start on this device (' + (e.message || 'the segmenter did not load') + ').');
             }
             Meet.emit('bg-loading', false);
+        }
+        syncAfterProc(was);
+    };
+    /** A fun filter (a Meet.filters key) or null for none; face filters load the face model first. */
+    M.setFilter = async function (key) {
+        const FX = Meet.filters, p = M.proc;
+        const f = key && FX ? FX.get(key) : null;
+        const was = p.active();
+        p.filter = f;
+        M.prefs.filter = f ? f.key : '';
+        M.savePrefs();
+        if (f && FX.needsFace(f) && !FX.ready()) {
+            Meet.emit('fx-loading', true);
+            syncAfterProc(was); // the camera keeps going while the model loads
+            try {
+                await FX.load();
+            } catch (e) {
+                if (p.filter === f) {
+                    const now = p.active();
+                    p.filter = null;
+                    M.prefs.filter = '';
+                    M.savePrefs();
+                    syncAfterProc(now);
+                }
+                throw new Error('Face filters could not start on this device (' + (e.message || 'the face model did not load') + ').');
+            } finally {
+                Meet.emit('fx-loading', false);
+            }
+            Meet.emit('local-state');
+            return;
         }
         syncAfterProc(was);
     };

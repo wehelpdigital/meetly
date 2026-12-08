@@ -124,6 +124,8 @@
         setBtn($('mtCam'), M.camOn, 'bx-video', 'bx-video-off');
         $('mtBgBtn').classList.toggle('mt-on', M.proc.bg.mode !== 'none');
         $('mtPreBg').classList.toggle('mt-on', M.proc.bg.mode !== 'none');
+        $('mtFxBtn').classList.toggle('mt-on', !!M.proc.filter);
+        $('mtPreFx').classList.toggle('mt-on', !!M.proc.filter);
         $('mtShare').classList.toggle('mt-on', M.screens.some((s) => s.kind === 'screen'));
         $('mtHand').classList.toggle('mt-on', !!Meet.meta().hand);
     }
@@ -166,7 +168,18 @@
     $('mtPreBg').onclick = () => {
         const box = $('mtPreBgs');
         box.hidden = !box.hidden;
-        if (!box.hidden) renderBgPicker(box);
+        if (!box.hidden) {
+            $('mtPreFxs').hidden = true;
+            renderBgPicker(box);
+        }
+    };
+    $('mtPreFx').onclick = () => {
+        const box = $('mtPreFxs');
+        box.hidden = !box.hidden;
+        if (!box.hidden) {
+            $('mtPreBgs').hidden = true;
+            renderFxPicker(box);
+        }
     };
 
     function fillDevices() {
@@ -194,6 +207,7 @@
         }
         const bg = M.prefs.bg;
         if (bg && bg.mode && bg.mode !== 'none' && !bg.custom) M.setBackground(bg).catch(() => null);
+        if (M.prefs.filter && Meet.filters && Meet.filters.get(M.prefs.filter)) M.setFilter(M.prefs.filter).catch(() => null);
         M.listDevices();
         refreshLocalButtons();
         previewLoop();
@@ -243,7 +257,57 @@
         };
         img.src = URL.createObjectURL(inp.files[0]);
     });
-    Meet.on('bg-loading', (on) => qsa('.mt-bgstatus').forEach((el) => (el.hidden = !on)));
+    Meet.on('bg-loading', (on) => qsa('.mt-bgstatus:not(.mt-fxstatus)').forEach((el) => (el.hidden = !on)));
+
+    // ------------------------------------------------------------------
+    // Fun filters (before joining and in Me): group tabs, then tiles
+    // ------------------------------------------------------------------
+
+    let fxGroup = '', fxLoading = false;
+    function renderFxPicker(box) {
+        const FX = Meet.filters;
+        if (!box || !FX) return;
+        const cur = M.proc.filter ? M.proc.filter.key : '';
+        const group = fxGroup || (cur ? M.proc.filter.cat : FX.cats[0].key);
+        const tabs = FX.cats.map((c) => '<button type="button" class="mt-fxcat' + (c.key === group ? ' active' : '') + '" data-fxcat="' + esc(c.key) + '" aria-pressed="' + (c.key === group) + '">' + esc(c.label) + '</button>').join('');
+        const tile = (key, label, inner) => '<button type="button" class="mt-bgtile mt-fxtile' + (key === cur ? ' active' : '') + '" data-fx="' + esc(key) + '" title="' + esc(label) + '" aria-pressed="' + (key === cur) + '">' + inner + '<span>' + esc(label) + '</span></button>';
+        let html = tile('', 'None', '<i class="bx bx-block"></i>');
+        for (const f of FX.list) if (f.cat === group) html += tile(f.key, f.label, '<canvas data-fxthumb="' + esc(f.key) + '" width="120" height="90"></canvas>');
+        box.innerHTML = '<div class="mt-fxcats" aria-label="Filter groups">' + tabs + '</div><div class="mt-bggrid mt-fxgrid">' + html + '</div>'
+            + '<div class="mt-bgstatus mt-fxstatus"' + (fxLoading ? '' : ' hidden') + '><i class="bx bx-loader-alt bx-spin"></i> Starting face tracking…</div>';
+        qsa('canvas[data-fxthumb]', box).forEach((c) => {
+            try {
+                FX.thumb(c, c.dataset.fxthumb);
+            } catch (e) { /* no thumbnail */ }
+        });
+    }
+    document.addEventListener('click', (e) => {
+        const tab = e.target.closest('[data-fxcat]');
+        if (tab) {
+            fxGroup = tab.dataset.fxcat;
+            renderFxPicker(tab.closest('.mt-fxpicker, #mtPreFxs'));
+            return;
+        }
+        const t = e.target.closest('[data-fx]');
+        if (!t) return;
+        const key = t.dataset.fx;
+        qsa('.mt-fxtile').forEach((x) => {
+            const on = x.dataset.fx === key;
+            x.classList.toggle('active', on);
+            x.setAttribute('aria-pressed', on);
+        });
+        M.setFilter(key || null).then(() => {
+            const f = key && Meet.filters.get(key);
+            if (f && f.hint) Meet.toast('info', f.hint);
+        }).catch((err) => {
+            Meet.toast('error', err.message);
+            qsa('.mt-fxtile').forEach((x) => x.classList.toggle('active', x.dataset.fx === (M.prefs.filter || '')));
+        });
+    });
+    Meet.on('fx-loading', (on) => {
+        fxLoading = on;
+        qsa('.mt-fxstatus').forEach((el) => (el.hidden = !on));
+    });
 
     // ------------------------------------------------------------------
     // Joining
@@ -491,6 +555,11 @@
     $('mtMic').onclick = toggleMic;
     $('mtCam').onclick = toggleCam;
     $('mtBgBtn').onclick = () => openSide('me');
+    $('mtFxBtn').onclick = () => {
+        openSide('me');
+        const el = qs('#mtMe [data-me-fx]');
+        if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    };
     $('mtShare').onclick = async () => {
         if (!Meet.isHost() && (Meet.room.settings || {}).guestsScreen === false) {
             Meet.toast('info', 'The host turned screen sharing off for guests.');
@@ -1368,10 +1437,12 @@
         box.innerHTML = '<div class="mt-me-who"><span class="mt-ava" style="background:' + Meet.colorFor(Meet.me.peerId) + '">' + esc(Meet.initials(Meet.me.name)) + '</span><div class="flex-grow-1"><strong>' + esc(Meet.me.name) + '</strong><small>' + esc(Meet.me.headline || '') + '</small></div>'
             + '<button class="btn btn-sm btn-outline-light" type="button" data-person="rename" data-peer="' + esc(Meet.me.peerId) + '"><i class="bx bx-edit-alt me-1"></i>Edit</button></div>'
             + '<div class="mt-sec-title">Background</div><div class="mt-bgpicker"></div>'
+            + '<div class="mt-sec-title mt-2" data-me-fx>Fun filters</div><div class="mt-fxpicker"></div>'
             + '<div class="mt-sec-title">Look</div><label class="form-label small d-flex justify-content-between">Touch-up lighting <span data-light-val>' + Math.round((M.prefs.light || 0) * 100) + '%</span></label><input type="range" class="form-range" min="0" max="100" value="' + Math.round((M.prefs.light || 0) * 100) + '" id="mtLight">'
             + '<div data-me-devices>' + devices + '</div>'
             + '<div class="mt-sec-title">Shortcuts</div><div class="small text-secondary">M mic · V camera · H hand · C chat</div>';
         renderBgPicker(qs('.mt-bgpicker', box));
+        renderFxPicker(qs('.mt-fxpicker', box));
     }
     document.addEventListener('change', (e) => {
         const el = e.target;

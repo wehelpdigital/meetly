@@ -45,7 +45,7 @@
                 <p class="mt-4 text-lg leading-8 text-ink-600">Meetings of up to {{ $standardMax }} people connect browser to browser. With credits, rooms grow to {{ $largest }} people on our large-room servers, which adapt the video to each person's connection.</p>
                 <ul class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     @foreach ([
-                        ['monitor-up', 'Screen sharing', 'Share a tab with its sound, a window or your whole screen.'],
+                        ['party-popper', 'Fun filters', 'Try on hats, cat ears or shades from 100 filters that follow your face.'],
                         ['message-square', 'Chat', 'Send links and notes, and pin a message on the stage.'],
                         ['smile', 'Reactions', 'Quick reactions float across the stage for everyone.'],
                         ['captions', 'Live captions', 'Follow along in noisy places, or show captions on the stage.'],

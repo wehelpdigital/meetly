@@ -66,10 +66,12 @@
                     <button type="button" class="mt-round" id="mtPreCam" title="Camera" aria-label="Camera on or off"><i class="bx bx-video"></i></button>
                     <button type="button" class="mt-round" id="mtPreFlip" title="Front or back camera" aria-label="Switch between the front and back camera" hidden><i class="bx bx-refresh"></i></button>
                     <button type="button" class="mt-round" id="mtPreBg" title="Background" aria-label="Background"><i class="bx bx-image-alt"></i></button>
+                    <button type="button" class="mt-round" id="mtPreFx" title="Fun filters" aria-label="Fun filters"><i class="bx bx-happy-beaming"></i></button>
                     <div class="mt-meter" aria-hidden="true"><span id="mtPreMeter"></span></div>
                 </div>
             </div>
             <div class="mt-pre-bgs" id="mtPreBgs" hidden></div>
+            <div class="mt-pre-bgs" id="mtPreFxs" hidden></div>
             <div class="row g-2 mt-2">
                 <div class="col-sm-6"><select class="form-select form-select-sm" id="mtPreMicSel" aria-label="Microphone"></select></div>
                 <div class="col-sm-6"><select class="form-select form-select-sm" id="mtPreCamSel" aria-label="Camera"></select></div>
@@ -167,6 +169,7 @@
             <button type="button" class="mt-btn" id="mtCam" title="Camera (V)" aria-label="Camera"><i class="bx bx-video"></i><span>Camera</span></button>
             <button type="button" class="mt-btn" id="mtFlip" title="Front or back camera" aria-label="Switch camera" hidden><i class="bx bx-refresh"></i><span>Flip</span></button>
             <button type="button" class="mt-btn" id="mtBgBtn" title="Background and look" aria-label="Background"><i class="bx bx-image-alt"></i><span>Background</span></button>
+            <button type="button" class="mt-btn" id="mtFxBtn" title="Fun filters: hats, glasses, animals and more" aria-label="Fun filters"><i class="bx bx-happy-beaming"></i><span>Filters</span></button>
         </div>
         <div class="mt-bar-group">
             <button type="button" class="mt-btn" id="mtShare" title="Share a screen, window or tab" aria-label="Share your screen"><i class="bx bx-desktop"></i><span>Share</span></button>
@@ -247,7 +250,7 @@
 @if ($large)
 <script src="{{ $v('meet-app/vendor/livekit-client.umd.js') }}"></script>
 @endif
-@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-media', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board'] as $file)
+@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-media', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board'] as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

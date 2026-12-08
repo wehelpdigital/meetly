@@ -114,6 +114,20 @@ class JoinPageTest extends TestCase
         $this->get('/m/zzzzzzzzzz')->assertNotFound()->assertSee('This meeting link doesn');
     }
 
+    public function test_the_room_loads_the_fun_filters_and_their_face_model(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+
+        $response = $this->get(route('room', $room->code))
+            ->assertOk()
+            ->assertSee('meet-app/js/meet-filters.js', false)
+            ->assertSee('id="mtFxBtn"', false)
+            ->assertSee('id="mtPreFx"', false);
+
+        $config = $this->roomConfig($response->getContent());
+        $this->assertStringEndsWith('/face_landmarker.task', $config['faces']['model']);
+    }
+
     public function test_a_room_that_may_grow_knows_where_the_livekit_client_is(): void
     {
         $this->withLiveKit();
