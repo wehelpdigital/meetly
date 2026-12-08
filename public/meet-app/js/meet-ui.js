@@ -1589,6 +1589,7 @@
             + sec('music', 'Background music', 'bx-music', music)
             + sec('media', 'Screens & media', 'bx-images', media)
             + sec('text', 'Names, banner, cards & timer', 'bx-text', text)
+            + (Meet.sponsors ? sec('sponsors', 'Sponsors', 'bx-award', Meet.sponsors.panel()) : '')
             + sec('record', 'Record', 'bx-radio-circle-marked', rec);
         refreshStudioState();
         renderLeftovers();
@@ -1631,6 +1632,7 @@
         renderNowPlaying();
         renderMediaList();
         renderRecState();
+        if (Meet.sponsors) Meet.sponsors.refresh();
     }
 
     document.addEventListener('change', (e) => {

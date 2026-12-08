@@ -137,6 +137,15 @@ class JoinPageTest extends TestCase
             ->assertSeeInOrder(['meet-app/js/meet-board.js', 'meet-app/js/meet-arrange.js'], false);
     }
 
+    public function test_the_room_loads_sponsors_after_the_stage_and_before_the_studio_panel(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+
+        $this->get(route('room', $room->code))
+            ->assertOk()
+            ->assertSeeInOrder(['meet-app/js/meet-stage.js', 'meet-app/js/meet-sponsors.js', 'meet-app/js/meet-ui.js'], false);
+    }
+
     public function test_a_room_that_may_grow_knows_where_the_livekit_client_is(): void
     {
         $this->withLiveKit();

@@ -133,3 +133,19 @@
     .mt-pro-num { width: 26px; height: 26px; font-size: 13px; }
     .mt-mx-ch .form-range { height: 26px; }
 }
+
+/* Sponsors (meet-sponsors.js): the logos, show / hide and how they animate */
+.mt-sp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mt-sp-tile { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--mt-line); border-radius: 12px; background: var(--mt-field); min-width: 0; }
+.mt-sp-tile.is-on { border-color: var(--mt-coral); box-shadow: 0 0 0 1px var(--mt-coral) inset; }
+.mt-sp-tile.is-on::after { content: "ON"; position: absolute; top: 6px; left: 6px; padding: 1px 6px; border-radius: 20px; background: var(--mt-coral); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .06em; }
+.mt-sp-logo { display: flex; align-items: center; justify-content: center; height: 64px; border-radius: 8px; background: #fff; padding: 6px; }
+.mt-sp-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.mt-sp-name { font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-sp-acts { display: flex; align-items: center; gap: 4px; }
+.mt-sp-acts .btn { flex: 1; padding: 4px 8px; }
+.mt-sp-add { align-items: center; justify-content: center; min-height: 128px; border-style: dashed; color: var(--mt-sub); cursor: pointer; font-weight: 600; }
+.mt-sp-add i { font-size: 26px; }
+.mt-sp-add:hover { color: #fff; border-color: var(--mt-accent); }
+.mt-sp-note:empty, .mt-sp-live:empty { display: none; }
+.mt-sp-note { margin-top: 6px; }

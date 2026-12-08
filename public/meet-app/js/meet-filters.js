@@ -3213,6 +3213,204 @@
     for (const f of FILTERS) BY[f.key] = f;
 
     // ------------------------------------------------------------------
+    // Motion: parts arrive with a bounce (one after another), hats and ears
+    // swing as the head moves, little sparkles twinkle, a burst of confetti
+    // marks a new filter, and a wide-open mouth lets out a surprise
+    // ------------------------------------------------------------------
+
+    const easeOutBack = (p) => 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2);
+    const easeOutElastic = (p) => (p <= 0 ? 0 : p >= 1 ? 1 : Math.pow(2, -10 * p) * Math.sin((p * 10 - 0.75) * (TAU / 3)) + 1);
+    function easeOutBounce(p) {
+        const n = 7.5625, d = 2.75;
+        if (p < 1 / d) return n * p * p;
+        if (p < 2 / d) return n * (p -= 1.5 / d) * p + 0.75;
+        if (p < 2.5 / d) return n * (p -= 2.25 / d) * p + 0.9375;
+        return n * (p -= 2.625 / d) * p + 0.984375;
+    }
+    const names = (s) => new Set(s.split(' '));
+    // how each part arrives: drop (hats fall on and bounce), sprout (ears and horns spring up),
+    // slide (glasses come down onto the eyes), float (things above the head drift in),
+    // paint (face paint fades on), pop (the rest grow from their spot with a wobble)
+    const ARRIVE = {};
+    for (const n of names('partyHat crown tiara topHat cowboy beanie santaHat witch wizard gradCap chef cap pirateHat viking salakot sunHat beret flowerCrown propeller hardHat headphones bow astronaut elfHat clownHair')) ARRIVE[n] = 'drop';
+    for (const n of names('catEars dogEars bunnyEars roundEars foxEars pigEars fawnEars elfEars antlers devilHorns frogEyes')) ARRIVE[n] = 'sprout';
+    for (const n of names('roundGlasses aviators heartGlasses starGlasses shutterShades pixelShades glasses3d nerdGlasses catEye monocle skiGoggles vr rainbowShades disguise eyePatch heroMask masquerade heartEyes starEyes googly laserEyes')) ARRIVE[n] = 'slide';
+    for (const n of names('halo rainCloud lightbulb dizzy music sleepy floatHearts onFire butterfly')) ARRIVE[n] = 'float';
+    for (const n of names('blush freckles lips phFlag butterflyPaint glitter tigerStripes pandaPatches spots tears frogCheeks ninja mane')) ARRIVE[n] = 'paint';
+    const MOUTH = names('mustache beard goatee tongue buckTeeth fangs bubbleGum duckBill snout rainbow lips');
+    const ARRIVE_S = { drop: 0.8, sprout: 0.75, slide: 0.65, float: 0.8, paint: 0.55, pop: 0.6 };
+    // each group's burst and sparkle colours
+    const THEME = {
+        hats: ['#ffd60a', '#fff3b0', '#ffffff', '#ffb703'], animals: ['#ff8fab', '#ffd6e0', '#ffe066', '#ffffff'],
+        glasses: ['#7df9ff', '#ffffff', '#a0c4ff', '#ffd60a'], face: ['#ff4d6d', '#ff8fab', '#c77dff', '#ffffff'],
+        fun: ['#ff4d6d', '#ffd60a', '#3a86ff', '#06d6a0', '#8338ec'], holidays: ['#ff3b3b', '#2ecc71', '#ffd60a', '#ffffff'],
+        looks: ['#ffffff', '#fff3b0', '#cde7ff'],
+    };
+    const SHAPES = { hats: 'star', animals: 'heart', glasses: 'spark', face: 'heart', fun: 'mix', holidays: 'conf', looks: 'spark' };
+
+    /** Where a part grows from, in the face's frame. */
+    function pivotFor(name, style, F) {
+        if (style === 'drop' || style === 'sprout' || style === 'float') {
+            const h = head(F);
+            return { x: h.x, y: h.y + 12 };
+        }
+        if (style === 'slide') return { x: (F.eyeL.x + F.eyeR.x) / 2, y: (F.eyeL.y + F.eyeR.y) / 2 };
+        if (MOUTH.has(name)) return mid(F.mouthL, F.mouthR);
+        return F.nose;
+    }
+    /**
+     * Moves g so a part arrives (p: 0 → 1 over its arrival) and swings with
+     * the head (m: the track's springs). Returns the part's opacity.
+     */
+    function arrive(g, name, F, p, m) {
+        const style = ARRIVE[name] || 'pop', pv = pivotFor(name, style, F);
+        const sway = m ? m.ang : 0, lag = m ? m.lag : 0;
+        g.translate(pv.x, pv.y);
+        if (style === 'drop') {
+            const e = easeOutBounce(clamp(p, 0, 1)), land = Math.max(0, 1 - Math.abs(p - 0.42) / 0.14);
+            g.translate(0, -(1 - e) * 340);
+            g.rotate(sway + Math.sin(p * 9) * (1 - p) * 0.22);
+            g.scale(1 + 0.08 * land, 1 - 0.1 * land);
+        } else if (style === 'sprout') {
+            const e = easeOutElastic(clamp(p, 0, 1));
+            g.rotate(sway * 1.3);
+            g.scale(e, e * (1 + clamp(lag * 0.004, -0.12, 0.12)));
+        } else if (style === 'slide') {
+            const e = easeOutBack(clamp(p, 0, 1));
+            g.translate(0, -(1 - e) * 170);
+            g.rotate((1 - clamp(p, 0, 1)) * -0.35);
+        } else if (style === 'float') {
+            const e = easeOutBack(clamp(p, 0, 1));
+            g.translate(0, -(1 - e) * 220 - lag * 0.5);
+            g.rotate(sway * 0.8);
+            g.scale(0.4 + 0.6 * e, 0.4 + 0.6 * e);
+        } else if (style === 'paint') {
+            const e = easeOutBack(clamp(p, 0, 1));
+            g.scale(0.82 + 0.18 * e, 0.82 + 0.18 * e);
+        } else {
+            const e = easeOutElastic(clamp(p, 0, 1));
+            g.scale(e, e);
+        }
+        g.translate(-pv.x, -pv.y);
+        return style === 'paint' ? clamp(p * 1.6, 0, 1) : clamp(p * 5, 0, 1);
+    }
+
+    /** The head's motion → two springs: m.ang (a swing, radians) and m.lag (a bounce, face units). */
+    function springs(tr, F, now) {
+        const m = tr.mo || (tr.mo = { ang: 0, av: 0, lag: 0, lv: 0, vx: 0, vy: 0, F: null, at: now, tick: now });
+        const dt = Math.min(0.05, Math.max(0.001, (now - m.tick) / 1000));
+        m.tick = now;
+        if (m.F !== F) {
+            if (m.F) {
+                const gap = Math.max(0.016, (now - m.at) / 1000);
+                // the move since the last detection, in face units along the face's own axes
+                const dx = (F.cx - m.F.cx) / F.s, dy = (F.cy - m.F.cy) / F.s;
+                const c = Math.cos(F.rot), s = Math.sin(F.rot);
+                const vx = (dx * c + dy * s) / gap, vy = (-dx * s + dy * c) / gap;
+                const ax = (vx - m.vx) / gap, ay = (vy - m.vy) / gap;
+                m.vx += (vx - m.vx) * 0.5;
+                m.vy += (vy - m.vy) * 0.5;
+                // a quick move kicks the springs (small jitters don't)
+                if (Math.abs(ax) > 1500) m.av -= clamp(ax, -12000, 12000) * 0.00009;
+                if (Math.abs(ay) > 1500) m.lv += clamp(ay, -12000, 12000) * 0.006;
+                m.av -= (F.rot - m.F.rot) * 2.2; // a tilt swings things the other way
+            }
+            m.F = F;
+            m.at = now;
+        }
+        m.av += (-60 * m.ang - 5.5 * m.av) * dt;
+        m.ang = clamp(m.ang + m.av * dt, -0.4, 0.4);
+        m.lv += (-70 * m.lag - 6 * m.lv) * dt;
+        m.lag = clamp(m.lag + m.lv * dt, -60, 60);
+        return m;
+    }
+
+    /** Confetti, hearts, stars or sparkles flying out from (x, y): [{x, y, vx, vy, ...}]. */
+    function burst(list, x, y, n, speed, cat, opts) {
+        const cols = THEME[cat] || THEME.fun, shape = SHAPES[cat] || 'mix';
+        opts = opts || {};
+        for (let i = 0; i < n; i++) {
+            const a = (opts.up ? -Math.PI / 2 + (Math.random() - 0.5) * 1.8 : Math.random() * TAU), v = speed * (0.55 + Math.random() * 0.7);
+            const kind = shape === 'mix' ? ['star', 'heart', 'conf', 'spark'][i % 4] : shape;
+            list.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: (opts.r || 10) * (0.7 + Math.random() * 0.7), rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 10, col: cols[i % cols.length], kind, age: 0, life: 0.9 + Math.random() * 0.6 });
+        }
+    }
+    /** Moves and draws the flying bits (units: whatever g is in); gravity pulls them down. */
+    function particles(g, list, dt, grav) {
+        for (let i = list.length - 1; i >= 0; i--) {
+            const q = list[i];
+            q.age += dt;
+            if (q.age >= q.life) {
+                list.splice(i, 1);
+                continue;
+            }
+            q.vx *= 1 - 1.6 * dt;
+            q.vy = q.vy * (1 - 1.6 * dt) + grav * dt;
+            q.x += q.vx * dt;
+            q.y += q.vy * dt;
+            q.rot += q.vr * dt;
+            const k = q.age / q.life, a = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3, s = q.age < 0.12 ? q.age / 0.12 : 1;
+            g.save();
+            g.globalAlpha *= a;
+            g.translate(q.x, q.y);
+            g.rotate(q.rot);
+            g.fillStyle = q.col;
+            if (q.kind === 'heart') {
+                heart(g, 0, 0, q.r * 1.6 * s);
+                g.fill();
+            } else if (q.kind === 'star') {
+                star(g, 0, 0, q.r * s, 5, 0.48, 0);
+                g.fill();
+            } else if (q.kind === 'conf') {
+                g.scale(Math.cos(q.age * 9 + q.rot), 1);
+                g.fillRect(-q.r * 0.6, -q.r * 0.35, q.r * 1.2 * s, q.r * 0.7 * s);
+            } else {
+                star4(g, 0, 0, q.r * 1.2 * s);
+                g.fill();
+            }
+            g.restore();
+        }
+    }
+    /** A soft ring that spreads out once (a filter switching on). */
+    function flash(g, x, y, r, p, col) {
+        if (p >= 1) return;
+        g.save();
+        g.globalAlpha *= (1 - p) * 0.8;
+        g.strokeStyle = col || '#fff';
+        g.lineWidth = r * 0.08 * (1 - p) + 1;
+        circ(g, x, y, r * (0.3 + easeOutBack(Math.min(1, p * 1.2)) * 0.9));
+        g.stroke();
+        g.restore();
+    }
+    /** Where sparkles twinkle for a group (face units), once everything has arrived. */
+    function twinkleSpots(cat, F) {
+        const h = head(F);
+        if (cat === 'glasses') return [{ x: F.eyeL.x - 20, y: F.eyeL.y - 16 }, { x: F.eyeR.x + 14, y: F.eyeR.y - 18 }];
+        if (cat === 'hats') return [{ x: h.x - 96, y: h.y - 40 }, { x: h.x + 104, y: h.y - 74 }, { x: h.x + 20, y: h.y - 150 }];
+        if (cat === 'animals') return [{ x: F.cheekL.x - 30, y: F.cheekL.y - 10 }, { x: F.cheekR.x + 34, y: F.cheekR.y - 24 }];
+        if (cat === 'face' || cat === 'holidays') return [{ x: F.faceL.x - 10, y: F.faceL.y - 60 }, { x: F.faceR.x + 6, y: F.faceR.y + 20 }];
+        return [{ x: h.x - 110, y: h.y + 10 }, { x: h.x + 112, y: h.y - 30 }];
+    }
+    function twinkles(g, cat, F, t, seed) {
+        const spots = twinkleSpots(cat, F), col = (THEME[cat] || THEME.fun)[0];
+        spots.forEach((p, i) => {
+            const cyc = 2.4 + i * 0.7, ph = ((t + seed * 3.1 + i * 1.3) % cyc) / cyc;
+            if (ph > 0.22) return;
+            const k = Math.sin((ph / 0.22) * Math.PI);
+            g.save();
+            g.globalAlpha *= k;
+            g.translate(p.x, p.y);
+            g.rotate(ph * 3);
+            g.fillStyle = '#fff';
+            g.shadowColor = col;
+            g.shadowBlur = 14 * F.s;
+            star4(g, 0, 0, 16 * k);
+            g.fill();
+            g.restore();
+        });
+    }
+
+    // ------------------------------------------------------------------
     // Face tracking: MediaPipe FaceLandmarker, smoothed, turned into a face frame
     // ------------------------------------------------------------------
 
@@ -3381,49 +3579,139 @@
         };
     }
 
+    /** A band of light sweeping across the picture (a look switching on). */
+    function shine(g, W, H, p) {
+        if (p >= 1) return;
+        const x = -W * 0.4 + p * W * 1.8, w = W * 0.28;
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha *= Math.sin(p * Math.PI) * 0.32;
+        g.fillStyle = lin(g, x - w, 0, x + w, H * 0.35, [[0, 'rgba(255,255,255,0)'], [0.5, 'rgba(255,255,255,.75)'], [1, 'rgba(255,255,255,0)']]);
+        g.fillRect(0, 0, W, H);
+        g.restore();
+    }
+    /** Where a filter's burst starts on a face: over the head for hats, the eyes for glasses, else the nose. */
+    function burstAt(f, F) {
+        if (f.cat === 'hats') return head(F);
+        if (f.cat === 'glasses') return { x: (F.eyeL.x + F.eyeR.x) / 2, y: (F.eyeL.y + F.eyeR.y) / 2 };
+        return F.nose;
+    }
+    const EXIT = 0.28; // seconds the last filter takes to shrink away
+
     function runner() {
-        const R = { tracks: [], key: null, t0: 0, last: 0, n: 0, avg: 0, every: 1, canvas: canvasCache() };
+        const R = { tracks: [], key: null, f: null, prev: null, t0: 0, last: 0, n: 0, avg: 0, every: 1, sfx: [], canvas: canvasCache() };
         R.reset = () => {
             R.tracks = [];
             R.key = null;
+            R.f = null;
+            R.prev = null;
+            R.sfx = [];
         };
+        /** One face's parts, arriving (or leaving: out 0 → 1) and swinging with the head. */
+        function faceParts(g, f, F, tr, st, age, out, now, t) {
+            const m = springs(tr, F, now);
+            f.face.forEach(([name, o], i) => {
+                const style = ARRIVE[name] || 'pop';
+                const p = out === undefined ? (age - i * 0.12) / ARRIVE_S[style] : 1;
+                if (p <= 0) return;
+                g.save();
+                try {
+                    const a = arrive(g, name, F, p, m);
+                    if (out !== undefined) {
+                        const pv = pivotFor(name, style, F), k = 1 - out * out;
+                        g.translate(pv.x, pv.y);
+                        g.scale(k, k);
+                        g.translate(-pv.x, -pv.y);
+                        g.globalAlpha *= 1 - out;
+                    }
+                    g.globalAlpha *= a;
+                    D[name](g, F, o, t, st);
+                } catch (e) { /* this part skips a frame */ }
+                g.restore();
+            });
+        }
         /** Draws the filter over the camera picture already in g (src: that picture's canvas). */
         R.draw = (g, video, W, H, f, src) => {
             const now = performance.now();
+            const k = H / 720;
             if (R.key !== f.key) {
+                // the last filter shrinks away while the new one arrives with a burst
+                R.prev = R.f && R.f.face.length ? { f: R.f, at: now } : null;
                 R.key = f.key;
+                R.f = f;
                 R.t0 = now;
-                R.tracks = [];
+                for (const tr of R.tracks) {
+                    tr.pst = tr.st;
+                    tr.st = {};
+                    tr.fx = tr.fx || [];
+                    if (tr.F && f.face.length) {
+                        const b = burstAt(f, tr.F);
+                        burst(tr.fx, b.x, b.y, 30, 620, f.cat, { r: 15 });
+                        tr.flashAt = now;
+                    }
+                }
+                if (!f.face.length) burst(R.sfx, W / 2, H * 0.45, 46, 1000 * k, f.cat, { r: 13 * k });
             }
-            const t = (now - R.t0) / 1000, dt = R.last ? Math.min(0.1, (now - R.last) / 1000) : 1 / 30, k = H / 720;
+            const t = (now - R.t0) / 1000, dt = R.last ? Math.min(0.1, (now - R.last) / 1000) : 1 / 30;
             R.last = now;
             if (f.look) post(g, src, W, H, f.look, t, R, k);
-            if (f.face.length && faces) detect(R, video, W, H, now);
+            const leaving = R.prev && now - R.prev.at < EXIT * 1000;
+            if ((f.face.length || leaving) && faces) detect(R, video, W, H, now);
+            const delay = R.prev ? EXIT * 0.6 : 0;
             for (const tr of R.tracks) {
                 if (!tr.F || tr.miss > 3) continue;
                 const F = tr.F;
                 F.skin = tr.skin || SKIN;
                 F.dt = dt;
+                tr.fx = tr.fx || [];
+                if (!tr.born) {
+                    // a face that just came into view gets its filter with a burst
+                    tr.born = now;
+                    tr.seed = Math.random();
+                    if (f.face.length) {
+                        const b = burstAt(f, F);
+                        burst(tr.fx, b.x, b.y, 26, 580, f.cat, { r: 15 });
+                        tr.flashAt = now;
+                    }
+                }
+                const age = (now - Math.max(tr.born, R.t0)) / 1000 - delay;
                 g.save();
                 g.translate(F.cx, F.cy);
                 g.rotate(F.rot);
                 g.scale(F.s, F.s);
-                for (const [name, o] of f.face) {
-                    g.save();
-                    try {
-                        D[name](g, F, o, t, tr.st);
-                    } catch (e) { /* this part skips a frame */ }
-                    g.restore();
+                if (leaving) faceParts(g, R.prev.f, F, tr, tr.pst || {}, 9, (now - R.prev.at) / 1000 / EXIT, now, t);
+                if (f.face.length) {
+                    faceParts(g, f, F, tr, tr.st, age, undefined, now, t);
+                    if (age > f.face.length * 0.12 + 0.9) twinkles(g, f.cat, F, t, tr.seed || 0);
+                    // a wide-open mouth lets out a little surprise (not where the mouth already does something)
+                    if (!f.demoOpen) {
+                        tr.openN = F.open > 0.72 ? (tr.openN || 0) + 1 : F.open < 0.5 ? 0 : tr.openN || 0;
+                        if (tr.openN >= 3 && now - (tr.popAt || 0) > 1400 && age > 1) {
+                            const mo = mid(F.mouthL, F.mouthR);
+                            burst(tr.fx, mo.x, mo.y + 10, 18, 520, f.cat, { up: true, r: 13 });
+                            tr.popAt = now;
+                        }
+                    }
                 }
+                if (tr.flashAt && f.face.length) {
+                    const b = burstAt(f, F);
+                    flash(g, b.x, b.y, 230, (now - tr.flashAt) / 600, (THEME[f.cat] || THEME.fun)[0]);
+                }
+                if (tr.fx.length) particles(g, tr.fx, dt, 700);
                 g.restore();
             }
+            if (R.prev && !leaving) R.prev = null;
+            const fade = clamp(t / 0.6, 0, 1);
             for (const [name, o] of f.screen) {
                 g.save();
+                g.globalAlpha *= fade;
                 try {
                     S[name](g, W, H, t, k, o);
                 } catch (e) { /* skipped */ }
                 g.restore();
             }
+            if (f.look) shine(g, W, H, t / 0.75);
+            if (R.sfx.length) particles(g, R.sfx, dt, 1300 * k);
         };
         return R;
     }

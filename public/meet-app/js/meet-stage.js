@@ -16,7 +16,8 @@
  *          banner: {text, mode: bar|ticker, start}|null, logo: bool, names: bool,
  *          card: {key, title, sub, until?, start}|null, chatPin: {name, body, start}|null,
  *          timer: {label, until (server ms), dur}|null, backdrop: brand|dark|light|bg:<key>,
- *          music, media: [...], themeId, captionsOnStage}
+ *          music, media: [...], themeId, captionsOnStage,
+ *          sponsors, sponsorSet, sponsor: the sponsors' logos and the one on screen (meet-sponsors.js)}
  *
  * Meetly: the fallback look is Meetly's (violet #6E5BFF, coral #FF5C4D, ink
  * #0F1024, Plus Jakarta Sans); a Free plan's recording carries a small
@@ -1022,6 +1023,7 @@
             drawCaptions(g);
         }
         if (!(placed && placed.card)) drawCard(g, t, P);
+        if (S.drawSponsor) S.drawSponsor(g, t);
         drawLogo(g);
         drawReactions(g, now);
         drawWatermark(g);
@@ -1201,6 +1203,7 @@
         const t = Meet.stageT();
         scene.overlays = (scene.overlays || []).filter((it) => R.end(it) > t - 1);
         for (const k of Object.keys(scene.lower || {})) if (scene.lower[k].end && scene.lower[k].end < t - 1) delete scene.lower[k];
+        if (scene.sponsor && R.end(scene.sponsor) < t - 1) delete scene.sponsor;
         return scene;
     };
 })();

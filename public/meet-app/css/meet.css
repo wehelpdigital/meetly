@@ -110,6 +110,7 @@ h1, h2, h3, h4, h5, h6, p { margin-top: 0; }
 .row > * { padding: 0 4px; }
 .row.g-2 { row-gap: 8px; }
 .col-6 { flex: 0 0 50%; max-width: 50%; }
+.col-12 { flex: 0 0 100%; max-width: 100%; }
 .col-sm-6 { flex: 0 0 100%; max-width: 100%; }
 @media (min-width: 576px) { .col-sm-6 { flex: 0 0 50%; max-width: 50%; } }
 .d-flex { display: flex !important; }
