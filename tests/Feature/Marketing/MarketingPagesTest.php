@@ -219,9 +219,10 @@ class MarketingPagesTest extends TestCase
     {
         $response = $this->get(route('use-cases'))->assertOk();
 
-        foreach (['teams', 'classes', 'coaches', 'podcasts'] as $anchor) {
+        foreach (['teams', 'classes', 'coaches', 'podcasts', 'communities', 'memorials', 'sellers'] as $anchor) {
             $response->assertSee('id="'.$anchor.'"', false);
         }
+        $response->assertSee('Online wakes &amp; memorials', false)->assertSee('images/marketing/online-memorial-flowers.webp');
     }
 
     public function test_marketing_images_exist_and_stay_small(): void

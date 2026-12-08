@@ -60,6 +60,17 @@
             'alt' => 'A woman playing an acoustic guitar while a camera records her',
         ],
         [
+            'id' => 'memorials',
+            'icon' => 'flower-2',
+            'eyebrow' => 'Online wakes & memorials',
+            'title' => 'Online wakes and funerals, so family far away can say goodbye',
+            'text' => 'Not everyone can fly home in time. Bring relatives abroad and in the provinces into the lamay, the funeral Mass and the pasiyam with one link, keep your loved one’s photo, name and dates on the stage, and keep the recording for those who could not watch live.',
+            'points' => ['Their photo, name and dates on the stage, with soft background music', 'Webinar mode keeps the room quiet: relatives raise a hand and the family brings each speaker up for a eulogy or a prayer', 'Up to ' . $big . ' people, using credits only while more than ' . $freeSize . ' are in the room', 'A recording and a share page for relatives in other time zones'],
+            'plan' => $p['starter']['name'] . ', plus credits for wakes and Masses with more than ' . $freeSize . ' people',
+            'img' => 'online-memorial-flowers',
+            'alt' => 'Lit candles, white flowers and a memorial wreath on an easel at a wake',
+        ],
+        [
             'id' => 'sellers',
             'icon' => 'store',
             'eyebrow' => 'Online sellers',
@@ -74,7 +85,7 @@
 @endphp
 <x-layouts.marketing
     title="Use Cases: Teams, Classes, Coaches & Podcasts · Meetly"
-    description="How teams, teachers, coaches, podcasters, churches and online sellers in the Philippines use Meetly for meetings, recordings, edits and highlight clips."
+    description="How teams, teachers, coaches, podcasters, churches, sellers and families holding online wakes in the Philippines use Meetly."
     :canonical="route('use-cases')"
     :schema="$schema">
 

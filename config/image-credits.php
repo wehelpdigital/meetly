@@ -89,6 +89,12 @@ return [
             'source' => 'https://www.pexels.com/photo/woman-in-gray-tank-top-holding-a-black-sneaker-7857491/',
             'used_for' => 'Use cases: online sellers; Home card',
         ],
+        'images/marketing/online-memorial-flowers.webp' => [
+            'pexels_id' => 7317676,
+            'photographer' => 'Pavel Danilyuk',
+            'source' => 'https://www.pexels.com/photo/flowers-on-the-chair-7317676/',
+            'used_for' => 'Use cases: online wakes & memorials',
+        ],
         'images/marketing/remote-work-cafe.webp' => [
             'pexels_id' => 29937548,
             'photographer' => 'Hồng Thắng Lê',
