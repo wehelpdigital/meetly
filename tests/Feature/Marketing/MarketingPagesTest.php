@@ -159,7 +159,8 @@ class MarketingPagesTest extends TestCase
         $this->get(route('features'))
             ->assertOk()
             ->assertSee('id="webinars"', false)
-            ->assertSee('A studio that replaces OBS');
+            ->assertSee('A studio that replaces OBS')
+            ->assertSee('Fun filters &amp; beauty', false);
 
         $this->get(route('studio'))
             ->assertOk()

@@ -1,8 +1,8 @@
 /*
  * Meetly meeting room (ported from DS AXIS Meet): this browser's camera, microphone, screens and sound.
  *
- *   Meet.media     the mic and camera (with background blur / replacement
- *                  and a light touch-up), screen shares and extra cameras
+ *   Meet.media     the mic and camera (with background blur / replacement,
+ *                  skin smoothing and a light touch-up), screen shares and extra cameras
  *   Meet.audio     one AudioContext: what this person hears (sound effects,
  *                  music, media) and the recording's mix (every voice too)
  *   Meet.levels    how loud each person is right now, and who is talking
@@ -248,7 +248,8 @@
     /**
      * Draws the camera into a canvas with the chosen background, look and fun filter;
      * its captureStream is what is sent. bg: {mode: 'none'|'blur'|'blur-strong'|'image', key?, img?};
-     * filter: a Meet.filters entry (meet-filters.js) or null.
+     * filter: a Meet.filters entry (meet-filters.js) or null; smooth: skin smoothing 0..1
+     * (meet-beauty.js), done to the camera first so the background and the filter sit on top.
      */
     class CamProcessor {
         constructor() {
@@ -263,8 +264,11 @@
             this.mg = this.maskC.getContext('2d');
             this.bg = { mode: 'none' };
             this.light = 0;
+            this.smooth = 0;
             this.filter = null;
             this.fx = null; // the filter's renderer, made on first use
+            this.faces = null; // the face tracker the skin smoothing and the filter share
+            this.beauty = null; // the skin smoother, made on first use
             this.prev = null;
             this.img = null;
             this.ticker = null;
@@ -277,7 +281,7 @@
             if (track) this.video.play().catch(() => null);
         }
         active() {
-            return this.bg.mode !== 'none' || this.light > 0.01 || !!this.filter;
+            return this.bg.mode !== 'none' || this.light > 0.01 || this.smooth > 0.01 || !!this.filter;
         }
         start() {
             if (this.ticker) return;
@@ -318,19 +322,44 @@
                     this.minGap = 0;
                     Meet.toast('warning', 'The filter is too heavy for this computer, so it was turned off.');
                     M.setFilter(null).catch(() => null);
+                } else if (heavy && this.bg.mode === 'none' && !this.filter && this.smooth > 0.01 && ++this.slow > 30) {
+                    this.slow = 0;
+                    this.avg = 0;
+                    this.minGap = 0;
+                    Meet.toast('warning', 'Skin smoothing is too heavy for this computer, so it was turned off.');
+                    M.setSmooth(0).catch(() => null);
                 } else if (!heavy) {
                     this.slow = 0;
                 }
             }
         }
         draw(v) {
+            if (this.faces) this.faces.frame++;
             this.drawBase(v);
             if (!this.filter || !Meet.filters) return;
             if (!this.fx) this.fx = Meet.filters.runner();
             try {
-                this.fx.draw(this.g, v, this.out.width, this.out.height, this.filter, this.out);
+                this.fx.draw(this.g, v, this.out.width, this.out.height, this.filter, this.out, this.tracker());
             } catch (e) {
                 // the filter skips this frame; the camera picture is already there
+            }
+        }
+        /** The face tracker (meet-filters.js) the skin smoothing and the filter share: faces are looked for once a frame. */
+        tracker() {
+            if (!this.faces && Meet.filters && Meet.filters.tracker) this.faces = Meet.filters.tracker();
+            return this.faces;
+        }
+        /** The camera with the skin smoothed (meet-beauty.js), or the camera as it is. */
+        smoothed(v, W, H) {
+            const FX = Meet.filters;
+            if (this.smooth < 0.01 || !Meet.beauty || !FX || !FX.ready()) return v;
+            if (!this.beauty || this.beauty.dead) this.beauty = Meet.beauty.create();
+            const faces = this.tracker();
+            if (!this.beauty || !faces) return v;
+            try {
+                return this.beauty.apply(v, W, H, faces.update(v, W, H), this.smooth) || v;
+            } catch (e) {
+                return v; // this frame goes out as it is
             }
         }
         drawBase(v) {
@@ -351,9 +380,10 @@
             // a filter's colour grade (Noir, Vintage...) is drawn in the same pass as the camera
             this.grade = (this.filter && this.filter.look && this.filter.look.css) || '';
             const look = [touch, this.grade].filter(Boolean).join(' ') || 'none';
+            const cam = this.smoothed(v, W, H);
             if (this.bg.mode === 'none' || !seg) {
                 g.filter = look;
-                g.drawImage(v, 0, 0, W, H);
+                g.drawImage(cam, 0, 0, W, H);
                 g.filter = 'none';
                 if (this.bg.mode !== 'none' && !seg) loadSegmenter().catch(() => null);
                 return;
@@ -374,7 +404,7 @@
                 seg.segmentForVideo(this.segIn, ts, (res) => {
                     const m = res && res.confidenceMasks && res.confidenceMasks[0];
                     if (!m) return;
-                    this.compose(v, W, H, m.getAsFloat32Array(), m.width, m.height, look);
+                    this.compose(cam, W, H, m.getAsFloat32Array(), m.width, m.height, look);
                     done = true;
                 });
             } catch (e) {
@@ -382,7 +412,7 @@
             }
             if (!done) {
                 g.filter = look;
-                g.drawImage(v, 0, 0, W, H);
+                g.drawImage(cam, 0, 0, W, H);
                 g.filter = 'none';
             }
         }
@@ -436,9 +466,9 @@
     const prefKey = 'meet:prefs';
     function loadPrefs() {
         try {
-            return Object.assign({ micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, filter: '', noise: true, hearFx: true }, JSON.parse(localStorage.getItem(prefKey) || '{}'));
+            return Object.assign({ micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, smooth: 0, filter: '', noise: true, hearFx: true }, JSON.parse(localStorage.getItem(prefKey) || '{}'));
         } catch (e) {
-            return { micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, filter: '', noise: true, hearFx: true };
+            return { micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, smooth: 0, filter: '', noise: true, hearFx: true };
         }
     }
 
@@ -707,6 +737,37 @@
         M.prefs.light = M.proc.light;
         M.savePrefs();
         syncAfterProc(was);
+    };
+    /** Skin smoothing, 0..1 (meet-beauty.js). It follows the face, so the face model loads on first use. */
+    M.setSmooth = async function (v) {
+        const p = M.proc, FX = Meet.filters;
+        const was = p.active();
+        const off = (before) => {
+            p.smooth = 0;
+            M.prefs.smooth = 0;
+            M.savePrefs();
+            syncAfterProc(before);
+        };
+        p.smooth = clamp(Number(v) || 0, 0, 1);
+        M.prefs.smooth = p.smooth;
+        M.savePrefs();
+        if (p.smooth > 0.01 && !(FX && Meet.beauty && Meet.beauty.supported())) {
+            off(was);
+            throw new Error('Skin smoothing needs WebGL 2, which this browser does not have.');
+        }
+        syncAfterProc(was);
+        if (p.smooth <= 0.01 || FX.ready()) return;
+        Meet.emit('beauty-loading', true);
+        try {
+            await FX.load();
+        } catch (e) {
+            if (p.smooth <= 0.01) return;
+            off(p.active());
+            throw new Error('Skin smoothing could not start on this device (' + (e.message || 'the face model did not load') + ').');
+        } finally {
+            Meet.emit('beauty-loading', false);
+        }
+        Meet.emit('local-state');
     };
     function syncAfterProc(was) {
         const now = M.proc.active();

@@ -126,6 +126,7 @@
         $('mtPreBg').classList.toggle('mt-on', M.proc.bg.mode !== 'none');
         $('mtFxBtn').classList.toggle('mt-on', !!M.proc.filter);
         $('mtPreFx').classList.toggle('mt-on', !!M.proc.filter);
+        $('mtPreLook').classList.toggle('mt-on', M.proc.smooth > 0.01 || M.proc.light > 0.01);
         $('mtShare').classList.toggle('mt-on', M.screens.some((s) => s.kind === 'screen'));
         $('mtHand').classList.toggle('mt-on', !!Meet.meta().hand);
     }
@@ -165,22 +166,19 @@
         $('mtPreFlip').onclick = flipCam;
         $('mtFlip').onclick = flipCam;
     }
-    $('mtPreBg').onclick = () => {
-        const box = $('mtPreBgs');
+    /** The preview's pickers (background, beauty, fun filters): one open at a time. */
+    function prePanel(id, render) {
+        const box = $(id);
         box.hidden = !box.hidden;
-        if (!box.hidden) {
-            $('mtPreFxs').hidden = true;
-            renderBgPicker(box);
-        }
-    };
-    $('mtPreFx').onclick = () => {
-        const box = $('mtPreFxs');
-        box.hidden = !box.hidden;
-        if (!box.hidden) {
-            $('mtPreBgs').hidden = true;
-            renderFxPicker(box);
-        }
-    };
+        if (box.hidden) return;
+        ['mtPreBgs', 'mtPreLooks', 'mtPreFxs'].forEach((other) => {
+            if (other !== id) $(other).hidden = true;
+        });
+        render(box);
+    }
+    $('mtPreBg').onclick = () => prePanel('mtPreBgs', renderBgPicker);
+    $('mtPreLook').onclick = () => prePanel('mtPreLooks', (box) => (box.innerHTML = lookControls()));
+    $('mtPreFx').onclick = () => prePanel('mtPreFxs', renderFxPicker);
 
     function fillDevices() {
         const d = M.devices;
@@ -208,6 +206,7 @@
         const bg = M.prefs.bg;
         if (bg && bg.mode && bg.mode !== 'none' && !bg.custom) M.setBackground(bg).catch(() => null);
         if (M.prefs.filter && Meet.filters && Meet.filters.get(M.prefs.filter)) M.setFilter(M.prefs.filter).catch(() => null);
+        if (M.prefs.smooth > 0.01) M.setSmooth(M.prefs.smooth).catch(() => null);
         M.listDevices();
         refreshLocalButtons();
         previewLoop();
@@ -257,7 +256,7 @@
         };
         img.src = URL.createObjectURL(inp.files[0]);
     });
-    Meet.on('bg-loading', (on) => qsa('.mt-bgstatus:not(.mt-fxstatus)').forEach((el) => (el.hidden = !on)));
+    Meet.on('bg-loading', (on) => qsa('.mt-bgstatus:not(.mt-fxstatus):not(.mt-beautystatus)').forEach((el) => (el.hidden = !on)));
 
     // ------------------------------------------------------------------
     // Fun filters (before joining and in Me): group tabs, then tiles
@@ -1443,9 +1442,9 @@
         }
         box.innerHTML = '<div class="mt-me-who"><span class="mt-ava" style="background:' + Meet.colorFor(Meet.me.peerId) + '">' + esc(Meet.initials(Meet.me.name)) + '</span><div class="flex-grow-1"><strong>' + esc(Meet.me.name) + '</strong><small>' + esc(Meet.me.headline || '') + '</small></div>'
             + '<button class="btn btn-sm btn-outline-light" type="button" data-person="rename" data-peer="' + esc(Meet.me.peerId) + '"><i class="bx bx-edit-alt me-1"></i>Edit</button></div>'
-            + '<div class="mt-sec-title">Background</div><div class="mt-bgpicker"></div>'
+            + '<div class="mt-sec-title" data-me-look>Beauty</div>' + lookControls()
+            + '<div class="mt-sec-title mt-2">Background</div><div class="mt-bgpicker"></div>'
             + '<div class="mt-sec-title mt-2" data-me-fx>Fun filters</div><div class="mt-fxpicker"></div>'
-            + '<div class="mt-sec-title">Look</div><label class="form-label small d-flex justify-content-between">Touch-up lighting <span data-light-val>' + Math.round((M.prefs.light || 0) * 100) + '%</span></label><input type="range" class="form-range" min="0" max="100" value="' + Math.round((M.prefs.light || 0) * 100) + '" id="mtLight">'
             + '<div data-me-devices>' + devices + '</div>'
             + '<div class="mt-sec-title">Shortcuts</div><div class="small text-secondary">M mic · V camera · H hand · C chat</div>';
         renderBgPicker(qs('.mt-bgpicker', box));
@@ -1465,11 +1464,44 @@
             Meet.audio.setHearEffects(el.checked);
         }
     });
+
+    // Beauty (before joining and in Me): skin smoothing (meet-beauty.js) and brightening
+    let beautyLoading = false, beautyErrAt = 0;
+    function lookControls() {
+        const ok = !!(Meet.beauty && Meet.beauty.supported());
+        const slider = (kind, label, value, note, disabled) => {
+            const pc = Math.round((value || 0) * 100);
+            return '<label class="form-label small d-flex justify-content-between mb-0"><span>' + esc(label) + '</span><span data-look-val="' + kind + '">' + pc + '%</span></label>'
+                + '<input type="range" class="form-range" min="0" max="100" value="' + pc + '" data-look="' + kind + '" aria-label="' + esc(label) + '"' + (disabled ? ' disabled' : '') + '>'
+                + '<div class="mt-look-note">' + esc(note) + '</div>';
+        };
+        return '<div class="mt-look">'
+            + slider('smooth', 'Smooth skin', M.prefs.smooth, ok ? 'Softens pimples, spots and redness. Your eyes, lips and hair stay sharp.' : 'Skin smoothing needs a browser with WebGL 2.', !ok)
+            + slider('light', 'Brighten', M.prefs.light, 'Lifts a dim room.')
+            + '<div class="mt-bgstatus mt-beautystatus"' + (beautyLoading ? '' : ' hidden') + '><i class="bx bx-loader-alt bx-spin"></i> Starting face tracking…</div></div>';
+    }
     document.addEventListener('input', (e) => {
-        if (e.target.id !== 'mtLight') return;
-        M.setLight(Number(e.target.value) / 100);
-        const v = qs('[data-light-val]');
-        if (v) v.textContent = e.target.value + '%';
+        const kind = e.target.dataset && e.target.dataset.look;
+        if (!kind) return;
+        const value = e.target.value;
+        if (kind === 'light') {
+            M.setLight(Number(value) / 100);
+        } else {
+            M.setSmooth(Number(value) / 100).catch((err) => {
+                if (Date.now() - beautyErrAt > 4000) Meet.toast('error', err.message);
+                beautyErrAt = Date.now();
+                qsa('[data-look="smooth"]').forEach((el) => (el.value = 0));
+                qsa('[data-look-val="smooth"]').forEach((el) => (el.textContent = '0%'));
+            });
+        }
+        qsa('[data-look="' + kind + '"]').forEach((el) => {
+            if (el !== e.target) el.value = value;
+        });
+        qsa('[data-look-val="' + kind + '"]').forEach((el) => (el.textContent = value + '%'));
+    });
+    Meet.on('beauty-loading', (on) => {
+        beautyLoading = on;
+        qsa('.mt-beautystatus').forEach((el) => (el.hidden = !on));
     });
 
     // ------------------------------------------------------------------

@@ -7,7 +7,9 @@
  *   Meet.filters.needsFace(f)    true when it follows a face (a hat, glasses, ears...), so the face model loads
  *   Meet.filters.load()          loads MediaPipe's FaceLandmarker (the same tasks-vision bundle as the backgrounds)
  *   Meet.filters.ready()         true once it has loaded
- *   Meet.filters.runner()        a renderer for one camera: { draw(g, video, W, H, filter, src), reset() }
+ *   Meet.filters.tracker()       finds and follows the faces on one camera: { update(video, W, H) → tracks, frame }
+ *                                (the skin smoothing in meet-beauty.js and a fun filter share one)
+ *   Meet.filters.runner()        a renderer for one camera: { draw(g, video, W, H, filter, src, tracker?), reset() }
  *   Meet.filters.thumb(c, key)   paints a picker tile: the filter on a drawn face
  *
  * Everything is drawn in code: no image files, no licences. A face prop is drawn
@@ -3579,6 +3581,23 @@
         };
     }
 
+    /**
+     * Finds and follows the faces on one camera. Whoever draws the frames counts them in
+     * frame, and update() looks for faces at most once a frame however many parts ask,
+     * so the skin smoothing and a fun filter pay for one look between them.
+     */
+    function tracker() {
+        const T = { tracks: [], frame: 0, done: -1, n: 0, avg: 0, every: 1, canvas: canvasCache() };
+        T.update = (video, W, H) => {
+            if (faces && T.done !== T.frame) {
+                T.done = T.frame;
+                detect(T, video, W, H, performance.now());
+            }
+            return T.tracks;
+        };
+        return T;
+    }
+
     /** A band of light sweeping across the picture (a look switching on). */
     function shine(g, W, H, p) {
         if (p >= 1) return;
@@ -3599,9 +3618,9 @@
     const EXIT = 0.28; // seconds the last filter takes to shrink away
 
     function runner() {
-        const R = { tracks: [], key: null, f: null, prev: null, t0: 0, last: 0, n: 0, avg: 0, every: 1, sfx: [], canvas: canvasCache() };
+        const R = { T: tracker(), key: null, f: null, prev: null, t0: 0, last: 0, sfx: [], canvas: canvasCache() };
         R.reset = () => {
-            R.tracks = [];
+            R.T.tracks = [];
             R.key = null;
             R.f = null;
             R.prev = null;
@@ -3630,17 +3649,22 @@
                 g.restore();
             });
         }
-        /** Draws the filter over the camera picture already in g (src: that picture's canvas). */
-        R.draw = (g, video, W, H, f, src) => {
+        /**
+         * Draws the filter over the camera picture already in g (src: that picture's canvas).
+         * shared: the camera's own tracker(), when it counts the frames itself; else the runner's.
+         */
+        R.draw = (g, video, W, H, f, src, shared) => {
             const now = performance.now();
             const k = H / 720;
+            const T = shared || R.T;
+            if (!shared) T.frame++;
             if (R.key !== f.key) {
                 // the last filter shrinks away while the new one arrives with a burst
                 R.prev = R.f && R.f.face.length ? { f: R.f, at: now } : null;
                 R.key = f.key;
                 R.f = f;
                 R.t0 = now;
-                for (const tr of R.tracks) {
+                for (const tr of T.tracks) {
                     tr.pst = tr.st;
                     tr.st = {};
                     tr.fx = tr.fx || [];
@@ -3656,9 +3680,9 @@
             R.last = now;
             if (f.look) post(g, src, W, H, f.look, t, R, k);
             const leaving = R.prev && now - R.prev.at < EXIT * 1000;
-            if ((f.face.length || leaving) && faces) detect(R, video, W, H, now);
+            if (f.face.length || leaving) T.update(video, W, H);
             const delay = R.prev ? EXIT * 0.6 : 0;
-            for (const tr of R.tracks) {
+            for (const tr of T.tracks) {
                 if (!tr.F || tr.miss > 3) continue;
                 const F = tr.F;
                 F.skin = tr.skin || SKIN;
@@ -3869,6 +3893,7 @@
         needsFace: (f) => !!(f && f.face && f.face.length),
         load,
         ready: () => !!faces,
+        tracker,
         runner,
         thumb,
     };
