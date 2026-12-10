@@ -76,20 +76,21 @@ final class Plans
 
     /**
      * What an admin account works with instead of its plan: everything Starter has, rooms of up to the
-     * largest credit size without spending credits, meetings of up to a day, and storage and AI
-     * transcripts that are as good as endless. Never sold or shown publicly.
+     * free size (10 people), meetings of up to a day, and storage and AI transcripts that are as good as
+     * endless. Rooms past 10 people use credits, as on any paid plan. Never sold or shown publicly.
      */
     public static function unlimited(): array
     {
+        $freePeople = max(1, (int) Credits::pricing()['freePeople']);
+
         return array_merge(self::get('starter'), [
             'key' => 'admin',
             'name' => 'Admin',
-            'tagline' => 'No limits',
+            'tagline' => 'No limits up to '.$freePeople.' people',
             'price' => 0.0,
             'yearlyPrice' => 0.0,
-            'maxParticipants' => (int) Credits::pricing()['maxPeople'],
+            'maxParticipants' => $freePeople,
             'maxMeetingMinutes' => self::UNLIMITED_MEETING_MINUTES,
-            'largeRoomMinutes' => 100_000_000,
             'storageMb' => 1024 * 1024,
             'transcriptionMinutes' => 1_000_000,
             'aiClips' => true,

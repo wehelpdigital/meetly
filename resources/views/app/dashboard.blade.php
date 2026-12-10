@@ -177,12 +177,7 @@
                 </dl>
 
                 <div class="mt-5 space-y-4">
-                    @if ($plan['unlimited'])
-                        <div>
-                            <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Credits</span><span class="text-ink-600">Not needed</span></div>
-                            <p class="mt-1 text-xs text-ink-500">Rooms of up to {{ \App\Support\Credits::pricing()['maxPeople'] }} people never use credits on this admin account</p>
-                        </div>
-                    @elseif ($summary['credits']['canBuy'] || $summary['credits']['left'] > 0)
+                    @if ($summary['credits']['canBuy'] || $summary['credits']['left'] > 0)
                         <div>
                             <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Credits</span><span class="text-ink-600">{{ number_format($summary['credits']['left'], 1) }} left</span></div>
                             <p class="mt-1 text-xs text-ink-500">{{ \App\Support\Credits::label($summary['credits']['used']) }} used this month · for rooms over {{ \App\Support\Credits::pricing()['freePeople'] }} people</p>
@@ -203,7 +198,7 @@
                     <x-ui.button :href="route('billing.index') . '#plans'" variant="primary" class="mt-5 w-full" icon="sparkles">
                         Upgrade from {{ Plans::money(Plans::get('starter')['price']) }}/month
                     </x-ui.button>
-                @elseif ($summary['credits']['canBuy'] && ! $plan['unlimited'])
+                @elseif ($summary['credits']['canBuy'])
                     <x-ui.button :href="route('billing.index') . '#credits'" variant="light" class="mt-5 w-full" icon="coins">
                         Add credits for big rooms
                     </x-ui.button>

@@ -52,9 +52,7 @@
                 @if ($user->planEndsAt())
                     <p class="mt-1 text-xs text-white/70">Renews by {{ $user->planEndsAt()->format('M j, Y') }}</p>
                 @endif
-                @if ($plan['unlimited'])
-                    <p class="mt-3 text-sm font-bold text-white">No limits on this admin account</p>
-                @elseif ($plan['key'] === 'free')
+                @if ($plan['key'] === 'free')
                     <a href="{{ route('billing.index') }}#plans" class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Upgrade <x-lucide-arrow-right class="size-4" /></a>
                 @else
                     <a href="{{ route('billing.index') }}#credits" class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Add credits <x-lucide-arrow-right class="size-4" /></a>

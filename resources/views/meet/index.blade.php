@@ -2,8 +2,7 @@
      balance, and the "Schedule a meeting" form (one modal for new and edit; a failed save reopens it with the errors).
      The form picks a mode (Meeting / Webinar / Talk) and, on a paid plan, "Let more than 10 people in (uses
      credits)": the size and planned length sliders with a live estimate; saving needs the balance to cover it
-     (the estimate gate), otherwise it offers "Buy N more credits" (Billing, prefilled). An admin has no limits:
-     no estimate, no gate, no credits. --}}
+     (the estimate gate), otherwise it offers "Buy N more credits" (Billing, prefilled). --}}
 @php
     use App\Support\Credits;
     use App\Support\Plans;
@@ -69,7 +68,7 @@
     <div x-data="{
             blank: @js($blank),
             form: @js($reopen ?? $blank),
-            offer: @js(['available' => $credits['available'], 'webinars' => $credits['webinars'], 'unlimited' => $credits['unlimited'], 'balance' => $credits['balance'], 'pricing' => $credits['pricing'], 'buyUrl' => $credits['buyUrl']]),
+            offer: @js(['available' => $credits['available'], 'webinars' => $credits['webinars'], 'balance' => $credits['balance'], 'pricing' => $credits['pricing'], 'buyUrl' => $credits['buyUrl']]),
             creditsTouched: false,
             show(which) {
                 if (which === 'new') this.form = JSON.parse(JSON.stringify(this.blank));
@@ -90,7 +89,7 @@
             hours(min) { return min % 60 === 0 ? (min / 60) + (min === 60 ? ' hour' : ' hours') : (min < 60 ? min + ' minutes' : (min / 60).toLocaleString('en-PH', { maximumFractionDigits: 1 }) + ' hours'); },
             get estimate() { return this.form.useCredits && this.form.maxPeople > this.offer.pricing.freePeople ? Math.ceil(this.form.maxPeople * this.form.length / 60) : 0; },
             get estimatePrice() { return Math.round(this.estimate * this.unit(this.estimate) * 100) / 100; },
-            get short() { return !this.offer.unlimited && this.estimate > this.offer.balance; },
+            get short() { return this.estimate > this.offer.balance; },
             get toBuy() { return Math.min(this.offer.pricing.max, Math.max(this.offer.pricing.min, Math.ceil(this.estimate - this.offer.balance))); },
             get buyLink() { return this.offer.buyUrl + '?credits=' + this.toBuy + '#credits'; },
         }"
@@ -119,8 +118,6 @@
                 <span>
                     @if (! $credits['webinars'])
                         <strong>Webinars and rooms of more than {{ $freePeople }} people</strong> come with {{ $credits['starterName'] }}. Up to {{ $freePeople }} people are always free; bigger rooms use credits only for the time they really run.
-                    @elseif ($credits['unlimited'] && $credits['available'])
-                        <strong>No limits on this admin account.</strong> Webinars and rooms of up to {{ $credits['pricing']['maxPeople'] }} people never use credits.
                     @elseif ($credits['available'])
                         <strong>Credits: {{ $credits['balanceLabel'] }}.</strong> Rooms of up to {{ $freePeople }} people are free. A room that lets more people in uses 1 credit per person per hour, only while more than {{ $freePeople }} are in.
                     @else
@@ -130,7 +127,7 @@
             </p>
             @if (! $credits['webinars'])
                 <a href="{{ $credits['upgradeUrl'] }}" class="btn btn-primary btn-sm shrink-0"><x-lucide-rocket class="size-3.5" /> Upgrade to {{ $credits['starterName'] }}</a>
-            @elseif ($credits['available'] && ! $credits['unlimited'])
+            @elseif ($credits['available'])
                 <a href="{{ $credits['buyUrl'] }}#credits" class="btn btn-light btn-sm shrink-0"><x-lucide-plus class="size-3.5" /> Buy credits</a>
             @endif
         </div>
@@ -211,9 +208,7 @@
 
         <p class="mt-8 text-center text-sm text-ink-500">
             On {{ $plan['name'] }}: up to {{ $standardMax }} people, meetings up to {{ Plans::minutesLabel((int) $plan['maxMeetingMinutes']) }}.
-            @if ($credits['unlimited'])
-                Let more than {{ $freePeople }} people in for rooms of up to {{ $credits['pricing']['maxPeople'] }}: on this admin account they never use credits.
-            @elseif ($credits['webinars'])
+            @if ($credits['webinars'])
                 Rooms of more than {{ $freePeople }} people use credits and can run up to {{ Plans::minutesLabel((int) $credits['pricing']['maxSessionMinutes']) }}.
             @else
                 <a href="{{ $credits['upgradeUrl'] }}" class="font-semibold text-brand-700 hover:underline">Upgrade</a>
@@ -304,14 +299,10 @@
                     <label class="flex items-start gap-3">
                         <input type="checkbox" name="useCredits" value="1" class="checkbox mt-0.5" x-model="form.useCredits" x-on:change="creditsTouched = true" @disabled(! $credits['available'])>
                         <span class="text-sm">
-                            <span class="flex items-center gap-1.5 font-semibold text-ink-900">Let more than {{ $freePeople }} people in @unless ($credits['unlimited'])<span class="font-normal text-ink-500">(uses credits)</span>@endunless
+                            <span class="flex items-center gap-1.5 font-semibold text-ink-900">Let more than {{ $freePeople }} people in <span class="font-normal text-ink-500">(uses credits)</span>
                                 @if (! $credits['webinars'])<x-ui.badge color="accent">{{ $credits['starterName'] }}</x-ui.badge>@endif
                             </span>
-                            @if ($credits['unlimited'])
-                                <span class="block text-ink-600">No credits needed: this admin account has no limits.</span>
-                            @else
-                                <span class="block text-ink-600">Up to {{ $freePeople }} people it stays free. Past that, every person uses 1 credit an hour, counted by the second.</span>
-                            @endif
+                            <span class="block text-ink-600">Up to {{ $freePeople }} people it stays free. Past that, every person uses 1 credit an hour, counted by the second.</span>
                         </span>
                     </label>
                     @if (! $credits['available'] && $credits['reason'])
@@ -338,7 +329,6 @@
                                 <input id="mf-length" type="range" name="duration" min="30" max="{{ $credits['pricing']['maxSessionMinutes'] }}" step="30" x-model.number="form.length" class="mt-2 w-full accent-brand-600">
                                 <div class="mt-0.5 flex justify-between text-xs text-ink-400"><span>30 min</span><span>{{ Plans::minutesLabel((int) $credits['pricing']['maxSessionMinutes']) }}</span></div>
                             </div>
-                            @unless ($credits['unlimited'])
                             <div class="rounded-xl bg-ink-50 p-3 text-sm ring-1 ring-ink-100" aria-live="polite">
                                 <p class="flex flex-wrap items-baseline justify-between gap-2">
                                     <span class="text-ink-600">Up to <strong class="text-ink-900" x-text="label(estimate)"></strong> <span class="text-ink-500">(<span x-text="peso(estimatePrice)"></span>)</span></span>
@@ -350,7 +340,6 @@
                                     <a :href="buyLink" class="ml-1 underline" data-buy-credits>Buy <span x-text="label(toBuy)"></span></a>
                                 </p>
                             </div>
-                            @endunless
                         </div>
                     </template>
                     @error('useCredits')
@@ -386,7 +375,7 @@
                 </div>
 
                 <p class="text-xs text-ink-500">
-                    On {{ $plan['name'] }} a meeting can last up to {{ Plans::minutesLabel((int) $plan['maxMeetingMinutes']) }}@unless ($credits['unlimited'])<span x-show="form.useCredits" x-cloak>; one that lets more than {{ $freePeople }} people in, up to {{ Plans::minutesLabel((int) $credits['pricing']['maxSessionMinutes']) }}</span>@endunless.
+                    On {{ $plan['name'] }} a meeting can last up to {{ Plans::minutesLabel((int) $plan['maxMeetingMinutes']) }}<span x-show="form.useCredits" x-cloak>; one that lets more than {{ $freePeople }} people in, up to {{ Plans::minutesLabel((int) $credits['pricing']['maxSessionMinutes']) }}</span>.
                 </p>
 
                 <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">

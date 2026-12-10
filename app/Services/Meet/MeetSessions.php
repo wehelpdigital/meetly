@@ -166,7 +166,7 @@ final class MeetSessions
      * when one is reached.
      *
      * limit:   {reason: time|credits, endsAt (ms), left (s), message} in the last 5 minutes (everyone sees it)
-     * credits: for rooms that may use credits, unless the owner has no limits (hosts are shown it): {left (credits, one decimal),
+     * credits: for rooms that may use credits (hosts are shown it): {left (credits, one decimal),
      *          minutesLeft, large (on LiveKit now), people, runwayMinutes (credit minutes ÷ people
      *          present, while on LiveKit), warn (10 minutes or less at this rate), grace, graceEndsAt (ms)}
      *
@@ -190,7 +190,7 @@ final class MeetSessions
             }
         }
 
-        if (($room->isLarge() || $room->settingsArray()['useCredits']) && ! MeetRooms::owner($room)?->hasNoLimits()) {
+        if ($room->isLarge() || $room->settingsArray()['useCredits']) {
             $minutesLeft = self::credits($room)['left'];
             $people = null;
             $runway = null;

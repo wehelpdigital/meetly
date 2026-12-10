@@ -40,8 +40,7 @@ use Illuminate\View\View;
  * minutes, step 30, kept as durationMinutes), and saving it needs a credit
  * balance at least as big as the estimate (Credits::estimate) — the "estimate
  * gate"; otherwise the form offers to buy the difference. At runtime only
- * real use is charged. Admins have no limits: they need no credits for it.
- * Suspended accounts cannot create or host.
+ * real use is charged. Suspended accounts cannot create or host.
  */
 class MeetingsController extends Controller
 {
@@ -212,7 +211,7 @@ class MeetingsController extends Controller
                 return;
             }
             $estimate = Credits::estimate((int) $request->input('maxPeople'), (int) $request->input('duration'));
-            if (! $offer['unlimited'] && $offer['balance'] < $estimate) {
+            if ($offer['balance'] < $estimate) {
                 $short = $this->toBuy($estimate, $offer['balance']);
                 $validator->errors()->add('useCredits', 'This could use up to '.Credits::label($estimate).' ('.(int) $request->input('maxPeople').' people for '.Plans::minutesLabel((int) $request->input('duration')).') and you have '.Credits::label($offer['balance']).'. Buy '.number_format($short).' more '.($short === 1 ? 'credit' : 'credits').' to save it — you only pay for what is really used.');
             }
@@ -263,9 +262,8 @@ class MeetingsController extends Controller
 
     /**
      * What this user may do with webinars and credits, for the page and the form:
-     * {webinars (a paid plan), available (rooms past 10 people: paid plan, credits on sale, LiveKit set up;
-     *  an admin needs only LiveKit), unlimited (an admin: big rooms spend no credits), balance (credits),
-     *  balanceLabel, reason (why not), pricing (for the live estimate), buyUrl, upgradeUrl,
+     * {webinars (a paid plan), available (rooms past 10 people: paid plan, credits on sale, LiveKit set up),
+     *  balance (credits), balanceLabel, reason (why not), pricing (for the live estimate), buyUrl, upgradeUrl,
      *  buyCredits (credits to buy after a refused save)}.
      *
      * @return array<string, mixed>
@@ -274,14 +272,13 @@ class MeetingsController extends Controller
     {
         $pricing = Credits::pricing();
         $paying = $user->isPaying();
-        $unlimited = $user->hasNoLimits();
         $configured = $this->liveKit->configured();
-        $available = $paying && $configured && ($pricing['enabled'] || $unlimited);
+        $available = $paying && $configured && $pricing['enabled'];
         $balance = $paying ? $this->usage->creditsLeft($user) : 0.0;
         $reason = null;
         if (! $paying) {
             $reason = 'Webinars and rooms of more than '.MeetRooms::freePeople().' people come with the '.Plans::get('starter')['name'].' plan.';
-        } elseif (! $pricing['enabled'] && ! $unlimited) {
+        } elseif (! $pricing['enabled']) {
             $reason = 'Credits are switched off on Meetly right now. Rooms of up to '.MeetRooms::freePeople().' people work as usual.';
         } elseif (! $configured) {
             $reason = 'Rooms of more than '.MeetRooms::freePeople().' people are switched off on Meetly right now. Rooms of up to '.MeetRooms::freePeople().' people work as usual.';
@@ -290,7 +287,6 @@ class MeetingsController extends Controller
         return [
             'webinars' => $paying,
             'available' => $available,
-            'unlimited' => $unlimited,
             'balance' => $balance,
             'balanceLabel' => Credits::label($balance),
             'reason' => $reason,

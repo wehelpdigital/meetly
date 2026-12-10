@@ -3,7 +3,6 @@
 namespace Tests\Feature\Billing;
 
 use App\Models\MeetRoom;
-use App\Models\MeetSession;
 use App\Models\User;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetSessions;
@@ -15,10 +14,11 @@ use Tests\Feature\Meet\MakesMeetings;
 use Tests\TestCase;
 
 /**
- * Admins have no plan limits: they work with the "Admin" plan (Plans::unlimited)
- * whatever plan they hold, get every paid feature, and their rooms grow to the
- * largest size without spending credits; their real plan stays as it is for
- * billing. A suspended admin, and everyone else, keeps their plan's limits.
+ * Admins have no plan limits for meetings of up to 10 people: they work with
+ * the "Admin" plan (Plans::unlimited) whatever plan they hold and get every
+ * paid feature, while their real plan stays as it is for billing. Rooms past
+ * 10 people use credits, as on any paid plan. A suspended admin, and everyone
+ * else, keeps their plan's limits.
  */
 class AdminNoLimitsTest extends TestCase
 {
@@ -33,7 +33,7 @@ class AdminNoLimitsTest extends TestCase
         $this->withLiveKit();
     }
 
-    public function test_an_admin_has_no_plan_limits_while_their_real_plan_stays_free(): void
+    public function test_an_admin_has_no_plan_limits_up_to_10_people_while_their_real_plan_stays_free(): void
     {
         $admin = User::factory()->admin()->create();
         $plan = $admin->currentPlan();
@@ -42,8 +42,9 @@ class AdminNoLimitsTest extends TestCase
         $this->assertSame('free', $admin->planKey());
         $this->assertSame('admin', $plan['key']);
         $this->assertTrue($plan['unlimited']);
-        $this->assertSame(100, $plan['maxParticipants']);
+        $this->assertSame(10, $plan['maxParticipants']);
         $this->assertSame(1440, $plan['maxMeetingMinutes']);
+        $this->assertSame(0, $plan['largeRoomMinutes']);
         $this->assertTrue($plan['aiClips']);
         $this->assertFalse($plan['watermark']);
         $this->assertTrue($admin->isPaying());
@@ -66,63 +67,47 @@ class AdminNoLimitsTest extends TestCase
         $this->assertSame('starter', User::factory()->onPlan('starter')->create()->currentPlan()['key']);
     }
 
-    public function test_an_admin_saves_a_webinar_for_100_people_without_credits(): void
+    public function test_an_admins_webinar_holds_10_people_and_runs_up_to_a_day(): void
     {
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->get(route('meetings.index'))->assertOk()
-            ->assertSee('No limits on this admin account.')
-            ->assertSee('No credits needed: this admin account has no limits.')
-            ->assertDontSee('(uses credits)');
-        $this->actingAs($admin)->post(route('meetings.store'), [
-            'title' => 'Town hall', 'mode' => 'webinar', 'useCredits' => '1', 'maxPeople' => 100, 'duration' => 480,
-        ])->assertSessionHasNoErrors()->assertRedirect(route('meetings.index'));
+        $this->actingAs($admin)->post(route('meetings.store'), ['title' => 'Town hall', 'mode' => 'webinar'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('meetings.index'));
 
         $room = MeetRoom::where('usersId', $admin->id)->sole();
         $this->assertSame('webinar', $room->mode);
-        $this->assertTrue($room->settingsArray()['useCredits']);
-        $this->assertTrue(MeetRooms::canGrow($room));
-        $this->assertSame(100, MeetRooms::maxPeople($room));
+        $this->assertFalse(MeetRooms::canGrow($room));
+        $this->assertSame(10, MeetRooms::maxPeople($room));
         $this->assertSame(1440, MeetSessions::lengthMinutes($room));
     }
 
-    public function test_an_admins_big_rooms_spend_no_credits(): void
+    public function test_an_admins_rooms_past_10_people_use_credits_like_any_paid_account(): void
     {
         $admin = User::factory()->admin()->create();
-        $this->giveCredits($admin, 5);
-        $room = $this->creditRoom($admin, maxPeople: 50, credits: 0);
-        $this->spendLargeRoomMinutes($room, 600);
 
-        $large = app(UsageMeter::class)->largeRoom($admin);
-        $this->assertSame(600, $large['used']);
-        $this->assertSame(0, $large['overage']);
-        $this->assertSame(300, $large['creditLeft']);
-
-        // the host is never shown a credit balance or warned about running out
-        $this->joinAsHost($room);
-        $session = MeetSession::where('roomId', $room->id)->sole();
-        $this->assertNull(MeetSessions::check($room->fresh(), $session)['credits']);
-    }
-
-    public function test_a_paid_account_still_needs_credits_for_a_big_room(): void
-    {
-        $member = User::factory()->onPlan('starter')->create();
-
-        $this->actingAs($member)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 30, 'duration' => 60])
+        $this->actingAs($admin)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 30, 'duration' => 60])
             ->assertSessionHasErrors('useCredits');
         $this->assertSame(0, MeetRoom::count());
+
+        $this->giveCredits($admin, 5);
+        $room = $this->creditRoom($admin, maxPeople: 30, credits: 0);
+        $this->spendLargeRoomMinutes($room, 120);
+        $large = app(UsageMeter::class)->largeRoom($admin);
+        $this->assertSame(120, $large['overage']);
+        $this->assertSame(180, $large['creditLeft']);
     }
 
-    public function test_the_dashboard_billing_page_and_menu_say_there_are_no_limits(): void
+    public function test_the_dashboard_and_billing_page_say_there_are_no_limits(): void
     {
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get(route('dashboard'))->assertOk()
-            ->assertSee('No limits on this admin account')
-            ->assertSee('Rooms of up to 100 people never use credits on this admin account');
+            ->assertSee('No limits')
+            ->assertSee('24 hours');
         $this->actingAs($admin)->get(route('billing.index'))->assertOk()
-            ->assertSee('Admin')
+            ->assertSee('Admin account')
+            ->assertSee('Up to 10 people per meeting')
             ->assertSee('1 TB of storage')
-            ->assertSee("Not needed: big rooms on this admin account don't use credits", false);
+            ->assertSee('No limit');
     }
 }
