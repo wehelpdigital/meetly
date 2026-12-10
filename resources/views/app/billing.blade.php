@@ -21,7 +21,7 @@
             <div class="absolute -top-12 -right-12 size-44 rounded-full bg-white/10 blur-2xl"></div>
             <p class="text-xs font-bold tracking-wide text-white/70 uppercase">Current plan</p>
             <p class="mt-2 text-3xl font-extrabold">{{ $current['name'] }}</p>
-            <p class="mt-1 text-white/80">{{ $current['price'] > 0 ? Plans::money($current['price']) . ' / month' : 'Free forever' }}</p>
+            <p class="mt-1 text-white/80">{{ $current['unlimited'] ? 'No limits on this admin account' : ($current['price'] > 0 ? Plans::money($current['price']) . ' / month' : 'Free forever') }}</p>
             <ul class="mt-5 space-y-2 text-sm text-white/90">
                 <li class="flex items-center gap-2"><x-lucide-users class="size-4 text-white/70" /> Up to {{ $current['maxParticipants'] }} people per meeting</li>
                 <li class="flex items-center gap-2"><x-lucide-timer class="size-4 text-white/70" /> Meetings up to {{ Plans::minutesLabel($current['maxMeetingMinutes']) }}</li>
@@ -46,7 +46,9 @@
                     @if ($credits['canBuy'] || $credits['left'] > 0)
                         <p class="mt-2 text-2xl font-extrabold text-ink-900">{{ number_format($credits['left'], 1) }} <span class="text-sm font-semibold text-ink-500">left</span></p>
                         <p class="mt-2 text-xs text-ink-500">{{ Credits::label($credits['used']) }} used this month</p>
-                        @if ($large['cap'] > 0)
+                        @if ($current['unlimited'])
+                            <p class="mt-1 text-xs text-ink-500">Not needed: big rooms on this admin account don't use credits</p>
+                        @elseif ($large['cap'] > 0)
                             <p class="mt-1 text-xs text-ink-500">Plus {{ round(max(0, $large['cap'] - $large['used']) / 60, 1) }} h included with {{ $current['name'] }}</p>
                         @endif
                         <a href="#credits" class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline">Add credits <x-lucide-arrow-down class="size-3.5" /></a>
@@ -65,7 +67,7 @@
                     <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-captions class="size-4 text-brand-600" /> AI transcripts</p>
                     <p class="mt-2 text-2xl font-extrabold text-ink-900">{{ $summary['transcription']['used'] }} <span class="text-sm font-semibold text-ink-500">min</span></p>
                     <div class="mt-2 h-2 rounded-full bg-ink-200"><div class="h-2 rounded-full bg-emerald-500" style="width: {{ max(2, $summary['transcription']['percent']) }}%"></div></div>
-                    <p class="mt-2 text-xs text-ink-500">of {{ $summary['transcription']['cap'] }} min</p>
+                    <p class="mt-2 text-xs text-ink-500">{{ $current['unlimited'] ? 'No limit' : 'of ' . $summary['transcription']['cap'] . ' min' }}</p>
                 </div>
             </div>
         </x-ui.card>

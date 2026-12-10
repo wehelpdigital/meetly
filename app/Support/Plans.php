@@ -13,7 +13,8 @@ use Throwable;
  * onSale() is what the public sees. Pro and Business are retired for good
  * (RETIRED): always switched off, whatever DS AXIS says, so they are never
  * shown or sold; anyone who still holds one keeps its limits until it ends.
- * Credits have their own math in App\Support\Credits.
+ * Credits have their own math in App\Support\Credits. Admin accounts work
+ * with unlimited() instead of their plan (User::currentPlan).
  */
 final class Plans
 {
@@ -21,6 +22,9 @@ final class Plans
 
     /** Plans that are no longer sold (rooms over 10 people use credits instead). */
     public const RETIRED = ['pro', 'business'];
+
+    /** How long one run of an admin's meeting may last (a day, so a forgotten tab still ends). */
+    public const UNLIMITED_MEETING_MINUTES = 1440;
 
     private const FIELDS = [
         'name', 'tagline', 'price', 'yearlyPrice', 'maxParticipants', 'maxMeetingMinutes', 'largeRoomMinutes',
@@ -58,6 +62,7 @@ final class Plans
             if (self::isRetired($key)) {
                 $plan['active'] = false;
             }
+            $plan['unlimited'] = false;
             $plans[$key] = $plan;
         }
 
@@ -67,6 +72,31 @@ final class Plans
     public static function get(string $key): array
     {
         return self::all()[$key] ?? self::all()['free'];
+    }
+
+    /**
+     * What an admin account works with instead of its plan: everything Starter has, rooms of up to the
+     * largest credit size without spending credits, meetings of up to a day, and storage and AI
+     * transcripts that are as good as endless. Never sold or shown publicly.
+     */
+    public static function unlimited(): array
+    {
+        return array_merge(self::get('starter'), [
+            'key' => 'admin',
+            'name' => 'Admin',
+            'tagline' => 'No limits',
+            'price' => 0.0,
+            'yearlyPrice' => 0.0,
+            'maxParticipants' => (int) Credits::pricing()['maxPeople'],
+            'maxMeetingMinutes' => self::UNLIMITED_MEETING_MINUTES,
+            'largeRoomMinutes' => 100_000_000,
+            'storageMb' => 1024 * 1024,
+            'transcriptionMinutes' => 1_000_000,
+            'aiClips' => true,
+            'watermark' => false,
+            'active' => false,
+            'unlimited' => true,
+        ]);
     }
 
     public static function exists(string $key): bool
@@ -175,6 +205,10 @@ final class Plans
 
     public static function storageLabel(int $mb): string
     {
+        if ($mb >= 1024 * 1024) {
+            return rtrim(rtrim(number_format($mb / 1024 / 1024, 1), '0'), '.').' TB';
+        }
+
         return $mb >= 1024 ? rtrim(rtrim(number_format($mb / 1024, 1), '0'), '.').' GB' : $mb.' MB';
     }
 

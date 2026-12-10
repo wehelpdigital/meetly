@@ -41,7 +41,7 @@ class UsageMeter
     public function cycle(User $user, ?CarbonInterface $at = null): array
     {
         $at = CarbonImmutable::instance($at ?? now());
-        $anchor = CarbonImmutable::instance(($user->isPaying() && $user->plan_started_at) ? $user->plan_started_at : ($user->created_at ?? $at));
+        $anchor = CarbonImmutable::instance(($user->planKey() !== 'free' && $user->plan_started_at) ? $user->plan_started_at : ($user->created_at ?? $at));
 
         if ($anchor->greaterThan($at)) {
             return [$at->startOfDay(), $at->startOfDay()->addMonthNoOverflow()];

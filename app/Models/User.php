@@ -17,7 +17,9 @@ use Illuminate\Notifications\Notifiable;
 /**
  * A Meetly account. The plan (free | starter | pro | business) and its end
  * date are kept in step with DS AXIS; an ended paid plan reads as Free.
- * `is_admin` opens /admin (never mass-assigned: meetly:admin or an admin grants it).
+ * `is_admin` opens /admin (never mass-assigned: meetly:admin or an admin grants it)
+ * and lifts every plan limit (hasNoLimits): an admin works with Plans::unlimited()
+ * whatever plan they hold, while planKey() stays their real plan for billing and DS AXIS.
  */
 #[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'last_seen_at', 'axis_synced_at', 'usage_settled_at'])]
 #[Hidden(['password', 'remember_token'])]
@@ -93,10 +95,16 @@ class User extends Authenticatable implements MustVerifyEmail
         return Plans::exists($key) ? $key : 'free';
     }
 
-    /** The plan in effect now, with its limits (see config/plans.php). */
+    /** Admins have no plan limits (a suspended admin is not an admin, so has their plan's). */
+    public function hasNoLimits(): bool
+    {
+        return $this->isAdmin();
+    }
+
+    /** The plan in effect now, with its limits (see config/plans.php); an admin's has none (Plans::unlimited). */
     public function currentPlan(): array
     {
-        return Plans::get($this->planKey());
+        return $this->hasNoLimits() ? Plans::unlimited() : Plans::get($this->planKey());
     }
 
     public function planEndsAt(): ?CarbonInterface
@@ -104,9 +112,10 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->planKey() === 'free' ? null : $this->plan_ends_at;
     }
 
+    /** On a paid plan now, or an admin (who gets everything a paid plan unlocks). */
     public function isPaying(): bool
     {
-        return $this->planKey() !== 'free';
+        return $this->planKey() !== 'free' || $this->hasNoLimits();
     }
 
     public function isSuspended(): bool

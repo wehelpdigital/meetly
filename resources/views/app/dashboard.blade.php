@@ -165,7 +165,7 @@
                         <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">Your plan</p>
                         <p class="mt-1 text-2xl font-extrabold text-ink-900">{{ $plan['name'] }}</p>
                     </div>
-                    <x-ui.badge :color="$plan['key'] === 'free' ? 'gray' : 'green'">{{ $plan['key'] === 'free' ? 'Free forever' : 'Active' }}</x-ui.badge>
+                    <x-ui.badge :color="$plan['key'] === 'free' ? 'gray' : 'green'">{{ $plan['unlimited'] ? 'No limits' : ($plan['key'] === 'free' ? 'Free forever' : 'Active') }}</x-ui.badge>
                 </div>
                 @if ($user->planEndsAt())
                     <p class="mt-1 text-sm text-ink-600">Paid until {{ $user->planEndsAt()->format('F j, Y') }}</p>
@@ -177,7 +177,12 @@
                 </dl>
 
                 <div class="mt-5 space-y-4">
-                    @if ($summary['credits']['canBuy'] || $summary['credits']['left'] > 0)
+                    @if ($plan['unlimited'])
+                        <div>
+                            <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Credits</span><span class="text-ink-600">Not needed</span></div>
+                            <p class="mt-1 text-xs text-ink-500">Rooms of up to {{ \App\Support\Credits::pricing()['maxPeople'] }} people never use credits on this admin account</p>
+                        </div>
+                    @elseif ($summary['credits']['canBuy'] || $summary['credits']['left'] > 0)
                         <div>
                             <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Credits</span><span class="text-ink-600">{{ number_format($summary['credits']['left'], 1) }} left</span></div>
                             <p class="mt-1 text-xs text-ink-500">{{ \App\Support\Credits::label($summary['credits']['used']) }} used this month · for rooms over {{ \App\Support\Credits::pricing()['freePeople'] }} people</p>
@@ -188,7 +193,7 @@
                         <div class="mt-1.5 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full {{ $summary['storage']['percent'] > 90 ? 'bg-red-500' : 'bg-brand-500' }}" style="width: {{ max(2, $summary['storage']['percent']) }}%"></div></div>
                     </div>
                     <div>
-                        <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">AI transcripts</span><span class="text-ink-600">{{ $summary['transcription']['used'] }} / {{ $summary['transcription']['cap'] }} min</span></div>
+                        <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">AI transcripts</span><span class="text-ink-600">{{ $summary['transcription']['used'] }} {{ $plan['unlimited'] ? 'min · no limit' : '/ ' . $summary['transcription']['cap'] . ' min' }}</span></div>
                         <div class="mt-1.5 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full bg-emerald-500" style="width: {{ max(2, $summary['transcription']['percent']) }}%"></div></div>
                     </div>
                 </div>
@@ -198,7 +203,7 @@
                     <x-ui.button :href="route('billing.index') . '#plans'" variant="primary" class="mt-5 w-full" icon="sparkles">
                         Upgrade from {{ Plans::money(Plans::get('starter')['price']) }}/month
                     </x-ui.button>
-                @elseif ($summary['credits']['canBuy'])
+                @elseif ($summary['credits']['canBuy'] && ! $plan['unlimited'])
                     <x-ui.button :href="route('billing.index') . '#credits'" variant="light" class="mt-5 w-full" icon="coins">
                         Add credits for big rooms
                     </x-ui.button>
