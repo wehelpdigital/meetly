@@ -31,18 +31,20 @@ use Throwable;
  *            meeting, date, length, size, status, transcript / AI badges), search
  *            and sort in the page, the plan's storage meter
  *   show     one recording: player, rename, download (original / edited copy),
- *            delete, transcript (speakers, search, click to seek), AI notes,
+ *            delete, transcript (speakers, search, click to seek), the AI
+ *            summary (Summarize: overview, key points, decisions, action items,
+ *            chapters, quotes; the transcript is made first when there is none),
  *            highlight clips (each can be cut into its own file in the browser),
  *            the edited copy and the share page switch
  *   editor   "Edit a copy" (public/meet-app/js/meet-recording-edit.js): the copy is
  *            made in the browser and lands in the library (source "edit"); the
  *            original is never changed
  *
+ * Nothing is transcribed or sent to AI unless the owner presses a button here.
  * Plan limits enforced here (and again in MeetPost, which does the work):
  * AI transcription only while UsageMeter::transcriptionMinutesLeft() covers the
- * recording (a transcript from the live captions is always allowed), AI clips
- * and notes only on plans with `aiClips`. Every row is the signed-in user's own;
- * anyone else's is a 404.
+ * recording, AI clips, notes and summaries only on plans with `aiClips`. Every
+ * row is the signed-in user's own; anyone else's is a 404.
  */
 class RecordingController extends Controller
 {
@@ -91,7 +93,8 @@ class RecordingController extends Controller
 
     /**
      * "Edit a copy": the editor page (pieces split, removed and moved, muted parts,
-     * blurred boxes). It loads the recording through `data` like the recording page.
+     * blurred boxes, layers of pictures, videos and titles from the owner's library,
+     * colour looks and fades). It loads the recording through `data` like the recording page.
      */
     public function editor(Request $request, int $id): View
     {
@@ -103,8 +106,13 @@ class RecordingController extends Controller
                 'id' => $rec->id,
                 'routes' => $this->routes($rec),
                 'studio' => $this->studio(),
+                // the layers' pickers: the owner's library (meet.library) and its files (media.file?id=, same origin)
+                'media' => ['library' => route('meet.library'), 'file' => route('media.file')],
                 // maxBytes: the library's video limit; a long copy gets a lower bitrate so it still fits
-                'limits' => ['items' => MeetEdit::MAX_ITEMS, 'minBox' => MeetEdit::MIN_BOX, 'slack' => MeetEdit::SLACK, 'maxBytes' => 8 * 1024 * 1024 * 1024],
+                'limits' => [
+                    'items' => MeetEdit::MAX_ITEMS, 'minBox' => MeetEdit::MIN_BOX, 'slack' => MeetEdit::SLACK, 'maxBytes' => 8 * 1024 * 1024 * 1024,
+                    'layers' => MeetEdit::MAX_LAYERS, 'videoLayers' => MeetEdit::MAX_VIDEO_LAYERS, 'effects' => MeetEdit::MAX_EFFECTS,
+                ],
             ],
         ]);
     }
@@ -141,8 +149,8 @@ class RecordingController extends Controller
     }
 
     /**
-     * {action: transcribe | findClips | notes | rename (title) | share | unshare
-     *  | indexable (on) | delete | edited (mediaId, edit?) | useEdit (on) | dropEdit}
+     * {action: transcribe | findClips | summarize | notes | rename (title) | share
+     *  | unshare | indexable (on) | delete | edited (mediaId, edit?) | useEdit (on) | dropEdit}
      */
     public function action(Request $request, int $id): JsonResponse
     {
@@ -155,6 +163,7 @@ class RecordingController extends Controller
         return match ((string) $request->input('action')) {
             'transcribe' => $this->transcribe($rec, $user),
             'findClips' => $this->findClips($rec, $user),
+            'summarize' => $this->summarize($rec, $user),
             'notes' => $this->notes($rec, $user),
             'rename' => $this->rename($rec, $request),
             'share' => $this->share($rec),
@@ -290,38 +299,49 @@ class RecordingController extends Controller
 
     /**
      * Queues the transcript. The plan decides how: AI while its transcription
-     * minutes cover the recording, else the live captions (free); with neither,
-     * a message that says what to do (upgrade, or set the keys up).
+     * minutes cover the recording; with no AI, the captions an older meeting
+     * saved; with neither, a message that says what to do (upgrade, or set the
+     * keys up).
      */
     private function transcribe(MeetRecording $rec, User $user): JsonResponse
     {
         if ($rec->transcriptStatus === 'running') {
             return $this->fail('The transcript is being made right now.');
         }
-        if ($rec->isSaving()) {
-            return $this->fail('The recording is still being saved from the host’s browser. Transcribe it once it is ready.');
-        }
-        $hasFile = (bool) MeetTranscriber::sourceMedia($rec);
-        $hasCaptions = MeetTranscriber::captions($rec)->isNotEmpty();
-        if (! $hasFile && ! $hasCaptions) {
-            return $this->fail('There is no file (or live captions) to transcribe yet.');
+        if ($refusal = MeetPost::transcriptRefusal($rec, $user)) {
+            return $refusal['upgrade'] ? $this->upgrade($refusal['message']) : $this->fail($refusal['message']);
         }
         $plan = MeetPost::transcription($rec, $user);
         $message = 'The transcript is queued. It starts within a minute or two, and this page updates by itself.';
         if (! $plan['ai']) {
-            if (! $hasCaptions) {
-                return $this->fail('AI transcripts need setup: no transcription key is configured on Meetly yet, and this meeting had no live captions to use instead.');
-            }
-            $message = 'AI transcripts are not set up yet, so the transcript is made from the meeting’s live captions.';
+            $message = 'AI transcripts are not set up yet, so the transcript is made from the captions saved during the meeting.';
         } elseif (! $plan['enough']) {
-            if (! $hasCaptions) {
-                return $this->upgrade($this->minutesMessage($plan).' Upgrade for more minutes, or keep live captions on in your meetings: a transcript is then made from them for free.');
-            }
-            $message = $this->minutesMessage($plan).' The transcript is made from the meeting’s live captions instead.';
+            $message = MeetPost::minutesMessage($plan).' The transcript is made from the captions saved during the meeting instead.';
         }
         $rec->queueTranscript();
 
         return $this->ok($this->statuses($rec->fresh()), $message);
+    }
+
+    /**
+     * Summarize: the AI summary (overview, key points, decisions, action items),
+     * written by a queued job; a recording with no transcript yet is
+     * transcribed first in the same job (the plan's minutes permitting).
+     */
+    private function summarize(MeetRecording $rec, User $user): JsonResponse
+    {
+        if ($rec->summaryStatus === 'running') {
+            return $this->fail('The AI is writing the summary right now.');
+        }
+        if ($refusal = MeetPost::summaryRefusal($rec, $user)) {
+            return $refusal['upgrade'] ? $this->upgrade($refusal['message']) : $this->fail($refusal['message']);
+        }
+        $transcribeFirst = ! $rec->hasTranscript();
+        $rec->queueSummary();
+
+        return $this->ok($this->statuses($rec->fresh()), $transcribeFirst
+            ? 'The summary is queued: the recording is transcribed first, then the AI writes it. This page updates by itself.'
+            : 'The AI will write the summary within a minute or two. This page updates by itself.');
     }
 
     private function findClips(MeetRecording $rec, User $user): JsonResponse
@@ -337,7 +357,7 @@ class RecordingController extends Controller
         return $this->ok($this->statuses($rec->fresh()), 'The AI will look for highlight clips and write the notes within a minute or two.');
     }
 
-    /** The AI notes, written now (summary, chapters, takeaways, quotes, tags). */
+    /** The AI notes (the summary, written now, while the request waits; the page uses summarize). */
     private function notes(MeetRecording $rec, User $user): JsonResponse
     {
         if ($refused = $this->aiRefusal($rec, $user)) {
@@ -349,7 +369,7 @@ class RecordingController extends Controller
         } catch (Throwable $e) {
             return $this->fail(SafeErrors::say($e, 'The notes could not be written. Try again.'), 502);
         }
-        $rec->forceFill(['notes' => json_encode($notes, JSON_UNESCAPED_UNICODE)])->save();
+        $rec->forceFill(['notes' => json_encode($notes, JSON_UNESCAPED_UNICODE), 'summaryStatus' => 'done', 'summaryError' => null])->save();
 
         return $this->ok(['notes' => $notes], 'Notes written');
     }
@@ -491,15 +511,6 @@ class RecordingController extends Controller
         return null;
     }
 
-    /** @param  array{needed: int, left: int}  $plan */
-    private function minutesMessage(array $plan): string
-    {
-        $needed = (int) $plan['needed'];
-
-        return 'This recording needs '.$needed.' AI transcription minute'.($needed === 1 ? '' : 's').', and your plan has '
-            .($plan['left'] > 0 ? $plan['left'] : 'none').' left this month.';
-    }
-
     /** A refusal the page shows with an Upgrade link (402). */
     private function upgrade(string $message): JsonResponse
     {
@@ -580,12 +591,16 @@ class RecordingController extends Controller
         ];
     }
 
-    /** recording | uploading | ready | failed (what the library shows). */
+    /**
+     * recording | uploading | local | ready | failed (what the library shows):
+     * local is "not uploaded", saved only on the computer that recorded it.
+     */
     public static function statusOf(MeetRecording $rec): string
     {
         return match ($rec->status) {
             'recording' => 'recording',
             'saving', 'uploading' => 'uploading',
+            'local' => 'local',
             'failed' => 'failed',
             default => 'ready',
         };
@@ -620,7 +635,7 @@ class RecordingController extends Controller
                 'id' => $r->id,
                 'title' => $r->title ?: 'Untitled recording',
                 'status' => self::statusOf($r),
-                'error' => $r->status === 'failed' ? $r->error : null,
+                'error' => in_array($r->status, ['failed', 'local'], true) ? $r->error : null,
                 'date' => $at ? $at->format('M j, Y g:i A') : '',
                 'ts' => $at ? $at->getTimestamp() : 0,
                 'durationMs' => $ms,
@@ -632,6 +647,7 @@ class RecordingController extends Controller
                 'transcript' => (string) ($r->transcriptStatus ?: 'none'),
                 'transcriptSource' => $r->transcriptSource,
                 'ai' => (string) ($r->aiStatus ?: 'none'),
+                'summary' => (string) ($r->summaryStatus ?: 'none'),
                 'clips' => (int) $r->clipCount,
                 'saved' => (int) $r->savedCount,
                 'edited' => (bool) $edited,
@@ -659,6 +675,8 @@ class RecordingController extends Controller
             'transcriptError' => $r->transcriptError,
             'aiStatus' => $r->aiStatus,
             'aiError' => $r->aiError,
+            'summaryStatus' => $r->summaryStatus ?: 'none',
+            'summaryError' => $r->summaryError,
         ];
     }
 
@@ -814,7 +832,7 @@ class RecordingController extends Controller
             'transcript' => $rec->transcriptLines(),
             'notes' => $rec->json('notes'),
             'clips' => $clips->map(fn (MeetClip $c) => $this->clipRow($c, $files->get($c->mediaId)))->values()->all(),
-            'room' => $room ? ['id' => $room->id, 'title' => $room->title, 'code' => $room->code] : null,
+            'room' => $room ? ['id' => $room->id, 'title' => $room->title, 'code' => $room->code, 'url' => $room->delete_status === 'active' ? route('room', ['code' => $room->code]) : null] : null,
             'links' => $this->routes($rec),
             'lengthSec' => MeetEdit::lengthOf($rec),
             'studio' => $this->studio(),

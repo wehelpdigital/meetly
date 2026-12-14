@@ -162,7 +162,7 @@ class RecordingTranscriptionTest extends TestCase
 
         $this->actingAs($user)->postJson(route('recordings.action', ['id' => $rec->id]), ['action' => 'transcribe'])
             ->assertOk()
-            ->assertJsonPath('message', 'AI transcripts are not set up yet, so the transcript is made from the meeting’s live captions.');
+            ->assertJsonPath('message', 'AI transcripts are not set up yet, so the transcript is made from the captions saved during the meeting.');
 
         Http::assertNothingSent();
         $this->assertSame('captions', $rec->fresh()->transcriptSource);

@@ -1525,7 +1525,7 @@
     });
 
     D.tigerStripes = (g, F) => {
-        g.globalAlpha = 0.6;
+        g.globalAlpha *= 0.6;
         g.strokeStyle = '#1b1208';
         g.lineCap = 'round';
         g.lineJoin = 'round';
@@ -2252,7 +2252,7 @@
         at(g, c.x + 4, c.y - 2, -0.12, () => {
             g.scale(1.25, 1.25);
             const w = 62, h = 31, sx = -w / 2 + h * 0.3;
-            g.globalAlpha = 0.88;
+            g.globalAlpha *= 0.88;
             g.fillStyle = '#0038a8';
             g.fillRect(-w / 2, -h / 2, w, h / 2);
             g.fillStyle = '#ce1126';
@@ -2290,7 +2290,8 @@
             g.save();
             g.translate(c.x, c.y);
             g.scale(s, 1);
-            g.globalAlpha = 0.6;
+            const A = g.globalAlpha;
+            g.globalAlpha = A * 0.6;
             g.beginPath();
             g.moveTo(0, -6);
             g.bezierCurveTo(20, -90, 120, -110, 124, -40);
@@ -2305,7 +2306,7 @@
             g.ellipse(ex, ey, 30, 17, 0, 0, TAU);
             g.fillStyle = lin(g, 0, -100, 120, 80, [[0, '#ff4fd8'], [0.5, '#8f5bff'], [1, '#2ec5ff']]);
             g.fill('evenodd');
-            g.globalAlpha = 0.8;
+            g.globalAlpha = A * 0.8;
             g.strokeStyle = '#3b1060';
             g.lineWidth = 2.5;
             g.stroke();
@@ -2541,22 +2542,25 @@
         }
     };
 
-    /** Googly eyes: the pupils fall with gravity and swing when the head moves. */
+    /**
+     * Googly eyes: the pupils fall with gravity and swing when the head moves. The head's speed is
+     * the tracker's smoothed one (F.vel, pixels a second): worked out from two noisy positions a
+     * frame apart, it made the pupils shiver on a still face, and more so at a higher frame rate.
+     */
     D.googly = (g, F, o, t, st) => {
-        const dt = clamp(F.dt || 1 / 30, 0.005, 0.1), cr = Math.cos(F.rot), sr = Math.sin(F.rot);
-        const vx = st.lx === undefined ? 0 : (F.cx - st.lx) / F.s / dt, vy = st.ly === undefined ? 0 : (F.cy - st.ly) / F.s / dt;
-        st.lx = F.cx;
-        st.ly = F.cy;
+        const dt = clamp(F.dt || 1 / 30, 0.005, 0.1), cr = Math.cos(F.rot), sr = Math.sin(F.rot), v = F.vel;
+        const vx = v ? v.cx / F.s : 0, vy = v ? v.cy / F.s : 0;
         const lvx = vx * cr + vy * sr, lvy = -vx * sr + vy * cr;
         st.p = st.p || [{ x: 0, y: 8, vx: 0, vy: 0 }, { x: 0, y: 8, vx: 0, vy: 0 }];
-        const R = 34, pr = 15, lim = R - pr - 2;
+        const R = 34, pr = 15, lim = R - pr - 2, damp = Math.pow(0.9, dt * 30); // the same drag a second at any frame rate
         [F.eyeL, F.eyeR].forEach((e, i) => {
             const p = st.p[i];
-            const jx = clamp((lvx - (p.hx || 0)) / dt, -9000, 9000), jy = clamp((lvy - (p.hy || 0)) / dt, -9000, 9000);
+            // the head speeding up leaves the pupil behind by that much
+            const kx = clamp(lvx - (p.hx || 0), -300, 300), ky = clamp(lvy - (p.hy || 0), -300, 300);
             p.hx = lvx;
             p.hy = lvy;
-            p.vx = (p.vx + (sr * 900 - jx * 0.6) * dt) * 0.9;
-            p.vy = (p.vy + (cr * 900 - jy * 0.6) * dt) * 0.9;
+            p.vx = (p.vx + sr * 900 * dt - kx * 0.6) * damp;
+            p.vy = (p.vy + cr * 900 * dt - ky * 0.6) * damp;
             p.x += p.vx * dt;
             p.y += p.vy * dt;
             const d = Math.hypot(p.x, p.y);
@@ -2586,17 +2590,19 @@
         });
     };
 
+    // (parts that fade their own bits multiply the opacity they are given, A: setting it outright
+    // undid the fade as they arrive, leave, or as a face goes out of sight)
     D.floatHearts = (g, F, o, t) => {
-        const h = head(F), cols = ['#ff2e63', '#ff6b9a', '#ff9ec4', '#e01e5a'];
+        const h = head(F), cols = ['#ff2e63', '#ff6b9a', '#ff9ec4', '#e01e5a'], A = g.globalAlpha;
         for (let i = 0; i < 12; i++) {
             const s = i % 2 ? 1 : -1, ph = (t * 0.32 + hash(i)) % 1;
             const x = h.x + s * (112 + hash(i + 3) * 90) + Math.sin(ph * 7 + i) * 16, y = 170 - ph * 520;
-            g.globalAlpha = Math.sin(ph * Math.PI) * 0.95;
+            g.globalAlpha = A * Math.sin(ph * Math.PI) * 0.95;
             heart(g, x, y, 30 + hash(i + 5) * 28);
             g.fillStyle = cols[i % 4];
             g.fill();
         }
-        g.globalAlpha = 1;
+        g.globalAlpha = A;
     };
 
     D.dizzy = (g, F, o, t) => {
@@ -2617,19 +2623,19 @@
     };
 
     D.rainCloud = (g, F, o, t) => {
-        const h = head(F), cx = h.x, cy = h.y - 120, flash = t % 5 < 0.14;
+        const h = head(F), cx = h.x, cy = h.y - 120, flash = t % 5 < 0.14, A = g.globalAlpha;
         g.strokeStyle = 'rgba(120,180,255,.85)';
         g.lineWidth = 3;
         g.lineCap = 'round';
         for (let i = 0; i < 16; i++) {
             const ph = (t * 1.6 + hash(i)) % 1, x = cx - 90 + hash(i + 2) * 180, y = cy + 30 + ph * 230;
-            g.globalAlpha = 1 - ph;
+            g.globalAlpha = A * (1 - ph);
             g.beginPath();
             g.moveTo(x, y);
             g.lineTo(x - 3, y + 16);
             g.stroke();
         }
-        g.globalAlpha = 1;
+        g.globalAlpha = A;
         if (flash) {
             g.beginPath();
             g.moveTo(cx + 10, cy + 20);
@@ -2651,7 +2657,7 @@
         for (let i = 0; i < 8; i++) {
             const s = i % 2 ? 1 : -1, ph = (t * 0.4 + hash(i)) % 1;
             g.save();
-            g.globalAlpha = Math.sin(ph * Math.PI);
+            g.globalAlpha *= Math.sin(ph * Math.PI);
             g.translate(h.x + s * (110 + ph * 70 + Math.sin(ph * 9 + i) * 10), h.y + 60 - ph * 260);
             g.rotate(Math.sin(ph * 6 + i) * 0.3);
             note(g, i % 2, cols[i % 5]);
@@ -2664,7 +2670,7 @@
         for (let i = 0; i < 3; i++) {
             const ph = (t * 0.35 + i / 3) % 1, k = 0.6 + ph * 0.9;
             g.save();
-            g.globalAlpha = Math.sin(ph * Math.PI);
+            g.globalAlpha *= Math.sin(ph * Math.PI);
             g.translate(h.x + 90 + ph * 90 + Math.sin(ph * 6) * 10, h.y - 10 - ph * 180);
             g.scale(k, k);
             g.beginPath();
@@ -2703,8 +2709,8 @@
         const k = clamp((F.open - 0.12) / 0.4, 0, 1);
         if (k <= 0) return;
         const m = mid(F.mouthT, F.mouthB), cols = ['#ff004d', '#ff8a00', '#ffe600', '#00c853', '#0091ff', '#8e24ff'];
-        const w = (F.mouthR.x - F.mouthL.x) * 0.36 * (0.5 + 0.5 * k), wob = Math.sin(t * 6) * 16;
-        g.globalAlpha = 0.9 * k;
+        const w = (F.mouthR.x - F.mouthL.x) * 0.36 * (0.5 + 0.5 * k), wob = Math.sin(t * 6) * 16, A = g.globalAlpha;
+        g.globalAlpha = A * 0.9 * k;
         for (let i = 0; i < 6; i++) {
             const x0 = m.x - w + (2 * w * i) / 6, x1 = x0 + (2 * w) / 6;
             g.beginPath();
@@ -2716,7 +2722,7 @@
             g.fillStyle = cols[i];
             g.fill();
         }
-        g.globalAlpha = 1;
+        g.globalAlpha = A;
     };
 
     D.lightbulb = (g, F, o, t) => {
@@ -2795,18 +2801,19 @@
     const S = {};
 
     S.snow = (g, W, H, t, k) => {
+        const A = g.globalAlpha; // the fade-in it is given
         g.fillStyle = '#fff';
         for (let i = 0; i < 90; i++) {
             const sp = 0.04 + hash(i + 1) * 0.07, y = ((hash(i + 2) + t * sp) % 1) * (H + 20) - 10;
             const x = (((hash(i + 3) * W + Math.sin(t * 0.8 + i) * 18 * k) % W) + W) % W;
-            g.globalAlpha = 0.55 + hash(i + 5) * 0.45;
+            g.globalAlpha = A * (0.55 + hash(i + 5) * 0.45);
             circ(g, x, y, (1.4 + hash(i + 4) * 3.2) * k);
             g.fill();
             g.strokeStyle = 'rgba(110,130,160,.45)';
             g.lineWidth = 0.8 * k;
             g.stroke();
         }
-        g.globalAlpha = 0.95;
+        g.globalAlpha = A * 0.95;
         g.strokeStyle = '#fff';
         g.shadowColor = 'rgba(60,80,110,.5)';
         g.shadowBlur = 2 * k;
@@ -2822,7 +2829,7 @@
             }
             g.stroke();
         }
-        g.globalAlpha = 1;
+        g.globalAlpha = A;
     };
 
     S.confetti = (g, W, H, t, k) => {
@@ -2864,7 +2871,7 @@
             if (on) {
                 g.save();
                 g.globalCompositeOperation = 'lighter';
-                g.globalAlpha = 0.55;
+                g.globalAlpha *= 0.55;
                 circ(g, 0, 12 * k, 22 * k);
                 g.fillStyle = rad(g, 0, 12 * k, 1, 22 * k, [[0, c], [1, 'rgba(0,0,0,0)']]);
                 g.fill();
@@ -2970,7 +2977,7 @@
     };
 
     S.fireworks = (g, W, H, t, k) => {
-        const cols = ['#ff4d6d', '#ffd60a', '#4cc9f0', '#80ed99', '#c77dff', '#ff9f1c'];
+        const cols = ['#ff4d6d', '#ffd60a', '#4cc9f0', '#80ed99', '#c77dff', '#ff9f1c'], A = g.globalAlpha;
         g.globalCompositeOperation = 'lighter';
         for (let j = 0; j < 3; j++) {
             const T = 2.6, tt = t + j * 0.9, cyc = Math.floor(tt / T), ph = (tt % T) / T;
@@ -2983,14 +2990,14 @@
                 continue;
             }
             const p = (ph - 0.25) / 0.75, R = (60 + hash(seed + 3) * 60) * k * Math.pow(p, 0.5) * 2.2;
-            g.globalAlpha = 1 - p;
+            g.globalAlpha = A * (1 - p);
             g.fillStyle = cols[Math.floor(hash(seed + 2) * cols.length)];
             for (let i = 0; i < 36; i++) {
                 const a = (i * TAU) / 36;
                 circ(g, x + Math.cos(a) * R, y + Math.sin(a) * R + p * p * 60 * k, 3.2 * k * (1 - p * 0.5));
                 g.fill();
             }
-            g.globalAlpha = 1;
+            g.globalAlpha = A;
         }
     };
 
@@ -3267,63 +3274,73 @@
     function arrive(g, name, F, p, m) {
         const style = ARRIVE[name] || 'pop', pv = pivotFor(name, style, F);
         const sway = m ? m.ang : 0, lag = m ? m.lag : 0;
+        // p keeps growing once the part has landed, so everything here uses q (0 → 1): the
+        // wobble that settles a hat used p, and grew with time until the hat spun round the head
+        const q = clamp(p, 0, 1);
         g.translate(pv.x, pv.y);
         if (style === 'drop') {
-            const e = easeOutBounce(clamp(p, 0, 1)), land = Math.max(0, 1 - Math.abs(p - 0.42) / 0.14);
+            const e = easeOutBounce(q), land = Math.max(0, 1 - Math.abs(q - 0.42) / 0.14);
             g.translate(0, -(1 - e) * 340);
-            g.rotate(sway + Math.sin(p * 9) * (1 - p) * 0.22);
+            g.rotate(sway + Math.sin(q * 9) * (1 - q) * 0.22);
             g.scale(1 + 0.08 * land, 1 - 0.1 * land);
         } else if (style === 'sprout') {
-            const e = easeOutElastic(clamp(p, 0, 1));
+            const e = easeOutElastic(q);
             g.rotate(sway * 1.3);
             g.scale(e, e * (1 + clamp(lag * 0.004, -0.12, 0.12)));
         } else if (style === 'slide') {
-            const e = easeOutBack(clamp(p, 0, 1));
+            const e = easeOutBack(q);
             g.translate(0, -(1 - e) * 170);
-            g.rotate((1 - clamp(p, 0, 1)) * -0.35);
+            g.rotate((1 - q) * -0.35);
         } else if (style === 'float') {
-            const e = easeOutBack(clamp(p, 0, 1));
+            const e = easeOutBack(q);
             g.translate(0, -(1 - e) * 220 - lag * 0.5);
             g.rotate(sway * 0.8);
             g.scale(0.4 + 0.6 * e, 0.4 + 0.6 * e);
         } else if (style === 'paint') {
-            const e = easeOutBack(clamp(p, 0, 1));
+            const e = easeOutBack(q);
             g.scale(0.82 + 0.18 * e, 0.82 + 0.18 * e);
         } else {
-            const e = easeOutElastic(clamp(p, 0, 1));
+            const e = easeOutElastic(q);
             g.scale(e, e);
         }
         g.translate(-pv.x, -pv.y);
         return style === 'paint' ? clamp(p * 1.6, 0, 1) : clamp(p * 5, 0, 1);
     }
 
-    /** The head's motion → two springs: m.ang (a swing, radians) and m.lag (a bounce, face units). */
-    function springs(tr, F, now) {
-        const m = tr.mo || (tr.mo = { ang: 0, av: 0, lag: 0, lv: 0, vx: 0, vy: 0, F: null, at: now, tick: now });
-        const dt = Math.min(0.05, Math.max(0.001, (now - m.tick) / 1000));
+    /** An angle brought into -π..π (a difference of two angles). */
+    const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+    /**
+     * The head's motion → two springs: m.ang (a swing, radians) and m.lag (a bounce, face units).
+     * Each look for faces kicks them by how much the head's (smoothed) speed changed, and they
+     * run in real time in small steps: a move swings things the same at 15 fps as at 60, and
+     * landmark noise doesn't make them shiver. (They used to be kicked by an acceleration
+     * guessed from two noisy positions, which grew with the frame rate.)
+     */
+    function springs(tr, now) {
+        const F = tr.F, m = tr.mo || (tr.mo = { ang: 0, av: 0, lag: 0, lv: 0, vx: 0, vy: 0, F: null, tick: now });
+        let dt = clamp((now - m.tick) / 1000, 0, 0.25);
         m.tick = now;
         if (m.F !== F) {
+            // the head's speed in face units a second, along the face's own axes
+            const v = tr.vel, c = Math.cos(F.rot), s = Math.sin(F.rot);
+            const vx = v ? (v.cx * c + v.cy * s) / F.s : 0, vy = v ? (-v.cx * s + v.cy * c) / F.s : 0;
             if (m.F) {
-                const gap = Math.max(0.016, (now - m.at) / 1000);
-                // the move since the last detection, in face units along the face's own axes
-                const dx = (F.cx - m.F.cx) / F.s, dy = (F.cy - m.F.cy) / F.s;
-                const c = Math.cos(F.rot), s = Math.sin(F.rot);
-                const vx = (dx * c + dy * s) / gap, vy = (-dx * s + dy * c) / gap;
-                const ax = (vx - m.vx) / gap, ay = (vy - m.vy) / gap;
-                m.vx += (vx - m.vx) * 0.5;
-                m.vy += (vy - m.vy) * 0.5;
-                // a quick move kicks the springs (small jitters don't)
-                if (Math.abs(ax) > 1500) m.av -= clamp(ax, -12000, 12000) * 0.00009;
-                if (Math.abs(ay) > 1500) m.lv += clamp(ay, -12000, 12000) * 0.006;
-                m.av -= (F.rot - m.F.rot) * 2.2; // a tilt swings things the other way
+                m.av = clamp(m.av - (vx - m.vx) * 0.0016 - turn(F.rot - m.F.rot) * 2.2, -9, 9); // a tilt swings things the other way
+                m.lv = clamp(m.lv + (vy - m.vy) * 0.07, -600, 600);
             }
+            m.vx = vx;
+            m.vy = vy;
             m.F = F;
-            m.at = now;
         }
-        m.av += (-60 * m.ang - 5.5 * m.av) * dt;
-        m.ang = clamp(m.ang + m.av * dt, -0.4, 0.4);
-        m.lv += (-70 * m.lag - 6 * m.lv) * dt;
-        m.lag = clamp(m.lag + m.lv * dt, -60, 60);
+        while (dt > 0) {
+            const h = Math.min(dt, 1 / 120);
+            m.av += (-60 * m.ang - 5.5 * m.av) * h;
+            m.ang = clamp(m.ang + m.av * h, -0.4, 0.4);
+            m.lv += (-70 * m.lag - 6 * m.lv) * h;
+            m.lag = clamp(m.lag + m.lv * h, -60, 60);
+            dt -= h;
+        }
         return m;
     }
 
@@ -3336,6 +3353,8 @@
             const kind = shape === 'mix' ? ['star', 'heart', 'conf', 'spark'][i % 4] : shape;
             list.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: (opts.r || 10) * (0.7 + Math.random() * 0.7), rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 10, col: cols[i % cols.length], kind, age: 0, life: 0.9 + Math.random() * 0.6 });
         }
+        // clicking through filters quickly piles bursts up: the oldest bits go first
+        if (list.length > 240) list.splice(0, list.length - 240);
     }
     /** Moves and draws the flying bits (units: whatever g is in); gravity pulls them down. */
     function particles(g, list, dt, grav) {
@@ -3489,16 +3508,19 @@
         return facesLoading;
     }
 
-    function track(R, list, W, H) {
+    function track(R, list, W, H, now) {
         for (const tr of R.tracks) tr.hit = false;
         for (const lm of list) {
             if (!lm || lm.length < 468) continue;
             const n = lm.length, nx = lm[1].x * W, ny = lm[1].y * H;
+            if (!Number.isFinite(nx) || !Number.isFinite(ny)) continue;
             const ed = Math.hypot((lm[33].x - lm[263].x) * W, (lm[33].y - lm[263].y) * H) || 1;
             let best = null, bd = Infinity;
             for (const tr of R.tracks) {
                 if (tr.hit) continue;
-                const d = Math.hypot(tr.nx - nx, tr.ny - ny);
+                // matched to where the face should be by now, at the speed it was moving
+                const lead = tr.vel ? clamp((now - tr.at) / 1000, 0, 0.15) : 0;
+                const d = Math.hypot(tr.nx + (lead ? tr.vel.cx * lead : 0) - nx, tr.ny + (lead ? tr.vel.cy * lead : 0) - ny);
                 if (d < bd) {
                     bd = d;
                     best = tr;
@@ -3508,21 +3530,54 @@
                 best = { pts: new Float32Array(n * 2), st: {}, fresh: true, miss: 0 };
                 R.tracks.push(best);
             }
-            // smoothed: steady when still, quick to follow a fast move
-            const m = best.fresh ? 1 : clamp(0.45 + (bd / ed) * 4, 0.45, 0.95), p = best.pts;
+            // a face found again after a moment out of sight jumps to where it is now (no slide from where it was)
+            if (best.miss > 3) best.fresh = true;
+            // smoothed: steady when still, quick to follow a fast move. In real time (the move in eye
+            // widths a second), so the props are as steady and as quick whether faces are looked
+            // for 30 times a second or 10: a third of the way a look at 30 a second when still,
+            // all but all of it in a quick move
+            const gap = clamp((now - (best.at || now)) / 1000, 0.001, 0.5);
+            const speed = Math.hypot(best.nx - nx, best.ny - ny) / ed / gap;
+            const m = best.fresh ? 1 : Math.min(0.95, 1 - Math.exp(-gap * (12 + 4 * speed + 6 * speed * speed))), p = best.pts;
             for (let i = 0; i < n && i * 2 + 1 < p.length; i++) {
                 p[i * 2] += (lm[i].x * W - p[i * 2]) * m;
                 p[i * 2 + 1] += (lm[i].y * H - p[i * 2 + 1]) * m;
             }
+            const F = frameFrom(p), was = best.F;
+            if (was && !best.fresh && gap < 0.4) {
+                // how fast the face moves (pixels, radians a second), smoothed: it carries the props on between looks
+                const v = best.vel || (best.vel = { cx: 0, cy: 0, rot: 0, s: 0 }), k = 1 - Math.exp(-gap / 0.06);
+                v.cx += ((F.cx - was.cx) / gap - v.cx) * k;
+                v.cy += ((F.cy - was.cy) / gap - v.cy) * k;
+                v.rot += (turn(F.rot - was.rot) / gap - v.rot) * k;
+                v.s += ((F.s - was.s) / gap - v.s) * k;
+            } else {
+                best.vel = null;
+            }
             best.fresh = false;
             best.hit = true;
             best.miss = 0;
+            best.at = now;
             best.nx = p[2];
             best.ny = p[3];
-            best.F = frameFrom(p);
+            best.F = F;
         }
         for (const tr of R.tracks) if (!tr.hit) tr.miss++;
-        R.tracks = R.tracks.filter((tr) => tr.miss < 10);
+        // a face out of sight for a moment (turned away, a hand in front) keeps its track for a
+        // second and a half, so its props come back without a fresh entrance and burst
+        R.tracks = R.tracks.filter((tr) => tr.miss < 10 || now - tr.at < 1500);
+        if (R.tracks.length > 6) R.tracks = R.tracks.sort((a, b) => a.miss - b.miss).slice(0, 6);
+    }
+
+    /**
+     * A track's face as it is now. A slow computer looks for faces every other or third frame;
+     * in between, the face frame carries on at the speed it was moving (for a moment at most),
+     * so props glide along with the face instead of stopping and then jumping after it.
+     */
+    function poseNow(tr, now) {
+        const F = tr.F, v = tr.vel, lead = v ? clamp((now - tr.at) / 1000, 0, 0.1) : 0;
+        if (lead <= 0) return F;
+        return Object.assign({}, F, { cx: F.cx + v.cx * lead, cy: F.cy + v.cy * lead, rot: F.rot + v.rot * lead, s: Math.max(0.01, F.s + v.s * lead) });
     }
 
     /** The cheek's colour, for parts that should look like skin (elf ears, a big nose). */
@@ -3560,8 +3615,9 @@
         R.avg = R.avg ? R.avg * 0.9 + cost * 0.1 : cost;
         // a slow computer looks for faces every other (or third) frame
         R.every = R.avg > 40 ? 3 : R.avg > 20 ? 2 : 1;
-        track(R, (res && res.faceLandmarks) || [], W, H);
-        if (R.n % 45 === 1) for (const tr of R.tracks) sampleSkin(tr, c, iw / W);
+        track(R, (res && res.faceLandmarks) || [], W, H, now);
+        // counted in looks, not frames: counted in frames it fell on a skipped frame and a slow computer never sampled
+        if (++R.looks % 45 === 1) for (const tr of R.tracks) sampleSkin(tr, c, iw / W);
     }
 
     function canvasCache() {
@@ -3587,11 +3643,16 @@
      * so the skin smoothing and a fun filter pay for one look between them.
      */
     function tracker() {
-        const T = { tracks: [], frame: 0, done: -1, n: 0, avg: 0, every: 1, canvas: canvasCache() };
+        const T = { tracks: [], frame: 0, done: -1, n: 0, looks: 0, seen: 0, avg: 0, every: 1, canvas: canvasCache() };
         T.update = (video, W, H) => {
             if (faces && T.done !== T.frame) {
+                const now = performance.now();
+                // nobody looked for a while (the filter and the smoothing were off): the faces from then are
+                // stale, and kept they showed props where the faces used to be until they timed out
+                if (T.tracks.length && now - T.seen > 1000) T.tracks = [];
                 T.done = T.frame;
-                detect(T, video, W, H, performance.now());
+                detect(T, video, W, H, now);
+                T.seen = performance.now();
             }
             return T.tracks;
         };
@@ -3616,22 +3677,33 @@
         return F.nose;
     }
     const EXIT = 0.28; // seconds the last filter takes to shrink away
+    const PAUSE = 500; // ms without drawing after which a runner starts afresh (the filter was off)
+    /** What a runner keeps on a face's track; forgotten when it starts afresh. */
+    const MINE = ['st', 'out', 'fx', 'born', 'seed', 'mo', 'flashAt', 'openAt', 'popAt', 'vis'];
+    const forget = (T) => {
+        for (const tr of T.tracks) for (const n of MINE) delete tr[n];
+    };
 
     function runner() {
-        const R = { T: tracker(), key: null, f: null, prev: null, t0: 0, last: 0, sfx: [], canvas: canvasCache() };
+        const R = { T: tracker(), used: null, key: null, f: null, t0: 0, wait: 0, outUntil: 0, last: 0, idle: 0, frame: 0, sfx: [], canvas: canvasCache() };
         R.reset = () => {
+            if (R.used) forget(R.used);
             R.T.tracks = [];
             R.key = null;
             R.f = null;
-            R.prev = null;
+            R.outUntil = 0;
+            R.last = 0;
             R.sfx = [];
         };
-        /** One face's parts, arriving (or leaving: out 0 → 1) and swinging with the head. */
-        function faceParts(g, f, F, tr, st, age, out, now, t) {
-            const m = springs(tr, F, now);
+        /**
+         * One face's parts, arriving (age: seconds since the filter started on this face) or leaving
+         * (out: 0 → 1; age is where its arrival had got to, so a part that had not shown yet stays
+         * away instead of popping up whole to shrink), swinging with the head (m: springs()).
+         */
+        function faceParts(g, f, F, st, age, out, m, t) {
             f.face.forEach(([name, o], i) => {
                 const style = ARRIVE[name] || 'pop';
-                const p = out === undefined ? (age - i * 0.12) / ARRIVE_S[style] : 1;
+                const p = (age - i * 0.12) / ARRIVE_S[style];
                 if (p <= 0) return;
                 g.save();
                 try {
@@ -3658,73 +3730,106 @@
             const k = H / 720;
             const T = shared || R.T;
             if (!shared) T.frame++;
-            if (R.key !== f.key) {
-                // the last filter shrinks away while the new one arrives with a burst
-                R.prev = R.f && R.f.face.length ? { f: R.f, at: now } : null;
-                R.key = f.key;
-                R.f = f;
-                R.t0 = now;
+            // back after a pause (the filter was off, or the camera stopped): nothing from before is on
+            // screen, so the last filter must not come back to shrink away, nor old confetti finish flying.
+            // The camera counts its frames in a shared tracker, so a filter switched off and on between
+            // two of them shows as frames this runner missed
+            const fresh = !R.idle || now - R.idle > PAUSE || R.used !== T || (shared && T.frame - R.frame > 3);
+            if (fresh && R.used) {
+                forget(R.used);
+                R.sfx = [];
+                R.outUntil = 0;
+            }
+            R.used = T;
+            R.frame = T.frame;
+            if (fresh || R.key !== f.key) {
+                // the last filter shrinks away from wherever it had got to while the new one arrives with a burst
+                const was = fresh ? null : R.f, outgoing = !!(was && was.face.length), start = R.t0 + R.wait * 1000;
                 for (const tr of T.tracks) {
-                    tr.pst = tr.st;
+                    if (outgoing && tr.born && tr.st) {
+                        tr.out = (tr.out || []).filter((o) => now - o.at < EXIT * 1000);
+                        tr.out.push({ f: was, st: tr.st, at: now, t0: R.t0, age: (now - Math.max(tr.born, start)) / 1000 });
+                    }
                     tr.st = {};
                     tr.fx = tr.fx || [];
-                    if (tr.F && f.face.length) {
+                    // (a face not drawn yet gets its burst when it is: see born below)
+                    if (tr.born && tr.F && tr.vis !== 0 && f.face.length) {
                         const b = burstAt(f, tr.F);
                         burst(tr.fx, b.x, b.y, 30, 620, f.cat, { r: 15 });
                         tr.flashAt = now;
                     }
                 }
+                R.key = f.key;
+                R.f = f;
+                R.t0 = now;
+                // the new parts wait for the old ones to get out of the way: fixed for this filter (it used
+                // to end with the old filter, and the new parts jumped a fifth of a second ahead)
+                R.wait = outgoing ? EXIT * 0.6 : 0;
+                R.outUntil = outgoing ? now + EXIT * 1000 : 0;
                 if (!f.face.length) burst(R.sfx, W / 2, H * 0.45, 46, 1000 * k, f.cat, { r: 13 * k });
             }
-            const t = (now - R.t0) / 1000, dt = R.last ? Math.min(0.1, (now - R.last) / 1000) : 1 / 30;
+            const t = (now - R.t0) / 1000, dt = fresh || !R.last ? 1 / 30 : clamp((now - R.last) / 1000, 0, 0.1);
             R.last = now;
             if (f.look) post(g, src, W, H, f.look, t, R, k);
-            const leaving = R.prev && now - R.prev.at < EXIT * 1000;
-            if (f.face.length || leaving) T.update(video, W, H);
-            const delay = R.prev ? EXIT * 0.6 : 0;
-            for (const tr of T.tracks) {
-                if (!tr.F || tr.miss > 3) continue;
-                const F = tr.F;
-                F.skin = tr.skin || SKIN;
-                F.dt = dt;
-                tr.fx = tr.fx || [];
-                if (!tr.born) {
-                    // a face that just came into view gets its filter with a burst
-                    tr.born = now;
-                    tr.seed = Math.random();
-                    if (f.face.length) {
-                        const b = burstAt(f, F);
-                        burst(tr.fx, b.x, b.y, 26, 580, f.cat, { r: 15 });
-                        tr.flashAt = now;
-                    }
-                }
-                const age = (now - Math.max(tr.born, R.t0)) / 1000 - delay;
-                g.save();
-                g.translate(F.cx, F.cy);
-                g.rotate(F.rot);
-                g.scale(F.s, F.s);
-                if (leaving) faceParts(g, R.prev.f, F, tr, tr.pst || {}, 9, (now - R.prev.at) / 1000 / EXIT, now, t);
-                if (f.face.length) {
-                    faceParts(g, f, F, tr, tr.st, age, undefined, now, t);
-                    if (age > f.face.length * 0.12 + 0.9) twinkles(g, f.cat, F, t, tr.seed || 0);
-                    // a wide-open mouth lets out a little surprise (not where the mouth already does something)
-                    if (!f.demoOpen) {
-                        tr.openN = F.open > 0.72 ? (tr.openN || 0) + 1 : F.open < 0.5 ? 0 : tr.openN || 0;
-                        if (tr.openN >= 3 && now - (tr.popAt || 0) > 1400 && age > 1) {
-                            const mo = mid(F.mouthL, F.mouthR);
-                            burst(tr.fx, mo.x, mo.y + 10, 18, 520, f.cat, { up: true, r: 13 });
-                            tr.popAt = now;
+            const leaving = now < R.outUntil;
+            if (f.face.length || leaving) {
+                T.update(video, W, H);
+                for (const tr of T.tracks) {
+                    if (!tr.F) continue;
+                    // a face out of sight fades away over a moment (it used to freeze, then vanish) and back when it returns
+                    tr.vis = clamp((tr.vis === undefined ? 1 : tr.vis) + (tr.miss > 1 ? -dt : dt) / 0.18, 0, 1);
+                    if (!tr.vis) continue;
+                    const F = poseNow(tr, now);
+                    F.skin = tr.skin || SKIN;
+                    F.dt = dt;
+                    F.vel = tr.vel || null;
+                    tr.fx = tr.fx || [];
+                    tr.st = tr.st || {};
+                    if (!tr.born) {
+                        // a face that just came into view gets its filter with a burst
+                        tr.born = now;
+                        tr.seed = Math.random();
+                        if (f.face.length) {
+                            const b = burstAt(f, F);
+                            burst(tr.fx, b.x, b.y, 26, 580, f.cat, { r: 15 });
+                            tr.flashAt = now;
                         }
                     }
+                    const age = (now - Math.max(tr.born, R.t0 + R.wait * 1000)) / 1000;
+                    const m = springs(tr, now);
+                    g.save();
+                    g.globalAlpha *= tr.vis;
+                    g.translate(F.cx, F.cy);
+                    g.rotate(F.rot);
+                    g.scale(F.s, F.s);
+                    if (tr.out) {
+                        tr.out = tr.out.filter((o) => now - o.at < EXIT * 1000);
+                        // the leaving filter keeps its own clock, or its moving parts jumped back to their start
+                        for (const o of tr.out) faceParts(g, o.f, F, o.st, o.age, (now - o.at) / 1000 / EXIT, m, (now - o.t0) / 1000);
+                    }
+                    if (f.face.length) {
+                        faceParts(g, f, F, tr.st, age, undefined, m, t);
+                        if (age > f.face.length * 0.12 + 0.9) twinkles(g, f.cat, F, t, tr.seed || 0);
+                        // a wide-open mouth (for a moment, not one noisy look) lets out a little surprise
+                        // (not where the mouth already does something)
+                        if (!f.demoOpen) {
+                            if (F.open > 0.72) tr.openAt = tr.openAt || now;
+                            else if (F.open < 0.5) tr.openAt = 0;
+                            if (tr.openAt && now - tr.openAt > 80 && now - (tr.popAt || 0) > 1400 && age > 1) {
+                                const mo = mid(F.mouthL, F.mouthR);
+                                burst(tr.fx, mo.x, mo.y + 10, 18, 520, f.cat, { up: true, r: 13 });
+                                tr.popAt = now;
+                            }
+                        }
+                    }
+                    if (tr.flashAt && f.face.length) {
+                        const b = burstAt(f, F);
+                        flash(g, b.x, b.y, 230, (now - tr.flashAt) / 600, (THEME[f.cat] || THEME.fun)[0]);
+                    }
+                    if (tr.fx.length) particles(g, tr.fx, dt, 700);
+                    g.restore();
                 }
-                if (tr.flashAt && f.face.length) {
-                    const b = burstAt(f, F);
-                    flash(g, b.x, b.y, 230, (now - tr.flashAt) / 600, (THEME[f.cat] || THEME.fun)[0]);
-                }
-                if (tr.fx.length) particles(g, tr.fx, dt, 700);
-                g.restore();
             }
-            if (R.prev && !leaving) R.prev = null;
             const fade = clamp(t / 0.6, 0, 1);
             for (const [name, o] of f.screen) {
                 g.save();
@@ -3736,6 +3841,7 @@
             }
             if (f.look) shine(g, W, H, t / 0.75);
             if (R.sfx.length) particles(g, R.sfx, dt, 1300 * k);
+            R.idle = performance.now(); // a pause is counted from the end of a frame, so one slow frame is not one
         };
         return R;
     }

@@ -1,10 +1,11 @@
 /*
  * Meetly meeting room: the free layout's hands-on part. With "Free" picked
  * under Studio → Layout & look (or in a Studio People box), a host drags a
- * picture on the stage to move it, and drags its bottom-right corner to
- * resize it (it keeps its shape). Pictures snap to the stage's edges, its
- * margins and its middle. A click without a drag still opens the picture's
- * menu.
+ * picture on the stage to move it, and drags a corner or an edge to resize
+ * it into any shape (Shift keeps its shape): a camera fills its box and the
+ * rest is trimmed, a screen shows whole inside it. Pictures snap to the
+ * stage's edges, its margins and its middle. A click without a drag still
+ * opens the picture's menu.
  *
  * While dragging, only this browser redraws (Meet.stage.drag); letting go
  * saves every picture's spot in the scene (scene.free), so everyone, and the
@@ -28,7 +29,7 @@
     const sel = document.createElement('div');
     sel.className = 'mt-arrange-sel';
     sel.hidden = true;
-    sel.innerHTML = '<i class="mt-arrange-grip" aria-hidden="true"></i>';
+    sel.innerHTML = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((k) => '<i class="mt-arrange-grip is-' + k + '" aria-hidden="true"></i>').join('');
     boxEl.appendChild(sel);
 
     const canArrange = () => Meet.isHost() && Meet.me.status === 'in';
@@ -38,7 +39,10 @@
         const b = stageEl.getBoundingClientRect();
         return { x: (e.clientX - b.left) / b.width * S.W, y: (e.clientY - b.top) / b.height * S.H, k: S.W / Math.max(1, b.width) };
     }
-    /** The free picture on top under the pointer, and whether the pointer is on its resize corner. */
+    /**
+     * The free picture on top under the pointer, and the handle the pointer
+     * is on: '' (the middle: move), or the sides it resizes (n, e, s, w, ne, ...).
+     */
     function pick(e) {
         if (!canArrange()) return null;
         const p = toStage(e);
@@ -47,11 +51,14 @@
             const [x, y, w, hh] = h.rect;
             if (p.x < x || p.x > x + w || p.y < y || p.y > y + hh) continue;
             if (!h.free || !h.box) return null;
-            const grip = Math.max(18 * p.k, Math.min(w, hh) * 0.14);
-            return { hit: h, p, corner: p.x > x + w - grip && p.y > y + hh - grip };
+            const grip = Math.max(14 * p.k, Math.min(w, hh) * 0.12);
+            const v = p.y < y + grip ? 'n' : p.y > y + hh - grip ? 's' : '';
+            const z = p.x < x + grip ? 'w' : p.x > x + w - grip ? 'e' : '';
+            return { hit: h, p, corner: v + z };
         }
         return null;
     }
+    const CURSOR = { n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize' };
     /** The outline over a picture (stage pixels → the stage box's CSS pixels). */
     function outline(r, corner) {
         const b = stageEl.getBoundingClientRect(), o = boxEl.getBoundingClientRect();
@@ -74,8 +81,55 @@
             return;
         }
         outline(at.hit.rect, at.corner);
-        stageEl.style.cursor = at.corner ? 'nwse-resize' : 'move';
+        stageEl.style.cursor = at.corner ? CURSOR[at.corner] : 'move';
         stageEl.dataset.arrange = '1';
+    }
+
+    /**
+     * A picture resized by its sides c (n, e, s, w or a corner) by dx, dy,
+     * kept inside its box and no smaller than MIN_W. Any shape goes (a camera
+     * fills it, trimmed); keep (Shift): the shape it had.
+     */
+    function resize(c, r, dx, dy, box, keep) {
+        const [bx, by, bw, bh] = box;
+        let [x, y, w, h] = r;
+        const minW = bw * MIN_W, minH = Math.max(bh * MIN_W, minW * 0.4);
+        let l = x, t = y, rr = x + w, b = y + h;
+        if (c.indexOf('w') >= 0) l = clamp(x + dx, bx, rr - minW);
+        if (c.indexOf('e') >= 0) rr = clamp(x + w + dx, l + minW, bx + bw);
+        if (c.indexOf('n') >= 0) t = clamp(y + dy, by, b - minH);
+        if (c.indexOf('s') >= 0) b = clamp(y + h + dy, t + minH, by + bh);
+        if (keep) {
+            const ar = h / w;
+            let nw = rr - l, nh = b - t;
+            if (c === 'n' || c === 's') nw = nh / ar;
+            else if (c === 'e' || c === 'w') nh = nw * ar;
+            else if (nh / nw > ar) nw = nh / ar;
+            else nh = nw * ar;
+            nw = Math.min(nw, bw);
+            nh = Math.min(nh, bh);
+            if (c.indexOf('w') >= 0) l = rr - nw;
+            else rr = l + nw;
+            if (c.indexOf('n') >= 0) t = b - nh;
+            else b = t + nh;
+            if (l < bx) {
+                rr += bx - l;
+                l = bx;
+            }
+            if (t < by) {
+                b += by - t;
+                t = by;
+            }
+            if (rr > bx + bw) {
+                l -= rr - bx - bw;
+                rr = bx + bw;
+            }
+            if (b > by + bh) {
+                t -= b - by - bh;
+                b = by + bh;
+            }
+        }
+        return [l, t, rr - l, b - t];
     }
 
     /** Close to an edge, a margin or the middle of the box: lands on it. */
@@ -113,9 +167,7 @@
         w = Math.min(w, bw);
         h = Math.min(h, bh);
         if (drag.corner) {
-            const ar = h / w;
-            w = clamp(w + Math.max(dx, dy / ar), bw * MIN_W, Math.min(bx + bw - x, (by + bh - y) / ar));
-            h = w * ar;
+            [x, y, w, h] = resize(drag.corner, [x, y, w, h], dx, dy, drag.box, e.shiftKey);
         } else {
             x = clamp(x + dx, bx, bx + bw - w);
             y = clamp(y + dy, by, by + bh - h);

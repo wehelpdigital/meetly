@@ -104,7 +104,6 @@ class MeetRoomController extends Controller
                 'chat' => route('meet-api.chat'),
                 'scene' => route('meet-api.scene'),
                 'host' => route('meet-api.host'),
-                'caption' => route('meet-api.caption'),
                 'profile' => route('meet-api.profile'),
                 'leave' => route('meet-api.leave'),
                 'ice' => route('meet-api.ice'),
@@ -135,7 +134,6 @@ class MeetRoomController extends Controller
             'faces' => [
                 'model' => 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
             ],
-            'captionLangs' => ['en-US' => 'English (US)', 'en-PH' => 'English (Philippines)', 'fil-PH' => 'Filipino'],
             'freePeople' => MeetRooms::freePeople(),
             'webinar' => $room->isWebinar() ? ['stageMax' => MeetRooms::STAGE_MAX] : null,
             'livekit' => $room->isLarge() || $room->settingsArray()['useCredits'] ? [
@@ -162,6 +160,10 @@ class MeetRoomController extends Controller
                     'library' => route('meet.library'),
                     // the account's scene templates (GET/POST here, PUT/DELETE at /{id})
                     'templates' => route('meet.templates.index'),
+                    // the account's Studio presets (GET/POST here, DELETE at /{id})
+                    'presets' => route('meet.presets.index'),
+                    // presentations: a Google Slides link → a PDF in the library (meet-slides.js)
+                    'slidesGoogle' => route('meet.slides.google'),
                 ],
                 'mediabunnyUrl' => asset('studio-app/vendor/mediabunny.min.js'),
                 'aacEncoderUrl' => asset('studio-app/vendor/mediabunny-aac-encoder.min.js'),

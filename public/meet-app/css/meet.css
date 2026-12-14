@@ -277,6 +277,22 @@ body.modal-open { overflow: hidden; }
 .mt-chip:hover { background: rgba(255, 255, 255, .1); }
 
 /* the plan's countdown */
+/* the waiting room: the hosts' switch in the top bar and the card when someone knocks (meet-ui.js) */
+.mt-lobby-chip.is-on { border-color: rgba(47, 212, 160, .5); background: rgba(47, 212, 160, .12); }
+.mt-lobby-chip b { font-weight: 800; }
+.mt-lobby-chip.is-on b { color: var(--mt-ok); }
+.mt-knock { position: fixed; top: 64px; right: 16px; z-index: 1050; width: min(360px, calc(100vw - 32px)); padding: 10px 12px; border-radius: 14px; background: var(--mt-panel); border: 1px solid rgba(47, 212, 160, .45); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .85); animation: mt-knock-in .25s ease-out; }
+.mt-knock[hidden] { display: none; }
+.mt-knock-head { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 6px; }
+.mt-knock-head > i { color: var(--mt-ok); font-size: 20px; }
+.mt-knock-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--mt-line); }
+.mt-knock-row .mt-pname { flex: 1; min-width: 0; }
+.mt-knock-row .btn { padding: 5px 10px; font-size: 13px; }
+.mt-knock-foot { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--mt-line); font-size: 12.5px; color: var(--mt-sub); }
+@keyframes mt-knock-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.mt-pre-lobby { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid var(--mt-line); cursor: pointer; }
+.mt-pre-lobby .form-check-input { margin: 0; flex: none; }
+.mt-pre-lobby[hidden] { display: none; }
 .mt-limit { display: flex; align-items: center; gap: 10px; margin: 0 16px 8px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 181, 71, .12); border: 1px solid rgba(255, 181, 71, .35); color: #ffe1b0; font-size: 13.5px; }
 .mt-limit > i { font-size: 18px; color: var(--mt-warn); flex: none; }
 .mt-limit span { flex: 1; min-width: 0; }
@@ -294,12 +310,12 @@ body.modal-open { overflow: hidden; }
 .mt-stage-box canvas.mt-arranging { touch-action: none; }
 .mt-arrange-sel { position: absolute; z-index: 3; pointer-events: none; border: 2px dashed rgba(255, 255, 255, .85); border-radius: 10px; box-shadow: 0 0 0 1px rgba(15, 16, 36, .45), inset 0 0 0 1px rgba(15, 16, 36, .35); }
 .mt-arrange-sel[hidden] { display: none; }
-.mt-arrange-grip { position: absolute; right: -7px; bottom: -7px; width: 16px; height: 16px; border-radius: 5px; background: #fff; border: 3px solid var(--mt-accent-2); box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
-.mt-arrange-sel.is-resizing .mt-arrange-grip { transform: scale(1.2); }
+.mt-arrange-grip { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 4px; background: #fff; border: 2px solid var(--mt-accent-2); box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+.mt-arrange-grip.is-nw { left: 0; top: 0; } .mt-arrange-grip.is-n { left: 50%; top: 0; } .mt-arrange-grip.is-ne { left: 100%; top: 0; }
+.mt-arrange-grip.is-e { left: 100%; top: 50%; } .mt-arrange-grip.is-se { left: 100%; top: 100%; width: 16px; height: 16px; margin: -8px 0 0 -8px; }
+.mt-arrange-grip.is-s { left: 50%; top: 100%; } .mt-arrange-grip.is-sw { left: 0; top: 100%; } .mt-arrange-grip.is-w { left: 0; top: 50%; }
+.mt-arrange-sel.is-resizing .mt-arrange-grip { transform: scale(1.15); }
 .mt-freebox { margin-top: 8px; }
-.mt-captions { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); width: min(86%, 900px); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
-.mt-captions div { background: rgba(9, 10, 26, .78); color: #fff; padding: 4px 12px; border-radius: 9px; font-size: clamp(13px, 1.4vw, 18px); max-width: 100%; }
-.mt-captions b { color: #ffb3aa; font-weight: 700; margin-right: 4px; }
 .mt-tilemenu { position: absolute; z-index: 30; }
 
 /* the large-room connection (meet-livekit.js) */

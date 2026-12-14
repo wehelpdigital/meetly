@@ -578,7 +578,9 @@
      *
      * body: plain text (a blank line starts a paragraph); cancel: false hides
      * the Cancel button (a notice: one button). Esc, the X and a click beside
-     * the dialog count as Cancel.
+     * the dialog count as Cancel. check: {label, checked, hint} adds a tick box
+     * under the body; when the dialog closes its state is written back to
+     * check.checked. Meet.asking() is true while a question is open.
      */
     let askEl = null, askDone = null;
     function askDialog() {
@@ -631,6 +633,11 @@
             body += (o.select.label ? '<label class="form-label" for="mtAskField">' + esc(o.select.label) + '</label>' : '')
                 + '<select class="form-select" id="mtAskField">' + o.select.options.map(([v, l]) => '<option value="' + esc(v) + '"' + (String(v) === String(o.select.value) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
         }
+        if (o.check) {
+            body += '<div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="mtAskCheck"' + (o.check.checked ? ' checked' : '') + '>'
+                + '<label class="form-check-label" for="mtAskCheck">' + esc(o.check.label || '')
+                + (o.check.hint ? '<span class="small text-secondary" style="display: block; margin-top: 2px;">' + esc(o.check.hint) + '</span>' : '') + '</label></div>';
+        }
         el.querySelector('.modal-body').innerHTML = body;
         el.querySelector('.modal-body').hidden = !body;
         const cancel = o.cancel === false ? '' : '<button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">' + esc(o.cancel || 'Cancel') + '</button>';
@@ -649,6 +656,10 @@
         }, 80);
         return new Promise((resolve) => {
             askDone = (value) => {
+                if (o.check) {
+                    const box = el.querySelector('#mtAskCheck');
+                    o.check.checked = !!(box && box.checked);
+                }
                 if (value === null || value === undefined) return resolve(field || o.choices ? null : false);
                 if (field) {
                     const f = el.querySelector('#mtAskField');
@@ -658,6 +669,7 @@
             };
         });
     };
+    Meet.asking = () => !!askDone;
 
     // ------------------------------------------------------------------
     // A timer that keeps running in a background tab (a Worker's timers are

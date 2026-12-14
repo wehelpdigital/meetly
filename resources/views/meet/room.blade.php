@@ -4,7 +4,10 @@
      peer-to-peer (meet-rtc.js, up to 10 people) and LiveKit (meet-livekit.js + vendor/livekit-client.umd.js, loaded
      when the room grows); meet-engine.js follows the server's choice in place. Webinars (audience, stage, raised
      hands) are meet-webinar.js + meet-webinar.css; the whiteboard (a picture on the stage everyone can draw on) is
-     meet-board.js and files in the chat are meet-ui.js, both styled by meet-collab.css. No Vite here: the page stands
+     meet-board.js and files in the chat are meet-ui.js, both styled by meet-collab.css. The chat's emoji picker is
+     meet-emoji.js (its data, meet-emoji-data.js, loads on first open); YouTube music and sounds are meet-youtube.js;
+     presentations are meet-slides.js (vendor/pdfjs, loaded when a deck goes on stage) and the "only me" full-size
+     view of a share or deck is meet-expand.js, both styled by meet-present.css. No Vite here: the page stands
      on its own (public/meet-app/css). --}}
 @php
     use App\Services\Media\MediaStorage;
@@ -30,6 +33,9 @@
     <link href="{{ $v('meet-app/css/meet-webinar.css') }}" rel="stylesheet">
     <link href="{{ $v('meet-app/css/meet-studio.css') }}" rel="stylesheet">
     <link href="{{ $v('meet-app/css/meet-collab.css') }}" rel="stylesheet">
+    <link href="{{ $v('meet-app/css/meet-emoji.css') }}" rel="stylesheet">
+    <link href="{{ $v('meet-app/css/meet-present.css') }}" rel="stylesheet">
+    <meta name="meet-emoji-data" content="{{ $v('meet-app/js/meet-emoji-data.js') }}">{{-- the emoji picker's data, loaded on its first open --}}
     @if ($jb)
     <style>
         body.mt-body.mt-branded { background: radial-gradient(1100px 680px at 85% -15%, color-mix(in srgb, {{ $jb['primary'] }} 42%, transparent) 0%, transparent 60%), radial-gradient(800px 500px at -10% 110%, color-mix(in srgb, {{ $jb['accent'] }} 18%, transparent) 0%, transparent 60%), var(--mt-bg); }
@@ -92,6 +98,10 @@
                     <label class="form-label" for="mtPass">Passcode <span class="text-danger">*</span></label>
                     <input class="form-control" id="mtPass" name="passcode" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="From your invite">
                 </div>
+                <label class="mt-pre-lobby form-check form-switch" id="mtPreLobbyWrap" hidden>
+                    <input class="form-check-input" type="checkbox" id="mtPreLobby">
+                    <span class="form-check-label"><strong>Waiting room</strong> <span class="mt-hint">guests wait until you let them in</span></span>
+                </label>
                 <button class="btn btn-primary btn-lg w-100" id="mtJoinBtn" type="submit"><i class="bx bx-log-in-circle"></i><span>Join now</span></button>
                 <div class="mt-pre-note" id="mtPreNote"></div>
             </form>
@@ -122,18 +132,19 @@
         </div>
         <div class="mt-top-right">
             <span class="mt-clock" id="mtClock" title="Time in this meeting"></span>
+            <button type="button" class="mt-chip mt-lobby-chip" id="mtLobbyChip" hidden title="Waiting room: guests wait until a host lets them in" aria-pressed="false"><i class="bx bx-door-open"></i><span class="d-none d-md-inline"> Waiting room</span> <b id="mtLobbyState">Off</b></button>
             <button type="button" class="mt-chip" id="mtCopyLink" title="Copy the invite link"><i class="bx bx-link"></i><span class="d-none d-md-inline"> Invite</span></button>
             <button type="button" class="mt-chip" id="mtPeopleChip" title="People"><i class="bx bx-group"></i> <span id="mtCount">1</span></button>
         </div>
     </header>
 
     <div class="mt-limit" id="mtLimit" role="status" hidden></div>
+    <div class="mt-knock" id="mtKnock" role="status" aria-live="polite" hidden></div>
 
     <main class="mt-main">
         <div class="mt-stage-wrap" id="mtStageWrap">
             <div class="mt-stage-box" id="mtStageBox">
                 <canvas id="mtStage" aria-label="The meeting stage"></canvas>
-                <div class="mt-captions" id="mtCaptions" hidden></div>
                 <div class="mt-tilemenu dropdown-menu" id="mtTileMenu"></div>
                 <div class="mt-boardbar" id="mtBoardBar" role="toolbar" aria-label="Whiteboard" hidden></div>
             </div>
@@ -154,6 +165,7 @@
                     <div class="mt-upload" id="mtUpload" role="status" hidden></div>
                     <form class="mt-chat-form" id="mtChatForm">
                         <label class="btn btn-outline-light mt-attach" id="mtAttach" title="Share a file (up to 25 MB)" aria-label="Share a file"><i class="bx bx-paperclip"></i><input type="file" id="mtFileInput" class="mt-visually-hidden" tabindex="-1"></label>
+                        <button type="button" class="btn btn-outline-light mt-emoji-btn" id="mtEmojiBtn" title="Emoji" aria-label="Add an emoji" aria-haspopup="dialog" aria-expanded="false"><i class="bx bx-smile"></i></button>
                         <input class="form-control" id="mtChatInput" maxlength="2000" placeholder="Message everyone" autocomplete="off" aria-label="Message">
                         <button class="btn btn-primary" type="submit" title="Send" aria-label="Send"><i class="bx bx-send"></i></button>
                     </form>
@@ -181,7 +193,6 @@
                 <div class="dropdown-menu mt-react-menu" id="mtReactMenu"></div>
             </div>
             <button type="button" class="mt-btn" id="mtHand" title="Raise hand (H)" aria-label="Raise your hand"><i class="bx bxs-hand"></i><span>Hand</span></button>
-            <button type="button" class="mt-btn" id="mtCC" title="Live captions" aria-label="Live captions"><i class="bx bx-captions"></i><span>Captions</span></button>
             <div class="dropup mt-sfx-quick">
                 <button type="button" class="mt-btn" id="mtSfxBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="Sound effects" aria-label="Sound effects" aria-expanded="false"><i class="bx bx-music"></i><span>Sounds</span></button>
                 <div class="dropdown-menu mt-sfx-menu" id="mtSfxMenu"></div>
@@ -252,7 +263,7 @@
 @if ($large)
 <script src="{{ $v('meet-app/vendor/livekit-client.umd.js') }}"></script>
 @endif
-@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange'] as $file)
+@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand'] as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

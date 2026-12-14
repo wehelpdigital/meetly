@@ -7,7 +7,7 @@
  * room whose host has credits, the room moves to LiveKit (meet-livekit.js,
  * Meet.engines.livekit); after 2 minutes back at 10 or fewer it moves back.
  * Every page follows on its next poll (Meet.room.engine), in place: no
- * reload, chat, the scene and captions carry on, and a recording keeps
+ * reload, chat and the scene carry on, and a recording keeps
  * going (it records the stage and the sound mix, which the new connection
  * feeds again). The old engine stops first, then the new one starts with my
  * current mic, camera and screens; my meta says which one I am on (eng), so

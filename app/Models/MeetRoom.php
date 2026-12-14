@@ -48,9 +48,9 @@ class MeetRoom extends MeetModel
         'guestsSfx' => false,     // guests may play sound effects for everyone
         'guestsChat' => true,
         'maxPeople' => 10,        // the host's cap when useCredits is on (11–100)
-        'captions' => true,       // live captions (each browser captions its own speaker)
+        'captions' => false,      // live captions were removed (2026-12-14); kept so stored settings stay valid
         'captionLang' => 'en-US',
-        'autoClips' => true,      // transcribe and find highlight clips after each recording
+        'autoClips' => false,     // retired (2026-12-14): nothing is transcribed or sent to AI unless the owner asks; kept so stored settings stay valid
         'publicSeries' => false,  // the room's public episode list
         'muteOnEntry' => false,   // guests join with their microphone off
         'useCredits' => false,    // may grow past 10 people, paid with credits (webinars: on)

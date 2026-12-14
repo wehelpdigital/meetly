@@ -5,7 +5,7 @@
     hot-seat timer, captions, reactions), the control bar and a REC badge.
 --}}
 <figure {{ $attributes->merge(['class' => 'relative']) }}>
-    <figcaption class="sr-only">A Meetly meeting in the browser: six people on video, a lower third naming the host, a hot-seat timer, live captions and the recording badge.</figcaption>
+    <figcaption class="sr-only">A Meetly meeting in the browser: six people on video, a lower third naming the host, a hot-seat timer, a pinned chat message and the recording badge.</figcaption>
 
     {{-- Glow behind the window --}}
     <div aria-hidden="true" class="absolute -inset-6 -z-10 rounded-[3rem] bg-gradient-to-tr from-brand-500/30 via-brand-300/20 to-accent-400/25 blur-2xl"></div>
@@ -46,9 +46,9 @@
                             <p class="text-[9px] leading-tight font-semibold text-brand-100 sm:text-[11px]">Host · Q4 kick-off</p>
                         </div>
                     </div>
-                    {{-- Live captions --}}
+                    {{-- A chat message pinned on the stage --}}
                     <p class="absolute right-3 bottom-4 hidden max-w-[55%] rounded-lg bg-ink-950/80 px-3 py-1.5 text-xs font-medium text-white ring-1 ring-white/10 backdrop-blur md:block">
-                        <span class="font-bold text-brand-300">Marco:</span> Salamat, everyone! Let's look at this quarter's numbers.
+                        <span class="font-bold text-brand-300">Ana in chat:</span> Salamat, Marco! Can we see this quarter's numbers? 📊
                     </p>
                     {{-- Floating reactions --}}
                     <div aria-hidden="true" class="absolute top-1/2 right-3 hidden -translate-y-1/2 flex-col items-center gap-1.5 sm:flex">

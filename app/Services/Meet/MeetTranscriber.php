@@ -31,12 +31,14 @@ use RuntimeException;
  *   gemini    the Files API (resumable upload in 8 MiB pieces, up to 2 GB,
  *             wait until ACTIVE), generateContent asking for JSON segments
  *             (30-minute windows on long recordings), then the file is deleted
- *   captions  the room's meet_captions inside the recording's time (no key,
- *             or the plan's AI minutes are used up)
+ *   captions  the room's meet_captions inside the recording's time, used
+ *             quietly when there is no key or the plan's AI minutes are used
+ *             up (live captions were removed on 2026-12-14: only older
+ *             meetings have them; no message promises them)
  *
  * Output (MeetRecording::transcript): [{s, e, text, speaker, words?: [[s, e, "word"]], approx?}],
  * sorted by s, 2 decimals. Speakers come from the recording's speaker track
- * (most overlap), else from the live captions' names, else from the provider.
+ * (most overlap), else from the saved captions' names, else from the provider.
  *
  * The plan's monthly AI minutes are checked by the caller (App\Services\Meet\MeetPost):
  * transcribe($rec, false) never calls a provider.
@@ -77,7 +79,7 @@ class MeetTranscriber
      * Makes the transcript. Returns ['source' => openai|gemini|captions,
      * 'segments' => [...], 'seconds' => audio seconds an AI provider was paid
      * for (0 for captions)]. $aiAllowed false (the plan's minutes are used up):
-     * the live captions only. Throws a RuntimeException written for people
+     * the saved captions only. Throws a RuntimeException written for people
      * when it cannot.
      */
     public static function transcribe(MeetRecording $rec, bool $aiAllowed = true): array
@@ -108,7 +110,7 @@ class MeetTranscriber
             } elseif ($captions->isNotEmpty()) {
                 return self::done($rec, 'captions', self::fromCaptions($rec, $captions, 'none'), $captions);
             } else {
-                throw new RuntimeException('The recording\'s audio is '.self::mb($size).', more than the AI can take in one go (25 MB). Keep live captions on in your meetings: a transcript can then be made from them.');
+                throw new RuntimeException('The recording\'s audio is '.self::mb($size).', more than the AI can take in one go (25 MB), and no second AI provider is set up for bigger files.');
             }
         }
 
@@ -475,10 +477,10 @@ class MeetTranscriber
     }
 
     // ------------------------------------------------------------------
-    // Live captions
+    // Saved captions (older meetings only: live captions were removed)
     // ------------------------------------------------------------------
 
-    /** The room's captions inside the recording's time. */
+    /** The room's saved captions inside the recording's time. */
     public static function captions(MeetRecording $rec): Collection
     {
         $from = (int) $rec->startedAtMs;
@@ -496,8 +498,8 @@ class MeetTranscriber
     {
         if ($captions->isEmpty()) {
             throw new RuntimeException($why === 'limit'
-                ? 'This recording needs '.self::minutesNeeded($rec).' AI transcription minute'.(self::minutesNeeded($rec) === 1 ? '' : 's').', and your plan has none left this month. Upgrade for more minutes, or keep live captions on in your meetings: a transcript is then made from them for free.'
-                : 'AI transcripts are not set up on Meetly yet, and this meeting had no live captions to make one from. Keep live captions on in your next meeting.');
+                ? 'This recording needs '.self::minutesNeeded($rec).' AI transcription minute'.(self::minutesNeeded($rec) === 1 ? '' : 's').', and your plan has none left this month. Upgrade for more minutes.'
+                : 'AI transcripts are not set up on Meetly yet.');
         }
         $from = (int) $rec->startedAtMs;
         $dur = $rec->durationMs > 0 ? $rec->durationMs / 1000 : INF;
@@ -518,7 +520,7 @@ class MeetTranscriber
             $out[] = ['s' => $s, 'e' => $e, 'text' => $text, 'speaker' => $c->name ?: null];
         }
         if (! $out) {
-            throw new RuntimeException('The meeting\'s live captions were empty, so there is nothing to make a transcript from.');
+            throw new RuntimeException('There is nothing in this meeting to make a transcript from.');
         }
 
         return $out;

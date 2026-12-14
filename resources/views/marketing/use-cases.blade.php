@@ -21,7 +21,7 @@
             'eyebrow' => 'Online classes & tutoring',
             'title' => 'Zoom-style online classes, with replays for every student',
             'text' => 'Teach live with your slides on screen, use the hot-seat timer for recitations and quizzes, show a "Be right back" card at break time, and share the recording with students who could not join.',
-            'points' => ['Hot-seat timer for recitation, quizzes and oral exams', 'Lobby so only your students get in', 'Live captions for noisy homes and spotty audio', 'Share pages for replays that open on any phone'],
+            'points' => ['Hot-seat timer for recitation, quizzes and oral exams', 'Lobby so only your students get in', 'Present your slides, and let students expand them to full screen', 'Share pages for replays that open on any phone'],
             'plan' => $p['starter']['name'] . ' for tutorials of up to ' . $p['starter']['maxParticipants'] . ', plus credits for full classes and webinars',
             'img' => 'online-class-student',
             'alt' => 'A student writing notes while her teacher explains a lesson on the laptop screen',

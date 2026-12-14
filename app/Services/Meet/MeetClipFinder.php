@@ -16,8 +16,11 @@ use RuntimeException;
  *            snapped to the transcript's segments, overlaps dropped (the
  *            higher score stays), and the earlier AI ideas that were never
  *            made are replaced (made and hand-made clips stay).
- *   notes()  show notes: title, summary, a YouTube-ready description with
- *            chapter lines ("00:00 Intro"), chapters, takeaways, quotes, tags.
+ *   notes()  the AI summary (the recording page's Summarize) and show notes:
+ *            title, summary (a short overview), takeaways (the key points),
+ *            decisions, actions (action items, with who does each when it was
+ *            said), a YouTube-ready description with chapter lines
+ *            ("00:00 Intro"), chapters, quotes, tags.
  *
  * The words come from App\Support\Text::complete (OpenAI or Gemini, whichever has a key).
  * Only on plans with AI clips (Starter and up): the callers check the plan.
@@ -209,24 +212,25 @@ class MeetClipFinder
         return [max(0.0, (float) $s), min((float) $duration, (float) $e)];
     }
 
-    /** Show notes (see the class comment); the description ends with the chapter lines. */
+    /** The AI summary and show notes (see the class comment); the description ends with the chapter lines. */
     public static function notes(MeetRecording $rec): array
     {
         $segments = self::segments($rec);
         $duration = self::duration($rec, $segments);
         $lines = self::lines($segments, 0, INF);
-        $system = 'You write notes for a recorded meeting, talk or podcast episode, from its transcript. Most Meetly users are in the Philippines: teams, classes, coaches and creators.'
+        $system = 'You write the summary and notes of a recorded meeting, class, talk or podcast episode, from its transcript. Most Meetly users are in the Philippines: teams, classes, coaches and creators.'
             ."\nNever invent anything that was not said. Write in the language the speakers used (English, Filipino or Taglish)."
-            ."\nAnswer ONLY with JSON: {\"title\": \"the episode title, at most 90 characters, specific, not clickbait\", \"summary\": \"2 or 3 sentences\", \"description\": \"a YouTube description: two short paragraphs on what the episode covers and who it helps, then one line inviting comments. No chapter list (it is added for you), no hashtags, no links.\", \"chapters\": [{\"start\": \"mm:ss\", \"title\": \"at most 60 characters\"}], \"takeaways\": [\"5 short points\"], \"quotes\": [{\"start\": \"mm:ss\", \"text\": \"a line said word for word\", \"speaker\": \"Name\"}], \"tags\": [\"8 to 15 keywords for YouTube, no #\"]}"
+            ."\nAnswer ONLY with JSON: {\"title\": \"the episode title, at most 90 characters, specific, not clickbait\", \"summary\": \"a short overview: 2 to 4 sentences on what it was about and what came out of it\", \"takeaways\": [\"3 to 7 key points, one short sentence each\"], \"decisions\": [\"each thing that was decided or agreed, one short sentence each\"], \"actions\": [{\"task\": \"what someone will do\", \"owner\": \"who will do it, only if the transcript says so, else null\", \"due\": \"when, only if it was said, else null\"}], \"description\": \"a YouTube description: two short paragraphs on what the episode covers and who it helps, then one line inviting comments. No chapter list (it is added for you), no hashtags, no links.\", \"chapters\": [{\"start\": \"mm:ss\", \"title\": \"at most 60 characters\"}], \"quotes\": [{\"start\": \"mm:ss\", \"text\": \"a line said word for word\", \"speaker\": \"Name\"}], \"tags\": [\"8 to 15 keywords for YouTube, no #\"]}"
+            ."\nDecisions and actions: only what was really decided or promised; empty lists when there were none (a talk or a class often has none). An owner is a speaker's name as the transcript gives it."
             ."\nChapters: 4 to 12 of them in order, the first at 00:00, at least 30 seconds apart, at the start of each topic. Quotes: 2 to 5. Times are minutes:seconds from the start of the recording, exactly as the transcript gives them (minutes can go past 59).";
         $user = 'Recording: '.($rec->title ?: 'Untitled')
             .($rec->room ? "\nRoom: ".$rec->room->title.($rec->room->description ? ' ('.mb_substr(trim((string) $rec->room->description), 0, 300).')' : '') : '')
             ."\nLength: ".self::stamp($duration)
             ."\n\nTranscript ([minutes:seconds] Speaker: words):\n".$lines;
-        $answer = Text::complete($system, $user, 3000, 0.5);
+        $answer = Text::complete($system, $user, 4000, 0.5);
         $json = Text::object($answer);
         if (! $json) {
-            throw new RuntimeException('The AI did not give usable show notes. Try again.');
+            throw new RuntimeException('The AI did not give a usable summary. Try again.');
         }
 
         // chapters: in order, the first at 0, at least 10 s apart, inside the recording
@@ -279,6 +283,18 @@ class MeetClipFinder
             }
         }
         $takeaways = array_values(array_filter(array_map(fn ($t) => self::clean(is_string($t) ? $t : '', 240), (array) ($json['takeaways'] ?? []))));
+        $decisions = array_values(array_filter(array_map(fn ($t) => self::clean(is_string($t) ? $t : '', 300), (array) ($json['decisions'] ?? []))));
+        $actions = [];
+        foreach ((array) ($json['actions'] ?? []) as $a) {
+            $task = self::clean(is_array($a) ? ($a['task'] ?? ($a['text'] ?? '')) : $a, 300);
+            if ($task === '') {
+                continue;
+            }
+            $owner = is_array($a) ? self::clean($a['owner'] ?? '', 80) : '';
+            $due = is_array($a) ? self::clean($a['due'] ?? '', 80) : '';
+            $none = fn (string $v) => $v === '' || in_array(mb_strtolower($v), ['null', 'none', 'n/a', 'unknown', '-'], true);
+            $actions[] = ['task' => $task, 'owner' => $none($owner) ? null : $owner, 'due' => $none($due) ? null : $due];
+        }
 
         $about = trim(str_replace(['**', '__'], '', (string) ($json['description'] ?? '')));
         // the AI's own chapter lines (if it wrote some anyway) give way to the checked ones
@@ -299,6 +315,8 @@ class MeetClipFinder
             'description' => mb_substr($description, 0, 4900),
             'chapters' => $chapters,
             'takeaways' => array_slice($takeaways, 0, 10),
+            'decisions' => array_slice($decisions, 0, 15),
+            'actions' => array_slice($actions, 0, 25),
             'quotes' => array_slice($quotes, 0, 8),
             'tags' => array_slice($tags, 0, 15),
         ];

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Route;
  * The meeting room's live calls (owned by the meeting-room build), mounted
  * at /api/meet/v1 by api.php with the name prefix "meet-api.": join, poll,
  * signal, chat, scene, host, stage (webinars: hands, invites, open floor),
- * caption, profile, leave, ice, livekit-token, and working together:
+ * profile, leave, ice, livekit-token, and working together:
  * board (the whiteboard), file (share a file in the chat; 25 MB) and the
  * shared file's signed download link (file/{id}/{name}, no peer needed).
  * Guests have no login: after join the browser sends X-Meet-Peer +
@@ -23,7 +23,6 @@ Route::middleware('throttle:meet')->group(function () {
     Route::post('/scene', [MeetApiController::class, 'scene'])->name('scene');
     Route::post('/host', [MeetApiController::class, 'host'])->name('host');
     Route::post('/stage', [MeetApiController::class, 'stage'])->name('stage');
-    Route::post('/caption', [MeetApiController::class, 'caption'])->name('caption');
     Route::post('/profile', [MeetApiController::class, 'profile'])->name('profile');
     Route::post('/leave', [MeetApiController::class, 'leave'])->name('leave');
     Route::get('/ice', [MeetApiController::class, 'ice'])->name('ice');

@@ -201,7 +201,7 @@ class MarketingController extends Controller
                 'Pay-as-you-go credits for meetings and webinars of up to '.$pricing['maxPeople'].' people',
                 'Live Studio: scenes with cut and fade transitions, cameras, screens, images, logos, text and video clips placed freely, layers, an audio mixer, a branding kit and scene templates',
                 'Lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
-                'Screen sharing, chat, reactions, live captions and a lobby',
+                'Screen sharing, slides, chat, reactions and a waiting room',
                 'Recording in the browser, exactly as everyone sees it',
                 'Built-in editor: split, move, trim, cut, blur faces or screens, mute parts',
                 'AI transcripts and highlight clips',

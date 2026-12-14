@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Meet;
 use App\Http\Controllers\Concerns\JsonEnvelope;
 use App\Http\Controllers\Controller;
 use App\Models\MeetBoardOp;
-use App\Models\MeetCaption;
 use App\Models\MeetMessage;
 use App\Models\MeetParticipant;
 use App\Models\MeetRecording;
@@ -31,7 +30,7 @@ use Throwable;
  * The meeting page's live calls, /api/meet/v1 (no login, no session; port of
  * DS AXIS's MeetApiController): join, then about once a second poll; WebRTC
  * offers/answers/ICE go through signal, plus chat, the host's stage (scene)
- * and controls, captions, profile, leave, ICE servers and, in large rooms,
+ * and controls, profile, leave, ICE servers and, in large rooms,
  * the LiveKit access token.
  *
  * After join every call carries X-Meet-Peer + X-Meet-Secret (the secret's
@@ -836,55 +835,6 @@ class MeetApiController extends Controller
         }
 
         return null;
-    }
-
-    // ------------------------------------------------------------------
-    // caption: live caption lines a browser made of its own speaker
-    // ------------------------------------------------------------------
-
-    public function caption(Request $request): JsonResponse
-    {
-        [$p, $room] = $this->peer($request, true);
-        if (! $p) {
-            return $room;
-        }
-        $segments = $request->input('segments');
-        if (! is_array($segments) || ! array_is_list($segments)) {
-            return $this->fail('No captions to save.');
-        }
-        if (count($segments) > 20) {
-            return $this->fail('At most 20 captions at a time.', 413);
-        }
-        $rows = [];
-        $now = now();
-        foreach ($segments as $s) {
-            if (! is_array($s)) {
-                continue;
-            }
-            $text = MeetRooms::clean($s['text'] ?? '', 2000);
-            $start = (int) ($s['startMs'] ?? 0);
-            $end = (int) ($s['endMs'] ?? 0);
-            if ($text === '' || $start <= 0) {
-                continue;
-            }
-            $lang = is_string($s['lang'] ?? null) && preg_match('/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?$/', $s['lang']) ? $s['lang'] : null;
-            $rows[] = [
-                'roomId' => $room->id,
-                'participantId' => $p->id,
-                'peerId' => $p->peerId,
-                'name' => $p->name,
-                'text' => $text,
-                'startMs' => $start,
-                'endMs' => max($start, $end),
-                'lang' => $lang,
-                'created_at' => $now,
-            ];
-        }
-        if ($rows) {
-            MeetCaption::insert($rows);
-        }
-
-        return $this->ok(['saved' => count($rows)]);
     }
 
     // ------------------------------------------------------------------

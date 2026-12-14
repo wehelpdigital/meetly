@@ -12,9 +12,9 @@ use RuntimeException;
  * GEMINI_MODEL) and one way to turn a provider's error answer into a message
  * fit for the screen.
  *
- * Keys are the operator's, never a user's: when none is set, transcripts fall
- * back to the meeting's live captions and the AI highlight / notes buttons say
- * that AI is not set up yet (instead of failing).
+ * Keys are the operator's, never a user's: when none is set, the recording
+ * page's Transcribe, Find clips and Summarize say that AI is not set up yet
+ * (instead of failing).
  */
 class AiClient
 {
@@ -40,7 +40,7 @@ class AiClient
         return self::key('openai') !== null || self::key('gemini') !== null;
     }
 
-    /** The provider that writes text (clip ideas, notes): OpenAI when there is a key, else Gemini, else null. */
+    /** The provider that writes text (clip ideas, notes, summaries): OpenAI when there is a key, else Gemini, else null. */
     public static function textProvider(): ?string
     {
         foreach (self::PROVIDERS as $provider) {

@@ -28,7 +28,7 @@
  *     it is not on the stage: more than C.livekit.maxTiles cameras), so the
  *     server sends each person only the quality they draw, and nothing for
  *     pictures nobody sees;
- *   - reactions, sound effects, captions, chat and instant scene changes go
+ *   - reactions, sound effects, chat and instant scene changes go
  *     over data messages; the HTTP poll keeps presence, billing and the
  *     chat's history (meet-core polls slower in large rooms).
  * If LiveKit cannot be reached, the stage says so ("We couldn't connect the
@@ -508,10 +508,7 @@
         if (!room || room.state !== 'connected') return 0;
         const bytes = enc.encode(typeof msg === 'string' ? msg : JSON.stringify(msg));
         if (bytes.length > MAX_DATA) return 0;
-        const parsed = typeof msg === 'string' ? null : msg;
-        // live (not yet final) captions may drop; everything else must arrive
-        const reliable = !(parsed && parsed.t === 'cap' && !parsed.final);
-        const opts = { reliable, topic: 'meet' };
+        const opts = { reliable: true, topic: 'meet' };
         if (to) opts.destinationIdentities = [to];
         room.localParticipant.publishData(bytes, opts).catch(() => null);
         return to ? 1 : room.remoteParticipants.size;

@@ -14,7 +14,7 @@
  *   - edits reach the guest as small patches ('scenep');
  *   - mixer: the mic fader moves the mic meter (0% silences it, 150% is louder),
  *     the recording mix meter moves;
- *   - a short recording (720p) saves;
+ *   - a short recording (720p) is saved on this computer, then uploaded when asked;
  *   - the Studio panel on a phone-sized screen (scene switching works there);
  *   - no console errors.
  *
@@ -526,6 +526,10 @@ try {
         await host.page.keyboard.press('Shift+Digit1'); // a switch to scene 1 while recording
         await host.page.waitForTimeout(2500);
         await host.page.evaluate(() => window.Meet.recorder.stop());
+        // it is saved on this computer first; the host then chooses to upload it
+        const asked = await host.page.waitForSelector('#mtAsk.show button[data-ask-value="upload"]', { timeout: 60000 }).then(() => true, () => false);
+        check('stopping asks whether to upload the recording', asked);
+        if (asked) await host.page.click('#mtAsk button[data-ask-value="upload"]');
         const saved = await host.page.waitForFunction(() => window.__saved, null, { timeout: 120000 }).then((h) => h.jsonValue(), () => null);
         check('a short recording saves', !!(saved && saved.video), { saved, freePlanMark: watermark });
     }

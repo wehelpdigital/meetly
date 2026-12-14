@@ -1,0 +1,71 @@
+/*
+ * Meetly meeting room: the emoji picker (meet-emoji.js), its smiley button in the chat form, the bigger
+ * emoji-only chat messages and the "More" button of the reactions menu.
+ */
+
+.mt-emoji {
+    --emo-font: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", "Android Emoji", sans-serif;
+    position: fixed; z-index: 65; display: flex; flex-direction: column; overflow: hidden;
+    width: 360px; height: 430px; max-width: calc(100vw - 16px);
+    background: var(--mt-panel-2, #1c1f3d); color: var(--mt-text, #eef0fb);
+    border: 1px solid rgba(255, 255, 255, .1); border-radius: 16px;
+    box-shadow: 0 24px 60px -10px rgba(0, 0, 0, .7);
+    animation: mtEmoIn .14s ease-out;
+}
+.mt-emoji[hidden] { display: none; }
+@keyframes mtEmoIn { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .mt-emoji { animation: none; } }
+
+.mt-emoji .mt-emo-top { position: relative; display: flex; align-items: center; gap: 6px; padding: 8px 8px 4px; }
+.mt-emoji .mt-emo-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 10px; height: 36px; border-radius: 10px; background: var(--mt-field, #0d0f22); border: 1px solid rgba(255, 255, 255, .14); transition: border-color .15s, box-shadow .15s; }
+.mt-emoji .mt-emo-search:focus-within { border-color: var(--mt-accent, #6e5bff); box-shadow: 0 0 0 3px rgba(var(--mt-accent-rgb, 110, 91, 255), .3); }
+.mt-emoji .mt-emo-search i { font-size: 17px; color: var(--mt-sub, #a4a9c9); }
+.mt-emoji .mt-emo-q { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 14px; padding: 0; }
+.mt-emoji .mt-emo-q:focus, .mt-emoji .mt-emo-q:focus-visible { outline: none; box-shadow: none; }
+.mt-emoji .mt-emo-q::placeholder { color: var(--mt-sub, #a4a9c9); opacity: .8; }
+.mt-emoji .mt-emo-q::-webkit-search-cancel-button { filter: grayscale(1) invert(1) opacity(.6); cursor: pointer; }
+.mt-emoji .mt-emo-tone, .mt-emoji .mt-emo-tones button { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; font-family: var(--emo-font); font-size: 21px; line-height: 1; cursor: pointer; }
+.mt-emoji .mt-emo-tone:hover, .mt-emoji .mt-emo-tones button:hover { background: rgba(255, 255, 255, .1); }
+.mt-emoji .mt-emo-tones { position: absolute; z-index: 3; top: 6px; right: 6px; display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--mt-panel, #14162e); border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 12px 30px -8px rgba(0, 0, 0, .7); }
+.mt-emoji .mt-emo-tones[hidden] { display: none; }
+.mt-emoji .mt-emo-tones [aria-checked="true"] { background: rgba(var(--mt-accent-rgb, 110, 91, 255), .35); }
+
+.mt-emoji .mt-emo-tabs { display: flex; padding: 0 6px; border-bottom: 1px solid var(--mt-line, rgba(255, 255, 255, .09)); }
+.mt-emoji .mt-emo-tabs button { position: relative; flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; background: none; color: var(--mt-sub, #a4a9c9); font-size: 19px; cursor: pointer; transition: color .15s; }
+.mt-emoji .mt-emo-tabs button[hidden] { display: none; }
+.mt-emoji .mt-emo-tabs button:hover { color: var(--mt-text, #eef0fb); }
+.mt-emoji .mt-emo-tabs button.mt-on { color: #fff; }
+.mt-emoji .mt-emo-tabs button.mt-on::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; border-radius: 2px; background: var(--mt-accent, #6e5bff); }
+
+.mt-emoji .mt-emo-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 6px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .2) transparent; -webkit-overflow-scrolling: touch; }
+.mt-emoji .mt-emo-list:focus { outline: none; }
+.mt-emoji .mt-emo-secs[hidden], .mt-emoji .mt-emo-results[hidden] { display: none; }
+.mt-emoji .mt-emo-h { position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 4px 4px; background: var(--mt-panel-2, #1c1f3d); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mt-sub, #a4a9c9); }
+.mt-emoji .mt-emo-grid { display: grid; grid-template-columns: repeat(var(--emo-cols, 8), minmax(0, 1fr)); grid-auto-rows: 40px; }
+.mt-emoji .mt-emo { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 0; border: 0; border-radius: 10px; background: none; font-family: var(--emo-font); font-size: 26px; line-height: 1; cursor: pointer; transition: background-color .1s, transform .1s; }
+.mt-emoji .mt-emo:hover { background: rgba(255, 255, 255, .1); }
+.mt-emoji .mt-emo:focus-visible { outline: 2px solid var(--mt-accent, #6e5bff); outline-offset: -2px; background: rgba(255, 255, 255, .1); }
+.mt-emoji .mt-emo:active { transform: scale(.9); }
+.mt-emoji .mt-emo-msg { margin: 0; padding: 18px 10px; text-align: center; font-size: 13px; color: var(--mt-sub, #a4a9c9); }
+.mt-emoji .mt-emo-msg .btn { margin-left: 6px; padding: 5px 10px; font-size: 12.5px; }
+
+.mt-emoji .mt-emo-foot { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px; border-top: 1px solid var(--mt-line, rgba(255, 255, 255, .09)); font-size: 13px; font-weight: 600; color: var(--mt-text, #eef0fb); }
+.mt-emoji .mt-emo-big { flex: none; font-family: var(--emo-font); font-size: 26px; line-height: 1; }
+.mt-emoji .mt-emo-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: none) and (pointer: coarse) {
+    .mt-emoji .mt-emo-foot { display: none; }
+    .mt-emoji .mt-emo:hover { background: none; }
+}
+
+/* the smiley button in the chat form */
+.mt-emoji-btn { flex: none; width: 42px; padding: 0; }
+.mt-emoji-btn i { font-size: 20px; }
+.mt-emoji-btn[aria-expanded="true"] { border-color: var(--mt-accent, #6e5bff); color: #fff; background: rgba(var(--mt-accent-rgb, 110, 91, 255), .25); }
+
+/* a message that is just one to three emojis */
+.mt-msg-body.mt-msg-big { font-size: 34px; line-height: 1.25; letter-spacing: 2px; padding: 2px 0; }
+
+/* "More" in the reactions menu */
+.mt-react-menu .mt-react-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; padding: 7px 10px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .06); color: var(--mt-text, #eef0fb); font-size: 13px; font-weight: 600; }
+.mt-react-menu .mt-react-more:hover { background: rgba(255, 255, 255, .12); }
+.mt-react-menu .mt-react-more i { font-size: 17px; }

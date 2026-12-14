@@ -98,19 +98,22 @@ class RecordingAiTest extends TestCase
             ->assertJsonPath('data.notes.summary', 'The team looks back at the launch.');
     }
 
-    public function test_a_new_transcript_goes_on_to_ai_highlights_by_itself_on_starter(): void
+    public function test_a_new_transcript_does_not_start_the_ai_by_itself(): void
     {
         $this->withOpenAi();
         $this->fakeAi();
         $user = User::factory()->onPlan('starter')->create();
+        // a room saved before auto highlights were retired still says autoClips: true
         $rec = $this->makeRecording($user, [], null, $this->makeRoom($user, ['autoClips' => true]));
 
         $this->actingAs($user)->postJson(route('recordings.action', ['id' => $rec->id]), ['action' => 'transcribe'])->assertOk();
 
         $rec->refresh();
         $this->assertSame('done', $rec->transcriptStatus);
-        $this->assertSame('done', $rec->aiStatus, (string) $rec->aiError);
-        $this->assertNotNull($rec->json('notes'));
+        $this->assertSame('none', $rec->aiStatus);
+        $this->assertSame('none', $rec->summaryStatus);
+        $this->assertNull($rec->json('notes'));
+        Http::assertSentCount(1); // the transcript only
     }
 
     public function test_ai_needs_the_transcript_first(): void

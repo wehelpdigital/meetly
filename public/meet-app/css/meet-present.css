@@ -1,0 +1,108 @@
+/*
+ * Meetly meeting room: presentations (meet-slides.js) and the Expand view
+ * (meet-expand.js). Everything here is page chrome over the stage: none of it
+ * is drawn into the stage canvas, so none of it is in the recording.
+ */
+
+/* ---------- the presenter's bar over the stage (hosts) ---------- */
+.mt-present-bar {
+    position: absolute; z-index: 6; left: 50%; bottom: 12px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px;
+    background: rgba(20, 22, 46, .82); border: 1px solid rgba(255, 255, 255, .12);
+    box-shadow: 0 14px 34px -12px rgba(0, 0, 0, .7); color: var(--mt-text);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    opacity: .55; transition: opacity .2s;
+}
+.mt-present-bar[hidden] { display: none; }
+.mt-present-bar:hover, .mt-present-bar:focus-within, .mt-stage-box:hover .mt-present-bar { opacity: 1; }
+.mt-present-bar button {
+    display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 10px;
+    background: transparent; color: var(--mt-text); transition: background-color .15s;
+}
+.mt-present-bar button i { font-size: 22px; }
+.mt-present-bar button:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
+.mt-present-bar button:disabled { opacity: .35; }
+.mt-present-bar [data-pb="close"]:hover { background: rgba(255, 92, 77, .25); color: #ffb0a8; }
+.mt-pb-pos { min-width: 96px; padding: 0 6px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mt-pb-sep { width: 1px; height: 20px; margin: 0 4px; background: rgba(255, 255, 255, .14); }
+
+/* ---------- the Expand button on a share or a deck ---------- */
+.mt-expand-btn {
+    position: absolute; z-index: 6; transform: translateX(-100%);
+    display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px 0 9px; border: 0; border-radius: 10px;
+    background: rgba(15, 16, 36, .78); color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    box-shadow: 0 8px 22px -10px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .14);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background-color .15s;
+}
+.mt-expand-btn[hidden] { display: none; }
+.mt-expand-btn i { font-size: 18px; }
+.mt-expand-btn:hover, .mt-expand-btn:focus-visible { background: var(--mt-accent-2); }
+.mt-expand-btn.is-small { padding: 0; width: 32px; justify-content: center; }
+.mt-expand-btn.is-small span { display: none; }
+
+/* ---------- the expanded view: just that share or deck, for me ---------- */
+.mt-expand {
+    position: fixed; inset: 0; z-index: 75; display: flex; flex-direction: column;
+    background: #05060f; color: var(--mt-text); outline: none;
+}
+.mt-expand[hidden] { display: none; }
+.mt-expand-top {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top));
+    background: rgba(20, 22, 46, .9); border-bottom: 1px solid var(--mt-line);
+}
+.mt-expand-name { flex: 0 1 auto; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-expand-only { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--mt-sub); font-size: 11.5px; }
+.mt-expand-close {
+    margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-radius: 10px;
+    background: rgba(255, 255, 255, .1); color: #fff; font-size: 13px; font-weight: 600;
+}
+.mt-expand-close i { font-size: 18px; }
+.mt-expand-close:hover, .mt-expand-close:focus-visible { background: var(--mt-accent-2); }
+.mt-expand-body { position: relative; flex: 1; min-height: 0; }
+.mt-expand-video, .mt-expand-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mt-expand-video { object-fit: contain; background: #000; }
+.mt-expand-video[hidden], .mt-expand-canvas[hidden] { display: none; }
+.mt-expand-nav {
+    position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px;
+    background: rgba(20, 22, 46, .85); border: 1px solid rgba(255, 255, 255, .12); box-shadow: 0 14px 34px -12px rgba(0, 0, 0, .7);
+    opacity: .6; transition: opacity .2s;
+}
+.mt-expand-nav:hover, .mt-expand-nav:focus-within { opacity: 1; }
+.mt-expand-nav[hidden] { display: none; }
+.mt-expand-nav button { display: inline-grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: #fff; }
+.mt-expand-nav button i { font-size: 24px; }
+.mt-expand-nav button:hover { background: rgba(255, 255, 255, .12); }
+.mt-expand-nav.is-viewer button { display: none; } /* a guest sees which slide, the host turns them */
+.mt-expand-pos { min-width: 104px; padding: 0 8px; text-align: center; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- opening a deck ---------- */
+.mt-slides-modal .modal-dialog { max-width: 480px; }
+.mt-slides-modal .modal-body { padding: 16px 18px 18px; }
+.mt-sl-upload { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.mt-sl-upload.disabled { opacity: .6; pointer-events: none; }
+.mt-sl-hint { margin: 6px 2px 0; font-size: 12px; color: var(--mt-sub); line-height: 1.45; }
+.mt-sl-hint b { color: var(--mt-text); font-weight: 600; }
+.mt-sl-or { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: var(--mt-sub); font-size: 12px; }
+.mt-sl-or::before, .mt-sl-or::after { content: ""; flex: 1; height: 1px; background: var(--mt-line); }
+.mt-sl-status { margin-top: 10px; font-size: 13px; color: var(--mt-sub); line-height: 1.45; }
+.mt-sl-status:empty { display: none; }
+.mt-sl-status.is-error { color: #ff9d93; }
+.mt-sl-sub { margin: 16px 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; color: var(--mt-sub); }
+.mt-sl-lib .mt-result img { object-fit: contain; background: #fff; }
+
+/* ---------- the Studio's slides settings ---------- */
+.mt-sl-deck { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; background: var(--mt-field); border: 1px solid var(--mt-line); font-size: 13px; font-weight: 600; }
+.mt-sl-deck i { font-size: 20px; color: #ff8a7e; flex: none; }
+.mt-sl-deck span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-sl-flip { justify-content: space-between; }
+.mt-sl-flip span { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mt-sl-flip button { display: inline-flex; align-items: center; gap: 2px; }
+.mt-sl-flip button:disabled { opacity: .4; }
+
+@media (max-width: 720px), (max-height: 520px) {
+    .mt-present-bar { bottom: 6px; opacity: .85; }
+    .mt-present-bar button { width: 30px; height: 30px; }
+    .mt-pb-pos { min-width: 80px; font-size: 12px; }
+    .mt-expand-only { display: none; }
+}

@@ -846,12 +846,20 @@
 
     // ------------------------------------------------------------------
     // Background music: one track for the room, in time with the stage clock
-    // scene.music = {url, title, credit, startedAt (stage s), pausedAt?, volume, loop, duck}
+    // scene.music = {url, mid?, title, credit, startedAt (stage s), pausedAt?, volume, loop, duck, all?, dur?}
+    // (or {yt: a YouTube video id, ...}: YouTube's own player plays it, meet-youtube.js)
     // ------------------------------------------------------------------
 
     const mu = Meet.music = { el: null, node: null, cur: null, volume: 0.35, duck: true };
     mu.apply = function (m) {
         A.init();
+        const yt = !!(m && m.yt);
+        if (Meet.yt) Meet.yt.music(yt ? m : null);
+        if (yt) {
+            if (mu.el) mu.el.pause();
+            mu.cur = null;
+            return;
+        }
         if (!m || !m.url) {
             if (mu.el) mu.el.pause();
             mu.cur = null;
@@ -898,6 +906,7 @@
     // ------------------------------------------------------------------
     // Pictures and videos on the stage (scene.media), in time for everyone
     // item = {id, kind: 'video'|'image', url, name, startedAt, pausedAt?, volume, loop}
+    //        or a deck {id, kind: 'slides', url, mid, name, pg, np}: a canvas meet-slides.js draws the slide into
     // ------------------------------------------------------------------
 
     const ME = Meet.mediaEls = new Map();
@@ -921,6 +930,10 @@
                     img.crossOrigin = 'anonymous';
                     img.src = m.url;
                     e = { el: img, kind: 'image' };
+                } else if (m.kind === 'slides') {
+                    const cv = document.createElement('canvas');
+                    cv.width = cv.height = 2; // "not ready" until the first slide is in
+                    e = { el: cv, kind: 'slides' };
                 } else {
                     const v = document.createElement('video');
                     v.crossOrigin = 'anonymous';

@@ -48,7 +48,7 @@
                         ['party-popper', 'Fun filters & beauty', 'Smooth away spots and redness, or try on hats, cat ears and shades from 100 filters that follow your face.'],
                         ['message-square', 'Chat', 'Send links and notes, and pin a message on the stage.'],
                         ['smile', 'Reactions', 'Quick reactions float across the stage for everyone.'],
-                        ['captions', 'Live captions', 'Follow along in noisy places, or show captions on the stage.'],
+                        ['presentation', 'Present slides', 'Show PowerPoint, Keynote or Google Slides decks on the stage. Anyone can expand a shared screen or deck to fill their own screen.'],
                         ['door-open', 'Lobby', 'Guests wait until you let them in.'],
                         ['users', 'Up to ' . $largest . ' people', 'Rooms of more than ' . $freeSize . ' use credits on ' . $starter['name'] . '.'],
                     ] as [$icon, $title, $text])

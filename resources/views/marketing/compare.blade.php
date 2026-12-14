@@ -138,7 +138,7 @@
         ],
         [
             'label' => 'Transcripts & AI',
-            'meetly' => 'Live captions; AI transcripts on every plan (' . $free['transcriptionMinutes'] . ' min/month on Free); <strong>AI highlight clips</strong> on ' . $starter['name'],
+            'meetly' => 'AI transcripts on every plan (' . $free['transcriptionMinutes'] . ' min/month on Free); <strong>AI highlight clips</strong> on ' . $starter['name'],
             'zoom' => '3 AI summaries a month on Basic; transcripts and unlimited AI summaries on Pro',
             'meet' => 'Transcripts and Gemini notes from Business Standard',
             'teams' => 'Intelligent recap needs a Teams Premium or Copilot licence',

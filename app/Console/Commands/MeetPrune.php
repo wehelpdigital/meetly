@@ -23,15 +23,19 @@ use Illuminate\Support\Carbon;
  *     marked gone ("Ana left"); when that empties a room its session closes;
  *   - live rooms with nobody seen for 10 minutes go idle, their open session
  *     closes at the last time anyone was seen (so a closed tab never bills
- *     minutes), and a recording still marked "recording" there is marked
- *     failed: no browser can still be recording it;
+ *     minutes), and a recording still marked "recording" there is marked not
+ *     uploaded (local): no browser can still be recording it, but what was
+ *     recorded is usually still on the host's computer;
+ *   - a recording stuck in recording / saving / uploading for 3 hours (its
+ *     tab closed or crashed half-way) is marked not uploaded too, with a
+ *     note: it never shows as "saving" forever;
  *   - sessions past their plan's end (nobody polled to end them) are closed;
  *   - a whiteboard left on the stage of a room that is no longer live comes
  *     off it (its drawing stays for next time);
  *   - chunked uploads nobody finished are aborted (MediaUploads::abortExpired).
  */
 #[Signature('meet:prune')]
-#[Description('Meetings: prune old signals, mark people who left, close stale sessions, idle empty rooms, abort expired uploads')]
+#[Description('Meetings: prune old signals, mark people who left, close stale sessions, idle empty rooms, mark stuck recordings not uploaded, abort expired uploads')]
 class MeetPrune extends Command
 {
     /** Signals live this long (minutes). */
@@ -42,6 +46,14 @@ class MeetPrune extends Command
 
     /** A live room nobody was seen in for this long goes idle (minutes). */
     public const IDLE_MINUTES = 10;
+
+    /** A recording left recording, saving or uploading this long is marked not uploaded (hours). */
+    public const STALE_RECORDING_HOURS = 3;
+
+    /** What a recording marked not uploaded here says (the host can still upload or download it from the room). */
+    public const NOT_UPLOADED = 'The upload did not finish. The recording may still be on the computer that recorded it: open the meeting room there to upload or download it.';
+
+    public const CLOSED_WHILE_RECORDING = 'The meeting page closed while recording. What was recorded may still be on the host’s computer: open the meeting room there to upload or download it.';
 
     public function handle(): int
     {
@@ -90,20 +102,21 @@ class MeetPrune extends Command
         }
 
         [$idled, $failed] = $this->idleRooms($now);
+        $failed += $this->staleRecordings($now);
         $expired = $this->closeExpired($now);
         $boards = MeetRoom::where('boardOn', true)->where('status', '!=', 'live')->update(['boardOn' => false, 'updated_at' => $now]);
 
         $this->info('Pruned '.$signals.' signal(s), marked '.$stale->count().' person(s) gone, idled '.$idled.' room(s)'
             .($expired ? ', closed '.$expired.' session(s) past their limit' : '')
             .($boards ? ', took '.$boards.' whiteboard(s) off empty stages' : '')
-            .($failed ? ', '.$failed.' unsaved recording(s) failed' : '').'.');
+            .($failed ? ', marked '.$failed.' unsaved recording(s) not uploaded' : '').'.');
     }
 
     /**
      * Live rooms nobody was seen in for 10 minutes go idle; their session
      * closes when the last person was seen.
      *
-     * @return array{0: int, 1: int} rooms idled, recordings failed
+     * @return array{0: int, 1: int} rooms idled, recordings marked not uploaded
      */
     private function idleRooms(Carbon $now): array
     {
@@ -124,12 +137,30 @@ class MeetPrune extends Command
         }
         $idled = MeetRoom::whereIn('id', $idle)->where('status', 'live')->update(['status' => 'idle', 'updated_at' => $now]);
         $failed = MeetRecording::whereIn('roomId', $idle)->where('status', 'recording')->update([
-            'status' => 'failed',
-            'error' => 'The meeting page closed before the recording was saved.',
+            'status' => 'local',
+            'error' => self::CLOSED_WHILE_RECORDING,
             'updated_at' => $now,
         ]);
 
         return [$idled, $failed];
+    }
+
+    /**
+     * Recordings stuck for hours in saving or uploading (the host's tab closed
+     * or crashed half-way; a running upload keeps its row fresh), or in
+     * recording in a room that is no longer live, are marked not uploaded
+     * (local): the library stops showing them as saving, and the host can
+     * still upload or download them from the room on that computer.
+     */
+    private function staleRecordings(Carbon $now): int
+    {
+        $live = MeetRoom::where('status', 'live')->pluck('id')->all();
+
+        return MeetRecording::active()
+            ->where('updated_at', '<', $now->copy()->subHours(self::STALE_RECORDING_HOURS))
+            ->where(fn ($q) => $q->whereIn('status', ['saving', 'uploading'])
+                ->orWhere(fn ($q) => $q->where('status', 'recording')->whereNotIn('roomId', $live)))
+            ->update(['status' => 'local', 'error' => self::NOT_UPLOADED, 'updated_at' => $now]);
     }
 
     /**

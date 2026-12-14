@@ -8,12 +8,14 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
- * Every minute (routes/console.php): recordings whose transcript or AI pass
- * is queued but no queue worker took it (or whose run died half-way) are done
- * here, one transcript and one AI pass per run (App\Services\Meet\MeetPost::run).
+ * Every minute (routes/console.php): recordings whose transcript, AI pass or
+ * summary the owner asked for is queued but no queue worker took it (or whose
+ * run died half-way) are done here, one of each per run
+ * (App\Services\Meet\MeetPost::run). It never picks a recording up by itself:
+ * only what was queued.
  */
 #[Signature('recordings:run')]
-#[Description('Transcribe recordings and find AI highlights that no queue worker picked up')]
+#[Description('Transcribe recordings, find AI highlights and write summaries the owner queued that no queue worker picked up')]
 class RecordingRun extends Command
 {
     public function handle(): int

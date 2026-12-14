@@ -11,10 +11,10 @@ use Illuminate\Support\Facades\Route;
  *
  *   recordings.index        GET  /recordings                  the library (grid / list, search, sort, storage meter)
  *   recordings.list         GET  /recordings/data             JSON rows (the library refreshes statuses)
- *   recordings.show         GET  /recordings/{id}             one recording: player, transcript, AI notes, clips, share
+ *   recordings.show         GET  /recordings/{id}             one recording: player, transcript, AI summary, clips, share
  *   recordings.data         GET  /recordings/{id}/data        JSON: everything the recording page / editor needs
- *   recordings.action       POST /recordings/{id}/action      transcribe | findClips | notes | rename | share | unshare
- *                                                             | indexable | delete | edited | useEdit | dropEdit
+ *   recordings.action       POST /recordings/{id}/action      transcribe | summarize | findClips | notes | rename | share
+ *                                                             | unshare | indexable | delete | edited | useEdit | dropEdit
  *   recordings.clips.save   POST /recordings/{id}/clips       add or change a clip (times, title, hook, caption)
  *   recordings.clips.action POST /recordings/{id}/clips/{clip}/action   delete | made (the clip's own file)
  *   recordings.edit         GET  /recordings/{id}/edit        "Edit a copy" (split, cut, move, mute, blur)

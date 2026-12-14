@@ -26,7 +26,7 @@
             ['Meetings of up to ' . $standardMax . ' people', fn ($p) => $p['price'] > 0 ? 'Unlimited' : 'Up to ' . $p['maxParticipants'] . ' people'],
             ['Webinars (stage, raised hands, audience chat)', fn ($p) => $p['price'] > 0 ? $check : $dash],
             ['Rooms of ' . ($standardMax + 1) . '–' . $pricing['maxPeople'] . ' people', fn ($p) => $p['price'] > 0 ? 'With credits' : $dash],
-            ['Screen share, chat, reactions, captions, lobby', fn ($p) => $check],
+            ['Screen share, slides, chat, reactions, waiting room', fn ($p) => $check],
             ['Whiteboard and file sharing in the chat', fn ($p) => $check],
         ],
         'Studio & recording' => [

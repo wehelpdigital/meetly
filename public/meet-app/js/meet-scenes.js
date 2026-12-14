@@ -8,15 +8,18 @@
  * The room's stage JSON (meet-stage.js) gains three keys; everything it had
  * before keeps its meaning (layout, spotlight, banner, timer, card, music, ...):
  *
- *   scenes: [{id, n: name, items: [item, ...]}]   at most 24 scenes, 40 items each
+ *   scenes: [{id, n: name, items: [item, ...], st?: its own look while it is not live (SC.OWN)}]   at most 24 scenes, 40 items each
  *   live:   id of the scene on air
  *   tr:     the last switch {f: from scene id, k: fade|cut, at: stage seconds, d: fade seconds, fa: when "from" went live}
+ *   slots:  {peerId: N} who sits in seat N ("Person N"): people take the lowest free seat as they join,
+ *           so a scene can be laid out before they arrive (a host can move them; a seat frees 20 s after its person left)
  *
  *   item:   {id, t: type, x, y, w, h (fractions of the stage, from the top left),
  *            n?: label, hide?: 1, lock?: 1, op?: opacity 0..1, fit?: cover|contain,
  *            crop?: [left, top, right, bottom] fractions, rad?: corner radius (share of the short side), ...}
  *     people  the auto layouts in a box: lay?: a layout key (else the room's), ex?: 0 (also show people who have their own camera box)
- *     cam     one person: who: peerId | "speaker" (whoever talks), nm?: their name (for the editor), nt?: 0 (no name tag)
+ *     cam     one person: who: peerId | "speaker" (whoever talks) | "slot:N" (whoever sits in seat N: see slots),
+ *             nm?: their name (for the editor), nt?: 0 (no name tag)
  *     screen  a shared screen, cam2 an extra camera: who?: peerId, i?: which one (0 = first)
  *     img     a picture: src, mid?: library id (the owner's browser renews its 12-hour link)
  *     video   a clip: src, mid?, loop?: 0, snd?: 1 (sound on, through the mixer's "Video clips" into the recording), vol?: 0..1,
@@ -65,6 +68,20 @@
     };
     const round = (v, n) => Math.round(v * (n || 10000)) / (n || 10000);
     SC.round = round;
+    /**
+     * Another part of the page adds a source type (meet-slides.js: presentations):
+     * def = {label, icon, defaults() → {x, y, w, h, ...}, draw(g, it, box, ctx),
+     * waiting?: what the editor says while it has nothing to show,
+     * add?: true (a button under "Add a source"), onAdd?(ST) (instead of adding a plain one),
+     * props?(it, H) → HTML for its settings (H: the panel's field helpers),
+     * setField?(it, key, raw, checked), action?(name, it, button, ST)}.
+     * ctx (draw): {f, scene, base, now, t, P, prefix, outgoing}; ctx.f.missing.add(it.id)
+     * when there is nothing to show; SC.noteDrawn(ctx.f, src, rect) makes it clickable.
+     */
+    SC.register = function (t, def) {
+        SC.TYPES[t] = Object.assign({ label: t, icon: 'bx-square' }, def || {});
+        if (def && typeof def.draw === 'function') DRAW[t] = def.draw;
+    };
 
     // ------------------------------------------------------------------
     // The model
@@ -129,9 +146,219 @@
         if (!sc.scenes.some((x) => x.id === id) || sc.live === id) return false;
         const t = Meet.stageT();
         const k = kind === 'cut' ? 'cut' : 'fade';
+        swapLook(sc, sc.scenes.find((x) => x.id === sc.live), sc.scenes.find((x) => x.id === id), t);
         sc.tr = { f: sc.live, k, at: round(t + 0.25, 1000), d: k === 'cut' ? 0 : round(clamp(Number(dur) || 0.6, 0.1, 3), 100), fa: sc.tr ? sc.tr.at : 0 };
         sc.live = id;
         return true;
+    };
+
+    // ------------------------------------------------------------------
+    // Each scene's own look, effects, music and media
+    // ------------------------------------------------------------------
+
+    /**
+     * What every scene keeps for itself. The live scene's are the stage's own
+     * keys (everything that draws the stage reads them there); every other
+     * scene keeps its own in scene.st, and going live swaps them: the scene
+     * leaving takes the stage's (its music and clips pause where they are),
+     * the scene arriving brings its own (they carry on from there). A scene
+     * with no st (made before scenes had their own look) keeps what the stage has.
+     *
+     *   st.music.all: 1   that music keeps playing in scenes without music of their own
+     *   ap: 1             (on music and clips) paused by a scene switch: plays again when its scene is back
+     */
+    SC.OWN = ['layout', 'free', 'backdrop', 'bgImg', 'themeId', 'names', 'logo', 'overlays', 'music', 'media', 'banner'];
+    /** What a new scene starts with: the look of the scene it was made from (not its effects, music or media). */
+    SC.LOOK = ['layout', 'free', 'backdrop', 'bgImg', 'themeId', 'names', 'logo'];
+    const copyOf = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v, (k, x) => (k.charAt(0) === '_' ? undefined : x))));
+    const isPaused = (m) => m.pausedAt !== undefined && m.pausedAt !== null;
+    function pauseAll(st, t) {
+        const pause = (m) => {
+            if (m && !isPaused(m)) {
+                m.pausedAt = round(t, 100);
+                m.ap = 1;
+            }
+        };
+        pause(st.music);
+        for (const m of st.media || []) if (m.kind === 'video') pause(m);
+    }
+    function resumeAll(sc, t) {
+        const resume = (m) => {
+            if (m && m.ap && isPaused(m)) {
+                m.startedAt = round(t - (m.pausedAt - (Number(m.startedAt) || 0)), 100);
+                m.pausedAt = null;
+            }
+            if (m) delete m.ap;
+        };
+        resume(sc.music);
+        for (const m of sc.media || []) resume(m);
+    }
+    function swapLook(sc, out, inc, t) {
+        if (!inc) return;
+        const keepMusic = !!(sc.music && sc.music.all) && !(inc.st && inc.st.music);
+        if (out) {
+            const st = {};
+            for (const k of SC.OWN) if (sc[k] !== undefined && !(k === 'music' && keepMusic)) st[k] = copyOf(sc[k]);
+            pauseAll(st, t);
+            out.st = st;
+        }
+        if (!inc.st) return; // an older scene: it keeps the stage's look
+        for (const k of SC.OWN) {
+            if (k === 'music' && keepMusic) continue;
+            if (inc.st[k] !== undefined) sc[k] = inc.st[k];
+            else delete sc[k]; // the stage's default
+        }
+        delete inc.st;
+        resumeAll(sc, t);
+    }
+    /** Inside an edit: the scene going out takes the stage's own settings, the one coming in brings its own (out may be null). */
+    SC.swapLook = swapLook;
+    SC.isLive = (sc, id) => !SC.has(sc) || (SC.live(sc) || {}).id === id;
+    /** The defaults of the keys a scene keeps for itself. */
+    function ownDefaults() {
+        const d = S.defaultScene(), out = {};
+        for (const k of SC.OWN) out[k] = d[k] === undefined ? undefined : copyOf(d[k]);
+        return out;
+    }
+    /**
+     * Inside an edit: where a scene's own settings are written. The live
+     * scene's are the stage's keys (sc); another scene's are its st, made
+     * on first use from the stage's look.
+     */
+    SC.lookOf = function (sc, id) {
+        if (SC.isLive(sc, id)) return sc;
+        const s = (sc.scenes || []).find((x) => x.id === id);
+        if (!s) return null;
+        if (!s.st) {
+            s.st = {};
+            for (const k of SC.LOOK) if (sc[k] !== undefined) s.st[k] = copyOf(sc[k]);
+        }
+        const d = ownDefaults();
+        for (const k of SC.OWN) if (s.st[k] === undefined && d[k] !== undefined) s.st[k] = d[k];
+        return s.st;
+    };
+    /** After an edit of a scene that is not live: music and clips added to it wait for it to go live. */
+    SC.settleLook = function (st) {
+        if (st && st.music && !isPaused(st.music)) {
+            st.music.pausedAt = st.music.startedAt = round(Meet.stageT(), 100);
+            st.music.ap = 1;
+        }
+        for (const m of (st && st.media) || []) {
+            if (m.kind === 'video' && !isPaused(m)) {
+                m.pausedAt = m.startedAt = round(Meet.stageT(), 100);
+                m.ap = 1;
+            }
+        }
+    };
+    /** How a scene looks (read only): the stage's keys with that scene's own in place of the live one's. */
+    SC.viewOf = function (id) {
+        const s = SC.byId(S.scene, id);
+        if (!s || !s.st || SC.isLive(S.scene, id)) return S.scene;
+        return Object.assign({}, S.scene, ownDefaults(), s.st);
+    };
+    /** A copy of a scene's own settings (the live one's from the stage, its music and clips as paused there), for a duplicate. */
+    SC.ownCopy = function (sc, id, opts) {
+        opts = opts || {};
+        const s = (sc.scenes || []).find((x) => x.id === id);
+        let st = null;
+        if (SC.isLive(sc, id)) {
+            st = {};
+            for (const k of SC.OWN) if (sc[k] !== undefined) st[k] = copyOf(sc[k]);
+            pauseAll(st, Meet.stageT());
+        } else if (s && s.st) {
+            st = copyOf(s.st);
+        }
+        if (st && opts.lookOnly) for (const k of Object.keys(st)) if (SC.LOOK.indexOf(k) < 0) delete st[k];
+        if (st && st.media) st.media = st.media.map((m) => Object.assign(m, { id: Meet.uid('m') }));
+        return st;
+    };
+    // ------------------------------------------------------------------
+    // Seats: "Person 1", "Person 2", ... in the order people join
+    // ------------------------------------------------------------------
+
+    SC.MAX_SLOTS = 12;
+    const SLOT = /^slot:(\d{1,2})$/;
+    /** The seat number a camera box stands for ("slot:N"), or 0. */
+    SC.slotOf = function (who) {
+        const m = SLOT.exec(String(who || ''));
+        return m ? Number(m[1]) : 0;
+    };
+    /** Who sits in seat n (a peerId), or null. */
+    SC.seated = function (n, sc) {
+        const slots = (sc || S.scene).slots || {};
+        for (const k of Object.keys(slots)) if (Number(slots[k]) === n) return k;
+        return null;
+    };
+    SC.usesSlots = (sc) => SC.list(sc).some((s) => (s.items || []).some((it) => it.t === 'cam' && SC.slotOf(it.who)));
+    /** Inside an edit: puts a person in seat n; whoever sat there takes their old seat. */
+    SC.seat = function (sc, peerId, n) {
+        const slots = Object.assign({}, sc.slots || {});
+        const before = slots[peerId];
+        for (const k of Object.keys(slots)) {
+            if (Number(slots[k]) === n && k !== peerId) {
+                if (before) slots[k] = before;
+                else delete slots[k];
+            }
+        }
+        slots[peerId] = n;
+        sc.slots = slots;
+    };
+    /**
+     * The host's browser seats people: newcomers take the lowest free seat,
+     * a seat frees 20 s after its person left (a reload keeps it). Only the
+     * host who joined first does it, so two hosts never seat at once.
+     */
+    const gone = new Map(); // peerId -> when this browser saw them gone
+    function seatPeople() {
+        const sc = S.scene;
+        if (!Meet.isHost() || !Meet.editScene || !SC.usesSlots(sc)) return;
+        const people = Array.from(Meet.people.values());
+        const hosts = people.filter((p) => p.role === 'host' || p.role === 'cohost').sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+        if (hosts.length && hosts[0].peerId !== Meet.me.peerId && Meet.people.has(Meet.me.peerId)) return;
+        if (Meet.me.peerId && !Meet.people.has(Meet.me.peerId) && Meet.me.status === 'in') people.push({ peerId: Meet.me.peerId, joinedAt: 0 });
+        const here = people.filter((p) => !(Meet.isOffStage && Meet.isOffStage(p))).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+        const present = new Set(here.map((p) => p.peerId));
+        const slots = Object.assign({}, sc.slots || {});
+        const now = Date.now();
+        let changed = false;
+        for (const k of Object.keys(slots)) {
+            if (present.has(k)) {
+                gone.delete(k);
+                continue;
+            }
+            if (!gone.has(k)) gone.set(k, now);
+            if (now - gone.get(k) > 20000) {
+                delete slots[k];
+                gone.delete(k);
+                changed = true;
+            }
+        }
+        const taken = new Set(Object.values(slots).map(Number));
+        for (const p of here) {
+            if (slots[p.peerId]) continue;
+            let n = 1;
+            while (taken.has(n)) n++;
+            if (n > SC.MAX_SLOTS) break;
+            slots[p.peerId] = n;
+            taken.add(n);
+            changed = true;
+        }
+        if (changed) Meet.editScene((s2) => (s2.slots = slots));
+    }
+    SC.seatPeople = seatPeople;
+    Meet.on('people', () => setTimeout(seatPeople, 400));
+    setInterval(seatPeople, 5000);
+
+    /** Draws fn's frame with a scene's own look in place of the stage's (no music or media change: drawing only). */
+    SC.withLook = function (st, fn) {
+        if (!st) return fn();
+        const saved = S.scene;
+        S.scene = Object.assign({}, saved, ownDefaults(), st);
+        try {
+            return fn();
+        } finally {
+            S.scene = saved;
+        }
     };
     /** The sources (of the live scene) that put the banner, timer or card somewhere: they then skip their usual spot. */
     S.placed = function () {
@@ -151,6 +378,7 @@
         return it;
     };
     function defaults(t) {
+        if (SC.TYPES[t] && typeof SC.TYPES[t].defaults === 'function') return SC.TYPES[t].defaults();
         const brand = Meet.brandColors();
         switch (t) {
             case 'people': return { x: 0, y: 0, w: 1, h: 1 };
@@ -172,6 +400,10 @@
     SC.label = function (it) {
         if (it.n) return it.n;
         const T = SC.TYPES[it.t] || { label: it.t };
+        if (it.t === 'cam' && SC.slotOf(it.who)) {
+            const who = personName(SC.seated(SC.slotOf(it.who)));
+            return 'Person ' + SC.slotOf(it.who) + (who ? ' · ' + who : '');
+        }
         if (it.t === 'cam') return it.who === 'speaker' ? 'Active speaker' : (personName(it.who) || it.nm || 'Camera');
         if (it.t === 'text') return String(it.tx || 'Text').split('\n')[0].slice(0, 28) || 'Text';
         if (it.t === 'lower') return 'Lower third: ' + String(it.ti || '').slice(0, 20);
@@ -390,6 +622,7 @@
         if (!d || rect[2] * rect[3] > d.rect[2] * d.rect[3]) f.drawn.set(src.key, { src, rect });
         f.hits.push(Object.assign({ key: src.key, kind: src.kind, name: src.name, rect }, extra || {}));
     }
+    SC.noteDrawn = noteDrawn;
     /** Where a person (or screen) is on the stage now: their biggest picture. */
     S.rectOf = function (key) {
         const d = frame.drawn.get(key);
@@ -450,7 +683,11 @@
     /** People who have their own camera box in this scene (a People box leaves them out). */
     function ownBoxes(scene) {
         const out = new Set();
-        for (const it of scene.items || []) if (it.t === 'cam' && !it.hide && it.who && it.who !== 'speaker') out.add(it.who);
+        for (const it of scene.items || []) {
+            if (it.t !== 'cam' || it.hide || !it.who || it.who === 'speaker') continue;
+            const who = SC.slotOf(it.who) ? SC.seated(SC.slotOf(it.who)) : it.who;
+            if (who) out.add(who);
+        }
         return out;
     }
 
@@ -485,7 +722,10 @@
             const f = ctx.f;
             allSources(f);
             let key = it.who;
-            if (it.who === 'speaker' || !it.who) {
+            const seat = SC.slotOf(it.who);
+            if (seat) {
+                key = SC.seated(seat); // nobody in that seat yet: the editor says it waits for them
+            } else if (it.who === 'speaker' || !it.who) {
                 const st = stateOf(it.id);
                 const act = Meet.levels.active === 'me' ? Meet.me.peerId : Meet.levels.active;
                 const ok = (k) => { const s = k && f.byKey.get(k); return !!(s && s.kind === 'cam'); };
@@ -669,22 +909,32 @@
             const live = SC.live(sc), tr = sc.tr;
             const from = tr && tr.f && live && tr.f !== live.id && t < (tr.at || 0) + (tr.k === 'cut' ? 0 : (tr.d || 0)) ? SC.byId(sc, tr.f) : null;
             const liveBase = tr ? tr.at || 0 : 0;
+            // the scene going out keeps its own look (backdrop, effects, ...) while it shows
+            const fromScene = (gg, extra) => SC.withLook(from.st, () => {
+                if (from.st) S.backdrop(gg, S.W, S.H);
+                drawItems(gg, from, f, tr.fa || 0, extra);
+                S.drawOverlays(gg, t, P);
+            });
             if (from && t < tr.at) {
-                drawItems(g, from, f, tr.fa || 0);
+                fromScene(g);
             } else if (from) {
                 const k = S.ease(clamp((t - tr.at) / Math.max(0.05, tr.d || 0.6), 0, 1));
-                drawItems(g, from, f, tr.fa || 0, { outgoing: true });
+                fromScene(g, { outgoing: true });
                 const og = offscreen();
                 S.backdrop(og, S.W, S.H);
                 drawItems(og, live, f, liveBase);
+                S.drawOverlays(og, t, P);
                 g.save();
                 g.globalAlpha = k;
                 g.drawImage(off, 0, 0);
                 g.restore();
             } else if (live) {
                 drawItems(g, live, f, liveBase);
+                // name lower thirds under the scene's effects (frames, falling things), as on the classic stage
+                S.drawLowers(g, t, P, Array.from(f.drawn.values()).map((d) => d.src));
+                S.drawOverlays(g, t, P);
             }
-            S.drawLowers(g, t, P, Array.from(f.drawn.values()).map((d) => d.src));
+            if (from || !live) S.drawLowers(g, t, P, Array.from(f.drawn.values()).map((d) => d.src));
         }
         // tiles of People boxes no longer drawn are let go
         for (const key of Array.from(S.tiles.keys())) if (key.indexOf('pv|') !== 0 && !f.seen.has(key)) S.tiles.delete(key);
@@ -717,17 +967,29 @@
             for (const key of Array.from(S.tiles.keys())) if (key.indexOf('pv|') === 0) S.tiles.delete(key);
         }
         const live = SC.live();
-        const base = live && live.id === scene.id ? (S.scene.tr ? S.scene.tr.at || 0 : 0) : pvBase;
+        const isLive = !!live && live.id === scene.id;
+        const base = isLive ? (S.scene.tr ? S.scene.tr.at || 0 : 0) : pvBase;
         const f = newFrame(S.sources(), true);
         f.t = t;
         f.now = now;
-        f.P = { width: S.W, height: S.H, themeId: S.scene.themeId || C.themeId, tracks: [], background: null };
-        g.save();
-        g.setTransform(k, 0, 0, k, 0, 0);
-        g.globalAlpha = 1;
-        S.backdrop(g, S.W, S.H);
-        drawItems(g, scene, f, base);
-        g.restore();
+        // a scene that is not live shows its own look, effects and banner
+        SC.withLook(isLive ? null : scene.st, () => {
+            f.P = { width: S.W, height: S.H, themeId: S.scene.themeId || C.themeId, tracks: [], background: null };
+            const keep = R ? R.current : null;
+            if (R) R.current = f.P;
+            g.save();
+            g.setTransform(k, 0, 0, k, 0, 0);
+            g.globalAlpha = 1;
+            try {
+                S.backdrop(g, S.W, S.H);
+                drawItems(g, scene, f, base);
+                S.drawOverlays(g, t, f.P);
+                if (!isLive && S.scene.banner && S.scene.banner.text && !(scene.items || []).some((it) => it.t === 'banner' && !it.hide)) S.drawBanner(g, t);
+            } finally {
+                g.restore();
+                if (R) R.current = keep;
+            }
+        });
         for (const key of Array.from(S.tiles.keys())) if (key.indexOf('pv|') === 0 && !f.seen.has(key)) S.tiles.delete(key);
         return f.missing;
     };
@@ -825,24 +1087,36 @@
         return m ? Number(m[1]) * 1000 : 0;
     };
     let renewing = false;
+    /** Everything that holds a library link: [object, key of its link], in the stage and in every scene. */
+    function linkHolders(sc) {
+        const out = [];
+        const look = (o) => {
+            if (!o) return;
+            if (o.bgImg && o.bgImg.mid && o.bgImg.src) out.push([o.bgImg, 'src']);
+            if (o.card && o.card.img && o.card.img.mid && o.card.img.src) out.push([o.card.img, 'src']);
+            if (o.music && o.music.mid && o.music.url) out.push([o.music, 'url']);
+            for (const m of o.media || []) if (m && m.mid && m.url) out.push([m, 'url']);
+        };
+        look(sc);
+        for (const s of Array.isArray(sc.scenes) ? sc.scenes : []) {
+            for (const it of s.items || []) if (it.mid && it.src) out.push([it, 'src']);
+            look(s.st);
+        }
+        return out;
+    }
     async function renewLinks() {
-        if (renewing || !C.isOwner || !C.rec || !C.rec.mediaLink || !window.Studio || !Meet.isHost() || !SC.has(S.scene)) return;
+        if (renewing || !C.isOwner || !C.rec || !C.rec.mediaLink || !window.Studio || !Meet.isHost()) return;
         const soon = Date.now() + 60 * 60 * 1000;
-        const stale = new Map(); // media id -> [item ids]
-        for (const s of S.scene.scenes) {
-            for (const it of s.items || []) {
-                if (!it.mid || !it.src) continue;
-                const exp = expiresOf(it.src);
-                if (exp && exp > soon) continue;
-                if (!stale.has(it.mid)) stale.set(it.mid, []);
-                stale.get(it.mid).push(it.id);
-            }
+        const stale = new Set(); // media ids
+        for (const [o, k] of linkHolders(S.scene)) {
+            const exp = expiresOf(o[k]);
+            if (!exp || exp <= soon) stale.add(o.mid);
         }
         if (!stale.size) return;
         renewing = true;
         try {
             const fresh = new Map();
-            for (const mid of Array.from(stale.keys()).slice(0, 20)) {
+            for (const mid of Array.from(stale).slice(0, 20)) {
                 try {
                     const res = await Studio.get(C.rec.mediaLink, { id: mid });
                     if (res && res.data && res.data.url) fresh.set(mid, res.data.url);
@@ -850,7 +1124,7 @@
             }
             if (fresh.size && Meet.editScene) {
                 Meet.editScene((sc) => {
-                    for (const s of sc.scenes || []) for (const it of s.items || []) if (it.mid && fresh.has(it.mid)) it.src = fresh.get(it.mid);
+                    for (const [o, k] of linkHolders(sc)) if (fresh.has(o.mid)) o[k] = fresh.get(o.mid);
                 });
             }
         } finally {

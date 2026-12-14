@@ -2,14 +2,17 @@
     "Edit a copy" (RecordingController@editor): a full-width editor page of its
     own (no app sidebar: the timeline needs the room). The frame is here; the
     editor itself is public/meet-app/js/meet-recording-edit.js (split, cut,
-    move, trim, mute, blur / pixelate boxes, an autosaved draft, and the copy
-    made in this browser with Mediabunny, then saved to the library). The
-    original recording is never changed.
+    move, trim, mute, blur / pixelate boxes, layers of pictures, videos and
+    titles over the picture, colour looks, vignettes and fades, an autosaved
+    draft, and the copy made in this browser with Mediabunny, then saved to the
+    library). The original recording is never changed.
 --}}
 @php
     use App\Services\Media\MediaStorage;
     $icons = ['play', 'pause', 'scissors', 'trash-2', 'pencil', 'check', 'cloud', 'info', 'log-in', 'film', 'between-horizontal-start', 'triangle-alert', 'circle-alert',
-        'video-off', 'volume-2', 'volume-x', 'chevron-up', 'chevron-down', 'locate-fixed', 'eye', 'eye-off', 'undo-2', 'file-text', 'loader-circle', 'square-dashed'];
+        'video-off', 'volume-2', 'volume-x', 'chevron-up', 'chevron-down', 'locate-fixed', 'eye', 'eye-off', 'undo-2', 'file-text', 'loader-circle', 'square-dashed',
+        'image', 'image-plus', 'video', 'type', 'layers', 'lock', 'lock-open', 'copy', 'arrow-up', 'arrow-down', 'sparkles', 'picture-in-picture-2', 'upload',
+        'sun', 'aperture', 'sunrise', 'sunset', 'arrow-up-from-line', 'arrow-down-to-line', 'library', 'plus', 'palette'];
     $title = $rec->title ?: 'Recording';
 @endphp
 <!DOCTYPE html>
@@ -62,11 +65,22 @@
             <section class="card re-stage-card p-3 sm:p-4" aria-label="Preview and tools">
                 <div class="re-stage" id="reStage">
                     <video id="reVideo" playsinline preload="metadata"></video>
+                    {{-- blur boxes, then the vignette, layers and fades (drawn like the copy draws them), then the layers' frames to move them --}}
                     <div class="re-boxes" id="reBoxes"></div>
+                    <canvas class="re-over" id="reOver" aria-hidden="true"></canvas>
+                    <div class="re-lboxes" id="reLayerBoxes"></div>
                     <div class="re-badge d-none" id="reBadge"></div>
                     <div class="re-hint d-none" id="reHint"></div>
                     <div class="re-stage-msg d-none" id="reStageMsg"></div>
                 </div>
+                {{-- the colour look on the preview: one colour matrix in sRGB, the same one the copy is made with --}}
+                <svg class="re-svg" width="0" height="0" aria-hidden="true" focusable="false">
+                    <filter id="reLookF" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+                        <feColorMatrix id="reLookM" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0" />
+                    </filter>
+                </svg>
+                {{-- the video layers' players (drawn on the preview, heard when their sound is on) --}}
+                <div class="re-clips" id="reClips" aria-hidden="true"></div>
 
                 <div class="re-transport">
                     <div class="re-group" role="group" aria-label="Play">
@@ -98,6 +112,12 @@
                     <button type="button" class="re-tool is-cut" id="reCut" title="Remove the chosen part or the chosen piece from the copy (X or Delete)"><x-lucide-scissors class="mr-ico" /> Cut <kbd>X</kbd></button>
                     <button type="button" class="re-tool is-mute" id="reMute" title="Silence the chosen part (M)"><x-lucide-volume-x class="mr-ico" /> Mute <kbd>M</kbd></button>
                     <button type="button" class="re-tool is-blur" id="reBlur" title="Drag a box over the picture to blur it (B)"><x-lucide-square-dashed class="mr-ico" /> Blur <kbd>B</kbd></button>
+                    <div class="re-group" role="group" aria-label="Add a layer or an effect">
+                        <button type="button" class="re-btn re-btn-text" id="reAddImage" title="Put a picture or a logo from your library over the video"><x-lucide-image-plus class="mr-ico" /> Logo</button>
+                        <button type="button" class="re-btn re-btn-text" id="reAddVideo" title="Put a video from your library on top (picture in picture)"><x-lucide-picture-in-picture-2 class="mr-ico" /> Video</button>
+                        <button type="button" class="re-btn re-btn-text" id="reAddText" title="Write a title over the video (T)"><x-lucide-type class="mr-ico" /> Text <kbd>T</kbd></button>
+                        <button type="button" class="re-btn re-btn-text" id="reFxOpen" title="Colour looks, vignette, fade in and out"><x-lucide-sparkles class="mr-ico" /> Effects</button>
+                    </div>
                     <div class="re-group" role="group" aria-label="Trim">
                         <button type="button" class="re-btn re-btn-text" id="reTrimStart" title="Remove everything of the copy before the player"><x-lucide-arrow-left-to-line class="mr-ico" /> Trim start</button>
                         <button type="button" class="re-btn re-btn-text" id="reTrimEnd" title="Remove everything of the copy after the player">Trim end <x-lucide-arrow-right-to-line class="mr-ico" /></button>
@@ -119,9 +139,11 @@
             </section>
 
             {{-- The edits and the transcript --}}
-            <section class="card re-side" x-data="{ tab: 'edits' }" aria-label="Edits and transcript">
+            <section class="card re-side" x-data="{ tab: 'edits' }" x-on:re-tab.window="tab = $event.detail" aria-label="Edits, layers, effects and transcript">
                 <div class="re-tabs" role="tablist">
                     <button type="button" role="tab" :aria-selected="tab === 'edits'" :class="tab === 'edits' && 'is-on'" x-on:click="tab = 'edits'"><x-lucide-list-video class="size-4" /> Edits</button>
+                    <button type="button" role="tab" :aria-selected="tab === 'layers'" :class="tab === 'layers' && 'is-on'" x-on:click="tab = 'layers'"><x-lucide-layers class="size-4" /> Layers <span class="re-count" id="reLayersN">0</span></button>
+                    <button type="button" role="tab" :aria-selected="tab === 'fx'" :class="tab === 'fx' && 'is-on'" x-on:click="tab = 'fx'"><x-lucide-sparkles class="size-4" /> Effects <span class="re-count" id="reEffectsN">0</span></button>
                     <button type="button" role="tab" :aria-selected="tab === 'tr'" :class="tab === 'tr' && 'is-on'" x-on:click="tab = 'tr'"><x-lucide-file-text class="size-4" /> Transcript</button>
                 </div>
                 <div class="re-side-body">
@@ -150,11 +172,41 @@
                                     <div><kbd>Space</kbd> play / pause · <kbd>J</kbd> <kbd>L</kbd> 5 s back / on · <kbd>K</kbd> pause</div>
                                     <div><kbd>←</kbd> <kbd>→</kbd> 1 s (<kbd>Shift</kbd> 5 s) · <kbd>,</kbd> <kbd>.</kbd> one frame</div>
                                     <div><kbd>S</kbd> split at the player · <kbd>Delete</kbd> remove the chosen piece or part · <kbd>[</kbd> <kbd>]</kbd> move the chosen piece</div>
-                                    <div><kbd>I</kbd> <kbd>O</kbd> mark in / out · <kbd>X</kbd> cut · <kbd>M</kbd> mute · <kbd>B</kbd> blur</div>
+                                    <div><kbd>I</kbd> <kbd>O</kbd> mark in / out · <kbd>X</kbd> cut · <kbd>M</kbd> mute · <kbd>B</kbd> blur · <kbd>T</kbd> text</div>
                                     <div><kbd>U</kbd> undo · <kbd>Shift</kbd>+<kbd>U</kbd> redo · <kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd> zoom · <kbd>Esc</kbd> clear</div>
+                                    <div>A chosen layer: <kbd>Delete</kbd> removes it · <kbd>Shift</kbd> while pulling a corner frees its shape</div>
                                 </div>
                             </details>
                         </div>
+                    </div>
+                    <div x-show="tab === 'layers'" x-cloak role="tabpanel" id="reLayersTab">
+                        <p class="re-panel-note"><x-lucide-clock class="mr-ico" /> Layers sit over the picture, the top one first. Their times are times of the copy.</p>
+                        <div class="re-add-row">
+                            <button type="button" class="re-add" data-add="image"><x-lucide-image-plus class="mr-ico" /> Picture / logo</button>
+                            <button type="button" class="re-add" data-add="video"><x-lucide-picture-in-picture-2 class="mr-ico" /> Video on top</button>
+                            <button type="button" class="re-add" data-add="text"><x-lucide-type class="mr-ico" /> Text</button>
+                        </div>
+                        <div id="reLayers"></div>
+                    </div>
+                    <div x-show="tab === 'fx'" x-cloak role="tabpanel" id="reEffectsTab">
+                        <p class="re-panel-note"><x-lucide-clock class="mr-ico" /> Effects cover the whole copy, or the part chosen on the timeline when you add one.</p>
+                        <h2 class="re-sec-h"><x-lucide-palette class="mr-ico" /> Colour look</h2>
+                        <div class="re-look-row">
+                            <button type="button" class="re-look" data-look="bw"><span class="re-swatch is-bw"></span>Black &amp; white</button>
+                            <button type="button" class="re-look" data-look="sepia"><span class="re-swatch is-sepia"></span>Sepia</button>
+                            <button type="button" class="re-look" data-look="warm"><span class="re-swatch is-warm"></span>Warm</button>
+                            <button type="button" class="re-look" data-look="cool"><span class="re-swatch is-cool"></span>Cool</button>
+                            <button type="button" class="re-look" data-look="vintage"><span class="re-swatch is-vintage"></span>Vintage</button>
+                            <button type="button" class="re-look" data-look="vivid"><span class="re-swatch is-vivid"></span>Vivid</button>
+                            <button type="button" class="re-look" data-look="matte"><span class="re-swatch is-matte"></span>Matte</button>
+                            <button type="button" class="re-look" data-look="none"><span class="re-swatch is-adjust"></span>Adjust</button>
+                        </div>
+                        <div class="re-add-row">
+                            <button type="button" class="re-add" data-fx="vignette"><x-lucide-aperture class="mr-ico" /> Vignette</button>
+                            <button type="button" class="re-add" data-fx="in"><x-lucide-sunrise class="mr-ico" /> Fade in</button>
+                            <button type="button" class="re-add" data-fx="out"><x-lucide-sunset class="mr-ico" /> Fade out</button>
+                        </div>
+                        <div id="reEffects"></div>
                     </div>
                     <div x-show="tab === 'tr'" x-cloak role="tabpanel" id="reTrTab">
                         <div class="re-tr-tools d-none" id="reTrTools">
@@ -179,6 +231,8 @@
                     <span><span class="re-chip re-chip-mutes"></span>Muted</span>
                     <span><span class="re-chip re-chip-blur"></span>Blur</span>
                     <span><span class="re-chip re-chip-pix"></span>Pixelate</span>
+                    <span><span class="re-chip re-chip-lay"></span>Layer</span>
+                    <span><span class="re-chip re-chip-fx"></span>Effect</span>
                     <span class="re-legend-help hidden lg:inline">Click a piece to choose it · drag it to move it · drag its edges to trim · drag along the time ruler to choose a part · Ctrl + wheel to zoom</span>
                 </div>
                 <div class="re-group" role="group" aria-label="Zoom">
@@ -209,6 +263,26 @@
                 <span class="d-none" id="reMakeDone"></span>
                 <button type="button" class="btn btn-light" id="reMakeCancel">Cancel</button>
             </div>
+        </div>
+    </dialog>
+
+    {{-- A picture or a video for a layer: the owner's library, or a file uploaded from this computer into it --}}
+    <dialog id="reLibModal" class="mr-dialog re-lib-dialog" aria-labelledby="reLibTitle">
+        <div class="re-lib">
+            <div class="re-lib-head">
+                <span class="re-lib-ico"><x-lucide-library class="size-5" /></span>
+                <div class="re-lib-titles">
+                    <h2 id="reLibTitle">Choose a picture</h2>
+                    <p id="reLibSub">From your library, or upload one from this computer (it is saved in your library).</p>
+                </div>
+                <button type="button" class="re-btn" id="reLibClose" aria-label="Close"><x-lucide-x class="mr-ico" /></button>
+            </div>
+            <div class="re-lib-tools">
+                <label class="btn btn-primary btn-sm" for="reLibFile" id="reLibUpload"><x-lucide-upload class="size-4" /> Upload from this computer</label>
+                <input type="file" id="reLibFile" class="d-none" accept="image/*">
+                <span class="re-lib-progress" id="reLibProgress" role="status"></span>
+            </div>
+            <div class="re-lib-grid" id="reLibGrid"></div>
         </div>
     </dialog>
 

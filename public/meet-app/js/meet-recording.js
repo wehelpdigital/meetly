@@ -4,16 +4,20 @@
  *
  * The page (resources/views/recordings/show.blade.php): the player, rename,
  * downloads (original / edited copy), the transcript (speakers, search,
- * click a line to seek, copy), AI notes (summary, chapters, takeaways,
- * quotes, tags), highlight clips (play, edit, add one from the player, find
- * them with AI, save one as its own video), the edited copy and the share
- * page. Statuses refresh every 5 s while the recording is still saving or a
- * transcript / AI pass is on its way (TranscribeRecording / FindClips, or
- * recordings:run).
+ * click a line to seek, copy), the AI summary (Summarize: overview, key
+ * points, decisions, action items with owners, chapters, quotes, tags; the
+ * recording is transcribed first when it has no transcript), highlight clips
+ * (play, edit, add one from the player, find them with AI, save one as its
+ * own video), the edited copy and the share page. Statuses refresh every 5 s
+ * while the recording is still saving or a transcript / AI pass / summary is
+ * on its way (TranscribeRecording / FindClips / SummarizeRecording, or
+ * recordings:run). Nothing is transcribed or sent to AI unless a button here
+ * is pressed. A recording that is not uploaded (status local) says it is on
+ * the computer that recorded it, and how to upload it from the meeting room.
  *
  * The plan shows here as it is enforced on the server: a transcript uses
- * the plan's AI minutes (else the live captions), AI clips and notes come
- * with Starter and up; the server's 402 answers carry an upgrade link.
+ * the plan's AI minutes, AI clips and summaries come with Starter and up;
+ * the server's 402 answers carry an upgrade link.
  *
  * "Save as video", all in this browser:
  *   1. cut [start, end] out of the ORIGINAL with Mediabunny, reading the file
@@ -248,7 +252,7 @@
         const cKey = (x) => (x ? x.recording.aiStatus + '|' + JSON.stringify(x.clips) + '|' + !!x.video : '');
         // an open edit form keeps what is being typed: the list catches up after Save or Cancel
         if (first || (cKey(before) !== cKey(d) && !st.editing.size)) renderClips();
-        const nKey = (x) => (x ? x.recording.aiStatus + '|' + JSON.stringify(x.notes) + '|' + x.transcript.length : '');
+        const nKey = (x) => (x ? [x.recording.aiStatus, x.recording.summaryStatus, x.recording.summaryError, x.recording.transcriptStatus, x.recording.state, JSON.stringify(x.notes), x.transcript.length].join('|') : '');
         if (first || nKey(before) !== nKey(d)) renderNotes();
         if (first || !before.video !== !d.video) renderShare();
         const eKey = (x) => (x ? JSON.stringify([x.editedMedia, x.episodeUsesEdit, x.editedAt, x.edit && x.edit.updatedAt]) : '');
@@ -267,7 +271,7 @@
     function schedulePoll(force) {
         clearTimeout(st.poll);
         const r = st.d && st.d.recording;
-        if (force || (r && (busy(r.transcriptStatus) || busy(r.aiStatus) || r.state === 'recording' || r.state === 'uploading'))) {
+        if (force || (r && (busy(r.transcriptStatus) || busy(r.aiStatus) || busy(r.summaryStatus) || r.state === 'recording' || r.state === 'uploading'))) {
             st.poll = setTimeout(() => load(false), 5000);
         }
     }
@@ -374,8 +378,11 @@
         editCopy.setAttribute('aria-disabled', d.video ? 'false' : 'true');
 
         const hasT = d.transcript.length > 0;
+        const saving = r.state === 'recording' || r.state === 'uploading';
+        // nothing to transcribe yet: not uploaded (still on the host's computer), and no saved captions
+        const noSource = !d.video && !d.audio && !d.ai.hasCaptions;
         const tb = $('#mrTranscribe');
-        tb.disabled = busy(r.transcriptStatus) || r.state === 'recording' || r.state === 'uploading';
+        tb.disabled = busy(r.transcriptStatus) || saving || noSource;
         tb.querySelector('span').textContent = busy(r.transcriptStatus) ? 'Transcribing…' : (hasT ? 'Transcribe again' : 'Transcribe');
         $('#mrCopyTranscript').disabled = !hasT;
 
@@ -385,20 +392,27 @@
         fc.title = !ai.aiClips ? 'AI highlights come with the Starter plan and up' : (!ai.text ? 'AI highlights need setup' : (!hasT ? 'Make the transcript first.' : ''));
         fc.innerHTML = ico(ai.aiClips ? 'sparkles' : 'crown') + ' ' + (busy(r.aiStatus) ? 'AI working…' : 'Find clips with AI');
         const nb = $('#mrNotesBtn');
-        nb.disabled = busy(r.aiStatus) || !hasT || (ai.aiClips && !ai.text);
-        nb.innerHTML = ico(ai.aiClips ? 'sparkles' : 'crown') + ' <span>' + (d.notes ? 'Write again' : 'Write notes') + '</span>';
+        nb.disabled = busy(r.summaryStatus) || (ai.aiClips && !ai.text) || (!hasT && (saving || noSource));
+        nb.title = !ai.aiClips ? 'AI summaries come with the Starter plan and up' : (!ai.text ? 'AI summaries need setup' : (!hasT ? 'The recording is transcribed first' : ''));
+        nb.innerHTML = (busy(r.summaryStatus) ? ico('loader-circle', 'mr-spin-ico') : ico(ai.aiClips ? 'sparkles' : 'crown'))
+            + ' <span>' + (busy(r.summaryStatus) ? 'Summarizing…' : (d.notes ? 'Summarize again' : 'Summarize')) + '</span>';
         $('#mrAddClip').disabled = !d.video;
     }
 
-    const SOURCE = { openai: 'OpenAI', gemini: 'Google Gemini', captions: 'the live captions' };
+    const SOURCE = { openai: 'OpenAI', gemini: 'Google Gemini', captions: 'the captions saved during the meeting' };
 
     function renderStatus() {
         const d = st.d, r = d.recording;
         const out = [];
         if (r.state === 'recording' || r.state === 'uploading') {
             out.push(note('busy', r.state === 'recording'
-                ? 'This meeting is still being recorded. The video shows up here when the host stops recording.'
-                : 'This recording is still being saved from the host’s browser. Keep that tab open until it finishes.'));
+                ? 'This meeting is still being recorded. The video shows up here once the host stops recording and uploads it.'
+                : 'This recording is being saved and uploaded from the host’s browser. Keep that tab open until it finishes.'));
+        } else if (r.state === 'local') {
+            const room = d.room && d.room.url ? ' <a class="mr-link" href="' + esc(d.room.url) + '">Open the meeting room ' + ico('arrow-up-right') + '</a>' : '';
+            out.push(note('warn', '<strong>Not uploaded.</strong> This recording is saved on the computer that recorded it, not in your library yet.'
+                + (r.error ? ' ' + esc(r.error) : '')
+                + ' To upload it (or download it), open the meeting room on that computer, in the same browser, and go to Studio › Record.' + room));
         } else if (r.state === 'failed') {
             out.push(note('error', '<strong>The recording did not finish saving.</strong> ' + esc(r.error || '')));
         }
@@ -422,13 +436,12 @@
         if (busy(r.transcriptStatus)) {
             html = '';
         } else if (!ai.configured) {
-            html = note('setup', '<strong>AI transcripts need setup.</strong> ' + (ai.hasCaptions
-                ? 'Until then, Transcribe makes the transcript from this meeting’s live captions.'
-                : 'This meeting had no live captions to use instead. Keep live captions on in your next meeting.'));
+            html = note('setup', '<strong>AI transcripts need setup.</strong> No transcription key is configured on Meetly yet.'
+                + (ai.hasCaptions ? ' Until then, Transcribe uses the captions saved during this meeting.' : ''));
         } else if (!t.enough) {
             html = note('upgrade', 'This recording needs <strong>' + t.needed + ' AI minute' + (t.needed === 1 ? '' : 's') + '</strong>, and your ' + esc(ai.plan) + ' plan has '
                 + (t.left > 0 ? '<strong>' + t.left + '</strong>' : 'none') + ' left this month.'
-                + (ai.hasCaptions ? ' Transcribe still works from the live captions.' : '') + upgradeLink('Get more minutes'));
+                + (ai.hasCaptions ? ' Transcribe still works from the captions saved during this meeting.' : '') + upgradeLink('Get more minutes'));
         } else if (!d.transcript.length || r.transcriptSource === 'captions') {
             html = '<p class="mr-hint">' + ico('clock') + ' Uses about ' + t.needed + ' of your ' + t.left + ' AI transcription minute' + (t.left === 1 ? '' : 's') + ' left this month.</p>';
         }
@@ -464,7 +477,8 @@
             } else {
                 const how = d.ai.configured ? (d.ai.transcription.enough ? SOURCE[d.ai.transcribe] : SOURCE.captions) : SOURCE.captions;
                 html = ico('file-text', 'mr-empty-ico') + '<p class="mr-empty-title">No transcript yet.</p><p class="mr-empty-text">'
-                    + (d.video || d.ai.hasCaptions ? 'Press Transcribe (it uses ' + esc(how) + ').' : 'It can be made once the video is saved.') + '</p>';
+                    + (d.video || d.audio || d.ai.hasCaptions ? 'Press Transcribe (it uses ' + esc(how) + '), or Summarize: it is transcribed first.'
+                        : (r.state === 'local' ? 'It can be made once the recording is uploaded from the computer that recorded it.' : 'It can be made once the video is saved.')) + '</p>';
             }
             box.innerHTML = '<div class="mr-empty">' + html + '</div>';
             return;
@@ -483,7 +497,7 @@
         }).join('');
         const approx = d.transcript.some((s) => s.approx);
         const src = r.transcriptSource
-            ? '<p class="mr-hint mt">' + (r.transcriptSource === 'captions' ? 'From the live captions' : 'Made with ' + esc(SOURCE[r.transcriptSource] || r.transcriptSource))
+            ? '<p class="mr-hint mt">' + (r.transcriptSource === 'captions' ? 'From the captions saved during the meeting' : 'Made with ' + esc(SOURCE[r.transcriptSource] || r.transcriptSource))
                 + ' · ' + d.transcript.length + ' lines' + (approx ? ' · times are approximate' : '') + '</p>'
             : '';
         box.innerHTML = shown
@@ -667,43 +681,66 @@
         load(false);
     }
 
-    // ---------------- AI notes ----------------
+    // ---------------- AI summary (the AI notes) ----------------
+
+    /** The summary's own status (queued, transcribing first, writing, failed) above what is there. */
+    function summaryState() {
+        const d = st.d, r = d.recording;
+        if (busy(r.summaryStatus)) {
+            return note('busy', busy(r.transcriptStatus) || !d.transcript.length
+                ? 'Transcribing the recording first, then the AI writes the summary. This page updates by itself.'
+                : (r.summaryStatus === 'queued' ? 'The AI will write the summary within a minute or two…' : 'The AI is writing the summary…'));
+        }
+        if (r.summaryStatus === 'failed' && r.summaryError) {
+            return note('error', '<strong>No summary.</strong> ' + esc(r.summaryError) + (/Starter plan|upgrade/i.test(r.summaryError) ? upgradeLink('Upgrade') : ''));
+        }
+        return '';
+    }
 
     function renderNotes() {
         const d = st.d, n = d.notes, ai = d.ai;
+        const top = summaryState();
         if (!n) {
             let msg;
-            if (busy(d.recording.aiStatus)) {
+            if (top) {
+                $('#mrNotes').innerHTML = top;
+                return;
+            } else if (busy(d.recording.aiStatus)) {
                 msg = '<span class="mr-spin"></span><p class="mr-empty-title">The AI is writing them.</p>';
             } else if (!ai.aiClips) {
-                $('#mrNotes').innerHTML = note('upgrade', '<strong>AI notes come with the Starter plan and up:</strong> a summary, chapters you can click, key takeaways, quotes and tags, written from the transcript.' + upgradeLink('Upgrade'));
+                $('#mrNotes').innerHTML = note('upgrade', '<strong>AI summaries come with the Starter plan and up:</strong> a short overview, key points, decisions and action items with who does them, plus chapters you can click and quotes.' + upgradeLink('Upgrade'));
                 return;
             } else if (!ai.text) {
-                $('#mrNotes').innerHTML = note('setup', '<strong>AI notes need setup.</strong> No AI key is configured on Meetly yet.');
+                $('#mrNotes').innerHTML = note('setup', '<strong>AI summaries need setup.</strong> No AI key is configured on Meetly yet.');
                 return;
             } else {
-                msg = ico('sparkles', 'mr-empty-ico') + '<p class="mr-empty-title">No notes yet.</p><p class="mr-empty-text">'
-                    + (d.transcript.length ? 'Press Write notes for a summary, chapters, takeaways, quotes and tags.' : 'They are written from the transcript.') + '</p>';
+                msg = ico('sparkles', 'mr-empty-ico') + '<p class="mr-empty-title">No summary yet.</p><p class="mr-empty-text">'
+                    + 'Press Summarize for a short overview, key points, decisions and action items' + (d.transcript.length ? '.' : ' (the recording is transcribed first).') + '</p>';
             }
             $('#mrNotes').innerHTML = '<div class="mr-empty">' + msg + '</div>';
             return;
         }
         const copyBtn = (what, label) => '<button type="button" class="mr-mini" data-copy="' + what + '">' + ico('copy') + (label || 'Copy') + '</button>';
         const head = (title, extra) => '<div class="mr-sec"><span>' + title + '</span><span class="mr-sec-tools">' + (extra || '') + '</span></div>';
-        let html = '';
-        if (n.title) {
-            html += head('Title', copyBtn('title') + '<button type="button" class="mr-mini" id="mrUseTitle">' + ico('pencil') + 'Use it</button>')
-                + '<p class="mr-notes-title">' + esc(n.title) + '</p>';
+        let html = top;
+        if (n.summary) html += head('Overview', copyBtn('summary')) + '<p class="mr-notes-text">' + esc(n.summary) + '</p>';
+        if (n.takeaways && n.takeaways.length) html += head('Key points', copyBtn('takeaways')) + '<ul class="mr-list">' + n.takeaways.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+        if (n.decisions && n.decisions.length) html += head('Decisions', copyBtn('decisions')) + '<ul class="mr-list">' + n.decisions.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+        if (n.actions && n.actions.length) {
+            html += head('Action items', copyBtn('actions')) + '<ul class="mr-list">' + n.actions.map((a) => '<li>' + esc(a.task)
+                + (a.owner || a.due ? ' <span class="mr-hint">(' + [a.owner ? esc(a.owner) : '', a.due ? 'by ' + esc(a.due) : ''].filter(Boolean).join(', ') + ')</span>' : '') + '</li>').join('') + '</ul>';
         }
-        if (n.summary) html += head('Summary', copyBtn('summary')) + '<p class="mr-notes-text">' + esc(n.summary) + '</p>';
         if (n.chapters && n.chapters.length) {
             html += head('Chapters', copyBtn('chapters')) + '<div class="mr-chapters">' + n.chapters.map((c) => '<button type="button" class="mr-chapter" data-t="' + Number(c.t) + '"><span class="mr-t">'
                 + esc(M.fmt(c.t)) + '</span><span>' + esc(c.title) + '</span></button>').join('') + '</div>';
         }
-        if (n.takeaways && n.takeaways.length) html += head('Takeaways', copyBtn('takeaways')) + '<ul class="mr-list">' + n.takeaways.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>';
         if (n.quotes && n.quotes.length) {
             html += head('Quotes') + n.quotes.map((q) => '<blockquote class="mr-quote"><p>“' + esc(q.text) + '”</p><footer>'
                 + esc(q.speaker || '') + (q.t !== null && q.t !== undefined ? ' · <a href="#" class="mr-seek" data-t="' + Number(q.t) + '">' + esc(M.fmt(q.t)) + '</a>' : '') + '</footer></blockquote>').join('');
+        }
+        if (n.title) {
+            html += head('Title', copyBtn('title') + '<button type="button" class="mr-mini" id="mrUseTitle">' + ico('pencil') + 'Use it</button>')
+                + '<p class="mr-notes-title">' + esc(n.title) + '</p>';
         }
         if (n.description) {
             html += '<details class="mr-details">' + '<summary>Video description (YouTube)</summary>' + '<pre class="mr-pre">' + esc(n.description) + '</pre>' + copyBtn('description', 'Copy description') + '</details>';
@@ -716,15 +753,26 @@
     function notesText(what) {
         const n = st.d.notes || {};
         const chapters = (n.chapters || []).map((c) => M.stamp(c.t) + ' ' + c.title).join('\n');
+        const bullets = (list) => (list || []).map((t) => '• ' + t).join('\n');
+        const actions = (n.actions || []).map((a) => '• ' + a.task + (a.owner || a.due ? ' (' + [a.owner, a.due ? 'by ' + a.due : ''].filter(Boolean).join(', ') + ')' : '')).join('\n');
         switch (what) {
             case 'title': return n.title || '';
             case 'summary': return n.summary || '';
             case 'description': return n.description || '';
             case 'chapters': return chapters;
-            case 'takeaways': return (n.takeaways || []).map((t) => '• ' + t).join('\n');
+            case 'takeaways': return bullets(n.takeaways);
+            case 'decisions': return bullets(n.decisions);
+            case 'actions': return actions;
             case 'tags': return (n.tags || []).join(', ');
             default:
-                return [n.title, n.summary, chapters ? 'Chapters\n' + chapters : '', (n.takeaways || []).length ? 'Takeaways\n' + (n.takeaways || []).map((t) => '• ' + t).join('\n') : '', (n.tags || []).join(', ')].filter(Boolean).join('\n\n');
+                return [
+                    n.title, n.summary,
+                    (n.takeaways || []).length ? 'Key points\n' + bullets(n.takeaways) : '',
+                    (n.decisions || []).length ? 'Decisions\n' + bullets(n.decisions) : '',
+                    actions ? 'Action items\n' + actions : '',
+                    chapters ? 'Chapters\n' + chapters : '',
+                    (n.tags || []).join(', '),
+                ].filter(Boolean).join('\n\n');
         }
     }
 
@@ -867,12 +915,11 @@
 
     $('#mrNotesBtn').addEventListener('click', async function () {
         this.disabled = true;
-        this.innerHTML = ico('loader-circle', 'mr-spin-ico') + ' <span>Writing…</span>';
+        this.innerHTML = ico('loader-circle', 'mr-spin-ico') + ' <span>Summarizing…</span>';
         try {
-            const res = await act('notes');
-            st.d.notes = res.data.notes;
-            renderNotes();
+            const res = await act('summarize');
             toast('success', res.message);
+            await load(false);
         } catch (e) {
             failed(e, '#mrNotes');
         } finally {
@@ -966,7 +1013,7 @@
         const c = e.target.closest('[data-copy]');
         if (c) {
             const what = c.dataset.copy;
-            copy(notesText(what), what === 'all' ? 'Notes' : what.charAt(0).toUpperCase() + what.slice(1));
+            copy(notesText(what), { all: 'Summary', summary: 'Overview', takeaways: 'Key points', actions: 'Action items' }[what] || what.charAt(0).toUpperCase() + what.slice(1));
             return;
         }
         const t = e.target.closest('.mr-chapter, .mr-seek');

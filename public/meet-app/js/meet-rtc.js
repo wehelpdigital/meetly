@@ -16,7 +16,7 @@
  *
  *   Meet.rtc.peers           peerId -> Peer
  *   Meet.rtc.broadcast(msg)  to everyone's data channel (sound effects,
- *                            reactions, live captions, instant scene changes)
+ *                            reactions, instant scene changes)
  *   events: 'remote-streams' (peerId), 'peer-state' (peerId, state), 'dc' (msg, peerId)
  *
  * One of two engines (Meet.engines.p2p; meet-livekit.js is the other):

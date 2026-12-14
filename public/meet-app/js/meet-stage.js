@@ -16,7 +16,7 @@
  *          banner: {text, mode: bar|ticker, start}|null, logo: bool, names: bool,
  *          card: {key, title, sub, until?, start}|null, chatPin: {name, body, start}|null,
  *          timer: {label, until (server ms), dur}|null, backdrop: brand|dark|light|bg:<key>,
- *          music, media: [...], themeId, captionsOnStage,
+ *          music, media: [...], themeId,
  *          sponsors, sponsorSet, sponsor: the sponsors' logos and the one on screen (meet-sponsors.js)}
  *
  * Meetly: the fallback look is Meetly's (violet #6E5BFF, coral #FF5C4D, ink
@@ -41,7 +41,6 @@
         targets: {},          // key -> [x, y, w, h] (fractions) of the settled layout, for the recording
         layoutVersion: 0,
         reactions: [],
-        captions: new Map(),  // peerId -> {text, at, final}
         videos: new Map(),    // streamId -> <video>
         hitboxes: [],         // [{key, kind, name, rect, box, free}] what is drawn where (the last is on top)
         drag: null,           // {key, box, f: [x, y, w, h]} a picture this host is dragging (meet-arrange.js)
@@ -51,7 +50,6 @@
         return {
             layout: 'auto', spotlight: null, hidden: [], overlays: [], lower: {}, banner: null, logo: !!(C.brand && C.brand.logoUrl),
             names: true, card: null, chatPin: null, timer: null, backdrop: 'brand', music: null, media: [], themeId: C.themeId || null,
-            captionsOnStage: false,
         };
     };
     S.scene = S.defaultScene();
@@ -429,9 +427,42 @@
     S.font = font;
     S.ease = ease;
 
+    /** The host's own backdrop picture (scene.bgImg = {src, mid?: library id}); a renewed link swaps in once it loaded. */
+    const bgPics = new Map();
+    let bgLast = null;
+    function backdropPicture() {
+        const src = S.scene.bgImg && S.scene.bgImg.src;
+        if (!src) return null;
+        let img = bgPics.get(src);
+        if (!img) {
+            img = new Image();
+            img.crossOrigin = 'anonymous'; // a picture without CORS stays out instead of breaking the recording
+            img.decoding = 'async';
+            img.src = src;
+            bgPics.set(src, img);
+            if (bgPics.size > 12) bgPics.delete(bgPics.keys().next().value);
+        }
+        if (img.complete && img.naturalWidth) {
+            bgLast = { mid: S.scene.bgImg.mid || src, img };
+            return img;
+        }
+        return bgLast && bgLast.mid === (S.scene.bgImg.mid || src) ? bgLast.img : null;
+    }
     function backdrop(g, W, H) {
         const b = S.scene.backdrop || 'brand';
         const c = S.theme().colors || {};
+        if (b === 'img') {
+            const img = backdropPicture();
+            if (img) {
+                drawFit(g, img, 0, 0, W, H, 'cover');
+                const dim = clamp(Number(S.scene.bgImg.dim) || 0, 0, 0.8);
+                if (dim) {
+                    g.fillStyle = 'rgba(0,0,0,' + dim + ')';
+                    g.fillRect(0, 0, W, H);
+                }
+                return;
+            }
+        }
         if (b.indexOf('bg:') === 0 && Meet.paintBackground) {
             g.drawImage(Meet.paintBackground(b.slice(3), W, H, Meet.brandColors()), 0, 0, W, H);
             g.fillStyle = 'rgba(0,0,0,.18)';
@@ -660,6 +691,7 @@
         }
     }
     S.drawLowers = drawLowers;
+    S.drawOverlays = drawOverlays;
 
     /** The banner, across the bottom, or in box ([x, y, w, h] px: a Studio "Banner" source). */
     function drawBanner(g, t, box) {
@@ -851,61 +883,281 @@
         return done;
     }
     S.drawCard = drawCard;
+    /**
+     * The card's designs (card.d) and what it shows (card.sh: on/off per part,
+     * the rest as in CARD_SHOW). card = {key, title, sub, until?, start, d?,
+     * sh?: {logo, title, sub, count, date, brand, web}, web?: a footer line,
+     * img?: {src, mid?} a picture (the Photo and Split designs)}.
+     */
+    S.CARD_DESIGNS = { aurora: 'Aurora', minimal: 'Minimal', bold: 'Bold', split: 'Split', neon: 'Neon', photo: 'Photo', light: 'Light' };
+    S.CARD_SHOW = { logo: 1, title: 1, sub: 1, count: 1, date: 0, brand: 1, web: 1 };
+    const pictures = new Map();
+    /** A picture by its link, once it loaded (cached, at most 16). */
+    function pictureFor(src) {
+        if (!src) return null;
+        let img = pictures.get(src);
+        if (!img) {
+            img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.decoding = 'async';
+            img.src = src;
+            pictures.set(src, img);
+            if (pictures.size > 16) pictures.delete(pictures.keys().next().value);
+        }
+        return img.complete && img.naturalWidth ? img : null;
+    }
+    S.pictureFor = pictureFor;
     function cardBody(g, t, P) {
         const cd = S.scene.card;
         if (!cd) return false;
         const W = S.W, H = S.H, th = S.theme(), c = th.colors || {};
         const k = clamp((t - (cd.start || 0)) / 0.6, 0, 1);
-        g.save();
-        g.globalAlpha *= ease(k);
-        const gr = g.createLinearGradient(0, 0, W, H);
-        gr.addColorStop(0, mix(c.stroke || '#111827', '#000000', 0.2));
-        gr.addColorStop(1, mix(c.primary || '#334155', '#000000', 0.35));
-        g.fillStyle = gr;
-        g.fillRect(0, 0, W, H);
-        // soft moving light
-        for (let i = 0; i < 3; i++) {
-            const cx = W * (0.2 + 0.3 * i) + Math.sin(t * 0.3 + i * 2) * W * 0.08, cy = H * (0.3 + 0.2 * Math.cos(t * 0.25 + i));
-            const rad = g.createRadialGradient(cx, cy, 0, cx, cy, W * 0.35);
-            rad.addColorStop(0, hexA(i === 1 ? (c.accent || '#FF5C4D') : (c.primary || '#6E5BFF'), 0.18));
-            rad.addColorStop(1, hexA(c.primary || '#6E5BFF', 0));
-            g.fillStyle = rad;
-            g.fillRect(0, 0, W, H);
-        }
-        g.restore();
+        const d = S.CARD_DESIGNS[cd.d] ? cd.d : 'aurora';
+        const sh = Object.assign({}, S.CARD_SHOW, cd.sh || {});
+        const pic = cd.img && cd.img.src ? pictureFor(cd.img.src) : null;
         const def = CARDS[cd.key] || CARDS.title;
-        const title = cd.title || def.title || C.title || '';
-        const sub = cd.sub !== undefined && cd.sub !== null && cd.sub !== '' ? cd.sub : def.sub;
-        if (R && title) {
-            const item = {
-                id: 'card-title', type: 'text', start: cd.start || 0, in: 0, out: 1e6, speed: 1,
-                box: { x: 0.5, y: 0.42, w: 0.72, rot: 0 }, enter: { type: 'none', dur: 0.4 }, exit: { type: 'none', dur: 0.4 },
-                text: { variant: 'title', themeId: S.scene.themeId || C.themeId, size: 1, label: brandName(), body: title },
-                tanim: { in: 'letters-rise', inDur: 1.1, loop: cd.key === 'starting' ? 'shimmer' : 'none' },
-            };
-            try {
-                R.drawText(g, item, t, P, env);
-            } catch (e) { /* skip */ }
-        }
+        const title = sh.title ? cd.title || def.title || C.title || '' : '';
+        const sub = sh.sub ? (cd.sub !== undefined && cd.sub !== null && cd.sub !== '' ? cd.sub : def.sub) : '';
         g.save();
         g.globalAlpha *= ease(k);
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillStyle = 'rgba(255,255,255,.86)';
-        g.font = font(500, H * 0.034, th.bodyFont);
-        if (sub) g.fillText(sub, W / 2, H * 0.62, W * 0.8);
-        if (cd.until) {
-            const left = Math.max(0, (cd.until - Meet.now()) / 1000);
-            g.font = font(800, H * 0.075, th.headingFont);
-            g.fillStyle = c.accent || '#FF5C4D';
-            g.fillText(left > 0 ? Meet.fmt(Math.ceil(left)) : 'Starting now', W / 2, H * 0.74);
+        cardBackground(g, d, W, H, t, c, pic);
+        g.restore();
+        if (d === 'aurora') {
+            if (R && title) {
+                const item = {
+                    id: 'card-title', type: 'text', start: cd.start || 0, in: 0, out: 1e6, speed: 1,
+                    box: { x: 0.5, y: 0.42, w: 0.72, rot: 0 }, enter: { type: 'none', dur: 0.4 }, exit: { type: 'none', dur: 0.4 },
+                    text: { variant: 'title', themeId: S.scene.themeId || C.themeId, size: 1, label: sh.brand ? brandName() : '', body: title },
+                    tanim: { in: 'letters-rise', inDur: 1.1, loop: cd.key === 'starting' ? 'shimmer' : 'none' },
+                };
+                try {
+                    R.drawText(g, item, t, P, env);
+                } catch (e) { /* skip */ }
+            }
+            g.save();
+            g.globalAlpha *= ease(k);
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.fillStyle = 'rgba(255,255,255,.86)';
+            g.font = font(500, H * 0.034, th.bodyFont);
+            if (sub) g.fillText(sub, W / 2, H * 0.62, W * 0.8);
+            if (cd.until && sh.count) {
+                g.font = font(800, H * 0.075, th.headingFont);
+                g.fillStyle = c.accent || '#FF5C4D';
+                g.fillText(countdown(cd), W / 2, H * 0.74);
+            }
+            g.restore();
+        } else {
+            const light = d === 'light';
+            const left = d === 'bold' || d === 'split';
+            const lines = [];
+            if (sh.brand && brandName()) lines.push({ text: brandName().toUpperCase(), f: font(800, H * 0.026, th.bodyFont), col: d === 'bold' ? 'rgba(255,255,255,.8)' : c.accent || '#FF5C4D', h: H * 0.05, spacing: 1 });
+            for (const line of wrap(g, title, font(800, H * 0.095, th.headingFont), left ? W * (d === 'split' ? 0.44 : 0.78) : W * 0.82, 2)) lines.push({ text: line, f: font(800, H * 0.095, th.headingFont), col: light ? '#0f1024' : '#ffffff', h: H * 0.11, glow: d === 'neon' ? c.accent || '#FF5C4D' : null });
+            if (sub) lines.push({ text: sub, f: font(500, H * 0.036, th.bodyFont), col: light ? 'rgba(15,16,36,.72)' : 'rgba(255,255,255,.82)', h: H * 0.07, gap: H * 0.02 });
+            if (cd.until && sh.count) lines.push({ text: countdown(cd), f: font(800, H * 0.08, th.headingFont), col: d === 'bold' ? '#ffffff' : c.accent || '#FF5C4D', h: H * 0.11, gap: H * 0.02, glow: d === 'neon' ? c.accent || '#FF5C4D' : null });
+            const total = lines.reduce((sum, l) => sum + l.h + (l.gap || 0), 0);
+            let y = H * 0.5 - total / 2;
+            const x = left ? W * 0.08 : W / 2;
+            g.save();
+            g.textAlign = left ? 'left' : 'center';
+            g.textBaseline = 'middle';
+            lines.forEach((l, i) => {
+                y += l.gap || 0;
+                const kk = ease(clamp((t - (cd.start || 0) - 0.15 - i * 0.08) / 0.6, 0, 1));
+                g.globalAlpha = kk;
+                g.font = l.f;
+                g.fillStyle = l.col;
+                if (l.glow) {
+                    g.shadowColor = l.glow;
+                    g.shadowBlur = H * 0.03;
+                }
+                if (l.spacing && 'letterSpacing' in g) g.letterSpacing = Math.round(H * 0.004) + 'px';
+                g.fillText(l.text, x, y + l.h / 2 + (1 - kk) * H * 0.03, left ? W * 0.84 : W * 0.86);
+                if ('letterSpacing' in g) g.letterSpacing = '0px';
+                g.shadowBlur = 0;
+                y += l.h;
+            });
+            // a short accent line under the words (Minimal, Bold, Light)
+            if (d === 'minimal' || d === 'bold' || d === 'light') {
+                g.globalAlpha = ease(k);
+                g.fillStyle = d === 'bold' ? '#ffffff' : c.accent || '#FF5C4D';
+                const lw = W * 0.08 * ease(clamp((t - (cd.start || 0) - 0.3) / 0.6, 0, 1));
+                g.fillRect(left ? x : x - lw / 2, y + H * 0.025, lw, Math.max(3, H * 0.006));
+            }
+            g.restore();
         }
-        if (brandLogo && brandLogo.complete && brandLogo.naturalWidth) {
+        // the logo at the top, the date and the footer line at the bottom
+        g.save();
+        g.globalAlpha *= ease(k);
+        g.textBaseline = 'middle';
+        const lightText = d === 'light';
+        if (sh.logo && brandLogo && brandLogo.complete && brandLogo.naturalWidth) {
             const h = H * 0.09, w = h * brandLogo.naturalWidth / brandLogo.naturalHeight;
-            g.drawImage(brandLogo, W / 2 - w / 2, H * 0.1, w, h);
+            const lx = d === 'bold' || d === 'split' ? W * 0.08 : W / 2 - w / 2;
+            g.drawImage(brandLogo, lx, H * 0.08, w, h);
+        }
+        const foot = [];
+        if (sh.date) {
+            const now = new Date(Meet.now());
+            foot.push(now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + ' · ' + now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+        }
+        if (sh.web && cd.web) foot.push(String(cd.web));
+        if (foot.length) {
+            g.font = font(600, H * 0.026, th.bodyFont);
+            g.fillStyle = lightText ? 'rgba(15,16,36,.6)' : 'rgba(255,255,255,.72)';
+            g.textAlign = d === 'bold' || d === 'split' ? 'left' : 'center';
+            g.fillText(foot.join('   ·   '), d === 'bold' || d === 'split' ? W * 0.08 : W / 2, H * 0.92, W * 0.84);
         }
         g.restore();
         return k >= 1;
+    }
+    function countdown(cd) {
+        const left = Math.max(0, (cd.until - Meet.now()) / 1000);
+        return left > 0 ? Meet.fmt(Math.ceil(left)) : 'Starting now';
+    }
+    /** Up to max lines of text that fit in width (the last one shortened with an ellipsis). */
+    function wrap(g, text, f, width, max) {
+        text = String(text || '').trim();
+        if (!text) return [];
+        g.save();
+        g.font = f;
+        const words = text.split(/\s+/), out = [];
+        let line = '';
+        for (const w of words) {
+            const next = line ? line + ' ' + w : w;
+            if (g.measureText(next).width <= width || !line) {
+                line = next;
+            } else {
+                out.push(line);
+                line = w;
+            }
+        }
+        if (line) out.push(line);
+        if (out.length > max) {
+            out.length = max;
+            out[max - 1] = out[max - 1].replace(/\s*\S*$/, '') + '…';
+        }
+        g.restore();
+        return out;
+    }
+    /** The card's background in its design. */
+    function cardBackground(g, d, W, H, t, c, pic) {
+        const primary = c.primary || '#6E5BFF', accent = c.accent || '#FF5C4D', ink = c.stroke || '#111827';
+        if (d === 'photo' && pic) {
+            drawFit(g, pic, 0, 0, W, H, 'cover');
+            const gr = g.createLinearGradient(0, 0, 0, H);
+            gr.addColorStop(0, 'rgba(0,0,0,.35)');
+            gr.addColorStop(1, 'rgba(0,0,0,.7)');
+            g.fillStyle = gr;
+            g.fillRect(0, 0, W, H);
+            return;
+        }
+        if (d === 'minimal') {
+            g.fillStyle = mix(ink, '#000000', 0.35);
+            g.fillRect(0, 0, W, H);
+            const rad = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.7);
+            rad.addColorStop(0, 'rgba(255,255,255,.05)');
+            rad.addColorStop(1, 'rgba(0,0,0,.35)');
+            g.fillStyle = rad;
+            g.fillRect(0, 0, W, H);
+            return;
+        }
+        if (d === 'light') {
+            const gr = g.createLinearGradient(0, 0, W, H);
+            gr.addColorStop(0, '#ffffff');
+            gr.addColorStop(1, '#e9ecf6');
+            g.fillStyle = gr;
+            g.fillRect(0, 0, W, H);
+            g.fillStyle = hexA(primary, 0.1);
+            g.beginPath();
+            g.arc(W * 0.88 + Math.sin(t * 0.2) * W * 0.02, H * 0.15, H * 0.45, 0, TAU);
+            g.fill();
+            return;
+        }
+        if (d === 'bold') {
+            g.fillStyle = primary;
+            g.fillRect(0, 0, W, H);
+            g.save();
+            g.translate(W * 0.78 + Math.sin(t * 0.25) * W * 0.02, H / 2);
+            g.rotate(-0.35);
+            g.fillStyle = accent;
+            g.fillRect(-W * 0.08, -H, W * 0.12, H * 2);
+            g.fillStyle = hexA('#ffffff', 0.12);
+            g.fillRect(W * 0.07, -H, W * 0.03, H * 2);
+            g.restore();
+            return;
+        }
+        if (d === 'split') {
+            const gr = g.createLinearGradient(0, 0, W * 0.55, H);
+            gr.addColorStop(0, mix(ink, '#000000', 0.2));
+            gr.addColorStop(1, mix(primary, '#000000', 0.35));
+            g.fillStyle = gr;
+            g.fillRect(0, 0, W, H);
+            const x0 = W * 0.55;
+            if (pic) {
+                g.save();
+                g.beginPath();
+                g.rect(x0, 0, W - x0, H);
+                g.clip();
+                drawFit(g, pic, x0, 0, W - x0, H, 'cover');
+                g.restore();
+            } else {
+                g.fillStyle = hexA(accent, 0.85);
+                g.fillRect(x0, 0, W - x0, H);
+                for (let i = 0; i < 6; i++) {
+                    g.strokeStyle = 'rgba(255,255,255,' + (0.08 + i * 0.02) + ')';
+                    g.lineWidth = H * 0.004;
+                    g.beginPath();
+                    g.arc(W * 0.78, H * 0.5, H * (0.08 + i * 0.07) + Math.sin(t * 0.8 + i) * H * 0.01, 0, TAU);
+                    g.stroke();
+                }
+            }
+            g.fillStyle = accent;
+            g.fillRect(x0 - Math.max(3, W * 0.004), 0, Math.max(3, W * 0.004), H);
+            return;
+        }
+        if (d === 'neon') {
+            g.fillStyle = '#06060d';
+            g.fillRect(0, 0, W, H);
+            g.strokeStyle = hexA(primary, 0.16);
+            g.lineWidth = 1;
+            const step = H / 12, off = (t * 12) % step;
+            for (let y = off; y < H; y += step) {
+                g.beginPath();
+                g.moveTo(0, y);
+                g.lineTo(W, y);
+                g.stroke();
+            }
+            for (let x = 0; x < W; x += step) {
+                g.beginPath();
+                g.moveTo(x, 0);
+                g.lineTo(x, H);
+                g.stroke();
+            }
+            g.save();
+            g.shadowColor = accent;
+            g.shadowBlur = H * 0.04;
+            g.strokeStyle = accent;
+            g.lineWidth = H * 0.006;
+            rr(g, W * 0.05, H * 0.07, W * 0.9, H * 0.86, H * 0.04);
+            g.stroke();
+            g.restore();
+            return;
+        }
+        // aurora (and Photo while its picture loads)
+        const gr = g.createLinearGradient(0, 0, W, H);
+        gr.addColorStop(0, mix(ink, '#000000', 0.2));
+        gr.addColorStop(1, mix(c.primary || '#334155', '#000000', 0.35));
+        g.fillStyle = gr;
+        g.fillRect(0, 0, W, H);
+        for (let i = 0; i < 3; i++) {
+            const cx = W * (0.2 + 0.3 * i) + Math.sin(t * 0.3 + i * 2) * W * 0.08, cy = H * (0.3 + 0.2 * Math.cos(t * 0.25 + i));
+            const rad = g.createRadialGradient(cx, cy, 0, cx, cy, W * 0.35);
+            rad.addColorStop(0, hexA(i === 1 ? accent : primary, 0.18));
+            rad.addColorStop(1, hexA(primary, 0));
+            g.fillStyle = rad;
+            g.fillRect(0, 0, W, H);
+        }
     }
     function brandName() {
         return (C.brand && C.brand.name) || '';
@@ -940,33 +1192,6 @@
         S.reactions.push({ emoji, name: name || '', t0: performance.now(), x: 0.08 + Math.random() * 0.84, seed: Math.random() * 6 });
         if (S.reactions.length > 60) S.reactions.shift();
     };
-
-    function drawCaptions(g) {
-        if (!S.scene.captionsOnStage) return;
-        const now = Date.now();
-        const lines = [];
-        for (const [, c] of S.captions) if (now - c.at < 4500 && c.text) lines.push(c);
-        if (!lines.length) return;
-        lines.sort((a, b) => a.at - b.at);
-        const show = lines.slice(-2);
-        const W = S.W, H = S.H, px = H * 0.032;
-        g.save();
-        g.font = font(600, px);
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        let y = H - (S.scene.banner ? H * 0.1 : H * 0.04) - px * 1.2 * show.length;
-        for (const l of show) {
-            const txt = (l.name ? l.name + ': ' : '') + l.text.slice(-110);
-            const tw = Math.min(W * 0.84, g.measureText(txt).width);
-            g.fillStyle = 'rgba(0,0,0,.66)';
-            rr(g, W / 2 - tw / 2 - px * 0.6, y - px * 0.7, tw + px * 1.2, px * 1.4, px * 0.3);
-            g.fill();
-            g.fillStyle = '#ffffff';
-            g.fillText(txt, W / 2, y + px * 0.04, W * 0.84);
-            y += px * 1.6;
-        }
-        g.restore();
-    }
 
     // ------------------------------------------------------------------
     // The frame
@@ -1004,7 +1229,8 @@
         const list = S.sources();
         // the Studio's scenes: the live scene's sources, and a Cut or Fade from the one before (meet-scenes.js);
         // it keeps S.mode, S.targets and S.hitboxes up to date itself, and says false for a room without scenes
-        if (!(S.drawScene && S.drawScene(g, t, now, P, list, cardFull))) {
+        const scened = !!(S.drawScene && S.drawScene(g, t, now, P, list, cardFull));
+        if (!scened) {
             const { mode, rects } = layout(list);
             S.mode = mode;
             const order = mode === 'free' ? S.freeOrder(list) : list;
@@ -1015,12 +1241,11 @@
             S.hitboxes = [];
             if (!cardFull) legacyTiles(g, t, now, P, order, rects, mode === 'free');
         }
-        drawOverlays(g, t, P);
+        if (!scened || cardFull) drawOverlays(g, t, P); // the scenes draw each scene's own effects themselves
         if (!cardFull) {
             drawChatPin(g, t, P);
             if (!(placed && placed.banner)) drawBanner(g, t);
             if (!(placed && placed.timer)) drawTimer(g);
-            drawCaptions(g);
         }
         if (!(placed && placed.card)) drawCard(g, t, P);
         if (S.drawSponsor) S.drawSponsor(g, t);
@@ -1202,6 +1427,8 @@
     S.prune = function (scene) {
         const t = Meet.stageT();
         scene.overlays = (scene.overlays || []).filter((it) => R.end(it) > t - 1);
+        // the Studio's other scenes keep their own effects (meet-scenes.js)
+        for (const s of Array.isArray(scene.scenes) ? scene.scenes : []) if (s && s.st && Array.isArray(s.st.overlays)) s.st.overlays = s.st.overlays.filter((it) => R.end(it) > t - 1);
         for (const k of Object.keys(scene.lower || {})) if (scene.lower[k].end && scene.lower[k].end < t - 1) delete scene.lower[k];
         if (scene.sponsor && R.end(scene.sponsor) < t - 1) delete scene.sponsor;
         return scene;

@@ -1,13 +1,15 @@
 {{--
     The recordings library (RecordingController@index): every recording the
     signed-in user made, as cards or rows. Search and sort run in the page
-    (Alpine); while a recording is saving or a transcript / AI pass is on its
-    way, the rows refresh from recordings.list every 8 seconds.
+    (Alpine); while a recording is saving or a transcript / AI pass / summary is
+    on its way, the rows refresh from recordings.list every 8 seconds. A
+    recording that is not uploaded (status local: kept on the host's computer,
+    or its upload failed) says so, with no spinner, and how to upload it.
 --}}
 @php
     $config = ['rows' => $rows, 'storage' => $storage, 'list' => route('recordings.list')];
 @endphp
-<x-layouts.app title="Recordings" heading="Recordings" subheading="Every meeting you recorded, with its transcript, AI notes and highlight clips.">
+<x-layouts.app title="Recordings" heading="Recordings" subheading="Every meeting you recorded and uploaded, with its transcript, AI summary and highlight clips.">
     <div x-data="recordingLibrary(@js($config))" x-init="start()" class="space-y-6">
         {{-- Storage meter --}}
         <div class="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -41,7 +43,7 @@
                     <span class="absolute -top-1 -right-1 grid size-6 place-items-center rounded-full bg-accent-500 ring-4 ring-white"><span class="size-2 rounded-full bg-white"></span></span>
                 </span>
                 <h2 class="mt-6 text-xl font-extrabold text-ink-900">No recordings yet</h2>
-                <p class="mt-2 max-w-md text-ink-600">Start a meeting and press <strong>Record</strong>. When it ends, the recording shows up here with a transcript, AI notes and highlight clips.</p>
+                <p class="mt-2 max-w-md text-ink-600">Start a meeting and press <strong>Record</strong>. When you stop, it is saved on your computer and you choose whether to upload it here. Then make a transcript, an AI summary and highlight clips whenever you like.</p>
                 <div class="mt-6 flex flex-wrap justify-center gap-3">
                     <form method="POST" action="{{ route('meetings.instant') }}">
                         @csrf
@@ -97,6 +99,7 @@
                                     <span x-show="r.status === 'recording'" class="live-dot"></span>
                                     <span x-show="r.status === 'uploading'"><x-lucide-loader-circle class="size-3.5 animate-spin" /></span>
                                     <span x-show="r.status === 'failed'"><x-lucide-circle-alert class="size-3.5" /></span>
+                                    <span x-show="r.status === 'local'"><x-lucide-hard-drive class="size-3.5" /></span>
                                     <span x-text="statusLabel(r.status)"></span>
                                 </span>
                                 <span x-show="r.shared" class="absolute top-2.5 right-2.5 grid size-7 place-items-center rounded-full bg-white/90 text-brand-700" title="Shared"><x-lucide-globe class="size-4" /></span>
@@ -104,6 +107,7 @@
                             <div class="flex flex-1 flex-col p-4">
                                 <h3 class="line-clamp-2 font-bold text-ink-900 group-hover:text-brand-700" x-text="r.title"></h3>
                                 <p class="mt-1 truncate text-sm text-ink-500"><span x-text="r.meeting || 'Meeting'"></span> · <span x-text="r.date"></span></p>
+                                <p x-show="r.status === 'local'" x-cloak class="mt-2 text-xs text-ink-500" :title="r.error || ''" x-text="localHint"></p>
                                 <div class="mt-3 flex flex-wrap gap-1.5">
                                     <template x-for="b in badges(r)" :key="b.label"><span class="badge" :class="b.cls" x-text="b.label"></span></template>
                                 </div>
@@ -125,6 +129,7 @@
                             <div class="min-w-0 flex-1">
                                 <p class="truncate font-bold text-ink-900" x-text="r.title"></p>
                                 <p class="truncate text-sm text-ink-500"><span x-text="r.meeting || 'Meeting'"></span> · <span x-text="r.date"></span><span x-show="r.size"> · <span x-text="r.size"></span></span></p>
+                                <p x-show="r.status === 'local'" x-cloak class="truncate text-xs text-ink-500" :title="r.error || ''" x-text="localHint"></p>
                                 <div class="mt-1.5 flex flex-wrap gap-1.5">
                                     <span x-show="r.status !== 'ready'" class="badge" :class="statusClass(r.status)" x-text="statusLabel(r.status)"></span>
                                     <template x-for="b in badges(r)" :key="b.label"><span class="badge" :class="b.cls" x-text="b.label"></span></template>
@@ -175,13 +180,15 @@
                         };
                         return list.sort(by[this.sort] || by.new);
                     },
+                    localHint: 'Saved on the computer that recorded it. Open the meeting room there to upload or download it.',
                     statusLabel(s) {
-                        return { recording: 'Recording', uploading: 'Uploading', failed: 'Failed', ready: 'Ready' }[s] || s;
+                        return { recording: 'Recording', uploading: 'Uploading', local: 'Not uploaded', failed: 'Failed', ready: 'Ready' }[s] || s;
                     },
                     statusClass(s) {
                         return {
                             recording: 'bg-accent-500 text-white',
                             uploading: 'bg-amber-100 text-amber-800',
+                            local: 'bg-ink-800 text-white',
                             failed: 'bg-red-600 text-white',
                             ready: 'bg-emerald-50 text-emerald-700',
                         }[s] || 'bg-ink-100 text-ink-700';
@@ -191,15 +198,16 @@
                         if (r.transcript === 'done') out.push({ label: 'Transcript', cls: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100' });
                         else if (busy(r.transcript)) out.push({ label: 'Transcribing…', cls: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' });
                         else if (r.transcript === 'failed') out.push({ label: 'No transcript', cls: 'bg-red-50 text-red-700 ring-1 ring-red-100' });
-                        if (r.ai === 'done') out.push({ label: 'AI notes', cls: 'bg-brand-50 text-brand-700 ring-1 ring-brand-100' });
-                        else if (busy(r.ai)) out.push({ label: 'AI working…', cls: 'bg-brand-50 text-brand-700 ring-1 ring-brand-100' });
+                        if (r.summary === 'done' || r.ai === 'done') out.push({ label: 'AI summary', cls: 'bg-brand-50 text-brand-700 ring-1 ring-brand-100' });
+                        else if (busy(r.summary)) out.push({ label: 'Summarizing…', cls: 'bg-brand-50 text-brand-700 ring-1 ring-brand-100' });
+                        if (busy(r.ai)) out.push({ label: 'AI working…', cls: 'bg-brand-50 text-brand-700 ring-1 ring-brand-100' });
                         if (r.clips) out.push({ label: r.clips + (r.clips === 1 ? ' clip' : ' clips'), cls: 'bg-accent-50 text-accent-700 ring-1 ring-accent-100' });
                         if (r.edited) out.push({ label: 'Edited copy', cls: 'bg-ink-100 text-ink-700 ring-1 ring-ink-200' });
                         return out;
                     },
                     poll() {
                         clearTimeout(this.timer);
-                        const working = this.rows.some((r) => r.status === 'recording' || r.status === 'uploading' || busy(r.transcript) || busy(r.ai));
+                        const working = this.rows.some((r) => r.status === 'recording' || r.status === 'uploading' || busy(r.transcript) || busy(r.ai) || busy(r.summary));
                         if (!working) return;
                         this.timer = setTimeout(async () => {
                             try {

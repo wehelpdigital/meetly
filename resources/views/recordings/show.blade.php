@@ -2,8 +2,9 @@
     One recording (RecordingController@show). The frame is here; what is in
     it comes from recordings.data and is drawn by public/meet-app/js/meet-recording.js:
     the player, rename, downloads, the transcript (speakers, search, click to
-    seek), AI notes, highlight clips (play, cut into their own file in this
-    browser, download), the edited copy and the share page switch.
+    seek), the AI summary (Summarize: overview, key points, decisions, action
+    items, chapters, quotes), highlight clips (play, cut into their own file in
+    this browser, download), the edited copy and the share page switch.
 --}}
 @php
     use App\Services\Media\MediaStorage;
@@ -86,11 +87,11 @@
         </section>
 
         <div class="space-y-6 xl:col-span-5">
-            {{-- AI notes --}}
+            {{-- AI summary (written into the recording's notes) --}}
             <section class="card p-5 sm:p-6" aria-labelledby="mrNotesTitle">
                 <div class="flex items-center justify-between gap-2">
-                    <h2 id="mrNotesTitle" class="flex items-center gap-2 text-lg font-bold text-ink-900"><x-lucide-sparkles class="size-5 text-brand-600" /> AI notes</h2>
-                    <button type="button" id="mrNotesBtn" class="btn btn-light btn-sm"><x-lucide-sparkles class="size-4" /> <span>Write notes</span></button>
+                    <h2 id="mrNotesTitle" class="flex items-center gap-2 text-lg font-bold text-ink-900"><x-lucide-sparkles class="size-5 text-brand-600" /> AI summary</h2>
+                    <button type="button" id="mrNotesBtn" class="btn btn-primary btn-sm"><x-lucide-sparkles class="size-4" /> <span>Summarize</span></button>
                 </div>
                 <div id="mrNotes" class="mt-3"></div>
             </section>

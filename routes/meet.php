@@ -6,6 +6,8 @@ use App\Http\Controllers\Meet\MeetRecordController;
 use App\Http\Controllers\Meet\MeetRegistrationController;
 use App\Http\Controllers\Meet\MeetRoomController;
 use App\Http\Controllers\Meet\MeetSceneTemplateController;
+use App\Http\Controllers\Meet\MeetSlidesController;
+use App\Http\Controllers\Meet\MeetStudioPresetController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -27,7 +29,7 @@ use Illuminate\Support\Facades\Route;
  *
  * The room's owner (the host) records in the browser: meet-rec.begin|update|attach
  * keep the recording's row; the files go into the library through media.upload.*.
- * The Studio's scene templates (meet.templates.*) are the owner's, reused across rooms.
+ * The Studio's scene templates (meet.templates.*) and presets (meet.presets.*) are the owner's, reused across rooms.
  * The room's live calls are /api/meet/v1 (routes/meet-api.php).
  */
 Route::get('/join', [MeetRoomController::class, 'join'])->name('join');
@@ -66,10 +68,16 @@ Route::middleware('auth')->prefix('meet')->group(function () {
     Route::get('/library', [MeetRecordController::class, 'library'])->name('meet.library');
     Route::get('/media-link', [MeetRecordController::class, 'mediaLink'])->name('meet.media-link');
     Route::get('/csrf', [MeetRoomController::class, 'csrf'])->name('meet.csrf');
+    // A Google Slides deck (shared "Anyone with the link") → a PDF in the library, for the stage's presentations.
+    Route::post('/slides/google', [MeetSlidesController::class, 'google'])->middleware('throttle:20,1')->name('meet.slides.google');
 
     // The Studio's scene templates: scenes saved to reuse in any of the account's rooms.
     Route::get('/scene-templates', [MeetSceneTemplateController::class, 'index'])->name('meet.templates.index');
     Route::post('/scene-templates', [MeetSceneTemplateController::class, 'store'])->middleware('throttle:60,1')->name('meet.templates.store');
     Route::put('/scene-templates/{template}', [MeetSceneTemplateController::class, 'update'])->whereNumber('template')->middleware('throttle:60,1')->name('meet.templates.update');
     Route::delete('/scene-templates/{template}', [MeetSceneTemplateController::class, 'destroy'])->whereNumber('template')->name('meet.templates.destroy');
+    // The Studio's presets: a whole Studio setup (every scene and its look) to load into any of the account's rooms.
+    Route::get('/studio-presets', [MeetStudioPresetController::class, 'index'])->name('meet.presets.index');
+    Route::post('/studio-presets', [MeetStudioPresetController::class, 'store'])->middleware('throttle:30,1')->name('meet.presets.store');
+    Route::delete('/studio-presets/{preset}', [MeetStudioPresetController::class, 'destroy'])->whereNumber('preset')->name('meet.presets.destroy');
 });

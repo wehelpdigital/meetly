@@ -7,8 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Models\MeetMedia;
 use App\Models\MeetRecording;
 use App\Models\MeetRoom;
+use App\Models\User;
+use App\Services\Meet\MeetPost;
 use App\Services\Meet\MeetRooms;
 use App\Support\SafeErrors;
+use App\Support\Text;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -19,22 +22,24 @@ use Throwable;
  * MeetRecordController); these keep the server's row of it:
  *
  *   begin   when Record is pressed
- *   update  status, length, who spoke when, where each picture sat
+ *   update  status (MeetRecording::STATUSES: recording → saving → local, saved
+ *           on the host's computer → uploading once the host says Upload →
+ *           ready; local again with an error when the upload fails), length,
+ *           who spoke when, where each picture sat
  *   attach  the finished video, and an audio-only copy for transcription,
  *           once uploaded to the library (route('media.upload.*'))
  *
- * Attaching queues the transcription (when the room's "autoClips" is on);
- * the recordings pages and their worker do the rest. The room's Studio also
- * reads the owner's library (music, pictures, videos for the stage) and asks
- * for a link guests can play (library, mediaLink).
+ * Attaching never starts a transcript or AI by itself: the recording page's
+ * buttons do, or the host's "Make an AI summary after it uploads" (attach's
+ * `summarize`), which queues only the summary. The room's Studio also reads
+ * the owner's library (music, pictures, videos for the stage) and asks for a
+ * link guests can play (library, mediaLink).
  */
 class MeetRecordController extends Controller
 {
     use JsonEnvelope;
 
-    private const STATUSES = ['recording', 'saving', 'uploading', 'ready', 'failed'];
-
-    /** {code, title?, startedAtMs, width, height} → {id, status, url} */
+    /** {code, title?, startedAtMs, width, height} → {id, status, transcriptStatus, summaryStatus, url, ai: {summary, why}} */
     public function begin(Request $request): JsonResponse
     {
         $v = Validator::make($request->all(), [
@@ -73,10 +78,16 @@ class MeetRecordController extends Controller
             return $this->fail(SafeErrors::say($e, 'The recording could not be started on the server.'), 500);
         }
 
-        return $this->ok($this->answer($rec), 'Recording started.');
+        return $this->ok($this->answer($rec) + ['ai' => $this->summaryOffer($user)], 'Recording started.');
     }
 
-    /** {id, status?, durationMs?, speakers?, layout?, error?} */
+    /**
+     * {id, status?, durationMs?, speakers?, layout?, error?}. A recording whose
+     * video is already in the library stays ready: a stale tab (an old copy
+     * still on the host's computer) cannot mark it unsaved or discarded. The
+     * same status again keeps the row fresh while a long upload runs
+     * (meet:prune marks rows stuck for hours as not uploaded).
+     */
     public function update(Request $request): JsonResponse
     {
         $rec = $this->own($request, $request->input('id'));
@@ -84,7 +95,7 @@ class MeetRecordController extends Controller
             return $this->fail('Recording not found.', 404);
         }
         $v = Validator::make($request->all(), [
-            'status' => 'nullable|in:'.implode(',', self::STATUSES),
+            'status' => 'nullable|in:'.implode(',', MeetRecording::STATUSES),
             'durationMs' => 'nullable|integer|min:0|max:86400000',
             'width' => 'nullable|integer|min:16|max:7680',
             'height' => 'nullable|integer|min:16|max:7680',
@@ -95,11 +106,14 @@ class MeetRecordController extends Controller
         }
         $fields = [];
         $status = $request->input('status');
+        $settled = $rec->status === 'ready' && $rec->mediaId;
         if ($status) {
             if ($status === 'ready' && ! $rec->mediaId) {
                 return $this->fail('Attach the video first.');
             }
-            $fields['status'] = $status;
+            if (! $settled) {
+                $fields['status'] = $status;
+            }
         }
         if ($request->filled('durationMs')) {
             $fields['durationMs'] = (int) $request->input('durationMs');
@@ -126,17 +140,26 @@ class MeetRecordController extends Controller
             }
             $fields[$k] = $json;
         }
-        if ($request->has('error')) {
+        if ($request->has('error') && ! $settled) {
             $fields['error'] = MeetRooms::clean($request->input('error'), 2000, true) ?: null;
         }
-        if ($fields) {
-            $rec->forceFill($fields)->save();
+        $rec->forceFill($fields);
+        if ($rec->isDirty()) {
+            $rec->save();
+        } elseif ($status) {
+            $rec->touch();
         }
 
         return $this->ok($this->answer($rec), 'Saved.');
     }
 
-    /** {id, kind: video|audio, mediaId}: a ready file of the owner's library → the recording's video or audio. */
+    /**
+     * {id, kind: video|audio, mediaId, summarize?}: a ready file of the owner's
+     * library → the recording's video or audio. The video makes it ready.
+     * Nothing is transcribed or sent to AI here, except the summary the host
+     * asked for with `summarize` (with the video), when the plan allows it:
+     * the answer's `summary` says whether it was queued, and why not.
+     */
     public function attach(Request $request): JsonResponse
     {
         $rec = $this->own($request, $request->input('id'));
@@ -155,31 +178,30 @@ class MeetRecordController extends Controller
             return $this->fail('That file is '.($media->kind === 'image' ? 'a picture' : 'an '.$media->kind.' file').', not '.($kind === 'video' ? 'a video' : 'audio').'.');
         }
 
-        $fields = [];
         if ($kind === 'video') {
-            $fields = [
+            $rec->forceFill([
                 'mediaId' => $media->id,
                 'status' => 'ready',
                 'error' => null,
                 'durationMs' => $rec->durationMs ?: (int) $media->durationMs,
                 'width' => $rec->width ?: $media->width,
                 'height' => $rec->height ?: $media->height,
-            ];
+            ])->save();
         } else {
-            $fields['audioMediaId'] = $media->id;
-        }
-        $hasAudio = $kind === 'audio' || $rec->audioMediaId;
-        if (($kind === 'audio' || ! $hasAudio) && ! in_array($rec->transcriptStatus, ['queued', 'running', 'done'], true) && $this->autoTranscribe($rec)) {
-            $fields['transcriptStatus'] = 'queued';
-            $fields['transcriptError'] = null;
-        }
-        $rec->forceFill($fields)->save();
-        if (($fields['transcriptStatus'] ?? null) === 'queued') {
-            // Start the transcript now; recordings:run picks up any that are missed.
-            $rec->queueTranscript();
+            $rec->forceFill(['audioMediaId' => $media->id])->save();
         }
 
-        return $this->ok($this->answer($rec), $kind === 'video' ? 'The recording is saved.' : 'The audio is saved.');
+        $answer = $this->answer($rec);
+        if ($kind === 'video' && $request->boolean('summarize')) {
+            $refusal = MeetPost::summaryRefusal($rec, $request->user());
+            if (! $refusal && ! in_array($rec->summaryStatus, ['queued', 'running'], true)) {
+                $rec->queueSummary();
+                $rec->refresh();
+            }
+            $answer = $this->answer($rec) + ['summary' => ['queued' => ! $refusal, 'message' => $refusal['message'] ?? null]];
+        }
+
+        return $this->ok($answer, $kind === 'video' ? 'The recording is saved.' : 'The audio is saved.');
     }
 
     /**
@@ -228,15 +250,21 @@ class MeetRecordController extends Controller
     }
 
     /**
-     * Transcribe (and find reel clips) after each recording when the room's
-     * own "autoClips" switch is on. When off, the recording page's Transcribe
-     * button still does it.
+     * Can the host tick "Make an AI summary after it uploads"? {summary, why}
+     * (the plan has AI summaries and Meetly has an AI key).
+     *
+     * @return array{summary: bool, why: string|null}
      */
-    private function autoTranscribe(MeetRecording $rec): bool
+    private function summaryOffer(User $user): array
     {
-        $room = MeetRoom::find($rec->roomId);
+        if (! MeetPost::aiClipsAllowed($user)) {
+            return ['summary' => false, 'why' => 'AI summaries come with the Starter plan and up.'];
+        }
+        if (! Text::available()) {
+            return ['summary' => false, 'why' => 'AI summaries are not set up on Meetly yet.'];
+        }
 
-        return ! $room || (bool) $room->settingsArray()['autoClips'];
+        return ['summary' => true, 'why' => null];
     }
 
     private function answer(MeetRecording $rec): array
@@ -245,6 +273,7 @@ class MeetRecordController extends Controller
             'id' => $rec->id,
             'status' => $rec->status,
             'transcriptStatus' => $rec->transcriptStatus,
+            'summaryStatus' => $rec->summaryStatus,
             'url' => route('recordings.show', $rec->id),
         ];
     }

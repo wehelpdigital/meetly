@@ -24,13 +24,37 @@
  * drawn live over the picture (CSS backdrop-filter). The draft is saved by
  * itself (recordings.edit.save).
  *
- * Edit JSON (version 2, App\Services\Meet\MeetEdit), times in seconds of the
- * ORIGINAL recording, boxes as fractions of the frame:
- *   {version: 2, pieces: [{id, s, e}] (in the copy's order; no moment of the
+ * Layers and effects (the Layers and Effects tabs): pictures and logos (as
+ * many as wanted), videos on top (picture in picture, their sound optional and
+ * mixed into the copy) and text titles, each with a time on the copy (or the
+ * whole video), a box on the picture to drag and resize, opacity, rounded
+ * corners and a fade in / out; colour looks (black & white, sepia, warm, cool,
+ * vintage, vivid, matte, brightness / contrast / saturation), a vignette, and a
+ * fade in from / out to black or white. Pictures and videos come from the
+ * owner's library (meet.library; media.file, same origin) or are uploaded into
+ * it from the computer (Studio.upload). The preview draws them exactly as the
+ * copy does: the same drawing code on a canvas over the player (X.drawLayer,
+ * X.drawVignette, X.drawFades), the colour look as the same colour matrix in an
+ * SVG feColorMatrix on the player (X.lookAt); a video layer plays in a hidden
+ * <video> kept in step with the copy's time.
+ *
+ * Edit JSON (version 3, App\Services\Meet\MeetEdit). Pieces, mutes and blurs
+ * in seconds of the ORIGINAL recording (they move with their piece); layers
+ * and effects in seconds of the COPY; boxes as fractions of the frame:
+ *   {version: 3, pieces: [{id, s, e}] (in the copy's order; no moment of the
  *    original in two pieces), mutes: [{s, e}],
- *    blurs: [{id, s, e, x, y, w, h, style: 'blur'|'pixelate', strength: 0..1, label?}]}
- * (a version 1 draft, cuts only, reads as the recording minus the cuts).
- * Mutes and blurs belong to the original's moments, so they move with their piece.
+ *    blurs: [{id, s, e, x, y, w, h, style: 'blur'|'pixelate', strength: 0..1, label?}],
+ *    overlays: [{id, kind: 'image'|'video'|'text', all: true | s, e, x, y, w, h,
+ *      opacity, radius (0..0.5 of the shorter side), fadeIn, fadeOut (s), name?, hidden?, locked?,
+ *      image/video: mediaId, fit: 'contain'|'cover', mw?, mh? (the file's size);
+ *      video: from (s into the clip), sound, volume, loop, len? (the clip's length);
+ *      text: text, font: sans|serif|mono|display|hand, size (of the frame's height),
+ *      color, bg ('' none), bgOpacity, bold, italic, shadow, align}] (bottom first: the last is on top),
+ *    effects: [{id, kind: 'look', all | s, e, preset, amount, brightness, contrast, saturation, hidden?}
+ *      | {id, kind: 'vignette', all | s, e, amount, size, hidden?}
+ *      | {id, kind: 'fade', at: 'in'|'out', dur, color: 'black'|'white', hidden?}]}
+ * (a version 1 draft, cuts only, reads as the recording minus the cuts; a
+ * version 2 draft has no layers or effects).
  *
  * "Make the copy", all in this browser and with constant memory however long
  * the recording is (a 1-hour meeting is ~2.5 GB):
@@ -40,9 +64,15 @@
  *     are read as one), each decoded frame goes straight to the H.264 encoder
  *     (VideoSampleSource, a key frame every 2 s) at its new time (where its
  *     piece starts on the copy + how far into the piece it is), with every blur
- *     on at that moment written into its planes (blur or pixelate); the sound
+ *     on at that moment written into its planes (blur or pixelate), then the
+ *     colour look and vignette (one colour matrix turned into YUV, X.lookYuv),
+ *     the layers (drawn on a canvas as the preview draws them, alpha-blended
+ *     into the planes, X.blendYuv) and the fades (X.fadeYuv); a video layer's
+ *     clip is decoded in step alongside (its own UrlSource + VideoSampleSink,
+ *     one frame held at a time, X.Clip); the sound
  *     is copied per piece with silence inside the muted parts (20 ms fades) and
- *     a tiny fade at each join, re-timed sample by sample and encoded as AAC
+ *     a tiny fade at each join, re-timed sample by sample, the video layers'
+ *     sound mixed in (streamed and resampled, X.ClipSound), and encoded as AAC
  *     (the AAC encoder extension when the browser has none); picture and sound
  *     are fed together so the file interleaves;
  *   - Mp4OutputFormat (moov at the end) writes through a StreamTarget into a
@@ -52,7 +82,8 @@
  *     `edited` links it to the recording, the private-disk file is removed.
  *
  * The pure parts (merge, normalize, layout, split, move, removeOut, segments,
- * gainAt, screenBlurs, silentEnds, bitrateFor...) and the render itself need
+ * gainAt, screenBlurs, silentEnds, bitrateFor, span, layerAlpha, clipTime,
+ * lookMatrix, lookAt, vignettesAt, fadesAt...) and the render itself need
  * no page, so they can be checked on their own.
  */
 (function () {
@@ -357,8 +388,292 @@
             if (label) o.label = label;
             return o;
         }).filter(Boolean).sort((a, b) => a.s - b.s || a.e - b.e).slice(0, X.MAX_ITEMS);
-        return { version: 2, pieces, mutes, blurs };
+        return { version: 3, pieces, mutes, blurs, overlays: X.normLayers(edit.overlays, L), effects: X.normEffects(edit.effects, L) };
     };
+
+    // ------------------------------------------------------------------
+    // Layers (pictures, videos, titles) and effects on the copy (pure).
+    // Their times are times of the copy; `all` is the whole copy.
+    // ------------------------------------------------------------------
+
+    X.MAX_LAYERS = 50;
+    X.MAX_VIDEO_LAYERS = 6;
+    X.MAX_EFFECTS = 50;
+    X.MAX_FADE = 10;
+    X.MAX_TEXT = 300;
+    X.MAX_TEXT_LINES = 8;
+    X.LAYER_KINDS = ['image', 'video', 'text'];
+    /** System fonts only: the preview and the copy are drawn by the same browser, so they match without loading anything. */
+    X.FONTS = {
+        sans: '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        serif: 'Georgia, Cambria, "Times New Roman", serif',
+        mono: 'Consolas, "SF Mono", Menlo, "Courier New", monospace',
+        display: 'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif',
+        hand: '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive',
+    };
+    X.FONT_NAMES = { sans: 'Clean', serif: 'Classic', mono: 'Typewriter', display: 'Poster', hand: 'Handwritten' };
+    X.LOOKS = { none: 'Adjust only', bw: 'Black & white', sepia: 'Sepia', warm: 'Warm', cool: 'Cool', vintage: 'Vintage', vivid: 'Vivid', matte: 'Matte' };
+
+    const HEX = /^#[0-9a-f]{6}$/i;
+    const ID = /^[A-Za-z0-9_-]{1,40}$/;
+    const numOr = (v, d, a, b) => clamp(isFinite(num(v)) ? num(v) : d, a, b);
+    const yes = (v) => v === true || v === 1 || v === '1' || v === 'true';
+    const oneLine = (v, max) => String(v === null || v === undefined ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
+
+    /** A layer's or an effect's time: {all: true}, or {s, e} on the copy (null when it has none). */
+    function spanOf(o, L) {
+        if (yes(o.all)) return { all: true };
+        let s = num(o.s), e = num(o.e);
+        if (!isFinite(s) || !isFinite(e)) return null;
+        s = r3(clamp(s, 0, L));
+        e = r3(clamp(e, 0, L));
+        return e - s >= 0.01 ? { s, e } : null;
+    }
+
+    /** A box on the picture: fractions, inside the frame, at least X.MIN_BOX a side. */
+    function boxOf(o, def) {
+        const w = clamp(isFinite(num(o.w)) ? num(o.w) : def.w, X.MIN_BOX, 1);
+        const h = clamp(isFinite(num(o.h)) ? num(o.h) : def.h, X.MIN_BOX, 1);
+        const x = r4(clamp(isFinite(num(o.x)) ? num(o.x) : def.x, 0, 1 - w));
+        const y = r4(clamp(isFinite(num(o.y)) ? num(o.y) : def.y, 0, 1 - h));
+        return { x, y, w: r4(Math.min(w, 1 - x)), h: r4(Math.min(h, 1 - y)) };
+    }
+
+    /** One layer tidied the way the server keeps it (null when it cannot be one). */
+    X.normLayer = function (o, L, seen) {
+        if (!o || typeof o !== 'object' || !X.LAYER_KINDS.includes(o.kind)) return null;
+        seen = seen || {};
+        const span = spanOf(o, L === undefined ? Infinity : L);
+        if (!span) return null;
+        const id = typeof o.id === 'string' && ID.test(o.id) && !seen[o.id] ? o.id : X.uid();
+        seen[id] = true;
+        const out = Object.assign({ id, kind: o.kind }, span, boxOf(o, { x: 0.05, y: 0.05, w: 0.3, h: 0.2 }), {
+            opacity: r3(numOr(o.opacity, 1, 0, 1)),
+            radius: r3(numOr(o.radius, 0, 0, 0.5)),
+            fadeIn: r3(numOr(o.fadeIn, 0, 0, X.MAX_FADE)),
+            fadeOut: r3(numOr(o.fadeOut, 0, 0, X.MAX_FADE)),
+        });
+        const name = oneLine(o.name, 60);
+        if (name) out.name = name;
+        if (yes(o.hidden)) out.hidden = true;
+        if (yes(o.locked)) out.locked = true;
+        if (o.kind === 'text') {
+            const lines = String(o.text === null || o.text === undefined ? '' : o.text).replace(/\r\n?/g, '\n')
+                .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trimEnd());
+            const text = lines.slice(0, X.MAX_TEXT_LINES).join('\n').slice(0, X.MAX_TEXT).trim();
+            if (!text) return null;
+            return Object.assign(out, {
+                text,
+                font: X.FONTS[o.font] ? o.font : 'sans',
+                size: r3(numOr(o.size, 0.06, 0.02, 0.4)),
+                color: HEX.test(o.color) ? o.color.toLowerCase() : '#ffffff',
+                bg: HEX.test(o.bg) ? o.bg.toLowerCase() : '',
+                bgOpacity: r3(numOr(o.bgOpacity, 0.6, 0, 1)),
+                bold: yes(o.bold), italic: yes(o.italic), shadow: yes(o.shadow),
+                align: ['left', 'center', 'right'].includes(o.align) ? o.align : 'center',
+            });
+        }
+        const mediaId = Math.round(num(o.mediaId));
+        if (!(mediaId >= 1)) return null;
+        out.mediaId = mediaId;
+        out.fit = o.fit === 'cover' || o.fit === 'contain' ? o.fit : (o.kind === 'image' ? 'contain' : 'cover');
+        for (const k of ['mw', 'mh']) if (num(o[k]) >= 1 && num(o[k]) <= 20000) out[k] = Math.round(num(o[k]));
+        if (o.kind === 'video') {
+            Object.assign(out, { from: r3(numOr(o.from, 0, 0, 86400)), sound: yes(o.sound), volume: r3(numOr(o.volume, 1, 0, 1)), loop: yes(o.loop) });
+            if (num(o.len) > 0 && num(o.len) <= 86400) out.len = r3(num(o.len));
+        }
+        return out;
+    };
+
+    X.normLayers = function (list, L) {
+        const seen = {};
+        let videos = 0;
+        return (Array.isArray(list) ? list : []).map((o) => X.normLayer(o, L, seen)).filter((o) => {
+            if (!o) return false;
+            if (o.kind === 'video' && ++videos > X.MAX_VIDEO_LAYERS) return false;
+            return true;
+        }).slice(0, X.MAX_LAYERS);
+    };
+
+    /** One effect tidied the way the server keeps it (null when it cannot be one). */
+    X.normEffect = function (f, L, seen) {
+        if (!f || typeof f !== 'object' || !['look', 'vignette', 'fade'].includes(f.kind)) return null;
+        seen = seen || {};
+        const id = typeof f.id === 'string' && ID.test(f.id) && !seen[f.id] ? f.id : X.uid();
+        seen[id] = true;
+        let out;
+        if (f.kind === 'fade') {
+            out = { id, kind: 'fade', at: f.at === 'out' ? 'out' : 'in', dur: r3(numOr(f.dur, 1, 0.1, X.MAX_FADE)), color: f.color === 'white' ? 'white' : 'black' };
+        } else {
+            const span = spanOf(f, L === undefined ? Infinity : L);
+            if (!span) return null;
+            out = Object.assign({ id, kind: f.kind }, span, f.kind === 'look' ? {
+                preset: X.LOOKS[f.preset] ? f.preset : 'none',
+                amount: r3(numOr(f.amount, 1, 0, 1)),
+                brightness: r3(numOr(f.brightness, 1, 0.5, 1.5)),
+                contrast: r3(numOr(f.contrast, 1, 0.5, 1.5)),
+                saturation: r3(numOr(f.saturation, 1, 0, 2)),
+            } : {
+                amount: r3(numOr(f.amount, 0.5, 0, 1)),
+                size: r3(numOr(f.size, 0.5, 0, 0.9)),
+            });
+        }
+        if (yes(f.hidden)) out.hidden = true;
+        return out;
+    };
+
+    X.normEffects = function (list, L) {
+        const seen = {};
+        return (Array.isArray(list) ? list : []).map((f) => X.normEffect(f, L, seen)).filter(Boolean).slice(0, X.MAX_EFFECTS);
+    };
+
+    /** When a layer or an effect is on, on a copy `outDur` long: [a, b], or null when it is not on the copy at all. */
+    X.span = function (o, outDur) {
+        let a, b;
+        if (o.kind === 'fade') {
+            const d = Math.min(o.dur, outDur);
+            [a, b] = o.at === 'out' ? [outDur - d, outDur] : [0, d];
+        } else if (o.all) {
+            [a, b] = [0, outDur];
+        } else {
+            [a, b] = [o.s, Math.min(o.e, outDur)];
+        }
+        return b - a > 0.001 ? [a, b] : null;
+    };
+
+    /** Where a video layer really ends: its clip runs out `len - from` seconds after it starts (unless it loops). */
+    X.layerEnd = function (ov, sp, len) {
+        if (ov.kind !== 'video' || ov.loop || !(len > 0)) return sp[1];
+        return Math.min(sp[1], sp[0] + Math.max(0, len - (ov.from || 0)));
+    };
+
+    /** A layer's fade at t (0..1, before its opacity): its fade in, its fade out, 0 outside its time. */
+    X.layerFade = function (ov, t, outDur, len) {
+        const sp = X.span(ov, outDur);
+        if (!sp || ov.hidden) return 0;
+        const end = X.layerEnd(ov, sp, len);
+        if (t < sp[0] || t >= end) return 0;
+        let f = 1;
+        if (ov.fadeIn > 0) f = Math.min(f, (t - sp[0]) / ov.fadeIn);
+        if (ov.fadeOut > 0) f = Math.min(f, (end - t) / ov.fadeOut);
+        return clamp(f, 0, 1);
+    };
+
+    /** A layer's opacity at t on the copy (0: not shown). len: a video layer's clip length (0 when unknown). */
+    X.layerAlpha = (ov, t, outDur, len) => (ov.opacity === undefined ? 1 : ov.opacity) * X.layerFade(ov, t, outDur, len);
+
+    /** Where a video layer's clip is at t on the copy (looping when it loops). */
+    X.clipTime = function (ov, t, outDur, len) {
+        const sp = X.span(ov, outDur);
+        const d = Math.max(0, t - (sp ? sp[0] : 0)), from = ov.from || 0;
+        const loopLen = ov.loop && len > 0 ? len - from : 0;
+        return loopLen > 0.05 ? from + (d % loopLen) : from + d;
+    };
+
+    // colour looks: affine colour matrices on sRGB 0..1, rows [r g b offset] x 3 (the same maths as CSS filters)
+    const I34 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+    /** A after B (an affine 3x4 matrix). */
+    X.mul34 = function (A, B) {
+        const o = new Array(12);
+        for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 4; c++) {
+                let v = c === 3 ? A[r * 4 + 3] : 0;
+                for (let k = 0; k < 3; k++) v += A[r * 4 + k] * B[k * 4 + c];
+                o[r * 4 + c] = v;
+            }
+        }
+        return o;
+    };
+    const chain = (...ms) => ms.reduce((acc, m) => X.mul34(m, acc), I34); // applied left to right
+    const diag = (r, g, b) => [r, 0, 0, 0, 0, g, 0, 0, 0, 0, b, 0];
+    const contrastM = (c) => [c, 0, 0, (1 - c) / 2, 0, c, 0, (1 - c) / 2, 0, 0, c, (1 - c) / 2];
+    const saturateM = (s) => [
+        0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s, 0,
+        0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s, 0,
+        0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s, 0,
+    ];
+    const sepiaM = (a) => {
+        const k = 1 - a;
+        return [
+            0.393 + 0.607 * k, 0.769 - 0.769 * k, 0.189 - 0.189 * k, 0,
+            0.349 - 0.349 * k, 0.686 + 0.314 * k, 0.168 - 0.168 * k, 0,
+            0.272 - 0.272 * k, 0.534 - 0.534 * k, 0.131 + 0.869 * k, 0,
+        ];
+    };
+    const warmM = (t) => diag(1 + 0.1 * t, 1 + 0.02 * t, 1 - 0.12 * t);
+    const liftM = (l) => [1 - l, 0, 0, l, 0, 1 - l, 0, l, 0, 0, 1 - l, l];
+    const PRESETS = {
+        none: I34,
+        bw: chain(saturateM(0), contrastM(1.08)),
+        sepia: sepiaM(1),
+        warm: chain(warmM(1), saturateM(1.08)),
+        cool: chain(warmM(-1), saturateM(0.95)),
+        vintage: chain(sepiaM(0.4), contrastM(0.9), saturateM(0.8), warmM(0.35), liftM(0.05)),
+        vivid: chain(saturateM(1.45), contrastM(1.08)),
+        matte: chain(saturateM(0.8), contrastM(0.86), liftM(0.07)),
+    };
+
+    /** A look effect's colour matrix: its preset (as strong as `amount`), then brightness, contrast, saturation. */
+    X.lookMatrix = function (fx) {
+        const P = PRESETS[fx.preset] || I34, a = clamp(Number(fx.amount === undefined ? 1 : fx.amount), 0, 1);
+        const mixed = P.map((v, i) => I34[i] + a * (v - I34[i]));
+        const b = fx.brightness === undefined ? 1 : fx.brightness;
+        return chain(mixed, diag(b, b, b), contrastM(fx.contrast === undefined ? 1 : fx.contrast), saturateM(fx.saturation === undefined ? 1 : fx.saturation));
+    };
+
+    const isIdentity = (M) => M.every((v, i) => Math.abs(v - I34[i]) < 1e-4);
+    const onAt = (f, t, outDur) => {
+        if (f.hidden) return false;
+        const sp = X.span(f, outDur);
+        return !!sp && t >= sp[0] && t < sp[1];
+    };
+
+    /** Every look on at t, as one matrix (in the list's order), or null. */
+    X.lookAt = function (t, effects, outDur) {
+        let M = null;
+        for (const f of effects || []) {
+            if (f.kind !== 'look' || !onAt(f, t, outDur)) continue;
+            M = M ? X.mul34(X.lookMatrix(f), M) : X.lookMatrix(f);
+        }
+        return M && !isIdentity(M) ? M : null;
+    };
+
+    /** The vignettes on at t: [{amount, size}]. */
+    X.vignettesAt = (t, effects, outDur) => (effects || []).filter((f) => f.kind === 'vignette' && f.amount > 0 && onAt(f, t, outDur));
+
+    /** The fades at t: [{rgb: [r, g, b] 0..1, w (how far towards that colour)}], in order. */
+    X.fadesAt = function (t, effects, outDur) {
+        const out = [];
+        for (const f of effects || []) {
+            if (f.kind !== 'fade' || f.hidden) continue;
+            const d = Math.min(f.dur, outDur);
+            if (!(d > 0)) continue;
+            const w = f.at === 'out' ? 1 - (outDur - t) / d : 1 - t / d;
+            if (w > 0.0005) out.push({ rgb: f.color === 'white' ? [1, 1, 1] : [0, 0, 0], w: Math.min(1, w) });
+        }
+        return out;
+    };
+
+    /** True when the edit has a layer or an effect that shows in the copy. */
+    X.hasLayers = (edit, outDur) => (edit.overlays || []).some((o) => !o.hidden && X.span(o, outDur))
+        || (edit.effects || []).some((f) => !f.hidden && X.span(f, outDur) && (f.kind !== 'look' || !isIdentity(X.lookMatrix(f))));
+
+    /**
+     * The vignette's darkness from the centre (d 0) to the corners (d 1), as
+     * gradient stops [[d, alpha]]: clear up to `size`, then a smooth fall to `amount`.
+     */
+    X.vigStops = function (amount, size) {
+        const r0 = clamp(Number(size) || 0, 0, 0.9), A = clamp(Number(amount) || 0, 0, 1);
+        const out = [[r0, 0]];
+        for (let i = 1; i <= 6; i++) {
+            const u = i / 6;
+            out.push([r0 + (1 - r0) * u, A * u * u * (3 - 2 * u)]);
+        }
+        return out;
+    };
+
+    /** The CSS feColorMatrix values of a colour matrix (4 x 5, offsets in 0..1). */
+    X.svgMatrix = (M) => [M[0], M[1], M[2], 0, M[3], M[4], M[5], M[6], 0, M[7], M[8], M[9], M[10], 0, M[11], 0, 0, 0, 1, 0].map((v) => r4(v)).join(' ');
 
     /** Index of the range of `list` (sorted) that holds t, else -1. */
     X.find = function (t, list) {
@@ -669,6 +984,153 @@
     };
 
     // ------------------------------------------------------------------
+    // Layers, vignettes and fades drawn on a canvas W x H: the preview draws
+    // them over the player with these same functions, the copy draws them
+    // over each frame (in proportion to the frame, so both look the same)
+    // ------------------------------------------------------------------
+
+    function roundPath(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        if (r > 0.5 && ctx.roundRect) ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+        else ctx.rect(x, y, w, h);
+    }
+
+    /** The title's lines: its own line breaks, then words wrapped to `maxW` (a word longer than that stays whole). */
+    X.wrapText = function (ctx, text, maxW) {
+        const out = [];
+        for (const para of String(text || '').split('\n')) {
+            const words = para.split(' ');
+            let line = '';
+            for (const w of words) {
+                const next = line ? line + ' ' + w : w;
+                if (line && ctx.measureText(next).width > maxW) {
+                    out.push(line);
+                    line = w;
+                } else {
+                    line = next;
+                }
+            }
+            out.push(line);
+        }
+        return out;
+    };
+
+    /** A title in its box (bx, by, bw, bh px) on a frame H px tall. */
+    X.drawText = function (ctx, bx, by, bw, bh, ov, H, alpha) {
+        const px = Math.max(4, (ov.size || 0.06) * H);
+        ctx.save();
+        roundPath(ctx, bx, by, bw, bh, (ov.radius || 0) * Math.min(bw, bh));
+        ctx.clip();
+        if (ov.bg) {
+            ctx.globalAlpha = alpha * (ov.bgOpacity === undefined ? 0.6 : ov.bgOpacity);
+            ctx.fillStyle = ov.bg;
+            ctx.fillRect(bx, by, bw, bh);
+        }
+        ctx.globalAlpha = alpha;
+        ctx.font = (ov.italic ? 'italic ' : '') + (ov.bold ? '700 ' : '400 ') + px.toFixed(2) + 'px ' + (X.FONTS[ov.font] || X.FONTS.sans);
+        ctx.textBaseline = 'middle';
+        const align = ov.align || 'center';
+        ctx.textAlign = align;
+        const pad = px * 0.35, lh = px * 1.2;
+        const lines = X.wrapText(ctx, ov.text, Math.max(1, bw - 2 * pad));
+        const top = by + bh / 2 - (lines.length * lh) / 2 + lh / 2;
+        const tx = align === 'left' ? bx + pad : align === 'right' ? bx + bw - pad : bx + bw / 2;
+        if (ov.shadow) {
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+            ctx.shadowBlur = px * 0.18;
+            ctx.shadowOffsetY = px * 0.06;
+        }
+        ctx.fillStyle = ov.color || '#ffffff';
+        lines.forEach((ln, i) => ctx.fillText(ln, tx, top + i * lh));
+        ctx.restore();
+    };
+
+    /**
+     * One layer on a canvas W x H at `alpha`. src for pictures and videos:
+     * {img, w, h} (an image, a <video>, an ImageBitmap) or {draw(ctx, sx, sy,
+     * sw, sh, dx, dy, dw, dh), w, h} (a decoded VideoSample); none yet: nothing.
+     */
+    X.drawLayer = function (ctx, W, H, ov, src, alpha) {
+        if (!(alpha > 0.002)) return;
+        const bx = ov.x * W, by = ov.y * H, bw = ov.w * W, bh = ov.h * H;
+        if (ov.kind === 'text') {
+            X.drawText(ctx, bx, by, bw, bh, ov, H, alpha);
+            return;
+        }
+        if (!src || !(src.w > 0) || !(src.h > 0) || (!src.img && !src.draw)) return;
+        let sx = 0, sy = 0, sw = src.w, sh = src.h, dx = bx, dy = by, dw = bw, dh = bh;
+        const sr = src.w / src.h, br = bw / bh;
+        if (ov.fit === 'cover') {
+            if (sr > br) {
+                sw = src.h * br;
+                sx = (src.w - sw) / 2;
+            } else {
+                sh = src.w / br;
+                sy = (src.h - sh) / 2;
+            }
+        } else if (sr > br) {
+            dh = bw / sr;
+            dy = by + (bh - dh) / 2;
+        } else {
+            dw = bh * sr;
+            dx = bx + (bw - dw) / 2;
+        }
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        const r = (ov.radius || 0) * Math.min(dw, dh);
+        if (r > 0.5) {
+            roundPath(ctx, dx, dy, dw, dh, r);
+            ctx.clip();
+        }
+        if (src.draw) src.draw(ctx, sx, sy, sw, sh, dx, dy, dw, dh);
+        else ctx.drawImage(src.img, sx, sy, sw, sh, dx, dy, dw, dh);
+        ctx.restore();
+    };
+
+    /** The layers [{ov, src, alpha}] in order (the last on top). */
+    X.drawLayers = function (ctx, W, H, list) {
+        for (const l of list) X.drawLayer(ctx, W, H, l.ov, l.src, l.alpha);
+    };
+
+    /** A vignette over the whole canvas (an ellipse: 0 at the centre, 1 at the corners). */
+    X.drawVignette = function (ctx, W, H, v) {
+        const sx = (W / 2) * Math.SQRT2, sy = (H / 2) * Math.SQRT2;
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(sx, sy);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        for (const [d, a] of X.vigStops(v.amount, v.size)) g.addColorStop(clamp(d, 0, 1), 'rgba(0, 0, 0, ' + a.toFixed(4) + ')');
+        ctx.fillStyle = g;
+        ctx.fillRect(-W / 2 / sx, -H / 2 / sy, W / sx, H / sy);
+        ctx.restore();
+    };
+
+    /** Fades to black / white over the whole canvas. */
+    X.drawFades = function (ctx, W, H, fades) {
+        for (const f of fades) {
+            ctx.save();
+            ctx.globalAlpha = f.w;
+            ctx.fillStyle = f.rgb[0] ? '#ffffff' : '#000000';
+            ctx.fillRect(0, 0, W, H);
+            ctx.restore();
+        }
+    };
+
+    /** A colour matrix on RGBA pixels in place (clamped, as the preview's feColorMatrix does). */
+    X.lookRgba = function (d, M) {
+        const m = M.map((v, i) => (i % 4 === 3 ? v * 255 : v));
+        for (let i = 0; i < d.length; i += 4) {
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            d[i] = m[0] * r + m[1] * g + m[2] * b + m[3];
+            d[i + 1] = m[4] * r + m[5] * g + m[6] * b + m[7];
+            d[i + 2] = m[8] * r + m[9] * g + m[10] * b + m[11];
+        }
+        return d;
+    };
+
+    // ------------------------------------------------------------------
     // Blur boxes written into a decoded frame's own planes (the render)
     //
     // The decoded picture goes to the encoder as it is (YUV in, YUV out: no
@@ -769,13 +1231,244 @@
         }
     };
 
-    /** The decoded frame with the blurs written in: a new VideoSample at tOut (the caller closes both). */
-    async function blurredSample(MB, sample, W, H, blurs, pool, tOut, len) {
+    /** A 3x4 affine matrix's inverse. */
+    function inv34(A) {
+        const a = A[0], b = A[1], c = A[2], d = A[4], e = A[5], f = A[6], g = A[8], h = A[9], i = A[10];
+        const det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+        const m = [
+            (e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det,
+            (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det,
+            (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det,
+        ];
+        const t = [A[3], A[7], A[11]];
+        const out = [];
+        for (let r = 0; r < 3; r++) {
+            out.push(m[r * 3], m[r * 3 + 1], m[r * 3 + 2], -(m[r * 3] * t[0] + m[r * 3 + 1] * t[1] + m[r * 3 + 2] * t[2]));
+        }
+        return out;
+    }
+
+    /** The frame's RGB (0..1) → YUV (8-bit) map and back (its matrix and range), and its legal levels. */
+    function yuvMaps(cs) {
+        const [kr, kb] = matrixOf(cs);
+        const kg = 1 - kr - kb, full = !!(cs && cs.fullRange);
+        const ys = full ? 255 : 219, yo = full ? 0 : 16, c = full ? 255 : 224;
+        const u = c / (2 * (1 - kb)), v = c / (2 * (1 - kr));
+        const fwd = [ys * kr, ys * kg, ys * kb, yo, -u * kr, -u * kg, u * (1 - kb), 128, v * (1 - kr), -v * kg, -v * kb, 128];
+        return { fwd, inv: inv34(fwd), yo, ylo: full ? 0 : 16, yhi: full ? 255 : 235, clo: full ? 0 : 16, chi: full ? 255 : 240 };
+    }
+
+    /** A colour matrix on RGB as the same matrix on the frame's YUV (exact but for where RGB would clip). */
+    X.yuvMatrix = function (M, cs) {
+        const P = yuvMaps(cs);
+        return X.mul34(P.fwd, X.mul34(M, P.inv));
+    };
+
+    /** Each pixel's (and each 2x2 block's) distance from the centre, 0..1023 (1023: a corner), for a W x H frame. */
+    function vigMap(pool, W, H) {
+        if (pool.vig && pool.vig.W === W && pool.vig.H === H) return pool.vig;
+        const sx = (W / 2) * Math.SQRT2, sy = (H / 2) * Math.SQRT2, cw = W >> 1, ch = H >> 1;
+        const y = new Uint16Array(W * H), c = new Uint16Array(cw * ch);
+        const q = (u, v) => Math.min(1023, Math.round(Math.sqrt(u * u + v * v) * 1023));
+        for (let j = 0; j < H; j++) {
+            const v = (j + 0.5 - H / 2) / sy;
+            for (let i = 0; i < W; i++) y[j * W + i] = q((i + 0.5 - W / 2) / sx, v);
+        }
+        for (let j = 0; j < ch; j++) {
+            const v = (2 * j + 1 - H / 2) / sy;
+            for (let i = 0; i < cw; i++) c[j * cw + i] = q((2 * i + 1 - W / 2) / sx, v);
+        }
+        pool.vig = { W, H, y, c };
+        return pool.vig;
+    }
+
+    /** How much of the picture each vignette leaves (by distance 0..1023): the gradient X.drawVignette draws, multiplied. */
+    function vigLut(vigs) {
+        const lut = new Float32Array(1024).fill(1);
+        for (const vg of vigs) {
+            const st = X.vigStops(vg.amount, vg.size);
+            for (let n = 0; n < 1024; n++) {
+                const d = n / 1023;
+                let a = st[st.length - 1][1];
+                for (let k = 1; k < st.length; k++) {
+                    if (d < st[k][0]) {
+                        const [d0, a0] = st[k - 1], [d1, a1] = st[k];
+                        a = d <= d0 ? a0 : a0 + ((a1 - a0) * (d - d0)) / (d1 - d0);
+                        break;
+                    }
+                }
+                lut[n] *= 1 - a;
+            }
+        }
+        return lut;
+    }
+
+    const planes = (layout, format) => {
+        const nv12 = format === 'NV12';
+        return { Y: layout[0], U: layout[1], V: nv12 ? layout[1] : layout[2], nv12 };
+    };
+
+    /**
+     * The colour look M (RGB 0..1, or null) and the vignettes over the whole
+     * frame, in its own I420 / NV12 planes (W and H even).
+     */
+    X.lookYuv = function (buf, layout, format, W, H, cs, M, vigs, pool) {
+        const P = yuvMaps(cs), pl = planes(layout, format);
+        const m = M ? X.yuvMatrix(M, cs) : null;
+        const lut = vigs && vigs.length ? vigLut(vigs) : null;
+        const map = lut ? vigMap(pool || {}, W, H) : null;
+        const { yo, ylo, yhi, clo, chi } = P;
+        const cw = W >> 1, ch = H >> 1, Ys = pl.Y.stride;
+        const cy = (v) => (v < ylo ? ylo : v > yhi ? yhi : v + 0.5);
+        const cc = (v) => (v < clo ? clo : v > chi ? chi : v + 0.5);
+        for (let by = 0; by < ch; by++) {
+            const r0 = pl.Y.offset + 2 * by * Ys;
+            const uRow = pl.U.offset + by * pl.U.stride, vRow = pl.V.offset + by * pl.V.stride;
+            for (let bx = 0; bx < cw; bx++) {
+                const ui = pl.nv12 ? uRow + bx * 2 : uRow + bx, vi = pl.nv12 ? ui + 1 : vRow + bx;
+                const U = buf[ui], V = buf[vi];
+                const i0 = r0 + 2 * bx, i2 = i0 + Ys;
+                const y0 = buf[i0], y1 = buf[i0 + 1], y2 = buf[i2], y3 = buf[i2 + 1];
+                let n0 = y0, n1 = y1, n2 = y2, n3 = y3, nu = U, nv = V;
+                if (m) {
+                    const k = m[1] * U + m[2] * V + m[3], ym = (y0 + y1 + y2 + y3) * 0.25;
+                    n0 = m[0] * y0 + k;
+                    n1 = m[0] * y1 + k;
+                    n2 = m[0] * y2 + k;
+                    n3 = m[0] * y3 + k;
+                    nu = m[4] * ym + m[5] * U + m[6] * V + m[7];
+                    nv = m[8] * ym + m[9] * U + m[10] * V + m[11];
+                }
+                if (lut) {
+                    const p = 2 * by * W + 2 * bx;
+                    n0 = yo + lut[map.y[p]] * (n0 - yo);
+                    n1 = yo + lut[map.y[p + 1]] * (n1 - yo);
+                    n2 = yo + lut[map.y[p + W]] * (n2 - yo);
+                    n3 = yo + lut[map.y[p + W + 1]] * (n3 - yo);
+                    const kc = lut[map.c[by * cw + bx]];
+                    nu = 128 + kc * (nu - 128);
+                    nv = 128 + kc * (nv - 128);
+                }
+                buf[i0] = cy(n0);
+                buf[i0 + 1] = cy(n1);
+                buf[i2] = cy(n2);
+                buf[i2 + 1] = cy(n3);
+                buf[ui] = cc(nu);
+                buf[vi] = cc(nv);
+            }
+        }
+    };
+
+    /** RGBA (w x h, at an even x, y) laid over the planes by its alpha (source-over, as a canvas draws it). */
+    X.blendYuv = function (buf, layout, format, box, cs) {
+        const f = yuvMaps(cs).fwd, pl = planes(layout, format);
+        const { x, y, w, h, rgba } = box;
+        const s = 1 / 255, Ys = pl.Y.stride;
+        const clip = (v) => (v < 0 ? 0 : v > 255 ? 255 : v + 0.5);
+        for (let j = 0; j + 1 < h; j += 2) {
+            const cyy = (y + j) >> 1;
+            for (let k = 0; k + 1 < w; k += 2) {
+                let sa = 0, su = 0, sv = 0;
+                for (let q = 0; q < 4; q++) {
+                    const jj = j + (q >> 1), kk = k + (q & 1);
+                    const p = (jj * w + kk) * 4, a = rgba[p + 3];
+                    if (!a) continue;
+                    const A = a * s, R = rgba[p] * s, G = rgba[p + 1] * s, B = rgba[p + 2] * s;
+                    const yi = pl.Y.offset + (y + jj) * Ys + x + kk;
+                    const Yv = buf[yi];
+                    buf[yi] = clip(Yv + A * (f[0] * R + f[1] * G + f[2] * B + f[3] - Yv));
+                    sa += A;
+                    su += A * (f[4] * R + f[5] * G + f[6] * B + f[7]);
+                    sv += A * (f[8] * R + f[9] * G + f[10] * B + f[11]);
+                }
+                if (!sa) continue;
+                const cx = (x + k) >> 1;
+                const ui = pl.nv12 ? pl.U.offset + cyy * pl.U.stride + cx * 2 : pl.U.offset + cyy * pl.U.stride + cx;
+                const vi = pl.nv12 ? ui + 1 : pl.V.offset + cyy * pl.V.stride + cx;
+                buf[ui] = clip(buf[ui] * (1 - sa / 4) + su / 4);
+                buf[vi] = clip(buf[vi] * (1 - sa / 4) + sv / 4);
+            }
+        }
+    };
+
+    /** Fades towards black / white over the whole frame, in its planes. */
+    X.fadeYuv = function (buf, layout, format, W, H, cs, fades) {
+        const f = yuvMaps(cs).fwd, pl = planes(layout, format);
+        let ay = 1, by = 0, ac = 1, bu = 0, bv = 0;
+        for (const fd of fades) {
+            const [R, G, B] = fd.rgb, w = fd.w;
+            const Yc = f[0] * R + f[1] * G + f[2] * B + f[3], Uc = f[4] * R + f[5] * G + f[6] * B + f[7], Vc = f[8] * R + f[9] * G + f[10] * B + f[11];
+            ay *= 1 - w;
+            by = by * (1 - w) + w * Yc;
+            ac *= 1 - w;
+            bu = bu * (1 - w) + w * Uc;
+            bv = bv * (1 - w) + w * Vc;
+        }
+        const clip = (v) => (v < 0 ? 0 : v > 255 ? 255 : v + 0.5);
+        for (let j = 0; j < H; j++) {
+            let o = pl.Y.offset + j * pl.Y.stride;
+            for (let i = 0; i < W; i++, o++) buf[o] = clip(ay * buf[o] + by);
+        }
+        const cw = W >> 1, ch = H >> 1;
+        for (let j = 0; j < ch; j++) {
+            if (pl.nv12) {
+                let o = pl.U.offset + j * pl.U.stride;
+                for (let i = 0; i < cw; i++, o += 2) {
+                    buf[o] = clip(ac * buf[o] + bu);
+                    buf[o + 1] = clip(ac * buf[o + 1] + bv);
+                }
+            } else {
+                let u = pl.U.offset + j * pl.U.stride, v = pl.V.offset + j * pl.V.stride;
+                for (let i = 0; i < cw; i++, u++, v++) {
+                    buf[u] = clip(ac * buf[u] + bu);
+                    buf[v] = clip(ac * buf[v] + bv);
+                }
+            }
+        }
+    };
+
+    /** The layers on at a moment drawn on a frame-sized canvas, read back as RGBA around them only: {x, y, w, h, rgba} (even), or null. */
+    function layersRgba(W, H, layers, pool) {
+        let x0 = W, y0 = H, x1 = 0, y1 = 0;
+        for (const l of layers) {
+            x0 = Math.min(x0, l.ov.x * W - 2);
+            y0 = Math.min(y0, l.ov.y * H - 2);
+            x1 = Math.max(x1, (l.ov.x + l.ov.w) * W + 2);
+            y1 = Math.max(y1, (l.ov.y + l.ov.h) * H + 2);
+        }
+        x0 = clamp(Math.floor(x0 / 2) * 2, 0, W - 2);
+        y0 = clamp(Math.floor(y0 / 2) * 2, 0, H - 2);
+        x1 = clamp(Math.ceil(x1 / 2) * 2, x0 + 2, W);
+        y1 = clamp(Math.ceil(y1 / 2) * 2, y0 + 2, H);
+        let c = pool.lay;
+        if (!c) {
+            c = pool.lay = document.createElement('canvas');
+            pool.layCtx = c.getContext('2d', { willReadFrequently: true });
+        }
+        if (c.width !== W || c.height !== H) {
+            c.width = W;
+            c.height = H;
+        }
+        const g = pool.layCtx;
+        g.clearRect(x0, y0, x1 - x0, y1 - y0);
+        X.drawLayers(g, W, H, layers);
+        return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, rgba: g.getImageData(x0, y0, x1 - x0, y1 - y0).data };
+    }
+
+    /**
+     * The decoded frame with the blurs written in, then the colour look and
+     * vignette, the layers and the fades (f: {blurs, look, vigs, layers,
+     * fades}): a new VideoSample at tOut (the caller closes both).
+     */
+    async function composedSample(MB, sample, W, H, f, pool, tOut, len) {
         const buf = new Uint8Array(sample.allocationSize());
         const layout = await sample.copyTo(buf);
         const c = sample.colorSpace || {};
         const cs = { primaries: c.primaries || null, transfer: c.transfer || null, matrix: c.matrix || null, fullRange: c.fullRange === true };
-        for (const b of blurs) X.writeYuv(buf, layout, sample.format, boxRgba(sample, W, H, b, pool), cs);
+        for (const b of f.blurs) X.writeYuv(buf, layout, sample.format, boxRgba(sample, W, H, b, pool), cs);
+        if (f.look || f.vigs.length) X.lookYuv(buf, layout, sample.format, W, H, cs, f.look, f.vigs, pool);
+        if (f.layers.length) X.blendYuv(buf, layout, sample.format, layersRgba(W, H, f.layers, pool), cs);
+        if (f.fades.length) X.fadeYuv(buf, layout, sample.format, W, H, cs, f.fades);
         const frame = new VideoFrame(buf, {
             format: sample.format, codedWidth: W, codedHeight: H, layout,
             timestamp: Math.round(tOut * 1e6), duration: Math.round(len * 1e6), colorSpace: cs,
@@ -821,21 +1514,23 @@
     }
 
     /**
-     * The copy's sound, piece by piece: {sample (an AudioSample at its new
-     * time), end (seconds on the copy)}. Times come from a running sample
+     * The copy's sound, piece by piece: {data (f32 planar), count (frames),
+     * ch, rate, t0 (seconds on the copy), end}. Times come from a running sample
      * count, so the sound is seamless; a gap in the source is filled with
      * silence and an overlap dropped, so it stays in step with the picture.
+     * `fill`: the copy's length, when the sound must reach it (video layers'
+     * sound is mixed in after the recording's own sound ends).
      */
-    async function* soundPieces(MB, track, segs, mutes, dur) {
+    async function* soundPieces(MB, track, segs, mutes, dur, fill) {
         const sink = new MB.AudioSampleSink(track);
         let rate = 0, ch = 0, outFrames = 0;
         const silence = function* (frames) {
             while (frames > 0) {
                 const n = Math.min(frames, rate);
-                const sample = new MB.AudioSample({ data: new Float32Array(n * ch), format: 'f32-planar', numberOfChannels: ch, sampleRate: rate, timestamp: outFrames / rate });
+                const t0 = outFrames / rate;
                 outFrames += n;
                 frames -= n;
-                yield { sample, end: outFrames / rate };
+                yield { data: new Float32Array(n * ch), count: n, ch, rate, t0, end: outFrames / rate };
             }
         };
         for (let k = 0; k < segs.length; k++) {
@@ -863,20 +1558,337 @@
                         s.copyTo(data.subarray(c * count, (c + 1) * count), { planeIndex: c, format: 'f32-planar', frameOffset: from, frameCount: count });
                     }
                     applyGain(data, ch, count, rate, ts + from / rate, mutes, seg);
-                    const sample = new MB.AudioSample({ data, format: 'f32-planar', numberOfChannels: ch, sampleRate: rate, timestamp: outFrames / rate });
+                    const t0 = outFrames / rate;
                     outFrames += count;
-                    yield { sample, end: outFrames / rate };
+                    yield { data, count, ch, rate, t0, end: outFrames / rate };
                 } finally {
                     s.close();
                 }
             }
         }
+        if (fill > 0 && rate && outFrames / rate < fill - 0.01) yield* silence(Math.round(fill * rate) - outFrames);
+    }
+
+    /** Silence for the whole copy (a recording with no sound whose video layers have some). */
+    function* silentPieces(outDur, rate, ch) {
+        const total = Math.round(outDur * rate);
+        for (let at = 0; at < total;) {
+            const n = Math.min(Math.round(rate / 10), total - at);
+            yield { data: new Float32Array(n * ch), count: n, ch, rate, t0: at / rate, end: (at + n) / rate };
+            at += n;
+        }
+    }
+
+    const mediaFileUrl = (o, id) => (typeof o.mediaUrl === 'function' ? o.mediaUrl(id) : '/media/file?id=' + encodeURIComponent(id));
+    const layerName = (ov) => (ov.name ? '"' + ov.name + '"' : 'a ' + (ov.kind === 'image' ? 'picture' : ov.kind) + ' layer');
+
+    /** A picture layer's file, decoded once (pictures are small; at most 15 MB in the library). */
+    async function loadPicture(url, ov) {
+        try {
+            const res = await fetch(url, { credentials: 'same-origin' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const bmp = await createImageBitmap(await res.blob());
+            return { img: bmp, w: bmp.width, h: bmp.height, close: () => bmp.close() };
+        } catch (e) {
+            throw new Error('The picture of ' + layerName(ov) + ' could not be read from your library (it may have been deleted). Replace it or remove that layer, then try again.');
+        }
+    }
+
+    /**
+     * A video layer's clip, read by HTTP ranges and decoded in step with the
+     * copy: frameAt(clip time) moves on through the clip, holding one decoded
+     * frame (and the next), so memory stays the same however long it is.
+     */
+    class Clip {
+        constructor(MB, url, ov) {
+            this.MB = MB;
+            this.url = url;
+            this.ov = ov;
+            this.len = 0;
+            this.it = null;
+            this.cur = null;
+            this.next = null;
+            this.done = false;
+            this.last = 0;
+        }
+
+        async open() {
+            const MB = this.MB;
+            try {
+                this.input = new MB.Input({ source: new MB.UrlSource(this.url, { requestInit: { credentials: 'same-origin' } }), formats: MB.ALL_FORMATS });
+                this.track = await this.input.getPrimaryVideoTrack();
+                if (!this.track || !(await this.track.canDecode())) throw new Error('no picture');
+                this.len = await this.input.computeDuration();
+                this.w = await read(this.track, 'getDisplayWidth', 'displayWidth');
+                this.h = await read(this.track, 'getDisplayHeight', 'displayHeight');
+                this.sink = new MB.VideoSampleSink(this.track);
+                if (this.ov.sound) {
+                    const at = await this.input.getPrimaryAudioTrack();
+                    this.audio = at && (await at.canDecode()) ? at : null;
+                }
+            } catch (e) {
+                this.close();
+                throw new Error('The video of ' + layerName(this.ov) + ' could not be read (it may have been deleted from your library, or this browser cannot play it). Replace it or remove that layer, then try again.');
+            }
+            return this;
+        }
+
+        drop() {
+            if (this.cur) this.cur.close();
+            if (this.next) this.next.close();
+            this.cur = this.next = null;
+            if (this.it && this.it.return) this.it.return().catch(() => null);
+            this.it = null;
+            this.done = false;
+        }
+
+        /** The clip's frame at clip time ct (the last one at or before it), or null before the first. */
+        async frameAt(ct) {
+            const at = this.cur ? Math.max(this.cur.timestamp, this.last) : this.last;
+            if (!this.it || ct < this.last - 0.001 || ct > at + 3) {
+                // the start, a loop back to the start, or a jump: decode from the key frame before ct
+                this.drop();
+                this.it = this.sink.samples(ct);
+            }
+            this.last = ct;
+            for (;;) {
+                if (!this.next && !this.done) {
+                    const r = await this.it.next();
+                    if (r.done) {
+                        this.done = true;
+                        break;
+                    }
+                    this.next = r.value;
+                }
+                if (this.next && (this.next.timestamp <= ct + 1e-4 || !this.cur)) {
+                    if (this.cur) this.cur.close();
+                    this.cur = this.next;
+                    this.next = null;
+                    continue;
+                }
+                break;
+            }
+            return this.cur;
+        }
+
+        /** The frame now held, as X.drawLayer's src. */
+        src() {
+            const s = this.cur;
+            return s ? { w: s.displayWidth, h: s.displayHeight, draw: (ctx, ...a) => s.draw(ctx, ...a) } : null;
+        }
+
+        close() {
+            this.drop();
+            try {
+                if (this.input && this.input.dispose) this.input.dispose();
+            } catch (e) { /* gone */ }
+            this.input = null;
+        }
+    }
+    X.Clip = Clip;
+
+    /**
+     * A video layer's sound mixed into the copy's: streamed from its clip
+     * (AudioSampleSink), resampled to the copy's rate, at the layer's volume
+     * and fades, looping with the picture. Keeps only about a second decoded.
+     */
+    class ClipSound {
+        constructor(MB, clip, outDur) {
+            this.ov = clip.ov;
+            this.len = clip.len;
+            this.outDur = outDur;
+            this.sink = new MB.AudioSampleSink(clip.audio);
+            this.it = null;
+            this.bufs = [];
+            this.n = 0;
+            this.t = 0;
+            this.rate = 0;
+            this.sc = 0;
+            this.done = false;
+            const sp = X.span(this.ov, outDur);
+            this.span = sp ? [sp[0], X.layerEnd(this.ov, sp, this.len)] : null;
+        }
+
+        restart(ct) {
+            if (this.it && this.it.return) this.it.return().catch(() => null);
+            this.it = this.sink.samples(ct);
+            this.n = 0;
+            this.t = ct;
+            this.started = false;
+            this.done = false;
+        }
+
+        room(extra) {
+            if (this.bufs.length && this.n + extra <= this.bufs[0].length) return;
+            const cap = Math.max(4096, (this.n + extra) * 2);
+            this.bufs = Array.from({ length: this.sc }, (_, c) => {
+                const b = new Float32Array(cap);
+                if (this.bufs[c]) b.set(this.bufs[c].subarray(0, this.n));
+                return b;
+            });
+        }
+
+        append(s) {
+            if (!this.rate) {
+                this.rate = s.sampleRate;
+                this.sc = s.numberOfChannels;
+            }
+            if (s.sampleRate !== this.rate || s.numberOfChannels !== this.sc) return;
+            let from = 0, count = s.numberOfFrames;
+            if (!this.started) {
+                this.started = true;
+                this.n = 0;
+                this.t = s.timestamp;
+            } else {
+                const want = Math.round((s.timestamp - this.t) * this.rate);
+                if (want > this.n + 1) { // a gap in the clip's sound: silence
+                    this.room(want - this.n);
+                    for (const b of this.bufs) b.fill(0, this.n, want);
+                    this.n = want;
+                } else if (want < this.n - 1) {
+                    from = Math.min(count, this.n - want);
+                }
+            }
+            count -= from;
+            if (count <= 0) return;
+            this.room(count);
+            for (let c = 0; c < this.sc; c++) {
+                s.copyTo(this.bufs[c].subarray(this.n, this.n + count), { planeIndex: c, format: 'f32-planar', frameOffset: from, frameCount: count });
+            }
+            this.n += count;
+        }
+
+        /** Forgets what comes before clip time ct. */
+        forget(ct) {
+            const d = Math.floor((ct - this.t) * this.rate);
+            if (d <= 0 || !this.rate) return;
+            const k = Math.min(d, this.n);
+            for (const b of this.bufs) b.copyWithin(0, k, this.n);
+            this.n -= k;
+            this.t += k / this.rate;
+        }
+
+        async fill(ctEnd) {
+            while (!this.done && (!this.rate || this.t + this.n / this.rate < ctEnd)) {
+                const r = await this.it.next();
+                if (r.done) {
+                    this.done = true;
+                    break;
+                }
+                try {
+                    this.append(r.value);
+                } finally {
+                    r.value.close();
+                }
+            }
+        }
+
+        /** Adds the layer's sound to the copy's planar f32 chunk (count frames from t0 on the copy). */
+        async mixInto(data, count, ch, rate, t0) {
+            const sp = this.span;
+            if (!sp) return;
+            const i0 = Math.max(0, Math.ceil((sp[0] - t0) * rate - 1e-9)), i1 = Math.min(count, Math.ceil((sp[1] - t0) * rate - 1e-9));
+            const from = this.ov.from || 0, loopLen = this.ov.loop && this.len > 0 ? this.len - from : 0;
+            for (let i = i0; i < i1;) {
+                const t = t0 + i / rate;
+                const ct = X.clipTime(this.ov, t, this.outDur, this.len);
+                let end = i1;
+                if (loopLen > 0.05) {
+                    const left = loopLen - ((t - sp[0]) % loopLen);
+                    end = Math.min(i1, i + Math.max(1, Math.ceil(left * rate - 1e-9)));
+                }
+                const ctEnd = ct + (end - i) / rate;
+                if (!this.it || (this.rate && (ct < this.t - 0.002 || ct > this.t + this.n / this.rate + 2))) this.restart(ct);
+                await this.fill(ctEnd + 0.05);
+                if (this.rate && this.n > 1) {
+                    const sr = this.rate, mono = ch === 1 && this.sc > 1;
+                    for (let k = i; k < end; k++) {
+                        const g = this.ov.volume * X.layerFade(this.ov, t0 + k / rate, this.outDur, this.len);
+                        if (!(g > 0)) continue;
+                        const pos = (ct + (k - i) / rate - this.t) * sr, p = Math.floor(pos), fr = pos - p;
+                        if (p < 0 || p + 1 >= this.n) continue;
+                        for (let c = 0; c < ch; c++) {
+                            let v;
+                            if (mono) {
+                                const a = this.bufs[0], b = this.bufs[1];
+                                v = ((a[p] + fr * (a[p + 1] - a[p])) + (b[p] + fr * (b[p + 1] - b[p]))) / 2;
+                            } else {
+                                const s = this.bufs[Math.min(c, this.sc - 1)];
+                                v = s[p] + fr * (s[p + 1] - s[p]);
+                            }
+                            data[c * count + k] += g * v;
+                        }
+                    }
+                    this.forget(ctEnd - 0.05);
+                }
+                i = end;
+            }
+        }
+
+        close() {
+            if (this.it && this.it.return) this.it.return().catch(() => null);
+            this.it = null;
+            this.bufs = [];
+        }
+    }
+    X.ClipSound = ClipSound;
+
+    /**
+     * Opens what the copy's layers need: the pictures (decoded once), the
+     * video layers' clips (read and decoded as the copy goes), their sound.
+     * Returns {pictures: Map, clips: Map, sounds: [], close()}.
+     */
+    async function openLayers(MB, edit, outDur, o, signal) {
+        const pictures = new Map(), clips = new Map(), sounds = [];
+        const close = () => {
+            for (const p of pictures.values()) p.close();
+            for (const c of clips.values()) c.close();
+            for (const s of sounds) s.close();
+        };
+        try {
+            for (const ov of edit.overlays) {
+                if (signal.aborted) throw new Stop('Stopped');
+                if (ov.hidden || !X.span(ov, outDur)) continue;
+                const url = X.sameOrigin(mediaFileUrl(o, ov.mediaId));
+                if (ov.kind === 'image') {
+                    pictures.set(ov.id, await loadPicture(url, ov));
+                } else if (ov.kind === 'video') {
+                    const clip = await new Clip(MB, url, ov).open();
+                    clips.set(ov.id, clip);
+                    if (clip.audio && ov.volume > 0) sounds.push(new ClipSound(MB, clip, outDur));
+                }
+            }
+        } catch (e) {
+            close();
+            throw e;
+        }
+        return { pictures, clips, sounds, close };
+    }
+
+    /** The layers on at t on the copy, each with what to draw: [{ov, src, alpha}] (bottom first). */
+    async function layersAt(L, edit, t, outDur) {
+        const out = [];
+        for (const ov of edit.overlays) {
+            if (ov.hidden) continue;
+            const clip = ov.kind === 'video' ? L.clips.get(ov.id) : null;
+            const alpha = X.layerAlpha(ov, t, outDur, clip ? clip.len : 0);
+            if (!(alpha > 0.002)) continue;
+            let src = null;
+            if (ov.kind === 'image') src = L.pictures.get(ov.id) || null;
+            else if (clip) {
+                await clip.frameAt(X.clipTime(ov, t, outDur, clip.len));
+                src = clip.src();
+            }
+            if (ov.kind === 'text' || src) out.push({ ov, src, alpha });
+        }
+        return out;
     }
 
     /**
      * Makes the edited copy of the recording at o.url into a file on the
      * private disk. o: {url, edit, id, duration (fallback), nominal (the
      * server's length: a cut reaching it runs to the real end), maxBytes,
+     * mediaUrl(id) (a library file's same-origin link, for the layers),
      * onProgress({phase, p, done, total, speed, left}), signal}.
      * Resolves {file, name, width, height, duration, thumb, frames, elapsed, speed, bitrate}.
      */
@@ -887,7 +1899,7 @@
         const MB = await Studio.mediabunny();
         const input = new MB.Input({ source: new MB.UrlSource(o.url, { requestInit: { credentials: 'same-origin' } }), formats: MB.ALL_FORMATS });
         const name = 'edit-' + (o.id || 0) + '-' + Date.now() + '.mp4';
-        let output = null, opened = false, finished = false;
+        let output = null, opened = false, finished = false, layers = null;
         try {
             progress({ phase: 'prepare', p: 0 });
             const vt = await input.getPrimaryVideoTrack();
@@ -909,22 +1921,28 @@
             const segs = X.segments(edit.pieces, dur, Number(o.nominal) || 0);
             const outDur = segs.reduce((n, g) => n + g.b - g.a, 0);
             if (!(outDur >= 0.5)) throw new Error('The edit leaves nothing of the recording to keep.');
-            const channels = at ? await read(at, 'getNumberOfChannels', 'numberOfChannels') : 0;
-            const rate = at ? await read(at, 'getSampleRate', 'sampleRate') : 0;
-            const audioBps = at ? (channels > 1 ? 160000 : 128000) : 0;
+            // the layers and effects: pictures loaded, video layers opened (decoded as the copy goes)
+            const fx = X.hasLayers(edit, outDur);
+            if (fx) layers = await openLayers(MB, edit, outDur, o, signal);
+            const mixing = !!(layers && layers.sounds.length);
+            const hasSound = !!at || mixing;
+            const channels = at ? await read(at, 'getNumberOfChannels', 'numberOfChannels') : (mixing ? 2 : 0);
+            const rate = at ? await read(at, 'getSampleRate', 'sampleRate') : (mixing ? 48000 : 0);
+            const audioBps = hasSound ? (channels > 1 ? 160000 : 128000) : 0;
             const bitrate = X.bitrateFor(W, H, outDur, Number(o.maxBytes) || 0, audioBps);
             await X.roomFor(Math.ceil((bitrate + audioBps) * outDur / 8 * 1.04) + 8e6);
             if (!(await MB.canEncodeVideo('avc', { width: W, height: H, bitrate }))) {
                 throw new Error('This browser cannot encode H.264 video at ' + W + '×' + H + '. Update Chrome or Edge.');
             }
-            if (at) await ensureAac(MB, channels, rate);
+            if (hasSound) await ensureAac(MB, channels, rate);
 
-            // the picture: decoded frames straight to the encoder (blur boxes written into their planes);
-            // a canvas only for an odd size or a frame the browser will not hand over as I420/NV12
+            // the picture: decoded frames straight to the encoder (blur boxes, looks, layers and fades
+            // written into their planes); a canvas only for an odd size or a frame the browser will not
+            // hand over as I420/NV12
             const canvas = document.createElement('canvas');
             canvas.width = W;
             canvas.height = H;
-            const ctx = canvas.getContext('2d', { alpha: false });
+            const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: fx });
             const direct = W === sw && H === sh;
             await disk('open', name);
             opened = true;
@@ -933,14 +1951,15 @@
             const vsrc = new MB.VideoSampleSource({ codec: 'avc', bitrate, keyFrameInterval: 2 });
             output.addVideoTrack(vsrc);
             let asrc = null;
-            if (at) {
+            if (hasSound) {
                 asrc = new MB.AudioSampleSource({ codec: 'aac', bitrate: audioBps });
                 output.addAudioTrack(asrc);
             }
             await output.start();
 
-            // the sound runs at most half a second ahead of the picture, so the file interleaves and nothing piles up
-            const sound = at ? soundPieces(MB, at, segs, edit.mutes, dur) : null;
+            // the sound runs at most half a second ahead of the picture, so the file interleaves and nothing piles up;
+            // the video layers' sound is mixed into each chunk before it is encoded
+            const sound = at ? soundPieces(MB, at, segs, edit.mutes, dur, mixing ? outDur : 0) : (mixing ? silentPieces(outDur, rate, channels) : null);
             let soundAt = 0, soundDone = !sound;
             const feedSound = async (until) => {
                 while (!soundDone && soundAt < until) {
@@ -950,12 +1969,22 @@
                         soundDone = true;
                         break;
                     }
-                    try {
-                        await asrc.add(r.value.sample);
-                    } finally {
-                        r.value.sample.close();
+                    const p = r.value;
+                    if (mixing) {
+                        for (const cs of layers.sounds) await cs.mixInto(p.data, p.count, p.ch, p.rate, p.t0);
+                        for (let i = 0; i < p.data.length; i++) {
+                            const v = p.data[i];
+                            if (v > 1) p.data[i] = 1;
+                            else if (v < -1) p.data[i] = -1;
+                        }
                     }
-                    soundAt = r.value.end;
+                    const sample = new MB.AudioSample({ data: p.data, format: 'f32-planar', numberOfChannels: p.ch, sampleRate: p.rate, timestamp: p.t0 });
+                    try {
+                        await asrc.add(sample);
+                    } finally {
+                        sample.close();
+                    }
+                    soundAt = p.end;
                 }
             };
 
@@ -975,16 +2004,32 @@
                         tOut = g.o + (from - g.a);
                         if (tOut <= last + 1e-4) continue; // a frame that would not move the copy forward
                         len = Math.max(0.001, Math.min(g.b, ts + (sample.duration > 0 ? sample.duration : 1 / 30)) - from);
-                        const on = edit.blurs.length ? X.blursAt(from, edit.blurs) : [];
-                        if (direct && !on.length) {
+                        const f = {
+                            blurs: edit.blurs.length ? X.blursAt(from, edit.blurs) : [],
+                            look: fx ? X.lookAt(tOut, edit.effects, outDur) : null,
+                            vigs: fx ? X.vignettesAt(tOut, edit.effects, outDur) : [],
+                            layers: fx ? await layersAt(layers, edit, tOut, outDur) : [],
+                            fades: fx ? X.fadesAt(tOut, edit.effects, outDur) : [],
+                        };
+                        const plain = !f.blurs.length && !f.look && !f.vigs.length && !f.layers.length && !f.fades.length;
+                        if (direct && plain) {
                             sample.setTimestamp(tOut);
                             sample.setDuration(len);
                             out = sample;
                         } else if (direct && X.YUV_FORMATS.includes(sample.format) && sample.codedWidth === W && sample.codedHeight === H) {
-                            out = await blurredSample(MB, sample, W, H, on, pool, tOut, len);
+                            out = await composedSample(MB, sample, W, H, f, pool, tOut, len);
                         } else {
+                            // the same order on a canvas: blurs, look, vignette, layers, fades
                             sample.draw(ctx, 0, 0, W, H);
-                            if (on.length) X.drawBlurs(ctx, canvas, W, H, on, pool);
+                            if (f.blurs.length) X.drawBlurs(ctx, canvas, W, H, f.blurs, pool);
+                            if (f.look) {
+                                const img = ctx.getImageData(0, 0, W, H);
+                                X.lookRgba(img.data, f.look);
+                                ctx.putImageData(img, 0, 0);
+                            }
+                            for (const v of f.vigs) X.drawVignette(ctx, W, H, v);
+                            X.drawLayers(ctx, W, H, f.layers);
+                            X.drawFades(ctx, W, H, f.fades);
                             out = new MB.VideoSample(canvas, { timestamp: tOut, duration: len });
                             viaCanvas++;
                         }
@@ -1027,6 +2072,7 @@
             await X.opfsRemove(name);
             throw e;
         } finally {
+            if (layers) layers.close();
             try {
                 if (input.dispose) input.dispose();
             } catch (x) { /* gone */ }
@@ -1191,16 +2237,22 @@
     const els = {
         root: $id('meetEdit'), video: $id('reVideo'), stage: $id('reStage'), boxes: $id('reBoxes'), badge: $id('reBadge'), hint: $id('reHint'),
         tl: $id('reTl'), inner: $id('reTlInner'), canvas: $id('reTlCanvas'),
+        over: $id('reOver'), lboxes: $id('reLayerBoxes'), clips: $id('reClips'), lookM: $id('reLookM'),
     };
     const video = els.video;
     const LIMIT_ITEMS = (C.limits && C.limits.items) || X.MAX_ITEMS;
+    const LIMIT_LAYERS = (C.limits && C.limits.layers) || X.MAX_LAYERS;
+    const LIMIT_VIDEO_LAYERS = (C.limits && C.limits.videoLayers) || X.MAX_VIDEO_LAYERS;
+    const LIMIT_EFFECTS = (C.limits && C.limits.effects) || X.MAX_EFFECTS;
     const st = {
         d: null, dur: 0, maxT: 0, nominal: 0, ready: false,
-        edit: { version: 2, pieces: [], mutes: [], blurs: [] },
-        // the pieces laid end to end on the copy ([{id, s, e, o, i}]), the copy's length, the blur bars
-        seq: [], outDur: 0, cache: null,
-        // sel and markIn are times on the copy; selPiece / selBlur: ids; curId: the piece the player is in
-        sel: null, markIn: null, selBlur: null, selPiece: null, curId: null, outT: null, outShow: 0, drawing: false,
+        edit: { version: 3, pieces: [], mutes: [], blurs: [], overlays: [], effects: [] },
+        // the pieces laid end to end on the copy ([{id, s, e, o, i}]), the copy's length, the blur bars, the layer bars
+        seq: [], outDur: 0, cache: null, lcache: null,
+        // sel and markIn are times on the copy; selPiece / selBlur / selLayer / selFx: ids; curId: the piece the player is in
+        sel: null, markIn: null, selBlur: null, selPiece: null, selLayer: null, selFx: null, curId: null, outT: null, outShow: 0, drawing: false,
+        // library files the layers use (mediaId → {url, kind, name, thumb, img, ok, failed}); a hidden <video> per video layer
+        media: new Map(), clips: new Map(), liveBefore: null, look: '',
         undo: [], redo: [],
         dirty: false, saving: false, savedAt: null, saveTimer: null, saveError: null,
         asEdited: true, userMuted: false, splitTold: false,
@@ -1219,14 +2271,27 @@
 
     // ---------------- edits: change, undo, save ----------------
 
-    const snap = () => JSON.stringify({ pieces: st.edit.pieces, mutes: st.edit.mutes, blurs: st.edit.blurs });
+    const snap = () => JSON.stringify({ pieces: st.edit.pieces, mutes: st.edit.mutes, blurs: st.edit.blurs, overlays: st.edit.overlays, effects: st.edit.effects });
     /** After the pieces changed: where each sits on the copy, the copy's length; selections of things gone are dropped. */
     function refresh() {
         st.seq = X.layout(st.edit.pieces);
         st.outDur = X.outLength(st.edit.pieces);
         st.cache = null;
+        st.lcache = null;
         if (st.selPiece && !st.edit.pieces.some((p) => p.id === st.selPiece)) st.selPiece = null;
         if (st.selBlur && !st.edit.blurs.some((b) => b.id === st.selBlur)) st.selBlur = null;
+        if (st.selLayer && !st.edit.overlays.some((o) => o.id === st.selLayer)) st.selLayer = null;
+        if (st.selFx && !st.edit.effects.some((f) => f.id === st.selFx)) st.selFx = null;
+        // a video layer that is gone stops playing
+        for (const [id, el] of st.clips) {
+            if (!st.edit.overlays.some((o) => o.id === id && o.kind === 'video')) {
+                el.pause();
+                el.removeAttribute('src');
+                el.load();
+                el.remove();
+                st.clips.delete(id);
+            }
+        }
     }
     function restore(json) {
         st.edit = X.normalize(JSON.parse(json), st.maxT, st.nominal);
@@ -1249,6 +2314,14 @@
         fn(st.edit);
         if (!st.edit.pieces.length || X.outLength(st.edit.pieces) < 1) {
             toast('warning', 'The copy has to keep at least a second of the recording.');
+            restore(before);
+            return false;
+        }
+        const tooMany = st.edit.overlays.length > LIMIT_LAYERS ? 'A copy can have at most ' + LIMIT_LAYERS + ' layers.'
+            : st.edit.overlays.filter((o) => o.kind === 'video').length > LIMIT_VIDEO_LAYERS ? 'A copy can have at most ' + LIMIT_VIDEO_LAYERS + ' video layers (each is played alongside the recording while the copy is made).'
+                : st.edit.effects.length > LIMIT_EFFECTS ? 'A copy can have at most ' + LIMIT_EFFECTS + ' effects.' : null;
+        if (tooMany) {
+            toast('warning', tooMany);
             restore(before);
             return false;
         }
@@ -1302,7 +2375,31 @@
         changed();
     }
 
-    const payload = () => ({ version: 2, pieces: st.edit.pieces, mutes: st.edit.mutes, blurs: st.edit.blurs });
+    const payload = () => ({ version: 3, pieces: st.edit.pieces, mutes: st.edit.mutes, blurs: st.edit.blurs, overlays: st.edit.overlays, effects: st.edit.effects });
+
+    /** A change made bit by bit (a slider, a colour, typing a title): the state moves at once, one undo step when it is done. */
+    function live(fn) {
+        if (st.rendering || !st.ready) return;
+        if (st.liveBefore === null) st.liveBefore = snap();
+        fn(st.edit);
+        st.lcache = null;
+        st.tlDirty = true;
+        tick(true);
+    }
+    function commitLive() {
+        const before = st.liveBefore;
+        st.liveBefore = null;
+        if (before === null) return;
+        tidy();
+        if (snap() === before) {
+            renderAll();
+            return;
+        }
+        st.undo.push(before);
+        if (st.undo.length > 200) st.undo.shift();
+        st.redo = [];
+        changed();
+    }
 
     function scheduleSave(delay) {
         clearTimeout(st.saveTimer);
@@ -1460,6 +2557,7 @@
         }
         video.muted = st.userMuted || (st.asEdited && X.find(t, st.edit.mutes) >= 0);
         syncBoxes(t);
+        syncLayers(playing);
         drawTimeline();
         follow();
         renderClock(t, i);
@@ -1557,7 +2655,10 @@
     }
     function selectBlur(id, goThere) {
         st.selBlur = id;
-        if (id) st.selPiece = null;
+        if (id) {
+            st.selPiece = null;
+            dropLayerChoice();
+        }
         const b = st.edit.blurs.find((x) => x.id === id);
         if (b && goThere) {
             const t = now();
@@ -1683,6 +2784,875 @@
         if (!st.drawing) togglePlay();
     });
 
+    // ---------------- layers and effects over the picture ----------------
+
+    /** A library file's same-origin link (media.file?id=: owner-only, Range-aware). */
+    const mediaUrl = (id) => {
+        const base = (C.media && C.media.file) || '/media/file';
+        return X.sameOrigin(base + (base.includes('?') ? '&' : '?') + 'id=' + encodeURIComponent(id));
+    };
+    /** What the page knows of a library file (from the picker's row, else just its link). */
+    function mediaOf(id, row) {
+        id = Number(id);
+        let m = st.media.get(id);
+        if (!m) {
+            m = { id, url: mediaUrl(id), kind: null, name: '', thumb: null, w: 0, h: 0, duration: 0, img: null, ok: false, failed: false };
+            st.media.set(id, m);
+        }
+        if (row) {
+            Object.assign(m, {
+                kind: row.kind || m.kind, name: row.name || m.name, thumb: row.thumb || m.thumb,
+                w: Number(row.width) || m.w, h: Number(row.height) || m.h, duration: Number(row.duration) || m.duration,
+            });
+        }
+        return m;
+    }
+    /** A picture layer's image (loaded once per file), as X.drawLayer's src; null until it has loaded. */
+    function pictureOf(ov) {
+        const m = mediaOf(ov.mediaId);
+        if (!m.img && !m.failed) {
+            const img = new Image();
+            img.decoding = 'async';
+            img.onload = () => {
+                m.ok = true;
+                drawOver();
+            };
+            img.onerror = () => {
+                m.failed = true;
+                renderLayers();
+            };
+            img.src = m.url;
+            m.img = img;
+        }
+        return m.ok ? { img: m.img, w: m.img.naturalWidth, h: m.img.naturalHeight } : null;
+    }
+    /** A video layer's hidden player (one per layer: two layers of one file play their own parts). */
+    function clipOf(ov) {
+        let el = st.clips.get(ov.id);
+        if (el && el.dataset.media === String(ov.mediaId)) return el;
+        if (!el) {
+            el = document.createElement('video');
+            el.preload = 'auto';
+            el.playsInline = true;
+            el.muted = true;
+            el.addEventListener('seeked', () => {
+                if (video.paused) drawOver();
+            });
+            el.addEventListener('loadeddata', () => drawOver());
+            el.addEventListener('loadedmetadata', () => tick(true));
+            el.addEventListener('error', () => {
+                const m = st.media.get(Number(el.dataset.media));
+                if (m) m.failed = true;
+                renderLayers();
+            });
+            els.clips.appendChild(el);
+            st.clips.set(ov.id, el);
+        }
+        el.dataset.media = String(ov.mediaId);
+        el.src = mediaUrl(ov.mediaId);
+        return el;
+    }
+    /** A video layer's clip length (the player's, else what the draft remembers). */
+    function clipLen(ov) {
+        const el = st.clips.get(ov.id);
+        return el && isFinite(el.duration) && el.duration > 0 ? el.duration : ov.len || 0;
+    }
+    /** True when the layer is on at t (its time covers t; a video that has run out is not). */
+    function layerOn(ov, t) {
+        const sp = X.span(ov, st.outDur);
+        return !!sp && t !== null && t >= sp[0] && t < X.layerEnd(ov, sp, ov.kind === 'video' ? clipLen(ov) : 0);
+    }
+
+    /** The video layers' players kept in step with the copy (playing with it, else on the right frame). */
+    function syncClips(t, playing) {
+        for (const ov of st.edit.overlays) {
+            if (ov.kind !== 'video') continue;
+            const el = clipOf(ov);
+            const len = clipLen(ov);
+            const fade = t === null || st.rendering ? 0 : X.layerFade(ov, t, st.outDur, len);
+            if (!(fade > 0)) {
+                if (!el.paused) el.pause();
+                continue;
+            }
+            const ct = X.clipTime(ov, t, st.outDur, len);
+            el.muted = !ov.sound || st.userMuted;
+            el.volume = clamp(ov.volume * fade, 0, 1);
+            if (playing) {
+                if (el.paused) {
+                    if (Math.abs(el.currentTime - ct) > 0.05) el.currentTime = ct;
+                    const p = el.play();
+                    if (p && p.catch) p.catch(() => null);
+                } else if (Math.abs(el.currentTime - ct) > 0.35 && !el.seeking) {
+                    el.currentTime = ct;
+                }
+            } else {
+                if (!el.paused) el.pause();
+                if (Math.abs(el.currentTime - ct) > 0.03 && !el.seeking && el.readyState >= 1) el.currentTime = ct;
+            }
+        }
+    }
+
+    /** The colour look on the player: the same matrix as the copy, as an SVG feColorMatrix. */
+    function setLook(M) {
+        const v = M ? X.svgMatrix(M) : '';
+        if (v === st.look) return;
+        st.look = v;
+        if (v && els.lookM) els.lookM.setAttribute('values', v);
+        video.style.filter = v ? 'url(#reLookF)' : '';
+    }
+
+    /** The vignettes, layers and fades at the player's moment on the copy, drawn by the copy's own code. */
+    function drawOver() {
+        const cv = els.over;
+        if (!cv || !st.ready) return;
+        const r = st.pic || pictureRect();
+        const dpr = window.devicePixelRatio || 1;
+        const W = Math.max(2, Math.round(r.w * dpr)), H = Math.max(2, Math.round(r.h * dpr));
+        if (cv.width !== W || cv.height !== H) {
+            cv.width = W;
+            cv.height = H;
+        }
+        Object.assign(cv.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+        const g = cv.getContext('2d');
+        g.clearRect(0, 0, W, H);
+        const t = st.outT;
+        if (t === null || st.rendering) {
+            setLook(null);
+            return;
+        }
+        const fx = st.edit.effects;
+        setLook(X.lookAt(t, fx, st.outDur));
+        for (const v of X.vignettesAt(t, fx, st.outDur)) X.drawVignette(g, W, H, v);
+        const list = [];
+        for (const ov of st.edit.overlays) {
+            if (ov.hidden) continue;
+            const alpha = X.layerAlpha(ov, t, st.outDur, ov.kind === 'video' ? clipLen(ov) : 0);
+            if (!(alpha > 0.002)) continue;
+            let src = null;
+            if (ov.kind === 'image') src = pictureOf(ov);
+            else if (ov.kind === 'video') {
+                const el = clipOf(ov);
+                if (el.readyState >= 2 && el.videoWidth) src = { img: el, w: el.videoWidth, h: el.videoHeight };
+            }
+            list.push({ ov, src, alpha });
+        }
+        X.drawLayers(g, W, H, list);
+        X.drawFades(g, W, H, X.fadesAt(t, fx, st.outDur));
+    }
+
+    /** The frames to move and resize the layers on show (and the chosen one), top layer on top. */
+    function syncLayerBoxes() {
+        if (st.layDrag || !st.pic) return;
+        const r = st.pic, t = st.outT;
+        Object.assign(els.lboxes.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+        const shown = t === null || st.rendering ? [] : st.edit.overlays.filter((ov) => !ov.hidden && (ov.id === st.selLayer || layerOn(ov, t)));
+        const keep = new Set(shown.map((o) => o.id));
+        els.lboxes.querySelectorAll('.re-lbox').forEach((el) => {
+            if (!keep.has(el.dataset.id)) el.remove();
+        });
+        const order = shown.map((o) => o.id).join(',');
+        const reorder = order !== st.lboxOrder;
+        st.lboxOrder = order;
+        for (const ov of shown) {
+            let el = els.lboxes.querySelector('.re-lbox[data-id="' + ov.id + '"]');
+            if (!el) {
+                el = document.createElement('div');
+                el.className = 're-lbox';
+                el.dataset.id = ov.id;
+                el.innerHTML = '<span class="re-box-label"></span>' + HANDLES.map((h) => '<i class="re-h re-h-' + h + '" data-h="' + h + '"></i>').join('');
+            }
+            if (reorder || !el.parentNode) els.lboxes.appendChild(el);
+            const on = layerOn(ov, t);
+            el.classList.toggle('is-sel', ov.id === st.selLayer);
+            el.classList.toggle('is-off', !on);
+            el.classList.toggle('is-locked', !!ov.locked);
+            el.querySelector('.re-box-label').textContent = layerLabel(ov) + (ov.locked ? ' (locked)' : '') + (on ? '' : ' (not on now)');
+            el.title = ov.locked ? '' : 'Drag to move · pull a corner or an edge to resize' + (ov.kind === 'text' ? ' · double-click to write' : '');
+            placeFrame(el, ov);
+        }
+    }
+    function placeFrame(el, b) {
+        el.style.left = (b.x * 100) + '%';
+        el.style.top = (b.y * 100) + '%';
+        el.style.width = (b.w * 100) + '%';
+        el.style.height = (b.h * 100) + '%';
+    }
+    function syncLayers(playing) {
+        st.pic = pictureRect();
+        syncClips(st.rendering ? null : st.outT, playing);
+        drawOver();
+        syncLayerBoxes();
+    }
+
+    // moving and resizing a layer on the picture (pictures and videos keep their shape from a corner; Shift frees it)
+    els.lboxes.addEventListener('pointerdown', (e) => {
+        if (st.rendering || !st.ready || e.button > 0) return;
+        const el = e.target.closest('.re-lbox');
+        if (!el) return;
+        const ov = st.edit.overlays.find((o) => o.id === el.dataset.id);
+        if (!ov || ov.locked) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (st.selLayer !== ov.id) selectLayer(ov.id, false);
+        const area = els.lboxes.getBoundingClientRect();
+        pushUndo();
+        const frame = els.lboxes.querySelector('.re-lbox[data-id="' + ov.id + '"]') || el;
+        frame.setPointerCapture(e.pointerId);
+        st.layDrag = {
+            mode: e.target.dataset.h || 'move', id: ov.id, area, el: frame, keep: ov.kind !== 'text',
+            fx: (e.clientX - area.left) / area.width, fy: (e.clientY - area.top) / area.height, start: { x: ov.x, y: ov.y, w: ov.w, h: ov.h },
+        };
+    });
+    els.lboxes.addEventListener('dblclick', (e) => {
+        const el = e.target.closest('.re-lbox');
+        const ov = el && st.edit.overlays.find((o) => o.id === el.dataset.id);
+        if (!ov || ov.kind !== 'text') return;
+        selectLayer(ov.id, false);
+        const ta = document.querySelector('#reLayers textarea[data-f="text"]');
+        if (ta) {
+            ta.focus();
+            ta.select();
+        }
+    });
+    window.addEventListener('pointermove', (e) => {
+        const d = st.layDrag;
+        if (!d) return;
+        const ov = st.edit.overlays.find((o) => o.id === d.id);
+        if (!ov) return;
+        const dx = (e.clientX - d.area.left) / d.area.width - d.fx, dy = (e.clientY - d.area.top) / d.area.height - d.fy;
+        const s = d.start, M = X.MIN_BOX, m = d.mode;
+        let { x, y, w, h } = s;
+        if (m === 'move') {
+            x = clamp(s.x + dx, 0, 1 - s.w);
+            y = clamp(s.y + dy, 0, 1 - s.h);
+        } else if (m.length === 2 && d.keep && !e.shiftKey) {
+            // a corner of a picture or a video: its shape stays, the opposite corner stays put
+            const ratio = s.w / s.h, east = m.includes('e'), south = m.includes('s');
+            const ax = east ? s.x : s.x + s.w, ay = south ? s.y : s.y + s.h;
+            let w2 = east ? s.w + dx : s.w - dx;
+            w2 = Math.min(w2, east ? 1 - ax : ax, (south ? 1 - ay : ay) * ratio);
+            w2 = Math.max(w2, M, M * ratio);
+            const h2 = w2 / ratio;
+            w = w2;
+            h = h2;
+            x = clamp(east ? ax : ax - w2, 0, 1 - w2);
+            y = clamp(south ? ay : ay - h2, 0, 1 - h2);
+        } else {
+            if (m.includes('w')) {
+                x = clamp(s.x + dx, 0, s.x + s.w - M);
+                w = s.x + s.w - x;
+            }
+            if (m.includes('e')) w = clamp(s.w + dx, M, 1 - s.x);
+            if (m.includes('n')) {
+                y = clamp(s.y + dy, 0, s.y + s.h - M);
+                h = s.y + s.h - y;
+            }
+            if (m.includes('s')) h = clamp(s.h + dy, M, 1 - s.y);
+        }
+        Object.assign(ov, { x: r4(x), y: r4(y), w: r4(Math.min(w, 1 - r4(x))), h: r4(Math.min(h, 1 - r4(y))) });
+        if (d.el) placeFrame(d.el, ov);
+        drawOver();
+    });
+    window.addEventListener('pointerup', () => {
+        const d = st.layDrag;
+        if (!d) return;
+        st.layDrag = null;
+        if (snap() === st.undo[st.undo.length - 1]) st.undo.pop();
+        else {
+            tidy();
+            changed();
+        }
+    });
+
+    const showTab = (name) => window.dispatchEvent(new CustomEvent('re-tab', { detail: name }));
+
+    /** Choosing a piece or a blur lets go of the chosen layer or effect. */
+    function dropLayerChoice() {
+        if (!st.selLayer && !st.selFx) return;
+        st.selLayer = null;
+        st.selFx = null;
+        st.tlDirty = true;
+        renderLayers();
+        renderEffects();
+        syncLayerBoxes();
+    }
+
+    function selectLayer(id, goThere) {
+        st.selLayer = id || null;
+        if (id) {
+            st.selPiece = null;
+            st.selBlur = null;
+            st.selFx = null;
+            showTab('layers');
+        }
+        const ov = id ? st.edit.overlays.find((o) => o.id === id) : null;
+        if (ov && goThere && !layerOn(ov, st.outT)) {
+            const sp = X.span(ov, st.outDur);
+            if (sp) seekOut(sp[0] + Math.min(0.05, (sp[1] - sp[0]) / 2));
+        }
+        if (ov && ov.kind === 'image') pictureOf(ov);
+        st.tlDirty = true;
+        renderLayers();
+        renderEffects();
+        renderPieces();
+        renderBlurList();
+        renderSelection();
+        tick(true);
+    }
+    function selectFx(id, goThere) {
+        st.selFx = id || null;
+        if (id) {
+            st.selPiece = null;
+            st.selBlur = null;
+            st.selLayer = null;
+            showTab('fx');
+        }
+        const f = id ? st.edit.effects.find((x) => x.id === id) : null;
+        const sp = f ? X.span(f, st.outDur) : null;
+        if (sp && goThere && (st.outT === null || st.outT < sp[0] || st.outT >= sp[1])) seekOut(sp[0] + Math.min(0.05, (sp[1] - sp[0]) / 2));
+        st.tlDirty = true;
+        renderLayers();
+        renderEffects();
+        renderPieces();
+        renderBlurList();
+        renderSelection();
+        tick(true);
+    }
+
+    const KIND_NAME = { image: 'Picture', video: 'Video', text: 'Text' };
+    function layerLabel(ov) {
+        if (ov.name) return ov.name;
+        if (ov.kind === 'text') return ov.text.split('\n')[0].slice(0, 40) || 'Text';
+        const m = st.media.get(Number(ov.mediaId));
+        return (m && m.name) || KIND_NAME[ov.kind];
+    }
+    function fxLabel(f) {
+        if (f.kind === 'look') return f.preset === 'none' ? 'Colour adjust' : X.LOOKS[f.preset] || 'Colour look';
+        if (f.kind === 'vignette') return 'Vignette';
+        return (f.at === 'out' ? 'Fade out to ' : 'Fade in from ') + f.color;
+    }
+    function whenText(o) {
+        if (o.kind === 'fade') return (o.at === 'out' ? 'the last ' : 'the first ') + o.dur + ' s of the copy';
+        if (o.all) return 'whole video';
+        return X.fmt(o.s) + ' – ' + X.fmt(o.e) + (o.s >= st.outDur ? ' (after the copy ends)' : '');
+    }
+
+    /** The chosen part of the copy, else `len` seconds from the player (no len: the whole video). */
+    function newSpan(len) {
+        if (st.sel && st.sel.b - st.sel.a >= 0.1) return { s: r3(st.sel.a), e: r3(st.sel.b) };
+        if (!(len > 0)) return { all: true };
+        const s = r3(clamp(outNow(), 0, Math.max(0, st.outDur - 0.5)));
+        return { s, e: r3(Math.min(st.outDur, s + len)) };
+    }
+    /** The frame's shape (width / height). */
+    const frameRatio = () => {
+        const w = video.videoWidth || (st.d && st.d.recording.width) || 16, h = video.videoHeight || (st.d && st.d.recording.height) || 9;
+        return w / h;
+    };
+    /** A box `w` wide (of the frame) with a file's shape, in a corner. */
+    function boxFor(row, w, corner, fallbackRatio) {
+        const ratio = Number(row.width) > 0 && Number(row.height) > 0 ? Number(row.width) / Number(row.height) : fallbackRatio;
+        let h = (w * frameRatio()) / ratio;
+        if (h > 0.6) {
+            w *= 0.6 / h;
+            h = 0.6;
+        }
+        return Object.assign({ w: r4(w), h: r4(h) }, placeAt({ w, h }, corner));
+    }
+    const PLACES = { tl: 'Top left', tc: 'Top centre', tr: 'Top right', ml: 'Middle left', mc: 'Centre', mr: 'Middle right', bl: 'Bottom left', bc: 'Bottom centre', br: 'Bottom right', full: 'Fill the whole frame' };
+    /** Where a box of that size goes for a place ('tr': top right...), 3% from the edges. */
+    function placeAt(b, where) {
+        if (where === 'full') return { x: 0, y: 0, w: 1, h: 1 };
+        const m = 0.03, row = where[0], col = where[1];
+        const x = col === 'l' ? m : col === 'r' ? 1 - b.w - m : (1 - b.w) / 2;
+        const y = row === 't' ? m : row === 'b' ? 1 - b.h - m : (1 - b.h) / 2;
+        return { x: r4(clamp(x, 0, 1 - b.w)), y: r4(clamp(y, 0, 1 - b.h)) };
+    }
+
+    function canAdd(kind) {
+        if (st.rendering || !st.ready) return false;
+        if (st.edit.overlays.length >= LIMIT_LAYERS) {
+            toast('warning', 'A copy can have at most ' + LIMIT_LAYERS + ' layers.');
+            return false;
+        }
+        if (kind === 'video' && st.edit.overlays.filter((o) => o.kind === 'video').length >= LIMIT_VIDEO_LAYERS) {
+            toast('warning', 'A copy can have at most ' + LIMIT_VIDEO_LAYERS + ' video layers (each is played alongside the recording while the copy is made).');
+            return false;
+        }
+        return true;
+    }
+    function addLayer(kind) {
+        if (!canAdd(kind)) return;
+        if (kind === 'text') {
+            const id = X.uid();
+            const ok = change((ed) => ed.overlays.push(Object.assign({
+                id, kind: 'text', text: 'Your title here', font: 'sans', size: 0.07, color: '#ffffff', bg: '#0f1024', bgOpacity: 0.55,
+                bold: true, italic: false, shadow: false, align: 'center', x: 0.1, y: 0.74, w: 0.8, h: 0.16, opacity: 1, radius: 0.15, fadeIn: 0.3, fadeOut: 0.3,
+            }, newSpan(5))));
+            if (ok) {
+                selectLayer(id, false);
+                const ta = document.querySelector('#reLayers textarea[data-f="text"]');
+                if (ta) {
+                    ta.focus();
+                    ta.select();
+                }
+                toast('success', 'Title added: write it on the right, drag it on the picture.');
+            }
+            return;
+        }
+        openLibrary(kind, (row) => {
+            if (!canAdd(kind)) return;
+            mediaOf(row.id, row);
+            const id = X.uid();
+            const n = st.edit.overlays.filter((o) => o.kind === kind).length;
+            let ov;
+            if (kind === 'image') {
+                ov = Object.assign({ id, kind, mediaId: row.id, fit: 'contain', opacity: 1, radius: 0, fadeIn: 0, fadeOut: 0, mw: row.width || undefined, mh: row.height || undefined },
+                    boxFor(row, 0.16, ['tr', 'tl', 'br', 'bl'][n % 4], 1), newSpan(0));
+            } else {
+                const len = Number(row.duration) || 0;
+                ov = Object.assign({
+                    id, kind, mediaId: row.id, fit: 'cover', opacity: 1, radius: 0.06, fadeIn: 0.3, fadeOut: 0.3, from: 0, sound: true, volume: 0.8, loop: false,
+                    mw: row.width || undefined, mh: row.height || undefined, len: len || undefined,
+                }, boxFor(row, 0.3, ['br', 'bl', 'tr', 'tl'][n % 4], 16 / 9), newSpan(len > 0 ? Math.min(len, st.outDur) : 10));
+            }
+            if (change((ed) => ed.overlays.push(ov))) {
+                selectLayer(id, true);
+                toast('success', (kind === 'image' ? 'Picture' : 'Video') + ' added on top. Drag it on the picture, pull a corner to resize it.');
+            }
+        });
+    }
+    function layerAct(id, act) {
+        const i = st.edit.overlays.findIndex((o) => o.id === id);
+        if (i < 0) return;
+        const ov = st.edit.overlays[i];
+        if (act === 'vis') change((ed) => { ed.overlays[i].hidden = !ov.hidden; });
+        else if (act === 'lock') change((ed) => { ed.overlays[i].locked = !ov.locked; });
+        else if (act === 'up' && i < st.edit.overlays.length - 1) change((ed) => { ed.overlays = X.move(ed.overlays, i, i + 1); });
+        else if (act === 'down' && i > 0) change((ed) => { ed.overlays = X.move(ed.overlays, i, i - 1); });
+        else if (act === 'dup') {
+            if (!canAdd(ov.kind)) return;
+            const copy = JSON.parse(JSON.stringify(ov));
+            copy.id = X.uid();
+            delete copy.locked;
+            copy.x = r4(clamp(ov.x + 0.03, 0, 1 - ov.w));
+            copy.y = r4(clamp(ov.y + 0.03, 0, 1 - ov.h));
+            if (copy.name) copy.name = (copy.name + ' copy').slice(0, 60);
+            if (change((ed) => ed.overlays.splice(i + 1, 0, copy))) selectLayer(copy.id, false);
+        } else if (act === 'del') {
+            if (change((ed) => { ed.overlays = ed.overlays.filter((o) => o.id !== id); })) toast('success', 'Layer removed. Undo with U.');
+        } else if (act === 'replace') {
+            openLibrary(ov.kind, (row) => {
+                mediaOf(row.id, row);
+                change((ed) => {
+                    const o = ed.overlays.find((x) => x.id === id);
+                    if (!o) return;
+                    o.mediaId = row.id;
+                    o.mw = row.width || undefined;
+                    o.mh = row.height || undefined;
+                    if (o.kind === 'video') o.len = Number(row.duration) || undefined;
+                });
+            });
+        } else if (act === 'sHere' || act === 'eHere') {
+            setTimes(id, 'overlays', act === 'sHere' ? 's' : 'e', r3(outNow()));
+        }
+    }
+    function addLook(preset) {
+        if (st.rendering || !st.ready) return;
+        const id = X.uid();
+        if (change((ed) => ed.effects.push(Object.assign({ id, kind: 'look', preset, amount: 1, brightness: 1, contrast: 1, saturation: 1 }, newSpan(0))))) {
+            selectFx(id, true);
+            if (preset === 'none') toast('info', 'Move the sliders to change the brightness, contrast and colour.');
+        }
+    }
+    function addEffect(kind) {
+        if (st.rendering || !st.ready) return;
+        if (kind === 'in' || kind === 'out') {
+            const has = st.edit.effects.find((f) => f.kind === 'fade' && f.at === kind);
+            if (has) {
+                selectFx(has.id, true);
+                toast('info', 'The copy already fades ' + kind + '. Change it on the right.');
+                return;
+            }
+        }
+        const id = X.uid();
+        const f = kind === 'vignette' ? Object.assign({ id, kind: 'vignette', amount: 0.5, size: 0.45 }, newSpan(0)) : { id, kind: 'fade', at: kind, dur: 1, color: 'black' };
+        if (change((ed) => ed.effects.push(f))) selectFx(id, true);
+    }
+    function fxAct(id, act) {
+        const i = st.edit.effects.findIndex((f) => f.id === id);
+        if (i < 0) return;
+        const f = st.edit.effects[i];
+        if (act === 'vis') change((ed) => { ed.effects[i].hidden = !f.hidden; });
+        else if (act === 'up' && i > 0) change((ed) => { ed.effects = X.move(ed.effects, i, i - 1); });
+        else if (act === 'down' && i < st.edit.effects.length - 1) change((ed) => { ed.effects = X.move(ed.effects, i, i + 1); });
+        else if (act === 'del') change((ed) => { ed.effects = ed.effects.filter((x) => x.id !== id); });
+        else if (act === 'sHere' || act === 'eHere') setTimes(id, 'effects', act === 'sHere' ? 's' : 'e', r3(outNow()));
+    }
+    /** A start or an end (on the copy) set, the other end kept after it. */
+    function setTimes(id, list, f, t) {
+        return change((ed) => {
+            const o = ed[list].find((x) => x.id === id);
+            if (!o) return;
+            if (o.all) {
+                delete o.all;
+                o.s = 0;
+                o.e = r3(st.outDur);
+            }
+            o[f] = r3(clamp(t, 0, st.outDur));
+            if (o.e - o.s < 0.1) {
+                if (f === 's') o.e = r3(Math.min(Math.max(st.outDur, o.s + 0.1), o.s + 5));
+                else o.s = r3(Math.max(0, o.e - 5));
+            }
+        });
+    }
+    function deleteLayer(id) {
+        layerAct(id, 'del');
+    }
+
+    // ---------------- the Layers and Effects tabs ----------------
+
+    const opts = (map, cur) => Object.keys(map).map((k) => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(map[k]) + '</option>').join('');
+    const pct = (v) => Math.round(Number(v) * 100) + '%';
+    const iconBtn = (act, icon, title, o) => {
+        o = o || {};
+        return '<button type="button" class="btn btn-sm btn-light' + (o.cls ? ' ' + o.cls : '') + '" data-act="' + act + '" title="' + esc(title) + '" aria-label="' + esc(title) + '"'
+            + (o.pressed !== undefined ? ' aria-pressed="' + (o.pressed ? 'true' : 'false') + '"' : '') + (o.disabled ? ' disabled' : '') + '>' + ico(icon) + '</button>';
+    };
+    const checkF = (f, on, label, disabled) => '<label class="re-check"><input type="checkbox" class="form-check-input" data-f="' + f + '"' + (on ? ' checked' : '') + (disabled ? ' disabled' : '') + '> ' + esc(label) + '</label>';
+    const rangeF = (f, v, min, max, step, label, disabled) => '<span class="re-pl">' + esc(label) + '</span><div class="re-pv"><input type="range" class="form-range" data-f="' + f + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '" aria-label="' + esc(label) + '"' + (disabled ? ' disabled' : '') + '><span class="small text-dark re-pct">' + pct(v) + '</span></div>';
+    function timeF(o) {
+        let h = '<span class="re-pl">When</span><div class="re-pv">' + checkF('all', !!o.all, 'Whole video') + '</div>';
+        if (!o.all) {
+            h += '<span class="re-pl">From – to</span><div class="re-pv">'
+                + '<input class="form-control form-control-sm re-t" data-f="s" value="' + esc(X.fmt(o.s)) + '" aria-label="Starts at (on the copy)">'
+                + '<span class="text-secondary">–</span>'
+                + '<input class="form-control form-control-sm re-t" data-f="e" value="' + esc(X.fmt(o.e)) + '" aria-label="Ends at (on the copy)">'
+                + '<button type="button" class="btn btn-sm btn-light" data-act="sHere" title="Start where the player is">Start here</button>'
+                + '<button type="button" class="btn btn-sm btn-light" data-act="eHere" title="End where the player is">End here</button></div>';
+        }
+        return h;
+    }
+    function layerProps(ov) {
+        let h = '<div class="re-props">';
+        h += '<label class="re-pl" for="reLName">Name</label><div class="re-pv"><input class="form-control form-control-sm" id="reLName" data-f="name" maxlength="60" placeholder="' + esc(layerLabel(ov)) + '" value="' + esc(ov.name || '') + '"></div>';
+        if (ov.kind === 'text') {
+            h += '<label class="re-pl" for="reLText">Words</label><div class="re-pv"><textarea class="form-control form-control-sm" id="reLText" data-f="text" rows="2" maxlength="' + X.MAX_TEXT + '">' + esc(ov.text) + '</textarea></div>';
+            h += '<span class="re-pl">Font</span><div class="re-pv"><select class="form-select form-select-sm" data-f="font" aria-label="Font">' + opts(X.FONT_NAMES, ov.font) + '</select>'
+                + '<select class="form-select form-select-sm" data-f="align" aria-label="Alignment">' + opts({ left: 'Left', center: 'Centre', right: 'Right' }, ov.align) + '</select></div>';
+            h += rangeF('size', ov.size, 0.02, 0.3, 0.005, 'Size');
+            h += '<span class="re-pl">Colour</span><div class="re-pv"><input type="color" data-f="color" value="' + esc(ov.color) + '" aria-label="Text colour">'
+                + checkF('bold', ov.bold, 'Bold') + checkF('italic', ov.italic, 'Italic') + checkF('shadow', ov.shadow, 'Shadow') + '</div>';
+            h += '<span class="re-pl">Background</span><div class="re-pv">' + checkF('bgOn', !!ov.bg, 'On')
+                + '<input type="color" data-f="bg" value="' + esc(ov.bg || '#0f1024') + '" aria-label="Background colour"' + (ov.bg ? '' : ' disabled') + '></div>';
+            if (ov.bg) h += rangeF('bgOpacity', ov.bgOpacity, 0, 1, 0.05, 'Background');
+        } else {
+            h += '<span class="re-pl">Fit</span><div class="re-pv"><select class="form-select form-select-sm" data-f="fit" aria-label="Fit">'
+                + opts({ contain: 'All of it in the box', cover: 'Fill the box (crop)' }, ov.fit) + '</select>'
+                + '<button type="button" class="btn btn-sm btn-light" data-act="replace">' + ico(ov.kind === 'image' ? 'image' : 'video') + ' Replace</button></div>';
+        }
+        if (ov.kind === 'video') {
+            h += '<span class="re-pl">Clip from</span><div class="re-pv"><input class="form-control form-control-sm re-t" data-f="from" value="' + esc(X.fmt(ov.from)) + '" aria-label="Where in the clip it starts">'
+                + checkF('loop', ov.loop, 'Loop') + (clipLen(ov) ? '<span class="small text-secondary">of ' + esc(X.fmt(clipLen(ov))) + '</span>' : '') + '</div>';
+            h += '<span class="re-pl">Sound</span><div class="re-pv">' + checkF('sound', ov.sound, 'On')
+                + '<input type="range" class="form-range" data-f="volume" min="0" max="1" step="0.05" value="' + ov.volume + '" aria-label="Volume"' + (ov.sound ? '' : ' disabled') + '><span class="small text-dark re-pct">' + pct(ov.volume) + '</span></div>';
+        }
+        h += timeF(ov);
+        h += '<span class="re-pl">Place</span><div class="re-pv"><select class="form-select form-select-sm" data-f="place" aria-label="Move it to"><option value="">Move to…</option>' + opts(PLACES, '') + '</select></div>';
+        h += rangeF('opacity', ov.opacity, 0, 1, 0.05, 'Opacity');
+        h += rangeF('radius', ov.radius, 0, 0.5, 0.01, 'Corners');
+        h += '<span class="re-pl">Fade</span><div class="re-pv">in <input type="number" class="form-control form-control-sm re-num" data-f="fadeIn" min="0" max="' + X.MAX_FADE + '" step="0.1" value="' + ov.fadeIn + '" aria-label="Fade in (seconds)"> s · out '
+            + '<input type="number" class="form-control form-control-sm re-num" data-f="fadeOut" min="0" max="' + X.MAX_FADE + '" step="0.1" value="' + ov.fadeOut + '" aria-label="Fade out (seconds)"> s</div>';
+        return h + '</div>';
+    }
+    function renderLayers() {
+        const list = st.edit.overlays.slice().reverse(); // the top layer first
+        setText('#reLayersN', list.length);
+        toggleClass('#reLayersN', 'is-zero', !list.length);
+        if (!list.length) {
+            setHtml('#reLayers', empty('No layers yet. Add a picture or a logo, a video on top, or a title: each sits over the picture for the whole video or a part of it.'));
+            return;
+        }
+        setHtml('#reLayers', list.map((ov, k) => {
+            const sel = ov.id === st.selLayer, m = ov.mediaId ? mediaOf(ov.mediaId) : null;
+            if (ov.kind === 'image') pictureOf(ov);
+            let thumb;
+            if (ov.kind === 'text') thumb = '<span class="re-lthumb is-text">Aa</span>';
+            else if (ov.kind === 'image') thumb = '<span class="re-lthumb is-image">' + (m && !m.failed ? '<img src="' + esc(m.thumb || m.url) + '" alt="">' : ico('image')) + '</span>';
+            else thumb = '<span class="re-lthumb is-video">' + (m && m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : ico('video')) + '</span>';
+            const missing = m && m.failed ? '<small class="text-danger">' + ico('triangle-alert') + ' This file could not be loaded (deleted from your library?). Replace it or remove the layer.</small>' : '';
+            return '<div class="re-item re-layer' + (sel ? ' is-sel' : '') + (ov.hidden ? ' is-hidden' : '') + '" data-id="' + esc(ov.id) + '">'
+                + '<div class="re-lhead">' + thumb
+                + '<span class="re-lname"><b>' + esc(layerLabel(ov)) + '</b><small>' + esc(KIND_NAME[ov.kind] + ' · ' + whenText(ov)) + '</small>' + missing + '</span>'
+                + '<span class="re-acts">'
+                + iconBtn('vis', ov.hidden ? 'eye-off' : 'eye', ov.hidden ? 'Show it' : 'Hide it', { pressed: !!ov.hidden })
+                + iconBtn('lock', ov.locked ? 'lock' : 'lock-open', ov.locked ? 'Unlock it' : 'Lock it (it cannot be moved by mistake)', { pressed: !!ov.locked })
+                + iconBtn('up', 'arrow-up', 'Bring forward', { disabled: k === 0 })
+                + iconBtn('down', 'arrow-down', 'Send back', { disabled: k === list.length - 1 })
+                + iconBtn('dup', 'copy', 'Duplicate')
+                + iconBtn('del', 'trash-2', 'Remove', { cls: 'text-danger' })
+                + '</span></div>'
+                + (sel ? layerProps(ov) : '')
+                + '</div>';
+        }).join(''));
+    }
+    function fxProps(f) {
+        let h = '<div class="re-props">';
+        if (f.kind === 'look') {
+            h += '<span class="re-pl">Look</span><div class="re-pv"><select class="form-select form-select-sm" data-f="preset" aria-label="Look">' + opts(X.LOOKS, f.preset) + '</select></div>';
+            if (f.preset !== 'none') h += rangeF('amount', f.amount, 0, 1, 0.05, 'Strength');
+            h += rangeF('brightness', f.brightness, 0.5, 1.5, 0.01, 'Brightness');
+            h += rangeF('contrast', f.contrast, 0.5, 1.5, 0.01, 'Contrast');
+            h += rangeF('saturation', f.saturation, 0, 2, 0.01, 'Colour');
+            h += timeF(f);
+        } else if (f.kind === 'vignette') {
+            h += rangeF('amount', f.amount, 0, 1, 0.05, 'Darkness');
+            h += rangeF('size', f.size, 0, 0.9, 0.05, 'Clear middle');
+            h += timeF(f);
+        } else {
+            h += '<span class="re-pl">Fade</span><div class="re-pv"><select class="form-select form-select-sm" data-f="at" aria-label="When">' + opts({ in: 'In, at the start', out: 'Out, at the end' }, f.at) + '</select>'
+                + '<select class="form-select form-select-sm" data-f="color" aria-label="Colour">' + opts({ black: 'Black', white: 'White' }, f.color) + '</select></div>';
+            h += '<span class="re-pl">Length</span><div class="re-pv"><input type="number" class="form-control form-control-sm re-num" data-f="dur" min="0.1" max="' + X.MAX_FADE + '" step="0.1" value="' + f.dur + '" aria-label="Length (seconds)"> s</div>';
+        }
+        return h + '</div>';
+    }
+    function renderEffects() {
+        const list = st.edit.effects;
+        setText('#reEffectsN', list.length);
+        toggleClass('#reEffectsN', 'is-zero', !list.length);
+        if (!list.length) {
+            setHtml('#reEffects', empty('No effects yet. Pick a colour look above, or add a vignette or a fade.'));
+            return;
+        }
+        setHtml('#reEffects', list.map((f, i) => {
+            const sel = f.id === st.selFx;
+            const icon = f.kind === 'look' ? 'palette' : f.kind === 'vignette' ? 'aperture' : f.at === 'out' ? 'sunset' : 'sunrise';
+            return '<div class="re-item re-fx' + (sel ? ' is-sel' : '') + (f.hidden ? ' is-hidden' : '') + '" data-id="' + esc(f.id) + '">'
+                + '<div class="re-lhead"><span class="re-lthumb is-fx">' + ico(icon) + '</span>'
+                + '<span class="re-lname"><b>' + esc(fxLabel(f)) + '</b><small>' + esc(whenText(f)) + '</small></span>'
+                + '<span class="re-acts">'
+                + iconBtn('vis', f.hidden ? 'eye-off' : 'eye', f.hidden ? 'Turn it on' : 'Turn it off', { pressed: !!f.hidden })
+                + (f.kind === 'look' ? iconBtn('up', 'arrow-up', 'Apply earlier', { disabled: i === 0 }) + iconBtn('down', 'arrow-down', 'Apply later', { disabled: i === list.length - 1 }) : '')
+                + iconBtn('del', 'trash-2', 'Remove', { cls: 'text-danger' })
+                + '</span></div>'
+                + (sel ? fxProps(f) : '')
+                + '</div>';
+        }).join(''));
+    }
+
+    /** A field of a layer or an effect: a slider or a colour moves it at once (one undo step when let go), the rest on change. */
+    function fieldValue(input) {
+        if (input.type === 'checkbox') return input.checked;
+        if (input.type === 'range' || input.type === 'number') return Number(input.value);
+        return String(input.value);
+    }
+    /** Sets field f of item o (a layer or an effect) to v; false when v cannot be used. */
+    function setField(o, f, v) {
+        if (f === 'all') {
+            if (v) {
+                o.all = true;
+                delete o.s;
+                delete o.e;
+            } else {
+                delete o.all;
+                const s = r3(clamp(outNow(), 0, Math.max(0, st.outDur - 1)));
+                o.s = s;
+                o.e = r3(Math.min(st.outDur, s + 5));
+            }
+        } else if (f === 's' || f === 'e' || f === 'from') {
+            const t = X.parseTime(v);
+            if (t === null) return false;
+            o[f] = r3(Math.max(0, t));
+            if (f !== 'from' && o.e - o.s < 0.1) {
+                if (f === 's') o.e = r3(o.s + 1);
+                else o.s = r3(Math.max(0, o.e - 1));
+            }
+        } else if (f === 'text') {
+            if (!String(v).trim()) return false;
+            o.text = String(v).slice(0, X.MAX_TEXT);
+        } else if (f === 'bgOn') {
+            o.bg = v ? o.bg || '#0f1024' : '';
+        } else if (f === 'place') {
+            if (!v) return false;
+            const p = placeAt(o, v);
+            Object.assign(o, p);
+        } else if (f === 'fadeIn' || f === 'fadeOut' || f === 'dur') {
+            if (!isFinite(v)) return false;
+            o[f] = r3(clamp(v, f === 'dur' ? 0.1 : 0, X.MAX_FADE));
+        } else {
+            o[f] = v;
+        }
+        return true;
+    }
+    function wirePanel(root, list, onAct, onSelect) {
+        const itemOfEl = (el) => el.closest('.re-item[data-id]');
+        const find = (ed, id) => ed[list].find((x) => x.id === id);
+        root.addEventListener('input', (e) => {
+            const input = e.target.closest('input, textarea');
+            const it = input && itemOfEl(input);
+            if (!it || !input.dataset.f) return;
+            const type = input.tagName === 'TEXTAREA' ? 'textarea' : input.type;
+            if (!['range', 'color', 'textarea', 'text'].includes(type) || ['s', 'e', 'from'].includes(input.dataset.f)) return;
+            const pctEl = input.type === 'range' ? input.parentNode.querySelector('.re-pct') : null;
+            if (pctEl) pctEl.textContent = pct(input.value);
+            const id = it.dataset.id, f = input.dataset.f, v = fieldValue(input);
+            live((ed) => {
+                const o = find(ed, id);
+                if (o) setField(o, f, f === 'name' ? oneLine(v, 60) : v);
+            });
+        });
+        root.addEventListener('change', (e) => {
+            const input = e.target.closest('input, select, textarea');
+            const it = input && itemOfEl(input);
+            if (!it || !input.dataset.f) return;
+            const id = it.dataset.id, f = input.dataset.f, v = fieldValue(input);
+            let ok = true;
+            live((ed) => {
+                const o = find(ed, id);
+                if (o) ok = setField(o, f, f === 'name' ? oneLine(v, 60) : v);
+            });
+            if (!ok && (f === 's' || f === 'e' || f === 'from')) toast('warning', 'Write times like 12:03.5 (minutes:seconds).');
+            else if (!ok && f === 'text') toast('info', 'A title needs some words. Remove the layer if it is not wanted.');
+            commitLive();
+        });
+        root.addEventListener('click', (e) => {
+            const actBtn = e.target.closest('[data-act]');
+            const it = actBtn ? itemOfEl(actBtn) : itemOfEl(e.target);
+            if (actBtn && it && root.contains(actBtn)) {
+                e.stopPropagation();
+                onAct(it.dataset.id, actBtn.dataset.act);
+                return;
+            }
+            if (!it || e.target.closest('input, select, textarea, button, label, .re-props')) return;
+            onSelect(it.dataset.id);
+        });
+    }
+    wirePanel($id('reLayers'), 'overlays', layerAct, (id) => selectLayer(st.selLayer === id ? null : id, true));
+    wirePanel($id('reEffects'), 'effects', fxAct, (id) => selectFx(st.selFx === id ? null : id, true));
+    $id('reLayersTab').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-add]');
+        if (b) addLayer(b.dataset.add);
+    });
+    $id('reEffectsTab').addEventListener('click', (e) => {
+        const look = e.target.closest('[data-look]');
+        if (look) addLook(look.dataset.look);
+        const fxBtn = e.target.closest('[data-fx]');
+        if (fxBtn) addEffect(fxBtn.dataset.fx);
+    });
+    // a thumbnail that cannot load (a video with none): the kind's icon instead
+    document.addEventListener('error', (e) => {
+        const img = e.target;
+        if (img && img.tagName === 'IMG' && img.closest('.re-lthumb, .re-lib-thumb')) {
+            const box = img.parentNode;
+            img.remove();
+            box.innerHTML = ico(box.classList.contains('is-video') ? 'video' : 'image');
+        }
+    }, true);
+
+    // ---------------- the library picker ----------------
+
+    const lib = { kind: null, onPick: null, busy: false, rows: [] };
+    const libDlg = $id('reLibModal');
+    function closeLibrary() {
+        if (lib.busy) return;
+        lib.onPick = null;
+        if (libDlg.close) libDlg.close();
+        else libDlg.removeAttribute('open');
+    }
+    function openLibrary(kind, onPick) {
+        if (!C.media || !C.media.library) {
+            toast('error', 'The library cannot be opened from here.');
+            return;
+        }
+        lib.kind = kind;
+        lib.onPick = onPick;
+        setText('#reLibTitle', kind === 'image' ? 'Choose a picture or a logo' : 'Choose a video to put on top');
+        setText('#reLibSub', kind === 'image'
+            ? 'From your library (your brand logos are here too), or upload one from this computer: PNG with a see-through background works best for logos.'
+            : 'From your library (recordings, clips, edited copies, uploads), or upload one from this computer. It plays in a box over the recording.');
+        const file = $id('reLibFile');
+        file.value = '';
+        file.accept = kind === 'image' ? 'image/png,image/jpeg,image/webp,image/gif' : 'video/mp4,video/webm,video/quicktime,video/x-matroska,video/x-m4v';
+        setHtml('#reLibUpload', ico('upload') + ' Upload ' + (kind === 'image' ? 'a picture' : 'a video') + ' from this computer');
+        setText('#reLibProgress', '');
+        toggleClass('#reLibProgress', 'is-error', false);
+        setHtml('#reLibGrid', '<div class="re-lib-empty"><span class="mr-spin"></span></div>');
+        if (libDlg.showModal) {
+            if (!libDlg.open) libDlg.showModal();
+        } else libDlg.setAttribute('open', '');
+        Studio.get(C.media.library, { kind, per: 100 }).then((res) => {
+            if (lib.kind !== kind) return;
+            renderLibrary((res && res.data) || []);
+        }).catch((e) => setHtml('#reLibGrid', '<div class="re-lib-empty text-danger">' + esc(e.message) + '</div>'));
+    }
+    function renderLibrary(rows) {
+        lib.rows = rows.filter((r) => r && r.kind === lib.kind && r.url && r.status === 'ready');
+        lib.rows.forEach((r) => mediaOf(r.id, r));
+        if (!lib.rows.length) {
+            setHtml('#reLibGrid', '<div class="re-lib-empty">' + (lib.kind === 'image' ? 'No pictures in your library yet.' : 'No videos in your library yet.') + ' Upload one from this computer.</div>');
+            return;
+        }
+        setHtml('#reLibGrid', lib.rows.map((r) => {
+            const thumb = r.thumb || (r.kind === 'image' ? r.url : null);
+            const meta = [r.sourceLabel, r.duration ? X.fmt(r.duration) : '', r.width && r.height ? r.width + '×' + r.height : '', r.sizeLabel].filter(Boolean).join(' · ');
+            return '<button type="button" class="re-lib-item" data-id="' + Number(r.id) + '">'
+                + '<span class="re-lib-thumb' + (r.kind === 'video' ? ' is-video' : '') + '">' + (thumb ? '<img src="' + esc(X.sameOrigin(thumb)) + '" alt="" loading="lazy">' : ico(r.kind === 'video' ? 'video' : 'image')) + '</span>'
+                + '<span class="re-lib-name" title="' + esc(r.name) + '">' + esc(r.name) + '</span>'
+                + '<span class="re-lib-meta">' + esc(meta) + '</span></button>';
+        }).join(''));
+    }
+    function pick(row) {
+        const fn = lib.onPick;
+        lib.busy = false;
+        closeLibrary();
+        if (fn) fn(row);
+    }
+    $id('reLibGrid').addEventListener('click', (e) => {
+        const b = e.target.closest('.re-lib-item');
+        if (!b || lib.busy) return;
+        const row = lib.rows.find((r) => Number(r.id) === Number(b.dataset.id));
+        if (row) pick(row);
+    });
+    $id('reLibClose').addEventListener('click', closeLibrary);
+    libDlg.addEventListener('cancel', (e) => {
+        e.preventDefault();
+        closeLibrary();
+    });
+    libDlg.addEventListener('click', (e) => {
+        if (e.target === libDlg) closeLibrary(); // the backdrop
+    });
+    $id('reLibFile').addEventListener('change', async function () {
+        const file = this.files && this.files[0];
+        if (!file || lib.busy) return;
+        const kind = Studio.kindOf(file.type, file.name);
+        const prog = $id('reLibProgress');
+        prog.classList.remove('is-error');
+        if (kind !== lib.kind) {
+            prog.classList.add('is-error');
+            prog.textContent = lib.kind === 'image' ? 'That is not a picture (PNG, JPEG, WebP or GIF).' : 'That is not a video (MP4, WebM or MOV).';
+            return;
+        }
+        lib.busy = true;
+        $id('reLibUpload').classList.add('is-busy');
+        prog.textContent = 'Uploading ' + file.name + '…';
+        try {
+            const row = await Studio.upload(file, { source: 'upload', name: file.name }, (p) => {
+                prog.textContent = 'Uploading ' + file.name + '… ' + Math.round(p * 100) + '%';
+            });
+            mediaOf(row.id, row);
+            prog.textContent = '';
+            pick(row);
+        } catch (e) {
+            lib.busy = false;
+            prog.classList.add('is-error');
+            prog.textContent = e.message || 'The upload did not finish. Try again.';
+        } finally {
+            lib.busy = false;
+            $id('reLibUpload').classList.remove('is-busy');
+            this.value = '';
+        }
+    });
+
     // ---------------- the timeline: the copy, piece after piece ----------------
 
     const TL = { ruler: 22, thumbs: 56, wave: 46, gap: 4, row: 16 };
@@ -1711,11 +3681,34 @@
         st.cache = { bars, count: Math.max(1, rows.length) };
         return st.cache;
     }
+    const LAY_ROWS = 8;
+    /**
+     * The layers (top layer first) and the effects on the copy's own times: a bar
+     * each, on rows that do not overlap. A video that is not looped ends with its clip.
+     */
+    function layerBars() {
+        if (st.lcache) return st.lcache;
+        const items = st.edit.overlays.slice().reverse().map((o) => ({ it: 'layer', o })).concat(st.edit.effects.map((o) => ({ it: 'fx', o })));
+        const bars = [], rows = [];
+        for (const { it, o } of items) {
+            const sp = X.span(o, st.outDur);
+            if (!sp) continue;
+            const a = sp[0], b = it === 'layer' ? X.layerEnd(o, sp, clipLen(o)) : sp[1];
+            if (b - a < 1e-3) continue;
+            let r = 0;
+            while (rows[r] && rows[r].some(([p, q]) => a < q - 1e-3 && b > p + 1e-3)) r++;
+            (rows[r] = rows[r] || []).push([a, b]);
+            bars.push({ id: o.id, it, o, oa: a, ob: b, row: Math.min(LAY_ROWS - 1, r) });
+        }
+        st.lcache = { bars, count: Math.max(1, rows.length) };
+        return st.lcache;
+    }
     function tlLayout() {
-        const bb = blurBars();
+        const bb = blurBars(), lb = layerBars();
         const thumbsY = TL.ruler + 2, waveY = thumbsY + TL.thumbs + TL.gap, blurY = waveY + TL.wave + TL.gap;
         const blurH = Math.min(8, bb.count) * TL.row + 6;
-        return { thumbsY, waveY, blurY, blurH, h: blurY + blurH + 2, bars: bb.bars, trackH: waveY + TL.wave - thumbsY };
+        const layY = blurY + blurH + TL.gap, layH = Math.min(LAY_ROWS, lb.count) * TL.row + 6;
+        return { thumbsY, waveY, blurY, blurH, layY, layH, h: layY + layH + 2, bars: bb.bars, lbars: lb.bars, trackH: waveY + TL.wave - thumbsY };
     }
     const MAX_PPS = 240;
     const tlLen = () => Math.max(0.001, st.outDur || st.dur || 1);
@@ -1760,6 +3753,7 @@
             wave: v('--re-wave', '#556ee6'), cut: v('--re-cut', '#f46a6a'), mute: v('--re-mute', '#f1b44c'),
             blur: v('--re-blurbar', '#8b5cf6'), pix: v('--re-pixbar', '#0ea5a4'), sel: v('--re-sel', '#556ee6'), play: v('--re-play', '#e83e8c'),
             edge: v('--re-piece-edge', 'rgba(20, 22, 41, .38)'), bg: v('--re-bg', '#ffffff'),
+            image: v('--re-lay-image', '#2563eb'), video: v('--re-lay-video', '#db2777'), text: v('--re-lay-text', '#059669'), fx: v('--re-lay-fx', '#b45309'),
         };
     }
     function makePatterns(g, col) {
@@ -1848,6 +3842,7 @@
         const endX = xOf(st.outDur);
         g.fillStyle = col.lane;
         g.fillRect(0, L.blurY, Math.max(0, Math.min(w, endX)), L.blurH);
+        g.fillRect(0, L.layY, Math.max(0, Math.min(w, endX)), L.layH);
 
         // the pieces: each shows the pictures and the sound of the part of the original it keeps
         const drag = st.tlDrag && st.tlDrag.mode === 'move' ? st.tlDrag : null;
@@ -1969,6 +3964,38 @@
             g.fillText('Blurs show here (press B)', 8, L.blurY + L.blurH / 2);
         }
 
+        // layers and effects: on the copy's own times
+        for (const bar of L.lbars) {
+            if (bar.ob < t0 || bar.oa > t1) continue;
+            const o = bar.o, y = L.layY + 3 + bar.row * TL.row;
+            const x = xOf(bar.oa), x2 = xOf(bar.ob);
+            const sel = bar.it === 'layer' ? o.id === st.selLayer : o.id === st.selFx;
+            g.fillStyle = bar.it === 'fx' ? col.fx : col[o.kind] || col.sel;
+            g.globalAlpha = o.hidden ? 0.3 : sel ? 1 : 0.8;
+            roundBox(g, x, y, Math.max(3, x2 - x), TL.row - 3, 4);
+            g.fill();
+            g.globalAlpha = 1;
+            if (sel) {
+                g.strokeStyle = col.text;
+                g.lineWidth = 2;
+                g.stroke();
+            }
+            if (x2 - x > 40) {
+                g.fillStyle = '#fff';
+                g.save();
+                g.beginPath();
+                g.rect(Math.max(0, x), y, x2 - Math.max(0, x), TL.row);
+                g.clip();
+                const name = bar.it === 'layer' ? layerLabel(o) : fxLabel(o);
+                g.fillText(name + (o.locked ? ' · locked' : '') + (o.hidden ? ' · hidden' : ''), Math.max(0, x) + 5, y + (TL.row - 3) / 2);
+                g.restore();
+            }
+        }
+        if (!L.lbars.length) {
+            g.fillStyle = col.text;
+            g.fillText(st.edit.overlays.length || st.edit.effects.length ? 'Layers and effects after the end of the copy are not shown' : 'Layers and effects show here (press T for a title)', 8, L.layY + L.layH / 2);
+        }
+
         // the chosen part, the mark-in
         if (st.sel) {
             const x = xOf(st.sel.a), x2 = xOf(st.sel.b);
@@ -2022,6 +4049,21 @@
         const tol = (st.touch ? 14 : 6) / pps;
         if (y < L.thumbsY) return { zone: 'ruler', o, head: Math.abs(x - (outNow() - st.view.start) * pps) <= (st.touch ? 18 : 8) };
         if (raw > st.outDur + tol) return { zone: 'lane', o };
+        if (y >= L.layY) {
+            for (let i = L.lbars.length - 1; i >= 0; i--) {
+                const bar = L.lbars[i];
+                const ry = L.layY + 3 + bar.row * TL.row;
+                if (y >= ry && y <= ry + TL.row - 2 && o >= bar.oa - tol && o <= bar.ob + tol) {
+                    const item = bar.o;
+                    let edge = Math.abs(o - bar.oa) <= tol ? 's' : Math.abs(o - bar.ob) <= tol ? 'e' : 'body';
+                    // a locked layer stays put; a fade only has its inner edge
+                    if ((bar.it === 'layer' && item.locked) || (item.kind === 'fade' && edge !== (item.at === 'out' ? 's' : 'e'))) edge = 'body';
+                    const fixed = (bar.it === 'layer' && item.locked) || (edge === 'body' && (item.all || item.kind === 'fade'));
+                    return { zone: 'lay', id: bar.id, bar, edge, fixed, o };
+                }
+            }
+            return { zone: 'lane', o };
+        }
         if (y >= L.blurY) {
             for (let i = L.bars.length - 1; i >= 0; i--) {
                 const bar = L.bars[i];
@@ -2080,6 +4122,15 @@
             const b = st.edit.blurs.find((x) => x.id === h.id);
             pushUndo();
             st.tlDrag = { mode: 'blur', id: h.id, edge: h.edge, o0: h.o, s0: b.s, e0: b.e, g: h.bar.g };
+        } else if (h.zone === 'lay') {
+            const bar = h.bar, o = bar.o;
+            if (bar.it === 'layer') selectLayer(h.id, false);
+            else selectFx(h.id, false);
+            if (!h.fixed) pushUndo();
+            st.tlDrag = {
+                mode: 'lay', list: bar.it === 'layer' ? 'overlays' : 'effects', id: h.id, edge: h.edge, fixed: h.fixed, x0: p.x, o0: h.o, moved: false,
+                s0: bar.oa, e0: bar.ob, dur0: o.dur,
+            };
         } else {
             st.tlDrag = { mode: 'range', a: h.o, x0: p.x, moved: false };
         }
@@ -2090,7 +4141,8 @@
         if (!d) {
             const h = hitTest(p.x, p.y);
             els.canvas.style.cursor = h.zone === 'ruler' ? (h.head ? 'ew-resize' : 'text')
-                : (h.edge === 's' || h.edge === 'e') ? 'ew-resize' : (h.zone === 'piece' || h.zone === 'blur') ? 'grab' : 'crosshair';
+                : (h.edge === 's' || h.edge === 'e') ? 'ew-resize' : h.zone === 'lay' ? (h.fixed ? 'pointer' : 'grab')
+                    : (h.zone === 'piece' || h.zone === 'blur') ? 'grab' : 'crosshair';
             return;
         }
         if (d.mode === 'pan') {
@@ -2160,6 +4212,34 @@
             st.cache = null;
             st.tlDirty = true;
             drawTimeline();
+        } else if (d.mode === 'lay') {
+            if (d.fixed || (!d.moved && Math.abs(p.x - d.x0) <= 3)) return;
+            d.moved = true;
+            const it = st.edit[d.list].find((x) => x.id === d.id);
+            if (!it) return;
+            const delta = (p.x - d.x0) / st.view.pps, end = st.outDur;
+            if (it.kind === 'fade') {
+                it.dur = r3(clamp(it.at === 'out' ? d.dur0 - delta : d.dur0 + delta, 0.1, Math.min(X.MAX_FADE, end)));
+            } else {
+                // a "whole video" item gets times of its own once an edge is pulled
+                delete it.all;
+                if (d.edge === 'body') {
+                    const len = d.e0 - d.s0, s = clamp(d.s0 + delta, 0, Math.max(0, end - len));
+                    it.s = r3(s);
+                    it.e = r3(s + len);
+                } else if (d.edge === 's') {
+                    it.s = r3(clamp(d.s0 + delta, 0, d.e0 - 0.1));
+                    it.e = r3(d.e0);
+                } else {
+                    it.s = r3(d.s0);
+                    it.e = r3(clamp(d.e0 + delta, d.s0 + 0.1, end));
+                }
+            }
+            st.lcache = null;
+            st.tlDirty = true;
+            if (p.x > els.tl.clientWidth - 24) els.tl.scrollLeft += 14;
+            else if (p.x < 24) els.tl.scrollLeft -= 14;
+            tick(true);
         } else if (d.mode === 'range') {
             if (Math.abs(p.x - d.x0) > 3) d.moved = true;
             if (d.moved) {
@@ -2190,6 +4270,13 @@
             tidy();
             if (snap() === st.undo[st.undo.length - 1]) st.undo.pop();
             else changed();
+        } else if (d.mode === 'lay') {
+            if (!d.fixed) {
+                tidy();
+                if (snap() === st.undo[st.undo.length - 1]) st.undo.pop();
+                else changed();
+            }
+            if (!d.moved) seekOut(d.o0);
         } else if (d.mode === 'piece') {
             selectPiece(d.id);
             seekOut(d.o);
@@ -2268,6 +4355,7 @@
             st.selBlur = null;
             st.sel = null;
             st.markIn = null;
+            dropLayerChoice();
         }
         st.tlDirty = true;
         renderPieces();
@@ -2548,7 +4636,9 @@
         const gone = fullEnd() - st.outDur;
         setText('#reGone', gone > 0.05 ? '(' + X.fmt(gone) + ' removed)' : '');
         const n = st.seq.length, removed = X.removed(st.edit.pieces, fullEnd()).length;
-        setText('#reCounts', n + ' piece' + (n === 1 ? '' : 's') + ' · ' + removed + ' removed · ' + st.edit.mutes.length + ' muted · ' + st.edit.blurs.length + ' blur' + (st.edit.blurs.length === 1 ? '' : 's'));
+        const nl = st.edit.overlays.length, nf = st.edit.effects.length;
+        setText('#reCounts', n + ' piece' + (n === 1 ? '' : 's') + ' · ' + removed + ' removed · ' + st.edit.mutes.length + ' muted · ' + st.edit.blurs.length + ' blur' + (st.edit.blurs.length === 1 ? '' : 's')
+            + (nl ? ' · ' + nl + ' layer' + (nl === 1 ? '' : 's') : '') + (nf ? ' · ' + nf + ' effect' + (nf === 1 ? '' : 's') : ''));
     }
     function renderTranscriptMarks() {
         document.querySelectorAll('#reTrList .re-line').forEach((el) => {
@@ -2609,6 +4699,8 @@
         renderRemoved();
         renderRanges();
         renderBlurList();
+        renderLayers();
+        renderEffects();
         renderSelection();
         renderTranscriptMarks();
         renderSaved();
@@ -2808,6 +4900,10 @@
     btn('reZoomOut', () => setZoom(st.view.pps / 1.6));
     btn('reZoomFit', () => setZoom(fitPps(), 0));
     btn('reMake', makeCopy);
+    btn('reAddImage', () => addLayer('image'));
+    btn('reAddVideo', () => addLayer('video'));
+    btn('reAddText', () => addLayer('text'));
+    btn('reFxOpen', () => showTab('fx'));
     document.addEventListener('click', (e) => {
         if (!e.target.closest('#reSelClear')) return;
         st.sel = null;
@@ -2862,7 +4958,12 @@
             case 's': case 'S': splitHere(); break;
             case 'x': case 'X': cutSel(); break;
             case 'Delete': case 'Backspace':
-                if (st.selBlur && !st.sel) deleteBlur(st.selBlur);
+                if (st.selLayer && !st.sel) {
+                    const ov = st.edit.overlays.find((o) => o.id === st.selLayer);
+                    if (ov && ov.locked) toast('info', 'This layer is locked. Unlock it first (the lock on the Layers tab).');
+                    else deleteLayer(st.selLayer);
+                } else if (st.selFx && !st.sel) fxAct(st.selFx, 'del');
+                else if (st.selBlur && !st.sel) deleteBlur(st.selBlur);
                 else if (st.sel) cutSel();
                 else if (st.selPiece) deletePiece(st.selPiece);
                 else toast('info', 'Click a piece (or choose a part) first, then press Delete.');
@@ -2871,6 +4972,7 @@
             case ']': if (st.selPiece) movePiece(st.selPiece, 1); break;
             case 'm': case 'M': muteSel(); break;
             case 'b': case 'B': startBlur(); break;
+            case 't': case 'T': addLayer('text'); break;
             case 'u': undo(); break;
             case 'U': redo(); break;
             case '+': case '=': setZoom(st.view.pps * 1.6); break;
@@ -2882,6 +4984,8 @@
                     st.sel = null;
                     st.markIn = null;
                     renderSelection();
+                } else if (st.selLayer || st.selFx) {
+                    dropLayerChoice();
                 } else if (st.selPiece) {
                     selectPiece(null);
                 } else if (st.selBlur) {
@@ -2924,8 +5028,8 @@
             toast('error', X.NO_BROWSER);
             return;
         }
-        if (X.untouched(st.edit.pieces, fullEnd()) && !st.edit.mutes.length && !st.edit.blurs.length) {
-            toast('info', 'Nothing is changed yet: split, remove or move pieces, or mute or blur something first.');
+        if (X.untouched(st.edit.pieces, fullEnd()) && !st.edit.mutes.length && !st.edit.blurs.length && !X.hasLayers(st.edit, st.outDur)) {
+            toast('info', 'Nothing is changed yet: split, remove or move pieces, mute or blur something, or add a layer or an effect first.');
             return;
         }
         st.dirty = true;
@@ -2935,6 +5039,7 @@
             return;
         }
         video.pause();
+        for (const el of st.clips.values()) el.pause();
         stopBlur();
         // nothing on the page moves while the copy is made: live blur boxes and
         // animations would keep the graphics busy that the copy needs
@@ -2955,7 +5060,7 @@
         try {
             made = await X.render({
                 url: X.sameOrigin(st.d.video.url), edit: payload(), id: C.id, duration: st.dur, nominal: st.nominal,
-                maxBytes: (C.limits && C.limits.maxBytes) || 0, signal: ctl.signal,
+                maxBytes: (C.limits && C.limits.maxBytes) || 0, signal: ctl.signal, mediaUrl,
                 onProgress: (p) => {
                     if (p.phase === 'render') {
                         makeStep('Making the copy…', 0.02 + 0.8 * p.p, X.fmt(p.done) + ' of ' + X.fmt(p.total) + ' made',
@@ -3157,6 +5262,22 @@
         });
         loadPictures();
         loadSound();
+        loadLayerFiles();
+    }
+    /** The names and thumbnails of the library files the draft's layers use (for the Layers tab and the timeline). */
+    function loadLayerFiles() {
+        const kinds = [...new Set(st.edit.overlays.filter((o) => o.mediaId).map((o) => o.kind))];
+        if (!kinds.length || !C.media || !C.media.library) return;
+        for (const kind of kinds) {
+            Studio.get(C.media.library, { kind, per: 100 }).then((res) => {
+                const used = new Set(st.edit.overlays.map((o) => Number(o.mediaId)));
+                ((res && res.data) || []).forEach((r) => {
+                    if (used.has(Number(r.id))) mediaOf(r.id, r);
+                });
+                st.lcache = null;
+                renderAll();
+            }).catch(() => null);
+        }
     }
 
     start();

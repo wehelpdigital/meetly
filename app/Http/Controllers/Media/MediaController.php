@@ -9,6 +9,7 @@ use App\Models\MeetMedia;
 use App\Models\MeetUpload;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaUploads;
+use App\Services\Meet\MeetSlides;
 use App\Services\Usage\UsageMeter;
 use App\Support\SafeErrors;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +22,8 @@ use Throwable;
  * The library's files (port of DS AXIS's StudioMediaController): chunked
  * uploads in (meeting recordings, their audio copies, edited copies, clips),
  * files out (always through this app, Range-aware), and the signed public link.
- * Uploads count against the plan's storage.
+ * Uploads count against the plan's storage. Kind "document" is a presentation
+ * as a PDF (App\Services\Meet\MeetSlides).
  *
  * The meeting / recording JavaScript calls these through Studio.upload():
  * routes uploadStart, uploadChunk, uploadFinish, uploadAbort.
@@ -35,6 +37,8 @@ class MediaController extends Controller
         'video' => ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-matroska', 'video/x-m4v'],
         'image' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
         'audio' => ['audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/ogg', 'audio/webm', 'audio/flac', 'audio/x-flac', 'audio/opus', 'video/webm', 'application/ogg'],
+        // a presentation, as a PDF (MeetSlides; PowerPoint and Keynote decks are exported to PDF first)
+        'document' => ['application/pdf'],
     ];
 
     private const EXTS = [
@@ -42,7 +46,7 @@ class MediaController extends Controller
         'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif',
         'audio/mpeg' => 'mp3', 'audio/mp3' => 'mp3', 'audio/mp4' => 'm4a', 'audio/x-m4a' => 'm4a', 'audio/aac' => 'aac', 'audio/wav' => 'wav',
         'audio/x-wav' => 'wav', 'audio/wave' => 'wav', 'audio/ogg' => 'ogg', 'audio/webm' => 'webm', 'audio/flac' => 'flac', 'audio/x-flac' => 'flac',
-        'audio/opus' => 'opus', 'application/ogg' => 'ogg',
+        'audio/opus' => 'opus', 'application/ogg' => 'ogg', 'application/pdf' => 'pdf',
     ];
 
     /** The most one file may be (bytes), by kind. */
@@ -50,6 +54,7 @@ class MediaController extends Controller
         'video' => 8 * 1024 * 1024 * 1024,
         'audio' => 1024 * 1024 * 1024,
         'image' => 15 * 1024 * 1024,
+        'document' => MeetSlides::MAX_BYTES,
     ];
 
     public function __construct(private UsageMeter $usage) {}
@@ -57,7 +62,7 @@ class MediaController extends Controller
     public function start(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'kind' => 'required|in:video,image,audio',
+            'kind' => 'required|in:video,image,audio,document',
             'name' => 'required|string|max:190',
             'mime' => 'required|string|max:100',
             'size' => 'required|integer|min:1',
@@ -72,11 +77,18 @@ class MediaController extends Controller
         $kind = (string) $request->input('kind');
         $size = (int) $request->input('size');
         $mime = strtolower(trim(explode(';', (string) $request->input('mime'))[0]));
+        $what = match ($kind) {
+            'image' => 'picture',
+            'document' => 'presentation',
+            default => $kind,
+        };
         if (! in_array($mime, self::MIMES[$kind], true)) {
-            return $this->fail('This kind of file cannot be used as '.($kind === 'image' ? 'a picture' : 'a '.$kind).' ('.$mime.').');
+            return $this->fail($kind === 'document'
+                ? 'A presentation is uploaded as a PDF. PowerPoint: File › Export › PDF. Keynote: File › Export To › PDF.'
+                : 'This kind of file cannot be used as a '.$what.' ('.$mime.').');
         }
         if ($size > self::MAX[$kind]) {
-            return $this->fail('That file is too big: the most a '.($kind === 'image' ? 'picture' : $kind).' can be is '.MediaStorage::humanBytes(self::MAX[$kind]).'.');
+            return $this->fail('That file is too big: the most a '.$what.' can be is '.MediaStorage::humanBytes(self::MAX[$kind]).'.');
         }
         if (! $this->usage->canStore($user, $size)) {
             return $this->fail('Your library is full ('.MediaStorage::humanBytes($this->usage->storageCapBytes($user)).' on the '.$user->currentPlan()['name'].' plan). Delete old recordings or upgrade your plan to save this one.', 413);

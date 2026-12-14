@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Meet;
 
+use App\Console\Commands\MeetPrune;
 use App\Models\MeetMessage;
 use App\Models\MeetParticipant;
 use App\Models\MeetRecording;
@@ -17,8 +18,9 @@ use Tests\TestCase;
 /**
  * meet:prune, every minute: people who stopped polling are marked gone (and
  * an emptied room's session closes), old signals go, live rooms nobody is
- * in go idle (an unsaved recording there fails), and sessions past their
- * plan's end are closed.
+ * in go idle (a recording still running there is marked not uploaded: it is
+ * on the host's computer), recordings stuck saving for hours are marked not
+ * uploaded, and sessions past their plan's end are closed.
  */
 class MeetPruneTest extends TestCase
 {
@@ -86,7 +88,7 @@ class MeetPruneTest extends TestCase
         $this->assertNotNull(MeetSignal::find($fresh->id));
     }
 
-    public function test_an_abandoned_live_room_goes_idle_and_its_unsaved_recording_fails(): void
+    public function test_an_abandoned_live_room_goes_idle_and_its_unsaved_recording_is_marked_not_uploaded(): void
     {
         $owner = User::factory()->create();
         $room = $this->meetRoom($owner);
@@ -106,7 +108,38 @@ class MeetPruneTest extends TestCase
         $session = MeetSession::where('roomId', $room->id)->sole();
         $this->assertSame('empty', $session->endReason);
         $this->assertSame($seen->getTimestamp(), $session->endedAt->getTimestamp());
-        $this->assertSame('failed', $rec->fresh()->status);
+        // what was recorded is likely still on the host's computer: not uploaded, not lost
+        $this->assertSame('local', $rec->fresh()->status);
+        $this->assertSame(MeetPrune::CLOSED_WHILE_RECORDING, $rec->fresh()->error);
+    }
+
+    public function test_recordings_stuck_saving_for_hours_are_marked_not_uploaded(): void
+    {
+        $owner = User::factory()->create();
+        $liveRoom = $this->meetRoom($owner);
+        $this->joinAsHost($liveRoom);
+        $idleRoom = $this->meetRoom($owner);
+        $make = fn (string $status, int $hoursAgo, $room) => tap(MeetRecording::create([
+            'roomId' => $room->id, 'usersId' => $owner->id, 'title' => $status.' '.$hoursAgo.'h', 'status' => $status,
+            'startedAtMs' => MeetRooms::nowMs(), 'transcriptStatus' => 'none', 'aiStatus' => 'none', 'delete_status' => 'active',
+        ]), fn ($rec) => MeetRecording::whereKey($rec->id)->update(['updated_at' => now()->subHours($hoursAgo)]));
+        $stuckUpload = $make('uploading', 4, $idleRoom);
+        $stuckSave = $make('saving', 4, $idleRoom);
+        $stuckRecording = $make('recording', 4, $idleRoom);
+        $uploadingNow = $make('uploading', 1, $idleRoom);
+        $longRecording = $make('recording', 4, $liveRoom); // a long meeting, still being recorded
+        $ready = $make('ready', 4, $idleRoom);
+
+        $this->artisan('meet:prune')->assertSuccessful();
+
+        foreach ([$stuckUpload, $stuckSave, $stuckRecording] as $rec) {
+            $this->assertSame('local', $rec->fresh()->status, $rec->title);
+            $this->assertSame(MeetPrune::NOT_UPLOADED, $rec->fresh()->error);
+        }
+        $this->assertSame('uploading', $uploadingNow->fresh()->status);
+        $this->assertSame('recording', $longRecording->fresh()->status);
+        $this->assertSame('ready', $ready->fresh()->status);
+        $this->assertNull($ready->fresh()->error);
     }
 
     public function test_a_session_past_its_end_is_closed_at_its_end(): void

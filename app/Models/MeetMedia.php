@@ -8,7 +8,9 @@ use Illuminate\Support\Str;
 
 /**
  * One file in a user's library (port of DS AXIS's StudioMedia): a meeting
- * recording, its audio copy, an edited copy, a clip, a brand logo, a file
+ * recording, its audio copy, an edited copy, a clip, a brand logo, a
+ * presentation (kind "document": a PDF uploaded or imported from Google Slides,
+ * shown on the stage by public/meet-app/js/meet-slides.js), a file
  * someone shared in a meeting's chat (kind "file", source "chat": counted in
  * the owner's storage, kept out of the Studio's pickers). The bytes
  * live on the media disk (local in development, the bucket in production)
@@ -19,11 +21,12 @@ class MeetMedia extends MeetModel
 {
     protected $table = 'meet_media';
 
-    public const KINDS = ['video', 'image', 'audio'];
+    public const KINDS = ['video', 'image', 'audio', 'document'];
 
     public const SOURCES = [
         'record' => 'Recorded', 'upload' => 'Uploaded', 'export' => 'Export', 'clip' => 'Clip',
         'edit' => 'Edited copy', 'brand' => 'Brand', 'meet' => 'Meeting', 'chat' => 'Shared in a meeting',
+        'google' => 'Google Slides',
     ];
 
     protected $fillable = [

@@ -53,8 +53,10 @@
     const phone = () => !!Meet.mobile || window.matchMedia('(max-width: 760px)').matches;
     const canLibrary = () => !!(C.studio && window.Studio && Studio.routes && Studio.routes.library && C.rec && C.rec.mediaLink);
     const templatesUrl = () => (C.studio && C.studio.routes && C.studio.routes.templates) || null;
+    const presetsUrl = () => (C.studio && C.studio.routes && C.studio.routes.presets) || null;
 
-    const ST = Meet.studio = { editId: null, sel: null, editing: false, menuFor: null, ask: null, pick: null, tpl: null };
+    /** The panel's state; plugins (SC.register) also get addItem, mutate, pushUndo, renderSoon, edited, findItem. */
+    const ST = Meet.studio = { editId: null, sel: null, editing: false, menuFor: null, ask: null, pick: null, tpl: null, presets: null };
     let inRoom = false;
 
     // ------------------------------------------------------------------
@@ -78,7 +80,8 @@
     };
 
     const undoStack = [], redoStack = [];
-    const snap = () => JSON.stringify(SC.list(S.scene), (k, v) => (k.charAt(0) === '_' ? undefined : v));
+    // undo covers the scenes' sources; each scene's own look (st) stays as it is now
+    const snap = () => JSON.stringify(SC.list(S.scene), (k, v) => (k.charAt(0) === '_' || k === 'st' ? undefined : v));
     function pushUndo() {
         const s = snap();
         if (undoStack[undoStack.length - 1] !== s) {
@@ -90,8 +93,14 @@
     function restore(json) {
         const scenes = JSON.parse(json);
         Meet.editScene((sc) => {
+            const now = new Map((sc.scenes || []).map((x) => [x.id, x]));
+            for (const s of scenes) {
+                const cur = now.get(s.id);
+                if (cur && cur.st) s.st = cur.st;
+                else delete s.st;
+            }
             sc.scenes = scenes;
-            if (!scenes.some((x) => x.id === sc.live)) sc.live = scenes[0].id;
+            if (!scenes.some((x) => x.id === sc.live)) SC.goLive(sc, scenes[0].id, 'cut');
         });
     }
     function undo() {
@@ -172,9 +181,12 @@
             return;
         }
         let id = null;
+        const from = edited().id;
         edit((sc) => {
             id = SC.uid('s', sc);
-            sc.scenes.push({ id, n: 'Scene ' + (sc.scenes.length + 1), items: [SC.newItem('people', {}, sc)] });
+            // it starts with the look of the scene it was made from; its effects, music and media are its own
+            const st = SC.ownCopy(sc, from, { lookOnly: true }) || SC.ownCopy(sc, sc.live, { lookOnly: true }) || {};
+            sc.scenes.push({ id, n: 'Scene ' + (sc.scenes.length + 1), items: [SC.newItem('people', {}, sc)], st });
         });
         afterNewScene(id);
     }
@@ -189,6 +201,71 @@
         ST.sel = null;
         renderSoon();
     }
+    /**
+     * Ready-made arrangements of seats ("Person 1", "Person 2", ...): boxes
+     * as fractions of the stage, filled in the order people join.
+     */
+    const SEATS = {
+        two: { label: '2 people side by side', boxes: () => gridBoxes(2, 1) },
+        three: { label: '3 people in a row', boxes: () => gridBoxes(3, 1) },
+        four: { label: '4 people, 2 × 2', boxes: () => gridBoxes(2, 2) },
+        six: { label: '6 people, 3 × 2', boxes: () => gridBoxes(3, 2) },
+        nine: { label: '9 people, 3 × 3', boxes: () => gridBoxes(3, 3) },
+        host3: { label: 'Person 1 big, 3 beside', boxes: () => bigAndSide(3) },
+        host4: { label: 'Person 1 big, 4 below', boxes: () => bigAndBelow(4) },
+    };
+    const M_ = 0.025, G_ = 0.015; // the margin around and the gap between boxes
+    function gridBoxes(cols, rows) {
+        const w = (1 - 2 * M_ - (cols - 1) * G_) / cols, h = (1 - 2 * M_ * (S.W / S.H) - (rows - 1) * G_ * (S.W / S.H)) / rows;
+        const out = [];
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out.push([M_ + c * (w + G_), M_ * (S.W / S.H) + r * (h + G_ * (S.W / S.H)), w, h]);
+        return out;
+    }
+    function bigAndSide(n) {
+        const my = M_ * (S.W / S.H), gy = G_ * (S.W / S.H);
+        const sw = 0.26, bw = 1 - 2 * M_ - G_ - sw;
+        const sh = (1 - 2 * my - (n - 1) * gy) / n;
+        const out = [[M_, my, bw, 1 - 2 * my]];
+        for (let i = 0; i < n; i++) out.push([M_ + bw + G_, my + i * (sh + gy), sw, sh]);
+        return out;
+    }
+    function bigAndBelow(n) {
+        const my = M_ * (S.W / S.H), gy = G_ * (S.W / S.H);
+        const sh = 0.24, bh = 1 - 2 * my - gy - sh;
+        const sw = (1 - 2 * M_ - (n - 1) * G_) / n;
+        const out = [[M_, my, 1 - 2 * M_, bh]];
+        for (let i = 0; i < n; i++) out.push([M_ + i * (sw + G_), my + bh + gy, sw, sh]);
+        return out;
+    }
+    async function addSeatScene() {
+        if (SC.list(S.scene).length >= SC.MAX_SCENES) {
+            Meet.toast('warning', 'A room can have ' + SC.MAX_SCENES + ' scenes. Delete one you no longer need first.');
+            return;
+        }
+        const key = await Meet.ask({
+            title: 'A scene with seats',
+            body: 'Each box is a seat: Person 1 is the first to join (usually you), Person 2 the second, and so on. People drop into their box as they arrive; you can move anyone to another seat afterwards.',
+            select: { label: 'Arrangement', options: Object.keys(SEATS).map((k) => [k, SEATS[k].label]), value: 'three' },
+            ok: 'Add scene',
+        });
+        if (!key || !SEATS[key]) return;
+        let id = null;
+        const from = edited().id;
+        edit((sc) => {
+            id = SC.uid('s', sc);
+            const st = SC.ownCopy(sc, from, { lookOnly: true }) || {};
+            const items = SEATS[key].boxes().map((b, i) => Object.assign(SC.newItem('cam', { who: 'slot:' + (i + 1), rad: 0.04 }, sc), { x: round(b[0]), y: round(b[1]), w: round(b[2]), h: round(b[3]) }));
+            // ids must differ: newItem picks one against the stage, not against this new list
+            const seen = new Set();
+            for (const it of items) {
+                while (seen.has(it.id)) it.id = SC.uid('i', sc) + seen.size;
+                seen.add(it.id);
+            }
+            sc.scenes.push({ id, n: SEATS[key].label.replace(/^(\d+) people.*$/, '$1 seats').replace(/^Person 1 big.*$/, 'Host and guests'), items, st });
+        });
+        SC.seatPeople();
+        afterNewScene(id);
+    }
     function duplicateScene(id) {
         const src = SC.byId(S.scene, id);
         if (!src) return;
@@ -199,6 +276,8 @@
         let nid = null;
         edit((sc) => {
             const copy = SC.copyScene(sceneIn(sc, id) || src, sc, (src.n || 'Scene') + ' copy');
+            const st = SC.ownCopy(sc, id);
+            if (st) copy.st = st;
             nid = copy.id;
             sc.scenes.splice(sc.scenes.findIndex((x) => x.id === id) + 1, 0, copy);
         });
@@ -263,7 +342,9 @@
         name = String(name || '').trim().slice(0, 80);
         if (!name) return;
         try {
-            await Studio.api('POST', url, { name, scene: { n: s.n, items: cleanCopy(s.items || []) } });
+            // the scene's look comes along (its effects, music and media belong to this meeting)
+            const st = SC.ownCopy(S.scene, s.id, { lookOnly: true });
+            await Studio.api('POST', url, { name, scene: Object.assign({ n: s.n, items: cleanCopy(s.items || []) }, st ? { st } : {}) });
             Meet.toast('success', 'Saved as the template “' + name + '”. Add it to any room from Templates.');
             if (Array.isArray(ST.tpl)) loadTemplates();
         } catch (e) {
@@ -297,6 +378,129 @@
         } catch (e) {
             Meet.toast('error', e.message);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Presets: the whole Studio setup (every scene with its own look), kept
+    // on the server to load into any of the account's rooms
+    // ------------------------------------------------------------------
+
+    /** This room's Studio setup as a preset: {v, live, scenes: [{n, items, st}], sponsors?, sponsorSet?}. */
+    function presetOf() {
+        const sc = S.scene, list = SC.list(sc), live = liveId();
+        const out = {
+            v: 1,
+            live: Math.max(0, list.findIndex((x) => x.id === live)),
+            scenes: list.map((x) => {
+                const st = SC.ownCopy(sc, x.id) || {};
+                // effects that end by themselves (greetings) belong to this meeting
+                if (st.overlays) st.overlays = st.overlays.filter((o) => (Number(o.out) || 0) >= 1e5);
+                return { n: x.n, items: cleanCopy(x.items || []), st };
+            }),
+        };
+        if (Array.isArray(sc.sponsors) && sc.sponsors.length) out.sponsors = cleanCopy(sc.sponsors);
+        if (sc.sponsorSet) out.sponsorSet = cleanCopy(sc.sponsorSet);
+        return out;
+    }
+    /** A preset scene's own settings, made fresh for this room's clock: effects start now, music and clips from the beginning. */
+    function freshLook(st, t) {
+        if (!st) return undefined;
+        st = cleanCopy(st);
+        if (Array.isArray(st.overlays)) st.overlays = st.overlays.filter((o) => (Number(o.out) || 0) >= 1e5).map((o) => Object.assign(o, { start: t, id: Meet.uid('o') }));
+        if (st.banner) st.banner.start = t;
+        const reset = (m) => {
+            if (!m) return;
+            m.startedAt = m.pausedAt = t;
+            m.ap = 1;
+        };
+        reset(st.music);
+        for (const m of st.media || []) if (m.kind === 'video') reset(m);
+        return st;
+    }
+    async function loadPresets() {
+        const url = presetsUrl();
+        if (!url) return;
+        ST.presets = 'loading';
+        renderScenes();
+        try {
+            const res = await Studio.get(url);
+            ST.presets = res.data || [];
+        } catch (e) {
+            ST.presets = { error: e.message };
+        }
+        renderScenes();
+    }
+    async function savePreset() {
+        const url = presetsUrl();
+        if (!url) return;
+        const name = await Meet.ask({ title: 'Save the Studio as a preset', body: 'Every scene with its sources, look, effects, music and banner, and your sponsors’ logos. Load it in any of your rooms from Presets.', input: { label: 'Preset name', value: (Meet.room && Meet.room.title) || '', maxlength: 80 }, ok: 'Save preset' });
+        if (name === null || !String(name).trim()) return;
+        try {
+            const res = await Studio.api('POST', url, { name: String(name).trim().slice(0, 80), preset: presetOf() });
+            Meet.toast('success', res.message || 'Preset saved.');
+            if (ST.presets !== null) loadPresets();
+        } catch (e) {
+            Meet.toast('error', e.message);
+        }
+    }
+    async function loadPreset(pid) {
+        const row = Array.isArray(ST.presets) && ST.presets.find((x) => String(x.id) === String(pid));
+        const p = row && row.preset;
+        if (!p || !Array.isArray(p.scenes) || !p.scenes.length) return;
+        const ok = await Meet.ask({ title: 'Load “' + row.name + '”?', body: 'This room’s scenes, with their looks, effects, music and banners, are replaced by the preset’s. People, chat and recordings stay as they are.', ok: 'Load preset' });
+        if (!ok) return;
+        edit((sc) => {
+            const t = Meet.stageT();
+            const made = { scenes: [] };
+            for (const x of p.scenes.slice(0, SC.MAX_SCENES)) {
+                const copy = SC.copyScene({ n: x.n, items: x.items || [] }, made, x.n);
+                const st = freshLook(x.st, t);
+                if (st) copy.st = st;
+                made.scenes.push(copy);
+            }
+            const live = made.scenes[clamp(Number(p.live) || 0, 0, made.scenes.length - 1)];
+            sc.scenes = made.scenes;
+            sc.live = live.id;
+            delete sc.tr;
+            if (live.st) SC.swapLook(sc, null, live, t);
+            if (p.sponsors) sc.sponsors = cleanCopy(p.sponsors);
+            if (p.sponsorSet) sc.sponsorSet = cleanCopy(p.sponsorSet);
+        });
+        ST.editId = liveId();
+        ST.sel = null;
+        ST.presets = null;
+        undoStack.length = 0;
+        redoStack.length = 0;
+        renderSoon();
+        SC.renewLinks();
+        SC.seatPeople();
+        Meet.toast('success', 'Loaded the preset “' + row.name + '”.');
+    }
+    async function deletePreset(pid) {
+        const url = presetsUrl();
+        if (!url) return;
+        try {
+            await Studio.api('DELETE', url + '/' + encodeURIComponent(pid));
+            if (Array.isArray(ST.presets)) ST.presets = ST.presets.filter((x) => String(x.id) !== String(pid));
+            renderScenes();
+        } catch (e) {
+            Meet.toast('error', e.message);
+        }
+    }
+    function renderPresets() {
+        const t = ST.presets;
+        if (t === null) return '';
+        let h = '<div class="mt-pro-tpl"><div class="mt-pro-row"><strong>Your presets</strong><button type="button" class="mt-icon-btn ms-auto" data-pro="preset-close" aria-label="Close"><i class="bx bx-x"></i></button></div>'
+            + '<button type="button" class="btn btn-sm btn-outline-light w-100 mb-1" data-pro="preset-save"><i class="bx bx-save"></i>Save this Studio as a preset</button>';
+        if (t === 'loading') h += '<div class="mt-pro-note"><i class="bx bx-loader-alt bx-spin"></i> Loading…</div>';
+        else if (t.error) h += '<div class="mt-pro-note text-danger">' + esc(t.error) + '</div>';
+        else if (!t.length) h += '<div class="mt-pro-note">No presets yet: save this Studio’s scenes and looks to load them in another meeting.</div>';
+        else {
+            h += t.map((x) => '<div class="mt-pro-trow"><span>' + esc(x.name) + '</span><small>' + (x.scenes || 0) + ' scene' + (x.scenes === 1 ? '' : 's') + '</small>'
+                + '<button type="button" class="btn btn-sm btn-primary" data-pro="preset-load" data-id="' + esc(x.id) + '">Load</button>'
+                + '<button type="button" class="mt-icon-btn" data-pro="preset-del" data-id="' + esc(x.id) + '" title="Delete preset"><i class="bx bx-trash"></i></button></div>').join('');
+        }
+        return h + '</div>';
     }
 
     // ------------------------------------------------------------------
@@ -492,13 +696,26 @@
                     it.who = raw;
                     const p = raw === Meet.me.peerId ? { name: Meet.me.name } : Meet.people.get(raw);
                     if (p && p.name) it.nm = String(p.name).slice(0, 60);
-                    else if (raw === 'speaker') delete it.nm;
+                    else if (raw === 'speaker' || SC.slotOf(raw)) delete it.nm;
+                    if (SC.slotOf(raw)) setTimeout(SC.seatPeople, 300);
                 } else {
                     delete it.who;
                     delete it.nm;
                 }
                 break;
             case 'nt': if (checked) delete it.nt; else it.nt = 0; break;
+            case 'seat': {
+                // the seat is the room's, not the box's: whoever is picked moves into it
+                const n = SC.slotOf(it.who);
+                if (!n) break;
+                if (raw) SC.seat(S.scene, raw, n);
+                else if (SC.seated(n)) {
+                    const slots = Object.assign({}, S.scene.slots || {});
+                    delete slots[SC.seated(n)];
+                    S.scene.slots = slots;
+                }
+                break;
+            }
             case 'i': if (n > 1) it.i = Math.min(8, Math.round(n) - 1); else delete it.i; break;
             case 'loop': if (checked) delete it.loop; else it.loop = 0; break;
             case 'snd': if (checked) it.snd = 1; else delete it.snd; break;
@@ -515,9 +732,16 @@
             case 'ang': it.ang = Math.round(clamp(n || 0, 0, 360)); break;
             case 'ti': it.ti = String(raw).slice(0, 80); break;
             case 'sub': it.sub = String(raw).slice(0, 120); break;
+            default: {
+                const T = SC.TYPES[it.t];
+                if (T && typeof T.setField === 'function') T.setField(it, key, raw, checked);
+            }
         }
     }
-    const RESHAPE = new Set(['bgOn', 'grad', 'who', 'fit']); // fields that change what the form shows
+    const RESHAPE = new Set(['bgOn', 'grad', 'who', 'fit', 'seat']); // fields that change what the form shows
+    const ordinal = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+
+    Object.assign(ST, { addItem, mutate: (id, fn, now) => mutate(id, fn, now), pushUndo, renderSoon: () => renderSoon(), edited, findItem, renderProps: () => renderPropsSoon() });
 
     // ------------------------------------------------------------------
     // The panel
@@ -569,6 +793,7 @@
         clearTimeout(renderTimer);
         renderTimer = setTimeout(render, 60);
     }
+    let lastEdKey = '';
     function render() {
         clearTimeout(renderTimer);
         const box = mount();
@@ -588,6 +813,12 @@
         }
         if (!SC.byId(S.scene, ST.editId) || !(prefs.studio && mode === 'desk')) ST.editId = liveId();
         if (ST.sel && !(edited().items || []).some((it) => it.id === ST.sel)) ST.sel = null;
+        // the Studio's sections below (layout, look, effects, music, media) follow the scene being edited
+        const edKey = edited().id + '|' + liveId();
+        if (edKey !== lastEdKey) {
+            lastEdKey = edKey;
+            Meet.emit('studio-edited', edited().id);
+        }
         renderScenes();
         renderSources();
         renderMixer();
@@ -637,8 +868,11 @@
         }
         if (desk) {
             h += '<div class="mt-pro-row mt-2"><button type="button" class="btn btn-sm btn-outline-light" data-pro="scene-add"><i class="bx bx-plus"></i>New scene</button>'
-                + (templatesUrl() ? '<button type="button" class="btn btn-sm btn-outline-light" data-pro="tpl-list"><i class="bx bx-book-bookmark"></i>Templates</button>' : '') + '</div>';
+                + '<button type="button" class="btn btn-sm btn-outline-light" data-pro="scene-seats" title="A scene with a box for Person 1, Person 2, ...: people drop into them as they join"><i class="bx bx-user-plus"></i>Seats</button>'
+                + (templatesUrl() ? '<button type="button" class="btn btn-sm btn-outline-light" data-pro="tpl-list"><i class="bx bx-book-bookmark"></i>Templates</button>' : '')
+                + (presetsUrl() ? '<button type="button" class="btn btn-sm btn-outline-light" data-pro="preset-list" title="Save or load the whole Studio setup"><i class="bx bx-save"></i>Presets</button>' : '') + '</div>';
             h += renderTemplates();
+            h += renderPresets();
             h += '<div class="mt-pro-note">Keys 1–9 switch scenes' + (studio ? ' into the preview (Shift + key: straight to live; Enter: Go live)' : '') + '.</div>';
         } else {
             h += '<div class="mt-pro-note">Tap a scene to put it live. Building and changing scenes works on a computer.</div>';
@@ -676,13 +910,14 @@
         const head = $('mtProSrcHead'), layers = $('mtProLayers');
         if (!head || !layers) return;
         const sc = edited(), live = liveId(), missing = layerMissing();
+        missingShown = missingSig(missing);
         let h = '<div class="mt-pro-row mt-pro-head"><strong class="flex-grow-1">' + esc(sc.n || 'Scene') + '</strong>'
             + (sc.id === live ? '<em class="mt-pro-badge is-live">On air</em>' : '<em class="mt-pro-badge is-pv">Not on air</em>')
             + '<button type="button" class="mt-icon-btn" data-pro="undo" title="Undo (Ctrl+Z)"' + (undoStack.length ? '' : ' disabled') + '><i class="bx bx-undo"></i></button>'
             + '<button type="button" class="mt-icon-btn" data-pro="redo" title="Redo (Ctrl+Y)"' + (redoStack.length ? '' : ' disabled') + '><i class="bx bx-redo"></i></button></div>'
             + '<button type="button" class="btn btn-sm w-100 ' + (ST.editing ? 'btn-primary' : 'btn-outline-light') + '" data-pro="edit-toggle"><i class="bx ' + (ST.editing ? 'bx-check' : 'bx-move') + '"></i>' + (ST.editing ? 'Done editing on the stage' : 'Edit on the stage (drag, resize)') + '</button>';
         h += '<div class="mt-pro-sub">Add a source</div><div class="mt-pro-add">'
-            + ADD.filter(([t]) => (t !== 'img' && t !== 'video') || canLibrary()).map(([t, l]) => '<button type="button" data-pro="add" data-t="' + t + '"><i class="bx ' + SC.TYPES[t].icon + '"></i>' + l + '</button>').join('')
+            + ADD.filter(([t]) => (t !== 'img' && t !== 'video') || canLibrary()).concat(Object.keys(SC.TYPES).filter((t) => SC.TYPES[t].add && !ADD.some(([k]) => k === t)).map((t) => [t, SC.TYPES[t].label])).map(([t, l]) => '<button type="button" data-pro="add" data-t="' + t + '"><i class="bx ' + SC.TYPES[t].icon + '"></i>' + esc(l) + '</button>').join('')
             + (C.brand && C.brand.logoUrl ? '<button type="button" data-pro="add-logo" title="Your logo in the top right corner"><i class="bx bx-badge-check"></i>My logo</button>' : '')
             + '</div>';
         head.innerHTML = h;
@@ -704,6 +939,8 @@
         renderProps();
     }
     function waitingText(it) {
+        if (SC.TYPES[it.t] && SC.TYPES[it.t].waiting) return SC.TYPES[it.t].waiting;
+        if (it.t === 'cam' && SC.slotOf(it.who)) return 'waiting for Person ' + SC.slotOf(it.who) + ' to join';
         if (it.t === 'cam') return 'not here';
         if (it.t === 'screen' || it.t === 'cam2') return 'nothing shared';
         if (it.t === 'timer') return 'shows while a timer runs';
@@ -787,9 +1024,21 @@
         if (it.t === 'people') {
             h += select('lay', 'Layout in this box', it.lay || '', LAYS) + check('ex', 'Leave out people who have their own camera box', it.ex !== 0);
         } else if (it.t === 'cam') {
-            const opts = [['speaker', 'Whoever is talking']].concat(people);
-            if (it.who && it.who !== 'speaker' && !people.some(([k]) => k === it.who)) opts.push([it.who, (it.nm || 'Someone') + ' (not here now)']);
-            h += select('who', 'Who', it.who || 'speaker', opts) + check('nt', 'Name tag', it.nt !== 0);
+            const seats = [];
+            for (let n = 1; n <= SC.MAX_SLOTS; n++) {
+                const who = SC.seated(n);
+                const p = who && people.find(([k]) => k === who);
+                seats.push(['slot:' + n, 'Person ' + n + ' · ' + (p ? p[1] : n === 1 ? 'the first to join' : 'the ' + ordinal(n) + ' to join')]);
+            }
+            const opts = [['speaker', 'Whoever is talking']].concat(people, seats);
+            if (it.who && it.who !== 'speaker' && !SC.slotOf(it.who) && !people.some(([k]) => k === it.who)) opts.push([it.who, (it.nm || 'Someone') + ' (not here now)']);
+            h += select('who', 'Who', it.who || 'speaker', opts);
+            const seat = SC.slotOf(it.who);
+            if (seat) {
+                h += select('seat', 'Sitting in Person ' + seat + '’s seat now', SC.seated(seat) || '', [['', 'Nobody yet (the next to join)']].concat(people))
+                    + '<div class="mt-pro-note">People take the seats in the order they join, so this box is ready before they arrive.</div>';
+            }
+            h += check('nt', 'Name tag', it.nt !== 0);
         } else if (it.t === 'screen' || it.t === 'cam2') {
             const opts = [['', 'Anyone’s']].concat(people);
             if (it.who && !people.some(([k]) => k === it.who)) opts.push([it.who, (it.nm || 'Someone') + ' (not here now)']);
@@ -821,6 +1070,8 @@
             h += '<div class="mt-pro-note">Shows the banner or ticker here while one is up (Studio &gt; Text).</div>';
         } else if (it.t === 'card') {
             h += '<div class="mt-pro-note">Shows the card (“Starting soon”, “Be right back”, …) in this box instead of the whole stage.</div>';
+        } else if (T && typeof T.props === 'function') {
+            h += T.props(it, { num, range, check, select, colour, esc });
         }
         return h + '</div>';
     }
@@ -870,7 +1121,13 @@
             case 'scene-down': moveScene(id, 1); break;
             case 'scene-del': deleteScene(id); break;
             case 'scene-add': addScene(); break;
+            case 'scene-seats': addSeatScene(); break;
             case 'tpl-list': loadTemplates(); break;
+            case 'preset-list': loadPresets(); break;
+            case 'preset-close': ST.presets = null; renderScenes(); break;
+            case 'preset-save': savePreset(); break;
+            case 'preset-load': loadPreset(id); break;
+            case 'preset-del': deletePreset(id); break;
             case 'tpl-close': ST.tpl = null; renderScenes(); break;
             case 'tpl-add': addFromTemplate(id); break;
             case 'tpl-del': deleteTemplate(id); break;
@@ -886,6 +1143,7 @@
                 const t = b.dataset.t;
                 if (t === 'img') openPicker('image');
                 else if (t === 'video') openPicker('video');
+                else if (SC.TYPES[t] && typeof SC.TYPES[t].onAdd === 'function') SC.TYPES[t].onAdd(ST);
                 else addItem(t);
                 break;
             }
@@ -922,6 +1180,12 @@
                 break;
             }
             case 'mx-remove': MX.removeInput(b.dataset.k.slice(3)); break;
+            default: {
+                const f = ST.sel && findItem(ST.sel);
+                const T = f && SC.TYPES[f.item.t];
+                if (T && typeof T.action === 'function') T.action(a, f.item, b, ST);
+                break;
+            }
             case 'mx-add': {
                 const sel = $('mtProInput');
                 if (!sel || !sel.value) return;
@@ -1096,7 +1360,7 @@
     // The stage layer: the preview (Studio mode) and the editing handles
     // ------------------------------------------------------------------
 
-    const LY = { layer: null, pv: null, ed: null, mon: null, tag: null, go: null, hint: null, frame: 0, showPv: false, pvMissing: new Set(), drag: null, hover: null, guides: [] };
+    const LY = { layer: null, pv: null, ed: null, mon: null, tag: null, go: null, hint: null, frame: 0, checks: 0, showPv: false, pvMissing: new Set(), drag: null, hover: null, guides: [] };
     function ensureLayer() {
         if (LY.layer) return LY.layer;
         const box = $('mtStageBox');
@@ -1178,7 +1442,11 @@
     function layerMissing() {
         return LY.showPv ? LY.pvMissing : SC.missing();
     }
+    // the layers list says which sources wait for something ("waiting for Person 3 to join"): it follows the stage
+    let missingShown = '';
+    const missingSig = (m) => Array.from(m || []).sort().join(',');
     Meet.on('rendered', () => {
+        if (inRoom && Meet.isHost() && ++LY.checks % 15 === 0 && $('mtProSources') && missingSig(layerMissing()) !== missingShown && !busyField($('mtProSources'))) renderSoon();
         if (!LY.layer || LY.layer.hidden) return;
         LY.frame++;
         if (LY.showPv && (LY.frame % 3 === 0 || LY.drag)) {

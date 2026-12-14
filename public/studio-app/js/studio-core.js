@@ -2,7 +2,8 @@
  * Meetly Studio compositor (ported from DS AXIS Studio): shared client code (window.Studio).
  *
  *   Studio.api(method, url, body)       JSON request with the CSRF token (retried once on 419)
- *   Studio.upload(blob, info, progress) chunked upload into the Studio library
+ *   Studio.retry(fn)                    fn() again after 1, 2, 4, 8, 15, 30 s while it fails for a passing reason
+ *   Studio.upload(blob, info, progress) chunked upload into the Studio library (retried, resumable)
  *   Studio.probe(blob)                  kind, size, duration and a thumbnail of a file
  *   Studio.fetchBlob(url, progress)     a file as a Blob, with download progress
  *   Studio.sfx(name, sampleRate)        a built-in sound effect as samples
@@ -280,13 +281,76 @@
     // Chunked upload into the library
     // ------------------------------------------------------------------
 
+    /** Pauses between tries of one request that failed for a reason that passes (ms). */
+    Studio.uploadPauses = [1000, 2000, 4000, 8000, 15000, 30000];
+
+    /** Worth another try: the connection dropped (no status), the server was busy (5xx, 429, 408), or the token was stale (419). */
+    const passing = (e) => !e.status || e.status >= 500 || e.status === 429 || e.status === 408 || e.status === 419;
+
+    /** fn() again after each pause while it fails for a reason that passes; the last error otherwise. */
+    async function withRetries(fn, onRetry) {
+        for (let tries = 0; ; tries++) {
+            try {
+                return await fn();
+            } catch (e) {
+                if (!passing(e) || tries >= Studio.uploadPauses.length) throw e;
+                if (onRetry) onRetry(e, tries + 1);
+                await Studio.sleep(Studio.uploadPauses[tries]);
+            }
+        }
+    }
+
+    Studio.retry = withRetries;
+
+    /** An upload's failure, written for people: what happened, how far it got, what to do. */
+    function uploadError(e, sent, total, resumable) {
+        const at = total > 0 ? ' (at ' + Math.min(99, Math.floor(sent * 100 / total)) + '%)' : '';
+        const again = resumable ? ' Then try again: it continues where it stopped.' : ' Then try again.';
+        let message;
+        if (!e.status) {
+            message = 'The connection dropped while uploading' + at + '. Check the internet connection.' + again;
+        } else if (e.status === 401 || e.status === 419) {
+            message = 'Your Meetly sign-in expired while uploading' + at + '. Sign in again in another tab.' + again;
+        } else if (e.status >= 500 || e.status === 429 || e.status === 408) {
+            message = 'Meetly’s storage did not answer while uploading' + at + ' (' + String(e.message || e.status).replace(/\.$/, '') + '). Wait a minute.' + again;
+        } else {
+            return e; // the server's own words (the library is full, the file is too big...)
+        }
+        const err = new Error(message);
+        err.status = e.status;
+        err.data = e.data;
+        return err;
+    }
+
     /**
-     * info: {kind?, name, source, projectId?, meta?, width?, height?, duration?, thumb?}
+     * info: {kind?, name, source, projectId?, meta?, width?, height?, duration?, thumb?, resume?, onState?}
      * Resolves with the media row ({id, url, ...}).
+     *
+     * In chunks (the server's chunkSize, 8 MiB). Each chunk, and the finish, is
+     * tried again after 1, 2, 4, 8, 15 and 30 s when the connection drops or the
+     * server is busy; a 419 gets a fresh CSRF token first (Studio.api). The
+     * server acknowledges a chunk it already has, so a try after a lost answer
+     * is safe. A failure says what happened in words for people.
+     *
+     * info.resume: an object the caller keeps (the recorder keeps it on the
+     * private disk) so a failed upload continues where it stopped instead of
+     * starting over: {key, chunkSize, size, next, mediaId} is written into it
+     * as the chunks go in (info.onState(resume) after each, to save it), and the
+     * upload stays open on the server when it fails (one left alone for 24 hours
+     * is thrown away by meet:prune; then it starts over). Without it, a failed
+     * upload is aborted, as before.
      */
     Studio.upload = async function (blob, info, onProgress) {
         info = info || {};
         const routes = Studio.routes || {};
+        const state = info.resume || null;
+        const saveState = () => {
+            if (state && info.onState) {
+                try {
+                    info.onState(state);
+                } catch (e) { /* the caller's own trouble */ }
+            }
+        };
         let probe = {};
         if (info.width === undefined || info.duration === undefined || info.thumb === undefined) {
             try {
@@ -299,47 +363,90 @@
         if (!kind) {
             throw new Error('This kind of file cannot be used here: ' + (info.name || blob.type));
         }
-        const start = await Studio.api('POST', routes.uploadStart, {
-            kind,
-            name: info.name || ('studio-' + kind),
-            mime: blob.type || 'application/octet-stream',
-            size: blob.size,
-            source: info.source || 'upload',
-            projectId: info.projectId || null,
-            meta: info.meta || null,
-        });
-        const key = start.data.uploadKey;
-        const size = start.data.chunkSize;
-        const parts = Math.max(1, Math.ceil(blob.size / size));
-        try {
-            for (let i = 0; i < parts; i++) {
-                const piece = blob.slice(i * size, Math.min(blob.size, (i + 1) * size));
-                let tries = 0;
-                for (;;) {
-                    try {
-                        await Studio.api('POST', routes.uploadChunk + '?key=' + encodeURIComponent(key) + '&index=' + i, piece);
-                        break;
-                    } catch (e) {
-                        tries++;
-                        if (tries >= 4 || (e.status && e.status < 500 && e.status !== 429 && e.status !== 419)) {
-                            throw e;
-                        }
-                        await Studio.sleep(800 * tries);
-                    }
-                }
-                onProgress && onProgress((i + 1) / parts);
+        const begin = async () => {
+            const start = await withRetries(() => Studio.api('POST', routes.uploadStart, {
+                kind,
+                name: info.name || ('studio-' + kind),
+                mime: blob.type || 'application/octet-stream',
+                size: blob.size,
+                source: info.source || 'upload',
+                projectId: info.projectId || null,
+                meta: info.meta || null,
+            }));
+            const up = { key: start.data.uploadKey, size: start.data.chunkSize, next: 0, mediaId: start.data.media ? start.data.media.id : null };
+            if (state) {
+                Object.assign(state, { key: up.key, chunkSize: up.size, size: blob.size, next: 0, mediaId: up.mediaId });
+                saveState();
             }
-            const done = await Studio.api('POST', routes.uploadFinish, {
-                key,
-                width: info.width !== undefined ? info.width : (probe.width || null),
-                height: info.height !== undefined ? info.height : (probe.height || null),
-                duration: info.duration !== undefined ? info.duration : (probe.duration || null),
-                thumb: info.thumb !== undefined ? info.thumb : (probe.thumb || null),
+            return up;
+        };
+
+        let up = null;
+        let resumed = false;
+        try {
+            if (state && state.key && state.size === blob.size && state.chunkSize > 0) {
+                up = { key: state.key, size: state.chunkSize, next: Math.max(0, state.next || 0), mediaId: state.mediaId || null };
+                resumed = true;
+            } else {
+                if (state && state.key) {
+                    Studio.api('POST', routes.uploadAbort, { key: state.key }).catch(() => null); // another file's: it goes
+                }
+                up = await begin();
+            }
+        } catch (e) {
+            throw uploadError(e, 0, blob.size, false);
+        }
+
+        try {
+            let parts = Math.max(1, Math.ceil(blob.size / up.size));
+            if (up.next && onProgress) onProgress(Math.min(1, up.next / parts));
+            for (let i = up.next; i < parts; i++) {
+                const piece = blob.slice(i * up.size, Math.min(blob.size, (i + 1) * up.size));
+                try {
+                    await withRetries(() => Studio.api('POST', routes.uploadChunk + '?key=' + encodeURIComponent(up.key) + '&index=' + i, piece));
+                } catch (e) {
+                    if (resumed && e.status === 404) {
+                        // the upload it continued is gone on the server (thrown away, or finished): once more from the start
+                        resumed = false;
+                        up = await begin();
+                        parts = Math.max(1, Math.ceil(blob.size / up.size));
+                        i = -1;
+                        continue;
+                    }
+                    throw e;
+                }
+                up.next = i + 1;
+                if (state) {
+                    state.next = up.next;
+                    saveState();
+                }
+                if (onProgress) onProgress((i + 1) / parts);
+            }
+            let lost = false;
+            const done = await withRetries(async () => {
+                try {
+                    return await Studio.api('POST', routes.uploadFinish, {
+                        key: up.key,
+                        width: info.width !== undefined ? info.width : (probe.width || null),
+                        height: info.height !== undefined ? info.height : (probe.height || null),
+                        duration: info.duration !== undefined ? info.duration : (probe.duration || null),
+                        thumb: info.thumb !== undefined ? info.thumb : (probe.thumb || null),
+                    });
+                } catch (e) {
+                    if (!e.status) lost = true;
+                    // the first finish went through but its answer was lost: the file is in (the caller checks it)
+                    if (lost && e.status === 404 && up.mediaId) return { data: { id: up.mediaId, unconfirmed: true } };
+                    throw e;
+                }
             });
+            if (state) {
+                Object.assign(state, { key: null, next: 0 });
+                saveState();
+            }
             return done.data;
         } catch (e) {
-            Studio.api('POST', routes.uploadAbort, { key }).catch(() => null);
-            throw e;
+            if (!state) Studio.api('POST', routes.uploadAbort, { key: up.key }).catch(() => null);
+            throw uploadError(e, up.next * up.size, blob.size, !!state);
         }
     };
 
