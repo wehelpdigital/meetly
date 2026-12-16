@@ -777,8 +777,12 @@
         Meet.emit('local-state');
     }
 
-    /** Another screen, window or tab on the stage (several at once are fine). */
-    M.startScreen = async function () {
+    /**
+     * Another screen, window or tab on the stage (several at once are fine).
+     * opts: {label, phone: 1} for a window that shows a phone (an iPhone in QuickTime).
+     */
+    M.startScreen = async function (opts) {
+        opts = opts || {};
         const video = { frameRate: { ideal: 15, max: 30 }, width: { max: 1920 }, height: { max: 1080 } };
         let stream;
         try {
@@ -792,10 +796,19 @@
         }
         const v = stream.getVideoTracks()[0];
         if (v && 'contentHint' in v) v.contentHint = 'detail';
-        const item = { id: stream.id, stream, kind: 'screen', label: (v && v.label) || 'Screen' };
-        M.screens.push(item);
+        const item = { id: stream.id, stream, kind: 'screen', label: opts.label || (v && v.label) || 'Screen' };
+        if (opts.phone) item.phone = 1;
         if (v) v.addEventListener('ended', () => M.stopScreen(item.id));
-        const a = stream.getAudioTracks()[0];
+        return M.addScreen(item);
+    };
+    /**
+     * A picture made on this page as one of my screens (meet-phone.js: a
+     * phone's screen): {id, stream, kind: 'screen', label, phone?: 1,
+     * onStop?() — called when it is taken off}.
+     */
+    M.addScreen = function (item) {
+        M.screens.push(item);
+        const a = item.stream.getAudioTracks()[0];
         if (a) Meet.levels.watch('screen:' + item.id, a);
         publishStreams();
         return item;
@@ -816,12 +829,13 @@
         const [item] = M.screens.splice(i, 1);
         Meet.levels.unwatch('screen:' + id);
         item.stream.getTracks().forEach((t) => t.stop());
+        if (typeof item.onStop === 'function') item.onStop();
         publishStreams();
     };
     function publishStreams() {
         const streams = {};
         streams[M.camStream.id] = { kind: 'cam' };
-        for (const s of M.screens) streams[s.id] = { kind: s.kind, label: String(s.label).slice(0, 60) };
+        for (const s of M.screens) streams[s.id] = Object.assign({ kind: s.kind, label: String(s.label).slice(0, 60) }, s.phone ? { phone: 1 } : {});
         Meet.setMeta({ streams, sharing: M.screens.filter((s) => s.kind === 'screen').length });
         Meet.emit('local-screens', M.screens);
         Meet.emit('local-state');

@@ -281,7 +281,7 @@
                 const kind = this.kindOf(sid);
                 if ((kind === 'screen' || kind === 'cam2') && st.getVideoTracks().some((t) => t.readyState === 'live')) {
                     const info = p && p.meta && p.meta.streams ? p.meta.streams[sid] : null;
-                    out.push({ id: sid, stream: st, kind, label: info && info.label });
+                    out.push({ id: sid, stream: st, kind, label: info && info.label, phone: !!(info && info.phone) });
                 }
             }
             return out;

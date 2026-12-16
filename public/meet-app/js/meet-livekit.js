@@ -254,7 +254,7 @@
             for (const [sid, sc] of this.screens) {
                 if (!sc.video || !sc.stream.getVideoTracks().some((t) => t.readyState === 'live')) continue;
                 const info = p && p.meta && p.meta.streams ? p.meta.streams[sid] : null;
-                out.push({ id: sid, stream: sc.stream, kind: (info && info.kind) || sc.kind, label: info && info.label });
+                out.push({ id: sid, stream: sc.stream, kind: (info && info.kind) || sc.kind, label: info && info.label, phone: !!(info && info.phone) });
             }
             return out;
         }

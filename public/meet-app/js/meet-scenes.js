@@ -407,7 +407,7 @@
         if (it.t === 'cam') return it.who === 'speaker' ? 'Active speaker' : (personName(it.who) || it.nm || 'Camera');
         if (it.t === 'text') return String(it.tx || 'Text').split('\n')[0].slice(0, 28) || 'Text';
         if (it.t === 'lower') return 'Lower third: ' + String(it.ti || '').slice(0, 20);
-        if ((it.t === 'screen' || it.t === 'cam2') && it.who) return T.label + ' of ' + (personName(it.who) || it.nm || 'someone');
+        if ((it.t === 'screen' || it.t === 'cam2' || it.t === 'phone') && it.who) return T.label + ' of ' + (personName(it.who) || it.nm || 'someone');
         return T.label;
     };
     function personName(id) {

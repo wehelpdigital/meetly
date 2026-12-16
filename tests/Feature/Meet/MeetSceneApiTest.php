@@ -119,6 +119,22 @@ class MeetSceneApiTest extends TestCase
         $this->assertSame(0, (int) $room->fresh()->sceneVersion);
     }
 
+    public function test_a_scene_can_show_someones_phone(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+        $guest = $this->joinAsGuest($room, 'Ben');
+        $stage = $this->stage();
+        $stage['scenes'][1]['items'][] = ['id' => 'p', 't' => 'phone', 'who' => $host['peerId'], 'x' => 0.62, 'y' => 0.04, 'w' => 0.34, 'h' => 0.92, 'sh' => 1, 'fr' => 0];
+
+        $this->postJson(route('meet-api.scene'), ['scene' => $stage], $this->peerHeaders($host))->assertOk();
+
+        $this->poll($guest, ['sv' => 0])->assertOk()
+            ->assertJsonPath('data.scene.scenes.1.items.2.t', 'phone')
+            ->assertJsonPath('data.scene.scenes.1.items.2.who', $host['peerId'])
+            ->assertJsonPath('data.scene.scenes.1.items.2.fr', 0);
+    }
+
     public function test_a_bigger_stage_than_before_fits(): void
     {
         $room = $this->meetRoom(User::factory()->create());

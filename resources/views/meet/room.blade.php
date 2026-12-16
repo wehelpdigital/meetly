@@ -7,7 +7,8 @@
      meet-board.js and files in the chat are meet-ui.js, both styled by meet-collab.css. The chat's emoji picker is
      meet-emoji.js (its data, meet-emoji-data.js, loads on first open); YouTube music and sounds are meet-youtube.js;
      presentations are meet-slides.js (vendor/pdfjs, loaded when a deck goes on stage) and the "only me" full-size
-     view of a share or deck is meet-expand.js, both styled by meet-present.css. No Vite here: the page stands
+     view of a share or deck is meet-expand.js, both styled by meet-present.css. A phone's screen over a USB cable is
+     meet-phone.js (meet-adb.js talks to the phone; vendor/scrcpy is the helper it sends it). No Vite here: the page stands
      on its own (public/meet-app/css). --}}
 @php
     use App\Services\Media\MediaStorage;
@@ -36,6 +37,7 @@
     <link href="{{ $v('meet-app/css/meet-emoji.css') }}" rel="stylesheet">
     <link href="{{ $v('meet-app/css/meet-present.css') }}" rel="stylesheet">
     <meta name="meet-emoji-data" content="{{ $v('meet-app/js/meet-emoji-data.js') }}">{{-- the emoji picker's data, loaded on its first open --}}
+    <meta name="meet-phone-server" content="{{ $v('meet-app/vendor/scrcpy/scrcpy-server-v5.1.jar') }}">{{-- sent to an Android phone to share its screen --}}
     @if ($jb)
     <style>
         body.mt-body.mt-branded { background: radial-gradient(1100px 680px at 85% -15%, color-mix(in srgb, {{ $jb['primary'] }} 42%, transparent) 0%, transparent 60%), radial-gradient(800px 500px at -10% 110%, color-mix(in srgb, {{ $jb['accent'] }} 18%, transparent) 0%, transparent 60%), var(--mt-bg); }
@@ -263,7 +265,7 @@
 @if ($large)
 <script src="{{ $v('meet-app/vendor/livekit-client.umd.js') }}"></script>
 @endif
-@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand'] as $file)
+@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'] as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

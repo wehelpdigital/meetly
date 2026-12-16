@@ -164,12 +164,12 @@
             };
             if (!hidden.has(src.key)) out.push(src);
             // their screens and extra cameras
-            const extras = self ? Meet.media.screens.map((s) => ({ id: s.id, stream: s.stream, kind: s.kind, label: s.label })) : ((Meet.rtc.peers.get(p.peerId) || { extras: () => [] }).extras());
+            const extras = self ? Meet.media.screens.map((s) => ({ id: s.id, stream: s.stream, kind: s.kind, label: s.label, phone: !!s.phone })) : ((Meet.rtc.peers.get(p.peerId) || { extras: () => [] }).extras());
             for (const x of extras) {
                 const key = 'screen:' + p.peerId + ':' + x.id;
                 if (hidden.has(key)) continue;
                 const v = videoFor(x.stream);
-                out.push({ key, kind: x.kind === 'cam2' ? 'cam2' : 'screen', self, owner: src.name, name: x.kind === 'cam2' ? src.name : (src.name || 'Someone') + '’s screen', el: ready(v) ? v : null });
+                out.push({ key, kind: x.kind === 'cam2' ? 'cam2' : 'screen', phone: !!x.phone, self, owner: src.name, name: x.kind === 'cam2' ? src.name : (src.name || 'Someone') + (x.phone ? '’s phone' : '’s screen'), el: ready(v) ? v : null });
             }
         }
         if (!all) capTiles(out);

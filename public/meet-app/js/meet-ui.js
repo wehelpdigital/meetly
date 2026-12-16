@@ -570,12 +570,20 @@
             return;
         }
         const mine = M.screens.filter((s) => s.kind === 'screen');
-        if (mine.length) {
+        // a computer can also show a phone (meet-phone.js: an Android phone on a USB cable, an iPhone through QuickTime)
+        const phone = !!(Meet.phone && Meet.phone.offer());
+        if (mine.length || phone) {
+            const choices = [];
+            if (mine.length) choices.push({ value: 'stop', label: 'Stop sharing', cls: 'btn-outline-light' });
+            if (phone) choices.push({ value: 'phone', label: Meet.phone.mirror ? 'My phone (showing)' : 'My phone', cls: 'btn-outline-light' });
+            choices.push({ value: 'more', label: mine.length ? 'Share another screen' : 'Screen, window or tab', cls: 'btn-primary' });
             const pick = await Meet.ask({
-                title: 'You are already sharing', body: 'Share another screen too, or stop sharing the one on the stage?',
-                choices: [{ value: 'stop', label: 'Stop sharing', cls: 'btn-outline-light' }, { value: 'more', label: 'Share another too', cls: 'btn-primary' }],
+                title: mine.length ? 'You are already sharing' : 'What do you want to show?',
+                body: mine.length ? 'Share another screen too, show your phone, or stop sharing what is on the stage?' : 'A screen, a window or a browser tab, or your phone’s screen over a USB cable.',
+                choices,
             });
             if (pick === 'stop') mine.forEach((s) => M.stopScreen(s.id));
+            if (pick === 'phone') return Meet.phone.open();
             if (pick !== 'more') return;
         }
         try {
@@ -1643,7 +1651,8 @@
 
         // media
         let media = '<div class="d-flex flex-wrap gap-1"><button class="btn btn-sm btn-outline-light" type="button" data-media="screen"><i class="bx bx-desktop"></i> Another screen</button>'
-            + '<button class="btn btn-sm btn-outline-light" type="button" data-media="cam2"><i class="bx bx-camera"></i> Second camera</button>';
+            + '<button class="btn btn-sm btn-outline-light" type="button" data-media="cam2"><i class="bx bx-camera"></i> Second camera</button>'
+            + (Meet.phone && Meet.phone.offer() ? '<button class="btn btn-sm btn-outline-light" type="button" data-media="phone"><i class="bx bx-mobile"></i> My phone</button>' : '');
         if (isAdmin && Studio.routes && Studio.routes.library) {
             media += '<button class="btn btn-sm btn-outline-light" type="button" data-media="library"><i class="bx bx-images"></i> From library</button>'
                 + '<label class="btn btn-sm btn-outline-light mb-0"><i class="bx bx-upload"></i> Upload<input type="file" id="mtMediaUpload" accept="image/*,video/*" hidden></label>'
@@ -2038,6 +2047,7 @@
             const a = md.dataset.media;
             if (a === 'screen') M.startScreen().catch((err) => err && err.name !== 'NotAllowedError' && Meet.toast('error', err.message));
             else if (a === 'cam2') pickSecondCamera();
+            else if (a === 'phone' && Meet.phone) Meet.phone.open();
             else if (a === 'library') libraryPicker('media');
             return;
         }
@@ -2282,7 +2292,7 @@
         if (!box) return;
         const list = lookView().media || [];
         const mine = M.screens;
-        box.innerHTML = mine.map((s) => '<div class="mt-result"><i class="bx ' + (s.kind === 'cam2' ? 'bx-camera' : 'bx-desktop') + ' mt-rico"></i><div class="mt-rtext"><strong>' + esc(s.label) + '</strong><small>Yours, live</small></div><button class="btn btn-sm btn-outline-danger" type="button" data-mctl="unshare" data-id="' + esc(s.id) + '">Stop</button></div>').join('')
+        box.innerHTML = mine.map((s) => '<div class="mt-result"><i class="bx ' + (s.kind === 'cam2' ? 'bx-camera' : s.phone ? 'bx-mobile' : 'bx-desktop') + ' mt-rico"></i><div class="mt-rtext"><strong>' + esc(s.label) + '</strong><small>' + (s.phone ? 'Your phone, live' : 'Yours, live') + '</small></div><button class="btn btn-sm btn-outline-danger" type="button" data-mctl="unshare" data-id="' + esc(s.id) + '">Stop</button></div>').join('')
             + list.map((m) => {
                 if (m.kind === 'slides' && Meet.slides) return Meet.slides.mediaRow(m);
                 const paused = m.pausedAt !== undefined && m.pausedAt !== null;
