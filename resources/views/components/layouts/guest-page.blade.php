@@ -29,7 +29,7 @@
         @elseif ($style === 'dark')
             <div class="pointer-events-none absolute -top-40 left-1/2 size-[40rem] -translate-x-1/2 rounded-full bg-(--brand) opacity-25 blur-3xl"></div>
         @else
-            <div class="pointer-events-none absolute inset-x-0 top-0 h-56 bg-(--brand) opacity-[0.08]"></div>
+            <div class="pointer-events-none absolute inset-x-0 top-0 h-[28rem] bg-linear-to-b from-(--brand)/12 via-(--brand)/5 to-transparent"></div>
         @endif
 
         <div class="relative mx-auto flex min-h-screen w-full {{ $width }} flex-col px-4 py-8 sm:py-12">
