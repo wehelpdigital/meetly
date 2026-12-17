@@ -148,9 +148,10 @@ class User extends Authenticatable implements MustVerifyEmail
     /**
      * The brand: the Studio's (lower thirds, frames, colours in the meeting room) and, on a paid plan, the
      * guest pages' (App\Support\JoinBrand): theme (a ready-made colour pair, or custom), pageStyle
-     * (light | dark | brand) and joinPages (use it on join, registration and booking pages).
+     * (light | dark | brand), joinPages (use it on join, registration and booking pages) and goodbye (the picture
+     * on the screen people see when they leave or the meeting ends: door, logo or a JoinBrand::GOODBYE_ICONS key).
      *
-     * @return array{name: string, tagline: ?string, primary: string, accent: string, logoPath: ?string, theme: string, pageStyle: string, joinPages: bool}
+     * @return array{name: string, tagline: ?string, primary: string, accent: string, logoPath: ?string, theme: string, pageStyle: string, joinPages: bool, goodbye: string}
      */
     public function brandSettings(): array
     {
@@ -163,6 +164,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'theme' => 'meetly',
             'pageStyle' => 'light',
             'joinPages' => true,
+            'goodbye' => 'door',
         ], (array) $this->brand);
     }
 }

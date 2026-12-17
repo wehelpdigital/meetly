@@ -110,6 +110,36 @@ class JoinPageTest extends TestCase
         $this->get('/m/'.$room->prettyCode())->assertRedirect(route('room', $room->code));
     }
 
+    public function test_the_goodbye_screen_shows_the_hosts_logo_or_icon_to_everyone(): void
+    {
+        $owner = User::factory()->onPlan('starter')->create(['brand' => ['goodbye' => 'heart']]);
+        $room = $this->meetRoom($owner);
+
+        $this->get(route('room', $room->code))->assertOk()
+            ->assertSee('class="mt-pulse mt-pulse-quiet mt-end-icon" data-goodbye="heart"><svg', false)
+            ->assertDontSee('<i class="bx bx-door-open"></i></div>', false);
+
+        $owner->forceFill(['brand' => ['goodbye' => 'logo', 'logoPath' => 'media/'.$owner->id.'/brand/logo.png', 'name' => 'Acme Coaching']])->save();
+        MeetRooms::flush();
+        $this->get(route('room', $room->code))->assertOk()
+            ->assertSee('<div class="mt-end-logo"><img src="'.route('media.asset', ['p' => 'media/'.$owner->id.'/brand/logo.png']).'" alt="Acme Coaching"></div>', false);
+
+        $owner->forceFill(['brand' => ['goodbye' => 'logo']])->save();
+        MeetRooms::flush();
+        $this->get(route('room', $room->code))->assertOk()
+            ->assertSee('<div class="mt-pulse mt-pulse-quiet"><i class="bx bx-door-open"></i></div>', false)
+            ->assertDontSee('mt-end-logo"', false);
+    }
+
+    public function test_a_free_hosts_goodbye_screen_keeps_meetlys_door(): void
+    {
+        $room = $this->meetRoom(User::factory()->create(['brand' => ['goodbye' => 'heart']]));
+
+        $this->get(route('room', $room->code))->assertOk()
+            ->assertSee('<div class="mt-pulse mt-pulse-quiet"><i class="bx bx-door-open"></i></div>', false)
+            ->assertDontSee('mt-end-icon', false);
+    }
+
     public function test_a_missing_room_is_a_friendly_404(): void
     {
         $this->get('/m/zzzzzzzzzz')->assertNotFound()->assertSee('This meeting link doesn');

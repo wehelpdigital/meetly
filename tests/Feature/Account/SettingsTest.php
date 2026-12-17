@@ -52,6 +52,24 @@ class SettingsTest extends TestCase
         $this->assertNull(JoinBrand::for(User::factory()->create(['brand' => $brand])), 'Free accounts keep Meetly’s look');
     }
 
+    public function test_the_goodbye_screen_picture_is_saved(): void
+    {
+        $user = User::factory()->onPlan('starter')->create();
+        $form = ['brand_name' => 'Acme Coaching', 'primary' => '#6E5BFF', 'accent' => '#FF5C4D'];
+
+        $this->actingAs($user)->get(route('settings.index'))->assertOk()->assertSee('Goodbye screen')->assertSee('data-goodbye="heart"', false);
+        $this->assertSame('door', $user->brandSettings()['goodbye'], 'Meetly’s door until the host picks');
+
+        $this->actingAs($user)->put(route('settings.brand'), $form + ['goodbye' => 'heart'])->assertSessionHasNoErrors();
+        $this->assertSame('heart', $user->fresh()->brandSettings()['goodbye']);
+
+        $this->actingAs($user)->put(route('settings.brand'), $form + ['goodbye' => 'logo'])->assertSessionHasNoErrors();
+        $this->assertSame('logo', $user->fresh()->brandSettings()['goodbye']);
+
+        $this->actingAs($user)->put(route('settings.brand'), $form + ['goodbye' => 'skull'])->assertSessionHasErrorsIn('brand', 'goodbye');
+        $this->assertSame('logo', $user->fresh()->brandSettings()['goodbye']);
+    }
+
     public function test_the_profile_and_photo_can_be_changed(): void
     {
         $user = User::factory()->create();

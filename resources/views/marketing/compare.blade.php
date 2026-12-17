@@ -98,7 +98,7 @@
         ],
         [
             'label' => 'Your brand on join pages',
-            'meetly' => '<strong>' . $starter['name'] . '</strong>: your logo and colours on the join screen, the sign-up form, booking pages and guest e-mails',
+            'meetly' => '<strong>' . $starter['name'] . '</strong>: your logo and colours on the join screen, the sign-up form, booking pages and guest e-mails, and your logo or icon on the goodbye screen',
             'zoom' => 'Pro: a banner and logo on meeting registration pages and e-mails; more account branding on Business and up',
             'meet' => 'No built-in branding; Google points to its partner Brandlive (a separate licence) for branded events',
             'teams' => 'Webinar sign-up pages take a banner, logo and colour; branded meeting themes need Teams Premium',

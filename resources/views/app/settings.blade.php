@@ -76,7 +76,7 @@
                     <p class="mt-1 text-sm text-ink-600">Your Live Studio uses these for name tags, lower thirds, banners and your logo bug — on every meeting and recording. On {{ \App\Support\PaidFeatures::planName() }}, your join, registration and booking pages and their e-mails wear them too.</p>
                     <form method="POST" action="{{ route('settings.brand') }}" enctype="multipart/form-data" class="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]"
                         x-data="{ name: @js(old('brand_name', $brand['name'])), tagline: @js(old('tagline', $brand['tagline'])), primary: @js(old('primary', $brand['primary'])), accent: @js(old('accent', $brand['accent'])), logo: @js($logoUrl), removeLogo: false,
-                            theme: @js(old('theme', $brand['theme'])), style: @js(old('page_style', $brand['pageStyle'])), joinPages: @js((bool) old('join_pages', $brand['joinPages'])), themes: @js(JoinBrand::THEMES),
+                            theme: @js(old('theme', $brand['theme'])), style: @js(old('page_style', $brand['pageStyle'])), joinPages: @js((bool) old('join_pages', $brand['joinPages'])), themes: @js(JoinBrand::THEMES), goodbye: @js(old('goodbye', $brand['goodbye'])),
                             pick(key) { this.theme = key; this.primary = this.themes[key][1]; this.accent = this.themes[key][2]; } }"
                         x-effect="if (theme !== 'custom' && themes[theme] && (themes[theme][1] !== primary.toUpperCase() || themes[theme][2] !== accent.toUpperCase())) theme = 'custom'">
                         @csrf @method('PUT')
@@ -121,6 +121,26 @@
                                 <p class="field-hint">A PNG with a transparent background looks best.</p>
                                 @if ($errors->brand->first('logo'))<p class="field-error">{{ $errors->brand->first('logo') }}</p>@endif
                             </div>
+                            <fieldset>
+                                <legend class="field-label flex flex-wrap items-center gap-1.5">Goodbye screen
+                                    @unless ($brandingPaid)<x-ui.badge color="accent">{{ \App\Support\PaidFeatures::planName() }}</x-ui.badge>@endunless
+                                </legend>
+                                <div class="flex flex-wrap gap-2">
+                                    <label class="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl px-3 text-xs font-semibold ring-1 transition focus-within:ring-2 focus-within:ring-brand-500" :class="goodbye === 'logo' ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-300'" data-goodbye="logo">
+                                        <input type="radio" name="goodbye" value="logo" class="sr-only" x-model="goodbye">
+                                        <x-lucide-image class="size-5" aria-hidden="true" /> Your logo
+                                    </label>
+                                    @foreach (JoinBrand::GOODBYE_ICONS as $iconKey => [$iconName, $iconSvg])
+                                        <label class="grid size-11 cursor-pointer place-items-center rounded-xl ring-1 transition focus-within:ring-2 focus-within:ring-brand-500" :class="goodbye === '{{ $iconKey }}' ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-300'" title="{{ $iconName }}" data-goodbye="{{ $iconKey }}">
+                                            <input type="radio" name="goodbye" value="{{ $iconKey }}" class="sr-only" x-model="goodbye">
+                                            <x-dynamic-component :component="'lucide-'.$iconSvg" class="size-5" aria-hidden="true" />
+                                            <span class="sr-only">{{ $iconName }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                <p class="field-hint">What everyone sees when they leave or you end the meeting.<span x-show="goodbye === 'logo' && (!logo || removeLogo)" x-cloak> Upload a logo above, or people see the door.</span>@unless ($brandingPaid) <a href="{{ route('billing.index') }}#plans" class="font-semibold text-brand-700 hover:underline">Upgrade</a> to switch it on.@endunless</p>
+                                @if ($errors->brand->first('goodbye'))<p class="field-error">{{ $errors->brand->first('goodbye') }}</p>@endif
+                            </fieldset>
                             <div class="rounded-2xl p-4 ring-1 {{ $brandingPaid ? 'ring-ink-200' : 'bg-ink-50 ring-ink-100' }}">
                                 <label class="flex items-start gap-3">
                                     <input type="checkbox" name="join_pages" value="1" class="checkbox mt-0.5" x-model="joinPages">
@@ -169,6 +189,19 @@
                                     <div class="mt-3 rounded-lg py-1.5 text-center text-[11px] font-bold text-white" :style="`background:${primary}`">Register</div>
                                 </div>
                             </div>
+
+                            <p class="field-label mt-6">Goodbye screen</p>
+                            <div class="rounded-2xl bg-[#090a1a] px-4 py-7 text-center ring-1 ring-ink-200" data-goodbye-preview>
+                                <template x-if="goodbye === 'logo' && logo && !removeLogo"><img :src="logo" alt="Your logo" class="mx-auto mb-3 max-h-14 max-w-36 object-contain"></template>
+                                <div x-show="!(goodbye === 'logo' && logo && !removeLogo)" class="mx-auto mb-3 grid size-12 place-items-center rounded-2xl" :style="joinPages && @js($brandingPaid) ? `background:color-mix(in srgb, ${primary} 24%, transparent);color:color-mix(in srgb, ${primary} 45%, #fff)` : 'background:rgba(110,91,255,.18);color:#b3a8ff'">
+                                    @foreach (JoinBrand::GOODBYE_ICONS as $iconKey => [$iconName, $iconSvg])
+                                        <x-dynamic-component :component="'lucide-'.$iconSvg" class="size-6" aria-hidden="true" x-show="(goodbye === 'logo' ? 'door' : goodbye) === '{{ $iconKey }}'" />
+                                    @endforeach
+                                </div>
+                                <p class="text-sm font-bold text-white">The meeting has ended</p>
+                                <p class="mt-1 text-xs text-white/60">Thanks for joining!</p>
+                            </div>
+                            <p class="mt-2 text-xs text-ink-500">Everyone sees it when they leave or you end the meeting.</p>
                         </div>
                     </form>
                 </x-ui.card>

@@ -46,6 +46,7 @@
         .mt-brand-top { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 19px; letter-spacing: -.02em; min-width: 0; }
         .mt-brand-top img { max-height: 40px; max-width: 180px; object-fit: contain; }
         .mt-brand-top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mt-branded .mt-pulse { background: color-mix(in srgb, {{ $jb['primary'] }} 24%, transparent); color: color-mix(in srgb, {{ $jb['primary'] }} 45%, #fff); }
         .mt-brand-chip { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: {{ $jb['primary'] }}; color: {{ $jb['primaryInk'] }}; font-size: 17px; flex: none; }
     </style>
     @endif
@@ -219,7 +220,14 @@
 {{-- 4. Left, ended, removed --}}
 <section id="mtEnd" class="mt-center" hidden>
     <div class="mt-center-card">
-        <div class="mt-pulse mt-pulse-quiet"><i class="bx bx-door-open"></i></div>
+        {{-- the host's pick in Settings > Brand (JoinBrand::goodbye, paid plans): their logo or an icon; else the door --}}
+        @if ($goodbye['logoUrl'] ?? null)
+            <div class="mt-end-logo"><img src="{{ $goodbye['logoUrl'] }}" alt="{{ $goodbye['name'] }}"></div>
+        @elseif ($goodbye['icon'] ?? null)
+            <div class="mt-pulse mt-pulse-quiet mt-end-icon" data-goodbye="{{ $goodbye['icon'] }}"><x-dynamic-component :component="'lucide-'.$goodbye['icon']" aria-hidden="true" /></div>
+        @else
+            <div class="mt-pulse mt-pulse-quiet"><i class="bx bx-door-open"></i></div>
+        @endif
         <h2 id="mtEndTitle">You left the meeting</h2>
         <p id="mtEndText"></p>
         <div class="d-flex gap-2 justify-content-center flex-wrap">

@@ -91,12 +91,14 @@ class SettingsController extends Controller
             'theme' => ['nullable', Rule::in(array_merge(array_keys(JoinBrand::THEMES), ['custom']))],
             'page_style' => ['nullable', Rule::in(array_keys(JoinBrand::STYLES))],
             'join_pages' => ['nullable', 'boolean'],
+            'goodbye' => ['nullable', Rule::in(array_merge(array_keys(JoinBrand::GOODBYE_ICONS), ['logo']))],
         ]);
 
         $brand = $user->brandSettings();
         $brand['theme'] = $data['theme'] ?? 'custom';
         $brand['pageStyle'] = $data['page_style'] ?? $brand['pageStyle'];
         $brand['joinPages'] = $request->boolean('join_pages');
+        $brand['goodbye'] = $data['goodbye'] ?? $brand['goodbye'];
         $brand['name'] = $data['brand_name'] ?: $user->name;
         $brand['tagline'] = $data['tagline'] ?? null;
         $brand['primary'] = strtoupper($data['primary']);

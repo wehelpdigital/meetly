@@ -177,7 +177,7 @@ class MeetRoomController extends Controller
             $config['roomsUrl'] = route('meetings.index');
         }
 
-        $response = response()->view('meet.room', ['config' => $config, 'room' => $room, 'fontsUrl' => MeetThemes::fontsUrl()]);
+        $response = response()->view('meet.room', ['config' => $config, 'room' => $room, 'fontsUrl' => MeetThemes::fontsUrl(), 'goodbye' => JoinBrand::goodbye($owner)]);
         if ($registration) {
             $response->withCookie(cookie(MeetRegistrationController::cookieName($room), $registration->token, MeetRegistrationController::COOKIE_DAYS * 24 * 60));
         }

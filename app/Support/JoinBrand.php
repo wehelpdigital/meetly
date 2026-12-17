@@ -12,6 +12,10 @@ use App\Services\Media\MediaStorage;
  * accent colours) plus a colour theme and a page style, and it needs a paid
  * plan (PaidFeatures 'branding') with "Use on join pages" left on. Without it
  * the pages keep Meetly's look.
+ *
+ * The goodbye screen ("You left the meeting", "The meeting has ended") shows
+ * the host's pick from Settings > Brand: their logo or one of GOODBYE_ICONS.
+ * It needs the paid plan too, but not "Use on join pages".
  */
 final class JoinBrand
 {
@@ -29,6 +33,23 @@ final class JoinBrand
 
     /** How the guest pages look: light, dark, or a wash of the main colour. */
     public const STYLES = ['light' => 'Light', 'dark' => 'Dark', 'brand' => 'Brand colour'];
+
+    /** Pictures for the goodbye screen: key => [name, Lucide icon]. 'door' is Meetly's own; 'logo' (the brand logo) is the other choice. */
+    public const GOODBYE_ICONS = [
+        'door' => ['Door', 'door-open'],
+        'wave' => ['Wave', 'hand'],
+        'handshake' => ['Handshake', 'handshake'],
+        'heart' => ['Heart', 'heart'],
+        'smile' => ['Smile', 'smile'],
+        'thumbs' => ['Thumbs up', 'thumbs-up'],
+        'star' => ['Star', 'star'],
+        'sparkles' => ['Sparkles', 'sparkles'],
+        'party' => ['Party', 'party-popper'],
+        'check' => ['Done', 'circle-check'],
+        'trophy' => ['Trophy', 'trophy'],
+        'coffee' => ['Coffee', 'coffee'],
+        'rocket' => ['Rocket', 'rocket'],
+    ];
 
     /**
      * The brand for a host's guest pages, or null for Meetly's own look.
@@ -57,6 +78,33 @@ final class JoinBrand
             'accentInk' => self::inkOn($accent),
             'style' => array_key_exists((string) $brand['pageStyle'], self::STYLES) ? (string) $brand['pageStyle'] : 'light',
         ];
+    }
+
+    /**
+     * The picture on a host's goodbye screen, or null for Meetly's door (no paid plan, the door picked,
+     * or the logo picked with no logo uploaded).
+     *
+     * @return array{icon: ?string, logoUrl: ?string, name: string}|null
+     */
+    public static function goodbye(?User $owner): ?array
+    {
+        if (! $owner || ! PaidFeatures::allows($owner, 'branding')) {
+            return null;
+        }
+        $brand = $owner->brandSettings();
+        $choice = (string) $brand['goodbye'];
+        $name = (string) ($brand['name'] ?: $owner->name);
+
+        if ($choice === 'logo') {
+            $logoUrl = MediaStorage::assetUrl($brand['logoPath'] ?? null);
+
+            return $logoUrl ? ['icon' => null, 'logoUrl' => $logoUrl, 'name' => $name] : null;
+        }
+        if ($choice === 'door' || ! isset(self::GOODBYE_ICONS[$choice])) {
+            return null;
+        }
+
+        return ['icon' => self::GOODBYE_ICONS[$choice][1], 'logoUrl' => null, 'name' => $name];
     }
 
     /** White or near-black text, whichever reads better on $hex. */

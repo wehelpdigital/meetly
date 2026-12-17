@@ -17,7 +17,7 @@ final class PaidFeatures
     public const FEATURES = [
         'branding' => [
             'label' => 'Your brand on join pages',
-            'text' => 'Your logo, colours and page style on the join, registration and booking pages and in the e-mails.',
+            'text' => 'Your logo, colours and page style on the join, registration and booking pages and in the e-mails, and your logo or icon on the goodbye screen.',
             'icon' => 'palette',
         ],
         'joinForm' => [
