@@ -1,11 +1,14 @@
 /*
- * Meetly meeting room: the free layout's hands-on part. With "Free" picked
- * under Studio → Layout & look (or in a Studio People box), a host drags a
- * picture on the stage to move it, and drags a corner or an edge to resize
- * it into any shape (Shift keeps its shape): a camera fills its box and the
- * rest is trimmed, a screen shows whole inside it. Pictures snap to the
- * stage's edges, its margins and its middle. A click without a drag still
- * opens the picture's menu.
+ * Meetly meeting room: moving and resizing pictures on the stage. With
+ * "Free" picked under Studio → Layout & look (or in a Studio People box), a
+ * host drags any picture; in every layout, a device someone connected (a
+ * phone's screen, an extra camera) is its own picture they drag the same way
+ * (meet-stage.js floats it over the layout). Dragging a corner or an edge
+ * resizes: a camera takes any shape (Shift keeps it) and the rest is
+ * trimmed; a phone, a screen or a clip keeps its own shape, so its picture
+ * is always whole with nothing beside it. Pictures snap to the stage's
+ * edges, its margins and its middle. A click without a drag still opens the
+ * picture's menu.
  *
  * While dragging, only this browser redraws (Meet.stage.drag); letting go
  * saves every picture's spot in the scene (scene.free), so everyone, and the
@@ -146,7 +149,7 @@
         if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
         const at = pick(e);
         if (!at) return;
-        drag = { id: e.pointerId, key: at.hit.key, box: at.hit.box.slice(), start: at.p, rect: at.hit.rect.slice(), corner: at.corner, moved: false };
+        drag = { id: e.pointerId, key: at.hit.key, box: at.hit.box.slice(), start: at.p, rect: at.hit.rect.slice(), corner: at.corner, keep: !!at.hit.keep, moved: false };
         try {
             stageEl.setPointerCapture(e.pointerId);
         } catch (err) { /* an old browser: the moves still come while over the stage */ }
@@ -167,7 +170,7 @@
         w = Math.min(w, bw);
         h = Math.min(h, bh);
         if (drag.corner) {
-            [x, y, w, h] = resize(drag.corner, [x, y, w, h], dx, dy, drag.box, e.shiftKey);
+            [x, y, w, h] = resize(drag.corner, [x, y, w, h], dx, dy, drag.box, e.shiftKey || drag.keep);
         } else {
             x = clamp(x + dx, bx, bx + bw - w);
             y = clamp(y + dy, by, by + bh - h);
@@ -217,9 +220,18 @@
                 free[h.key] = [r4((x - bx) / bw), r4((y - by) / bh), r4(w / bw), r4(hh / bh), 0];
             }
             free[d.key] = f.map(r4).concat(z + 1);
-            // the spots of pictures no longer in the room are let go
-            const here = new Set(S.sources({ all: true }).map((s) => s.key));
-            for (const k of Object.keys(free)) if (!here.has(k)) delete free[k];
+            const all = S.sources({ all: true });
+            // a device's spot is kept for its person too: plugged in again, it comes back there
+            const dev = all.find((s) => s.key === d.key && S.isDevice(s));
+            if (dev) free[S.deviceSpotKey(dev)] = free[d.key].slice();
+            // the spots of pictures no longer in the room are let go (a device's, while its person is here)
+            const here = new Set(all.map((s) => s.key));
+            const people = new Set(all.filter((s) => s.kind === 'cam').map((s) => s.key));
+            for (const k of Object.keys(free)) {
+                if (here.has(k)) continue;
+                if (k.indexOf('dev:') === 0 && people.has(k.split(':')[1])) continue;
+                delete free[k];
+            }
             sc.free = free;
         });
     }

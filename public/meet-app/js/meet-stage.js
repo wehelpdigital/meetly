@@ -11,7 +11,8 @@
  * host's stage is exactly what gets recorded.
  *
  * scene = {layout: auto|grid|speaker|side|screen|pip|solo|free, spotlight, hidden: [keys],
- *          free: {key: [x, y, w, h, z]} where the host dragged each picture (fractions of its box, z: stacking),
+ *          free: {key: [x, y, w, h, z]} where the host dragged each picture (fractions of its box, z: stacking);
+ *                in any layout for a device (a phone's screen, an extra camera: its own picture over the layout),
  *          overlays: [Studio items: fx|frame|sticker|text], lower: {peerId: {title, start, end?}},
  *          banner: {text, mode: bar|ticker, start}|null, logo: bool, names: bool,
  *          card: {key, title, sub, until?, start}|null, chatPin: {name, body, start}|null,
@@ -230,6 +231,98 @@
         return rects;
     }
 
+    /**
+     * A device someone connected (a phone's screen, an extra camera) is its
+     * own picture: it floats over the layout, in any layout, where the host
+     * drags it and as big as they make it (scene.free, like the Free
+     * layout's pictures). Free puts every picture in the host's hands anyway.
+     */
+    const isDevice = (s) => !!s && (s.kind === 'cam2' || !!s.phone);
+    S.isDevice = isDevice;
+    /** A device's spot is kept for its person and kind too ("dev:peerId:phone"), so one plugged in again comes back where it was. */
+    S.deviceSpotKey = (s) => 'dev:' + String(s.key).split(':')[1] + ':' + (s.phone ? 'phone' : 'cam2');
+    const spotOf = (s) => freeSpot(s.key) || (isDevice(s) ? freeSpot(S.deviceSpotKey(s)) : null);
+    /** Shown whole (a phone, a screen, a clip): its picture takes its own shape, never with bars at its sides. */
+    const shaped = (s) => !!s && (s.kind === 'screen' || s.kind === 'media');
+    S.shaped = shaped;
+    /** Width ÷ height of a source's picture, or 0 while it has none. */
+    function aspectOf(src) {
+        const [w, h] = src && src.el ? dims(src.el) : [0, 0];
+        return w && h ? w / h : 0;
+    }
+    S.aspectOf = aspectOf;
+    /** The largest box of shape a (width ÷ height) inside r, centred. */
+    function fitAspect(r, a) {
+        const [x, y, w, h] = r;
+        if (!a || w <= 0 || h <= 0) return r;
+        if (w / h > a) {
+            const nw = h * a;
+            return [x + (w - nw) / 2, y, nw, h];
+        }
+        const nh = w / a;
+        return [x, y + (h - nh) / 2, w, nh];
+    }
+    /**
+     * A spot the host left, reshaped to the picture (a phone that turned, a
+     * window that changed shape): as much room as before, around the same
+     * middle, inside the box.
+     */
+    function keepArea(r, a, W, H) {
+        const [x, y, w, h] = r;
+        if (!a || w <= 0 || h <= 0 || Math.abs(w / h - a) <= a * 0.01) return r;
+        let nw = Math.sqrt(w * h * a), nh = nw / a;
+        const k = Math.min(1, W / nw, H / nh);
+        nw *= k;
+        nh *= k;
+        return [clamp(x + w / 2 - nw / 2, 0, W - nw), clamp(y + h / 2 - nh / 2, 0, H - nh), nw, nh];
+    }
+    /** A picture's size before the host places it: its own shape, at most wide x tall of the box. */
+    function startSize(a, wide, tall) {
+        let w = wide, h = w / a;
+        if (h > tall) {
+            h = tall;
+            w = h * a;
+        }
+        return [w, h];
+    }
+    /**
+     * The devices over the layout: each where the host left it, else a phone
+     * tall at the right (side by side when there are more) and an extra
+     * camera small at the bottom left. The one being dragged follows the pointer.
+     */
+    function deviceRects(devices, box, top, rects) {
+        const [, , W, H] = box;
+        const m = Math.round(H * 0.035), gap = Math.round(H * 0.018);
+        const AH = H - 2 * m - top;
+        let right = W - m, left = m;
+        for (const s of devices) {
+            const a = aspectOf(s) || (s.phone ? 9 / 19.5 : 16 / 9);
+            const f = spotOf(s);
+            let r;
+            if (f) {
+                r = [f[0] * W, f[1] * H, f[2] * W, f[3] * H];
+                if (shaped(s)) r = keepArea(r, a, W, H);
+            } else if (s.phone) {
+                const [w, h] = startSize(a, W * 0.42, AH * 0.94);
+                r = [Math.max(m, right - w), m + (AH - h) / 2, w, h];
+                right -= w + gap;
+            } else {
+                const [w, h] = startSize(a, W * 0.26, AH * 0.45);
+                r = [Math.min(left, W - m - w), m + AH - h, w, h];
+                left += w + gap;
+            }
+            rects.set(s.key, r);
+        }
+        const d = S.drag;
+        if (d && devices.some((s) => s.key === d.key) && d.box.every((v, i) => Math.abs(v - box[i]) < 1)) rects.set(d.key, [d.f[0] * W, d.f[1] * H, d.f[2] * W, d.f[3] * H]);
+    }
+    /** The drawing order: the layout's pictures, then the devices over them (the one moved last on top); Free: by stacking. */
+    S.drawOrder = function (list, mode) {
+        if (mode === 'free') return S.freeOrder(list);
+        const devices = list.filter(isDevice);
+        return devices.length ? list.filter((s) => !isDevice(s)).concat(S.freeOrder(devices)) : list;
+    };
+
     S.modeFor = function (cams, shows, layoutKey) {
         let mode = layoutKey || S.scene.layout || 'auto';
         if (mode === 'free') return mode;
@@ -259,8 +352,11 @@
         const ox = box ? box[0] : 0, oy = box ? box[1] : 0;
         const W = box ? box[2] : S.W, H = box ? box[3] : S.H;
         const m = Math.round(H * 0.035), gap = Math.round(H * 0.018);
-        const cams = list.filter((s) => s.kind === 'cam' || s.kind === 'cam2');
-        let shows = list.filter((s) => s.kind === 'screen' || s.kind === 'media');
+        // devices float over the layout (in Free every picture is placed by the host)
+        const devices = (opts.layout || S.scene.layout || 'auto') === 'free' ? [] : list.filter(isDevice);
+        const rest = devices.length ? list.filter((s) => !isDevice(s)) : list;
+        const cams = rest.filter((s) => s.kind === 'cam' || s.kind === 'cam2');
+        let shows = rest.filter((s) => s.kind === 'screen' || s.kind === 'media');
         const sp = S.scene.spotlight;
         if (sp && shows.some((s) => s.key === sp)) shows = shows.filter((s) => s.key === sp).concat(shows.filter((s) => s.key !== sp));
         const mode = S.modeFor(cams, shows, opts.layout);
@@ -306,6 +402,14 @@
         } else if (mode === 'free') {
             freeRects(list, [ox, oy, W, H], opts, rects);
         }
+        if (mode !== 'free') {
+            // a screen or a clip takes its own shape in its place (no bars at its sides)
+            for (const s of shows) {
+                const r = rects.get(s.key);
+                if (r) rects.set(s.key, fitAspect(r, aspectOf(s)));
+            }
+            if (devices.length) deviceRects(devices, [ox, oy, W, H], top, rects);
+        }
         if (ox || oy) for (const r of rects.values()) if (r) {
             r[0] += ox;
             r[1] += oy;
@@ -327,20 +431,23 @@
      */
     function freeRects(list, box, opts, rects) {
         const [, , W, H] = box;
-        if (!list.some((s) => freeSpot(s.key))) {
+        if (!list.some((s) => !isDevice(s) && freeSpot(s.key))) {
+            // nothing placed yet but devices: it looks like Auto (the devices over it)
             for (const [k, r] of layout(list, [0, 0, W, H], { layout: 'auto', banner: opts.banner }).rects) rects.set(k, r);
         } else {
             const taken = [];
             for (const s of list) {
-                const f = freeSpot(s.key);
+                const f = spotOf(s);
                 if (!f) continue;
-                const r = [f[0] * W, f[1] * H, f[2] * W, f[3] * H];
+                let r = [f[0] * W, f[1] * H, f[2] * W, f[3] * H];
+                if (shaped(s)) r = keepArea(r, aspectOf(s), W, H); // a screen or a phone keeps its own shape
                 rects.set(s.key, r);
                 taken.push(r);
             }
             for (const s of list) {
                 if (rects.has(s.key)) continue;
-                const w = W * (s.kind === 'screen' || s.kind === 'media' || s.key === 'board' ? 0.42 : 0.24), h = w * 9 / 16;
+                const big = shaped(s) || s.key === 'board';
+                const [w, h] = startSize(shaped(s) ? aspectOf(s) || 16 / 9 : 16 / 9, W * (big ? 0.42 : 0.24), H * (s.phone ? 0.86 : 0.6));
                 const r = emptiest(taken, w, h, W, H);
                 rects.set(s.key, r);
                 taken.push(r);
@@ -518,7 +625,7 @@
         opts = opts || {};
         const [x, y, w, h] = r;
         const W = S.W;
-        const rad = Math.round(Math.min(w, h) * (opts.rad !== undefined ? opts.rad : 0.045));
+        const rad = Math.round(Math.min(w, h) * (opts.rad !== undefined ? opts.rad : src.phone ? 0.09 : 0.045));
         const c = S.theme().colors || {};
         const speaking = src.kind === 'cam' && Meet.levels.speaking.has(src.self ? 'me' : src.key) && src.mic;
         g.save();
@@ -590,7 +697,7 @@
         // name tag (hidden while that person's lower third shows)
         const lower = S.scene.lower && S.scene.lower[src.key];
         const lowerOn = lower && (!lower.end || Meet.stageT() < lower.end);
-        if (S.scene.names !== false && opts.names !== false && !lowerOn && src.name && h > S.H * 0.12) {
+        if (S.scene.names !== false && opts.names !== false && !src.phone && !lowerOn && src.name && h > S.H * 0.12) {
             const px = clamp(h * 0.055, S.H * 0.016, S.H * 0.03);
             g.font = font(600, px, S.theme().bodyFont);
             const label = src.name + (src.kind === 'cam' && src.self ? ' (you)' : '');
@@ -1234,7 +1341,7 @@
         if (!scened) {
             const { mode, rects } = layout(list);
             S.mode = mode;
-            const order = mode === 'free' ? S.freeOrder(list) : list;
+            const order = S.drawOrder(list, mode);
             // the settled layout, for the recording's speaker framing
             const targets = {};
             for (const [key, r] of rects) if (r) targets[key] = [r[0] / W, r[1] / H, r[2] / W, r[3] / H].map((v) => Math.round(v * 1000) / 1000);
@@ -1283,7 +1390,8 @@
             if (S.drag && S.drag.key === src.key) tile.cur = tile.from = tile.target = r.slice(); // follows the pointer, no glide
             const alpha = clamp((now - tile.born) / 350, 0, 1);
             drawTile(g, src, tile.cur, alpha, now);
-            S.hitboxes.push({ key: src.key, kind: src.kind, name: src.name, rect: tile.cur, box: [0, 0, S.W, S.H], free });
+            const own = free || isDevice(src);
+            S.hitboxes.push({ key: src.key, kind: src.kind, name: src.name, rect: tile.cur, box: [0, 0, S.W, S.H], free: own, keep: own && shaped(src) });
         }
         for (const key of Array.from(S.tiles.keys())) if (!seen.has(key)) S.tiles.delete(key);
         drawLowers(g, t, P, list);

@@ -17,7 +17,9 @@
  *   item:   {id, t: type, x, y, w, h (fractions of the stage, from the top left),
  *            n?: label, hide?: 1, lock?: 1, op?: opacity 0..1, fit?: cover|contain,
  *            crop?: [left, top, right, bottom] fractions, rad?: corner radius (share of the short side), ...}
- *     people  the auto layouts in a box: lay?: a layout key (else the room's), ex?: 0 (also show people who have their own camera box)
+ *     people  the auto layouts in a box: lay?: a layout key (else the room's), ex?: 0 (also show people who have their own camera box);
+ *             a device (a phone's screen, an extra camera) floats over its layout, where the host drags it on the stage
+ *             (scene.free, fractions of the box), unless the scene has its own box for it
  *     cam     one person: who: peerId | "speaker" (whoever talks) | "slot:N" (whoever sits in seat N: see slots),
  *             nm?: their name (for the editor), nt?: 0 (no name tag)
  *     screen  a shared screen, cam2 an extra camera: who?: peerId, i?: which one (0 = first)
@@ -680,13 +682,25 @@
     }
     const tileOpts = (it, defFit) => ({ fit: it.fit || defFit, crop: it.crop, rad: it.rad !== undefined ? clamp(Number(it.rad), 0, 0.5) : undefined, names: it.nt === 0 ? false : undefined });
 
-    /** People who have their own camera box in this scene (a People box leaves them out). */
-    function ownBoxes(scene) {
+    /**
+     * Who and what has its own box in this scene (a People box leaves them
+     * out): people with a camera box, and the screen, extra camera or phone
+     * a Screen share, Extra camera or Phone screen box shows.
+     */
+    function ownBoxes(scene, f) {
         const out = new Set();
         for (const it of scene.items || []) {
-            if (it.t !== 'cam' || it.hide || !it.who || it.who === 'speaker') continue;
-            const who = SC.slotOf(it.who) ? SC.seated(SC.slotOf(it.who)) : it.who;
-            if (who) out.add(who);
+            if (it.hide) continue;
+            if (it.t === 'cam') {
+                if (!it.who || it.who === 'speaker') continue;
+                const who = SC.slotOf(it.who) ? SC.seated(SC.slotOf(it.who)) : it.who;
+                if (who) out.add(who);
+            } else if (it.t === 'screen' || it.t === 'cam2' || it.t === 'phone') {
+                const mine = (s) => !it.who || s.key.indexOf('screen:' + it.who + ':') === 0;
+                const list = allSources(f).filter((s) => (it.t === 'phone' ? s.kind === 'screen' && s.phone : s.kind === it.t) && mine(s));
+                const src = list[Number(it.i) || 0];
+                if (src) out.add(src.key);
+            }
         }
         return out;
     }
@@ -696,7 +710,7 @@
             const f = ctx.f;
             let list = f.list;
             if (it.ex !== 0) {
-                const own = ctx.own || (ctx.own = ownBoxes(ctx.scene));
+                const own = ctx.own || (ctx.own = ownBoxes(ctx.scene, f));
                 if (own.size) list = list.filter((s) => !own.has(s.key));
             }
             const banner = !!(S.scene.banner && S.scene.banner.text) && !(S.placed() || {}).banner && it.y + it.h > 0.97;
@@ -705,7 +719,7 @@
             const prefix = ctx.prefix;
             followBox(it, box, prefix);
             const free = mode === 'free';
-            for (const src of free ? S.freeOrder(list) : list) {
+            for (const src of S.drawOrder(list, mode)) {
                 const r = rects.get(src.key);
                 const key = prefix + it.id + '|' + src.key;
                 if (!r) {
@@ -713,9 +727,10 @@
                     if (tile) tile.hidden = true;
                     continue;
                 }
-                const gl = glide(key, r, ctx.now, f, free && !f.preview && !!S.drag && S.drag.key === src.key);
+                const own = free || S.isDevice(src); // the host moves and resizes it on the stage
+                const gl = glide(key, r, ctx.now, f, own && !f.preview && !!S.drag && S.drag.key === src.key);
                 S.drawTile(g, src, gl.rect, gl.alpha, ctx.now);
-                noteDrawn(f, src, gl.rect, { box: box.slice(), free });
+                noteDrawn(f, src, gl.rect, { box: box.slice(), free: own, keep: own && S.shaped(src) });
             }
         },
         cam(g, it, box, ctx) {
