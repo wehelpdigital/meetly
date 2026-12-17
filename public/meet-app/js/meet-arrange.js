@@ -10,6 +10,11 @@
  * edges, its margins and its middle. A click without a drag still opens the
  * picture's menu.
  *
+ * A camera (a person's, or an extra one) can be a circle: the round button on
+ * its outline, or "Make it a circle" in its menu (Meet.arrange.circle). Its
+ * picture turns square, as tall as it was, and keeps that shape when resized;
+ * the camera shows inside a round mask (meet-stage.js drawTile).
+ *
  * While dragging, only this browser redraws (Meet.stage.drag); letting go
  * saves every picture's spot in the scene (scene.free), so everyone, and the
  * recording, sees the same arrangement. The outline and the corner grip are
@@ -34,6 +39,13 @@
     sel.hidden = true;
     sel.innerHTML = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((k) => '<i class="mt-arrange-grip is-' + k + '" aria-hidden="true"></i>').join('');
     boxEl.appendChild(sel);
+    // a camera's shape: a circle, or back to a rectangle (the picture under the pointer)
+    const shapeBtn = document.createElement('button');
+    shapeBtn.type = 'button';
+    shapeBtn.className = 'mt-arrange-shape';
+    shapeBtn.hidden = true;
+    sel.appendChild(shapeBtn);
+    let selHit = null;
 
     const canArrange = () => Meet.isHost() && Meet.me.status === 'in';
 
@@ -77,16 +89,44 @@
         const at = e ? pick(e) : null;
         if (!at) {
             sel.hidden = true;
+            selHit = null;
             if (stageEl.dataset.arrange) {
                 stageEl.style.cursor = '';
                 delete stageEl.dataset.arrange;
             }
             return;
         }
+        selHit = at.hit;
+        shape(at.hit);
         outline(at.hit.rect, at.corner);
         stageEl.style.cursor = at.corner ? CURSOR[at.corner] : 'move';
         stageEl.dataset.arrange = '1';
     }
+
+    /** The outline's round button, for a camera: "Make it a circle" or "Make it a rectangle". */
+    function shape(hit) {
+        const can = S.canCircle(hit), round = can && !!hit.circle;
+        sel.classList.toggle('is-circle', round);
+        sel.classList.toggle('has-shape', can);
+        shapeBtn.hidden = !can;
+        const label = round ? 'Make it a rectangle' : 'Make it a circle';
+        if (can && shapeBtn.title !== label) {
+            shapeBtn.title = label;
+            shapeBtn.setAttribute('aria-label', label);
+            shapeBtn.innerHTML = '<i class="bx ' + (round ? 'bx-rectangle' : 'bx-circle') + '"></i>';
+        }
+    }
+    shapeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const hit = selHit;
+        sel.hidden = true;
+        selHit = null;
+        if (hit && canArrange()) circle(hit, !hit.circle);
+    });
+    // going from the picture onto its button (or back) keeps the outline
+    shapeBtn.addEventListener('pointerleave', (e) => {
+        if (!drag && !(e.relatedTarget && stageEl.contains(e.relatedTarget))) hover(null);
+    });
 
     /**
      * A picture resized by its sides c (n, e, s, w or a corner) by dx, dy,
@@ -149,7 +189,7 @@
         if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
         const at = pick(e);
         if (!at) return;
-        drag = { id: e.pointerId, key: at.hit.key, box: at.hit.box.slice(), start: at.p, rect: at.hit.rect.slice(), corner: at.corner, keep: !!at.hit.keep, moved: false };
+        drag = { id: e.pointerId, key: at.hit.key, box: at.hit.box.slice(), start: at.p, rect: at.hit.rect.slice(), corner: at.corner, keep: !!at.hit.keep, circle: !!at.hit.circle, moved: false };
         try {
             stageEl.setPointerCapture(e.pointerId);
         } catch (err) { /* an old browser: the moves still come while over the stage */ }
@@ -165,6 +205,7 @@
         const dx = p.x - drag.start.x, dy = p.y - drag.start.y;
         if (!drag.moved && Math.hypot(dx, dy) < 5 * p.k) return;
         drag.moved = true;
+        sel.classList.add('is-moving');
         const [bx, by, bw, bh] = drag.box;
         let [x, y, w, h] = drag.rect;
         w = Math.min(w, bw);
@@ -184,6 +225,7 @@
         if (!drag || e.pointerId !== drag.id) return;
         const d = drag;
         drag = null;
+        sel.classList.remove('is-moving');
         if (d.moved && S.drag && e.type === 'pointerup') {
             movedAt = Date.now();
             save(d, S.drag.f);
@@ -195,7 +237,7 @@
     stageEl.addEventListener('pointerup', up);
     stageEl.addEventListener('pointercancel', up);
     stageEl.addEventListener('pointerleave', (e) => {
-        if (!drag) hover(null);
+        if (!drag && !(e.relatedTarget && sel.contains(e.relatedTarget))) hover(null);
     });
     // a drag is not a click on a picture (the host's picture menu)
     stageEl.addEventListener('click', (e) => {
@@ -205,7 +247,27 @@
         }
     }, true);
 
-    /** Saves the spots: the moved picture on top, and the others in its box exactly where they are now. */
+    /**
+     * A camera as a circle (on: a square around its middle, as tall as it
+     * was) or back to a rectangle (16:9, as tall), saved like a drag.
+     */
+    function circle(hit, on) {
+        if (!S.canCircle(hit) || !hit.box) return;
+        const [bx, by, bw, bh] = hit.box;
+        const [x, y, w, h] = hit.rect;
+        let nw, nh;
+        if (on) {
+            nw = nh = Math.min(w, h);
+        } else {
+            nw = Math.min(bw, h * 16 / 9);
+            nh = Math.min(bh, nw * 9 / 16);
+        }
+        const nx = clamp(x + w / 2 - nw / 2, bx, bx + bw - nw), ny = clamp(y + h / 2 - nh / 2, by, by + bh - nh);
+        save({ key: hit.key, box: hit.box.slice(), circle: on }, [(nx - bx) / bw, (ny - by) / bh, nw / bw, nh / bh]);
+    }
+    Meet.arrange = { circle };
+
+    /** Saves the spots: the moved picture on top (a circle stays one), and the others in its box exactly where they are now. */
     function save(d, f) {
         const [bx, by, bw, bh] = d.box;
         const same = (b) => !!b && Math.abs(b[0] - bx) < 1 && Math.abs(b[1] - by) < 1 && Math.abs(b[2] - bw) < 1 && Math.abs(b[3] - bh) < 1;
@@ -219,7 +281,7 @@
                 const [x, y, w, hh] = h.rect;
                 free[h.key] = [r4((x - bx) / bw), r4((y - by) / bh), r4(w / bw), r4(hh / bh), 0];
             }
-            free[d.key] = f.map(r4).concat(z + 1);
+            free[d.key] = f.map(r4).concat(d.circle ? [z + 1, 1] : [z + 1]);
             const all = S.sources({ all: true });
             // a device's spot is kept for its person too: plugged in again, it comes back there
             const dev = all.find((s) => s.key === d.key && S.isDevice(s));

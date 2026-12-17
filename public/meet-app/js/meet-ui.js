@@ -1353,6 +1353,11 @@
             openRename(key);
             return;
         }
+        if (action === 'circle') {
+            const hit = S.hitboxes.slice().reverse().find((h) => h.key === key);
+            if (hit && Meet.arrange) Meet.arrange.circle(hit, !hit.circle);
+            return;
+        }
         if (action === 'spotlight') {
             editScene((sc) => {
                 sc.spotlight = sc.spotlight === key ? null : key;
@@ -1472,6 +1477,8 @@
             items.push(['lower', lower ? 'Hide name on screen' : 'Show name on screen', 'bx-id-card']);
             if (hit.key !== Meet.me.peerId) items.push(['mute', 'Mute', 'bx-microphone-off']);
         }
+        // a camera the host moves (Free, or an extra camera): a circle, or back to a rectangle (meet-arrange.js)
+        if (hit.free && S.canCircle(hit) && Meet.arrange) items.push(['circle', hit.circle ? 'Make it a rectangle' : 'Make it a circle', hit.circle ? 'bx-rectangle' : 'bx-circle']);
         menu.innerHTML = '<h6 class="dropdown-header">' + esc(hit.name || '') + '</h6>' + items.map(([a, l, i]) => '<button class="dropdown-item" type="button" data-person="' + a + '" data-peer="' + esc(hit.key) + '"><i class="bx ' + i + ' me-2"></i>' + esc(l) + '</button>').join('')
             + (Meet.expand && Meet.expand.can(hit) ? '<button class="dropdown-item" type="button" data-expand="' + esc(hit.key) + '"><i class="bx bx-expand me-2"></i>Expand (only you)</button>' : '');
         const box = $('mtStageBox').getBoundingClientRect();
@@ -1595,21 +1602,22 @@
         const bgs = Meet.BACKGROUNDS || {};
         // layout
         let layout = '<div class="mt-layouts">' + LAYOUTS.map(([k, l, i]) => '<button type="button" class="mt-lay" data-layout="' + k + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('') + '</div>';
-        layout += '<div class="mt-freebox" id="mtFreeBox" hidden><div class="mt-note"><i class="bx bx-move"></i> Drag a picture on the stage to move it. Drag a corner or an edge to resize it into any shape (hold Shift to keep its shape): the camera fills it and the rest is trimmed. Everyone sees it, and so does the recording.</div>'
+        layout += '<div class="mt-freebox" id="mtFreeBox" hidden><div class="mt-note"><i class="bx bx-move"></i> Drag a picture on the stage to move it. Drag a corner or an edge to resize it into any shape (hold Shift to keep its shape): the camera fills it and the rest is trimmed. The round button on a camera (or a click on it) makes it a circle. Everyone sees it, and so does the recording.</div>'
             + '<button type="button" class="btn btn-sm btn-outline-light mt-1" data-free-reset="1"><i class="bx bx-reset"></i> Put everyone back in place</button></div>';
         layout += '<div class="row g-2 mt-1"><div class="col-6"><label class="form-label small">Backdrop</label><select class="form-select form-select-sm" data-scene-sel="backdrop"><option value="brand">Brand colours</option><option value="dark">Dark</option><option value="light">Light</option>'
             + (canPicture() ? '<option value="img">My picture…</option>' : '')
             + Object.keys(bgs).map((k) => '<option value="bg:' + esc(k) + '">' + esc(bgs[k].label) + '</option>').join('') + '</select></div>'
             + '<div class="col-6"><label class="form-label small">Look (theme)</label><select class="form-select form-select-sm" data-scene-sel="themeId">' + themes.map((t) => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('') + '</select></div></div>';
-        layout += '<div class="mt-switches"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" data-scene-bool="names" id="mtScNames"><label class="form-check-label" for="mtScNames">Name tags on pictures</label></div>'
-            + (C.brand && C.brand.logoUrl ? '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" data-scene-bool="logo" id="mtScLogo"><label class="form-check-label" for="mtScLogo">Company logo</label></div>' : '') + '</div>';
+        // the backdrop's own picture: uploaded right here (or from the library); its preview and Darken while it is on
         if (canPicture()) {
-            layout += '<div class="mt-bgimg" id="mtBgImg" hidden><div class="mt-bgimg-pic" id="mtBgImgPic"></div><div class="d-flex flex-wrap gap-1 mt-1">'
-                + '<label class="btn btn-sm btn-outline-light mb-0"><i class="bx bx-upload"></i> Upload a picture<input type="file" id="mtBgUpload" accept="image/*" hidden></label>'
+            layout += '<div class="mt-bgimg" id="mtBgImg"><div class="mt-bgimg-pic" id="mtBgImgPic" hidden></div><div class="d-flex flex-wrap gap-1">'
+                + '<label class="btn btn-sm btn-outline-light mb-0"><i class="bx bx-upload"></i> <span id="mtBgUpLabel">Upload a backdrop picture</span><input type="file" id="mtBgUpload" accept="image/jpeg,image/png,image/webp,image/gif" hidden></label>'
                 + '<button class="btn btn-sm btn-outline-light" type="button" data-bg-lib="1"><i class="bx bx-images"></i> From library</button></div>'
-                + '<label class="form-label small d-flex justify-content-between mt-1 mb-0">Darken <span id="mtBgDimVal"></span></label><input type="range" class="form-range" min="0" max="80" step="5" id="mtBgDim"></div>'
+                + '<div id="mtBgDimBox" hidden><label class="form-label small d-flex justify-content-between mt-1 mb-0">Darken <span id="mtBgDimVal"></span></label><input type="range" class="form-range" min="0" max="80" step="5" id="mtBgDim"></div></div>'
                 + '<div id="mtBgResults" class="mt-results"></div>';
         }
+        layout += '<div class="mt-switches"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" data-scene-bool="names" id="mtScNames"><label class="form-check-label" for="mtScNames">Name tags on pictures</label></div>'
+            + (C.brand && C.brand.logoUrl ? '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" data-scene-bool="logo" id="mtScLogo"><label class="form-check-label" for="mtScLogo">Company logo</label></div>' : '') + '</div>';
 
         // occasions and effects
         let occ = '';
@@ -1861,8 +1869,13 @@
         }
         const bgBox = $('mtBgImg');
         if (bgBox) {
-            bgBox.hidden = sc.backdrop !== 'img';
+            const isImg = sc.backdrop === 'img';
             const pic = $('mtBgImgPic');
+            if (pic) pic.hidden = !isImg;
+            const dimBox = $('mtBgDimBox');
+            if (dimBox) dimBox.hidden = !isImg;
+            const upLabel = $('mtBgUpLabel');
+            if (upLabel) upLabel.textContent = isImg ? 'Another picture' : 'Upload a backdrop picture';
             const src = sc.bgImg && sc.bgImg.src;
             if (pic && pic.dataset.src !== (src || '')) {
                 pic.dataset.src = src || '';
@@ -2222,18 +2235,41 @@
         });
     }
     function backdropPicker() {
-        const box = $('mtBgImg');
-        if (box) box.hidden = false;
         libraryPicker('backdrop');
+    }
+    /**
+     * A big photo brought down to what the stage needs (it still covers
+     * 2560 × 1440), as a JPEG: quicker to send, to load for everyone and to
+     * draw on every frame of the recording. A small one goes as it is.
+     */
+    async function fitBackdrop(file) {
+        if (!window.createImageBitmap || file.type === 'image/gif') return file;
+        const bmp = await createImageBitmap(file);
+        const k = Math.min(1, Math.max(2560 / bmp.width, 1440 / bmp.height));
+        if (k >= 1 && file.size <= 3 * 1024 * 1024) {
+            bmp.close();
+            return file;
+        }
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(bmp.width * k));
+        c.height = Math.max(1, Math.round(bmp.height * k));
+        const g = c.getContext('2d');
+        g.fillStyle = '#000';
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(bmp, 0, 0, c.width, c.height);
+        bmp.close();
+        const blob = await new Promise((done) => c.toBlob(done, 'image/jpeg', 0.9));
+        return blob ? new File([blob], file.name.replace(/\.[a-z0-9]+$/i, '') + '.jpg', { type: 'image/jpeg' }) : file;
     }
     async function uploadBackdrop(file) {
         const out = $('mtBgResults');
-        if (!/^image\//.test(file.type)) {
+        if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
             Meet.toast('error', 'Pick a picture (JPG, PNG or WebP).');
             return;
         }
         out.innerHTML = '<div class="small text-secondary p-2"><i class="bx bx-loader-alt bx-spin"></i> Uploading ' + esc(file.name) + '… <span id="mtBgPct">0%</span></div>';
         try {
+            file = await fitBackdrop(file).catch(() => file);
             const m = await Studio.upload(file, { name: file.name, source: 'upload' }, (pct) => {
                 const el = $('mtBgPct');
                 if (el) el.textContent = Math.round(pct * 100) + '%';

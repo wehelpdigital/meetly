@@ -319,6 +319,12 @@ body.modal-open { overflow: hidden; }
 .mt-arrange-grip.is-e { left: 100%; top: 50%; } .mt-arrange-grip.is-se { left: 100%; top: 100%; width: 16px; height: 16px; margin: -8px 0 0 -8px; }
 .mt-arrange-grip.is-s { left: 50%; top: 100%; } .mt-arrange-grip.is-sw { left: 0; top: 100%; } .mt-arrange-grip.is-w { left: 0; top: 50%; }
 .mt-arrange-sel.is-resizing .mt-arrange-grip { transform: scale(1.15); }
+/* a camera as a circle: the outline follows it; its round button (circle / rectangle) sits on the top edge, in the middle */
+.mt-arrange-sel.is-circle { border-radius: 50%; }
+.mt-arrange-sel.has-shape .mt-arrange-grip.is-n { display: none; }
+.mt-arrange-shape { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; cursor: pointer; background: #fff; color: #1a1c3a; font-size: 17px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
+.mt-arrange-shape:hover, .mt-arrange-shape:focus-visible { background: var(--mt-accent-2); color: #fff; outline: none; }
+.mt-arrange-shape[hidden], .mt-arrange-sel.is-moving .mt-arrange-shape { display: none; }
 .mt-freebox { margin-top: 8px; }
 .mt-tilemenu { position: absolute; z-index: 30; }
 

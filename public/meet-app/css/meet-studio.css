@@ -164,6 +164,8 @@
 .mt-bgimg { margin-top: 8px; padding: 8px; border-radius: 10px; background: rgba(255, 255, 255, .04); border: 1px solid var(--mt-line); }
 .mt-bgimg-pic { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--mt-field); }
 .mt-bgimg-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mt-bgimg-pic:not([hidden]) { margin-bottom: 6px; }
+.mt-bgimg-pic[hidden], #mtBgDimBox[hidden] { display: none; }
 
 /* YouTube music and sounds: YouTube's player stays visible while it plays (meet-youtube.js) */
 .mt-yt-dock { position: fixed; left: 14px; bottom: calc(var(--mt-bar-h, 84px) + 10px); z-index: 1040; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }

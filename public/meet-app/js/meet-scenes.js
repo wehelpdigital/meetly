@@ -728,9 +728,10 @@
                     continue;
                 }
                 const own = free || S.isDevice(src); // the host moves and resizes it on the stage
+                const round = own && S.circled(src); // and may make a camera a circle
                 const gl = glide(key, r, ctx.now, f, own && !f.preview && !!S.drag && S.drag.key === src.key);
-                S.drawTile(g, src, gl.rect, gl.alpha, ctx.now);
-                noteDrawn(f, src, gl.rect, { box: box.slice(), free: own, keep: own && S.shaped(src) });
+                S.drawTile(g, src, gl.rect, gl.alpha, ctx.now, round ? { circle: true } : undefined);
+                noteDrawn(f, src, gl.rect, { box: box.slice(), free: own, keep: own && (S.shaped(src) || round), circle: round });
             }
         },
         cam(g, it, box, ctx) {

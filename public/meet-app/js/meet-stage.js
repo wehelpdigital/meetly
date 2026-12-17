@@ -11,12 +11,14 @@
  * host's stage is exactly what gets recorded.
  *
  * scene = {layout: auto|grid|speaker|side|screen|pip|solo|free, spotlight, hidden: [keys],
- *          free: {key: [x, y, w, h, z]} where the host dragged each picture (fractions of its box, z: stacking);
- *                in any layout for a device (a phone's screen, an extra camera: its own picture over the layout),
+ *          free: {key: [x, y, w, h, z, o?]} where the host dragged each picture (fractions of its box, z: stacking,
+ *                o: 1 = a camera shown as a circle); in any layout for a device (a phone's screen, an extra camera:
+ *                its own picture over the layout),
  *          overlays: [Studio items: fx|frame|sticker|text], lower: {peerId: {title, start, end?}},
  *          banner: {text, mode: bar|ticker, start}|null, logo: bool, names: bool,
  *          card: {key, title, sub, until?, start}|null, chatPin: {name, body, start}|null,
- *          timer: {label, until (server ms), dur}|null, backdrop: brand|dark|light|bg:<key>,
+ *          timer: {label, until (server ms), dur}|null, backdrop: brand|dark|light|bg:<key>|img,
+ *          bgImg: {src, mid?: library id, dim?: 0..0.8} the host's own backdrop picture (uploaded, or from the library),
  *          music, media: [...], themeId,
  *          sponsors, sponsorSet, sponsor: the sponsors' logos and the one on screen (meet-sponsors.js),
  *          ctas: calls to action (subscribe, like, comment, follow...) and when they show (meet-cta.js)}
@@ -44,7 +46,7 @@
         layoutVersion: 0,
         reactions: [],
         videos: new Map(),    // streamId -> <video>
-        hitboxes: [],         // [{key, kind, name, rect, box, free}] what is drawn where (the last is on top)
+        hitboxes: [],         // [{key, kind, name, rect, box, free, keep, circle}] what is drawn where (the last is on top)
         drag: null,           // {key, box, f: [x, y, w, h]} a picture this host is dragging (meet-arrange.js)
     };
 
@@ -245,6 +247,14 @@
     /** Shown whole (a phone, a screen, a clip): its picture takes its own shape, never with bars at its sides. */
     const shaped = (s) => !!s && (s.kind === 'screen' || s.kind === 'media');
     S.shaped = shaped;
+    /** A camera (a person's or an extra one) can be shown as a circle where the host moves it. */
+    S.canCircle = (s) => !!s && (s.kind === 'cam' || s.kind === 'cam2');
+    /** The host made this camera a circle: its spot's 6th value (scene.free). Its picture is then square, the camera inside a round mask. */
+    const circled = (s) => {
+        const f = S.canCircle(s) ? spotOf(s) : null;
+        return !!f && f[5] === 1;
+    };
+    S.circled = circled;
     /** Width ÷ height of a source's picture, or 0 while it has none. */
     function aspectOf(src) {
         const [w, h] = src && src.el ? dims(src.el) : [0, 0];
@@ -302,6 +312,7 @@
             if (f) {
                 r = [f[0] * W, f[1] * H, f[2] * W, f[3] * H];
                 if (shaped(s)) r = keepArea(r, a, W, H);
+                else if (circled(s)) r = keepArea(r, 1, W, H); // a circle's picture is square
             } else if (s.phone) {
                 const [w, h] = startSize(a, W * 0.42, AH * 0.94);
                 r = [Math.max(m, right - w), m + (AH - h) / 2, w, h];
@@ -441,6 +452,7 @@
                 if (!f) continue;
                 let r = [f[0] * W, f[1] * H, f[2] * W, f[3] * H];
                 if (shaped(s)) r = keepArea(r, aspectOf(s), W, H); // a screen or a phone keeps its own shape
+                else if (circled(s)) r = keepArea(r, 1, W, H); // a circle's picture is square
                 rects.set(s.key, r);
                 taken.push(r);
             }
@@ -619,13 +631,21 @@
     /**
      * One picture of a person, a screen or a video. opts (a Studio source,
      * meet-scenes.js): {fit: cover|contain, crop: [l, t, r, b], rad: corner
-     * radius as a share of the short side, names: false (no name tag)}.
+     * radius as a share of the short side, names: false (no name tag),
+     * circle: true (a camera in a round mask: its name under it, in the middle)}.
      */
     function drawTile(g, src, r, alpha, now, opts) {
         opts = opts || {};
         const [x, y, w, h] = r;
         const W = S.W;
         const rad = Math.round(Math.min(w, h) * (opts.rad !== undefined ? opts.rad : src.phone ? 0.09 : 0.045));
+        const round = !!opts.circle;
+        const outline = () => {
+            if (!round) return rr(g, x, y, w, h, rad);
+            g.beginPath();
+            g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, TAU); // a circle: the picture is square (round while it glides there)
+            g.closePath();
+        };
         const c = S.theme().colors || {};
         const speaking = src.kind === 'cam' && Meet.levels.speaking.has(src.self ? 'me' : src.key) && src.mic;
         g.save();
@@ -635,12 +655,12 @@
         g.shadowColor = 'rgba(0,0,0,.35)';
         g.shadowBlur = Math.round(W / 90);
         g.shadowOffsetY = Math.round(W / 400);
-        rr(g, x, y, w, h, rad);
+        outline();
         g.fillStyle = '#1c2230';
         g.fill();
         g.restore();
         g.save();
-        rr(g, x, y, w, h, rad);
+        outline();
         g.clip();
         if (src.el) {
             const fit = opts.fit || (src.kind === 'screen' || src.kind === 'media' ? 'contain' : 'cover');
@@ -686,7 +706,7 @@
         // speaking ring
         if (speaking && src.el) {
             g.save();
-            rr(g, x, y, w, h, rad);
+            outline();
             g.strokeStyle = c.accent || '#FF5C4D';
             g.lineWidth = Math.max(2, Math.round(W / 480));
             g.shadowColor = hexA(c.accent || '#FF5C4D', 0.8);
@@ -703,7 +723,8 @@
             const label = src.name + (src.kind === 'cam' && src.self ? ' (you)' : '');
             const tw = Math.min(g.measureText(label).width, w * 0.7);
             const pad = px * 0.6, iconW = src.kind === 'cam' && !src.mic ? px * 1.3 : 0;
-            const bx = x + px * 0.6, by = y + h - px * 2.2;
+            // a circle's name sits in the middle, over its bottom edge
+            const bx = round ? x + w / 2 - (tw + pad * 2 + iconW) / 2 : x + px * 0.6, by = round ? y + h - px * 1.9 : y + h - px * 2.2;
             g.fillStyle = 'rgba(10,12,18,.62)';
             rr(g, bx, by, tw + pad * 2 + iconW, px * 1.6, px * 0.5);
             g.fill();
@@ -714,18 +735,21 @@
             if (iconW) micOff(g, bx + pad + px * 0.45, by + px * 0.8, px * 0.55);
         } else if (src.kind === 'cam' && !src.mic && h > S.H * 0.08) {
             const px = clamp(h * 0.05, S.H * 0.014, S.H * 0.026);
+            // a circle's corner is outside it: the badge sits on its edge, top right
+            const mx = round ? x + w / 2 + w * 0.354 : x + w - px * 1.6, my = round ? y + h / 2 - h * 0.354 : y + px * 1.6;
             g.fillStyle = 'rgba(10,12,18,.62)';
             g.beginPath();
-            g.arc(x + w - px * 1.6, y + px * 1.6, px * 1.05, 0, TAU);
+            g.arc(mx, my, px * 1.05, 0, TAU);
             g.fill();
-            micOff(g, x + w - px * 1.6, y + px * 1.6, px * 0.55);
+            micOff(g, mx, my, px * 0.55);
         }
         if (src.hand) {
             const px = clamp(h * 0.09, S.H * 0.025, S.H * 0.06);
             g.font = Math.round(px) + 'px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-            g.textAlign = 'left';
-            g.textBaseline = 'top';
-            g.fillText('✋', x + px * 0.35, y + px * 0.3 + Math.sin(now / 200) * px * 0.06);
+            g.textAlign = round ? 'center' : 'left';
+            g.textBaseline = round ? 'middle' : 'top';
+            const hx = round ? x + w / 2 - w * 0.354 : x + px * 0.35, hy = round ? y + h / 2 - h * 0.354 : y + px * 0.3;
+            g.fillText('✋', hx, hy + Math.sin(now / 200) * px * 0.06);
         }
         g.restore();
     }
@@ -1389,9 +1413,10 @@
             tile.cur = tile.from.map((v, i) => v + (tile.target[i] - v) * p);
             if (S.drag && S.drag.key === src.key) tile.cur = tile.from = tile.target = r.slice(); // follows the pointer, no glide
             const alpha = clamp((now - tile.born) / 350, 0, 1);
-            drawTile(g, src, tile.cur, alpha, now);
             const own = free || isDevice(src);
-            S.hitboxes.push({ key: src.key, kind: src.kind, name: src.name, rect: tile.cur, box: [0, 0, S.W, S.H], free: own, keep: own && shaped(src) });
+            const round = own && circled(src); // a circle where the host moves it (Free, or a device)
+            drawTile(g, src, tile.cur, alpha, now, round ? { circle: true } : undefined);
+            S.hitboxes.push({ key: src.key, kind: src.kind, name: src.name, rect: tile.cur, box: [0, 0, S.W, S.H], free: own, keep: own && (shaped(src) || round), circle: round });
         }
         for (const key of Array.from(S.tiles.keys())) if (!seen.has(key)) S.tiles.delete(key);
         drawLowers(g, t, P, list);
