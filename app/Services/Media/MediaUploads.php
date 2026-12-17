@@ -16,15 +16,20 @@ use RuntimeException;
  * ".part" file that is renamed when the last one is in.
  *
  * Chunks carry their index: one already stored (a retry after a lost answer)
- * is acknowledged and skipped, one out of order is refused.
+ * is acknowledged and skipped; one out of order is refused with the index the
+ * server expects, one cut short is refused so it is sent again
+ * (UploadRefused). Before the file is called ready its stored size is
+ * checked: one that is not whole is thrown away and the upload starts over.
  */
 class MediaUploads
 {
     public static function begin(MeetMedia $media, int $totalBytes, string $ext): MeetUpload
     {
-        $chunk = (int) config('meetly.media.chunk_mb', 8) * 1024 * 1024;
         $path = MediaStorage::newPath($media->usersId, $ext);
         $driver = MediaStorage::onBucket() ? 's3' : 'local';
+        $chunk = $driver === 's3'
+            ? max(5, (int) config('meetly.media.chunk_mb', 5)) * 1024 * 1024
+            : max(1, (int) config('meetly.media.local_chunk_mb', 2)) * 1024 * 1024;
         $s3UploadId = null;
 
         if ($driver === 's3') {
@@ -73,12 +78,12 @@ class MediaUploads
             return (int) $u->receivedBytes; // already stored: a retry
         }
         if ($partNumber !== $u->nextPart) {
-            throw new RuntimeException('Chunk '.$index.' came out of order (expected '.($u->nextPart - 1).').');
+            throw new UploadRefused('Chunk '.$index.' came out of order (expected '.($u->nextPart - 1).').', 409, $u->nextPart - 1);
         }
         $last = $partNumber === $u->totalParts();
         $expected = $last ? $u->totalBytes - ($u->chunkSize * $index) : $u->chunkSize;
         if (strlen($bytes) !== $expected) {
-            throw new RuntimeException('Chunk '.$index.' is '.strlen($bytes).' bytes; '.$expected.' were expected.');
+            throw new UploadRefused('Chunk '.$index.' arrived cut short ('.strlen($bytes).' of '.$expected.' bytes).', 503);
         }
 
         $parts = (array) $u->parts;
@@ -128,8 +133,23 @@ class MediaUploads
                 'UploadId' => $u->s3UploadId,
                 'MultipartUpload' => ['Parts' => $parts],
             ]);
+            $stored = MediaStorage::size($u->path);
+            if ($stored === 0) {
+                usleep(500000); // the bucket's answer about a file it just put together can lag
+                $stored = MediaStorage::size($u->path);
+            }
+            if ($stored !== (int) $u->totalBytes) {
+                MediaStorage::delete($u->path);
+                self::notWhole($u, $stored);
+            }
         } else {
             $full = MediaStorage::localPath($u->path);
+            clearstatcache(true, $full.'.part');
+            $stored = is_file($full.'.part') ? (int) filesize($full.'.part') : 0;
+            if ($stored !== (int) $u->totalBytes) {
+                @unlink($full.'.part');
+                self::notWhole($u, $stored);
+            }
             if (! @rename($full.'.part', $full)) {
                 throw new RuntimeException('The uploaded file could not be put in place.');
             }
@@ -144,6 +164,21 @@ class MediaUploads
         ], $media))->save();
 
         return $file;
+    }
+
+    /**
+     * The stored file is not the size that was sent (a chunk lost on a server
+     * that restarted, say): the upload is closed and the browser starts over.
+     */
+    private static function notWhole(MeetUpload $u, int $stored): never
+    {
+        $u->forceFill(['status' => 'aborted'])->save();
+        $media = $u->media;
+        if ($media && $media->status === 'uploading') {
+            $media->forceFill(['status' => 'failed', 'delete_status' => 'deleted'])->save();
+        }
+
+        throw new UploadRefused('The stored copy came out '.$stored.' of '.$u->totalBytes.' bytes, so it was thrown away. Uploading again from the start.', 410, null, true);
     }
 
     public static function abort(MeetUpload $u): void

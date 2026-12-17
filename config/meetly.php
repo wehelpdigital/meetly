@@ -39,7 +39,11 @@ return [
     'media' => [
         // null = the default disk (Laravel Cloud attaches the private bucket as the default disk).
         'disk' => env('MEDIA_DISK'),
-        'chunk_mb' => 8,
+        // One upload request's piece. Each must arrive within the host's request
+        // time limit (20 s on Laravel Cloud), so they are small: 5 MiB on the
+        // bucket (the least an S3 multipart part may be), 2 MiB on a local disk.
+        'chunk_mb' => 5,
+        'local_chunk_mb' => 2,
     ],
 
     'support_email' => env('SUPPORT_EMAIL', 'support@meetly.ph'),

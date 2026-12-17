@@ -645,7 +645,7 @@
     async function leave(all) {
         const Rec = Meet.recorder;
         if (Rec.state === 'recording' || Rec.state === 'paused') {
-            if (!(await Meet.ask({ title: 'Stop the recording and leave?', body: 'The recording is saved on this computer first; then you choose whether to upload it to your Meetly library.', ok: 'Stop and leave', danger: true }))) return;
+            if (!(await Meet.ask({ title: 'Stop the recording and leave?', body: 'The recording is saved on this computer first' + (Rec.info && Rec.info.folder ? ', in your folder “' + Rec.info.folder.name + '”' : '') + '; then you choose whether to upload a copy to your Meetly library.', ok: 'Stop and leave', danger: true }))) return;
             await Rec.stop();
         }
         if (all) {
@@ -1680,7 +1680,7 @@
                 + '<button class="btn btn-danger btn-sm flex-fill" type="button" data-rec="start"><i class="bx bx-radio-circle-marked"></i> Start recording</button>'
                 + '<button class="btn btn-outline-light btn-sm" type="button" data-rec="pause"><i class="bx bx-pause"></i> Pause</button>'
                 + '<button class="btn btn-outline-light btn-sm" type="button" data-rec="stop"><i class="bx bx-stop"></i> Stop</button></div>'
-                + '<div class="small text-secondary mt-2">Records the stage with every voice, music and sound effect, on this computer (safe if the tab closes). When you stop, you choose: upload it to your Meetly library, keep it here, or download it. Transcripts and AI summaries are made only when you ask, under Recordings.' + (C.watermark ? ' On the Free plan the video carries a small “Made with Meetly” mark.' : '') + '</div>'
+                + '<div class="small text-secondary mt-2">Records the stage with every voice, music and sound effect. Before it starts you choose a folder on this computer: the finished MP4 is saved there when you stop (and the browser keeps a copy as it records, safe if the tab closes). Then you choose whether to upload a copy to your Meetly library. Transcripts and AI summaries are made only when you ask, under Recordings.' + (C.watermark ? ' On the Free plan the video carries a small “Made with Meetly” mark.' : '') + '</div>'
                 + '<div id="mtRecProgress" class="mt-2"></div><div id="mtLeftovers" class="mt-2"></div></div>';
         } else if (isAdmin) {
             rec = '<div class="small text-secondary">Recording needs Chrome or Edge on a computer.</div>';
@@ -2461,17 +2461,54 @@
 
     // --- recording
 
+    /**
+     * Where the recording is saved, asked before it starts (Chrome and Edge):
+     * the folder used last time (the browser may ask again for permission),
+     * or one picked now. Resolves with the folder, or null when the host
+     * stops there.
+     */
+    async function recordingFolder(intro) {
+        const F = Meet.recorder.folder;
+        let saved = await F.saved();
+        for (;;) {
+            const choice = await Meet.ask({
+                title: 'Start recording?',
+                body: intro + '\n\n' + (saved
+                    ? 'It is saved on this computer in your folder “' + saved.name + '”, so you always have your own copy, whatever happens to the upload.'
+                    : 'First choose a folder on this computer for it (Videos, say). The recording is saved there, so you always have your own copy, whatever happens to the upload.'),
+                choices: saved
+                    ? [{ value: 'other', label: 'Choose another folder', cls: 'btn-outline-light' }, { value: 'same', label: 'Start recording', cls: 'btn-danger' }]
+                    : [{ value: 'choose', label: 'Choose a folder and start', cls: 'btn-danger' }],
+            });
+            if (!choice) return null;
+            try {
+                if (choice === 'same') return await F.use(saved);
+                const dir = await F.choose();
+                if (dir) return dir;
+            } catch (e) {
+                saved = choice === 'same' ? null : saved;
+                await Meet.ask({ title: 'Choose another folder', body: e.message + '\n\nPick a folder of your own, like Videos or Documents (not a system folder).', ok: 'OK', cancel: false });
+            }
+        }
+    }
     async function recordStart() {
         if (!canRecord()) return;
         const people = Math.max(0, Meet.people.size - 1);
-        if (!(await Meet.ask({ title: 'Start recording?', body: 'Everyone' + (people ? ' (' + people + ' other' + (people > 1 ? 's' : '') + ')' : '') + ' will see a REC sign. Keep this tab open while recording; you can use other windows.', ok: 'Start recording' }))) return;
+        const intro = 'Everyone' + (people ? ' (' + people + ' other' + (people > 1 ? 's' : '') + ')' : '') + ' will see a REC sign. Keep this tab open while recording; you can use other windows.';
+        let folder = null;
+        if (Meet.recorder.folder.supported()) {
+            folder = await recordingFolder(intro);
+            if (!folder) return;
+        } else if (!(await Meet.ask({ title: 'Start recording?', body: intro + '\n\nThis browser cannot save into a folder of your choice, so a copy is downloaded (to your Downloads) as soon as you stop. For a folder of your own, record in Chrome or Edge.', ok: 'Start recording' }))) {
+            return;
+        }
         try {
             const quality = ($('mtRecQuality') || {}).value || localStorage.getItem('meet:quality') || '1080';
             try {
                 localStorage.setItem('meet:quality', quality);
             } catch (e) { /* not kept */ }
-            await Meet.recorder.start({ quality });
-            Meet.toast('success', 'Recording. Everyone sees the REC sign.');
+            await Meet.recorder.start({ quality, folder });
+            Meet.toast('success', 'Recording' + (folder ? ' into “' + folder.name + '”' : '') + '. Everyone sees the REC sign.');
             Meet.audio.playSfx('ding', 0.3);
         } catch (e) {
             Meet.toast('error', e.message, 'Recording did not start');
@@ -2481,7 +2518,7 @@
     async function recordStop() {
         const Rec = Meet.recorder;
         if (Rec.state !== 'recording' && Rec.state !== 'paused') return;
-        if (!(await Meet.ask({ title: 'Stop the recording?', body: 'It is saved on this computer first; then you choose whether to upload it to your Meetly library.', ok: 'Stop recording', danger: true }))) return;
+        if (!(await Meet.ask({ title: 'Stop the recording?', body: 'It is saved on this computer first' + (Rec.info && Rec.info.folder ? ', in your folder “' + Rec.info.folder.name + '”' : '') + '; then you choose whether to upload a copy to your Meetly library.', ok: 'Stop recording', danger: true }))) return;
         await Rec.stop();
         renderRecState();
     }
@@ -2495,10 +2532,11 @@
         if (!el) return;
         const Rec = Meet.recorder;
         const st = Rec.state;
-        el.innerHTML = st === 'recording' ? '<span class="mt-recdot"></span> Recording <b id="mtRecElapsed">' + Meet.fmt(Rec.elapsed()) + '</b> <small class="text-secondary" id="mtRecFps"></small>' + (Rec.inMemory ? ' <span class="badge bg-warning text-dark">in memory</span>' : '')
+        const into = (st === 'recording' || st === 'paused') && Rec.info && Rec.info.folder ? '<div class="small text-secondary mt-1"><i class="bx bx-folder"></i> Saving into “' + esc(Rec.info.folder.name) + '”</div>' : '';
+        el.innerHTML = (st === 'recording' ? '<span class="mt-recdot"></span> Recording <b id="mtRecElapsed">' + Meet.fmt(Rec.elapsed()) + '</b> <small class="text-secondary" id="mtRecFps"></small>' + (Rec.inMemory ? ' <span class="badge bg-warning text-dark">in memory</span>' : '')
             : st === 'paused' ? '<i class="bx bx-pause-circle"></i> Paused at <b id="mtRecElapsed">' + Meet.fmt(Rec.elapsed()) + '</b>'
                 : st === 'starting' || st === 'stopping' ? '<i class="bx bx-loader-alt bx-spin"></i> ' + (st === 'starting' ? 'Starting…' : 'Stopping…')
-                    : '<i class="bx bx-radio-circle"></i> Not recording';
+                    : '<i class="bx bx-radio-circle"></i> Not recording') + into;
         qsa('[data-rec]').forEach((b) => {
             const a = b.dataset.rec;
             b.disabled = a === 'start' ? st !== 'idle' : st !== 'recording' && st !== 'paused';
@@ -2509,11 +2547,25 @@
         renderRecState();
         refreshLocalButtons();
     });
-    /** Upload / Download / Discard for a recording that is on this computer, not uploaded. */
-    function leftoverButtons(id, upload) {
-        return '<div class="d-flex flex-wrap gap-1 mt-2"><button class="btn btn-sm btn-primary" type="button" data-leftover="upload" data-id="' + id + '"><i class="bx bx-cloud-upload"></i> ' + esc(upload) + '</button>'
-            + '<button class="btn btn-sm btn-outline-light" type="button" data-leftover="download" data-id="' + id + '"><i class="bx bx-download"></i> Download</button>'
-            + '<button class="btn btn-sm btn-outline-danger" type="button" data-leftover="discard" data-id="' + id + '">Discard</button></div>';
+    /**
+     * For a recording on this computer, not uploaded: Upload, and when it is
+     * in the host's folder "Not on this list" (the file stays); otherwise
+     * Save to folder (Chrome, Edge) / Download / Discard.
+     */
+    function leftoverButtons(info, upload) {
+        const id = info.id;
+        const inFolder = !!(info.folder && info.folder.saved);
+        const btn = (a, cls, icon, label) => '<button class="btn btn-sm ' + cls + '" type="button" data-leftover="' + a + '" data-id="' + id + '">' + (icon ? '<i class="bx ' + icon + '"></i> ' : '') + esc(label) + '</button>';
+        return '<div class="d-flex flex-wrap gap-1 mt-2">' + btn('upload', 'btn-primary', 'bx-cloud-upload', upload)
+            + (inFolder
+                ? btn('forget', 'btn-outline-light', '', 'Not on this list')
+                : (Meet.recorder.folder.supported() ? btn('save', 'btn-outline-light', 'bx-folder', 'Save to folder') : '')
+                    + btn('download', 'btn-outline-light', 'bx-download', 'Download') + btn('discard', 'btn-outline-danger', '', 'Discard'))
+            + '</div>';
+    }
+    /** Where a recording on this computer is: its folder and file, or the browser. */
+    function whereSaved(info) {
+        return info.folder && info.folder.saved ? 'Saved in your folder “' + info.folder.name + '” as “' + info.folder.file + '”' : 'Kept in this browser on this computer';
     }
     /**
      * A recording's state after Stop: saving on this computer → saved, upload? →
@@ -2531,10 +2583,10 @@
             // in Studio > Record the list below shows it, with its buttons
             if (!withButtons) return '';
             return phase === 'error'
-                ? '<div class="alert alert-danger py-2 small mb-0"><i class="bx bx-error"></i> <strong>Not uploaded.</strong> ' + esc(info.error || '') + ' It is still on this computer.' + leftoverButtons(info.id, 'Upload again') + '</div>'
-                : '<div class="alert alert-secondary py-2 small mb-0"><i class="bx bx-hdd"></i> <strong>Kept on this computer</strong> (not uploaded).' + leftoverButtons(info.id, 'Upload') + '</div>';
+                ? '<div class="alert alert-danger py-2 small mb-0"><i class="bx bx-error"></i> <strong>Not uploaded.</strong> ' + esc(info.error || '') + ' Your copy is safe: ' + esc(whereSaved(info).replace(/^./, (c) => c.toLowerCase())) + '.' + leftoverButtons(info, 'Upload again') + '</div>'
+                : '<div class="alert alert-secondary py-2 small mb-0"><i class="bx bx-hdd"></i> <strong>' + esc(whereSaved(info)) + '</strong> (not uploaded).' + leftoverButtons(info, 'Upload a copy') + '</div>';
         }
-        if (phase === 'local') return '<div class="small"><i class="bx bx-check"></i> Saved on this computer. Upload it to your Meetly library?</div>';
+        if (phase === 'local') return '<div class="small"><i class="bx bx-check"></i> ' + esc(whereSaved(info)) + '. Upload a copy to your Meetly library?</div>';
         return '<div class="small">' + esc(Meet.recorder.label(phase)) + '… ' + pct + '%</div><div class="progress mt-1" style="height:6px"><div class="progress-bar" style="width:' + pct + '%"></div></div>';
     }
     const KEEP_TAB_OPEN = 'Keep this tab open while the recording is saved on this computer and uploaded.';
@@ -2559,7 +2611,8 @@
     async function checkLeftovers() {
         leftovers = await Meet.recorder.leftovers();
         renderLeftovers();
-        if (leftovers.length) Meet.toast('warning', 'A recording from an earlier meeting is still on this computer, not uploaded. Open Studio > Record to upload, download or discard it.', 'Not uploaded');
+        // one that is safe in the host's folder is no worry; one only in the browser is
+        if (leftovers.some((l) => !l.inFolder)) Meet.toast('warning', 'A recording from an earlier meeting is only in this browser, not in a folder and not uploaded. Open Studio > Record to save it to a folder, upload, download or discard it.', 'Not saved yet');
     }
     function renderLeftovers() {
         const box = $('mtLeftovers');
@@ -2567,19 +2620,39 @@
         Meet.recorder.leftovers().then((list) => {
             leftovers = list;
             box.innerHTML = (list.length ? '<div class="small text-secondary">On this computer, not uploaded:</div>' : '')
-                + list.map((l) => '<div class="mt-leftover"><div><strong>' + esc(l.info.title) + '</strong><small>' + Studio.bytes(l.bytes) + (l.info.durationMs ? ' · ' + Meet.fmt(l.info.durationMs / 1000) : '')
+                + list.map((l) => '<div class="mt-leftover"><div><strong>' + esc(l.info.title) + '</strong><small>' + (l.bytes ? Studio.bytes(l.bytes) : '') + (l.info.durationMs ? ' · ' + Meet.fmt(l.info.durationMs / 1000) : '')
                     + (l.inMemory ? ' · only in this tab’s memory: upload or download it before closing the tab' : '') + '</small>'
+                    + '<small class="' + (l.inFolder ? 'text-success' : 'text-warning') + '"><i class="bx ' + (l.inFolder ? 'bx-folder' : 'bx-error') + '"></i> ' + esc(whereSaved(l.info)) + (l.inFolder ? '' : ' only') + '</small>'
                     + (l.info.error ? '<small class="text-danger">Not uploaded: ' + esc(l.info.error) + '</small>' : '') + '</div>'
-                    + leftoverButtons(l.info.id, l.info.error ? 'Upload again' : 'Upload') + '</div>').join('');
+                    + leftoverButtons(l.info, l.info.error ? 'Upload again' : 'Upload a copy') + '</div>').join('');
         }).catch(() => null);
     }
     async function leftoverAction(a, id) {
         let l = leftovers.find((x) => x.info.id === id);
         if (!l) l = (await Meet.recorder.leftovers()).find((x) => x.info.id === id);
         if (!l) return;
-        if (a === 'upload' || a === 'save') {
+        if (a === 'upload') {
+            // a copy in the host's folder is read from there: the browser may ask to let Meetly in again (this click)
+            if (l.info.folder && l.info.folder.saved && l.info.offloaded && !(await Meet.recorder.folder.allow(l.info))) {
+                Meet.toast('error', 'Meetly needs your permission to open the folder “' + l.info.folder.name + '” to upload it.', 'Not uploaded');
+                return;
+            }
             // its progress (and a failure) shows in Studio > Record and on the end screen
             Meet.recorder.resume(l.info).catch(() => null);
+            renderLeftovers();
+        } else if (a === 'save') {
+            let saved = false;
+            try {
+                saved = await Meet.recorder.saveToFolder(l.info);
+            } catch (e) {
+                Meet.toast('error', e.message, 'Not saved in a folder');
+            }
+            renderLeftovers();
+            // in the folder now: then the question whether to upload a copy
+            if (saved) Meet.recorder.offer(l.info).catch(() => null);
+        } else if (a === 'forget') {
+            if (!(await Meet.ask({ title: 'Take it off this list?', body: 'The recording stays in your folder “' + l.info.folder.name + '” as “' + l.info.folder.file + '”; it just stops showing here, and Meetly no longer offers to upload it.', ok: 'Take it off the list' }))) return;
+            await Meet.recorder.forget(l.info);
             renderLeftovers();
         } else if (a === 'download') {
             Meet.recorder.download(l.info).catch((e) => Meet.toast('error', e.message, 'Not downloaded'));

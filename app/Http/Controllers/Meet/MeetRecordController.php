@@ -8,8 +8,10 @@ use App\Models\MeetMedia;
 use App\Models\MeetRecording;
 use App\Models\MeetRoom;
 use App\Models\User;
+use App\Services\Media\MediaStorage;
 use App\Services\Meet\MeetPost;
 use App\Services\Meet\MeetRooms;
+use App\Services\Usage\UsageMeter;
 use App\Support\SafeErrors;
 use App\Support\Text;
 use Illuminate\Http\JsonResponse;
@@ -39,7 +41,7 @@ class MeetRecordController extends Controller
 {
     use JsonEnvelope;
 
-    /** {code, title?, startedAtMs, width, height} → {id, status, transcriptStatus, summaryStatus, url, ai: {summary, why}} */
+    /** {code, title?, startedAtMs, width, height} → {id, status, transcriptStatus, summaryStatus, url, ai: {summary, why}, storage: {used, cap}} */
     public function begin(Request $request): JsonResponse
     {
         $v = Validator::make($request->all(), [
@@ -78,7 +80,7 @@ class MeetRecordController extends Controller
             return $this->fail(SafeErrors::say($e, 'The recording could not be started on the server.'), 500);
         }
 
-        return $this->ok($this->answer($rec) + ['ai' => $this->summaryOffer($user)], 'Recording started.');
+        return $this->ok($this->answer($rec) + ['ai' => $this->summaryOffer($user), 'storage' => $this->storage($user)], 'Recording started.');
     }
 
     /**
@@ -86,7 +88,9 @@ class MeetRecordController extends Controller
      * video is already in the library stays ready: a stale tab (an old copy
      * still on the host's computer) cannot mark it unsaved or discarded. The
      * same status again keeps the row fresh while a long upload runs
-     * (meet:prune marks rows stuck for hours as not uploaded).
+     * (meet:prune marks rows stuck for hours as not uploaded). Status local
+     * answers with the library's storage too (the host is asked next whether
+     * to upload a copy).
      */
     public function update(Request $request): JsonResponse
     {
@@ -150,7 +154,12 @@ class MeetRecordController extends Controller
             $rec->touch();
         }
 
-        return $this->ok($this->answer($rec), 'Saved.');
+        $answer = $this->answer($rec);
+        if ($status === 'local') {
+            $answer['storage'] = $this->storage($request->user());
+        }
+
+        return $this->ok($answer, 'Saved.');
     }
 
     /**
@@ -176,6 +185,12 @@ class MeetRecordController extends Controller
         }
         if ($media->kind !== $kind && ! ($kind === 'audio' && $media->kind === 'video')) {
             return $this->fail('That file is '.($media->kind === 'image' ? 'a picture' : 'an '.$media->kind.' file').', not '.($kind === 'video' ? 'a video' : 'audio').'.');
+        }
+        // never linked to a file storage does not have whole (the host's copy is kept until this answers)
+        if (! $media->path || MediaStorage::size($media->path) !== (int) $media->sizeBytes) {
+            $media->forceFill(['status' => 'failed', 'delete_status' => 'deleted'])->save();
+
+            return $this->fail('The uploaded copy is not whole in Meetly’s storage, so it was not kept. Upload it again: your copy on this computer is fine.', 409);
         }
 
         if ($kind === 'video') {
@@ -265,6 +280,18 @@ class MeetRecordController extends Controller
         }
 
         return ['summary' => true, 'why' => null];
+    }
+
+    /**
+     * The owner's library: bytes used and the plan's cap (with storage packs).
+     *
+     * @return array{used: int, cap: int}
+     */
+    private function storage(User $user): array
+    {
+        $meter = app(UsageMeter::class);
+
+        return ['used' => $meter->storageUsedBytes($user), 'cap' => $meter->storageCapBytes($user)];
     }
 
     private function answer(MeetRecording $rec): array

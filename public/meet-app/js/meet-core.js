@@ -580,9 +580,11 @@
      * the Cancel button (a notice: one button). Esc, the X and a click beside
      * the dialog count as Cancel. check: {label, checked, hint} adds a tick box
      * under the body; when the dialog closes its state is written back to
-     * check.checked. Meet.asking() is true while a question is open.
+     * check.checked. Meet.asking() is true while a question is open. A
+     * question asked while the last one is still closing (its fade) opens
+     * once it has closed (Bootstrap ignores show() during a transition).
      */
-    let askEl = null, askDone = null;
+    let askEl = null, askDone = null, askHiding = false;
     function askDialog() {
         if (askEl) return askEl;
         askEl = document.createElement('div');
@@ -596,6 +598,8 @@
             + '<div class="modal-header"><h5 class="modal-title" id="mtAskTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>'
             + '<div class="modal-body"></div><div class="modal-footer"></div></form></div>';
         document.body.appendChild(askEl);
+        askEl.addEventListener('hide.bs.modal', () => (askHiding = true));
+        askEl.addEventListener('hidden.bs.modal', () => (askHiding = false));
         const form = askEl.querySelector('form');
         form.addEventListener('submit', (e) => {
             e.preventDefault();
@@ -643,17 +647,21 @@
         const cancel = o.cancel === false ? '' : '<button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">' + esc(o.cancel || 'Cancel') + '</button>';
         const choices = o.choices || [{ value: '1', label: o.ok || 'OK', cls: o.danger ? 'btn-danger' : 'btn-primary' }];
         el.querySelector('.modal-footer').innerHTML = cancel + choices.map((c, i) => '<button type="' + (i === choices.length - 1 ? 'submit' : 'button') + '" class="btn ' + esc(c.cls || 'btn-outline-light') + '" data-ask-value="' + esc(c.value) + '"' + (i === choices.length - 1 ? ' data-ask-ok' : '') + '>' + esc(c.label) + '</button>').join('');
-        Modal.getOrCreateInstance(el).show();
-        setTimeout(() => {
-            const f = el.querySelector('#mtAskField');
-            if (f) {
-                f.focus();
-                if (f.select && o.input) f.select();
-            } else {
-                const okBtn = el.querySelector(o.danger ? '[data-bs-dismiss="modal"].btn' : '[data-ask-ok]') || el.querySelector('[data-ask-ok]');
-                if (okBtn) okBtn.focus();
-            }
-        }, 80);
+        const open = () => {
+            Modal.getOrCreateInstance(el).show();
+            setTimeout(() => {
+                const f = el.querySelector('#mtAskField');
+                if (f) {
+                    f.focus();
+                    if (f.select && o.input) f.select();
+                } else {
+                    const okBtn = el.querySelector(o.danger ? '[data-bs-dismiss="modal"].btn' : '[data-ask-ok]') || el.querySelector('[data-ask-ok]');
+                    if (okBtn) okBtn.focus();
+                }
+            }, 80);
+        };
+        if (askHiding) el.addEventListener('hidden.bs.modal', open, { once: true });
+        else open();
         return new Promise((resolve) => {
             askDone = (value) => {
                 if (o.check) {

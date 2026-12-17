@@ -326,11 +326,16 @@
      * info: {kind?, name, source, projectId?, meta?, width?, height?, duration?, thumb?, resume?, onState?}
      * Resolves with the media row ({id, url, ...}).
      *
-     * In chunks (the server's chunkSize, 8 MiB). Each chunk, and the finish, is
-     * tried again after 1, 2, 4, 8, 15 and 30 s when the connection drops or the
-     * server is busy; a 419 gets a fresh CSRF token first (Studio.api). The
-     * server acknowledges a chunk it already has, so a try after a lost answer
-     * is safe. A failure says what happened in words for people.
+     * In chunks (the server's chunkSize: 5 MiB, 2 MiB on a local disk, small
+     * enough to arrive within the host's request time limit). Each chunk, and
+     * the finish, is tried again after 1, 2, 4, 8, 15 and 30 s when the
+     * connection drops or the server is busy (a chunk that arrived cut short
+     * too: 503); a 419 gets a fresh CSRF token first (Studio.api). The server
+     * acknowledges a chunk it already has, so a try after a lost answer is
+     * safe; one out of step is answered 409 with the chunk it expects, and
+     * sending goes on from there. A stored file that is not whole (410
+     * restart) is uploaded once more from the start. A failure says what
+     * happened in words for people.
      *
      * info.resume: an object the caller keeps (the recorder keeps it on the
      * private disk) so a failed upload continues where it stopped instead of
@@ -397,20 +402,20 @@
             throw uploadError(e, 0, blob.size, false);
         }
 
-        try {
-            let parts = Math.max(1, Math.ceil(blob.size / up.size));
-            if (up.next && onProgress) onProgress(Math.min(1, up.next / parts));
+        let resyncs = 0, restarted = false;
+        /** Sends the chunks from up.next on; a 409 with the chunk the server expects goes on from there. */
+        const sendChunks = async () => {
+            const parts = Math.max(1, Math.ceil(blob.size / up.size));
+            if (onProgress) onProgress(Math.min(1, up.next / parts));
             for (let i = up.next; i < parts; i++) {
                 const piece = blob.slice(i * up.size, Math.min(blob.size, (i + 1) * up.size));
                 try {
                     await withRetries(() => Studio.api('POST', routes.uploadChunk + '?key=' + encodeURIComponent(up.key) + '&index=' + i, piece));
                 } catch (e) {
-                    if (resumed && e.status === 404) {
-                        // the upload it continued is gone on the server (thrown away, or finished): once more from the start
-                        resumed = false;
-                        up = await begin();
-                        parts = Math.max(1, Math.ceil(blob.size / up.size));
-                        i = -1;
+                    const expected = e.data && Number.isInteger(e.data.next) ? e.data.next : -1;
+                    if (e.status === 409 && expected >= 0 && expected < parts && resyncs++ < 20) {
+                        // the server has every chunk before `expected` (a lost answer, another try): on from there
+                        i = expected - 1;
                         continue;
                     }
                     throw e;
@@ -422,23 +427,47 @@
                 }
                 if (onProgress) onProgress((i + 1) / parts);
             }
-            let lost = false;
-            const done = await withRetries(async () => {
-                try {
-                    return await Studio.api('POST', routes.uploadFinish, {
-                        key: up.key,
-                        width: info.width !== undefined ? info.width : (probe.width || null),
-                        height: info.height !== undefined ? info.height : (probe.height || null),
-                        duration: info.duration !== undefined ? info.duration : (probe.duration || null),
-                        thumb: info.thumb !== undefined ? info.thumb : (probe.thumb || null),
-                    });
-                } catch (e) {
-                    if (!e.status) lost = true;
-                    // the first finish went through but its answer was lost: the file is in (the caller checks it)
-                    if (lost && e.status === 404 && up.mediaId) return { data: { id: up.mediaId, unconfirmed: true } };
-                    throw e;
-                }
-            });
+        };
+        let lost = false;
+        const finish = () => withRetries(async () => {
+            try {
+                return await Studio.api('POST', routes.uploadFinish, {
+                    key: up.key,
+                    width: info.width !== undefined ? info.width : (probe.width || null),
+                    height: info.height !== undefined ? info.height : (probe.height || null),
+                    duration: info.duration !== undefined ? info.duration : (probe.duration || null),
+                    thumb: info.thumb !== undefined ? info.thumb : (probe.thumb || null),
+                });
+            } catch (e) {
+                if (!e.status) lost = true;
+                // the first finish went through but its answer was lost: the file is in (the caller checks it)
+                if (lost && e.status === 404 && up.mediaId) return { data: { id: up.mediaId, unconfirmed: true } };
+                throw e;
+            }
+        });
+        try {
+            try {
+                await sendChunks();
+            } catch (e) {
+                if (!(resumed && e.status === 404)) throw e;
+                // the upload it continued is gone on the server (thrown away, or finished): once more from the start
+                resumed = false;
+                up = await begin();
+                await sendChunks();
+            }
+            let done;
+            try {
+                done = await finish();
+            } catch (e) {
+                if (!(e.status === 410 && e.data && e.data.restart) || restarted) throw e;
+                // the stored copy was not whole (thrown away on the server): once more from the start
+                restarted = true;
+                resumed = false;
+                up = await begin();
+                await sendChunks();
+                lost = false;
+                done = await finish();
+            }
             if (state) {
                 Object.assign(state, { key: null, next: 0 });
                 saveState();

@@ -9,6 +9,7 @@ use App\Models\MeetMedia;
 use App\Models\MeetUpload;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaUploads;
+use App\Services\Media\UploadRefused;
 use App\Services\Meet\MeetSlides;
 use App\Services\Usage\UsageMeter;
 use App\Support\SafeErrors;
@@ -134,6 +135,8 @@ class MediaController extends Controller
 
         try {
             $received = MediaUploads::chunk($upload, $index, (string) $request->getContent());
+        } catch (UploadRefused $e) {
+            return $this->refused($e);
         } catch (Throwable $e) {
             return SafeErrors::isOwn($e)
                 ? $this->fail($e->getMessage())
@@ -163,6 +166,8 @@ class MediaController extends Controller
 
         try {
             $media = MediaUploads::finish($upload, $fields);
+        } catch (UploadRefused $e) {
+            return $this->refused($e);
         } catch (Throwable $e) {
             return SafeErrors::isOwn($e)
                 ? $this->fail($e->getMessage())
@@ -275,6 +280,12 @@ class MediaController extends Controller
         }
 
         return MeetUpload::active()->forUser($request->user()->id)->where('uploadKey', $key)->where('status', 'open')->first();
+    }
+
+    /** A chunk or a finish refused, with what the browser should do next (UploadRefused). */
+    private function refused(UploadRefused $e): JsonResponse
+    {
+        return response()->json(['success' => false, 'message' => $e->getMessage()] + $e->hints(), $e->status);
     }
 
     private function nosniff(Response $response): Response
