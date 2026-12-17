@@ -134,7 +134,7 @@ class MarketingController extends Controller
             'plans' => Plans::onSale(),
             'pricing' => Credits::pricing(),
             'supportEmail' => Plans::payments()['supportEmail'] ?? config('meetly.support_email'),
-            'updated' => '8 December 2026',
+            'updated' => '18 December 2026',
             'schema' => [$this->breadcrumbs([$label => route($page)])],
         ]);
     }
@@ -194,18 +194,17 @@ class MarketingController extends Controller
             'operatingSystem' => 'Web',
             'url' => route('home'),
             'image' => asset('brand/og-image.png'),
-            'description' => 'Video meeting and webinar app for the Philippines with a live studio that replaces OBS, browser recording, a built-in editor, AI transcripts and highlight clips. Prices in pesos; pay with GCash or PayPal.',
+            'description' => 'Video meeting and webinar app for the Philippines with a live studio that replaces OBS, and browser recording saved on your own computer. Prices in pesos; pay with GCash or PayPal.',
             'featureList' => [
                 'HD video meetings in the browser',
                 'Webinars with a stage, raised hands and audience chat',
                 'Pay-as-you-go credits for meetings and webinars of up to '.$pricing['maxPeople'].' people',
                 'Live Studio: scenes with cut and fade transitions, cameras, screens, images, logos, text and video clips placed freely, layers, an audio mixer, a branding kit and scene templates',
                 'Lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
-                'Screen sharing, slides, chat, reactions and a waiting room',
-                'Recording in the browser, exactly as everyone sees it',
-                'Built-in editor: split, move, trim, cut, blur faces or screens, mute parts',
-                'AI transcripts and highlight clips',
-                'Share pages for recordings',
+                'Screen sharing, slides, whiteboard, chat, file sharing, reactions and a waiting room',
+                'Recording in the browser, exactly as everyone sees it, saved as an MP4 on your computer',
+                'Your brand on join pages, join forms, e-mail reminders, attendance export and webhooks',
+                'Booking pages that create meetings, in each visitor\'s time zone',
             ],
             'publisher' => ['@id' => url('/').'#organization'],
             'offers' => $offers,
@@ -254,7 +253,7 @@ class MarketingController extends Controller
         return [
             [
                 'q' => 'Is Meetly a good Zoom alternative in the Philippines?',
-                'a' => 'Yes. Meetly gives you Zoom-style video meetings and webinars in your browser, with prices in pesos and payment by GCash or PayPal. Every plan also includes a Live Studio, browser recording and a built-in editor. Zoom still offers things Meetly does not, such as very large webinars and phone dial-in. Our compare page lists both sides.',
+                'a' => 'Yes. Meetly gives you Zoom-style video meetings and webinars in your browser, with prices in pesos and payment by GCash or PayPal. Every plan also includes a Live Studio and browser recording. Zoom still offers things Meetly does not, such as very large webinars and phone dial-in. Our compare page lists both sides.',
             ],
             [
                 'q' => 'Is Meetly free?',
@@ -269,8 +268,8 @@ class MarketingController extends Controller
                 'a' => 'With GCash or PayPal. Pick a plan for a month or a year and pay once. Buy credits only when you need a bigger room. Nothing renews by itself: when a paid plan ends, your account goes back to Free.',
             ],
             [
-                'q' => 'Can I record and edit my meetings?',
-                'a' => 'Yes. The host records the meeting in the browser, exactly as everyone sees it, studio scenes and effects included. Then you can split, move, trim and cut it, blur faces or screens, and mute parts in the built-in editor. When you are done, share it on its own page.',
+                'q' => 'Can I record my meetings?',
+                'a' => 'Yes. The host records the meeting in the browser, exactly as everyone sees it, studio scenes and effects included. The recording is saved as an MP4 on your own computer, in a folder you choose before you press Record. Meetly does not upload it or keep a copy.',
             ],
             [
                 'q' => 'How many people can join a meeting?',
@@ -328,7 +327,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'How much storage do I get?',
-                'a' => Plans::get('free')['name'].' has '.Plans::storageLabel(Plans::get('free')['storageMb']).' and '.$starter['name'].' '.Plans::storageLabel($starter['storageMb']).', for recordings, uploads and files shared in your meetings. On '.$starter['name'].' you can add a storage pack with credits whenever you need more, starting at '.self::smallestStoragePack().'. A pack lasts 30 days, and renews from your credits only if you ask it to.',
+                'a' => Plans::get('free')['name'].' has '.Plans::storageLabel(Plans::get('free')['storageMb']).' and '.$starter['name'].' '.Plans::storageLabel($starter['storageMb']).', for the pictures, videos, music, logos and slides in your Studio library and the files shared in your meetings. Recordings do not count: they are saved on your own computer. On '.$starter['name'].' you can add a storage pack with credits whenever you need more, starting at '.self::smallestStoragePack().'. A pack lasts 30 days, and renews from your credits only if you ask it to.',
             ],
             [
                 'q' => 'Does my plan renew automatically?',
@@ -358,12 +357,16 @@ class MarketingController extends Controller
                 'a' => 'Yes. The recording is the host\'s stage, exactly what everyone sees: the scene, every source and overlay, lower thirds and effects, plus the audio mix of every voice, music, video clip and sound effect.',
             ],
             [
+                'q' => 'Where is my recording saved?',
+                'a' => 'On your own computer. In Chrome or Edge you choose a folder before you press Record, and the MP4 is written there as it records; other browsers download the file when you stop. Meetly does not upload it or keep a copy. Your Recordings page lists each one with its meeting, date and length, so you can tell which file is which.',
+            ],
+            [
                 'q' => 'Can I add more microphones or cameras?',
                 'a' => 'Yes. Add extra cameras from your device as sources, and extra audio inputs to the mixer. Each channel has its own fader, mute button and live level meter.',
             ],
             [
                 'q' => 'Is the Live Studio included on the Free plan?',
-                'a' => 'Yes. The Live Studio and the editor come with every plan, including Free. On Free, recordings carry a small Meetly mark.',
+                'a' => 'Yes. The Live Studio and recording come with every plan, including Free. On Free, recordings carry a small Meetly mark.',
             ],
             [
                 'q' => 'What happens if my browser crashes while recording?',
@@ -398,7 +401,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Why not just use Messenger for group calls?',
-                'a' => 'Messenger is great for quick, free calls with friends and family. Meetly adds what Messenger does not document: recording, a built-in editor, transcripts, a live studio, webinars, and a meeting link guests can open in a browser without an account.',
+                'a' => 'Messenger is great for quick, free calls with friends and family. Meetly adds what Messenger does not document: recording, a live studio, webinars, a whiteboard, and a meeting link guests can open in a browser without an account.',
             ],
         ];
     }

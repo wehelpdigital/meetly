@@ -8,7 +8,7 @@
 
     <x-marketing.legal title="Terms of service" crumb="Terms" :updated="$updated"
         lead="These terms are the agreement between you and us when you use Meetly. We have written them in plain language. Please read them before you sign up."
-        :toc="['about' => 'About these terms', 'account' => 'Your account', 'plans' => 'Plans & payments', 'credits' => 'Credits', 'content' => 'Your recordings & content', 'rules' => 'Acceptable use', 'ai' => 'AI features', 'service' => 'Availability & changes', 'ending' => 'Closing an account', 'liability' => 'Liability', 'law' => 'Governing law', 'contact' => 'Contact']">
+        :toc="['about' => 'About these terms', 'account' => 'Your account', 'plans' => 'Plans & payments', 'credits' => 'Credits', 'content' => 'Your recordings & content', 'rules' => 'Acceptable use', 'service' => 'Availability & changes', 'ending' => 'Closing an account', 'liability' => 'Liability', 'law' => 'Governing law', 'contact' => 'Contact']">
 
         <h2 id="about">About these terms</h2>
         <p>Meetly is a video meeting service operated by <strong>Dragon Scale Web Company</strong> in the Philippines ("we", "us"). By creating an account, or by joining a meeting as a guest, you agree to these terms and to our <a href="{{ route('privacy') }}">privacy policy</a>. If you use Meetly for a company, school or group, you confirm that you may accept these terms for it.</p>
@@ -44,11 +44,11 @@
 
         <h2 id="content">Your recordings & content</h2>
         <ul>
-            <li><strong>You own your content.</strong> Recordings, edits, clips, transcripts, chat and files you add stay yours. You give us only the permission we need to store, process and show them to you and to the people you share them with.</li>
-            <li><strong>Recordings are private</strong> to the account owner until the owner shares them through a share page or link.</li>
+            <li><strong>You own your content.</strong> Recordings, chat messages and files you add stay yours. You give us only the permission we need to store, process and show them to you and to the people in your meetings.</li>
+            <li><strong>Recordings stay on your computer.</strong> They are made in your browser and saved in a folder you choose. Meetly does not upload them or keep a copy, so keeping them safe, and backing them up, is up to you.</li>
             <li><strong>Tell people before you record.</strong> As host, you must let participants know when a meeting is recorded and get any consent the law requires, including under the Data Privacy Act.</li>
             <li>Only upload or show music, video, logos and other material you have the right to use.</li>
-            <li>Storage is limited by your plan. If your library goes over the limit after a plan ends, you can still watch and delete recordings, but you may not be able to add new ones until you free up space or upgrade.</li>
+            <li>Storage for your library (the pictures, videos, music, logos and slides you upload for the Studio, and files shared in your meetings) is limited by your plan. If your library goes over the limit after a plan ends, nothing is deleted, but you may not be able to add new files until you free up space or upgrade.</li>
         </ul>
 
         <h2 id="rules">Acceptable use</h2>
@@ -62,14 +62,11 @@
         </ul>
         <p>If someone breaks these rules, we may remove content, end meetings, or suspend or close the account. Where we can, we will tell you why first.</p>
 
-        <h2 id="ai">AI features</h2>
-        <p>Transcripts and AI highlight clips are made automatically and can contain mistakes. Check them before you rely on them or share them. Transcription minutes count against your plan's monthly allowance.</p>
-
         <h2 id="service">Availability & changes</h2>
         <p>We work hard to keep Meetly fast and available, but we cannot promise it will never be interrupted. Meetings depend on your internet connection, device and browser. We may improve, change or remove features over time. If we make a change that takes away something important on a plan you have paid for, we will tell you, and you can ask for a refund for the unused time.</p>
 
         <h2 id="ending">Closing an account</h2>
-        <p>You can delete your account at any time from Settings. Deleting it removes your recordings and library, so download anything you want to keep first. We may suspend or close an account that breaks these terms. Unused paid time is not refunded when an account is closed for breaking these terms.</p>
+        <p>You can delete your account at any time from Settings. Deleting it removes your library and the list of your recordings, so download anything you want to keep first. Recordings saved on your computer are not affected. We may suspend or close an account that breaks these terms. Unused paid time is not refunded when an account is closed for breaking these terms.</p>
 
         <h2 id="liability">Liability</h2>
         <p>Meetly is provided as it is. To the extent the law allows, we are not responsible for indirect losses, such as lost profits or data, and our total responsibility for any claim is limited to the amount you paid us in the 3 months before the claim. Nothing in these terms takes away rights you have under Philippine consumer law.</p>

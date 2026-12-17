@@ -33,7 +33,6 @@ class RecordingUploadTest extends TestCase
         Http::fake();
         MeetRooms::flush();
         $this->fakeMediaDisk();
-        $this->withoutAiKeys();
         config(['meetly.media.local_chunk_mb' => 1]);
     }
 

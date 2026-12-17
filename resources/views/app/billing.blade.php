@@ -40,7 +40,7 @@
                 <h2 class="text-base font-bold text-ink-900">This month's usage</h2>
                 <p class="text-sm text-ink-500">{{ $summary['periodStart']->format('M j') }} – {{ $summary['periodEnd']->copy()->subDay()->format('M j, Y') }}</p>
             </div>
-            <div class="mt-5 grid gap-5 sm:grid-cols-3">
+            <div class="mt-5 grid gap-5 sm:grid-cols-2">
                 <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
                     <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-coins class="size-4 text-brand-600" /> Credits</p>
                     @if ($credits['canBuy'] || $credits['left'] > 0)
@@ -60,12 +60,6 @@
                     <div class="mt-2 h-2 rounded-full bg-ink-200"><div class="h-2 rounded-full {{ $summary['storage']['percent'] > 90 ? 'bg-red-500' : 'bg-brand-500' }}" style="width: {{ max(2, $summary['storage']['percent']) }}%"></div></div>
                     <p class="mt-2 text-xs text-ink-500">of {{ Plans::storageLabel($summary['storage']['planMb'] + $summary['storage']['boostMb']) }}</p>
                     <a href="#storage" class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline">More storage <x-lucide-arrow-down class="size-3.5" /></a>
-                </div>
-                <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
-                    <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-captions class="size-4 text-brand-600" /> AI transcripts</p>
-                    <p class="mt-2 text-2xl font-extrabold text-ink-900">{{ $summary['transcription']['used'] }} <span class="text-sm font-semibold text-ink-500">min</span></p>
-                    <div class="mt-2 h-2 rounded-full bg-ink-200"><div class="h-2 rounded-full bg-emerald-500" style="width: {{ max(2, $summary['transcription']['percent']) }}%"></div></div>
-                    <p class="mt-2 text-xs text-ink-500">{{ $current['unlimited'] ? 'No limit' : 'of ' . $summary['transcription']['cap'] . ' min' }}</p>
                 </div>
             </div>
         </x-ui.card>
@@ -125,13 +119,13 @@
                         @if ($plan['price'] > 0)
                             <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>Webinars, and <strong>credits</strong> for rooms of up to {{ $pricing['maxPeople'] }}</span></li>
                         @endif
-                        <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Live Studio, recording &amp; editor</li>
-                        <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage · {{ $plan['transcriptionMinutes'] }} min AI transcripts</span></li>
+                        <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Live Studio &amp; recording to your computer</li>
+                        <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage for your library</span></li>
                         <li class="flex gap-2">
-                            @if ($plan['aiClips'])
-                                <x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>AI highlight clips</span>
-                            @else
+                            @if ($plan['watermark'])
                                 <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-300" /> <span class="text-ink-500">Recordings show a small Meetly mark</span>
+                            @else
+                                <x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>No Meetly mark on recordings</span>
                             @endif
                         </li>
                     </ul>
@@ -284,7 +278,7 @@
     <section id="storage" class="mt-10 scroll-mt-24">
         <div>
             <h2 class="text-xl font-extrabold text-ink-900">Storage</h2>
-            <p class="mt-1 max-w-3xl text-sm text-ink-600">Recordings, uploads and files shared in your meetings all count. {{ Plans::get('free')['name'] }} has {{ Plans::storageLabel(Plans::get('free')['storageMb']) }}, {{ $starter['name'] }} {{ Plans::storageLabel($starter['storageMb']) }}. Need more? Add a pack with your credits: it works at once and lasts {{ collect($storagePacks)->first()['days'] ?? 30 }} days.</p>
+            <p class="mt-1 max-w-3xl text-sm text-ink-600">Everything in your library counts: pictures, videos, music, logos and slides for the Studio, files shared in your meetings, and any older recordings uploaded to Meetly. New recordings are saved on your computer and don't count. {{ Plans::get('free')['name'] }} has {{ Plans::storageLabel(Plans::get('free')['storageMb']) }}, {{ $starter['name'] }} {{ Plans::storageLabel($starter['storageMb']) }}. Need more? Add a pack with your credits: it works at once and lasts {{ collect($storagePacks)->first()['days'] ?? 30 }} days.</p>
         </div>
         <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
             <x-ui.card>
@@ -322,7 +316,7 @@
                         @endforeach
                     </ul>
                 @endif
-                <p class="mt-5 text-xs leading-5 text-ink-500">Over your space? Nothing is deleted: new recordings and files just can't be saved until you free some up or add a pack.</p>
+                <p class="mt-5 text-xs leading-5 text-ink-500">Over your space? Nothing is deleted: new files just can't be added to your library until you free some up or add a pack.</p>
             </x-ui.card>
 
             <x-ui.card class="lg:col-span-2">

@@ -58,18 +58,10 @@
         ],
         [
             'label' => 'Recording',
-            'meetly' => '<strong>Every plan</strong>, in the browser, with studio effects (' . Plans::storageLabel($free['storageMb']) . ' on Free, ' . Plans::storageLabel($starter['storageMb']) . ' on ' . $starter['name'] . ', more with credits)',
+            'meetly' => '<strong>Every plan</strong>, in the browser, with studio effects. Saved as an MP4 on your own computer, not in the cloud',
             'zoom' => 'Basic: local only. Pro: local + 10 GB cloud',
             'meet' => 'Business Standard and up',
             'teams' => 'Teams Essentials includes recordings and transcripts',
-            'messenger' => 'Not documented',
-        ],
-        [
-            'label' => 'Built-in video editor',
-            'meetly' => '<strong>Yes</strong>: split, move, trim, cut, blur faces or screens, mute parts',
-            'zoom' => 'Trim cloud recordings',
-            'meet' => 'Not documented',
-            'teams' => 'Edit in Clipchamp, when your Microsoft 365 plan includes it (e.g. Business Standard or Premium)',
             'messenger' => 'Not documented',
         ],
         [
@@ -137,14 +129,6 @@
             'messenger' => 'No',
         ],
         [
-            'label' => 'Transcripts & AI',
-            'meetly' => 'AI transcripts on every plan (' . $free['transcriptionMinutes'] . ' min/month on Free); <strong>AI highlight clips</strong> on ' . $starter['name'],
-            'zoom' => '3 AI summaries a month on Basic; transcripts and unlimited AI summaries on Pro',
-            'meet' => 'Transcripts and Gemini notes from Business Standard',
-            'teams' => 'Intelligent recap needs a Teams Premium or Copilot licence',
-            'messenger' => 'Not documented',
-        ],
-        [
             'label' => 'Paying from the Philippines',
             'meetly' => '<strong>Prices in ₱; GCash or PayPal</strong>; no auto-renewal',
             'zoom' => 'GCash is a listed payment method in the Philippines',
@@ -159,7 +143,6 @@
         ['Zoom Webinars features', 'https://www.zoom.com/en/products/webinars/'],
         ['Zoom: backgrounds and filters', 'https://www.zoom.com/en/products/virtual-meetings/features/backgrounds-filters/'],
         ['Zoom: supported payment methods (GCash)', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0061567'],
-        ['Zoom: trimming cloud recordings', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0064204'],
         ['Google Workspace pricing (Philippines)', 'https://workspace.google.com/intl/en_ph/pricing'],
         ['Google Meet: free meeting limits', 'https://support.google.com/meet/answer/7317473'],
         ['Google Meet features by Workspace edition', 'https://knowledge.workspace.google.com/admin/meet/compare-meet-features-across-google-workspace-editions'],
@@ -168,7 +151,6 @@
         ['Microsoft Teams Essentials', 'https://www.microsoft.com/en-us/microsoft-teams/essentials'],
         ['Microsoft Teams (free): meetings', 'https://support.microsoft.com/en-US/teams/free/meetings/create-a-meeting-in-microsoft-teams-free'],
         ['Microsoft Teams: plan meetings, webinars and town halls', 'https://learn.microsoft.com/en-us/microsoftteams/plan-events'],
-        ['Microsoft Clipchamp for work accounts', 'https://support.microsoft.com/en-gb/clipchamp/how-to-access-microsoft-clipchamp-with-your-work-or-school-account'],
         ['Microsoft 365: payment methods', 'https://learn.microsoft.com/en-us/microsoft-365/commerce/billing-and-payments/manage-payment-methods'],
         ['Messenger Help: video calls', 'https://www.messenger.com/help/messenger-app/1414800065460231'],
         ['Meta: Messenger Rooms update', 'https://about.fb.com/news/2020/04/privacy-matters-messenger-rooms/'],
@@ -220,7 +202,7 @@
                 @foreach ([
                     ['coins', 'Priced in pesos', Plans::money($starter['price']) . ' a month for meetings of up to ' . $starter['maxParticipants'] . ' people, and pay-as-you-go credits for webinars of up to ' . $maxPeople . '.'],
                     ['wallet', 'GCash & PayPal', 'Pay for a month or a year. Nothing renews by itself, so there are no surprise charges.'],
-                    ['wand-sparkles', 'Studio, editor & AI built in', 'Scenes, layers and an audio mixer live, so you can drop OBS. Then cut, blur and mute, and let AI find the clips for reels.'],
+                    ['wand-sparkles', 'A studio built in', 'Scenes, layers and an audio mixer live, so you can drop OBS. Record the show as everyone sees it, straight to your computer.'],
                     ['calendar-check', 'Your brand, forms & bookings', 'Your logo on join pages, sign-up forms with reminders, attendance export, webhooks and booking pages, all in ' . $starter['name'] . '.'],
                 ] as [$icon, $title, $text])
                     <div class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">

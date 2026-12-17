@@ -85,6 +85,18 @@ class MarketingPagesTest extends TestCase
         $this->assertLessThanOrEqual(155, mb_strlen(html_entity_decode($description[1])), 'Description is too long: '.$description[1]);
     }
 
+    /**
+     * Recordings are saved on the host's computer: no page may still promise the
+     * editor, AI transcripts, summaries or clips, or share pages.
+     */
+    #[DataProvider('pageRoutes')]
+    public function test_no_page_promises_the_removed_recording_features(string $routeName): void
+    {
+        $text = strip_tags($this->get(route($routeName))->assertOk()->getContent());
+
+        $this->assertDoesNotMatchRegularExpression('/AI transcri|transcribe|AI summar|AI (clips|notes)|highlight clips?|built-in (video )?editor|edit a copy|share pages?|share links?/i', $text);
+    }
+
     public function test_titles_are_different_on_every_page(): void
     {
         $titles = collect(self::pages())->map(function (array $page): string {

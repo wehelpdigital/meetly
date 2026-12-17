@@ -29,9 +29,12 @@
  *   maxMeetingMinutes     how long one meeting may run (credit rooms: credits.maxSessionMinutes)
  *   largeRoomMinutes      LiveKit attendee-minutes included per monthly cycle (legacy plans only;
  *                         0 on every plan on sale: large rooms are paid with credits)
- *   storageMb             recordings, edited copies and files shared in meetings kept in the library
- *                         (paid plans add more with credits: storage_packs)
- *   transcriptionMinutes  AI transcripts per monthly cycle
+ *   storageMb             the library: the Studio's pictures, videos, music, logos and slides, files
+ *                         shared in meetings, and older recordings uploaded before recordings stayed
+ *                         on the host's computer (paid plans add more with credits: storage_packs)
+ *   transcriptionMinutes  no longer used (AI transcripts are gone); kept because DS AXIS syncs it
+ *   aiClips               no longer used (AI clips are gone); kept because DS AXIS syncs it
+ *   watermark             recordings carry a small Meetly mark
  *
  * Cost model (Dec 2026, LiveKit Cloud: $50/month plan + $0.0005 per
  * participant-minute + about $0.12/GB): a webinar viewer costs about

@@ -1,8 +1,8 @@
 @props(['priority' => false])
 {{--
     The hero product shot, built in HTML/CSS: a browser window with a Meetly
-    meeting (real photos), the Live Studio on top (lower third, banner,
-    hot-seat timer, captions, reactions), the control bar and a REC badge.
+    meeting (real photos), the Live Studio on top (lower third, hot-seat
+    timer, a pinned chat message, reactions), the control bar and a REC badge.
 --}}
 <figure {{ $attributes->merge(['class' => 'relative']) }}>
     <figcaption class="sr-only">A Meetly meeting in the browser: six people on video, a lower third naming the host, a hot-seat timer, a pinned chat message and the recording badge.</figcaption>
@@ -81,7 +81,7 @@
         <div class="flex items-center justify-between gap-2 border-t border-white/5 bg-ink-900 px-3 py-2.5 sm:px-4">
             <span class="hidden text-xs font-semibold text-ink-300 md:block">Q4 kick-off · 6 people</span>
             <div class="mx-auto flex items-center gap-1.5 sm:gap-2 md:mx-0" aria-hidden="true">
-                @foreach (['mic', 'video', 'monitor-up', 'smile', 'captions'] as $k => $icon)
+                @foreach (['mic', 'video', 'monitor-up', 'smile', 'message-square'] as $k => $icon)
                     <span class="grid size-8 place-items-center rounded-xl bg-white/8 text-ink-200 ring-1 ring-white/10 sm:size-9 {{ $k >= 3 ? 'hidden sm:grid' : '' }}">
                         <x-dynamic-component :component="'lucide-' . $icon" class="size-4" />
                     </span>
@@ -106,10 +106,10 @@
         </div>
     </div>
     <div aria-hidden="true" class="absolute -right-8 -bottom-8 hidden w-64 items-center gap-3 rounded-2xl bg-white p-3 shadow-lift ring-1 ring-ink-100 lg:flex">
-        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-accent-500 text-white"><x-lucide-sparkles class="size-5" /></span>
+        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-accent-500 text-white"><x-lucide-folder-check class="size-5" /></span>
         <span class="min-w-0">
-            <span class="block text-sm font-bold text-ink-900">3 AI clips ready</span>
-            <span class="block truncate text-xs text-ink-500">From "Q4 kick-off", ready to share</span>
+            <span class="block text-sm font-bold text-ink-900">Recording saved</span>
+            <span class="block truncate text-xs text-ink-500">"Q4 kick-off" is on your computer</span>
         </span>
     </div>
 </figure>

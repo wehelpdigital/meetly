@@ -101,14 +101,14 @@
             <x-ui.card>
                 <div class="flex items-center justify-between">
                     <h2 class="text-base font-bold text-ink-900">Recent recordings</h2>
-                    <a href="{{ route('recordings.index') }}" class="text-sm font-semibold text-brand-700 hover:underline">Library</a>
+                    <a href="{{ route('recordings.index') }}" class="text-sm font-semibold text-brand-700 hover:underline">See all</a>
                 </div>
                 @if ($recordings->isEmpty())
                     <div class="mt-4 flex flex-col items-center gap-4 rounded-2xl bg-ink-50 p-6 text-center ring-1 ring-ink-100 sm:flex-row sm:text-left">
                         <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent-500 text-white shadow-[0_8px_20px_-8px_rgb(255_92_77/0.7)]"><x-lucide-circle-dot class="size-6" /></span>
                         <div>
                             <p class="font-semibold text-ink-900">Record your next meeting with the Live Studio</p>
-                            <p class="mt-0.5 text-sm text-ink-600">Press <strong>Record</strong> in a meeting. Recordings land here, ready to edit, transcribe and share.</p>
+                            <p class="mt-0.5 text-sm text-ink-600">Press <strong>Record</strong> in a meeting. The video is saved on your computer, and it's listed here so you can tell which file is which.</p>
                         </div>
                     </div>
                 @else
@@ -122,7 +122,9 @@
                                         <div class="grid size-full place-items-center text-ink-400"><x-lucide-clapperboard class="size-8" /></div>
                                     @endif
                                     <span class="absolute right-2 bottom-2 rounded-md bg-ink-950/80 px-1.5 py-0.5 text-xs font-semibold text-white">{{ $rec->durationLabel() }}</span>
-                                    @if ($rec->status !== 'ready')
+                                    @if ($rec->status === 'local')
+                                        <span class="absolute top-2 left-2"><x-ui.badge color="gray">On your computer</x-ui.badge></span>
+                                    @elseif ($rec->status !== 'ready')
                                         <span class="absolute top-2 left-2"><x-ui.badge color="amber">{{ ucfirst($rec->status) }}</x-ui.badge></span>
                                     @endif
                                 </div>
@@ -187,12 +189,10 @@
                         <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Storage</span><span class="text-ink-600">{{ MediaStorage::humanBytes($summary['storage']['used']) }} / {{ Plans::storageLabel($summary['storage']['planMb'] + $summary['storage']['boostMb']) }}</span></div>
                         <div class="mt-1.5 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full {{ $summary['storage']['percent'] > 90 ? 'bg-red-500' : 'bg-brand-500' }}" style="width: {{ max(2, $summary['storage']['percent']) }}%"></div></div>
                     </div>
-                    <div>
-                        <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">AI transcripts</span><span class="text-ink-600">{{ $summary['transcription']['used'] }} {{ $plan['unlimited'] ? 'min · no limit' : '/ ' . $summary['transcription']['cap'] . ' min' }}</span></div>
-                        <div class="mt-1.5 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full bg-emerald-500" style="width: {{ max(2, $summary['transcription']['percent']) }}%"></div></div>
-                    </div>
                 </div>
-                <p class="mt-4 text-xs text-ink-500">Usage resets {{ $summary['periodEnd']->format('M j') }}.</p>
+                @if ($summary['credits']['canBuy'] || $summary['credits']['left'] > 0)
+                    <p class="mt-4 text-xs text-ink-500">Usage resets {{ $summary['periodEnd']->format('M j') }}.</p>
+                @endif
 
                 @if ($plan['key'] === 'free')
                     <x-ui.button :href="route('billing.index') . '#plans'" variant="primary" class="mt-5 w-full" icon="sparkles">

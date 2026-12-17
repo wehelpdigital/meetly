@@ -78,7 +78,7 @@ class RetiredPlansTest extends TestCase
         $this->assertTrue(Plans::hasUpgradeFrom('free'));
         $this->assertFalse(Plans::hasUpgradeFrom('starter'));
 
-        $this->actingAs(User::factory()->create())->get(route('recordings.index'))->assertOk()->assertSee('More storage')->assertDontSee('Add storage');
-        $this->actingAs(User::factory()->onPlan('starter')->create())->get(route('recordings.index'))->assertOk()->assertDontSee('More storage')->assertSee('Add storage');
+        $this->actingAs(User::factory()->create())->get(route('billing.index'))->assertOk()->assertSee('More storage comes with');
+        $this->actingAs(User::factory()->onPlan('starter')->create())->get(route('billing.index'))->assertOk()->assertDontSee('More storage comes with')->assertSee('Add storage');
     }
 }

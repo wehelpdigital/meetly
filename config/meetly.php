@@ -27,15 +27,7 @@ return [
         'api_token' => env('CLOUDFLARE_TURN_API_TOKEN'),
     ],
 
-    'ai' => [
-        'openai_key' => env('OPENAI_API_KEY'),
-        'gemini_key' => env('GEMINI_API_KEY'),
-        'openai_transcribe_model' => env('OPENAI_TRANSCRIBE_MODEL', 'gpt-4o-mini-transcribe'),
-        'openai_text_model' => env('OPENAI_TEXT_MODEL', 'gpt-4.1-mini'),
-        'gemini_model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
-    ],
-
-    // Library files (recordings, edited copies, clips): the "media" disk.
+    // Library files (the Studio's pictures, videos and music, slides, logos, chat files): the "media" disk.
     'media' => [
         // null = the default disk (Laravel Cloud attaches the private bucket as the default disk).
         'disk' => env('MEDIA_DISK'),

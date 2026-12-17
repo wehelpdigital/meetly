@@ -2,34 +2,28 @@
 
 namespace App\Models;
 
-use App\Jobs\FindClips;
-use App\Jobs\SummarizeRecording;
-use App\Jobs\TranscribeRecording;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Str;
 
 /**
- * A recording of a room, made in the host's browser. The video (and an
- * audio-only copy for transcription) are library files (meet_media); the
- * speaker timeline, layout, transcript, AI notes / summary and the edit draft
- * live here.
+ * A recording of a room, made in the host's browser and saved on the host's
+ * computer, in the folder chosen there: Meetly keeps this row (title, length,
+ * speaker timeline, layout) so the Recordings page lists it, never the video.
  *
  * status (the host's browser drives it, see public/meet-app/js/meet-recorder.js):
  *   recording  the browser is recording
  *   saving     stopped; the browser is finishing the file on its own disk
- *   local      saved on the host's computer only, not uploaded (yet): the host
- *              was asked whether to upload it, or an upload failed (`error`
- *              says why), or meet:prune found it stuck
- *   uploading  the host said Upload and it is on its way
- *   ready      the video is in the library
+ *   local      saved on the host's computer (`error` says why when it is not in
+ *              its folder yet), or meet:prune found it stuck
+ *   uploading  (older recordings) an upload was on its way
+ *   ready      (older recordings) uploaded before recordings stayed on the
+ *              host's computer: mediaId was its video in the library
  *   failed     discarded on the host's computer, or lost
  *
- * Nothing is transcribed or sent to AI by itself: the owner asks for it (the
- * recording page's Transcribe / Find clips / Summarize, or the room's "Make an
- * AI summary after it uploads").
+ * The transcript, AI notes / summary, clip, share and edit columns are from
+ * those older recordings' features, which are gone.
  */
 class MeetRecording extends MeetModel
 {
@@ -112,7 +106,7 @@ class MeetRecording extends MeetModel
     }
 
     // ------------------------------------------------------------------
-    // Recordings area (library, recording page, share page, transcripts)
+    // The Recordings page
     // ------------------------------------------------------------------
 
     public function owner(): BelongsTo
@@ -138,98 +132,5 @@ class MeetRecording extends MeetModel
     public function isLocal(): bool
     {
         return $this->status === 'local';
-    }
-
-    /** Is a transcript, an AI pass or a summary on its way? */
-    public function isWorking(): bool
-    {
-        return in_array($this->transcriptStatus, ['queued', 'running'], true)
-            || in_array($this->aiStatus, ['queued', 'running'], true)
-            || in_array($this->summaryStatus, ['queued', 'running'], true);
-    }
-
-    public function isShared(): bool
-    {
-        return (bool) $this->isPublic && (bool) $this->publicToken;
-    }
-
-    /** The share page (/r/{token}) while sharing is on, else null. */
-    public function shareUrl(): ?string
-    {
-        return $this->isShared() ? route('recordings.public', ['token' => $this->publicToken]) : null;
-    }
-
-    /** The share token, made the first time the owner shares (it stays the same when sharing is turned off and on). */
-    public function ensurePublicToken(): string
-    {
-        if (! $this->publicToken) {
-            do {
-                $token = Str::random(32);
-            } while (self::where('publicToken', $token)->exists());
-            $this->publicToken = $token;
-        }
-
-        return $this->publicToken;
-    }
-
-    /**
-     * Queues the transcript (App\Jobs\TranscribeRecording; recordings:run picks
-     * up anything a queue worker did not). False when it is being made right now.
-     * Only when the owner asks (the recording page's Transcribe).
-     */
-    public function queueTranscript(): bool
-    {
-        if ($this->transcriptStatus === 'running') {
-            return false;
-        }
-        $this->forceFill(['transcriptStatus' => 'queued', 'transcriptError' => null])->save();
-        TranscribeRecording::dispatch($this->id);
-
-        return true;
-    }
-
-    /** Queues the AI highlight clips + notes (App\Jobs\FindClips). False when they are being made right now. */
-    public function queueAi(): bool
-    {
-        if ($this->aiStatus === 'running') {
-            return false;
-        }
-        $this->forceFill(['aiStatus' => 'queued', 'aiError' => null])->save();
-        FindClips::dispatch($this->id);
-
-        return true;
-    }
-
-    /**
-     * Queues the AI summary (App\Jobs\SummarizeRecording, which makes the
-     * transcript first when there is none yet). False when it is being written
-     * right now. The callers check the plan (MeetPost::summaryRefusal).
-     */
-    public function queueSummary(): bool
-    {
-        if ($this->summaryStatus === 'running') {
-            return false;
-        }
-        $fields = ['summaryStatus' => 'queued', 'summaryError' => null];
-        if (! $this->hasTranscript() && ! in_array($this->transcriptStatus, ['queued', 'running'], true)) {
-            // the summary's job makes it (no TranscribeRecording of its own)
-            $fields += ['transcriptStatus' => 'queued', 'transcriptError' => null];
-        }
-        $this->forceFill($fields)->save();
-        SummarizeRecording::dispatch($this->id);
-
-        return true;
-    }
-
-    /** Is there a finished transcript with something in it? */
-    public function hasTranscript(): bool
-    {
-        return $this->transcriptStatus === 'done' && $this->transcriptLines() !== [];
-    }
-
-    /** The transcript lines ([{s, e, text, speaker, words?}]), [] when there is none. */
-    public function transcriptLines(): array
-    {
-        return array_values(array_filter((array) ($this->json('transcript') ?: []), 'is_array'));
     }
 }

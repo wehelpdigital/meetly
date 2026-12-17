@@ -31,11 +31,9 @@
         ],
         'Studio & recording' => [
             ['Live Studio: scenes, sources, layers, audio mixer', fn ($p) => $check],
-            ['Recording in the browser', fn ($p) => $check],
-            ['Built-in editor', fn ($p) => $check],
-            ['Storage (recordings and shared files)', fn ($p) => Plans::storageLabel($p['storageMb']) . ($p['price'] > 0 ? ', more with credits' : '')],
+            ['Recording in the browser, saved on your computer', fn ($p) => $check],
             ['Meetly mark on recordings', fn ($p) => $p['watermark'] ? 'Yes' : 'No mark'],
-            ['Share pages', fn ($p) => $check],
+            ['Storage (Studio library and shared files)', fn ($p) => Plans::storageLabel($p['storageMb']) . ($p['price'] > 0 ? ', more with credits' : '')],
         ],
         'Your brand, sign-ups & bookings' => [
             ['Your logo and colours on join pages and e-mails', fn ($p) => $p['price'] > 0 ? $check : $dash],
@@ -44,10 +42,6 @@
             ['Who registered and joined, with CSV export', fn ($p) => $p['price'] > 0 ? $check : $dash],
             ['Webhooks to Zapier, Make or your app', fn ($p) => $p['price'] > 0 ? $check : $dash],
             ['Booking pages, in each visitor’s time zone', fn ($p) => $p['price'] > 0 ? $check : $dash],
-        ],
-        'AI' => [
-            ['AI transcripts a month', fn ($p) => number_format($p['transcriptionMinutes']) . ' min'],
-            ['AI highlight clips', fn ($p) => $p['aiClips'] ? $check : $dash],
         ],
     ];
 @endphp

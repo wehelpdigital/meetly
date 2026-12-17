@@ -6,7 +6,7 @@
 
     <x-marketing.page-hero crumb="Live Studio" eyebrow="Live Studio"
         title="Your meeting is <span class='text-gradient'>the studio</span>"
-        lead="Scenes, sources, layers and an audio mixer, live inside every Meetly meeting. Everything OBS did for your calls, with nothing to install. Record it exactly as everyone sees it, then polish it in the built-in editor.">
+        lead="Scenes, sources, layers and an audio mixer, live inside every Meetly meeting. Everything OBS did for your calls, with nothing to install. Record it exactly as everyone sees it, straight to your computer.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Try it free <x-lucide-arrow-right class="size-5" /></a>
         <a href="#replace-obs" class="btn btn-lg btn-light">Why you can drop OBS</a>
         <x-slot:below>
@@ -117,7 +117,7 @@
     </section>
 
     {{-- Recording --}}
-    <section id="record" class="py-16 sm:py-24" aria-labelledby="record-title">
+    <section id="record" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="record-title">
         <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
             <div class="relative">
                 <div class="overflow-hidden rounded-3xl shadow-lift ring-1 ring-ink-100">
@@ -126,9 +126,8 @@
                 <div class="absolute right-3 -bottom-6 w-64 rounded-2xl bg-white p-4 shadow-lift ring-1 ring-ink-100 sm:-right-6">
                     <p class="flex items-center gap-2 text-xs font-bold tracking-wide text-ink-500 uppercase"><x-lucide-circle-dot class="size-4 text-accent-500" /> Recording</p>
                     <div class="mt-3 space-y-2 text-sm">
-                        <p class="flex items-center justify-between"><span class="text-ink-600">Saved on this device</span><x-lucide-circle-check class="size-4 text-emerald-600" /></p>
-                        <p class="flex items-center justify-between"><span class="text-ink-600">Uploading to library</span><span class="font-mono text-xs font-bold text-brand-700">68%</span></p>
-                        <div class="h-1.5 rounded-full bg-ink-100"><div class="h-1.5 w-2/3 rounded-full bg-brand-500"></div></div>
+                        <p class="flex items-center justify-between"><span class="text-ink-600">Saving to Videos › Meetly</span><x-lucide-circle-check class="size-4 text-emerald-600" /></p>
+                        <p class="flex items-center justify-between"><span class="text-ink-600">Recorded so far</span><span class="font-mono text-xs font-bold text-brand-700">24:10</span></p>
                     </div>
                 </div>
             </div>
@@ -138,9 +137,9 @@
                 <p class="mt-4 text-lg leading-8 text-ink-600">The recording is the host's stage: the layout, lower thirds, frames and effects, with every voice, the music, the soundboard and any shared-tab audio mixed in. No editing needed to make it look good.</p>
                 <ol class="mt-8 space-y-5">
                     @foreach ([
-                        ['Press record', 'Recording happens in your browser and is written to your device as it goes, so a crash or a closed tab loses only seconds.'],
-                        ['Stop and save', 'The video is packed into a regular MP4 and uploaded to your Meetly library.'],
-                        ['Get the transcript and clips', 'Meetly transcribes it, and on Starter and up AI suggests short clips for reels.'],
+                        ['Pick a folder', 'Choose where the video goes on your computer. Meetly remembers the folder for next time.'],
+                        ['Press record', 'Recording happens in your browser and is written to that folder as it goes, so a crash or a closed tab loses only seconds.'],
+                        ['Stop and keep it', 'The video is saved as a regular MP4 on your computer. Meetly never uploads it or keeps a copy.'],
                     ] as $i => [$title, $text])
                         <li class="flex gap-4">
                             <span class="grid size-9 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-extrabold text-white">{{ $i + 1 }}</span>
@@ -148,25 +147,6 @@
                         </li>
                     @endforeach
                 </ol>
-            </div>
-        </div>
-    </section>
-
-    {{-- Editor --}}
-    <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="editor-title">
-        <div class="container-page">
-            <x-marketing.section-heading eyebrow="Built-in editor" id="editor-title"
-                title="Then fix it, right where it lives"
-                lead="Open any recording in the editor. Split, move, trim and cut. Blur faces or screens. Mute the parts nobody should hear. Save an edited copy and keep the original." />
-            <div class="mx-auto mt-14 max-w-5xl">
-                <x-marketing.editor-mockup />
-            </div>
-            <div class="mx-auto mt-10 grid max-w-5xl grid-cols-2 gap-4 md:grid-cols-4">
-                @foreach ([['split', 'Split & move'], ['scissors', 'Trim & cut'], ['scan-face', 'Blur faces & screens'], ['volume-x', 'Mute parts']] as [$icon, $label])
-                    <div class="flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-bold text-ink-800 shadow-soft ring-1 ring-ink-100">
-                        <x-dynamic-component :component="'lucide-' . $icon" class="size-5 shrink-0 text-brand-600" /> {{ $label }}
-                    </div>
-                @endforeach
             </div>
         </div>
     </section>
@@ -180,7 +160,7 @@
                     ['podcast-two-hosts', 'Podcasts', 'Remote guests, lower thirds and music, recorded in one go.', 'Two podcast hosts talking into microphones', 'podcasts'],
                     ['online-class-student', 'Classes', 'Timers for quizzes, cards for breaks, replays for absentees.', 'A student in an online class with her teacher on screen', 'classes'],
                     ['musician-recording-session', 'Churches & communities', 'Worship, prayer meetings and choir practice with seasonal packs.', 'A musician recording a session with a camera', 'communities'],
-                    ['creator-ring-light', 'Creators & sellers', 'Live product demos and Q&A, then clips for your page.', 'A creator talking to the camera with a ring light', 'sellers'],
+                    ['creator-ring-light', 'Creators & sellers', 'Live product demos and Q&A, recorded for your page.', 'A creator talking to the camera with a ring light', 'sellers'],
                 ] as [$img, $title, $text, $alt, $anchor])
                     <a href="{{ route('use-cases') }}#{{ $anchor }}" class="group overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 transition hover:-translate-y-0.5 hover:shadow-lift">
                         <div class="aspect-[4/3] overflow-hidden">

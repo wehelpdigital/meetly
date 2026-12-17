@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Recordings;
 
-use App\Models\MeetCaption;
 use App\Models\MeetClip;
 use App\Models\MeetMedia;
 use App\Models\MeetRecording;
@@ -14,25 +13,14 @@ use Illuminate\Support\Str;
 
 /**
  * Rows for the recordings tests (the meet tables have no factories): a room,
- * library files with real bytes on a faked media disk, a ready recording,
- * clips and live captions.
+ * library files with real bytes on a faked media disk, a recording uploaded
+ * before recordings stayed on the host's computer, and clips.
  */
 trait MakesRecordings
 {
     protected function fakeMediaDisk(): void
     {
         Storage::fake(MediaStorage::diskName());
-    }
-
-    /** No AI keys at all (each test turns on what it needs). */
-    protected function withoutAiKeys(): void
-    {
-        config(['meetly.ai.openai_key' => null, 'meetly.ai.gemini_key' => null]);
-    }
-
-    protected function withOpenAi(): void
-    {
-        config(['meetly.ai.openai_key' => 'test-openai-key', 'meetly.ai.gemini_key' => null]);
     }
 
     protected function makeRoom(User $user, array $settings = []): MeetRoom
@@ -103,18 +91,6 @@ trait MakesRecordings
         ], $attributes));
     }
 
-    /** A transcript line every 10 seconds for the whole recording. */
-    protected function giveTranscript(MeetRecording $rec): MeetRecording
-    {
-        $lines = [];
-        for ($s = 0; $s < $rec->durationMs / 1000; $s += 10) {
-            $lines[] = ['s' => $s, 'e' => $s + 9.5, 'text' => 'Point number '.($s / 10 + 1).' about the launch plan and what we learned.', 'speaker' => $s % 20 ? 'Ana' : 'Ben'];
-        }
-        $rec->forceFill(['transcript' => json_encode($lines), 'transcriptStatus' => 'done', 'transcriptSource' => 'openai'])->save();
-
-        return $rec;
-    }
-
     protected function makeClip(MeetRecording $rec, array $attributes = []): MeetClip
     {
         return MeetClip::create(array_merge([
@@ -127,20 +103,5 @@ trait MakesRecordings
             'status' => 'idea',
             'delete_status' => 'active',
         ], $attributes));
-    }
-
-    /** Live captions said during the recording. */
-    protected function giveCaptions(MeetRecording $rec): void
-    {
-        foreach ([[2, 6, 'Good morning everyone.'], [8, 14, 'Let us look at the launch plan.']] as [$from, $to, $text]) {
-            MeetCaption::create([
-                'roomId' => $rec->roomId,
-                'peerId' => 'peer-ana',
-                'name' => 'Ana',
-                'text' => $text,
-                'startMs' => $rec->startedAtMs + $from * 1000,
-                'endMs' => $rec->startedAtMs + $to * 1000,
-            ]);
-        }
     }
 }

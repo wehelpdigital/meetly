@@ -12,7 +12,7 @@
 @php
     $brand = config('app.name', 'Meetly');
     $fullTitle = $title ? (str_contains($title, $brand) ? $title : $title . ' · ' . $brand) : $brand . ' — Zoom-style meetings. Better, cheaper, easier.';
-    $desc = $description ?: 'Meetly is the video meeting app with a live studio built in. HD calls, recording, a built-in editor and AI highlights. Free for up to 3 people, ₱200/month for up to 10.';
+    $desc = $description ?: 'Meetly is the video meeting app with a live studio built in. HD calls, webinars and recording in your browser. Free for up to 3 people, ₱200/month for up to 10.';
     $url = $canonical ?: url()->current();
     $img = $image ? (str_starts_with($image, 'http') ? $image : asset($image)) : asset('brand/og-image.png');
     $graph = array_values(array_filter(array_merge([

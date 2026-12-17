@@ -76,8 +76,8 @@ final class Plans
 
     /**
      * What an admin account works with instead of its plan: everything Starter has, rooms of up to the
-     * free size (10 people), meetings of up to a day, and storage and AI transcripts that are as good as
-     * endless. Rooms past 10 people use credits, as on any paid plan. Never sold or shown publicly.
+     * free size (10 people), meetings of up to a day, and storage that is as good as endless. Rooms
+     * past 10 people use credits, as on any paid plan. Never sold or shown publicly.
      */
     public static function unlimited(): array
     {

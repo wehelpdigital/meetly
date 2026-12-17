@@ -29,7 +29,6 @@ class MeetRecorderTest extends TestCase
         Http::fake();
         MeetRooms::flush();
         $this->fakeMediaDisk();
-        $this->withoutAiKeys();
     }
 
     public function test_recording_needs_a_login(): void

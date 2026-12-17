@@ -2,7 +2,7 @@
     <div class="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-16 md:grid-cols-4 lg:grid-cols-6">
         <div class="col-span-2 md:col-span-4 lg:col-span-2">
             <x-brand.logo dark />
-            <p class="mt-4 max-w-xs text-sm leading-6 text-ink-300">Zoom-style meetings — better, cheaper, easier. HD video calls with a live studio, recording and an editor built in.</p>
+            <p class="mt-4 max-w-xs text-sm leading-6 text-ink-300">Zoom-style meetings — better, cheaper, easier. HD video calls and webinars with a live studio and recording built in.</p>
             <p class="mt-6 text-xs text-ink-400">A Dragon Scale Web Company product · Made in the Philippines</p>
         </div>
         @foreach ([

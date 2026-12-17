@@ -5,22 +5,21 @@
     $freeSize = (int) $pricing['freePeople'];
     $starter = $plans['starter'];
     $lowestCredit = \App\Support\Plans::money(min(array_column(\App\Support\Credits::tierTable(), 'price')));
-    $clipPlans = collect($plans)->filter(fn ($p) => $p['aiClips'])->pluck('name')->all();
 @endphp
 <x-layouts.marketing
-    title="Features: Meetings, Webinars, Studio & AI · Meetly"
-    description="Video meetings and webinars, a studio that replaces OBS, recording, AI transcripts, a whiteboard, join forms and booking pages, all in your browser."
+    title="Features: Meetings, Webinars, Studio & Recording · Meetly"
+    description="Video meetings and webinars, a studio that replaces OBS, recording to your computer, a whiteboard, join forms and booking pages, all in your browser."
     :canonical="route('features')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Features" eyebrow="Features"
-        title="Meet, record, edit and share <span class='text-gradient'>in one place</span>"
-        lead="Meetly covers the whole journey of a meeting: the live call, the studio effects, the recording, the edit and the highlights you send out after.">
+        title="Meet, present and record <span class='text-gradient'>in one place</span>"
+        lead="Meetly covers the whole meeting: the invite and the join form, the live call, the studio effects and the recording you keep on your own computer.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Start free <x-lucide-arrow-right class="size-5" /></a>
         <a href="{{ route('studio') }}" class="btn btn-lg btn-light"><x-lucide-wand-sparkles class="size-5 text-brand-600" /> See the Live Studio</a>
         <x-slot:below>
             <nav aria-label="On this page" class="mx-auto mt-12 flex max-w-4xl flex-wrap justify-center gap-2">
-                @foreach (['meetings' => 'HD meetings', 'collab' => 'Whiteboard & files', 'webinars' => 'Webinars', 'studio' => 'Live Studio', 'recording' => 'Recording', 'editor' => 'Editor', 'ai' => 'AI transcripts & clips', 'share' => 'Share pages', 'branding' => 'Your brand', 'registration' => 'Join forms & attendance', 'bookings' => 'Booking pages', 'devices' => 'Any device', 'payments' => 'GCash & PayPal'] as $id => $label)
+                @foreach (['meetings' => 'HD meetings', 'collab' => 'Whiteboard & files', 'webinars' => 'Webinars', 'studio' => 'Live Studio', 'recording' => 'Recording', 'branding' => 'Your brand', 'registration' => 'Join forms & attendance', 'bookings' => 'Booking pages', 'devices' => 'Any device', 'payments' => 'GCash & PayPal'] as $id => $label)
                     <a href="#{{ $id }}" class="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:text-brand-700 hover:ring-brand-200">{{ $label }}</a>
                 @endforeach
             </nav>
@@ -146,7 +145,7 @@
     </section>
 
     {{-- Recording --}}
-    <section id="recording" class="py-16 sm:py-24" aria-labelledby="recording-title">
+    <section id="recording" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="recording-title">
         <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
             <div class="lg:order-2">
                 <div class="relative overflow-hidden rounded-3xl shadow-lift ring-1 ring-ink-100">
@@ -157,128 +156,12 @@
             <div class="lg:order-1">
                 <p class="eyebrow"><x-lucide-circle-dot class="size-3.5" /> Recording</p>
                 <h2 id="recording-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Online meetings with recording, right in your browser</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">The host presses record and Meetly captures the stage exactly as everyone sees it, studio effects included, with every voice, the music and the sound effects mixed in.</p>
+                <p class="mt-4 text-lg leading-8 text-ink-600">The host presses record and Meetly captures the stage exactly as everyone sees it, studio effects included, with every voice, the music and the sound effects mixed in. The video is saved on your own computer.</p>
                 <ul class="mt-6 space-y-3 text-ink-700">
-                    <li class="flex gap-3"><x-lucide-shield-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Saved to your device as it records: a crash or a closed tab costs seconds, not the meeting.</li>
-                    <li class="flex gap-3"><x-lucide-cloud-upload class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Uploaded to your Meetly library when you stop, ready to edit and share.</li>
-                    <li class="flex gap-3"><x-lucide-hard-drive class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Storage on every plan:
-                        {{ collect($plans)->map(fn ($p) => $p['name'] . ' ' . Plans::storageLabel($p['storageMb']))->implode(', ') }}. Need more on {{ $starter['name'] }}? Add a storage pack with credits.</li>
+                    <li class="flex gap-3"><x-lucide-folder-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Saved as an MP4 in a folder you choose before you press Record. Meetly never uploads it or keeps a copy.</li>
+                    <li class="flex gap-3"><x-lucide-shield-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Written to your computer as it records: a crash or a closed tab costs seconds, not the meeting.</li>
+                    <li class="flex gap-3"><x-lucide-list-video class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your Recordings page lists each one with its meeting, date and length, so you can tell which file is which.</li>
                 </ul>
-            </div>
-        </div>
-    </section>
-
-    {{-- Editor --}}
-    <section id="editor" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="editor-title">
-        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-16">
-            <x-marketing.editor-mockup />
-            <div>
-                <p class="eyebrow"><x-lucide-scissors class="size-3.5" /> Built-in editor</p>
-                <h2 id="editor-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Edit the recording without leaving Meetly</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">No exporting to another app. Open a recording, fix it and save an edited copy. Your original stays untouched.</p>
-                <dl class="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    @foreach ([
-                        ['split', 'Split & move', 'Cut a recording into parts and put them in a new order.'],
-                        ['crop', 'Trim & cut', 'Drop the waiting-for-everyone minutes and the off-topic bits.'],
-                        ['scan-face', 'Blur', 'Hide a face, a screen or anything private.'],
-                        ['volume-x', 'Mute parts', 'Silence a cough, a phone call or a slip of the tongue.'],
-                    ] as [$icon, $title, $text])
-                        <div>
-                            <dt class="flex items-center gap-2 font-bold text-ink-900"><x-dynamic-component :component="'lucide-' . $icon" class="size-5 text-brand-600" /> {{ $title }}</dt>
-                            <dd class="mt-1 text-sm leading-6 text-ink-600">{{ $text }}</dd>
-                        </div>
-                    @endforeach
-                </dl>
-            </div>
-        </div>
-    </section>
-
-    {{-- AI --}}
-    <section id="ai" class="py-16 sm:py-24" aria-labelledby="ai-title">
-        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
-            <div>
-                <p class="eyebrow"><x-lucide-sparkles class="size-3.5" /> AI transcripts & clips</p>
-                <h2 id="ai-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Find what was said. Share the best moments.</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">Meetly transcribes your recordings so you can search them and jump to any line. Then AI picks the strongest moments and cuts them into short clips for Reels, TikTok or Shorts.</p>
-                <div class="mt-8 overflow-hidden rounded-2xl ring-1 ring-ink-100">
-                    <table class="w-full text-left text-sm">
-                        <caption class="sr-only">AI minutes and clips per plan</caption>
-                        <thead class="bg-ink-50 text-xs tracking-wide text-ink-500 uppercase">
-                            <tr><th scope="col" class="px-4 py-3">Plan</th><th scope="col" class="px-4 py-3">Transcripts / month</th><th scope="col" class="px-4 py-3">AI clips</th></tr>
-                        </thead>
-                        <tbody class="divide-y divide-ink-100">
-                            @foreach ($plans as $plan)
-                                <tr>
-                                    <th scope="row" class="px-4 py-3 font-bold text-ink-900">{{ $plan['name'] }}</th>
-                                    <td class="px-4 py-3 text-ink-700">{{ number_format($plan['transcriptionMinutes']) }} min</td>
-                                    <td class="px-4 py-3">@if ($plan['aiClips'])<x-lucide-check class="size-5 text-emerald-600" aria-label="Included" />@else<x-lucide-minus class="size-5 text-ink-300" aria-label="Not included" />@endif</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="relative">
-                <div class="rounded-3xl bg-white p-5 shadow-lift ring-1 ring-ink-100 sm:p-6">
-                    <div class="flex items-center justify-between">
-                        <p class="text-sm font-bold text-ink-900">Transcript · Q4 kick-off</p>
-                        <span class="flex items-center gap-1.5 rounded-full bg-ink-50 px-3 py-1 text-xs text-ink-500 ring-1 ring-ink-100"><x-lucide-search class="size-3.5" /> "Cebu"</span>
-                    </div>
-                    <div class="mt-4 space-y-3 text-sm leading-6">
-                        @foreach ([
-                            ['03:58', 'Marco', 'Good morning, everyone. Let\'s start with the numbers.', false],
-                            ['04:12', 'Marco', 'Sales grew in every region this quarter, so thank you all.', false],
-                            ['06:40', 'Joy', 'Our customers in Cebu asked for exactly this feature!', true],
-                            ['07:05', 'Grace', 'Then let\'s make it the first thing we ship in January.', false],
-                        ] as [$t, $who, $line, $hit])
-                            <p class="{{ $hit ? 'rounded-xl bg-brand-50 p-2 ring-1 ring-brand-100' : 'px-2' }}"><span class="font-mono text-xs text-ink-400">{{ $t }}</span> <span class="font-bold text-ink-900">{{ $who }}:</span> <span class="text-ink-600">{{ $line }}</span></p>
-                        @endforeach
-                    </div>
-                </div>
-                <div class="relative z-10 mx-4 -mt-4 grid grid-cols-3 gap-3 rounded-3xl bg-ink-950 p-4 shadow-lift sm:mx-8">
-                    @foreach (['meet-filipina-smiling' => '0:38', 'meet-presenter' => '0:52', 'meet-teacher-smiling' => '0:41'] as $img => $len)
-                        <div class="relative aspect-[9/14] overflow-hidden rounded-xl">
-                            <x-marketing.photo :src="'images/marketing/' . $img . '.webp'" alt="An AI highlight clip in portrait format for reels" sizes="160px" class="absolute inset-0 size-full" />
-                            <span class="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-ink-950/90 to-transparent px-2 pt-5 pb-1.5 text-[10px] font-bold text-white"><x-lucide-play class="size-3 fill-current" /> {{ $len }}</span>
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-    </section>
-
-    {{-- Share pages --}}
-    <section id="share" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="share-title">
-        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
-            <div class="lg:order-2">
-                <p class="eyebrow"><x-lucide-share-2 class="size-3.5" /> Share pages</p>
-                <h2 id="share-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Send a link, not a 2 GB file</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">Every recording and clip can have its own clean page with a player. Paste the link in Messenger, Viber or e-mail, and people watch it right away. No downloads, no "file too large".</p>
-                <ul class="mt-6 space-y-3 text-ink-700">
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Share the full recording, an edited copy or a single clip</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Works on phones, so people watch where they already are</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> You choose what to share; the rest of your library stays private</li>
-                </ul>
-            </div>
-            <div class="lg:order-1">
-                <div class="mx-auto max-w-lg overflow-hidden rounded-3xl bg-white shadow-lift ring-1 ring-ink-100">
-                    <div class="flex items-center gap-2 border-b border-ink-100 px-4 py-3">
-                        <x-brand.mark size="size-6" />
-                        <span class="truncate text-xs font-medium text-ink-500">meetly.ph/s/kwentuhan-ep-12</span>
-                    </div>
-                    <div class="relative aspect-video">
-                        <x-marketing.photo src="images/marketing/podcast-two-hosts.webp" alt="A shared podcast episode playing on a Meetly share page" sizes="(min-width: 1024px) 512px, 90vw" class="absolute inset-0 size-full" />
-                        <span class="absolute inset-0 grid place-items-center bg-ink-950/20"><span class="grid size-14 place-items-center rounded-full bg-white/90 text-brand-700 shadow-lift"><x-lucide-play class="ml-0.5 size-6 fill-current" /></span></span>
-                    </div>
-                    <div class="p-5">
-                        <p class="text-lg font-extrabold text-ink-900">Kwentuhan · Episode 12</p>
-                        <p class="mt-1 text-sm text-ink-500">Recorded live with Meetly · 42 min</p>
-                        <div class="mt-4 flex gap-2">
-                            <span class="btn btn-primary btn-sm"><x-lucide-play class="size-3.5 fill-current" /> Watch</span>
-                            <span class="btn btn-light btn-sm"><x-lucide-copy class="size-3.5" /> Copy link</span>
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
     </section>

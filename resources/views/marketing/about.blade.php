@@ -1,7 +1,7 @@
 @use('App\Support\Plans')
 <x-layouts.marketing
     title="About Meetly — Video Meetings Made in the Philippines"
-    description="Meetly is a video meeting app with a live studio, recording and an editor, built in the Philippines by Dragon Scale Web Company. Fair prices in pesos."
+    description="Meetly is a video meeting app with a live studio, webinars and recording, built in the Philippines by Dragon Scale Web Company. Fair prices in pesos."
     :canonical="route('about')"
     :schema="$schema">
 
@@ -17,7 +17,7 @@
             <div class="prose-meetly max-w-none text-lg">
                 <h2 class="!mt-0">Why Meetly exists</h2>
                 <p>Filipinos meet online for everything: work, school, church, family and business. The big meeting apps are good, but they are priced in dollars, cut free meetings short, and leave you to find other software to make your recordings look good.</p>
-                <p>Meetly grew out of the meeting room inside DS AXIS, the business software we build at <strong>Dragon Scale Web Company</strong>. We turned it into an app of its own, with a live studio, browser recording, an editor and AI clips in one place, and prices in pesos you can pay with GCash.</p>
+                <p>Meetly grew out of the meeting room inside DS AXIS, the business software we build at <strong>Dragon Scale Web Company</strong>. We turned it into an app of its own, with a live studio, webinars and browser recording in one place, and prices in pesos you can pay with GCash.</p>
                 <p>Zoom-style meetings, better, cheaper and easier. That is the whole idea.</p>
             </div>
         </div>
@@ -30,7 +30,7 @@
                 @foreach ([
                     ['coins', 'Honest prices', 'Prices in pesos, a real free plan, and no auto-renewal. You pay for what you choose, when you choose.'],
                     ['signal', 'Built for real connections', 'Meetings that work on phones and everyday internet, not only on office fibre.'],
-                    ['lock', 'Your recordings are yours', 'Recordings stay private in your library until you decide to share them.'],
+                    ['lock', 'Your recordings are yours', 'Recordings are saved on your own computer. Meetly never uploads them or keeps a copy.'],
                     ['scale', 'Fair comparisons', 'We tell you where other apps are stronger. The right tool matters more than a sale.'],
                 ] as [$icon, $title, $text])
                     <div class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">

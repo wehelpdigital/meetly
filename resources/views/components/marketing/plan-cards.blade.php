@@ -41,7 +41,7 @@
                 if ($paid) {
                     $features[] = [true, '<strong>Webinars</strong>, and credits for rooms of up to ' . $creditPeople . ' people'];
                 }
-                $features[] = [true, 'Live Studio, recording & editor'];
+                $features[] = [true, 'Live Studio & recording to your computer'];
                 $features[] = [true, 'Whiteboard, screen sharing & file sharing'];
                 $features[] = [true, Plans::storageLabel($plan['storageMb']) . ' storage' . ($paid ? ', <strong>more with credits</strong>' : '')];
                 if ($paid) {
@@ -50,9 +50,7 @@
                     $features[] = [true, '<strong>Booking pages</strong> that create meetings'];
                 }
                 if (! $compact) {
-                    $features[] = [true, number_format($plan['transcriptionMinutes']) . ' min of AI transcripts a month'];
-                    $features[] = [$plan['aiClips'], 'AI highlight clips'];
-                    $features[] = [! $plan['watermark'], $plan['watermark'] ? 'Meetly watermark on recordings' : 'No watermark'];
+                    $features[] = [! $plan['watermark'], $plan['watermark'] ? 'Meetly watermark on recordings' : 'No watermark on recordings'];
                 }
             @endphp
             <div @class([

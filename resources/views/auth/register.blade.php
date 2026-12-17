@@ -1,4 +1,4 @@
-<x-layouts.auth title="Create your free account" description="Sign up for Meetly — free video meetings for up to 3 people, with a live studio, recording and editor built in.">
+<x-layouts.auth title="Create your free account" description="Sign up for Meetly — free video meetings for up to 3 people, with a live studio and recording built in.">
     <h1 class="text-3xl font-extrabold tracking-tight text-ink-900">Create your free account</h1>
     <p class="mt-2 text-ink-600">
         @if ($plan && $plan['key'] !== 'free')

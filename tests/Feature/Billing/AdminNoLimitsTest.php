@@ -108,6 +108,6 @@ class AdminNoLimitsTest extends TestCase
             ->assertSee('Admin account')
             ->assertSee('Up to 10 people per meeting')
             ->assertSee('1 TB of storage')
-            ->assertSee('No limit');
+            ->assertDontSee('AI transcripts');
     }
 }

@@ -9,7 +9,7 @@
 @endphp
 <x-layouts.marketing
     title="Meetly — Video Meeting App Philippines, Zoom Alternative"
-    description="Zoom-style video meetings, better and cheaper: live studio effects, browser recording, an editor and AI clips. Free for 3 people. Pay with GCash or PayPal."
+    description="Zoom-style video meetings, better and cheaper: live studio effects, webinars and browser recording. Free for 3 people. Pay with GCash or PayPal."
     :canonical="route('home')"
     :schema="$schema">
 
@@ -31,7 +31,7 @@
                     <span class="text-gradient block pb-1">Better, cheaper, easier.</span>
                 </h1>
                 <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-pretty text-ink-600 sm:text-xl">
-                    Meetly is the video meeting app made for the Philippines. Host HD calls with a live studio, record in your browser, then edit and share the best parts.
+                    Meetly is the video meeting app made for the Philippines. Host HD calls and webinars with a live studio, and record the show straight to your computer.
                     Free for up to {{ $free['maxParticipants'] }} people, {{ Plans::money($starter['price']) }}/month for up to {{ $starter['maxParticipants'] }}.
                 </p>
                 <div class="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
@@ -73,13 +73,13 @@
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Why Meetly" id="why-title"
                 title="Everything you like about Zoom. <span class='text-gradient'>Plus a studio.</span>"
-                lead="We kept what works: HD video, screen sharing and chat. Then we added what's missing: a live studio, an editor and AI clips, priced in pesos." />
+                lead="We kept what works: HD video, screen sharing and chat. Then we added what's missing: a live studio, webinars and recording in the browser, priced in pesos." />
 
             <div class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3">
                 <article class="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
                     <span class="grid size-12 place-items-center rounded-2xl bg-brand-600 text-white shadow-glow"><x-lucide-wand-sparkles class="size-6" /></span>
                     <h3 class="mt-6 text-2xl font-extrabold tracking-tight text-ink-900">Better</h3>
-                    <p class="mt-3 leading-7 text-ink-600">Every meeting has a live studio: layouts, lower thirds, banners, music and effects. The recording looks exactly like the meeting, and the built-in editor and AI clips turn it into something worth sharing.</p>
+                    <p class="mt-3 leading-7 text-ink-600">Every meeting has a live studio: layouts, lower thirds, banners, music and effects. The recording looks exactly like the meeting, and it is saved on your own computer.</p>
                     <a href="{{ route('studio') }}" class="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:gap-2.5">Meet the Live Studio <x-lucide-arrow-right class="size-4" /></a>
                 </article>
                 <article class="group relative overflow-hidden rounded-3xl bg-ink-950 p-7 text-white shadow-lift sm:p-8">
@@ -103,8 +103,8 @@
     <section class="bg-ink-50/70 py-20 sm:py-28" aria-labelledby="features-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Features" id="features-title"
-                title="One app for the meeting, the recording and the highlights"
-                lead="Meet, go live with studio effects, record, cut it down and share it, without switching apps." />
+                title="One app for the meeting, the show and the recording"
+                lead="Meet, run webinars, go live with studio effects and record it all, without switching apps." />
 
             <div class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-6">
                 {{-- Live Studio --}}
@@ -148,65 +148,39 @@
                 </article>
 
                 {{-- Recording --}}
-                <article class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8 lg:col-span-2">
-                    <span class="grid size-11 place-items-center rounded-2xl bg-accent-50 text-accent-600 ring-1 ring-accent-100"><x-lucide-circle-dot class="size-5" /></span>
-                    <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">Recording in the browser</h3>
-                    <p class="mt-2 leading-7 text-ink-600">Press record and Meetly captures the stage exactly as everyone sees it, with every voice, the music and the effects. It is saved to your device as it records, so a closed tab costs you seconds, not the whole meeting.</p>
-                </article>
-
-                {{-- Editor --}}
                 <article class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8 lg:col-span-4">
                     <div class="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-center">
                         <div>
-                            <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-lucide-scissors class="size-5" /></span>
-                            <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">A built-in editor</h3>
-                            <p class="mt-2 leading-7 text-ink-600">Split, move, trim and cut. Blur a face or a screen. Mute the part where someone forgot they were unmuted. Your original stays untouched.</p>
+                            <span class="grid size-11 place-items-center rounded-2xl bg-accent-50 text-accent-600 ring-1 ring-accent-100"><x-lucide-circle-dot class="size-5" /></span>
+                            <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">Recording in the browser</h3>
+                            <p class="mt-2 leading-7 text-ink-600">Press record and Meetly captures the stage exactly as everyone sees it, with every voice, the music and the effects. It is written to a folder you choose on your computer as it records, so a closed tab costs you seconds, not the whole meeting. Meetly never uploads it.</p>
                         </div>
                         <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100" aria-hidden="true">
-                            <div class="flex gap-1.5">
-                                @foreach (['split' => 'Split', 'scissors' => 'Cut', 'crop' => 'Trim', 'scan-face' => 'Blur', 'volume-x' => 'Mute'] as $icon => $label)
-                                    <span class="flex flex-1 flex-col items-center gap-1 rounded-lg bg-white py-2 text-[11px] font-semibold text-ink-700 ring-1 ring-ink-100 {{ $label === 'Blur' ? 'bg-brand-600! text-white! ring-brand-600!' : '' }}">
-                                        <x-dynamic-component :component="'lucide-' . $icon" class="size-4" /> {{ $label }}
-                                    </span>
+                            <p class="flex items-center gap-2 text-xs font-semibold text-ink-500"><x-lucide-folder-open class="size-4 text-brand-600" /> Videos › Meetly</p>
+                            <ul class="mt-3 space-y-2">
+                                @foreach ([['Q4 kick-off 14.05.mp4', '1 hr 12 min · 1.4 GB'], ['Kwentuhan ep. 12 19.30.mp4', '42 min · 860 MB']] as [$file, $meta])
+                                    <li class="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-ink-100">
+                                        <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700"><x-lucide-file-video class="size-4" /></span>
+                                        <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-ink-900">{{ $file }}</span><span class="block text-xs text-ink-500">{{ $meta }}</span></span>
+                                        <x-lucide-circle-check class="size-5 shrink-0 text-emerald-600" />
+                                    </li>
                                 @endforeach
-                            </div>
-                            <div class="relative mt-4 flex h-9 gap-1">
-                                <span class="w-1/4 rounded-md bg-brand-300"></span>
-                                <span class="w-[12%] rounded-md border-2 border-dashed border-accent-300 bg-accent-50"></span>
-                                <span class="w-[35%] rounded-md bg-brand-400"></span>
-                                <span class="flex-1 rounded-md bg-brand-300"></span>
-                                <span class="absolute -top-1 -bottom-1 left-[45%] w-0.5 bg-accent-500"></span>
-                            </div>
-                            <div class="mt-1.5 flex h-6 items-end gap-[2px]">
-                                @foreach ([4, 7, 10, 6, 12, 8, 14, 7, 5, 11, 15, 9, 6, 12, 9, 5, 14, 10, 7, 4, 9, 13, 8, 11, 6, 10, 14, 5, 7, 12, 9, 6, 10, 15, 8, 6] as $i => $h)
-                                    <span class="flex-1 rounded-full {{ $i > 25 && $i < 31 ? 'bg-ink-200' : 'bg-emerald-500/70' }}" style="height: {{ $h * 1.5 }}px"></span>
-                                @endforeach
-                            </div>
+                            </ul>
+                            <p class="mt-3 text-xs font-semibold text-ink-500">Saved on your computer</p>
                         </div>
                     </div>
                 </article>
 
-                {{-- AI --}}
-                <article class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8 lg:col-span-3">
-                    <span class="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-accent-500 text-white"><x-lucide-sparkles class="size-5" /></span>
-                    <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">AI transcripts & highlight clips</h3>
-                    <p class="mt-2 leading-7 text-ink-600">Every recording can be transcribed, so you can search what was said. On Starter and up, AI picks the best moments and cuts them into short clips for reels.</p>
-                    <div class="mt-5 space-y-2 rounded-2xl bg-ink-50 p-4 text-sm ring-1 ring-ink-100">
-                        <p><span class="font-mono text-xs text-ink-400">04:12</span> <span class="font-bold text-ink-800">Marco:</span> <span class="text-ink-600">Sales grew in every region this quarter…</span></p>
-                        <p class="rounded-lg bg-brand-50 px-2 py-1 ring-1 ring-brand-100"><span class="font-mono text-xs text-brand-500">06:40</span> <span class="font-bold text-ink-800">Joy:</span> <span class="text-ink-700">Our customers in Cebu asked for this!</span> <span class="ml-1 rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Clip</span></p>
-                    </div>
-                </article>
-
-                {{-- Share pages --}}
-                <article class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8 lg:col-span-3">
-                    <span class="grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"><x-lucide-share-2 class="size-5" /></span>
-                    <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">Share pages</h3>
-                    <p class="mt-2 leading-7 text-ink-600">Send a recording or a clip as a clean page with a player, instead of a huge file in a group chat.</p>
-                    <div class="mt-5 flex items-center gap-2 rounded-2xl bg-ink-50 p-2 pl-4 ring-1 ring-ink-100">
-                        <x-lucide-link class="size-4 shrink-0 text-ink-400" />
-                        <span class="min-w-0 flex-1 truncate text-sm font-medium text-ink-700">meetly.ph/s/q4-kick-off-highlights</span>
-                        <span class="btn btn-dark btn-sm shrink-0"><x-lucide-copy class="size-3.5" /> Copy</span>
-                    </div>
+                {{-- Sign-ups & bookings --}}
+                <article class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8 lg:col-span-2">
+                    <span class="grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"><x-lucide-calendar-check class="size-5" /></span>
+                    <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">Sign-ups & bookings</h3>
+                    <p class="mt-2 leading-7 text-ink-600">On {{ $starter['name'] }}: your brand on the pages guests see, and the tools to fill a room.</p>
+                    <ul class="mt-5 space-y-2.5 text-sm font-medium text-ink-700">
+                        @foreach ([['palette', 'Your logo and colours'], ['clipboard-list', 'Join forms and reminders'], ['file-spreadsheet', 'Attendance export'], ['calendar-check', 'Booking pages']] as [$icon, $label])
+                            <li class="flex items-center gap-2.5"><x-dynamic-component :component="'lucide-' . $icon" class="size-4 text-brand-600" /> {{ $label }}</li>
+                        @endforeach
+                    </ul>
                 </article>
             </div>
 
@@ -256,7 +230,7 @@
                 @foreach ([
                     ['user-plus', 'Create your free account', 'Sign up with your e-mail. No card, nothing to download.'],
                     ['send', 'Start a meeting, share the link', 'Start now or schedule for later. Guests join from the link on any device.'],
-                    ['clapperboard', 'Record, edit, share', 'Turn on the studio, hit record, then trim it in the editor and share a page or AI clips.'],
+                    ['clapperboard', 'Go live and record', 'Turn on the studio, pick a scene and hit record. The video is saved on your computer.'],
                 ] as $i => [$icon, $title, $text])
                     <li class="relative rounded-3xl bg-white p-7 text-center shadow-soft ring-1 ring-ink-100">
                         <span class="relative mx-auto grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow">
@@ -277,7 +251,7 @@
             <div>
                 <x-marketing.section-heading dark align="left" eyebrow="Compare" id="compare-title"
                     title="A fair look at Meetly vs Zoom and Google Meet"
-                    lead="Zoom and Meet are great tools. Meetly is cheaper for small groups in the Philippines and does more with your recordings. Here is how the free and starter plans compare." />
+                    lead="Zoom and Meet are great tools. Meetly is cheaper for small groups in the Philippines and puts a studio in every meeting. Here is how the free and starter plans compare." />
                 <a href="{{ route('compare') }}" class="btn btn-lg btn-white mt-8">See the full comparison <x-lucide-arrow-right class="size-5" /></a>
             </div>
             <div class="overflow-x-auto rounded-3xl bg-white/5 ring-1 ring-white/10">
@@ -306,7 +280,7 @@
                         </tr>
                         <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Recording on the entry plan</th>
-                            <td class="bg-brand-600/10 px-5 py-4">Yes, in the browser</td>
+                            <td class="bg-brand-600/10 px-5 py-4">Yes, saved on your computer</td>
                             <td class="px-5 py-4">Yes, 10 GB cloud</td>
                             <td class="px-5 py-4">No (Business Standard+)</td>
                         </tr>
@@ -315,12 +289,6 @@
                             <td class="bg-brand-600/10 px-5 py-4">Scenes, layers, overlays, audio mixer</td>
                             <td class="px-5 py-4">Backgrounds, filters, Immersive View</td>
                             <td class="px-5 py-4">Backgrounds, blur, filters</td>
-                        </tr>
-                        <tr>
-                            <th scope="row" class="px-5 py-4 font-semibold text-white">Edit recordings in the app</th>
-                            <td class="bg-brand-600/10 px-5 py-4">Cut, move, blur, mute</td>
-                            <td class="px-5 py-4">Trim cloud recordings</td>
-                            <td class="px-5 py-4">Not documented</td>
                         </tr>
                         <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Webinars</th>
@@ -363,12 +331,12 @@
                 lead="Stand-ups, Zoom-style classes, coaching calls, podcasts, prayer meetings and live selling: one link, the same easy room." />
             <div class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ([
-                    ['teams', 'Teams & remote work', 'Daily stand-ups, client calls and all-hands with recordings everyone can catch up on.', 'team-video-conference', 'A team in a modern office on a video call with a remote colleague'],
-                    ['classes', 'Online classes & tutoring', 'Teach live, share your screen, record the lesson and send the replay to students who missed it.', 'online-class-student', 'A student taking notes during an online class with her teacher'],
-                    ['coaches', 'Coaches & consultants', 'Run sessions that look professional and send clients a recap clip after every call.', 'coach-video-call-sofa', 'A coach talking to a group of clients on a laptop video call'],
-                    ['podcasts', 'Podcasts & live shows', 'Record remote guests with lower thirds and music, then cut highlight reels for social media.', 'podcast-two-hosts', 'Two podcast hosts talking into studio microphones'],
+                    ['teams', 'Teams & remote work', 'Daily stand-ups, client calls and all-hands, recorded when it matters.', 'team-video-conference', 'A team in a modern office on a video call with a remote colleague'],
+                    ['classes', 'Online classes & tutoring', 'Teach live, share your screen and record the lesson for students who missed it.', 'online-class-student', 'A student taking notes during an online class with her teacher'],
+                    ['coaches', 'Coaches & consultants', 'Run sessions that look professional, with your name and logo on the stage.', 'coach-video-call-sofa', 'A coach talking to a group of clients on a laptop video call'],
+                    ['podcasts', 'Podcasts & live shows', 'Record remote guests with lower thirds and music, straight to an MP4 on your computer.', 'podcast-two-hosts', 'Two podcast hosts talking into studio microphones'],
                     ['communities', 'Churches & communities', 'Prayer meetings, Bible studies, choir practice and org meetings, with occasion packs for the season.', 'musician-recording-session', 'A woman playing guitar while recording a session with a camera'],
-                    ['sellers', 'Online sellers', 'Show products face to face, answer buyers live and save the best moments as clips.', 'online-seller-team', 'Two online sellers checking an order beside their laptop'],
+                    ['sellers', 'Online sellers', 'Show products face to face, answer buyers live and put your promos on a banner.', 'online-seller-team', 'Two online sellers checking an order beside their laptop'],
                 ] as [$anchor, $title, $text, $img, $alt])
                     <a href="{{ route('use-cases') }}#{{ $anchor }}" class="group overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 transition hover:-translate-y-0.5 hover:shadow-lift">
                         <div class="aspect-[16/10] overflow-hidden">
