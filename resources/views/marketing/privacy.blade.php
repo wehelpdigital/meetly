@@ -38,7 +38,7 @@
         <p>We do not sell your personal information, and we do not use your recordings to advertise to you.</p>
 
         <h2 id="recordings">Recordings & transcripts</h2>
-        <p>Recordings are made in the host's browser and stored in the account owner's Meetly library. They are private: only the account owner can see them, until the owner chooses to share a recording or clip through a share page or link. Anyone with that link can then watch it, so share carefully.</p>
+        <p>Recordings are made in the host's browser and saved on the host's own computer, in a folder they choose. Meetly does not upload or keep a copy of new recordings; it keeps only a note of each one (its title, date and length) in the account. Recordings uploaded to the Meetly library before are private: only the account owner can see them, until the owner chooses to share a recording or clip through a share page or link. Anyone with that link can then watch it, so share carefully.</p>
         <p>When you ask for a transcript or AI clips, the recording's audio and the transcript are sent to an AI provider to be processed, and the results are saved in your library. Hosts must tell participants when a meeting is being recorded and get any consent the law requires.</p>
 
         <h2 id="share">Who we share it with</h2>

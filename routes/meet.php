@@ -27,8 +27,8 @@ use Illuminate\Support\Facades\Route;
  *   room.register     GET|POST /m/{code}/register   a meeting's join form (paid plans), then the room or "registered"
  *   room.registered   GET  /m/{code}/r/{token}      "You're registered": personal link, add to calendar (+ /ics)
  *
- * The room's owner (the host) records in the browser: meet-rec.begin|update|attach
- * keep the recording's row; the files go into the library through media.upload.*.
+ * The room's owner (the host) records in the browser, saved only on their computer:
+ * meet-rec.begin|update keep the recording's row (nothing is uploaded).
  * The Studio's scene templates (meet.templates.*) and presets (meet.presets.*) are the owner's, reused across rooms.
  * The room's live calls are /api/meet/v1 (routes/meet-api.php).
  */
@@ -64,7 +64,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::middleware('auth')->prefix('meet')->group(function () {
     Route::post('/rec/begin', [MeetRecordController::class, 'begin'])->name('meet-rec.begin');
     Route::post('/rec/update', [MeetRecordController::class, 'update'])->name('meet-rec.update');
-    Route::post('/rec/attach', [MeetRecordController::class, 'attach'])->name('meet-rec.attach');
     Route::get('/library', [MeetRecordController::class, 'library'])->name('meet.library');
     Route::get('/media-link', [MeetRecordController::class, 'mediaLink'])->name('meet.media-link');
     Route::get('/csrf', [MeetRoomController::class, 'csrf'])->name('meet.csrf');

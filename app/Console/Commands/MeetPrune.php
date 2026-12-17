@@ -23,11 +23,11 @@ use Illuminate\Support\Carbon;
  *     marked gone ("Ana left"); when that empties a room its session closes;
  *   - live rooms with nobody seen for 10 minutes go idle, their open session
  *     closes at the last time anyone was seen (so a closed tab never bills
- *     minutes), and a recording still marked "recording" there is marked not
- *     uploaded (local): no browser can still be recording it, but what was
+ *     minutes), and a recording still marked "recording" there is marked
+ *     unfinished (local): no browser can still be recording it, but what was
  *     recorded is usually still on the host's computer;
  *   - a recording stuck in recording / saving / uploading for 3 hours (its
- *     tab closed or crashed half-way) is marked not uploaded too, with a
+ *     tab closed or crashed half-way) is marked unfinished (local) too, with a
  *     note: it never shows as "saving" forever;
  *   - sessions past their plan's end (nobody polled to end them) are closed;
  *   - a whiteboard left on the stage of a room that is no longer live comes
@@ -35,7 +35,7 @@ use Illuminate\Support\Carbon;
  *   - chunked uploads nobody finished are aborted (MediaUploads::abortExpired).
  */
 #[Signature('meet:prune')]
-#[Description('Meetings: prune old signals, mark people who left, close stale sessions, idle empty rooms, mark stuck recordings not uploaded, abort expired uploads')]
+#[Description('Meetings: prune old signals, mark people who left, close stale sessions, idle empty rooms, mark stuck recordings unfinished, abort expired uploads')]
 class MeetPrune extends Command
 {
     /** Signals live this long (minutes). */
@@ -47,13 +47,13 @@ class MeetPrune extends Command
     /** A live room nobody was seen in for this long goes idle (minutes). */
     public const IDLE_MINUTES = 10;
 
-    /** A recording left recording, saving or uploading this long is marked not uploaded (hours). */
+    /** A recording left recording, saving or uploading this long is marked unfinished (hours). */
     public const STALE_RECORDING_HOURS = 3;
 
-    /** What a recording marked not uploaded here says (the host can still upload or download it from the room). */
-    public const NOT_UPLOADED = 'The upload did not finish. The recording may still be on the computer that recorded it: open the meeting room there to upload or download it.';
+    /** What a recording marked unfinished here says (the host can still save or download it from the room). */
+    public const NOT_UPLOADED = 'It was not finished saving. What was recorded may still be on the computer that recorded it: open the meeting room there (Studio › Record) to save it to a folder or download it.';
 
-    public const CLOSED_WHILE_RECORDING = 'The meeting page closed while recording. What was recorded may still be on the host’s computer: open the meeting room there to upload or download it.';
+    public const CLOSED_WHILE_RECORDING = 'The meeting page closed while recording. What was recorded may still be on the host’s computer: open the meeting room there (Studio › Record) to save it to a folder or download it.';
 
     public function handle(): int
     {
@@ -109,14 +109,14 @@ class MeetPrune extends Command
         $this->info('Pruned '.$signals.' signal(s), marked '.$stale->count().' person(s) gone, idled '.$idled.' room(s)'
             .($expired ? ', closed '.$expired.' session(s) past their limit' : '')
             .($boards ? ', took '.$boards.' whiteboard(s) off empty stages' : '')
-            .($failed ? ', marked '.$failed.' unsaved recording(s) not uploaded' : '').'.');
+            .($failed ? ', marked '.$failed.' unsaved recording(s) unfinished' : '').'.');
     }
 
     /**
      * Live rooms nobody was seen in for 10 minutes go idle; their session
      * closes when the last person was seen.
      *
-     * @return array{0: int, 1: int} rooms idled, recordings marked not uploaded
+     * @return array{0: int, 1: int} rooms idled, recordings marked unfinished
      */
     private function idleRooms(Carbon $now): array
     {
@@ -148,9 +148,9 @@ class MeetPrune extends Command
     /**
      * Recordings stuck for hours in saving or uploading (the host's tab closed
      * or crashed half-way; a running upload keeps its row fresh), or in
-     * recording in a room that is no longer live, are marked not uploaded
+     * recording in a room that is no longer live, are marked unfinished
      * (local): the library stops showing them as saving, and the host can
-     * still upload or download them from the room on that computer.
+     * still save or download them from the room on that computer.
      */
     private function staleRecordings(Carbon $now): int
     {

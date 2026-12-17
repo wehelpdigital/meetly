@@ -2,25 +2,20 @@
 
 namespace Tests\Feature\Meet;
 
-use App\Jobs\FindClips;
-use App\Jobs\SummarizeRecording;
-use App\Jobs\TranscribeRecording;
 use App\Models\MeetRecording;
 use App\Models\User;
 use App\Services\Meet\MeetRooms;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Queue;
 use Tests\Feature\Recordings\MakesRecordings;
 use Tests\TestCase;
 
 /**
- * The host's browser records the meeting: begin (only the room's owner, not
- * while suspended), update while it runs (saved on the host's computer, then
- * uploading once the host says so, or not uploaded with the reason), attach
- * the uploaded library files (the recording becomes ready, linked to its
- * media; nothing is transcribed by itself, only the AI summary the host
- * ticked), and the Studio's library pickers and room links.
+ * The host's browser records the meeting and saves it only on the host's
+ * computer: begin (only the room's owner, not while suspended), update while
+ * it runs and once it is saved (local, with the reason when it is not in its
+ * folder yet); nothing can be uploaded to the recording. And the Studio's
+ * library pickers and room links.
  */
 class MeetRecorderTest extends TestCase
 {
@@ -82,145 +77,71 @@ class MeetRecorderTest extends TestCase
 
         $this->actingAs($owner)->postJson(route('meet-rec.update'), [
             'id' => $id,
-            'status' => 'uploading',
+            'status' => 'saving',
             'durationMs' => 95000,
             'speakers' => [['name' => 'Ana', 'fromMs' => 0, 'toMs' => 5000]],
-        ])->assertOk()->assertJsonPath('data.status', 'uploading');
+        ])->assertOk()->assertJsonPath('data.status', 'saving');
 
         $rec = MeetRecording::findOrFail($id);
         $this->assertSame(95000, (int) $rec->durationMs);
         $this->assertSame('Ana', json_decode($rec->speakers, true)[0]['name']);
 
-        // not ready before its video is attached; nobody else's to change
+        // never ready (it has no video here); nobody else's to change
         $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'ready'])->assertStatus(422);
         $this->actingAs(User::factory()->create())->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'failed'])->assertNotFound();
-        $this->assertSame('uploading', $rec->fresh()->status);
+        $this->assertSame('saving', $rec->fresh()->status);
     }
 
-    public function test_attaching_the_uploaded_files_links_them_and_makes_it_ready(): void
+    public function test_a_recording_is_never_uploaded(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->onPlan('starter')->create();
         $room = $this->meetRoom($owner);
-        $id = $this->actingAs($owner)->postJson(route('meet-rec.begin'), ['code' => $room->code])->assertOk()->json('data.id');
+        $begin = $this->actingAs($owner)->postJson(route('meet-rec.begin'), ['code' => $room->code])->assertOk();
+        $begin->assertJsonMissingPath('data.storage')->assertJsonMissingPath('data.ai');
+
+        // nothing takes a file for it any more
         $video = $this->makeMedia($owner, ['kind' => 'video']);
-        $audio = $this->makeMedia($owner, ['kind' => 'audio']);
-        $notMine = $this->makeMedia(User::factory()->create(), ['kind' => 'video']);
-
-        $this->actingAs($owner)->postJson(route('meet-rec.attach'), ['id' => $id, 'kind' => 'video', 'mediaId' => $notMine->id])->assertNotFound();
-        $this->actingAs($owner)->postJson(route('meet-rec.attach'), ['id' => $id, 'kind' => 'video', 'mediaId' => $audio->id])->assertStatus(422);
-
-        $this->actingAs($owner)->postJson(route('meet-rec.attach'), ['id' => $id, 'kind' => 'audio', 'mediaId' => $audio->id])
-            ->assertOk()->assertJsonPath('data.transcriptStatus', 'none');
-        $this->actingAs($owner)->postJson(route('meet-rec.attach'), ['id' => $id, 'kind' => 'video', 'mediaId' => $video->id])
-            ->assertOk()->assertJsonPath('data.status', 'ready');
-
-        $rec = MeetRecording::findOrFail($id);
-        $this->assertSame($video->id, (int) $rec->mediaId);
-        $this->assertSame($audio->id, (int) $rec->audioMediaId);
-        $this->assertSame(120000, (int) $rec->durationMs);
-        $this->assertSame(1280, (int) $rec->width);
-
-        $this->actingAs($owner)->get(route('recordings.index'))->assertOk()->assertSee($rec->title);
+        $this->actingAs($owner)->postJson('/meet/rec/attach', ['id' => $begin->json('data.id'), 'kind' => 'video', 'mediaId' => $video->id])->assertNotFound();
+        $rec = MeetRecording::findOrFail($begin->json('data.id'));
+        $this->assertNull($rec->mediaId);
+        $this->assertSame('recording', $rec->status);
     }
 
-    public function test_attaching_never_transcribes_or_starts_the_ai_by_itself(): void
-    {
-        Queue::fake();
-        $this->withOpenAi();
-        $owner = User::factory()->onPlan('starter')->create();
-        // a room saved before auto transcripts were retired still says autoClips: true
-        $room = $this->makeRoom($owner, ['autoClips' => true]);
-        $id = $this->actingAs($owner)->postJson(route('meet-rec.begin'), ['code' => $room->code])->assertOk()->json('data.id');
-
-        $this->actingAs($owner)->postJson(route('meet-rec.attach'), ['id' => $id, 'kind' => 'audio', 'mediaId' => $this->makeMedia($owner, ['kind' => 'audio'])->id])->assertOk();
-        $this->actingAs($owner)->postJson(route('meet-rec.attach'), ['id' => $id, 'kind' => 'video', 'mediaId' => $this->makeMedia($owner)->id])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'ready')
-            ->assertJsonPath('data.transcriptStatus', 'none')
-            ->assertJsonPath('data.summaryStatus', 'none')
-            ->assertJsonMissingPath('data.summary');
-
-        Queue::assertNothingPushed();
-        $rec = MeetRecording::findOrFail($id);
-        $this->assertSame(['none', 'none', 'none'], [$rec->transcriptStatus, $rec->aiStatus, $rec->summaryStatus]);
-    }
-
-    public function test_the_host_can_ask_for_an_ai_summary_after_the_upload(): void
-    {
-        Queue::fake();
-        $this->withOpenAi();
-        $owner = User::factory()->onPlan('starter')->create();
-        $room = $this->meetRoom($owner);
-        $this->actingAs($owner)->postJson(route('meet-rec.begin'), ['code' => $room->code])
-            ->assertOk()->assertJsonPath('data.ai.summary', true);
-        $id = MeetRecording::sole()->id;
-
-        $this->actingAs($owner)->postJson(route('meet-rec.attach'), ['id' => $id, 'kind' => 'video', 'mediaId' => $this->makeMedia($owner)->id, 'summarize' => true])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'ready')
-            ->assertJsonPath('data.summary.queued', true)
-            ->assertJsonPath('data.summaryStatus', 'queued');
-
-        // only the summary: its job makes the transcript first, nothing else is queued
-        Queue::assertPushed(SummarizeRecording::class, fn ($job) => $job->recordingId === $id);
-        Queue::assertNotPushed(TranscribeRecording::class);
-        Queue::assertNotPushed(FindClips::class);
-        $this->assertSame('none', MeetRecording::find($id)->aiStatus);
-    }
-
-    public function test_a_plan_without_ai_summaries_still_saves_the_recording(): void
-    {
-        Queue::fake();
-        $this->withOpenAi();
-        $owner = User::factory()->create(); // Free
-        $room = $this->meetRoom($owner);
-        $begin = $this->actingAs($owner)->postJson(route('meet-rec.begin'), ['code' => $room->code])
-            ->assertOk()->assertJsonPath('data.ai.summary', false)->json('data');
-        $this->assertStringContainsString('Starter plan', $begin['ai']['why']);
-
-        $res = $this->actingAs($owner)->postJson(route('meet-rec.attach'), ['id' => $begin['id'], 'kind' => 'video', 'mediaId' => $this->makeMedia($owner)->id, 'summarize' => true])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'ready')
-            ->assertJsonPath('data.summary.queued', false);
-
-        $this->assertStringContainsString('Starter plan', $res->json('data.summary.message'));
-        Queue::assertNothingPushed();
-        $this->assertSame('none', MeetRecording::find($begin['id'])->summaryStatus);
-    }
-
-    public function test_a_recording_kept_on_the_hosts_computer_is_marked_not_uploaded(): void
+    public function test_a_recording_saved_on_the_hosts_computer_is_listed_as_local(): void
     {
         $owner = User::factory()->create();
         $room = $this->meetRoom($owner);
         $id = $this->actingAs($owner)->postJson(route('meet-rec.begin'), ['code' => $room->code])->assertOk()->json('data.id');
 
         $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'saving', 'durationMs' => 60000])->assertOk();
-        $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'local'])
-            ->assertOk()->assertJsonPath('data.status', 'local');
-        $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'uploading', 'error' => ''])->assertOk();
-        // the upload failed: still on the host's computer, with the reason
-        $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'local', 'error' => 'The connection dropped while uploading.'])
+        // its folder refused it: kept in the host's browser, with the reason
+        $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'local', 'error' => 'Not saved in the folder “Videos” yet: the disk is full.'])
             ->assertOk()->assertJsonPath('data.status', 'local');
         $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'stuck'])->assertStatus(422);
+        $this->assertSame('Not saved in the folder “Videos” yet: the disk is full.', MeetRecording::findOrFail($id)->error);
+
+        // then saved in a folder
+        $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'local', 'error' => ''])->assertOk();
 
         $rec = MeetRecording::findOrFail($id);
         $this->assertSame('local', $rec->status);
         $this->assertFalse($rec->isSaving());
-        $this->assertSame('The connection dropped while uploading.', $rec->error);
+        $this->assertNull($rec->error);
+        $this->assertSame(60000, (int) $rec->durationMs);
         $row = $this->actingAs($owner)->getJson(route('recordings.list'))->assertOk()->json('data.rows.0');
         $this->assertSame('local', $row['status']);
-        $this->assertSame('The connection dropped while uploading.', $row['error']);
+        $this->actingAs($owner)->get(route('recordings.index'))->assertOk()->assertSee($rec->title)->assertSee('On your computer');
     }
 
-    public function test_an_upload_in_progress_keeps_its_row_fresh(): void
+    public function test_the_same_status_again_keeps_the_row_fresh(): void
     {
         $owner = User::factory()->create();
         $room = $this->meetRoom($owner);
         $id = $this->actingAs($owner)->postJson(route('meet-rec.begin'), ['code' => $room->code])->assertOk()->json('data.id');
-        $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'uploading'])->assertOk();
+        $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'saving'])->assertOk();
         MeetRecording::whereKey($id)->update(['updated_at' => now()->subHours(2)]);
 
-        $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'uploading'])->assertOk();
+        $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $id, 'status' => 'saving'])->assertOk();
 
         $this->assertTrue(MeetRecording::find($id)->updated_at->isAfter(now()->subMinute()));
     }

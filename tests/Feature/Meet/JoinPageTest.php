@@ -85,6 +85,7 @@ class JoinPageTest extends TestCase
         $this->assertFalse($config['hasPasscode']);
         $this->assertNotNull(MeetRooms::ticketUser($config['ticket'], $room));
         $this->assertSame(route('meet-rec.begin'), $config['rec']['begin']);
+        $this->assertArrayNotHasKey('attach', $config['rec']); // recordings stay on the host's computer
         $this->assertSame(route('meetings.index'), $config['roomsUrl']);
         $this->assertSame(10, $config['settings']['maxPeople']);
         $this->assertFalse($config['watermark']);

@@ -3,46 +3,44 @@
  *
  * The stage canvas (exactly what everyone sees: layout, effects, lower
  * thirds) plus the whole mix (every voice, shared-tab sound, music, sound
- * effects, media) is recorded with MediaRecorder. Pieces are written to the
- * browser's private disk (OPFS) as they come, through a worker's sync access
- * handle, so a crash or a closed tab loses at most a couple of seconds and
- * the file can still be saved later from this page. A small audio-only copy
- * (Opus, ~24 kb/s) is kept too: a transcript is made from it if the owner
- * asks for one.
+ * effects, media) is recorded with MediaRecorder. The recording is saved
+ * only on this computer: Meetly never uploads it.
  *
  * Before it starts the host chooses a folder on this computer (Chrome and
  * Edge: File System Access; remembered for the next time). The recording is
- * written into that folder as it is made too ("… (recording).mp4"), so the
- * host's own copy never depends on the upload. A browser without folders
- * downloads a copy as soon as it stops.
+ * written into that folder as it is made ("… (recording).mp4"), and into the
+ * browser's private disk (OPFS) too, through a worker's sync access handle:
+ * a crash or a closed tab loses at most a few seconds, and what was recorded
+ * is saved from Studio > Record later. A browser without folders downloads
+ * the recording as soon as it stops.
  *
- * After Stop (the server row's status follows, MeetRecording::STATUSES):
- *   1. saving     the files are closed and the video is re-packed into a
- *                 regular MP4 on this computer (no re-encoding, Mediabunny),
- *                 written into the folder and checked byte for byte (then
- *                 the "(recording)" file goes);
- *   2. local      it is saved on this computer, and the host is asked
- *                 (Meet.ask) whether to upload a copy to the Meetly library
- *                 (with how much of the plan's storage it would use): Upload
- *                 a copy / Not now, with "Make an AI summary after it
- *                 uploads" when the plan has it. Not now keeps it only in
- *                 the folder (the browser's own copy is let go);
- *   3. uploading  only once the host says Upload: the audio copy, then the
- *                 video, into the owner's library (Studio.upload: chunks
- *                 retried, a failed upload continues where it stopped), then
- *                 attach; nothing is transcribed by itself;
- *   4. ready      uploaded (the server checked the stored copy is whole);
- *                 the private disk is cleaned. The folder's copy is the
- *                 host's: Meetly never deletes it.
- * A failed upload leaves it "local" with the reason (on the server too), and
- * the Studio's Record section (and the end screen) offer Upload again /
- * Download / Discard (Save to folder when it is not in one yet); recordings
- * left from earlier meetings show there too.
+ * After Stop:
+ *   1. the file made while recording is closed and checked (every byte is
+ *      there); the browser's copy then goes (the folder's is whole);
+ *   2. the video is re-packed as a regular MP4 (no re-encoding, Mediabunny)
+ *      straight into the folder, "Title 14.05.mp4", and checked: its size,
+ *      and its length against the recording's. Only then does the
+ *      "(recording)" file go. One that cannot be re-packed keeps the file as
+ *      it was recorded, under the finished name (it plays as it is);
+ *   3. saved: nothing of it stays in the browser, and the server's row says
+ *      it is on the host's computer (MeetRecording status local).
+ * When the folder does not take it (a full disk, a permission the browser
+ * forgot), the browser's copy stays: Studio > Record (and the end screen)
+ * offer Save to folder / Download / Discard, also for recordings left from
+ * earlier meetings.
+ *
+ * Long recordings: the pieces go to the disks as they come (nothing grows in
+ * memory; a browser with no private disk keeps no copy of its own while the
+ * folder takes the recording), the screen is kept awake while it records and
+ * saves (Screen Wake Lock), the host is told when the browser's storage has
+ * room for less than an hour, the re-pack reads and writes 16 MB at a time
+ * (past 4 GB the MP4 takes 64-bit offsets), and while it is saved the disk
+ * holds it at most twice (the file made while recording and the finished one).
+ *
  * A Free plan's video carries "Made with Meetly" (meet-stage.js draws it
- * while this browser records).
- *
- * While recording, the host's meta says rec: true, so everyone sends the
- * host their best picture (the episode is made of the host's stage).
+ * while this browser records). While recording, the host's meta says rec:
+ * true, so everyone sends the host their best picture (the episode is made
+ * of the host's stage).
  */
 (function () {
     'use strict';
@@ -51,10 +49,7 @@
     const C = Meet.C;
     const DIR = 'meet-recordings';
 
-    const Rec = Meet.recorder = {
-        state: 'idle', id: null, info: null, startedPerf: 0, pausedTotal: 0, pausedAt: 0,
-        speakers: null, layout: null, lastSpeaker: undefined, lastLayout: '',
-    };
+    const Rec = Meet.recorder = { state: 'idle', id: null, info: null, startedPerf: 0, pausedTotal: 0, pausedAt: 0 };
     Rec.available = () => !!(C.rec && C.studio && window.MediaRecorder && HTMLCanvasElement.prototype.captureStream);
 
     // ------------------------------------------------------------------
@@ -146,8 +141,10 @@
         constructor(name) {
             this.name = name;
             this.mem = null;
+            this.off = false;
             this.chain = Promise.resolve();
             this.bytes = 0;
+            this.pieces = 0;
             this.failed = null;
         }
         async open() {
@@ -161,7 +158,13 @@
             }
             this.mem = [];
         }
+        /** Keeps no copy: only memory was left for it, and the host's folder takes the recording (hours would not fit in memory). */
+        drop() {
+            this.mem = null;
+            this.off = true;
+        }
         add(blob) {
+            if (this.off) return;
             this.bytes += blob.size;
             if (this.mem) {
                 this.mem.push(blob);
@@ -184,7 +187,7 @@
         }
         async close() {
             await this.chain;
-            if (!this.mem) await disk('close', this.name).catch(() => null);
+            if (!this.mem && !this.off) await disk('close', this.name).catch(() => null);
             if (this.failed) throw this.failed;
         }
         async file(type) {
@@ -193,7 +196,6 @@
             return f.type ? f : new File([f], this.name, { type });
         }
     }
-    Sink.prototype.pieces = 0;
 
     // ------------------------------------------------------------------
     // The host's own folder (File System Access: Chrome and Edge)
@@ -440,31 +442,54 @@
         return Math.max(0, Math.round(now - Rec.startedPerf - Rec.pausedTotal));
     }
     Rec.elapsed = () => elapsedMs() / 1000;
+    let watchTimer = null;
 
-    function logSpeaker(force) {
-        if (Rec.state !== 'recording') return;
-        let id = Meet.levels.active;
-        if (id === 'me') id = Meet.me.peerId;
-        const onStage = id && Meet.stage.targets[id];
-        const who = onStage ? id : null;
-        if (who !== Rec.lastSpeaker || force) {
-            Rec.lastSpeaker = who;
-            Rec.speakers.track.push([elapsedMs(), who]);
-            if (who) {
-                const p = Meet.people.get(who);
-                Rec.speakers.names[who] = who === Meet.me.peerId ? Meet.me.name : p ? p.name : 'Guest';
-            }
+    /**
+     * The screen stays on while it records and saves: a long talk where
+     * nobody touches the mouse must not put the computer to sleep (that would
+     * stop the recording). Browsers hold the lock only while the tab shows,
+     * so it is asked again whenever the tab is back.
+     */
+    let wake = null, waking = false;
+    const wantAwake = () => Rec.state === 'recording' || Rec.state === 'paused' || Rec.state === 'stopping' || busy.size > 0;
+    async function keepAwake() {
+        if (!wantAwake()) {
+            if (wake) wake.release().catch(() => null);
+            wake = null;
+            return;
         }
+        if (wake || waking || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+        waking = true;
+        try {
+            const lock = await navigator.wakeLock.request('screen');
+            lock.addEventListener('release', () => {
+                if (wake === lock) wake = null;
+            });
+            wake = lock;
+        } catch (e) { /* not allowed here (a battery saver, a hidden tab) */ }
+        waking = false;
+        if (!wantAwake()) keepAwake();
     }
-    function logLayout(force) {
-        if (Rec.state !== 'recording') return;
-        const sig = JSON.stringify(Meet.stage.targets);
-        if (sig !== Rec.lastLayout || force) {
-            Rec.lastLayout = sig;
-            Rec.layout.push([elapsedMs(), JSON.parse(sig)]);
-        }
+    document.addEventListener('visibilitychange', () => keepAwake());
+
+    /**
+     * Room left in this browser's storage, in minutes of this recording (an
+     * estimate): the host is told once under an hour and again under ten
+     * minutes. (A folder's disk cannot be asked.)
+     */
+    async function checkRoom(info) {
+        if (info.inMemory || info.noBrowserCopy || !navigator.storage || !navigator.storage.estimate) return;
+        try {
+            const est = await navigator.storage.estimate();
+            if (!est.quota) return;
+            const minutes = Math.floor(Math.max(0, est.quota - (est.usage || 0)) / (info.bitsPerSecond / 8 * 60));
+            const level = minutes < 10 ? 2 : minutes < 60 ? 1 : 0;
+            if (level <= (Rec.warned.room || 0) || Rec.state !== 'recording') return;
+            Rec.warned.room = level;
+            Meet.toast('warning', 'This computer has room for about ' + minutes + ' more minute' + (minutes === 1 ? '' : 's') + ' of recording in the browser’s storage. '
+                + (info.folder ? 'If that fills up, the recording goes on into your folder “' + info.folder.name + '” only.' : 'Free some disk space, or stop the recording before it fills up.'), 'Disk space');
+        } catch (e) { /* unknown */ }
     }
-    let logTimer = null;
 
     /** opts: {quality: 720|1080, title?, folder?: the folder handle chosen for it (Folder.choose / Folder.use)} */
     Rec.start = async function (opts) {
@@ -484,16 +509,14 @@
             const id = res.data.id;
             const mime = pickMime();
             const ext = /mp4/.test(mime) ? 'mp4' : 'webm';
+            const big = S.W * S.H >= 1920 * 1080;
+            const videoBits = big ? 6000000 : 3500000, audioBits = 192000;
             const info = Rec.info = {
                 id, title, startedAtMs, width: S.W, height: S.H, mime, ext, state: 'recording',
-                video: 'rec-' + id + '.' + ext, audio: 'rec-' + id + '-audio.webm', meta: 'rec-' + id + '.json', thumb: null, uploaded: {}, uploads: {},
-                ai: res.data.ai || null, summary: false, storage: res.data.storage || null,
+                video: 'rec-' + id + '.' + ext, meta: 'rec-' + id + '.json', bitsPerSecond: videoBits + audioBits,
             };
             const vSink = Rec.vSink = new Sink(info.video);
-            const aSink = Rec.aSink = new Sink(info.audio);
             await vSink.open();
-            await aSink.open();
-            Rec.inMemory = info.inMemory = !!vSink.mem;
             Rec.fSink = null;
             Rec.warned = {};
             if (opts.folder) {
@@ -507,57 +530,57 @@
                     info.folder.raw = raw;
                 } catch (e) {
                     console.warn('Meet: the folder does not take the recording as it is made; it gets the finished file after Stop', e);
-                    info.folder.error = e.message;
-                    Meet.toast('warning', 'Meetly could not start writing in “' + opts.folder.name + '” (' + e.message + '). The recording is kept in this browser and put in the folder when you stop.', 'Your folder');
+                    info.folder.error = folderError(e, opts.folder).message;
+                    Meet.toast('warning', info.folder.error + ' The recording is kept in this browser, and put in the folder when you stop.', 'Your folder');
                 }
             }
+            if (vSink.mem && Rec.fSink) {
+                vSink.drop();
+                info.noBrowserCopy = true;
+            }
+            Rec.inMemory = info.inMemory = !!vSink.mem;
             await saveInfo();
 
             S.start(true); // keep drawing in a background tab
             const vTrack = S.canvas.captureStream(30).getVideoTracks()[0];
             const aTrack = Meet.audio.rec.stream.getAudioTracks()[0];
-            const big = S.W * S.H >= 1920 * 1080;
             // a keyframe every 2 s: the recorder hands its pieces out as it goes (to the disk), never all at Stop
-            Rec.mr = new MediaRecorder(new MediaStream([vTrack, aTrack]), Object.assign({ videoBitsPerSecond: big ? 6000000 : 3500000, audioBitsPerSecond: 192000, videoKeyFrameIntervalDuration: 2000 }, mime ? { mimeType: mime } : {}));
+            Rec.mr = new MediaRecorder(new MediaStream([vTrack, aTrack]), Object.assign({ videoBitsPerSecond: videoBits, audioBitsPerSecond: audioBits, videoKeyFrameIntervalDuration: 2000 }, mime ? { mimeType: mime } : {}));
             Rec.mr.ondataavailable = (e) => {
                 if (!e.data || !e.data.size) return;
                 vSink.add(e.data);
                 if (Rec.fSink) Rec.fSink.add(e.data);
             };
-            const aMime = ['audio/webm;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported(m));
-            Rec.ar = aMime ? new MediaRecorder(new MediaStream([aTrack]), { mimeType: aMime, audioBitsPerSecond: 24000 }) : null;
-            if (Rec.ar) Rec.ar.ondataavailable = (e) => e.data && e.data.size && aSink.add(e.data);
             Rec.vTrack = vTrack;
-
-            Rec.speakers = { names: {}, track: [] };
-            Rec.layout = [];
-            Rec.lastSpeaker = undefined;
-            Rec.lastLayout = '';
             Rec.mr.start(2000);
-            if (Rec.ar) Rec.ar.start(5000);
             Rec.startedPerf = performance.now();
             Rec.pausedTotal = 0;
             Rec.pausedAt = 0;
             Rec.id = id;
             Rec.state = 'recording';
-            logSpeaker(true);
-            logLayout(true);
-            logTimer = setInterval(() => {
-                logSpeaker();
-                logLayout();
-                if (!info.thumb && elapsedMs() > 15000) info.thumb = snapshot();
+            keepAwake();
+            let ticks = 0;
+            watchTimer = setInterval(() => {
                 const fs = Rec.fSink;
-                if (vSink.failed && (!fs || fs.failed)) {
-                    Meet.toast('error', 'The recording could not be written to this computer: ' + vSink.failed.message);
+                const browserOk = !vSink.failed && !vSink.off;
+                if (!browserOk && (!fs || fs.failed)) {
+                    Meet.toast('error', 'The recording could not be written to this computer: ' + ((fs && fs.failed) || vSink.failed || {}).message);
                     Rec.stop();
-                } else if (vSink.failed && !Rec.warned.browser) {
+                    return;
+                }
+                if (vSink.failed && !Rec.warned.browser) {
                     Rec.warned.browser = true;
                     Meet.toast('warning', 'This browser’s storage stopped taking the recording (' + vSink.failed.message + '). It goes on into your folder “' + info.folder.name + '”.', 'Still recording');
                 } else if (fs && fs.failed && !Rec.warned.folder) {
                     Rec.warned.folder = true;
                     Meet.toast('warning', 'Your folder “' + info.folder.name + '” stopped taking the recording (' + fs.failed.message + '). It goes on in this browser’s storage and is put in a folder when you stop.', 'Still recording');
                 }
-            }, 250);
+                if (++ticks % 60 === 0) checkRoom(info);
+            }, 1000);
+            checkRoom(info);
+            if (Rec.inMemory) {
+                Meet.toast('warning', 'This browser has no storage of its own for recordings, so this one is kept in this tab’s memory: keep it short, and keep the tab open until it is downloaded.', 'Recording in memory');
+            }
             Meet.setMeta({ rec: true });
             Meet.emit('rec-state', Rec.state);
         } catch (e) {
@@ -576,17 +599,13 @@
     Rec.pause = function () {
         if (Rec.state === 'recording') {
             Rec.mr.pause();
-            if (Rec.ar) Rec.ar.pause();
             Rec.pausedAt = performance.now();
             Rec.state = 'paused';
         } else if (Rec.state === 'paused') {
             Rec.pausedTotal += performance.now() - Rec.pausedAt;
             Rec.pausedAt = 0;
             Rec.mr.resume();
-            if (Rec.ar) Rec.ar.resume();
             Rec.state = 'recording';
-            logSpeaker(true);
-            logLayout(true);
         }
         Meet.emit('rec-state', Rec.state);
     };
@@ -607,11 +626,10 @@
         }
         const info = Rec.info;
         const durationMs = elapsedMs();
-        if (!info.thumb) info.thumb = snapshot();
         Rec.state = 'stopping';
         Meet.emit('rec-state', Rec.state);
-        clearInterval(logTimer);
-        await Promise.all([stopped(Rec.mr), stopped(Rec.ar)]);
+        clearInterval(watchTimer);
+        await stopped(Rec.mr);
         if (Rec.vTrack) Rec.vTrack.stop();
         Meet.setMeta({ rec: false });
         Meet.stage.start(false);
@@ -621,7 +639,6 @@
         } catch (e) {
             writeError = e;
         }
-        await Rec.aSink.close().catch(() => null);
         if (Rec.fSink) {
             try {
                 info.folder.rawBytes = await Rec.fSink.close();
@@ -632,21 +649,18 @@
             }
             Rec.fSink = null;
         }
-        // the browser's copy broke off: the folder's (whole) copy is the recording
-        if (writeError && info.folder && info.folder.rawOk) {
+        // no whole copy in the browser: the folder's (whole) copy is the recording
+        if ((writeError || info.noBrowserCopy) && info.folder && info.folder.rawOk) {
             info.opfsBroken = true;
-            console.warn('Meet: the browser’s copy is not whole; the folder’s is used', writeError);
+            if (writeError) console.warn('Meet: the browser’s copy is not whole; the folder’s is used', writeError);
             writeError = null;
         }
         info.durationMs = durationMs;
-        info.speakers = Rec.speakers;
-        info.layout = Rec.layout;
         info.state = 'stopped';
-        info.noAudio = !Rec.ar || !Rec.aSink.bytes;
         await saveInfo();
-        tell(info, { status: 'saving', durationMs, speakers: JSON.stringify(info.speakers), layout: JSON.stringify(info.layout) });
+        tell(info, { status: 'saving', durationMs, error: '' });
         if (info.inMemory) {
-            Rec.mem.set(info.id, { info, video: await Rec.vSink.file(info.mime || 'video/webm'), audio: info.noAudio ? null : await Rec.aSink.file('audio/webm'), final: null });
+            Rec.mem.set(info.id, { info, video: await Rec.vSink.file(info.mime || 'video/webm'), final: null });
         }
         Rec.startedPerf = 0;
         Rec.state = 'idle';
@@ -654,14 +668,14 @@
         if (writeError) {
             Meet.toast('error', 'Part of the recording could not be written: ' + writeError.message);
         }
-        // finished on this computer, then the host is asked whether to upload it (in the background of the meeting)
-        Rec.finish(info).catch((e) => e.shown || Meet.toast('error', e.message, 'The recording was not saved'));
+        // finished on this computer (in the background of the meeting)
+        Rec.finish(info).catch((e) => Meet.toast('error', e.message, 'The recording was not saved'));
     };
 
     function warnUnload(e) {
         if (Rec.state === 'recording' || Rec.state === 'paused' || Rec.saving || Rec.mem.size) {
             e.preventDefault();
-            e.returnValue = Rec.mem.size ? 'A recording is only in this tab’s memory: upload or download it first.' : 'A recording is still being made or saved.';
+            e.returnValue = Rec.mem.size ? 'A recording is only in this tab’s memory: download it first.' : 'A recording is still being made or saved.';
             return e.returnValue;
         }
         return undefined;
@@ -687,82 +701,135 @@
         return next;
     }
 
-    /** Recordings this tab is saving or uploading right now: id → saving | uploading. */
+    /** Recordings this tab is saving right now: id → saving. */
     const busy = new Map();
     function setBusy(id, phase) {
         if (phase) busy.set(id, phase);
         else busy.delete(id);
         Meet.emit('rec-saving', busy.size > 0);
+        keepAwake();
     }
     Object.defineProperty(Rec, 'saving', { get: () => busy.size > 0 });
     Rec.isBusy = (id) => busy.has(id);
-    /** Recordings kept in this tab's memory (no private disk): id → {info, video, audio, final}. */
+    /** Recordings kept in this tab's memory (no private disk, no folder): id → {info, video, final}. */
     Rec.mem = new Map();
 
-    function snapshot() {
+    // ------------------------------------------------------------------
+    // Saving: the finished MP4 into the host's folder
+    // ------------------------------------------------------------------
+
+    /**
+     * Re-packs a recording as a plain MP4: the packets are copied, nothing is
+     * re-encoded, and nothing piles up in memory (16 MB pieces go to the
+     * writable as they are made; past 4 GB the MP4 takes 64-bit offsets).
+     * writable: a WritableStream of {type: 'write', data, position} (a file in
+     * the folder, or on the private disk), closed when it is done; null: in
+     * memory (resolves with the Blob).
+     */
+    async function repack(file, writable, onProgress) {
+        const MB = await Studio.mediabunny();
+        const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
+        const mem = writable ? null : new MB.BufferTarget();
+        const target = writable ? new MB.StreamTarget(writable, { chunked: true, chunkSize: 16 * 1024 * 1024 }) : mem;
+        const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: writable ? false : 'in-memory' }), target });
+        const conv = await MB.Conversion.init({ input, output });
+        if (!conv.isValid) throw new Error('This recording cannot be re-packed here.');
+        conv.onProgress = (p) => onProgress && onProgress(p);
+        await conv.execute();
+        return mem ? new Blob([mem.buffer], { type: 'video/mp4' }) : null;
+    }
+
+    /** Re-packs src into a new file of the folder. Resolves with its size, once it is closed and holds every byte written. */
+    async function repackInto(dir, name, src, onProgress) {
+        const fh = await dir.getFileHandle(name, { create: true });
+        const writer = (await fh.createWritable()).getWriter();
+        let end = 0;
+        const ws = new WritableStream({
+            write: (c) => {
+                end = Math.max(end, c.position + c.data.byteLength);
+                return writer.write({ type: 'write', data: c.data, position: c.position });
+            },
+            close: () => writer.close(),
+            abort: () => writer.abort(),
+        });
         try {
-            const S = Meet.stage;
-            const c = document.createElement('canvas');
-            c.width = 640;
-            c.height = Math.round(640 * S.H / S.W);
-            c.getContext('2d').drawImage(S.canvas, 0, 0, c.width, c.height);
-            return c.toDataURL('image/jpeg', 0.78);
+            await repack(src, ws, onProgress);
         } catch (e) {
-            return null;
+            await writer.abort().catch(() => null);
+            throw e;
+        }
+        const size = (await fh.getFile()).size;
+        if (size !== end) throw new Error('the MP4 in the folder has ' + Studio.bytes(size) + ' of ' + Studio.bytes(end));
+        return size;
+    }
+
+    /** Copies src into a new file of the folder, 16 MB at a time; checked like the re-packed one. */
+    async function copyInto(dir, base, ext, src, info) {
+        const name = await freeName(dir, base, ext);
+        let w = null;
+        try {
+            const fh = await dir.getFileHandle(name, { create: true });
+            w = await fh.createWritable();
+            const piece = 16 * 1024 * 1024;
+            for (let at = 0; at < src.size; at += piece) {
+                await w.write(src.slice(at, Math.min(src.size, at + piece)));
+                progress('folder', Math.min(0.98, (at + piece) / src.size), info);
+            }
+            await w.close();
+            w = null;
+            const bytes = (await fh.getFile()).size;
+            if (bytes !== src.size) throw new Error('the copy came out ' + Studio.bytes(bytes) + ' of ' + Studio.bytes(src.size));
+            return { name, bytes };
+        } catch (e) {
+            if (w) await w.abort().catch(() => null);
+            await dir.removeEntry(name).catch(() => null);
+            throw e.name === 'QuotaExceededError' || e.name === 'NotAllowedError' ? folderError(e, dir) : e;
         }
     }
 
-    // ------------------------------------------------------------------
-    // Saving: re-pack as MP4 on this computer, ask, then upload
-    // ------------------------------------------------------------------
+    /** The file made while recording takes the finished name (where the browser can rename files); it plays as it is. */
+    async function renameRaw(dir, F, ext) {
+        let fh = await dir.getFileHandle(F.raw);
+        let name = F.raw;
+        if (typeof fh.move === 'function') {
+            const to = await freeName(dir, F.base, ext);
+            try {
+                await fh.move(to);
+                name = to;
+                fh = await dir.getFileHandle(to);
+            } catch (e) { /* it keeps "(recording)" in its name */ }
+        }
+        return { name, bytes: (await fh.getFile()).size };
+    }
 
-    /** Re-packs the recording as a plain MP4 (copies the packets; nothing is re-encoded). */
-    async function repack(info, file, onProgress) {
-        const MB = await Studio.mediabunny();
-        const outName = 'rec-' + info.id + '-final.mp4';
-        const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
-        let sink = null, mem = null;
-        let target;
-        if (!info.inMemory && await opfs()) {
-            await disk('open', outName);
-            const ws = new WritableStream({
-                write: (chunk) => disk('writeAt', outName, chunk.data.slice().buffer, chunk.position),
-            });
-            target = new MB.StreamTarget(ws, { chunked: true, chunkSize: 8 * 1024 * 1024 });
-            sink = outName;
-        } else {
-            mem = new MB.BufferTarget();
-            target = mem;
-        }
+    /** A file of the folder, or null. */
+    async function fileIn(dir, name) {
         try {
-            const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: sink ? false : 'in-memory' }), target });
-            const conv = await MB.Conversion.init({ input, output });
-            if (!conv.isValid) throw new Error('This recording cannot be re-packed here.');
-            conv.onProgress = (p) => onProgress && onProgress(p);
-            await conv.execute();
+            return await (await dir.getFileHandle(name)).getFile();
         } catch (e) {
-            if (sink) {
-                await disk('close', sink).catch(() => null);
-                await remove(sink);
-            }
-            throw e;
+            return null;
         }
-        if (sink) {
-            await disk('close', sink);
-            info.final = sink;
-            return fileOf(sink);
-        }
-        return new Blob([mem.buffer], { type: 'video/mp4' });
     }
 
     function progress(phase, p, info) {
         Meet.emit('rec-progress', { phase, p: Math.max(0, Math.min(1, p || 0)), info });
     }
 
+    /** The recording as it was recorded, from the browser (its storage, or this tab's memory). */
+    async function browserCopy(info) {
+        const mem = Rec.mem.get(info.id);
+        if (mem) return mem.video;
+        if (!info.opfsBroken && !info.offloaded) {
+            const f = await fileOf(info.video).catch(() => null);
+            if (f && f.size) return f;
+        }
+        throw new Error('The recording’s file is not on this computer any more (the browser may have cleared its storage).');
+    }
+
     /**
-     * The video to upload or download: the re-packed MP4 when there is one,
-     * else the file as it was recorded; from the browser's storage, else from
-     * the host's folder (opts.noFolder: not from there).
+     * The video to download: the re-packed MP4 when there is one, else the
+     * file as it was recorded; from the browser, else from the host's folder
+     * (opts.noFolder: not from there).
      */
     async function videoFile(info, opts) {
         opts = opts || {};
@@ -772,35 +839,37 @@
             const f = await fileOf(info.final).catch(() => null);
             if (f && f.size) return f;
         }
-        if (!info.opfsBroken && !info.offloaded) {
-            const f = await fileOf(info.video).catch(() => null);
-            if (f && f.size) return f;
+        try {
+            return await browserCopy(info);
+        } catch (e) {
+            if (opts.noFolder || !info.folder) throw e;
         }
-        if (!opts.noFolder && info.folder) {
-            const f = await folderFile(info);
-            if (f) return f;
-            throw new Error('The recording is not in the folder “' + info.folder.name + '” any more (moved, renamed or deleted?).');
-        }
-        throw new Error('The recording’s file is not on this computer any more (the browser may have cleared its storage).');
-    }
-    /** The file as it was recorded (to re-pack): the browser's copy, else the folder's. */
-    async function recordedFile(info) {
-        if (!info.opfsBroken && !info.offloaded) {
-            const f = await fileOf(info.video).catch(() => null);
-            if (f && f.size) return f;
-        }
-        const f = info.folder ? await folderFile(info).catch(() => null) : null;
+        const f = await folderFile(info);
         if (f) return f;
-        throw new Error('The recording’s file is not on this computer any more.');
+        throw new Error('The recording is not in the folder “' + info.folder.name + '” any more (moved, renamed or deleted?).');
+    }
+    /** The file as it was recorded: the browser's copy, else the one in the folder. */
+    async function recordedFile(info) {
+        try {
+            return await browserCopy(info);
+        } catch (e) {
+            const f = info.folder ? await folderFile(info).catch(() => null) : null;
+            if (f) return f;
+            throw e;
+        }
     }
 
-    /** The re-packed MP4, made once (a recording that cannot be re-packed is kept as it was recorded). */
+    /**
+     * No folder (a browser that cannot write in one): the re-packed MP4 on
+     * the private disk (or in memory), for the download. Once per recording;
+     * one that cannot be re-packed is downloaded as it was recorded.
+     */
     async function finalize(info) {
         const mem = Rec.mem.get(info.id);
         if (mem) {
             if (!mem.final && !/mp4/.test(mem.video.type)) {
                 try {
-                    mem.final = await repack(info, mem.video, (p) => progress('repack', p, info));
+                    mem.final = await repack(mem.video, null, (p) => progress('repack', p, info));
                 } catch (e) { /* as it is */ }
             }
             return;
@@ -810,22 +879,23 @@
             if (f && f.size) return;
             info.final = null;
         }
+        const name = 'rec-' + info.id + '-final.mp4';
         try {
-            await repack(info, await recordedFile(info), (p) => progress('repack', p, info));
+            const src = await browserCopy(info);
+            await disk('open', name);
+            const ws = new WritableStream({
+                write: (c) => disk('writeAt', name, c.data.slice().buffer, c.position),
+                close: () => disk('close', name),
+            });
+            await repack(src, ws, (p) => progress('repack', p, info));
+            info.final = name;
         } catch (e) {
             console.warn('Meet: re-packing failed; the recording is kept as it was recorded', e);
+            await disk('close', name).catch(() => null);
+            await remove(name);
             info.final = null;
         }
         await saveInfo(info);
-    }
-
-    /** The re-packed MP4 on this computer (browser storage or memory), or null when there is none. */
-    async function finishedFile(info) {
-        const mem = Rec.mem.get(info.id);
-        if (mem) return mem.final || null;
-        if (!info.final || info.offloaded) return null;
-        const f = await fileOf(info.final).catch(() => null);
-        return f && f.size ? f : null;
     }
 
     /** Seconds of a video file (0 when it cannot be read). */
@@ -838,16 +908,34 @@
         }
     }
 
+    /** The browser's copies of the video (the folder holds a whole one): less disk while the finished MP4 is made. */
+    async function letGoVideo(info) {
+        for (const n of [info.video, info.final, 'rec-' + info.id + '-final.mp4']) if (n) await remove(n);
+        Rec.mem.delete(info.id);
+        info.offloaded = true;
+        info.final = null;
+        await saveInfo(info);
+    }
+
+    /** Everything of a recording in this browser (its folder's files stay, untouched). */
+    async function letGo(info) {
+        for (const n of [info.video, info.audio, info.final, info.meta, 'rec-' + info.id + '-final.mp4']) if (n) await remove(n);
+        Rec.mem.delete(info.id);
+        Folder.dirs.delete(info.id);
+        kv('dir-' + info.id, null).catch(() => null);
+    }
+
     /**
-     * Puts the finished recording into its folder and checks it: written in
-     * pieces, then its size compared with what was written. The file made
-     * while recording ("… (recording)") is removed only once the finished one
-     * is whole and as long as it. Errors are kept on info.folder (false).
+     * Puts the finished recording into its folder: re-packed as an MP4
+     * straight into it, and checked (its size, and its length against the
+     * recording's); when that cannot be done, the file as it was recorded. The
+     * file made while recording ("… (recording)") goes only once the finished
+     * one is whole. Errors are kept on info.folder (false).
      */
     async function toFolder(info) {
         const F = info.folder;
         if (!F || F.saved) return !!F;
-        progress('folder', 0, info);
+        progress('repack', 0, info);
         try {
             const dir = await dirOf(info);
             if (!dir) throw new Error('this browser no longer knows the folder; choose it again');
@@ -856,64 +944,33 @@
                 err.permission = true;
                 throw err;
             }
-            const final = await finishedFile(info);
-            let name, bytes;
-            if (!final && F.rawOk && F.raw) {
-                // nothing better than the file written while recording: it takes the finished name
-                let fh = await dir.getFileHandle(F.raw);
-                name = F.raw;
-                if (typeof fh.move === 'function') {
-                    const to = await freeName(dir, F.base, info.ext);
-                    try {
-                        await fh.move(to);
-                        name = to;
-                        fh = await dir.getFileHandle(to);
-                    } catch (e) { /* it keeps "(recording)" in its name */ }
-                }
-                bytes = (await fh.getFile()).size;
-                F.raw = null;
-            } else {
-                const src = final || await videoFile(info, { noFolder: true });
-                name = await freeName(dir, F.base, final ? 'mp4' : info.ext);
-                const fh = await dir.getFileHandle(name, { create: true });
-                let w = null;
-                try {
-                    w = await fh.createWritable();
-                    const piece = 16 * 1024 * 1024;
-                    for (let at = 0; at < src.size; at += piece) {
-                        await w.write(src.slice(at, Math.min(src.size, at + piece)));
-                        progress('folder', Math.min(0.98, (at + piece) / src.size), info);
-                    }
-                    await w.close();
-                    w = null;
-                    bytes = (await fh.getFile()).size;
-                    if (bytes !== src.size) throw new Error('the copy came out ' + Studio.bytes(bytes) + ' of ' + Studio.bytes(src.size));
-                } catch (e) {
-                    if (w) await w.abort().catch(() => null);
-                    await dir.removeEntry(name).catch(() => null);
-                    throw e.name === 'QuotaExceededError' || e.name === 'NotAllowedError' ? folderError(e, dir) : e;
-                }
-                if (F.raw && !F.rawOk && F.raw !== name) {
-                    // cut off (a closed tab): the file made while recording never got its bytes
-                    try {
-                        if (!(await (await dir.getFileHandle(F.raw)).getFile()).size) await dir.removeEntry(F.raw);
-                    } catch (e) { /* not there */ }
-                    F.raw = null;
-                }
-                if (F.raw && F.rawOk && F.raw !== name) {
-                    // the re-packed copy must be as long as the recording before the one written while recording goes
-                    const want = (info.durationMs || 0) / 1000;
-                    const got = final ? await lengthOf(await fh.getFile()) : want;
-                    if (!want || (got && Math.abs(got - want) <= Math.max(3, want * 0.05))) {
-                        await dir.removeEntry(F.raw).catch(() => null);
-                        F.raw = null;
-                        F.rawOk = false;
-                    } else {
-                        console.warn('Meet: the re-packed copy is ' + got + ' s, the recording ' + want + ' s: both stay in the folder');
-                    }
-                }
+            // the file made while recording is whole: the browser's copy is not needed any more
+            const raw = F.raw && F.rawOk ? await fileIn(dir, F.raw) : null;
+            const rawWhole = !!(raw && raw.size && (!F.rawBytes || raw.size === F.rawBytes));
+            if (rawWhole && !info.offloaded) await letGoVideo(info);
+            const src = rawWhole ? raw : await browserCopy(info);
+            const want = (info.durationMs || 0) / 1000;
+            let done = null;
+            // an empty file under the finished name: a tab that closed while it was being written
+            const stale = await fileIn(dir, F.base + '.mp4');
+            if (stale && !stale.size) await dir.removeEntry(F.base + '.mp4').catch(() => null);
+            const name = await freeName(dir, F.base, 'mp4');
+            try {
+                const bytes = await repackInto(dir, name, src, (p) => progress('repack', p, info));
+                const got = await lengthOf(await fileIn(dir, name));
+                if (want && !(got && Math.abs(got - want) <= Math.max(3, want * 0.05))) throw new Error('the MP4 came out ' + Math.round(got) + ' s long, the recording ' + Math.round(want) + ' s');
+                done = { name, bytes };
+            } catch (e) {
+                console.warn('Meet: the recording was not re-packed into the folder; it is saved as it was recorded', e);
+                await dir.removeEntry(name).catch(() => null);
             }
-            Object.assign(F, { file: name, bytes, saved: true, error: null, permission: false });
+            if (!done) done = rawWhole ? await renameRaw(dir, F, info.ext) : await copyInto(dir, F.base, info.ext, src, info);
+            // the file made while recording goes once the finished one is whole (an empty one, left by a closed tab, too)
+            if (F.raw && F.raw !== done.name) {
+                const left = await fileIn(dir, F.raw);
+                if (left && (rawWhole || !left.size)) await dir.removeEntry(F.raw).catch(() => null);
+            }
+            Object.assign(F, { file: done.name, bytes: done.bytes, raw: null, rawOk: false, saved: true, error: null, permission: false });
             await saveInfo(info);
             progress('folder', 1, info);
             return true;
@@ -928,150 +985,59 @@
 
     /**
      * After Stop (or for a recording left from earlier): its length when a
-     * crash cut it off, the re-packed MP4, and the server told it is saved on
-     * this computer (status local). Once per recording.
+     * crash cut it off, then into its folder (or the re-packed MP4 for the
+     * download, without one); the server is told it is on the host's
+     * computer.
      */
     async function prepare(info) {
-        info.uploaded = info.uploaded || {};
-        info.uploads = info.uploads || {};
-        if (info.state === 'local' || info.state === 'uploading') return;
         setBusy(info.id, 'saving');
         try {
             if (!info.durationMs && !Rec.mem.has(info.id)) {
                 info.durationMs = Math.round((await lengthOf(await recordedFile(info).catch(() => null) || new Blob([]))) * 1000);
             }
-            if (info.state !== 'stopped') {
+            if (info.state === 'recording') {
                 // never stopped here (the tab closed while recording): the server learns its length now
-                info.noAudio = info.noAudio || !(await fileOf(info.audio).then((f) => f.size > 0).catch(() => false));
-                tell(info, { status: 'saving', durationMs: info.durationMs || 0, speakers: JSON.stringify(info.speakers || { names: {}, track: [] }), layout: JSON.stringify(info.layout || []) });
+                tell(info, { status: 'saving', durationMs: info.durationMs || 0 });
             }
             progress('repack', 0, info);
-            await finalize(info);
             if (info.folder) await toFolder(info);
-            info.state = 'local';
-            info.error = null;
+            else await finalize(info);
+            info.state = info.folder && info.folder.saved ? 'saved' : 'kept';
             await saveInfo(info);
-            const answer = await tell(info, { status: 'local', error: '' });
-            if (answer && answer.data && answer.data.storage) info.storage = answer.data.storage;
+            const why = info.state === 'saved' || !info.folder ? '' : 'Not saved in the folder “' + info.folder.name + '” yet' + (info.folder.error ? ': ' + info.folder.error : '') + '. It is kept in the host’s browser.';
+            tell(info, { status: 'local', error: why.slice(0, 500) });
         } finally {
             setBusy(info.id, null);
         }
     }
 
-    /** Finishes a stopped recording on this computer, then asks the host whether to upload it. */
+    /**
+     * Finishes a stopped recording on this computer: in its folder (then
+     * nothing of it stays in the browser), else downloaded (no folder), else
+     * kept in the browser with the reason (Studio > Record: Save to folder,
+     * Download, Discard).
+     */
     Rec.finish = async function (info) {
         await prepare(info);
-        if (!info.folder && !info.downloaded) {
-            // no folder (this browser cannot write in one): a copy goes to Downloads straight away
-            try {
-                await Rec.download(info);
-                info.downloaded = true;
-                await saveInfo(info);
-            } catch (e) {
-                console.warn('Meet: the copy for Downloads did not start', e);
-            }
+        if (info.folder && info.folder.saved) {
+            await letGo(info);
+            progress('saved', 1, info);
+            Meet.emit('rec-saved', info);
+            return info;
         }
-        progress('local', 1, info);
-        return Rec.offer(info);
-    };
-
-    /** "320 MB of 1 GB used", and whether bytes fit in what is left (null when the plan has no cap to speak of). */
-    function roomFor(info, bytes) {
-        const st = info.storage;
-        if (!st || !(st.cap > 0) || st.cap >= 1024 ** 5) return null;
-        const left = Math.max(0, st.cap - st.used);
-        return { text: Studio.bytes(st.used) + ' of ' + Studio.bytes(st.cap) + ' used', left, fits: !bytes || bytes <= left };
-    }
-
-    /**
-     * Not now: the recording stays only on this computer. When its folder
-     * holds the finished file (checked), the browser's copy of the video is
-     * let go (the folder's is uploaded later); the small audio copy and the
-     * notes stay for that.
-     */
-    async function keepLocal(info) {
-        if (info.folder && info.folder.saved && !Rec.mem.has(info.id) && !info.offloaded) {
-            for (const n of [info.video, info.final, 'rec-' + info.id + '-final.mp4']) if (n) await remove(n);
-            info.offloaded = true;
-            info.final = null;
-        }
-        await saveInfo(info);
-    }
-
-    /**
-     * The question after Stop, once it is saved on this computer (in the
-     * host's folder): upload a copy to the Meetly library now, or not (it
-     * counts against the plan's storage, shown here). When it could not be
-     * put in a folder: Save to a folder / Download first (then the question
-     * comes back). Waits while another of the room's questions is open (one
-     * at a time).
-     */
-    Rec.offer = async function (info) {
-        while (Meet.asking && Meet.asking()) await Studio.sleep(400);
-        const memOnly = Rec.mem.has(info.id);
-        const check = info.ai && info.ai.summary
-            ? { label: 'Make an AI summary after it uploads', checked: !!info.summary, hint: 'An overview, key points, decisions and action items (the recording is transcribed first).' }
-            : null;
-        let downloaded = !!info.downloaded;
-        for (;;) {
-            const F = info.folder;
-            const inFolder = !!(F && F.saved);
-            let bytes = inFolder ? F.bytes : 0;
-            if (!bytes) {
-                try {
-                    bytes = (await videoFile(info, { noFolder: true })).size;
-                } catch (e) { /* unknown */ }
-            }
-            const len = [info.durationMs ? Meet.fmt(info.durationMs / 1000) : '', bytes ? Studio.bytes(bytes) : ''].filter(Boolean).join(', ');
-            const what = '“' + (info.title || 'The recording') + '”' + (len ? ' (' + len + ')' : '');
-            const room = roomFor(info, bytes);
-            let body;
-            if (inFolder) {
-                body = what + ' is saved on this computer, in your folder “' + F.name + '” as “' + F.file + '”.';
-            } else if (F) {
-                body = what + ' is kept in this browser, but it could not be put in your folder “' + F.name + '”' + (F.error ? ' (' + F.error + ')' : '') + '.'
-                    + '\n\nSave it to a folder' + (downloaded ? '' : ' or download it') + ' now, so you have your own copy.' + (downloaded ? ' A copy is in your downloads.' : '');
-            } else {
-                body = what + ' is saved on this computer' + (downloaded ? ': a copy is in your downloads.' : '.')
-                    + (memOnly ? '\n\nThis browser could only keep it in this tab’s memory: upload or download it before you close the tab.' : '');
-            }
-            body += '\n\nUpload a copy to your Meetly library to watch, share, edit or transcribe it online. '
-                + (inFolder ? '“Not now” keeps it only in your folder; you can still upload it later from Studio > Record.' : '“Not now” keeps it on this computer; you can upload it later from Studio > Record.')
-                + (room ? '\n\nYour Meetly library: ' + room.text + '.' + (room.fits ? '' : ' This recording is bigger than the ' + Studio.bytes(room.left) + ' left: delete old recordings or add storage first, or keep it only on this computer.') : '')
-                + (!check && info.ai && info.ai.why ? '\n\n' + info.ai.why : '');
-            const choices = [];
-            if (!inFolder) {
-                if (F || Folder.supported()) choices.push({ value: 'folder', label: 'Save to a folder…', cls: 'btn-outline-light' });
-                choices.push({ value: 'download', label: 'Download', cls: 'btn-outline-light' });
-            }
-            choices.push({ value: 'keep', label: 'Not now', cls: 'btn-outline-light' }, { value: 'upload', label: 'Upload a copy', cls: 'btn-primary' });
-            const choice = await Meet.ask({ title: inFolder ? 'Saved. Upload a copy online?' : 'Upload a copy online?', body, check, cancel: false, choices });
-            if (check) info.summary = !!check.checked;
-            if (choice === 'folder') {
-                try {
-                    if (!(await Rec.saveToFolder(info, !!(F && !F.permission)))) continue;
-                    Meet.toast('success', 'Saved in “' + info.folder.name + '” as “' + info.folder.file + '”.', 'Saved');
-                } catch (e) {
-                    Meet.toast('error', e.message, 'Not saved in a folder');
-                }
-                continue;
-            }
-            if (choice === 'download') {
+        if (!info.folder) {
+            if (!info.downloaded) {
                 try {
                     await Rec.download(info);
-                    downloaded = info.downloaded = true;
-                    await saveInfo(info);
                 } catch (e) {
-                    Meet.toast('error', e.message, 'Not downloaded');
+                    console.warn('Meet: the download did not start', e);
                 }
-                continue;
             }
-            if (choice === 'upload') return Rec.upload(info);
-            // Not now (or the dialog was closed)
-            await keepLocal(info);
-            progress('kept', 1, info);
-            return null;
+            progress(info.downloaded ? 'downloaded' : 'kept', 1, info);
+            return info;
         }
+        progress('kept', 1, info);
+        return info;
     };
 
     /**
@@ -1098,178 +1064,77 @@
             }
             await keepDir(info, dir);
         }
-        if (info.state !== 'local' && info.state !== 'uploading') {
-            await prepare(info);
-        } else {
-            setBusy(info.id, 'saving');
-            try {
-                info.folder.saved = false;
-                await toFolder(info);
-            } finally {
-                setBusy(info.id, null);
-            }
-        }
+        info.folder.saved = false;
+        await prepare(info);
         if (!info.folder.saved) throw new Error(info.folder.error || 'It was not saved in the folder.');
-        progress('local', 1, info);
+        await letGo(info);
+        progress('saved', 1, info);
+        Meet.emit('rec-saved', info);
         return true;
     };
 
-    /**
-     * Uploads a recording that is saved on this computer: the audio copy, then
-     * the video (each continues where an earlier try stopped), then attach
-     * (with the summary the host asked for). On failure it stays on this
-     * computer, marked "local" with the reason on the server too.
-     */
-    Rec.upload = async function (info) {
-        if (busy.has(info.id)) return null;
-        setBusy(info.id, 'uploading');
-        info.uploaded = info.uploaded || {};
-        info.uploads = info.uploads || {};
-        info.state = 'uploading';
-        info.error = null;
-        await saveInfo(info);
-        tell(info, { status: 'uploading', error: '' });
-        // a long upload keeps the row fresh (meet:prune marks rows stuck for hours as not uploaded)
-        const beat = setInterval(() => tell(info, { status: 'uploading' }), 2 * 60 * 1000);
-        const keep = () => saveInfo(info);
-        try {
-            Studio.routes = C.studio.routes;
-            Studio.mediabunnyUrl = C.studio.mediabunnyUrl;
-            const mem = Rec.mem.get(info.id);
-            const meta = { roomId: C.roomId || null, recordingId: info.id };
-            // 1. the small audio copy (a transcript is made from it if the owner asks)
-            if (!info.noAudio && !info.uploaded.audio) {
-                const audio = mem ? mem.audio : await fileOf(info.audio).catch(() => null);
-                if (audio && audio.size) {
-                    try {
-                        progress('audio', 0, info);
-                        info.uploads.audio = info.uploads.audio || {};
-                        const m = await Studio.upload(audio, { kind: 'audio', source: 'meet', name: info.title + ' (audio).webm', duration: info.durationMs / 1000, width: null, height: null, thumb: null, meta, resume: info.uploads.audio, onState: keep }, (p) => progress('audio', p, info));
-                        await Studio.retry(() => Studio.api('POST', C.rec.attach, { id: info.id, kind: 'audio', mediaId: m.id }));
-                        info.uploaded.audio = m.id;
-                        await saveInfo(info);
-                    } catch (e) {
-                        // the connection or the server: the video would fail the same way
-                        if (!e.status || e.status >= 500 || e.status === 401 || e.status === 419) throw e;
-                        console.warn('Meet: the audio copy was not saved; the video still is', e);
-                    }
-                }
-            }
-            // 2. the video
-            if (!info.uploaded.video) {
-                const video = await videoFile(info);
-                const ext = /mp4/.test(video.type) || info.final || (mem && mem.final) ? 'mp4' : info.ext;
-                progress('video', 0, info);
-                info.uploads.video = info.uploads.video || {};
-                const m = await Studio.upload(video, {
-                    kind: 'video', source: 'meet', name: info.title + '.' + ext, width: info.width, height: info.height,
-                    duration: info.durationMs / 1000, thumb: info.thumb || null, meta, resume: info.uploads.video, onState: keep,
-                }, (p) => progress('video', p, info));
-                const done = await Studio.retry(() => Studio.api('POST', C.rec.attach, { id: info.id, kind: 'video', mediaId: m.id, summarize: info.summary ? 1 : 0 }));
-                info.uploaded.video = m.id;
-                info.url = done.data && done.data.url;
-                info.summaryAnswer = (done.data && done.data.summary) || null;
-            }
-            // 3. uploaded: the private disk is cleaned
-            info.state = 'uploaded';
-            await saveInfo(info);
-            for (const n of [info.video, info.audio, info.final, info.meta, 'rec-' + info.id + '-final.mp4']) if (n) await remove(n);
-            Rec.mem.delete(info.id);
-            progress('done', 1, info);
-            Meet.emit('rec-saved', info);
-            if (info.summaryAnswer && !info.summaryAnswer.queued && info.summaryAnswer.message) {
-                Meet.toast('warning', info.summaryAnswer.message, 'No AI summary');
-            }
-            return info;
-        } catch (e) {
-            info.state = 'local';
-            info.error = e.message;
-            await saveInfo(info);
-            tell(info, { status: 'local', error: String(e.message).slice(0, 500) });
-            progress('error', 0, info);
-            e.shown = true; // the room shows it (rec-progress)
-            throw e;
-        } finally {
-            clearInterval(beat);
-            setBusy(info.id, null);
-        }
-    };
-
-    /** Recordings left on this computer, not uploaded (kept, failed, or cut off by a closed tab): [{info, bytes, inMemory}] */
+    /** Recordings left in this browser, not in a folder yet (cut off by a closed tab, a folder that refused, no folder): [{info, bytes, inMemory}] */
     Rec.leftovers = async function () {
         if (!C.rec) return [];
         const out = [];
         const recordingNow = Rec.info && Rec.state !== 'idle' ? Rec.info.id : null;
         for (const m of Rec.mem.values()) {
-            if (!busy.has(m.info.id)) out.push({ info: m.info, bytes: (m.final || m.video).size, inMemory: true, inFolder: !!(m.info.folder && m.info.folder.saved) });
+            if (!busy.has(m.info.id)) out.push({ info: m.info, bytes: (m.final || m.video).size, inMemory: true });
         }
         if (!(await opfs())) return out;
+        const found = [];
         try {
             const dir = await dirHandle();
             for await (const [name, h] of dir.entries()) {
                 if (h.kind !== 'file' || !/^rec-\d+\.json$/.test(name)) continue;
                 try {
-                    const info = JSON.parse(await (await h.getFile()).text());
-                    if (info.id === recordingNow || busy.has(info.id) || Rec.mem.has(info.id)) continue;
-                    if (info.state === 'uploaded') {
-                        // uploaded, but the tab closed before it cleaned up
-                        for (const n of [info.video, info.audio, info.final, info.meta, 'rec-' + info.id + '-final.mp4']) if (n) await remove(n);
-                        continue;
-                    }
-                    const inFolder = !!(info.folder && info.folder.saved);
-                    let bytes = inFolder ? info.folder.bytes || 0 : 0;
-                    if (!inFolder) {
-                        try {
-                            bytes = (await videoFile(info, { noFolder: true })).size;
-                        } catch (e) { /* only the notes are left */ }
-                    }
-                    if (!info.durationMs) {
-                        info.durationMs = 0; // stopped by a crash: the length is found when the file is read
-                    }
-                    out.push({ info, bytes, inMemory: false, inFolder });
+                    found.push(JSON.parse(await (await h.getFile()).text()));
                 } catch (e) { /* not ours */ }
             }
         } catch (e) { /* no folder yet */ }
+        for (const info of found) {
+            if (info.id === recordingNow || busy.has(info.id) || Rec.mem.has(info.id)) continue;
+            // in its folder already (or uploaded by an earlier Meetly): nothing of it needs to stay in the browser
+            if (info.state === 'uploaded' || (info.folder && info.folder.saved)) {
+                await letGo(info);
+                continue;
+            }
+            let bytes = 0;
+            try {
+                bytes = (await videoFile(info, { noFolder: true })).size;
+            } catch (e) {
+                bytes = (info.folder && info.folder.rawOk && info.folder.rawBytes) || 0;
+            }
+            out.push({ info, bytes, inMemory: false });
+        }
         return out;
     };
-    /** Deletes a recording that is not in a folder from this computer (the browser's copies). */
+    /** Deletes a recording from this browser (the browser's copies; a file in a folder stays). */
     Rec.discard = async function (info) {
-        for (const n of [info.video, info.audio, info.final, info.meta, 'rec-' + info.id + '-final.mp4']) if (n) await remove(n);
-        Rec.mem.delete(info.id);
-        Folder.dirs.delete(info.id);
-        kv('dir-' + info.id, null).catch(() => null);
+        await letGo(info);
         tell(info, { status: 'failed', error: 'Discarded on the host’s computer.' });
     };
-    /** Takes a recording that is saved in the host's folder off this list (the folder's file stays, untouched). */
+    /** Takes a recording whose file is in the host's folder off the list (the file stays, untouched). */
     Rec.forget = async function (info) {
-        for (const n of [info.video, info.audio, info.final, info.meta, 'rec-' + info.id + '-final.mp4']) if (n) await remove(n);
-        Rec.mem.delete(info.id);
-        Folder.dirs.delete(info.id);
-        kv('dir-' + info.id, null).catch(() => null);
-        tell(info, { status: 'local', error: 'Kept only on the host’s computer (in their folder), not uploaded.' });
+        await letGo(info);
+        tell(info, { status: 'local', error: '' });
     };
     Rec.download = async function (info) {
         const f = await videoFile(info);
         const a = document.createElement('a');
         a.href = URL.createObjectURL(f);
-        a.download = (info.title || 'recording').replace(/[\\/:*?"<>|]+/g, ' ') + '.' + (/mp4/.test(f.type) || info.final ? 'mp4' : info.ext || 'mp4');
+        a.download = cleanName(info.title || 'recording') + '.' + (/mp4/.test(f.type) || info.final ? 'mp4' : info.ext || 'mp4');
         document.body.appendChild(a);
         a.click();
         setTimeout(() => {
             URL.revokeObjectURL(a.href);
             a.remove();
-        }, 5000);
-    };
-    /** Uploads a recording left on this computer (from this meeting or an earlier one): finished here first when a crash cut it off. */
-    Rec.resume = async function (info) {
-        await prepare(info);
-        return Rec.upload(info);
+        }, 60000);
+        info.downloaded = true;
+        await saveInfo(info);
     };
 
     Rec.label = function (phase) {
-        return {
-            repack: 'Saving on this computer', folder: 'Saving to your folder', local: 'Saved on this computer', kept: 'Kept on this computer',
-            audio: 'Uploading the audio copy', video: 'Uploading the video', done: 'Uploaded', error: 'Not uploaded',
-        }[phase] || phase;
+        return { repack: 'Saving the finished MP4', folder: 'Copying into your folder' }[phase] || phase;
     };
 })();

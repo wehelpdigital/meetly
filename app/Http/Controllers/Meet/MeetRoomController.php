@@ -171,7 +171,6 @@ class MeetRoomController extends Controller
             $config['rec'] = [
                 'begin' => route('meet-rec.begin'),
                 'update' => route('meet-rec.update'),
-                'attach' => route('meet-rec.attach'),
                 'mediaLink' => route('meet.media-link'),
                 'recordingsUrl' => route('recordings.index'),
             ];

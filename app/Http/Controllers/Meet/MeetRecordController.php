@@ -7,13 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\MeetMedia;
 use App\Models\MeetRecording;
 use App\Models\MeetRoom;
-use App\Models\User;
-use App\Services\Media\MediaStorage;
-use App\Services\Meet\MeetPost;
 use App\Services\Meet\MeetRooms;
-use App\Services\Usage\UsageMeter;
 use App\Support\SafeErrors;
-use App\Support\Text;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -21,27 +16,25 @@ use Throwable;
 
 /**
  * The host's browser records the meeting (port of DS AXIS's
- * MeetRecordController); these keep the server's row of it:
+ * MeetRecordController) and saves it only on the host's computer, in a
+ * folder they chose (meet-recorder.js): recordings are never uploaded. These
+ * keep the server's row of it, so the Recordings page lists it:
  *
  *   begin   when Record is pressed
  *   update  status (MeetRecording::STATUSES: recording → saving → local, saved
- *           on the host's computer → uploading once the host says Upload →
- *           ready; local again with an error when the upload fails), length,
- *           who spoke when, where each picture sat
- *   attach  the finished video, and an audio-only copy for transcription,
- *           once uploaded to the library (route('media.upload.*'))
+ *           on the host's computer, with the reason when it is not in its
+ *           folder yet; failed when the host discards it) and length
  *
- * Attaching never starts a transcript or AI by itself: the recording page's
- * buttons do, or the host's "Make an AI summary after it uploads" (attach's
- * `summarize`), which queues only the summary. The room's Studio also reads
- * the owner's library (music, pictures, videos for the stage) and asks for a
- * link guests can play (library, mediaLink).
+ * Recordings uploaded before (status ready) stay as they are: a stale tab
+ * cannot change them. The room's Studio also reads the owner's library
+ * (music, pictures, videos for the stage) and asks for a link guests can play
+ * (library, mediaLink).
  */
 class MeetRecordController extends Controller
 {
     use JsonEnvelope;
 
-    /** {code, title?, startedAtMs, width, height} → {id, status, transcriptStatus, summaryStatus, url, ai: {summary, why}, storage: {used, cap}} */
+    /** {code, title?, startedAtMs, width, height} → {id, status, transcriptStatus, summaryStatus, url} */
     public function begin(Request $request): JsonResponse
     {
         $v = Validator::make($request->all(), [
@@ -80,17 +73,15 @@ class MeetRecordController extends Controller
             return $this->fail(SafeErrors::say($e, 'The recording could not be started on the server.'), 500);
         }
 
-        return $this->ok($this->answer($rec) + ['ai' => $this->summaryOffer($user), 'storage' => $this->storage($user)], 'Recording started.');
+        return $this->ok($this->answer($rec), 'Recording started.');
     }
 
     /**
      * {id, status?, durationMs?, speakers?, layout?, error?}. A recording whose
-     * video is already in the library stays ready: a stale tab (an old copy
-     * still on the host's computer) cannot mark it unsaved or discarded. The
-     * same status again keeps the row fresh while a long upload runs
-     * (meet:prune marks rows stuck for hours as not uploaded). Status local
-     * answers with the library's storage too (the host is asked next whether
-     * to upload a copy).
+     * video is already in the library (uploaded before recordings stayed on
+     * the host's computer) stays ready: a stale tab cannot mark it unsaved or
+     * discarded. The same status again keeps the row fresh (meet:prune marks
+     * rows stuck for hours as kept on the host's computer).
      */
     public function update(Request $request): JsonResponse
     {
@@ -154,69 +145,7 @@ class MeetRecordController extends Controller
             $rec->touch();
         }
 
-        $answer = $this->answer($rec);
-        if ($status === 'local') {
-            $answer['storage'] = $this->storage($request->user());
-        }
-
-        return $this->ok($answer, 'Saved.');
-    }
-
-    /**
-     * {id, kind: video|audio, mediaId, summarize?}: a ready file of the owner's
-     * library → the recording's video or audio. The video makes it ready.
-     * Nothing is transcribed or sent to AI here, except the summary the host
-     * asked for with `summarize` (with the video), when the plan allows it:
-     * the answer's `summary` says whether it was queued, and why not.
-     */
-    public function attach(Request $request): JsonResponse
-    {
-        $rec = $this->own($request, $request->input('id'));
-        if (! $rec) {
-            return $this->fail('Recording not found.', 404);
-        }
-        $kind = is_string($request->input('kind')) ? $request->input('kind') : '';
-        if (! in_array($kind, ['video', 'audio'], true)) {
-            return $this->fail('Attach a video or an audio file.');
-        }
-        $media = $this->ownMedia($request, $request->input('mediaId'));
-        if (! $media || $media->status !== 'ready') {
-            return $this->fail('That file is not in your library (or has not finished uploading).', 404);
-        }
-        if ($media->kind !== $kind && ! ($kind === 'audio' && $media->kind === 'video')) {
-            return $this->fail('That file is '.($media->kind === 'image' ? 'a picture' : 'an '.$media->kind.' file').', not '.($kind === 'video' ? 'a video' : 'audio').'.');
-        }
-        // never linked to a file storage does not have whole (the host's copy is kept until this answers)
-        if (! $media->path || MediaStorage::size($media->path) !== (int) $media->sizeBytes) {
-            $media->forceFill(['status' => 'failed', 'delete_status' => 'deleted'])->save();
-
-            return $this->fail('The uploaded copy is not whole in Meetly’s storage, so it was not kept. Upload it again: your copy on this computer is fine.', 409);
-        }
-
-        if ($kind === 'video') {
-            $rec->forceFill([
-                'mediaId' => $media->id,
-                'status' => 'ready',
-                'error' => null,
-                'durationMs' => $rec->durationMs ?: (int) $media->durationMs,
-                'width' => $rec->width ?: $media->width,
-                'height' => $rec->height ?: $media->height,
-            ])->save();
-        } else {
-            $rec->forceFill(['audioMediaId' => $media->id])->save();
-        }
-
-        $answer = $this->answer($rec);
-        if ($kind === 'video' && $request->boolean('summarize')) {
-            $refusal = MeetPost::summaryRefusal($rec, $request->user());
-            if (! $refusal && ! in_array($rec->summaryStatus, ['queued', 'running'], true)) {
-                $rec->queueSummary();
-                $rec->refresh();
-            }
-            $answer = $this->answer($rec) + ['summary' => ['queued' => ! $refusal, 'message' => $refusal['message'] ?? null]];
-        }
-
-        return $this->ok($answer, $kind === 'video' ? 'The recording is saved.' : 'The audio is saved.');
+        return $this->ok($this->answer($rec), 'Saved.');
     }
 
     /**
@@ -262,36 +191,6 @@ class MeetRecordController extends Controller
     private function ownMedia(Request $request, mixed $id): ?MeetMedia
     {
         return $id ? MeetMedia::active()->forUser($request->user()->id)->where('id', (int) $id)->first() : null;
-    }
-
-    /**
-     * Can the host tick "Make an AI summary after it uploads"? {summary, why}
-     * (the plan has AI summaries and Meetly has an AI key).
-     *
-     * @return array{summary: bool, why: string|null}
-     */
-    private function summaryOffer(User $user): array
-    {
-        if (! MeetPost::aiClipsAllowed($user)) {
-            return ['summary' => false, 'why' => 'AI summaries come with the Starter plan and up.'];
-        }
-        if (! Text::available()) {
-            return ['summary' => false, 'why' => 'AI summaries are not set up on Meetly yet.'];
-        }
-
-        return ['summary' => true, 'why' => null];
-    }
-
-    /**
-     * The owner's library: bytes used and the plan's cap (with storage packs).
-     *
-     * @return array{used: int, cap: int}
-     */
-    private function storage(User $user): array
-    {
-        $meter = app(UsageMeter::class);
-
-        return ['used' => $meter->storageUsedBytes($user), 'cap' => $meter->storageCapBytes($user)];
     }
 
     private function answer(MeetRecording $rec): array

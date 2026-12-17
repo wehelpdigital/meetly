@@ -3,13 +3,13 @@
     signed-in user made, as cards or rows. Search and sort run in the page
     (Alpine); while a recording is saving or a transcript / AI pass / summary is
     on its way, the rows refresh from recordings.list every 8 seconds. A
-    recording that is not uploaded (status local: kept on the host's computer,
-    or its upload failed) says so, with no spinner, and how to upload it.
+    recording saved on the host's computer (status local: recordings are no
+    longer uploaded) says so, with no spinner; those uploaded before play here.
 --}}
 @php
     $config = ['rows' => $rows, 'storage' => $storage, 'list' => route('recordings.list')];
 @endphp
-<x-layouts.app title="Recordings" heading="Recordings" subheading="Every meeting you recorded and uploaded, with its transcript, AI summary and highlight clips.">
+<x-layouts.app title="Recordings" heading="Recordings" subheading="Every meeting you recorded. Recordings are saved on your computer, in the folder you choose when you press Record.">
     <div x-data="recordingLibrary(@js($config))" x-init="start()" class="space-y-6">
         {{-- Storage meter --}}
         <div class="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -43,7 +43,7 @@
                     <span class="absolute -top-1 -right-1 grid size-6 place-items-center rounded-full bg-accent-500 ring-4 ring-white"><span class="size-2 rounded-full bg-white"></span></span>
                 </span>
                 <h2 class="mt-6 text-xl font-extrabold text-ink-900">No recordings yet</h2>
-                <p class="mt-2 max-w-md text-ink-600">Start a meeting and press <strong>Record</strong>. When you stop, it is saved on your computer and you choose whether to upload it here. Then make a transcript, an AI summary and highlight clips whenever you like.</p>
+                <p class="mt-2 max-w-md text-ink-600">Start a meeting and press <strong>Record</strong>. It is saved on your computer, in a folder you choose (Videos, say), and listed here.</p>
                 <div class="mt-6 flex flex-wrap justify-center gap-3">
                     <form method="POST" action="{{ route('meetings.instant') }}">
                         @csrf
@@ -180,9 +180,9 @@
                         };
                         return list.sort(by[this.sort] || by.new);
                     },
-                    localHint: 'Saved on the computer that recorded it. Open the meeting room there to upload or download it.',
+                    localHint: 'Saved on the computer that recorded it, in the folder chosen there.',
                     statusLabel(s) {
-                        return { recording: 'Recording', uploading: 'Uploading', local: 'Not uploaded', failed: 'Failed', ready: 'Ready' }[s] || s;
+                        return { recording: 'Recording', uploading: 'Saving', local: 'On your computer', failed: 'Failed', ready: 'Ready' }[s] || s;
                     },
                     statusClass(s) {
                         return {

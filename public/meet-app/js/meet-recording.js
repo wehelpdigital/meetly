@@ -12,8 +12,8 @@
  * while the recording is still saving or a transcript / AI pass / summary is
  * on its way (TranscribeRecording / FindClips / SummarizeRecording, or
  * recordings:run). Nothing is transcribed or sent to AI unless a button here
- * is pressed. A recording that is not uploaded (status local) says it is on
- * the computer that recorded it, and how to upload it from the meeting room.
+ * is pressed. A recording saved on the host's computer (status local:
+ * recordings are no longer uploaded) says so; one uploaded before plays here.
  *
  * The plan shows here as it is enforced on the server: a transcript uses
  * the plan's AI minutes, AI clips and summaries come with Starter and up;
@@ -406,13 +406,12 @@
         const out = [];
         if (r.state === 'recording' || r.state === 'uploading') {
             out.push(note('busy', r.state === 'recording'
-                ? 'This meeting is still being recorded. The video shows up here once the host stops recording and uploads it.'
-                : 'This recording is being saved and uploaded from the host’s browser. Keep that tab open until it finishes.'));
+                ? 'This meeting is still being recorded, on the host’s computer.'
+                : 'This recording is being saved on the host’s computer. Keep that tab open until it finishes.'));
         } else if (r.state === 'local') {
             const room = d.room && d.room.url ? ' <a class="mr-link" href="' + esc(d.room.url) + '">Open the meeting room ' + ico('arrow-up-right') + '</a>' : '';
-            out.push(note('warn', '<strong>Not uploaded.</strong> This recording is saved on the computer that recorded it, not in your library yet.'
-                + (r.error ? ' ' + esc(r.error) : '')
-                + ' To upload it (or download it), open the meeting room on that computer, in the same browser, and go to Studio › Record.' + room));
+            out.push(note('warn', '<strong>Saved on your computer.</strong> This recording is on the computer that recorded it, in the folder chosen there: Meetly does not keep a copy.'
+                + (r.error ? ' ' + esc(r.error) : '') + room));
         } else if (r.state === 'failed') {
             out.push(note('error', '<strong>The recording did not finish saving.</strong> ' + esc(r.error || '')));
         }
@@ -478,7 +477,7 @@
                 const how = d.ai.configured ? (d.ai.transcription.enough ? SOURCE[d.ai.transcribe] : SOURCE.captions) : SOURCE.captions;
                 html = ico('file-text', 'mr-empty-ico') + '<p class="mr-empty-title">No transcript yet.</p><p class="mr-empty-text">'
                     + (d.video || d.audio || d.ai.hasCaptions ? 'Press Transcribe (it uses ' + esc(how) + '), or Summarize: it is transcribed first.'
-                        : (r.state === 'local' ? 'It can be made once the recording is uploaded from the computer that recorded it.' : 'It can be made once the video is saved.')) + '</p>';
+                        : (r.state === 'local' ? 'The video is on the computer that recorded it, so there is nothing here to transcribe.' : 'It can be made once the video is saved.')) + '</p>';
             }
             box.innerHTML = '<div class="mr-empty">' + html + '</div>';
             return;

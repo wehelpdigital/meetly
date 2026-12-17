@@ -3,7 +3,6 @@
 namespace Tests\Feature\Recordings;
 
 use App\Models\MeetMedia;
-use App\Models\MeetRecording;
 use App\Models\MeetUpload;
 use App\Models\User;
 use App\Services\Media\MediaStorage;
@@ -11,21 +10,18 @@ use App\Services\Meet\MeetRooms;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
-use Tests\Feature\Meet\MakesMeetings;
 use Tests\TestCase;
 
 /**
- * A recording's upload into the library (MediaController + MediaUploads, sent
- * by Studio.upload): small chunks that arrive within the host's request time
- * limit, a chunk out of step answered with the one the server expects, a
- * chunk cut short refused so it is sent again, a stored file that is not
- * whole thrown away so the upload starts over, and a video whose stored copy
- * is not whole never attached to a recording. The host is told the
- * library's storage before being asked whether to upload.
+ * A video's upload into the library (MediaController + MediaUploads, sent by
+ * Studio.upload: a clip, an edited copy, the Studio's media; meetings'
+ * recordings stay on the host's computer): small chunks that arrive within
+ * the request time limit, a chunk out of step answered with the one the
+ * server expects, a chunk cut short refused so it is sent again, and a stored
+ * file that is not whole thrown away so the upload starts over.
  */
 class RecordingUploadTest extends TestCase
 {
-    use MakesMeetings;
     use MakesRecordings;
     use RefreshDatabase;
 
@@ -99,38 +95,6 @@ class RecordingUploadTest extends TestCase
         $this->assertSame('failed', MeetMedia::sole()->status);
         $this->assertFalse(MediaStorage::disk()->exists($upload->path));
         $this->assertFileDoesNotExist(MediaStorage::localPath($upload->path).'.part');
-    }
-
-    public function test_a_video_whose_stored_copy_is_not_whole_is_not_attached(): void
-    {
-        $owner = User::factory()->create();
-        $room = $this->meetRoom($owner);
-        $id = $this->actingAs($owner)->postJson(route('meet-rec.begin'), ['code' => $room->code])->json('data.id');
-        $video = $this->makeMedia($owner, ['kind' => 'video']);
-        MediaStorage::disk()->delete($video->path);
-
-        $this->actingAs($owner)->postJson(route('meet-rec.attach'), ['id' => $id, 'kind' => 'video', 'mediaId' => $video->id])
-            ->assertStatus(409)->assertJsonPath('message', 'The uploaded copy is not whole in Meetly’s storage, so it was not kept. Upload it again: your copy on this computer is fine.');
-
-        $this->assertSame('recording', MeetRecording::findOrFail($id)->status);
-        $this->assertNull(MeetRecording::findOrFail($id)->mediaId);
-        $this->assertSame('failed', $video->fresh()->status);
-    }
-
-    public function test_the_host_is_told_the_librarys_storage_before_the_upload_question(): void
-    {
-        $owner = User::factory()->create();
-        $room = $this->meetRoom($owner);
-        $this->makeMedia($owner, ['kind' => 'video'], str_repeat('v', 5000));
-
-        $begin = $this->actingAs($owner)->postJson(route('meet-rec.begin'), ['code' => $room->code])->assertOk();
-        $begin->assertJsonPath('data.storage.used', 5000);
-        $this->assertGreaterThan(0, $begin->json('data.storage.cap'));
-
-        $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $begin->json('data.id'), 'status' => 'local'])
-            ->assertOk()->assertJsonPath('data.status', 'local')->assertJsonPath('data.storage.used', 5000);
-        $this->actingAs($owner)->postJson(route('meet-rec.update'), ['id' => $begin->json('data.id'), 'status' => 'uploading'])
-            ->assertOk()->assertJsonMissingPath('data.storage');
     }
 
     private function startUpload(User $owner, int $size): TestResponse
