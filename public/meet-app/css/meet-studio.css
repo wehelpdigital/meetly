@@ -212,3 +212,7 @@
 .mt-cta-net { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--mt-line); border-radius: 20px; background: transparent; color: var(--mt-sub); font-size: 11.5px; font-weight: 600; }
 .mt-cta-net span { width: 8px; height: 8px; border-radius: 50%; }
 .mt-cta-net.is-on { border-color: var(--mt-accent); background: rgba(110, 91, 255, .2); color: #fff; }
+.mt-cta-logo .form-label { display: block; }
+.mt-cta-logo-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.mt-cta-logo-pic { display: grid; place-items: center; width: 56px; height: 34px; padding: 3px; border-radius: 7px; background: #fff; overflow: hidden; }
+.mt-cta-logo-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }

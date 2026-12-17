@@ -11,6 +11,8 @@
  *
  *   ctas: [{id, t: subscribe|like|comment|follow|website|custom,
  *           title, sub, handle, url, nets: [network keys], icon (emoji), like: bool (subscribe: Like first),
+ *           logo: ''|brand|own (the brand's logo from Settings › Brand, or one uploaded for it;
+ *           none set: a Subscribe shows the brand's, the others none), logoImg: {mid, src} (own),
  *           pos: bl|bc|br|tl|tc|tr|c, size: s|m|l, look: light|dark|brand, sound: bool,
  *           every (minutes), random: bool, dur (seconds), first (minutes),
  *           run: {since (stage clock), seed} while on a loop,
@@ -21,6 +23,8 @@
  * sees the same pop-up at the same time, the recording has it, it keeps
  * going when a host reloads, and two hosts never double it. The sounds (a
  * click, the bell) play in each browser as the pop-up does its thing.
+ * A logo pops in with each one: in Subscribe's avatar, at the end of a
+ * Like, Comment or own card, above a Follow and beside a Website.
  */
 (function () {
     'use strict';
@@ -70,7 +74,7 @@
         const T = TYPES[t];
         const base = { t, pos: T.pos, size: 'm', look: 'light', sound: true, every: 5, random: true, dur: T.dur, first: 1 };
         const name = brandName();
-        if (t === 'subscribe') return Object.assign(base, { title: name || 'My channel', sub: 'New episodes every week', like: true });
+        if (t === 'subscribe') return Object.assign(base, { title: name || 'My channel', sub: 'New episodes every week', like: true, logo: 'brand' });
         if (t === 'like') return Object.assign(base, { title: 'Enjoying the show?', sub: 'Hit like, it really helps' });
         if (t === 'comment') return Object.assign(base, { title: 'Leave a comment', sub: 'Tell us what you think below' });
         if (t === 'follow') return Object.assign(base, { title: 'Follow us', handle: handleOf(name), nets: ['youtube', 'instagram', 'tiktok', 'facebook'] });
@@ -166,6 +170,112 @@
     function textW(g, f, text, max) {
         g.font = f;
         return Math.min(max, g.measureText(String(text || '')).width);
+    }
+
+    // ------------------------------------------------------------------
+    // The logo: the brand's (Settings › Brand) or one uploaded for the pop-up
+    // ------------------------------------------------------------------
+
+    /** Which logo a pop-up shows: '' | brand | own (a Subscribe from before there was a choice keeps the brand's). */
+    const logoMode = (c) => (c.logo === undefined || c.logo === null ? (c.t === 'subscribe' ? 'brand' : '') : ['brand', 'own'].includes(c.logo) ? c.logo : '');
+    const pictures = new Map();
+    function picture(src) {
+        let img = pictures.get(src);
+        if (!img) {
+            img = new Image();
+            img.crossOrigin = 'anonymous'; // a logo without CORS stays out instead of breaking the recording
+            img.decoding = 'async';
+            img.src = src;
+            pictures.set(src, img);
+            if (pictures.size > 30) pictures.delete(pictures.keys().next().value);
+        }
+        return img.complete && img.naturalWidth ? img : null;
+    }
+    const lastLogo = new Map(); // cta id -> the logo it last showed: kept on while a renewed link loads
+    /** The pop-up's logo once it has loaded, or null. */
+    function logoOf(c) {
+        const mode = logoMode(c);
+        if (mode === 'brand') return (Meet.brandColors && Meet.brandColors().logo) || null;
+        if (mode !== 'own' || !c.logoImg || !c.logoImg.src) return null;
+        const img = picture(String(c.logoImg.src));
+        if (img) lastLogo.set(c.id, img);
+        return img || lastLogo.get(c.id) || null;
+    }
+    const plates = new WeakMap();
+    /** What goes behind a logo: white, or dark for a light logo on a see-through background (white words, say). */
+    function plateOf(img) {
+        let bg = plates.get(img);
+        if (bg) return bg;
+        bg = '#ffffff';
+        try {
+            const n = 24, cv = document.createElement('canvas');
+            cv.width = cv.height = n;
+            const x = cv.getContext('2d', { willReadFrequently: true });
+            x.drawImage(img, 0, 0, n, n);
+            const d = x.getImageData(0, 0, n, n).data;
+            let solid = 0, clear = 0, light = 0;
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 3] < 40) {
+                    clear++;
+                    continue;
+                }
+                solid++;
+                if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] > 215) light++;
+            }
+            if (clear > n * n * 0.15 && solid && light / solid > 0.7) bg = '#15172e';
+        } catch (e) { /* a picture the page can't read: white */ }
+        plates.set(img, bg);
+        return bg;
+    }
+    /** The logo's plate, maxH high and at most maxW wide, the logo fitted in it: {img, w, h, iw, ih, bg} or null. */
+    function logoBox(c, maxW, maxH, pad) {
+        const img = logoOf(c);
+        if (!img) return null;
+        const k = Math.min((maxW - pad * 2) / img.naturalWidth, (maxH - pad * 2) / img.naturalHeight);
+        const iw = img.naturalWidth * k, ih = img.naturalHeight * k;
+        return { img, iw, ih, w: Math.max(maxH, iw + pad * 2), h: maxH, bg: plateOf(img) };
+    }
+    /** The logo on its plate, top left at (x, y): it pops in at `at` seconds with a wobble, then a shine passes over it. */
+    function drawLogo(g, P, b, x, y, local, at, round) {
+        const p = (local - at) / 0.5;
+        if (p <= 0) return;
+        const wob = Math.sin(p * 8) * 0.14 * Math.max(0, 1 - p / 1.4);
+        g.save();
+        g.globalAlpha *= clamp(p * 3, 0, 1);
+        g.translate(x + b.w / 2, y + b.h / 2);
+        g.rotate(wob);
+        g.scale(back(p), back(p));
+        g.save();
+        g.shadowColor = 'rgba(0,0,0,.2)';
+        g.shadowBlur = 8;
+        g.shadowOffsetY = 2;
+        if (round) {
+            g.beginPath();
+            g.arc(0, 0, b.h / 2, 0, TAU);
+        } else {
+            rr(g, -b.w / 2, -b.h / 2, b.w, b.h, Math.min(14, b.h * 0.27));
+        }
+        g.fillStyle = b.bg;
+        g.fill();
+        g.restore();
+        if (b.bg === P.card) {
+            g.strokeStyle = 'rgba(15,16,36,0.10)';
+            g.lineWidth = 1;
+            g.stroke();
+        }
+        g.clip();
+        g.drawImage(b.img, -b.iw / 2, -b.ih / 2, b.iw, b.ih);
+        const sp = (local - at - 0.6) / 0.55;
+        if (sp > 0 && sp < 1) {
+            const sx = -b.w / 2 - 30 + sp * (b.w + 60);
+            const gr = g.createLinearGradient(sx - 26, 0, sx + 26, 0);
+            gr.addColorStop(0, 'rgba(255,255,255,0)');
+            gr.addColorStop(0.5, 'rgba(255,255,255,0.55)');
+            gr.addColorStop(1, 'rgba(255,255,255,0)');
+            g.fillStyle = gr;
+            g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+        }
+        g.restore();
     }
 
     /** The classic arrow pointer, its tip at (x, y). */
@@ -526,7 +636,7 @@
 
     KINDS.subscribe = {
         layout(g, c) {
-            const pad = 14, av = 56, tx = pad + av + 12;
+            const pad = 14, lg = logoBox(c, 110, 56, 8), av = lg ? lg.w : 56, tx = pad + av + 12;
             const tw = titlesW(g, c, 240);
             const subW = textW(g, font(800, 15), 'SUBSCRIBED', 300) + 52;
             let x = tx + tw + 18;
@@ -537,7 +647,7 @@
             const w = bell.x + 44 + pad, h = 84;
             const order = (like ? [like] : []).concat([sub, bell]);
             order.forEach((b, i) => (b.at = 1.05 + i * 0.85));
-            return { w, h, pad, av, tx, tw, like, sub, bell, order };
+            return { w, h, pad, av, lg, tx, tw, like, sub, bell, order };
         },
         cues(c, L) {
             return [[0.05, 'pop']].concat(L.order.map((b) => [b.at + 0.03, 'click'])).concat([[L.bell.at + 0.08, 'ding']]);
@@ -545,19 +655,14 @@
         draw(g, c, L, local, D, P) {
             const { h, pad, av, tx, tw } = L;
             const by = 20, bh = 44;
-            // avatar: the brand's logo, or its first letter
-            const b = Meet.brandColors ? Meet.brandColors() : {};
-            const ax = pad + av / 2, ay = h / 2;
-            g.save();
-            g.beginPath();
-            g.arc(ax, ay, av / 2, 0, TAU);
-            if (b.logo) {
-                g.fillStyle = '#ffffff';
-                g.fill();
-                g.clip();
-                const iw = b.logo.naturalWidth, ih = b.logo.naturalHeight, s = Math.min((av - 10) / iw, (av - 10) / ih);
-                g.drawImage(b.logo, ax - iw * s / 2, ay - ih * s / 2, iw * s, ih * s);
+            // avatar: the logo (it pops in), or the channel's first letter
+            if (L.lg) {
+                drawLogo(g, P, L.lg, pad, (h - L.lg.h) / 2, local, 0.1, L.lg.w <= L.lg.h + 0.5);
             } else {
+                const ax = pad + av / 2, ay = h / 2;
+                g.save();
+                g.beginPath();
+                g.arc(ax, ay, av / 2, 0, TAU);
                 g.fillStyle = P.primary;
                 g.fill();
                 g.fillStyle = P.onPrimary;
@@ -565,8 +670,8 @@
                 g.textAlign = 'center';
                 g.textBaseline = 'middle';
                 g.fillText((String(c.title || 'M').trim().charAt(0) || 'M').toUpperCase(), ax, ay + 1);
+                g.restore();
             }
-            g.restore();
             titles(g, P, tx, h, c.title, c.sub, tw, (local - 0.15) / 0.4);
 
             const press = (bt) => 1 - 0.1 * bump(local - bt.at - 0.02, 0.22);
@@ -665,8 +770,8 @@
 
     KINDS.like = {
         layout(g, c) {
-            const pad = 14, ic = 58, tx = pad + ic + 14, tw = titlesW(g, c, 300);
-            return { w: tx + tw + pad + 6, h: 86, pad, ic, tx, tw, at: 1.1 };
+            const pad = 14, ic = 58, tx = pad + ic + 14, tw = titlesW(g, c, 300), lg = logoBox(c, 140, 58, 8);
+            return { w: tx + tw + (lg ? 18 + lg.w + pad : pad + 6), h: 86, pad, ic, tx, tw, at: 1.1, lg, lx: tx + tw + 18 };
         },
         cues(c, L) {
             return [[0.05, 'pop'], [L.at + 0.03, 'click'], [L.at + 0.1, 'bubble']];
@@ -695,6 +800,7 @@
                 g.restore();
             }
             titles(g, P, L.tx, L.h, c.title, c.sub, L.tw, (local - 0.2) / 0.4);
+            if (L.lg) drawLogo(g, P, L.lg, L.lx, (L.h - L.lg.h) / 2, local, 0.35);
             const p = pointerAt([{ x: cx + 4, y: cy + 6, at: L.at }], [L.w * 0.5, L.h + 50], [cx + 60, L.h + 60], local);
             if (p) {
                 ripple(g, cx + 4, cy + 6, local - L.at - 0.02);
@@ -706,8 +812,8 @@
 
     KINDS.comment = {
         layout(g, c) {
-            const pad = 14, ic = 60, tx = pad + ic + 14, tw = titlesW(g, c, 320);
-            return { w: tx + tw + pad + 6, h: 86, pad, ic, tx, tw };
+            const pad = 14, ic = 60, tx = pad + ic + 14, tw = titlesW(g, c, 320), lg = logoBox(c, 140, 58, 8);
+            return { w: tx + tw + (lg ? 18 + lg.w + pad : pad + 6), h: 86, pad, ic, tx, tw, lg, lx: tx + tw + 18 };
         },
         cues() {
             return [[0.12, 'bubble']];
@@ -754,6 +860,7 @@
             }
             g.restore();
             titles(g, P, L.tx, L.h, c.title, c.sub, L.tw, (local - 0.2) / 0.4);
+            if (L.lg) drawLogo(g, P, L.lg, L.lx, (L.h - L.lg.h) / 2, local, 0.35);
         },
     };
 
@@ -766,22 +873,24 @@
             const rowW = Math.min(nets.length, per) * s + Math.max(0, Math.min(nets.length, per) - 1) * gap;
             const head = textW(g, font(800, 13), String(c.title || '').toUpperCase(), 360);
             const handle = textW(g, font(800, 27), c.handle, 360);
-            const cw = Math.max(head, handle, rowW, 120);
-            const h = pad + 14 + 10 + 30 + (rows ? 14 + rows * s + (rows - 1) * gap : 0) + pad;
-            return { w: cw + pad * 2, h, pad, s, gap, nets, per, rows };
+            const lg = logoBox(c, 200, 50, 7), top = lg ? lg.h + 12 : 0;
+            const cw = Math.max(head, handle, rowW, 120, lg ? lg.w : 0);
+            const h = pad + top + 14 + 10 + 30 + (rows ? 14 + rows * s + (rows - 1) * gap : 0) + pad;
+            return { w: cw + pad * 2, h, pad, s, gap, nets, per, rows, lg, top };
         },
         cues(c, L) {
             return [[0.05, 'pop']].concat(L.nets.length ? [[0.55, 'bubble']] : []);
         },
         draw(g, c, L, local, D, P) {
-            const cx = L.w / 2;
+            const cx = L.w / 2, top = L.pad + L.top;
+            if (L.lg) drawLogo(g, P, L.lg, cx - L.lg.w / 2, L.pad, local, 0.08);
             g.save();
             g.textAlign = 'center';
             g.textBaseline = 'alphabetic';
             g.globalAlpha *= ease((local - 0.15) / 0.3);
             g.fillStyle = P.accentText;
             g.font = font(800, 13);
-            g.fillText(fit(g, String(c.title || '').toUpperCase(), L.w - L.pad * 2), cx, L.pad + 12);
+            g.fillText(fit(g, String(c.title || '').toUpperCase(), L.w - L.pad * 2), cx, top + 12);
             g.restore();
             // the handle, typed in
             const handle = String(c.handle || '');
@@ -792,7 +901,7 @@
             g.fillStyle = P.ink;
             g.textAlign = 'left';
             const full = Math.min(g.measureText(handle).width, L.w - L.pad * 2);
-            const hx = cx - full / 2, hy = L.pad + 14 + 10 + 22;
+            const hx = cx - full / 2, hy = top + 14 + 10 + 22;
             const text = fit(g, shown, L.w - L.pad * 2);
             g.fillText(text, hx, hy);
             if (typing < 1.6 && Math.floor(local * 2.6) % 2 === 0) {
@@ -802,7 +911,7 @@
             }
             g.restore();
             // the networks pop in one by one, then hop now and then
-            const y0 = L.pad + 14 + 10 + 30 + 14;
+            const y0 = top + 14 + 10 + 30 + 14;
             L.nets.forEach((key, i) => {
                 const row = Math.floor(i / L.per), col = i % L.per;
                 const inRow = Math.min(L.per, L.nets.length - row * L.per);
@@ -828,13 +937,13 @@
 
     KINDS.website = {
         layout(g, c) {
-            const pad = 16, bar = 46;
+            const pad = 16, bar = 46, ch = 14 + 10 + bar;
             const head = textW(g, font(800, 13), String(c.title || '').toUpperCase(), 380);
             const url = textW(g, font(800, 19), c.url, 330);
             const barW = 16 + 18 + 10 + url + 16 + 34 + 6;
-            const w = pad * 2 + Math.max(head, barW, 200);
+            const lg = logoBox(c, 130, ch, 8), cl = pad + (lg ? lg.w + 16 : 0), cw = Math.max(head, barW, 200);
             const typed = 0.4 + Math.max(0.3, String(c.url || '').length * 0.04);
-            return { w, h: pad + 14 + 10 + bar + pad, pad, bar, url, typed, at: typed + 0.75 };
+            return { w: cl + cw + pad, h: pad + ch + pad, pad, bar, url, typed, at: typed + 0.75, lg, cl, cw };
         },
         cues(c, L) {
             return [[0.05, 'pop'], [L.at + 0.03, 'click']];
@@ -846,9 +955,10 @@
             g.font = font(800, 13);
             g.textAlign = 'left';
             g.textBaseline = 'alphabetic';
-            g.fillText(fit(g, String(c.title || '').toUpperCase(), L.w - L.pad * 2), L.pad + 4, L.pad + 12);
+            g.fillText(fit(g, String(c.title || '').toUpperCase(), L.cw - 4), L.cl + 4, L.pad + 12);
             g.restore();
-            const bx = L.pad, by = L.pad + 24, bw = L.w - L.pad * 2;
+            if (L.lg) drawLogo(g, P, L.lg, L.pad, L.pad, local, 0.1);
+            const bx = L.cl, by = L.pad + 24, bw = L.cw;
             const flash = bump(local - L.at - 0.05, 0.6);
             g.save();
             rr(g, bx, by, bw, L.bar, L.bar / 2);
@@ -912,8 +1022,8 @@
 
     KINDS.custom = {
         layout(g, c) {
-            const pad = 14, ic = 58, tx = pad + ic + 14, tw = titlesW(g, c, 340);
-            return { w: tx + tw + pad + 6, h: 86, pad, ic, tx, tw };
+            const pad = 14, ic = 58, tx = pad + ic + 14, tw = titlesW(g, c, 340), lg = logoBox(c, 140, 58, 8);
+            return { w: tx + tw + (lg ? 18 + lg.w + pad : pad + 6), h: 86, pad, ic, tx, tw, lg, lx: tx + tw + 18 };
         },
         cues() {
             return [[0.05, 'pop']];
@@ -938,6 +1048,7 @@
             g.fillText(str(c.icon, 8) || '⭐', 0, 2);
             g.restore();
             titles(g, P, L.tx, L.h, c.title, c.sub, L.tw, (local - 0.2) / 0.4);
+            if (L.lg) drawLogo(g, P, L.lg, L.lx, (L.h - L.lg.h) / 2, local, 0.35);
             void D;
         },
     };
@@ -1097,13 +1208,65 @@
                 return;
             }
             let v = el.type === 'checkbox' ? el.checked : el.value;
-            if (key === 'every' || key === 'dur' || key === 'first') v = Number(v) || 0;
+            if (key === 'logo') v = ['brand', 'own'].includes(v) ? v : '';
+            else if (key === 'every' || key === 'dur' || key === 'first') v = Number(v) || 0;
             else if (key === 'icon') v = str(v.trim(), 8);
             else if (typeof v === 'string') v = str(v.trim(), key === 'url' || key === 'sub' ? 80 : 60);
             c[key] = v;
             // a new timing starts the loop again from now (its first show after "First one after")
             if (TIMING.includes(key) && c.run) c.run.since = Math.round(t * 100) / 100;
         });
+    }
+
+    const C = Meet.C;
+    const canUpload = () => !!(C.ticket && window.Studio && Studio.upload && C.rec && C.rec.mediaLink);
+    /** A big logo brought down to what a pop-up needs (800 × 400 at most, its see-through parts kept). */
+    async function fitLogo(file) {
+        if (!window.createImageBitmap || !/^image\/(png|jpeg|webp)$/.test(file.type)) return file;
+        const bmp = await createImageBitmap(file);
+        const k = Math.min(1, 800 / bmp.width, 400 / bmp.height);
+        if (k >= 1) {
+            bmp.close();
+            return file;
+        }
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(bmp.width * k));
+        cv.height = Math.max(1, Math.round(bmp.height * k));
+        cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+        bmp.close();
+        const blob = await new Promise((done) => cv.toBlob(done, 'image/png'));
+        return blob ? new File([blob], file.name.replace(/\.[a-z0-9]+$/i, '') + '.png', { type: 'image/png' }) : file;
+    }
+    /** A logo for one pop-up: into the owner's library, then its link into the pop-up (renewed like the other pictures). */
+    async function uploadLogo(id, file) {
+        const say = (html) => {
+            const el = document.querySelector('[data-cta-logo-note="' + CSS.escape(id) + '"]');
+            if (el) el.innerHTML = html;
+        };
+        if (!/^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(file.type)) {
+            Meet.toast('error', 'Pick a picture for the logo: PNG, JPG, WebP or SVG.');
+            return;
+        }
+        const busy = (p) => say('<i class="bx bx-loader-alt bx-spin"></i> Uploading… ' + Math.round(p * 100) + '%');
+        busy(0);
+        try {
+            file = await fitLogo(file).catch(() => file);
+            const m = await Studio.upload(file, { name: file.name, source: 'upload' }, busy);
+            const res = await Studio.get(C.rec.mediaLink, { id: m.id });
+            const link = res && res.data;
+            if (!link || !link.url) throw new Error('The logo was saved, but its link did not come back. Try again.');
+            picture(link.url); // loading before it shows
+            editCtas((list) => {
+                const c = byId(list, id);
+                if (!c) return;
+                c.logo = 'own';
+                c.logoImg = { mid: m.id, src: link.url };
+            });
+            say('');
+        } catch (err) {
+            say('');
+            Meet.toast('error', err.message || 'The logo could not be uploaded.');
+        }
     }
 
     // ------------------------------------------------------------------
@@ -1128,6 +1291,26 @@
     const select = (id, key, label, list, cur, col) => '<div class="' + (col || 'col-6') + '"><label class="form-label small" for="mtCta' + key + id + '">' + label + '</label><select class="form-select form-select-sm" id="mtCta' + key + id + '" data-cta-f="' + key + '" data-id="' + esc(id) + '">' + opts(list, cur) + '</select></div>';
     const toggle = (id, key, label, on) => '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtCta' + key + id + '" data-cta-f="' + key + '" data-id="' + esc(id) + '"' + (on ? ' checked' : '') + '><label class="form-check-label" for="mtCta' + key + id + '">' + label + '</label></div>';
 
+    const LOGO_WHERE = { subscribe: 'in the round picture', follow: 'on top', website: 'beside the address' };
+    /** The Logo choice: none, the brand's (Settings › Brand) or one uploaded for this pop-up. */
+    function logoField(c) {
+        const id = c.id, mode = logoMode(c), brand = !!(C.brand && C.brand.logoUrl);
+        const opt = (v, label, off) => '<option value="' + v + '"' + (mode === v ? ' selected' : '') + (off ? ' disabled' : '') + '>' + esc(label) + '</option>';
+        let h = '<div class="mt-cta-logo mt-2"><label class="form-label small mb-1" for="mtCtalogo' + esc(id) + '">Logo <span class="text-secondary">(it pops in ' + (LOGO_WHERE[c.t] || 'at the end') + ')</span></label>'
+            + '<select class="form-select form-select-sm" id="mtCtalogo' + esc(id) + '" data-cta-f="logo" data-id="' + esc(id) + '">'
+            + opt('', 'No logo') + opt('brand', brand ? 'My brand logo' : 'My brand logo (add one in Settings › Brand)', !brand && mode !== 'brand') + opt('own', 'A logo I upload') + '</select>';
+        if (mode === 'own') {
+            const src = c.logoImg && c.logoImg.src ? String(c.logoImg.src) : '';
+            h += '<div class="mt-cta-logo-row">' + (src ? '<span class="mt-cta-logo-pic"><img src="' + esc(src) + '" alt=""></span>' : '')
+                + (canUpload()
+                    ? '<label class="btn btn-sm btn-outline-light mb-0"><i class="bx bx-upload"></i> ' + (src ? 'Change it' : 'Upload a logo') + '<input type="file" data-cta-logo="' + esc(id) + '" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden></label>'
+                    : (src ? '' : '<span class="small text-secondary">The room’s owner can upload one.</span>'))
+                + '<span class="small text-secondary" data-cta-logo-note="' + esc(id) + '"></span></div>';
+        } else if (mode === 'brand' && !brand) {
+            h += '<div class="small text-secondary mt-1">You have no brand logo yet: add one in Settings › Brand, or upload one here.</div>';
+        }
+        return h + '</div>';
+    }
     function editor(c) {
         const id = c.id;
         let h = '<div class="mt-cta-ed"><div class="row g-2">';
@@ -1144,6 +1327,7 @@
             h += '<div class="form-label small mt-2 mb-1">Where to follow you</div><div class="mt-cta-nets">'
                 + Object.keys(NETS).map((k) => '<button type="button" class="mt-cta-net' + (nets.has(k) ? ' is-on' : '') + '" data-cta-f="net" data-net="' + k + '" data-id="' + esc(id) + '" aria-pressed="' + nets.has(k) + '"><span style="background:' + NETS[k][1] + '"></span>' + esc(NETS[k][0]) + '</button>').join('') + '</div>';
         }
+        h += logoField(c);
         if (c.t === 'subscribe') h += '<div class="mt-switches mt-2">' + toggle(id, 'like', 'Click Like first, then Subscribe and the bell', c.like !== false) + '</div>';
         h += '<div class="row g-2 mt-1">'
             + select(id, 'pos', 'Where', POS, c.pos)
@@ -1185,7 +1369,7 @@
     }
 
     const body = () => document.querySelector('#mtStudio details[data-sec="cta"] .mt-sec-body');
-    const typing = (el) => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button'].includes(el.type)));
+    const typing = (el) => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button', 'file'].includes(el.type)));
     let shownSig = null;
     function render(force) {
         const b = body();
@@ -1201,6 +1385,7 @@
         render(false);
         const t = Meet.stageT();
         for (const c of ctas()) {
+            logoOf(c); // loading it before it shows
             const w = whenOf(c, t);
             const el = document.querySelector('[data-cta-when="' + CSS.escape(c.id) + '"]');
             if (el && el.textContent !== w.text) el.textContent = w.text;
@@ -1227,7 +1412,10 @@
         const el = e.target;
         if (!el.dataset || !Meet.isHost()) return;
         if (el.dataset.ctaRun) setRun(el.dataset.ctaRun, el.checked);
-        else if (el.dataset.ctaF && el.dataset.ctaF !== 'net') setField(el.dataset.id, el.dataset.ctaF, el);
+        else if (el.dataset.ctaLogo) {
+            if (el.files && el.files[0]) uploadLogo(el.dataset.ctaLogo, el.files[0]);
+            el.value = '';
+        } else if (el.dataset.ctaF && el.dataset.ctaF !== 'net') setField(el.dataset.id, el.dataset.ctaF, el);
     });
     Meet.on('scene-applied', refresh);
     setInterval(refresh, 1000);

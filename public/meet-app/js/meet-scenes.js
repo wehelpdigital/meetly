@@ -1112,6 +1112,7 @@
             if (o.card && o.card.img && o.card.img.mid && o.card.img.src) out.push([o.card.img, 'src']);
             if (o.music && o.music.mid && o.music.url) out.push([o.music, 'url']);
             for (const m of o.media || []) if (m && m.mid && m.url) out.push([m, 'url']);
+            for (const c of Array.isArray(o.ctas) ? o.ctas : []) if (c && c.logoImg && c.logoImg.mid && c.logoImg.src) out.push([c.logoImg, 'src']);
         };
         look(sc);
         for (const s of Array.isArray(sc.scenes) ? sc.scenes : []) {
