@@ -265,7 +265,7 @@
 @if ($large)
 <script src="{{ $v('meet-app/vendor/livekit-client.umd.js') }}"></script>
 @endif
-@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'] as $file)
+@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'] as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

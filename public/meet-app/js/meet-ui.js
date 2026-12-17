@@ -1699,6 +1699,7 @@
             + sec('sounds', 'Sound effects', 'bx-volume-full', sounds)
             + sec('cards', 'Full-screen cards', 'bx-slideshow', cards)
             + sec('text', 'Names, timer & pinned chat', 'bx-text', text)
+            + (Meet.cta ? sec('cta', 'Calls to action', 'bx-bell-plus', Meet.cta.panel()) : '')
             + (Meet.sponsors ? sec('sponsors', 'Sponsors', 'bx-award', Meet.sponsors.panel()) : '')
             + sec('record', 'Record', 'bx-radio-circle-marked', rec);
         refreshStudioState();
@@ -1908,6 +1909,7 @@
         refreshCardForm();
         renderRecState();
         if (Meet.sponsors) Meet.sponsors.refresh();
+        if (Meet.cta) Meet.cta.refresh();
     }
 
     document.addEventListener('change', (e) => {

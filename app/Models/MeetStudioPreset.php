@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A whole Studio setup an account saved to load into any of its rooms: every
  * scene with its sources and its own look, effects, music and banner, plus
  * the sponsors' logos. `preset` is its JSON ({v, live, scenes: [{n, items,
- * st}], sponsors?, sponsorSet?}, see public/meet-app/js/meet-studio.js).
+ * st}], sponsors?, sponsorSet?, ctas?}, see public/meet-app/js/meet-studio.js).
  * Library pictures keep their mediaId (`mid`), so a room renews their links.
  */
 class MeetStudioPreset extends MeetModel

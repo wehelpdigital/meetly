@@ -17,7 +17,8 @@
  *          card: {key, title, sub, until?, start}|null, chatPin: {name, body, start}|null,
  *          timer: {label, until (server ms), dur}|null, backdrop: brand|dark|light|bg:<key>,
  *          music, media: [...], themeId,
- *          sponsors, sponsorSet, sponsor: the sponsors' logos and the one on screen (meet-sponsors.js)}
+ *          sponsors, sponsorSet, sponsor: the sponsors' logos and the one on screen (meet-sponsors.js),
+ *          ctas: calls to action (subscribe, like, comment, follow...) and when they show (meet-cta.js)}
  *
  * Meetly: the fallback look is Meetly's (violet #6E5BFF, coral #FF5C4D, ink
  * #0F1024, Plus Jakarta Sans); a Free plan's recording carries a small
@@ -1249,6 +1250,7 @@
         }
         if (!(placed && placed.card)) drawCard(g, t, P);
         if (S.drawSponsor) S.drawSponsor(g, t);
+        if (S.drawCallouts) S.drawCallouts(g, t);
         drawLogo(g);
         drawReactions(g, now);
         drawWatermark(g);
@@ -1431,6 +1433,8 @@
         for (const s of Array.isArray(scene.scenes) ? scene.scenes : []) if (s && s.st && Array.isArray(s.st.overlays)) s.st.overlays = s.st.overlays.filter((it) => R.end(it) > t - 1);
         for (const k of Object.keys(scene.lower || {})) if (scene.lower[k].end && scene.lower[k].end < t - 1) delete scene.lower[k];
         if (scene.sponsor && R.end(scene.sponsor) < t - 1) delete scene.sponsor;
+        // a call to action shown once: gone once it has played (meet-cta.js)
+        for (const c of Array.isArray(scene.ctas) ? scene.ctas : []) if (c && c.once && (c.once < t - 60 || c.once > t + 5)) delete c.once;
         return scene;
     };
 })();

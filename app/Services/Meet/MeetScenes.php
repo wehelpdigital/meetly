@@ -10,7 +10,7 @@ namespace App\Services\Meet;
  *
  *   room stage   {..., scenes: [{id, n, items: [{id, t, x, y, w, h, ...}]}], live, tr}
  *   template     {n, items: [{id, t, x, y, w, h, ...}], st?: the scene's own look}
- *   preset       {v, live, scenes: [{n, items, st}], sponsors?, sponsorSet?}: a whole Studio setup
+ *   preset       {v, live, scenes: [{n, items, st}], sponsors?, sponsorSet?, ctas?}: a whole Studio setup
  *
  * Old stages (no `scenes`) stay valid: the browser turns them into one
  * scene with a People box on load.

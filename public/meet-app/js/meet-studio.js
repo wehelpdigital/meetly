@@ -385,7 +385,7 @@
     // on the server to load into any of the account's rooms
     // ------------------------------------------------------------------
 
-    /** This room's Studio setup as a preset: {v, live, scenes: [{n, items, st}], sponsors?, sponsorSet?}. */
+    /** This room's Studio setup as a preset: {v, live, scenes: [{n, items, st}], sponsors?, sponsorSet?, ctas?}. */
     function presetOf() {
         const sc = S.scene, list = SC.list(sc), live = liveId();
         const out = {
@@ -400,6 +400,8 @@
         };
         if (Array.isArray(sc.sponsors) && sc.sponsors.length) out.sponsors = cleanCopy(sc.sponsors);
         if (sc.sponsorSet) out.sponsorSet = cleanCopy(sc.sponsorSet);
+        // calls to action: their words, look and timing (not whether they run: that's this meeting's)
+        if (Array.isArray(sc.ctas) && sc.ctas.length) out.ctas = cleanCopy(sc.ctas).map((c) => Object.assign(c, { run: undefined, once: undefined }));
         return out;
     }
     /** A preset scene's own settings, made fresh for this room's clock: effects start now, music and clips from the beginning. */
@@ -465,6 +467,7 @@
             if (live.st) SC.swapLook(sc, null, live, t);
             if (p.sponsors) sc.sponsors = cleanCopy(p.sponsors);
             if (p.sponsorSet) sc.sponsorSet = cleanCopy(p.sponsorSet);
+            if (Array.isArray(p.ctas)) sc.ctas = cleanCopy(p.ctas).slice(0, 12).map((c) => Object.assign(c, { id: Meet.uid('cta'), run: undefined, once: undefined }));
         });
         ST.editId = liveId();
         ST.sel = null;
