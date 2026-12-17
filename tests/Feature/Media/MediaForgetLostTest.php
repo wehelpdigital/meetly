@@ -103,7 +103,7 @@ class MediaForgetLostTest extends TestCase
         $user->forceFill(['avatar_path' => 'media/'.$user->id.'/avatars/me.jpg', 'brand' => ['logoPath' => 'media/'.$user->id.'/brand/logo.png']])->save();
 
         $this->artisan('media:forget-lost', ['--force' => true])
-            ->expectsOutputToContain('Removed 0 library file(s) (0 B) and forget 0 thumbnail(s), 0 profile photo(s) and 0 brand logo(s).')
+            ->expectsOutputToContain('Removed 0 library file(s) (0 B) and forgot 0 thumbnail(s), 0 profile photo(s) and 0 brand logo(s).')
             ->assertSuccessful();
 
         $user->refresh();

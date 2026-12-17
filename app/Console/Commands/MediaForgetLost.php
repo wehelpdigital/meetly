@@ -35,7 +35,7 @@ class MediaForgetLost extends Command
         [$files, $bytes, $thumbs] = $this->library($apply);
         [$photos, $logos] = $this->accounts($apply);
 
-        $this->line(($apply ? 'Removed ' : 'Would remove ').$files.' library file(s) ('.MediaStorage::humanBytes($bytes).') and forget '
+        $this->line(($apply ? 'Removed ' : 'Would remove ').$files.' library file(s) ('.MediaStorage::humanBytes($bytes).') and '.($apply ? 'forgot ' : 'forget ')
             .$thumbs.' thumbnail(s), '.$photos.' profile photo(s) and '.$logos.' brand logo(s).');
 
         return self::SUCCESS;
