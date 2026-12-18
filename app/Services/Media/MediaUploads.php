@@ -27,9 +27,7 @@ class MediaUploads
     {
         $path = MediaStorage::newPath($media->usersId, $ext);
         $driver = MediaStorage::onBucket() ? 's3' : 'local';
-        $chunk = $driver === 's3'
-            ? max(5, (int) config('meetly.media.chunk_mb', 5)) * 1024 * 1024
-            : max(1, (int) config('meetly.media.local_chunk_mb', 2)) * 1024 * 1024;
+        $chunk = self::chunkSize();
         $s3UploadId = null;
 
         if ($driver === 's3') {
@@ -47,24 +45,52 @@ class MediaUploads
             }
         }
 
-        $media->forceFill(['path' => $path, 'status' => 'uploading'])->save();
+        try {
+            $media->forceFill(['path' => $path, 'status' => 'uploading'])->save();
 
-        return MeetUpload::create([
-            'usersId' => $media->usersId,
-            'mediaId' => $media->id,
-            'uploadKey' => Str::random(48),
-            'driver' => $driver,
-            'path' => $path,
-            's3UploadId' => $s3UploadId,
-            'parts' => [],
-            'chunkSize' => $chunk,
-            'totalBytes' => $totalBytes,
-            'receivedBytes' => 0,
-            'nextPart' => 1,
-            'status' => 'open',
-            'expiresAt' => now()->addHours((int) 24),
-            'delete_status' => 'active',
-        ]);
+            return MeetUpload::create([
+                'usersId' => $media->usersId,
+                'mediaId' => $media->id,
+                'uploadKey' => Str::random(48),
+                'driver' => $driver,
+                'path' => $path,
+                's3UploadId' => $s3UploadId,
+                'parts' => [],
+                'chunkSize' => $chunk,
+                'totalBytes' => $totalBytes,
+                'receivedBytes' => 0,
+                'nextPart' => 1,
+                'status' => 'open',
+                'expiresAt' => now()->addHours((int) 24),
+                'delete_status' => 'active',
+            ]);
+        } catch (\Throwable $e) {
+            self::discardStarted($driver, $path, $s3UploadId);
+
+            throw $e;
+        }
+    }
+
+    /** The bytes in each chunk but the last: a bucket takes parts of at least 5 MiB. */
+    public static function chunkSize(): int
+    {
+        return MediaStorage::onBucket()
+            ? max(5, (int) config('meetly.media.chunk_mb', 5)) * 1024 * 1024
+            : max(1, (int) config('meetly.media.local_chunk_mb', 2)) * 1024 * 1024;
+    }
+
+    /** An upload begun in storage that could not be written down is not left behind there. */
+    private static function discardStarted(string $driver, string $path, ?string $s3UploadId): void
+    {
+        try {
+            if ($driver === 's3' && $s3UploadId) {
+                MediaStorage::s3()->abortMultipartUpload(['Bucket' => MediaStorage::bucket(), 'Key' => MediaStorage::key($path), 'UploadId' => $s3UploadId]);
+            } else {
+                @unlink(MediaStorage::localPath($path).'.part');
+            }
+        } catch (\Throwable $e) {
+            // The bucket forgets abandoned parts by itself in time.
+        }
     }
 
     /** Stores chunk $index (0-based). Returns the bytes received so far. */
@@ -184,15 +210,7 @@ class MediaUploads
     public static function abort(MeetUpload $u): void
     {
         if ($u->status === 'open') {
-            try {
-                if ($u->driver === 's3' && $u->s3UploadId) {
-                    MediaStorage::s3()->abortMultipartUpload(['Bucket' => MediaStorage::bucket(), 'Key' => MediaStorage::key($u->path), 'UploadId' => $u->s3UploadId]);
-                } else {
-                    @unlink(MediaStorage::localPath($u->path).'.part');
-                }
-            } catch (\Throwable $e) {
-                // The bucket forgets abandoned parts by itself in time.
-            }
+            self::discardStarted($u->driver, $u->path, $u->s3UploadId);
         }
         $u->forceFill(['status' => 'aborted'])->save();
         $media = $u->media;
