@@ -134,7 +134,7 @@ class MarketingController extends Controller
             'plans' => Plans::onSale(),
             'pricing' => Credits::pricing(),
             'supportEmail' => Plans::payments()['supportEmail'] ?? config('meetly.support_email'),
-            'updated' => '18 December 2026',
+            'updated' => '20 December 2026',
             'schema' => [$this->breadcrumbs([$label => route($page)])],
         ]);
     }

@@ -293,7 +293,7 @@
         tune() {
             const n = Math.max(1, R.peers.size);
             const them = Meet.people.get(this.id);
-            const toRecorder = !!(them && them.meta && them.meta.rec);
+            const toRecorder = !!(them && them.meta && (them.meta.rec || them.meta.live));
             let cam = n <= 1 ? 1500000 : n <= 3 ? 900000 : n <= 5 ? 600000 : 380000;
             let scale = n <= 5 ? 1 : 1.5;
             if (toRecorder) {

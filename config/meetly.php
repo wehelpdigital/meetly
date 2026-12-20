@@ -38,6 +38,14 @@ return [
         'local_chunk_mb' => 2,
     ],
 
+    // Going live on other platforms (App\Services\Streaming), sent by Meetly Streamer, the Windows app.
+    'streaming' => [
+        'facebook_version' => env('FACEBOOK_GRAPH_VERSION', 'v27.0'),
+        // Built from resources/streamer (build.ps1); its version is in App.cs.
+        'app_version' => '1.0.0',
+        'app_file' => 'downloads/MeetlyStreamer.exe',
+    ],
+
     'support_email' => env('SUPPORT_EMAIL', 'support@meetly.ph'),
 
     // Ask new accounts to confirm their e-mail before using the app. Leave off until mail is set up

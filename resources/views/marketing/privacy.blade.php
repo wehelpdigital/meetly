@@ -6,7 +6,7 @@
 
     <x-marketing.legal title="Privacy policy" crumb="Privacy" :updated="$updated"
         lead="This policy explains what information Meetly collects, why, and the choices you have. We have tried to keep it short and in plain language."
-        :toc="['who' => 'Who we are', 'collect' => 'What we collect', 'use' => 'How we use it', 'recordings' => 'Recordings', 'share' => 'Who we share it with', 'keep' => 'How long we keep it', 'rights' => 'Your rights', 'cookies' => 'Cookies', 'security' => 'Security', 'children' => 'Children', 'changes' => 'Changes', 'contact' => 'Contact']">
+        :toc="['who' => 'Who we are', 'collect' => 'What we collect', 'use' => 'How we use it', 'recordings' => 'Recordings', 'streaming' => 'Live streaming', 'share' => 'Who we share it with', 'keep' => 'How long we keep it', 'rights' => 'Your rights', 'cookies' => 'Cookies', 'security' => 'Security', 'children' => 'Children', 'changes' => 'Changes', 'contact' => 'Contact']">
 
         <h2 id="who">Who we are</h2>
         <p>Meetly is a video meeting service operated by <strong>Dragon Scale Web Company</strong> in the Philippines ("we", "us"). We are responsible for the personal information described here. We handle it in line with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).</p>
@@ -16,12 +16,14 @@
         <ul>
             <li><strong>Account details:</strong> your name, e-mail address, password (stored only as a secure hash) and, if you add them, a phone number, a profile picture and brand settings such as a logo.</li>
             <li><strong>Payment details:</strong> when you pay with GCash, the receipt you upload, the reference number, and the sender's number and name. When you pay with PayPal, PayPal tells us whether the payment went through. We never see or store your card or PayPal password.</li>
+            <li><strong>Platforms you connect for live streaming</strong> (only if you use it): the ID and secret of your own Facebook app or Google project, the access Facebook or Google then gives Meetly, the names, pictures and IDs of the Pages or channels you allow, and stream keys you paste.</li>
             <li><strong>Messages to us:</strong> what you write when you contact support, and your e-mail address so we can reply.</li>
         </ul>
         <h3>Information created when you use Meetly</h3>
         <ul>
             <li><strong>Meetings:</strong> meeting titles, times, how long they ran, how many people joined and the type of room used. Guests may enter a display name when they join.</li>
             <li><strong>Recordings:</strong> a short note of each recording the host makes, such as its title, meeting, date and length. The video itself stays on the host's computer (see below).</li>
+            <li><strong>Live streams:</strong> the title, description, time and platforms of each live video you start, and how each one went. The video itself does not pass through our servers (see below).</li>
             <li><strong>Your library:</strong> pictures, videos, music, logos and slides you upload for the Studio, and files people share in your meetings' chat.</li>
             <li><strong>Usage and device data:</strong> pages you visit in the app, your browser and device type, IP address, and logs that help us keep the service secure and working.</li>
         </ul>
@@ -41,6 +43,10 @@
         <p>Recordings are made in the host's browser and saved on the host's own computer, in a folder they choose (browsers that cannot save to a folder download the file instead). Meetly does not upload recordings, keep a copy or send them to anyone. It keeps only a short note of each one (such as its title, meeting, date and length) in the host's account, so the Recordings page can list it.</p>
         <p>Recordings that were uploaded to Meetly before recordings stayed on the host's computer remain private in the owner's library until the owner deletes them. Hosts must tell participants when a meeting is being recorded and get any consent the law requires.</p>
 
+        <h2 id="streaming">Live streaming to other platforms</h2>
+        <p>A host on a paid plan can send a meeting live to platforms they choose, such as Facebook, YouTube or TikTok. Meetly Streamer, an app on the host's own Windows computer, sends the video straight from that computer to the platform. It does not pass through our servers and we keep no copy. Everyone in the meeting sees a “Live” sign while it runs. What is shown live, and what the platform does with it, then follows that platform's own terms and privacy policy.</p>
+        <p>We use your access to a Page or channel only to list it, start the live video you ask for and end it. We keep it, your app's secret and your stream keys encrypted, never show them again after you save them, and send a live video's stream key only to Meetly Streamer on the computer you connected. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including its Limited Use requirements. Meetly Streamer gives us the computer's name and whether it is ready, and nothing else about the computer.</p>
+
         <h2 id="share">Who we share it with</h2>
         <p>We share information only as needed to run Meetly, with service providers who work for us under agreements to protect it:</p>
         <ul>
@@ -49,10 +55,11 @@
             <li>PayPal, when you choose to pay with PayPal;</li>
             <li>e-mail delivery providers, for account and support e-mails.</li>
         </ul>
+        <p>When you go live on another platform, the title, description and video go to that platform because you asked for it.</p>
         <p>Payments, plans and support tickets are managed in our company's own admin system, which is operated by Dragon Scale Web Company. We may also disclose information if the law requires it, or to protect the rights and safety of our users and the public.</p>
 
         <h2 id="keep">How long we keep it</h2>
-        <p>We keep your account information for as long as your account is open. Files in your library, and the notes about your recordings, stay until you delete them or delete your account. Recordings saved on your computer are yours to keep or delete; we have no access to them. Payment records are kept for as long as accounting and tax rules require. Server logs are kept for a limited time for security.</p>
+        <p>We keep your account information for as long as your account is open. Files in your library, and the notes about your recordings, stay until you delete them or delete your account. Recordings saved on your computer are yours to keep or delete; we have no access to them. Platforms you connect for live streaming, and stream keys, stay until you remove them in Settings or delete your account. Payment records are kept for as long as accounting and tax rules require. Server logs are kept for a limited time for security.</p>
 
         <h2 id="rights">Your rights</h2>
         <p>Under the Data Privacy Act you may ask to be informed about, access, correct or delete your personal information, object to certain processing, and get a copy of your data. You can update most details yourself in Settings and delete your account there at any time. For anything else, contact us. You may also file a complaint with the National Privacy Commission.</p>

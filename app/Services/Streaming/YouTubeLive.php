@@ -1,0 +1,243 @@
+<?php
+
+namespace App\Services\Streaming;
+
+use App\Models\LiveStream;
+use App\Models\StreamApp;
+use App\Models\StreamDestination;
+use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+/**
+ * YouTube channels, through the account's own Google project (YouTube Data
+ * API v3). One sign-in opens one channel; connecting again and choosing
+ * another adds it.
+ *
+ *   connect  code → access + refresh token → channels?mine=true
+ *   start    liveBroadcasts.insert (starts and stops by itself with the video) →
+ *            liveStreams.insert (the server and key) → liveBroadcasts.bind
+ *   stop     liveBroadcasts.transition complete; a broadcast that never went live is deleted
+ */
+final class YouTubeLive implements LivePlatform
+{
+    public const SCOPE = 'https://www.googleapis.com/auth/youtube';
+
+    private const API = 'https://www.googleapis.com/youtube/v3/';
+
+    public function connectUrl(StreamApp $app, string $redirect, string $state): string
+    {
+        return 'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query([
+            'client_id' => $app->client_id,
+            'redirect_uri' => $redirect,
+            'response_type' => 'code',
+            'scope' => self::SCOPE,
+            'access_type' => 'offline',   // a refresh token, so it keeps working
+            'prompt' => 'select_account consent',
+            'state' => $state,
+        ]);
+    }
+
+    public function connect(User $user, StreamApp $app, string $code, string $redirect): array
+    {
+        $tokens = $this->token($app, ['grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $redirect]);
+        if (empty($tokens['refresh_token'])) {
+            throw new RuntimeException('Google did not give lasting access. Connect again and allow everything it asks.');
+        }
+        $channels = (array) $this->call((string) $tokens['access_token'], 'GET', 'channels', ['part' => 'snippet', 'mine' => 'true'])->json('items');
+        $names = [];
+        foreach ($channels as $channel) {
+            if (empty($channel['id'])) {
+                continue;
+            }
+            $name = (string) ($channel['snippet']['title'] ?? 'YouTube channel');
+            $picture = $channel['snippet']['thumbnails']['default']['url'] ?? null;
+            StreamDestination::updateOrCreate(
+                ['user_id' => $user->id, 'platform' => 'youtube', 'kind' => 'account', 'external_id' => (string) $channel['id']],
+                [
+                    'name' => mb_substr($name, 0, 150),
+                    'picture_url' => is_string($picture) && str_starts_with($picture, 'https://') && strlen($picture) <= 1000 ? $picture : null,
+                    'access_token' => (string) $tokens['access_token'],
+                    'refresh_token' => (string) $tokens['refresh_token'],
+                    'token_expires_at' => now()->addSeconds((int) ($tokens['expires_in'] ?? 3600)),
+                    'last_error' => null,
+                ],
+            );
+            $names[] = $name;
+        }
+        if (! $names) {
+            throw new RuntimeException('That Google account has no YouTube channel. Create one at youtube.com (or choose the account that has it), then connect again.');
+        }
+
+        return $names;
+    }
+
+    public function start(StreamDestination $destination, StreamApp $app, LiveStream $stream, bool $forKids): array
+    {
+        $token = $this->accessToken($destination, $app);
+        $title = mb_substr(trim(str_replace(['<', '>'], '', (string) $stream->title)), 0, 100) ?: 'Live';
+
+        $broadcast = $this->broadcast($token, [
+            'snippet' => [
+                'title' => $title,
+                'description' => mb_strcut(str_replace(['<', '>'], '', (string) $stream->description), 0, 4900),
+                'scheduledStartTime' => now()->utc()->format('Y-m-d\TH:i:s\Z'),
+            ],
+            'status' => ['privacyStatus' => $stream->privacy, 'selfDeclaredMadeForKids' => $forKids],
+            'contentDetails' => ['enableAutoStart' => true, 'enableAutoStop' => true, 'monitorStream' => ['enableMonitorStream' => false]],
+        ]);
+
+        try {
+            $source = $this->call($token, 'POST', 'liveStreams', ['part' => 'snippet,cdn,contentDetails'], [
+                'snippet' => ['title' => $title],
+                'cdn' => ['ingestionType' => 'rtmp', 'resolution' => 'variable', 'frameRate' => 'variable'],
+                'contentDetails' => ['isReusable' => false],
+            ]);
+            $this->call($token, 'POST', 'liveBroadcasts/bind', ['part' => 'id', 'id' => $broadcast, 'streamId' => (string) $source->json('id')]);
+            $ingestion = (array) $source->json('cdn.ingestionInfo');
+            $server = (string) (($ingestion['rtmpsIngestionAddress'] ?? null) ?: ($ingestion['ingestionAddress'] ?? ''));
+            $key = (string) ($ingestion['streamName'] ?? '');
+            if ($server === '' || $key === '') {
+                throw new RuntimeException('YouTube made the live video but did not say where to send it. Try again.');
+            }
+        } catch (RuntimeException $e) {
+            $this->quietly(fn () => $this->call($token, 'DELETE', 'liveBroadcasts', ['id' => $broadcast]));
+
+            throw $e;
+        }
+
+        return ['server' => $server, 'key' => $key, 'broadcastId' => $broadcast, 'watchUrl' => 'https://www.youtube.com/watch?v='.rawurlencode($broadcast)];
+    }
+
+    public function stop(StreamDestination $destination, StreamApp $app, string $broadcastId): void
+    {
+        $token = $this->accessToken($destination, $app);
+        $status = $this->call($token, 'GET', 'liveBroadcasts', ['part' => 'status', 'id' => $broadcastId])->json('items.0.status.lifeCycleStatus');
+        if (in_array($status, ['created', 'ready', 'testStarting', 'testing'], true)) {
+            $this->call($token, 'DELETE', 'liveBroadcasts', ['id' => $broadcastId]);
+        } elseif (in_array($status, ['liveStarting', 'live'], true)) {
+            $this->call($token, 'POST', 'liveBroadcasts/transition', ['part' => 'id', 'id' => $broadcastId, 'broadcastStatus' => 'complete']);
+        }
+    }
+
+    /**
+     * Makes the broadcast. Showing it on other sites is on by default, and not every channel may do that for
+     * live video: YouTube then refuses the whole broadcast (invalidEmbedSetting), so it is made without.
+     *
+     * @param  array<string, array<string, mixed>>  $broadcast
+     */
+    private function broadcast(string $token, array $broadcast): string
+    {
+        $query = ['part' => 'snippet,status,contentDetails'];
+        $response = $this->request($token, 'POST', 'liveBroadcasts', $query, $broadcast);
+        if ($response->json('error.errors.0.reason') === 'invalidEmbedSetting') {
+            $broadcast['contentDetails']['enableEmbed'] = false;
+            $response = $this->request($token, 'POST', 'liveBroadcasts', $query, $broadcast);
+        }
+
+        return (string) $this->checked($response)->json('id');
+    }
+
+    /** The channel's access token, renewed when it has (nearly) run out. */
+    private function accessToken(StreamDestination $destination, StreamApp $app): string
+    {
+        if ($destination->access_token && $destination->token_expires_at?->gt(now()->addMinutes(2))) {
+            return (string) $destination->access_token;
+        }
+        $tokens = $this->token($app, ['grant_type' => 'refresh_token', 'refresh_token' => (string) $destination->refresh_token]);
+        $destination->forceFill([
+            'access_token' => (string) $tokens['access_token'],
+            'token_expires_at' => now()->addSeconds((int) ($tokens['expires_in'] ?? 3600)),
+        ])->save();
+
+        return (string) $tokens['access_token'];
+    }
+
+    /**
+     * @param  array<string, string>  $grant
+     * @return array<string, mixed>
+     */
+    private function token(StreamApp $app, array $grant): array
+    {
+        $response = $this->ask(fn () => $this->http()->asForm()->post('https://oauth2.googleapis.com/token', [
+            'client_id' => $app->client_id,
+            'client_secret' => $app->client_secret,
+        ] + $grant));
+        if ($response->successful() && is_string($response->json('access_token'))) {
+            return (array) $response->json();
+        }
+
+        throw new RuntimeException(match ($response->json('error')) {
+            'invalid_grant' => 'Google’s sign-in for this channel has ended. Connect YouTube again in Settings › Live streaming. (While your Google project is still in “Testing”, Google ends it every 7 days: publish the app to stop that.)',
+            'invalid_client', 'unauthorized_client' => 'Google does not know this Client ID and secret. Copy both again from your Google project.',
+            'redirect_uri_mismatch' => 'The redirect address in your Google project is not the one Meetly uses. Copy it again from Settings › Live streaming.',
+            default => 'Google did not finish the sign-in. Try connecting again.',
+        });
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     * @param  array<string, mixed>|null  $body
+     */
+    private function call(string $token, string $method, string $path, array $query, ?array $body = null): Response
+    {
+        return $this->checked($this->request($token, $method, $path, $query, $body));
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     * @param  array<string, mixed>|null  $body
+     */
+    private function request(string $token, string $method, string $path, array $query, ?array $body = null): Response
+    {
+        return $this->ask(fn () => $this->http()->withToken($token)->send($method, self::API.$path.'?'.http_build_query($query), $body === null ? [] : ['json' => $body]));
+    }
+
+    /** The answer, or YouTube's reason as a message for people. */
+    private function checked(Response $response): Response
+    {
+        if ($response->successful()) {
+            return $response;
+        }
+        $reason = (string) $response->json('error.errors.0.reason');
+        $said = trim(html_entity_decode(strip_tags((string) $response->json('error.message')), ENT_QUOTES));
+
+        throw new RuntimeException(match (true) {
+            $reason === 'liveStreamingNotEnabled' => 'This channel can’t go live yet. Turn on live streaming at youtube.com/features (verify your phone number), wait up to 24 hours, then try again.',
+            $reason === 'accessNotConfigured' => 'YouTube Data API v3 is not switched on in your Google project. Switch it on, wait a few minutes, then try again.',
+            in_array($reason, ['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRequestsExceedRateLimit'], true) => 'Your Google project has used up what YouTube allows for now. Try again later.',
+            $response->status() === 401 => 'Google signed Meetly out of this channel. Connect YouTube again in Settings › Live streaming.',
+            $reason === 'insufficientPermissions' => 'Google did not give permission to go live on this channel. Connect YouTube again and allow everything it asks.',
+            $said !== '' => 'YouTube said: '.mb_substr($said, 0, 300),
+            default => 'YouTube had a problem ('.$response->status().'). Try again in a moment.',
+        });
+    }
+
+    private function http(): PendingRequest
+    {
+        return Http::acceptJson()->connectTimeout(4)->timeout(9);
+    }
+
+    /** @param  callable(): Response  $call */
+    private function ask(callable $call): Response
+    {
+        try {
+            return $call();
+        } catch (ConnectionException) {
+            throw new RuntimeException('YouTube did not answer. Try again in a moment.');
+        }
+    }
+
+    /** @param  callable(): mixed  $call */
+    private function quietly(callable $call): void
+    {
+        try {
+            $call();
+        } catch (RuntimeException) {
+            // only cleaning up
+        }
+    }
+}

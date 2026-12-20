@@ -423,6 +423,7 @@
         screen('mtRoom');
         document.body.classList.toggle('mt-is-host', Meet.isHost());
         document.body.classList.toggle('mt-can-record', canRecord());
+        document.body.classList.toggle('mt-can-live', Meet.live.mine() && C.live.allowed && Meet.live.supported());
         $('mtTitle').textContent = Meet.room.title || C.title || 'Meeting';
         const big = canRecord();
         S.mount($('mtStage'), big ? 1920 : 1280, big ? 1080 : 720);
@@ -605,6 +606,18 @@
     $('mtStudioBtn').onclick = () => toggleSide('studio');
     $('mtSideClose').onclick = () => openSide(null);
     $('mtRecBtn').onclick = () => recordToggle();
+    $('mtLiveBtn').onclick = () => {
+        if (Meet.live.running()) {
+            Meet.live.askStop();
+            return;
+        }
+        openSecs.add('live');
+        openSide('studio');
+        const d = qs('#mtStudio details[data-sec="live"]');
+        if (!d) return;
+        d.open = true;
+        d.scrollIntoView({ block: 'start' });
+    };
     qsa('#mtTabs [data-tab]').forEach((b) => (b.onclick = () => openSide(b.dataset.tab)));
 
     let sideTab = null;
@@ -648,6 +661,10 @@
             if (!(await Meet.ask({ title: 'Stop the recording and leave?', body: stoppingNote(Rec), ok: 'Stop and leave', danger: true }))) return;
             await Rec.stop();
         }
+        if (Meet.live.state === 'live') {
+            if (!(await Meet.ask({ title: 'Stop the live video and leave?', body: 'It ends on every platform when you leave.', ok: 'Stop and leave', danger: true }))) return;
+            await Meet.live.stop();
+        }
         if (all) {
             if (!(await Meet.ask({ title: 'End the meeting for everyone?', body: 'Everyone in the room leaves and the call closes.', ok: 'End meeting', danger: true }))) return;
             await Meet.api('host', { action: 'end' }).catch((e) => Meet.toast('error', e.message));
@@ -664,6 +681,7 @@
         Meet.rtc.closeAll();
         M.screens.slice().forEach((s) => M.stopScreen(s.id));
         if (Meet.recorder.state === 'recording' || Meet.recorder.state === 'paused') Meet.recorder.stop();
+        if (Meet.live.running()) Meet.live.quit();
         M.setCam(false).catch(() => null);
         M.setMic(false).catch(() => null);
         if (M.micStream) M.micStream.getTracks().forEach((t) => t.stop());
@@ -1709,6 +1727,7 @@
             + sec('text', 'Names, timer & pinned chat', 'bx-text', text)
             + (Meet.cta ? sec('cta', 'Calls to action', 'bx-bell-plus', Meet.cta.panel()) : '')
             + (Meet.sponsors ? sec('sponsors', 'Sponsors', 'bx-award', Meet.sponsors.panel()) : '')
+            + (Meet.live.mine() ? sec('live', 'Go live', 'bx-broadcast', Meet.live.panel()) : '')
             + sec('record', 'Record', 'bx-radio-circle-marked', rec);
         refreshStudioState();
         renderLeftovers();

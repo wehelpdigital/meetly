@@ -720,7 +720,7 @@
         if (S.scene.names !== false && opts.names !== false && !src.phone && !lowerOn && src.name && h > S.H * 0.12) {
             const px = clamp(h * 0.055, S.H * 0.016, S.H * 0.03);
             g.font = font(600, px, S.theme().bodyFont);
-            const label = src.name + (src.kind === 'cam' && src.self ? ' (you)' : '');
+            const label = src.name + (src.kind === 'cam' && src.self && !filmed() ? ' (you)' : '');
             const tw = Math.min(g.measureText(label).width, w * 0.7);
             const pad = px * 0.6, iconW = src.kind === 'cam' && !src.mic ? px * 1.3 : 0;
             // a circle's name sits in the middle, over its bottom edge
@@ -879,6 +879,9 @@
         g.drawImage(brandLogo, W - w - H * 0.04, H * 0.04, w, w * brandLogo.naturalHeight / brandLogo.naturalWidth);
         g.restore();
     }
+
+    /** Others watch this very canvas (recording or live): it must make sense to them too. */
+    const filmed = () => (Meet.live && Meet.live.running()) || (Meet.recorder && ['starting', 'recording', 'paused'].includes(Meet.recorder.state));
 
     /**
      * "Made with Meetly" (Free plan), bottom right, while this browser

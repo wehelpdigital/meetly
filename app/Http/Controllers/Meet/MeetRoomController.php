@@ -10,6 +10,7 @@ use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetThemes;
 use App\Support\JoinBrand;
+use App\Support\PaidFeatures;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -173,6 +174,12 @@ class MeetRoomController extends Controller
                 'update' => route('meet-rec.update'),
                 'mediaLink' => route('meet.media-link'),
                 'recordingsUrl' => route('recordings.index'),
+            ];
+            $config['live'] = [
+                'url' => route('meet.live.setup'),
+                'allowed' => PaidFeatures::allows($owner, 'liveStream'),
+                'planName' => PaidFeatures::planName(),
+                'settingsUrl' => route('streaming.index'),
             ];
             $config['roomsUrl'] = route('meetings.index');
         }

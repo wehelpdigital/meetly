@@ -3,9 +3,13 @@
 namespace App\Services\Account;
 
 use App\Jobs\SyncClientToAxis;
+use App\Models\LiveStream;
 use App\Models\MeetMedia;
 use App\Models\MeetRecording;
 use App\Models\MeetRoom;
+use App\Models\StreamApp;
+use App\Models\StreamDestination;
+use App\Models\StreamLicense;
 use App\Models\User;
 use App\Services\Media\MediaStorage;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +17,8 @@ use Illuminate\Support\Facades\Hash;
 
 /**
  * Deleting an account (by its owner in Settings, or by an admin): library
- * files are removed, rooms and recordings marked deleted, the profile is
+ * files are removed, rooms and recordings marked deleted, everything kept for
+ * live streaming (keys, tokens, the licence code) deleted, the profile is
  * anonymised (the row stays for payments and the audit log), every session
  * is ended and DS AXIS hears about it.
  */
@@ -28,6 +33,9 @@ class AccountDeletion
         MeetMedia::query()->where('usersId', $user->id)->update(['delete_status' => 'deleted']);
         MeetRecording::query()->where('usersId', $user->id)->update(['delete_status' => 'deleted']);
         MeetRoom::query()->where('usersId', $user->id)->update(['delete_status' => 'deleted']);
+        foreach ([LiveStream::class, StreamDestination::class, StreamApp::class, StreamLicense::class] as $streaming) {
+            $streaming::query()->where('user_id', $user->id)->delete();
+        }
         MediaStorage::delete($user->avatar_path);
 
         $user->forceFill([

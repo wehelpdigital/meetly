@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Meet\MeetingManageController;
 use App\Http\Controllers\Meet\MeetingsController;
+use App\Http\Controllers\Meet\MeetLiveController;
 use App\Http\Controllers\Meet\MeetRecordController;
 use App\Http\Controllers\Meet\MeetRegistrationController;
 use App\Http\Controllers\Meet\MeetRoomController;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Route;
  *
  * The room's owner (the host) records in the browser, saved only on their computer:
  * meet-rec.begin|update keep the recording's row (nothing is uploaded).
+ * meet.live.* sends the stage live to other platforms through Meetly Streamer, the Windows app.
  * The Studio's scene templates (meet.templates.*) and presets (meet.presets.*) are the owner's, reused across rooms.
  * The room's live calls are /api/meet/v1 (routes/meet-api.php).
  */
@@ -69,6 +71,12 @@ Route::middleware('auth')->prefix('meet')->group(function () {
     Route::get('/csrf', [MeetRoomController::class, 'csrf'])->name('meet.csrf');
     // A Google Slides deck (shared "Anyone with the link") → a PDF in the library, for the stage's presentations.
     Route::post('/slides/google', [MeetSlidesController::class, 'google'])->middleware('throttle:20,1')->name('meet.slides.google');
+
+    // Going live on Facebook, YouTube, TikTok and others through Meetly Streamer, the Windows app (paid plans).
+    Route::get('/live', [MeetLiveController::class, 'setup'])->name('meet.live.setup');
+    Route::post('/live', [MeetLiveController::class, 'begin'])->middleware('throttle:20,1')->name('meet.live.begin');
+    Route::get('/live/{stream}', [MeetLiveController::class, 'show'])->whereNumber('stream')->name('meet.live.show');
+    Route::post('/live/{stream}/stop', [MeetLiveController::class, 'stop'])->whereNumber('stream')->name('meet.live.stop');
 
     // The Studio's scene templates: scenes saved to reuse in any of the account's rooms.
     Route::get('/scene-templates', [MeetSceneTemplateController::class, 'index'])->name('meet.templates.index');

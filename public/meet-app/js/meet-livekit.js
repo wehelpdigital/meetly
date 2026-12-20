@@ -115,7 +115,7 @@
         const S = Meet.stage;
         if (!S || !S.canvas || !R.peers.size) return;
         const cssW = S.canvas.clientWidth || S.W;
-        const recording = Meet.recorder && (Meet.recorder.state === 'recording' || Meet.recorder.state === 'paused');
+        const recording = (Meet.recorder && (Meet.recorder.state === 'recording' || Meet.recorder.state === 'paused')) || (Meet.live && Meet.live.running());
         const scale = recording ? 1 : cssW / S.W; // the recording draws at canvas size
         const boxes = new Map(S.hitboxes.map((h) => [h.key, h.rect]));
         R.peers.forEach((p) => {

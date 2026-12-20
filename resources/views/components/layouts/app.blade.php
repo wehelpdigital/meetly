@@ -8,7 +8,7 @@
         ['Bookings', 'bookings.index', 'calendar-check', 'bookings.*'],
         ['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'],
         ['Billing', 'billing.index', 'credit-card', 'billing.*'],
-        ['Settings', 'settings.index', 'settings', 'settings.*'],
+        ['Settings', 'settings.index', 'settings', 'settings.*|streaming.*'],
         ['Help & support', 'support.index', 'life-buoy', 'support.*'],
     ];
     $initials = collect(explode(' ', trim($user->name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
@@ -137,7 +137,7 @@
                     @csrf
                     <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-brand-600 text-white shadow-glow" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
                 </form>
-                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|billing.*|support.*|bookings.*']] as [$label, $route, $icon, $pattern])
+                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|billing.*|support.*|bookings.*']] as [$label, $route, $icon, $pattern])
                     <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ request()->routeIs(...explode('|', $pattern)) ? 'text-brand-700' : 'text-ink-500' }}">
                         <x-dynamic-component :component="'lucide-' . $icon" class="size-6" />{{ $label }}
                     </a>

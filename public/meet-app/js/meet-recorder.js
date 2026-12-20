@@ -442,6 +442,8 @@
         return Math.max(0, Math.round(now - Rec.startedPerf - Rec.pausedTotal));
     }
     Rec.elapsed = () => elapsedMs() / 1000;
+    /** Going out live as well (meet-live.js shares the stage). */
+    const live = () => !!(Meet.live && Meet.live.running());
     let watchTimer = null;
 
     /**
@@ -500,6 +502,8 @@
         Meet.emit('rec-state', Rec.state);
         try {
             const S = Meet.stage;
+            // a live video that is running keeps its size: the recording takes the same one
+            if (live()) opts.quality = null;
             if (opts.quality === '720') S.resize(1280, 720);
             else if (opts.quality === '1080') S.resize(1920, 1080);
             Meet.audio.resume();
@@ -585,7 +589,7 @@
             Meet.emit('rec-state', Rec.state);
         } catch (e) {
             Rec.state = 'idle';
-            Meet.stage.start(false);
+            Meet.stage.start(live());
             if (Rec.fSink) {
                 Rec.fSink.failed = new Error('the recording did not start');
                 Rec.fSink.close().catch(() => null); // the empty file goes
@@ -632,7 +636,7 @@
         await stopped(Rec.mr);
         if (Rec.vTrack) Rec.vTrack.stop();
         Meet.setMeta({ rec: false });
-        Meet.stage.start(false);
+        Meet.stage.start(live()); // a live video still needs the stage in a background tab
         let writeError = null;
         try {
             await Rec.vSink.close();

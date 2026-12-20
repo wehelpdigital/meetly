@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AxisAccountController;
 use App\Http\Controllers\Api\AxisController;
+use App\Http\Controllers\Api\StreamerController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -19,6 +20,17 @@ Route::middleware(['axis.signed', 'throttle:240,1'])->prefix('axis/v1')->group(f
         ->whereIn('action', AxisAccountController::ACTIONS)
         ->middleware('throttle:30,1')
         ->name('axis.client.action');
+});
+
+// Meetly Streamer, the Windows app that sends a meeting live to other platforms (signed in with a licence code).
+Route::prefix('streamer/v1')->name('streamer.')->group(function () {
+    Route::post('/activate', [StreamerController::class, 'activate'])->middleware('throttle:10,1')->name('activate');
+    Route::middleware('throttle:120,1')->group(function () {
+        Route::post('/ready', [StreamerController::class, 'ready'])->name('ready');
+        Route::post('/claim', [StreamerController::class, 'claim'])->name('claim');
+        Route::post('/report', [StreamerController::class, 'report'])->name('report');
+        Route::post('/deactivate', [StreamerController::class, 'deactivate'])->name('deactivate');
+    });
 });
 
 // The meeting room's live calls.

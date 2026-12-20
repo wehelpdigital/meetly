@@ -50,6 +50,11 @@ final class PaidFeatures
             'text' => 'Clients pick a time in their own time zone; it lands on your calendar in yours, with reminders.',
             'icon' => 'calendar-check',
         ],
+        'liveStream' => [
+            'label' => 'Go live on other platforms',
+            'text' => 'Send your meeting live to Facebook, YouTube, TikTok and more, through a small Windows app.',
+            'icon' => 'radio',
+        ],
         'storageBoost' => [
             'label' => 'More storage with credits',
             'text' => 'Add room for recordings and files whenever you need it.',

@@ -10,6 +10,7 @@ use App\Models\MeetSignal;
 use App\Services\Media\MediaUploads;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetSessions;
+use App\Services\Streaming\LiveStreams;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -32,10 +33,12 @@ use Illuminate\Support\Carbon;
  *   - sessions past their plan's end (nobody polled to end them) are closed;
  *   - a whiteboard left on the stage of a room that is no longer live comes
  *     off it (its drawing stays for next time);
- *   - chunked uploads nobody finished are aborted (MediaUploads::abortExpired).
+ *   - chunked uploads nobody finished are aborted (MediaUploads::abortExpired);
+ *   - live videos Meetly Streamer stopped reporting on are ended on their
+ *     platforms (LiveStreams::endAbandoned).
  */
 #[Signature('meet:prune')]
-#[Description('Meetings: prune old signals, mark people who left, close stale sessions, idle empty rooms, mark stuck recordings unfinished, abort expired uploads')]
+#[Description('Meetings: prune old signals, mark people who left, close stale sessions, idle empty rooms, mark stuck recordings unfinished, abort expired uploads, end abandoned live videos')]
 class MeetPrune extends Command
 {
     /** Signals live this long (minutes). */
@@ -55,7 +58,7 @@ class MeetPrune extends Command
 
     public const CLOSED_WHILE_RECORDING = 'The meeting page closed while recording. What was recorded may still be on the host’s computer: open the meeting room there (Studio › Record) to save it to a folder or download it.';
 
-    public function handle(): int
+    public function handle(LiveStreams $streams): int
     {
         try {
             $this->housekeeping();
@@ -72,6 +75,16 @@ class MeetPrune extends Command
         } catch (\Throwable $e) {
             report($e);
             $this->error('Expired uploads failed: '.$e->getMessage());
+        }
+
+        try {
+            $ended = $streams->endAbandoned();
+            if ($ended) {
+                $this->info('Ended '.$ended.' live video(s) nobody reports on.');
+            }
+        } catch (\Throwable $e) {
+            report($e);
+            $this->error('Live videos failed: '.$e->getMessage());
         }
 
         return self::SUCCESS;

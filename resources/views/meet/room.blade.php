@@ -130,6 +130,7 @@
             <a href="{{ $config['homeUrl'] }}" class="mt-logo" target="_blank" rel="noopener" aria-label="Meetly (opens in a new tab)"><x-brand.mark /></a>
             <span class="mt-room-title" id="mtTitle"></span>
             <span class="mt-badge mt-rec" id="mtRecBadge" hidden><i class="bx bxs-circle"></i> REC <span id="mtRecTime"></span></span>
+            <span class="mt-badge mt-live" id="mtLiveBadge" hidden><i class="bx bx-broadcast"></i> LIVE</span>
             <span class="mt-badge mt-lock" id="mtLockBadge" hidden title="Locked: nobody new can join"><i class="bx bxs-lock-alt"></i></span>
             <span class="mt-badge mt-net" id="mtNetBadge" hidden><i class="bx bx-wifi-off"></i> Reconnecting…</span>
         </div>
@@ -201,6 +202,7 @@
                 <div class="dropdown-menu mt-sfx-menu" id="mtSfxMenu"></div>
             </div>
             <button type="button" class="mt-btn mt-recbtn" id="mtRecBtn" title="Record this meeting" aria-label="Record"><i class="bx bx-radio-circle-marked"></i><span>Record</span></button>
+            <button type="button" class="mt-btn mt-livebtn" id="mtLiveBtn" title="Go live on Facebook, YouTube, TikTok and more" aria-label="Go live"><i class="bx bx-broadcast"></i><span>Go live</span></button>
         </div>
         <div class="mt-bar-group">
             <button type="button" class="mt-btn" id="mtChatBtn" title="Chat" aria-label="Chat"><i class="bx bx-chat"></i><span>Chat</span><em class="mt-count" id="mtChatCount" hidden></em></button>
@@ -273,7 +275,7 @@
 @if ($large)
 <script src="{{ $v('meet-app/vendor/livekit-client.umd.js') }}"></script>
 @endif
-@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-recorder', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'] as $file)
+@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-recorder', 'meet-live', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'] as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

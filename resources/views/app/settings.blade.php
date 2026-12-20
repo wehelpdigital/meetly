@@ -16,6 +16,11 @@
                     :class="tab === '{{ $key }}' ? '{{ $key === 'delete' ? 'bg-red-50 text-red-700' : 'bg-white text-ink-900 shadow-soft ring-1 ring-ink-100' }}' : 'text-ink-600 hover:bg-white/70 hover:text-ink-900'">
                     <x-dynamic-component :component="'lucide-' . $icon" class="size-4" /> {{ $label }}
                 </a>
+                @if ($key === 'brand')
+                    <a href="{{ route('streaming.index') }}" class="flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-ink-600 transition hover:bg-white/70 hover:text-ink-900" data-streaming-link>
+                        <x-lucide-radio class="size-4" /> Live streaming
+                    </a>
+                @endif
             @endforeach
         </nav>
 

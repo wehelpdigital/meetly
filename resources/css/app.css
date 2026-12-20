@@ -191,6 +191,10 @@
     .eyebrow {
         @apply inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold tracking-wide text-brand-700 uppercase ring-1 ring-brand-100;
     }
+    /* The number of a step in a list of instructions */
+    .step {
+        @apply grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-extrabold text-brand-700 ring-1 ring-brand-100;
+    }
     .live-dot {
         @apply inline-block size-2 animate-pulse-dot rounded-full bg-accent-500;
     }

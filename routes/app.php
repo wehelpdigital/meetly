@@ -4,8 +4,10 @@ use App\Http\Controllers\App\BillingController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\PayController;
 use App\Http\Controllers\App\SettingsController;
+use App\Http\Controllers\App\StreamingController;
 use App\Http\Controllers\App\SupportController;
 use App\Http\Controllers\Media\MediaController;
+use App\Support\StreamPlatforms;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -36,6 +38,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/settings/password', [SettingsController::class, 'password'])->name('settings.password');
     Route::put('/settings/brand', [SettingsController::class, 'brand'])->name('settings.brand');
     Route::delete('/settings/account', [SettingsController::class, 'destroy'])->name('settings.destroy');
+
+    // Live streaming (paid plans): Meetly Streamer's licence code, the account's own Facebook app and Google
+    // project, the Pages and channels connected through them, and stream keys. streaming.callback is the redirect
+    // address people paste into Facebook and Google: never change it.
+    Route::prefix('settings/streaming')->name('streaming.')->group(function () {
+        Route::get('/', [StreamingController::class, 'index'])->name('index');
+        Route::post('/licence', [StreamingController::class, 'renewLicence'])->middleware('throttle:10,1')->name('licence.renew');
+        Route::delete('/computer', [StreamingController::class, 'disconnectComputer'])->name('computer.destroy');
+        Route::post('/keys', [StreamingController::class, 'storeKey'])->middleware('throttle:30,1')->name('keys.store');
+        Route::delete('/destinations/{destination}', [StreamingController::class, 'destroyDestination'])->whereNumber('destination')->name('destinations.destroy');
+        Route::whereIn('platform', StreamPlatforms::WITH_ACCOUNTS)->group(function () {
+            Route::put('/apps/{platform}', [StreamingController::class, 'saveApp'])->name('apps.update');
+            Route::delete('/apps/{platform}', [StreamingController::class, 'destroyApp'])->name('apps.destroy');
+            Route::get('/connect/{platform}', [StreamingController::class, 'connect'])->middleware('throttle:20,1')->name('connect');
+            Route::get('/callback/{platform}', [StreamingController::class, 'callback'])->middleware('throttle:20,1')->name('callback');
+        });
+    });
 
     Route::get('/support', [SupportController::class, 'index'])->name('support.index');
     Route::post('/support', [SupportController::class, 'store'])->middleware('throttle:5,1')->name('support.store');

@@ -18,6 +18,7 @@ use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetScenes;
 use App\Services\Meet\MeetSessions;
+use App\Services\Streaming\LiveStreams;
 use App\Support\SafeErrors;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -363,6 +364,7 @@ class MeetApiController extends Controller
             'sceneVersion' => (int) $room->sceneVersion,
             'room' => MeetRooms::state($room),
             'recording' => MeetRecording::where('roomId', $room->id)->where('status', 'recording')->where('delete_status', 'active')->exists(),
+            'live' => LiveStreams::onAir((int) $room->id),
             'limit' => $limits['limit'],
             'credits' => $p->isHost() ? $limits['credits'] : null,
             'stage' => $this->stageOf($room, $p),

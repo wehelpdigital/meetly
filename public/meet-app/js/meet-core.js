@@ -299,6 +299,7 @@
     Meet.waiting = [];
     Meet.room = { title: C.title, settings: C.settings || {}, locked: false, status: 'live' };
     Meet.recordingOn = false;
+    Meet.onAir = null; // live on other platforms: {since, on: [names]}
 
     Meet.pollSoon = function () {
         if (pollNow) pollNow();
@@ -379,6 +380,10 @@
         if (typeof d.recording === 'boolean' && d.recording !== Meet.recordingOn) {
             Meet.recordingOn = d.recording;
             Meet.emit('recording', d.recording);
+        }
+        if (JSON.stringify(d.live || null) !== JSON.stringify(Meet.onAir)) {
+            Meet.onAir = d.live || null;
+            Meet.emit('on-air', Meet.onAir);
         }
         if (Array.isArray(d.participants)) {
             const next = new Map();
