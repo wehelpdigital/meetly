@@ -33,7 +33,8 @@
                         ['People can\'t hear or see me', 'Allow camera and microphone for this site (the lock icon next to the address), then rejoin. On iPhone use Safari; on Android use Chrome.'],
                         ['How do I record?', 'In a meeting, open Studio and press Record. The recording is saved to Recordings when you stop, ready to edit and share.'],
                         ['My GCash payment is "being checked"', 'Our AI couldn\'t read everything on the receipt, so a person is checking. This usually takes a few hours (8am–10pm). Your plan starts automatically once confirmed.'],
-                        ['What are credits?', 'Meetings and webinars with more than 10 people use credits: 1 credit is one person in a meeting, or 10 viewers of a webinar, for one hour. You can buy credits any time on the Billing page.'],
+                        ['What are credits?', 'Webinars with more than 10 people use credits: 1 credit is 10 viewers for one hour. You can buy credits any time on the Billing page.'],
+                        ['How do I meet with more than 10 people?', 'Make it a webinar: up to 200 people can join, 10 at a time can talk, and anyone can raise a hand. Choose Webinar when you schedule it on the Meetings page.'],
                     ] as $i => [$q, $a])
                         <div class="py-3">
                             <button type="button" class="flex w-full items-center justify-between gap-3 text-left text-sm font-semibold text-ink-900" x-on:click="open = open === {{ $i }} ? null : {{ $i }}" :aria-expanded="open === {{ $i }}">

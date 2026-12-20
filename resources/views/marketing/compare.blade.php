@@ -4,7 +4,6 @@
     $free = $plans['free'];
     $starter = $plans['starter'];
     $freeSize = (int) $pricing['freePeople'];
-    $maxPeople = (int) $pricing['maxPeople'];
     $maxWebinar = (int) $pricing['maxWebinarPeople'];
     $lowestCredit = Plans::money(min(array_column(Credits::tierTable(), 'price')));
     $columns = ['meetly' => 'Meetly', 'zoom' => 'Zoom Workplace', 'meet' => 'Google Meet', 'teams' => 'Microsoft Teams', 'messenger' => 'Messenger'];
@@ -27,7 +26,7 @@
         ],
         [
             'label' => 'People per meeting on that plan',
-            'meetly' => $starter['maxParticipants'] . ', unlimited use; <strong>up to ' . $maxPeople . ' with credits</strong>',
+            'meetly' => $starter['maxParticipants'] . ', unlimited use; <strong>up to ' . $maxWebinar . ' in a webinar with credits</strong>',
             'zoom' => '100',
             'meet' => '100',
             'teams' => '300',
@@ -275,7 +274,7 @@
             </div>
             <div class="mt-5 rounded-3xl bg-ink-950 p-6 text-white sm:p-8">
                 <h3 class="text-lg font-extrabold">And Meetly's own limits</h3>
-                <p class="mt-2 leading-7 text-ink-300">Meetly is a new product. It runs in the browser rather than as a desktop app, and meetings top out at {{ $maxPeople }} people and webinars at {{ $maxWebinar }}, using credits above {{ $freeSize }}. If you need town halls of 1,000 or a dial-in phone number, one of the tools above is the better choice. If you meet in groups of up to {{ $maxPeople }} and want great-looking recordings for less, try Meetly.</p>
+                <p class="mt-2 leading-7 text-ink-300">Meetly is a new product. It runs in the browser rather than as a desktop app, and meetings top out at {{ $starter['maxParticipants'] }} people and webinars at {{ $maxWebinar }}, where {{ \App\Services\Meet\WebinarStage::SEATS }} people talk at a time. If you need a meeting where 50 people talk, town halls of 1,000 or a dial-in phone number, one of the tools above is the better choice. If you meet in small groups, run webinars of up to {{ $maxWebinar }} and want great-looking recordings for less, try Meetly.</p>
             </div>
         </div>
     </section>

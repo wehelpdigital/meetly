@@ -209,27 +209,55 @@ class MeetingsPageTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)->get(route('meetings.index'))->assertOk()
-            ->assertSee('Webinars and rooms of more than 10 people come with the Starter plan.')
+            ->assertSee('Webinars, for up to 200 people, come with the Starter plan.')
             ->assertSee(route('billing.index').'#plans', false);
         $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'mode' => 'webinar'])
             ->assertSessionHasErrors(['mode' => 'Webinars come with the Starter plan.']);
         $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 30, 'duration' => 60])
-            ->assertSessionHasErrors(['useCredits' => 'Webinars and rooms of more than 10 people come with the Starter plan.']);
+            ->assertSessionHasErrors(['useCredits' => 'Webinars, for up to 200 people, come with the Starter plan.']);
         $this->assertSame(0, MeetRoom::count());
     }
 
-    public function test_big_meetings_are_refused_when_livekit_is_not_set_up_and_webinars_are_not(): void
+    public function test_a_meeting_cant_be_made_bigger_than_ten_but_a_webinar_can(): void
     {
         $user = User::factory()->onPlan('starter')->create();
         $this->giveCredits($user, 100);
 
         $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 30, 'duration' => 60])
-            ->assertSessionHasErrors(['useCredits' => 'Meetings of more than 10 people are switched off on Meetly right now. Smaller ones, and webinars, work as usual.']);
+            ->assertSessionHasErrors(['useCredits' => 'A meeting holds up to 10 people. For more, make it a webinar: up to 200 people can join.']);
         $this->assertSame(0, MeetRoom::count());
 
         $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'mode' => 'webinar', 'useCredits' => '1', 'maxPeople' => 200, 'duration' => 60])
             ->assertSessionHasNoErrors();
         $this->assertSame('webinar', MeetRoom::sole()->mode);
+    }
+
+    public function test_the_form_points_to_a_webinar_for_more_than_ten_people(): void
+    {
+        $this->actingAs(User::factory()->onPlan('starter')->create())->get(route('meetings.index'))->assertOk()
+            ->assertSee('More than 10 people?')
+            ->assertSee('Switch to a webinar');
+
+        $this->actingAs(User::factory()->create())->get(route('meetings.index'))->assertOk()
+            ->assertSee('More than 10 people?')
+            ->assertDontSee('Switch to a webinar');
+    }
+
+    public function test_a_meeting_saved_as_a_big_one_says_it_holds_ten_now_and_can_be_made_a_webinar(): void
+    {
+        $user = User::factory()->onPlan('starter')->create();
+        $room = $this->creditRoom($user, ['title' => 'Last town hall'], maxPeople: 50);
+
+        $response = $this->actingAs($user)->get(route('meetings.index'))->assertOk()
+            ->assertSee('Holds 10 · make it a webinar for more')
+            ->assertDontSee('· credits');
+        $form = collect($response->viewData('recent'))->firstWhere('id', $room->id)['form'];
+        $this->assertFalse($form['useCredits']);
+        $this->assertSame(50, $form['maxPeople']);
+
+        // saving it as a meeting works, and the note goes away
+        $this->actingAs($user)->put(route('meetings.update', $room->id), ['title' => 'Last town hall', 'mode' => 'meeting'])->assertSessionHasNoErrors();
+        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertDontSee('make it a webinar for more');
     }
 
     public function test_the_estimate_must_fit_the_credit_balance(): void
@@ -322,6 +350,7 @@ class MeetingsPageTest extends TestCase
 
     public function test_an_old_large_room_shows_as_a_room_that_uses_credits(): void
     {
+        $this->withLiveKit();
         $user = User::factory()->onPlan('pro')->create();
         $room = $this->meetRoom($user, ['engine' => 'livekit', 'title' => 'Last town hall']);
         $settings = (array) $room->settings;

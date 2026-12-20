@@ -220,7 +220,7 @@
                     </ul>
                 @elseif ($payment->item_type === 'credits')
                     <ul class="mt-3 space-y-1.5 text-sm text-ink-600">
-                        <li class="flex gap-2"><x-lucide-coins class="mt-0.5 size-4 text-brand-600" /> {{ \App\Support\Credits::label((int) $payment->credits) }} for rooms of more than {{ \App\Support\Credits::pricing()['freePeople'] }} people</li>
+                        <li class="flex gap-2"><x-lucide-coins class="mt-0.5 size-4 text-brand-600" /> {{ \App\Support\Credits::label((int) $payment->credits) }} for webinars of more than {{ \App\Support\Credits::pricing()['freePeople'] }} people</li>
                         <li class="flex gap-2"><x-lucide-calendar class="mt-0.5 size-4 text-brand-600" /> Valid {{ \App\Support\Credits::validityLabel() }} from today</li>
                     </ul>
                 @elseif ($payment->item_type === 'hours')

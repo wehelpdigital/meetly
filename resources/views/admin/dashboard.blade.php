@@ -42,15 +42,17 @@
                 :hint="'Last month ' . Plans::money($stats['revenueLastMonth']) . ($change !== null ? ' · ' . ($change >= 0 ? '+' : '') . $change . '%' : '')"
                 :icon="$change !== null && $change < 0 ? 'trending-down' : 'trending-up'" tone="green" :href="route('admin.sales')" />
             <x-admin.stat label="Credits sold this month" :value="Credits::label($stats['creditsSold'])" hint="From paid checkouts" icon="coins" tone="amber" />
-            <x-admin.stat label="Credits used this month" :value="Credits::label($stats['creditsUsed'])" hint="Person-hours in large meetings, and webinar viewers (10 to a credit)" icon="activity" />
+            <x-admin.stat label="Credits used this month" :value="Credits::label($stats['creditsUsed'])" hint="Webinar viewers: 10 of them for an hour is 1 credit" icon="activity" />
             <x-admin.stat label="Credits outstanding" :value="Credits::label($stats['creditsOutstanding'])" hint="Sold or given, not used, not expired" icon="wallet" tone="ink" />
         </div>
+        @if ($stats['livekitOn'] || $stats['livekitMinutes'] > 0)
         <div class="mt-4 grid gap-4 sm:grid-cols-2">
             <x-admin.stat label="LiveKit minutes this month" :value="number_format($stats['livekitMinutes'])" hint="Person-minutes in meetings of more than 10. Webinars don't use LiveKit." icon="radio" tone="accent" />
             <x-admin.stat label="Estimated LiveKit cost" :value="Plans::money($stats['livekitCost'])"
                 :hint="'$' . number_format(\App\Http\Controllers\Admin\DashboardController::LIVEKIT_MONTHLY_USD) . ' plan + $' . \App\Http\Controllers\Admin\DashboardController::LIVEKIT_USD_PER_MINUTE . ' a minute, at ₱' . number_format(\App\Http\Controllers\Admin\DashboardController::USD_TO_PHP) . ' to $1'"
                 icon="receipt" tone="ink" />
         </div>
+        @endif
     </section>
 
     <div class="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">

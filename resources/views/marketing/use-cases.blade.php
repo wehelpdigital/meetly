@@ -1,7 +1,6 @@
 @use('App\Support\Plans')
 @php
     $p = $plans;
-    $big = (int) $pricing['maxPeople'];
     $bigWebinar = (int) $pricing['maxWebinarPeople'];
     $freeSize = (int) $pricing['freePeople'];
     $cases = [
@@ -10,9 +9,9 @@
             'icon' => 'briefcase',
             'eyebrow' => 'Teams & remote work',
             'title' => 'Stand-ups, client calls and all-hands that people actually catch up on',
-            'text' => 'Run your daily huddle in a standard room with no time worries, bring the whole company together in a large room, and record the important ones so nobody has to ask "what did I miss?"',
+            'text' => 'Run your daily huddle in a standard room with no time worries, bring the whole company together in a webinar, and record the important ones so nobody has to ask "what did I miss?"',
             'points' => ['Unlimited meetings of up to ' . config('plans.standard_room_max', 10) . ' people on every paid plan', 'Screen sharing with tab audio for demos', 'A shared whiteboard and files in the chat', 'Lower thirds with names and roles for client-facing calls'],
-            'plan' => $p['starter']['name'] . ' for small teams, plus credits for all-hands of up to ' . $big,
+            'plan' => $p['starter']['name'] . ' for small teams, plus credits for all-hands of up to ' . $bigWebinar,
             'img' => 'team-video-conference',
             'alt' => 'A team in a colourful office on a video call with a remote colleague',
         ],
@@ -23,7 +22,7 @@
             'title' => 'Zoom-style online classes, recorded for students who miss them',
             'text' => 'Teach live with your slides on screen, use the hot-seat timer for recitations and quizzes, show a "Be right back" card at break time, and record the lesson for students who could not join.',
             'points' => ['Hot-seat timer for recitation, quizzes and oral exams', 'Lobby so only your students get in', 'Present your slides, and let students expand them to full screen', 'Each lesson recorded as an MP4 on your computer, ready to send to absentees'],
-            'plan' => $p['starter']['name'] . ' for tutorials of up to ' . $p['starter']['maxParticipants'] . ', plus credits for full classes and webinars',
+            'plan' => $p['starter']['name'] . ' for tutorials of up to ' . $p['starter']['maxParticipants'] . ', plus credits for full classes as webinars',
             'img' => 'online-class-student',
             'alt' => 'A student writing notes while her teacher explains a lesson on the laptop screen',
         ],
@@ -66,7 +65,7 @@
             'eyebrow' => 'Churches & communities',
             'title' => 'Prayer meetings, Bible studies and org meetings that feel together',
             'text' => 'Bring your members together from anywhere, dress the stage for Simbang Gabi, Holy Week or a fiesta with an occasion pack, and record it for those who could not attend.',
-            'points' => ['Philippine occasion packs for the whole liturgical and civic year', 'Background music for worship and reflection', 'Large rooms for congregations and alumni groups', 'Recordings saved on your computer for members abroad'],
+            'points' => ['Philippine occasion packs for the whole liturgical and civic year', 'Background music for worship and reflection', 'Webinars of up to ' . $bigWebinar . ' for congregations and alumni groups', 'Recordings saved on your computer for members abroad'],
             'plan' => $p['starter']['name'] . ', plus credits for groups larger than ' . $freeSize,
             'img' => 'musician-recording-session',
             'alt' => 'A woman playing an acoustic guitar while a camera records her',
@@ -103,7 +102,7 @@
 
     <x-marketing.page-hero crumb="Use cases" eyebrow="Use cases"
         title="One meeting app, <span class='text-gradient'>many kinds of rooms</span>"
-        lead="From a {{ $p['free']['maxParticipants'] }}-person client call to a {{ $big }}-person prayer meeting, here is how people use Meetly's meetings, studio and recordings.">
+        lead="From a {{ $p['free']['maxParticipants'] }}-person client call to a {{ $bigWebinar }}-person online Mass, here is how people use Meetly's meetings, studio and recordings.">
         <x-slot:below>
             <nav aria-label="Use cases" class="mx-auto mt-10 flex max-w-4xl flex-wrap justify-center gap-2">
                 @foreach ($cases as $case)

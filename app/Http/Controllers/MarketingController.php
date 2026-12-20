@@ -166,7 +166,7 @@ class MarketingController extends Controller
             $offers[] = [
                 '@type' => 'Offer',
                 'name' => 'Meetly credits',
-                'description' => '1 credit = 1 person in a meeting, or '.$pricing['viewersPerCredit'].' viewers of a webinar, for 1 hour, in rooms of more than '.$pricing['freePeople'].' people. Valid '.Credits::validityLabel().'.',
+                'description' => '1 credit = '.$pricing['viewersPerCredit'].' viewers for 1 hour, in webinars of more than '.$pricing['freePeople'].' people. Valid '.Credits::validityLabel().'.',
                 'price' => number_format($tiers[0]['price'], 2, '.', ''),
                 'priceCurrency' => 'PHP',
                 'priceSpecification' => array_map(fn (array $tier) => [
@@ -199,7 +199,7 @@ class MarketingController extends Controller
             'featureList' => [
                 'HD video meetings in the browser',
                 'Webinars with a stage, raised hands and audience chat',
-                'Pay-as-you-go credits for meetings of up to '.$pricing['maxPeople'].' people and webinars of up to '.$pricing['maxWebinarPeople'],
+                'Pay-as-you-go credits for webinars of up to '.$pricing['maxWebinarPeople'].' people',
                 'Live Studio: scenes with cut and fade transitions, cameras, screens, images, logos, text and video clips placed freely, layers, an audio mixer, a branding kit and scene templates',
                 'Lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
                 'Screen sharing, slides, whiteboard, chat, file sharing, reactions and a waiting room',
@@ -266,7 +266,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'How do I pay?',
-                'a' => 'With GCash or PayPal. Pick a plan for a month or a year and pay once. Buy credits only when you need a bigger room. Nothing renews by itself: when a paid plan ends, your account goes back to Free.',
+                'a' => 'With GCash or PayPal. Pick a plan for a month or a year and pay once. Buy credits only when you run a big webinar. Nothing renews by itself: when a paid plan ends, your account goes back to Free.',
             ],
             [
                 'q' => 'Can I record my meetings?',
@@ -274,7 +274,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'How many people can join a meeting?',
-                'a' => 'Free: up to '.$free['maxParticipants'].'. '.$starter['name'].': up to '.$starter['maxParticipants'].', as many meetings as you like. For meetings of up to '.$pricing['maxPeople'].' people and webinars of up to '.$pricing['maxWebinarPeople'].', '.$starter['name'].' accounts use credits: 1 credit is 1 person in a meeting, or '.$pricing['viewersPerCredit'].' viewers of a webinar, for 1 hour, from '.Plans::money($lowest).' each.',
+                'a' => 'Free: up to '.$free['maxParticipants'].'. '.$starter['name'].': up to '.$starter['maxParticipants'].', as many meetings as you like. For more people, run a webinar: up to '.$pricing['maxWebinarPeople'].' can join and '.WebinarStage::SEATS.' at a time can talk. Webinars of more than '.$pricing['freePeople'].' people use credits: 1 credit is '.$pricing['viewersPerCredit'].' viewers for 1 hour, from '.Plans::money($lowest).'.',
             ],
             [
                 'q' => 'Can I run webinars on Meetly?',
@@ -304,7 +304,7 @@ class MarketingController extends Controller
         return [
             [
                 'q' => 'What is a credit?',
-                'a' => '1 credit = 1 person for 1 hour in a meeting of more than '.$free.' people, or '.$pricing['viewersPerCredit'].' viewers for 1 hour in a webinar of more than '.$free.'. We count each person by the second, and only while more than '.$free.' people are in. A 1-hour webinar with 200 people uses '.$example.' credits ('.Plans::money(Credits::priceFor($example)).').',
+                'a' => '1 credit = '.$pricing['viewersPerCredit'].' viewers for 1 hour in a webinar of more than '.$free.' people. We count each person by the second, and only while more than '.$free.' people are in. A 1-hour webinar with 200 people uses '.$example.' credits ('.Plans::money(Credits::priceFor($example)).').',
             ],
             [
                 'q' => 'Are meetings of up to '.$free.' people really unlimited?',
@@ -323,8 +323,8 @@ class MarketingController extends Controller
                 'a' => 'Anyone with a paid plan ('.$starter['name'].' or higher). If your plan ends, your credits stay until they expire, but your rooms go back to '.$starter['maxParticipants'].' people until you renew.',
             ],
             [
-                'q' => 'What happens if I run out of credits during a meeting?',
-                'a' => 'The host sees the credits left during the meeting and gets a warning about 10 minutes before they run out. When they reach zero there is a 5-minute grace period: buy more and the meeting carries on, or it ends for everyone.',
+                'q' => 'What happens if I run out of credits during a webinar?',
+                'a' => 'The host sees the credits left during the webinar and gets a warning about 10 minutes before they run out. When they reach zero there is a 5-minute grace period: buy more and the webinar carries on, or it ends for everyone.',
             ],
             [
                 'q' => 'How much storage do I get?',
@@ -390,7 +390,7 @@ class MarketingController extends Controller
         return [
             [
                 'q' => 'Is Meetly cheaper than Zoom?',
-                'a' => 'For small groups, usually yes. Meetly '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for meetings of up to '.$starter['maxParticipants'].' people, priced in pesos. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked on 8 December 2026. Zoom Pro allows 100 participants, so for bigger groups compare it with '.$starter['name'].' plus credits.',
+                'a' => 'For small groups, usually yes. Meetly '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for meetings of up to '.$starter['maxParticipants'].' people, priced in pesos. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked on 8 December 2026. Zoom Pro allows 100 participants in a meeting. A Meetly meeting holds '.$starter['maxParticipants'].'; for more people, '.$starter['name'].' runs webinars of up to '.$pricing['maxWebinarPeople'].' with credits.',
             ],
             [
                 'q' => 'Do I pay a monthly fee for webinars?',

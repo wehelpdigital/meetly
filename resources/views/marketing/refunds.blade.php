@@ -12,7 +12,7 @@
         <h2 id="basics">The basics</h2>
         <ul>
             <li>You pay once for one month or one year with GCash or PayPal. Nothing renews automatically. When your plan ends, your account goes back to the Free plan.</li>
-            <li>Credits for meetings and webinars of more than {{ $pricing['freePeople'] }} people are bought separately and last {{ \App\Support\Credits::validityLabel() }}.</li>
+            <li>Credits for webinars of more than {{ $pricing['freePeople'] }} people are bought separately and last {{ \App\Support\Credits::validityLabel() }}.</li>
             <li>You can try Meetly on the Free plan before you pay, for as long as you like.</li>
             <li>Payments and refunds are handled by <strong>Dragon Scale Web Company</strong> through its own admin system.</li>
         </ul>

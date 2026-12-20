@@ -43,6 +43,18 @@ class AdminDashboardTest extends TestCase
         );
     }
 
+    public function test_livekit_figures_show_only_while_it_is_on_or_was_used_this_month(): void
+    {
+        $this->linkAxis();
+        $this->fakeAxisAdmin();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertDontSee('Estimated LiveKit cost');
+
+        $this->attend($this->meetRoom(User::factory()->create()), 'livekit', minutes: 5);
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertSee('Estimated LiveKit cost');
+    }
+
     /** Someone who used up credit minutes in a run of this engine (livekit: a big meeting, watch: a webinar). */
     private function attend(MeetRoom $room, string $engine, int $minutes): void
     {

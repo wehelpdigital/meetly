@@ -27,7 +27,7 @@
             <li><strong>Your library:</strong> pictures, videos, music, logos and slides you upload for the Studio, and files people share in your meetings' chat.</li>
             <li><strong>Usage and device data:</strong> pages you visit in the app, your browser and device type, IP address, and logs that help us keep the service secure and working.</li>
         </ul>
-        <p>Live audio and video in a meeting travel between participants' browsers, or through our media and relay servers for large rooms and difficult networks. A webinar reaches its audience through our file storage: the host's browser puts the video there in pieces of a few seconds, each one is deleted some minutes after it was shown, and everything is deleted after the webinar. We do not record or keep your meetings. Only the host can record, in their own browser (see below).</p>
+        <p>Live audio and video in a meeting travel between participants' browsers, or through our relay servers on difficult networks. A webinar reaches its audience through our file storage: the host's browser puts the video there in pieces of a few seconds, each one is deleted some minutes after it was shown, and everything is deleted after the webinar. We do not record or keep your meetings. Only the host can record, in their own browser (see below).</p>
 
         <h2 id="use">How we use it</h2>
         <ul>
@@ -51,7 +51,7 @@
         <p>We share information only as needed to run Meetly, with service providers who work for us under agreements to protect it:</p>
         <ul>
             <li>cloud hosting and file storage providers, where your account and library are kept;</li>
-            <li>real-time media and network relay providers, for large rooms and connections behind strict firewalls;</li>
+            <li>network relay providers, for connections behind strict firewalls;</li>
             <li>PayPal, when you choose to pay with PayPal;</li>
             <li>e-mail delivery providers, for account and support e-mails.</li>
         </ul>

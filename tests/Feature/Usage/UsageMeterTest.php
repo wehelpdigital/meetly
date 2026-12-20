@@ -184,7 +184,7 @@ class UsageMeterTest extends TestCase
 
     public function test_only_the_retired_pro_and_business_plans_include_large_rooms(): void
     {
-        config(['meetly.livekit.url' => 'wss://example.livekit.cloud', 'meetly.livekit.api_key' => 'key', 'meetly.livekit.api_secret' => str_repeat('s', 32)]);
+        config(['meetly.livekit.enabled' => true, 'meetly.livekit.url' => 'wss://example.livekit.cloud', 'meetly.livekit.api_key' => 'key', 'meetly.livekit.api_secret' => str_repeat('s', 32)]);
 
         $this->assertFalse($this->meter->canUseLargeRooms(User::factory()->create()));
         $this->assertFalse($this->meter->canUseLargeRooms(User::factory()->onPlan('starter')->create()));

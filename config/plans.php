@@ -13,12 +13,13 @@
  *            A paid subscription unlocks webinars, credits and the paid features
  *            (App\Support\PaidFeatures: branding, join forms, reminders, webhooks,
  *            attendance exports, booking pages, more storage with credits).
- *   Credits  anything over 10 people. Meetings: 1 credit = 1 person for 1
- *            hour while the room runs on LiveKit. Webinars: 1 credit = 10
- *            viewers for 1 hour while the broadcast is on (no LiveKit: the
- *            audience watches it from the media storage). Charged per second
+ *   Credits  webinars of more than 10 people: 1 credit = 10 viewers for 1
+ *            hour while the broadcast is on (the audience watches it from the
+ *            media storage). Charged per second
  *            (meet_participants.livekitSeconds), kept as minutes in
- *            hour_credits and spent oldest-expiring first.
+ *            hour_credits and spent oldest-expiring first. Meetings stop at
+ *            10 people while LiveKit is off (config('meetly.livekit.enabled'));
+ *            with it on they grow to 100, at 1 credit per person for 1 hour.
  *
  * Pro and Business are retired (`active => false`): never shown or sold, but
  * the keys stay so anyone who still holds one keeps it until it ends. Hour
@@ -125,7 +126,7 @@ return [
         'validDays' => 365,
         // Up to this many people a room is peer-to-peer and never uses credits.
         'freePeople' => 10,
-        // The most people a credit room may hold: a meeting (LiveKit), and a webinar (stage and audience together).
+        // The most people a credit room may hold: a meeting (only while LiveKit is on), and a webinar (stage and audience).
         'maxPeople' => 100,
         'maxWebinarPeople' => 200,
         // Viewers one credit pays for during one hour of a webinar.

@@ -75,7 +75,7 @@ class CheckoutTest extends TestCase
 
         $this->actingAs($user)->get(route('pay.show', $data['token']))
             ->assertOk()
-            ->assertSee('120 credits for rooms of more than 10 people');
+            ->assertSee('120 credits for webinars of more than 10 people');
     }
 
     public function test_credits_need_a_paid_plan_and_an_amount_within_the_limits(): void

@@ -5,13 +5,13 @@
     $starter = $plans['starter'];
     $lowest = min(array_column($tiers, 'price'));
     $examples = collect([
-        ['users', 'A class of 25', 25, 120, false],
-        ['church', 'A meeting of 60', 60, 60, false],
-        ['presentation', 'A webinar for ' . $pricing['maxWebinarPeople'], $pricing['maxWebinarPeople'], 60, true],
+        ['users', 'A class of 50', 50, 120],
+        ['church', 'A service for 100', 100, 60],
+        ['presentation', 'A webinar for ' . $pricing['maxWebinarPeople'], $pricing['maxWebinarPeople'], 60],
     ])->map(fn ($e) => [
         'icon' => $e[0], 'label' => $e[1], 'people' => $e[2], 'minutes' => $e[3],
-        'credits' => Credits::estimate($e[2], $e[3], $e[4]),
-        'cost' => Credits::priceFor(Credits::estimate($e[2], $e[3], $e[4])),
+        'credits' => Credits::estimate($e[2], $e[3], webinar: true),
+        'cost' => Credits::priceFor(Credits::estimate($e[2], $e[3], webinar: true)),
     ]);
     $webinarExample = Credits::estimate(200, 60, webinar: true);
     $check = '<svg class="mx-auto size-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-label="Included" role="img"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -26,7 +26,6 @@
             ['Longest meeting', fn ($p) => Plans::minutesLabel($p['maxMeetingMinutes'])],
             ['Meetings of up to ' . $standardMax . ' people', fn ($p) => $p['price'] > 0 ? 'Unlimited' : 'Up to ' . $p['maxParticipants'] . ' people'],
             ['Webinars (stage, raised hands, audience chat)', fn ($p) => $p['price'] > 0 ? $check : $dash],
-            ['Meetings of ' . ($standardMax + 1) . '–' . $pricing['maxPeople'] . ' people', fn ($p) => $p['price'] > 0 ? 'With credits' : $dash],
             ['Webinars of ' . ($standardMax + 1) . '–' . $pricing['maxWebinarPeople'] . ' people', fn ($p) => $p['price'] > 0 ? 'With credits, ' . $pricing['viewersPerCredit'] . ' viewers to one' : $dash],
             ['Screen share, slides, chat, reactions, waiting room', fn ($p) => $check],
             ['Whiteboard and file sharing in the chat', fn ($p) => $check],
@@ -49,18 +48,18 @@
 @endphp
 <x-layouts.marketing
     title="Pricing: Free, {{ Plans::money($starter['price']) }}/Month Starter & Credits · Meetly"
-    description="Meetly in pesos: Free for {{ $free['maxParticipants'] }} people, {{ $starter['name'] }} {{ Plans::money($starter['price']) }}/month for {{ $starter['maxParticipants'] }}, and credits from {{ Plans::money($lowest) }} for big meetings and webinars. GCash or PayPal."
+    description="Meetly in pesos: Free for {{ $free['maxParticipants'] }} people, {{ $starter['name'] }} {{ Plans::money($starter['price']) }}/month for {{ $starter['maxParticipants'] }}, and credits from {{ Plans::money($lowest) }} for webinars of up to {{ $pricing['maxWebinarPeople'] }}. GCash or PayPal."
     :canonical="route('pricing')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Pricing" eyebrow="Pricing"
         title="Simple prices, <span class='text-gradient'>in pesos</span>"
-        lead="Start free. Get {{ $starter['name'] }} for {{ Plans::money($starter['price']) }} a month. Need a bigger meeting or a webinar? Add credits and pay only for what you use.">
+        lead="Start free. Get {{ $starter['name'] }} for {{ Plans::money($starter['price']) }} a month. Need more people? Run a webinar: add credits and pay only for what you use.">
         <x-slot:below>
             <div class="mt-12">
                 <x-marketing.plan-cards :plans="$plans" />
             </div>
-            <p class="mt-8 text-center text-sm text-ink-500">Prices in Philippine pesos (₱). Only the host needs a plan; guests join free. <a href="#credits" class="font-semibold text-brand-700 hover:underline">More than {{ $standardMax }} people? See credits ↓</a></p>
+            <p class="mt-8 text-center text-sm text-ink-500">Prices in Philippine pesos (₱). Only the host needs a plan; guests join free. <a href="#credits" class="font-semibold text-brand-700 hover:underline">More than {{ $standardMax }} people? See webinars and credits ↓</a></p>
         </x-slot:below>
     </x-marketing.page-hero>
 
@@ -68,8 +67,8 @@
     <section id="credits" class="scroll-mt-20 py-16 sm:py-24" aria-labelledby="credits-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Credits" id="credits-title"
-                title="Big meetings and webinars: pay only for what you use"
-                lead="Up to {{ $standardMax }} people is included in {{ $starter['name'] }}. Over {{ $standardMax }}, it uses credits, and a webinar needs a tenth of what a meeting does. No monthly webinar add-on." />
+                title="Webinars for up to {{ $pricing['maxWebinarPeople'] }}: pay only for what you use"
+                lead="Up to {{ $standardMax }} people is included in {{ $starter['name'] }}. For more, make it a webinar: it uses credits while it runs, with no monthly webinar add-on." />
 
             <div class="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
                 <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
@@ -79,8 +78,8 @@
                 </div>
                 <div class="rounded-3xl bg-ink-950 p-7 text-white shadow-lift">
                     <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white"><x-lucide-coins class="size-5" /></span>
-                    <h3 class="mt-4 font-extrabold">1 credit = 1 person for 1 hour</h3>
-                    <p class="mt-2 text-sm leading-6 text-ink-300">In a meeting, up to {{ $pricing['maxPeople'] }} people. In a webinar, up to {{ $pricing['maxWebinarPeople'] }} people, 1 credit is {{ $pricing['viewersPerCredit'] }} viewers for 1 hour: 200 people watching for an hour use {{ $webinarExample }} credits.</p>
+                    <h3 class="mt-4 font-extrabold">1 credit = {{ $pricing['viewersPerCredit'] }} viewers for 1 hour</h3>
+                    <p class="mt-2 text-sm leading-6 text-ink-300">200 people watching for an hour use {{ $webinarExample }} credits. Up to {{ \App\Services\Meet\WebinarStage::SEATS }} people talk at a time, and the stage is free.</p>
                 </div>
                 <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
                     <span class="grid size-11 place-items-center rounded-2xl bg-accent-50 text-accent-600 ring-1 ring-accent-100"><x-lucide-timer class="size-5" /></span>
@@ -89,7 +88,7 @@
                 </div>
             </div>
 
-            <x-credits.calculator class="mx-auto mt-10 max-w-5xl" id-prefix="pricing-calc" :people="50" :hours="1.5">
+            <x-credits.calculator class="mx-auto mt-10 max-w-5xl" id-prefix="pricing-calc">
                 @guest
                     <a href="{{ route('register', ['plan' => 'starter']) }}" class="btn btn-lg btn-primary mt-7 w-full">
                         <span x-text="needsCredits ? 'Get {{ $starter['name'] }}, then add credits' : 'Start with {{ $starter['name'] }}'">Start with {{ $starter['name'] }}</span>
@@ -155,8 +154,8 @@
                 @foreach ([
                     ['badge-check', 'Get ' . $starter['name'], 'A paid plan unlocks webinars and credits. Meetings of up to ' . $standardMax . ' people stay free.'],
                     ['wallet', 'Buy credits', 'Pay with GCash or PayPal from Billing. Use the calculator to pick how many.'],
-                    ['users-round', 'Let a room grow', 'Let more than ' . $standardMax . ' people in and pick how many: up to ' . $pricing['maxPeople'] . ' in a meeting, ' . $pricing['maxWebinarPeople'] . ' in a webinar.'],
-                    ['gauge', 'Pay for real use', 'Credits are used only while more than ' . $standardMax . ' people are in. You see what is left during the meeting.'],
+                    ['users-round', 'Let a room grow', 'Choose Webinar, let more than ' . $standardMax . ' people in and pick how many, up to ' . $pricing['maxWebinarPeople'] . '.'],
+                    ['gauge', 'Pay for real use', 'Credits are used only while more than ' . $standardMax . ' people are in. You see what is left during the webinar.'],
                 ] as $i => [$icon, $title, $text])
                     <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
                         <span class="relative grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow">
@@ -226,7 +225,7 @@
                     @endforeach
                 </table>
             </div>
-            <p class="mt-4 text-center text-xs text-ink-500">Credits: {{ collect($tiers)->map(fn ($t) => Plans::money($t['price']) . ' each from ' . number_format($t['from']))->implode(', ') }}. 1 credit = 1 person for 1 hour in a room of more than {{ $standardMax }} people.</p>
+            <p class="mt-4 text-center text-xs text-ink-500">Credits: {{ collect($tiers)->map(fn ($t) => Plans::money($t['price']) . ' each from ' . number_format($t['from']))->implode(', ') }}. 1 credit = {{ $pricing['viewersPerCredit'] }} viewers for 1 hour in a webinar of more than {{ $standardMax }} people.</p>
         </div>
     </section>
 

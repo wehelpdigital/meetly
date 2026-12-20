@@ -208,6 +208,23 @@ class JoinPageTest extends TestCase
         $this->assertSame(10, $config['freePeople']);
     }
 
+    public function test_with_livekit_switched_off_the_room_loads_nothing_of_it(): void
+    {
+        $this->withLiveKit();
+        config(['meetly.livekit.enabled' => false]);
+        $room = $this->creditRoom(attributes: ['engine' => 'livekit', 'status' => 'live'], maxPeople: 40);
+
+        $response = $this->get(route('room', $room->code))->assertOk()
+            ->assertSee('meet-app/js/meet-rtc.js', false)
+            ->assertDontSee('meet-livekit.js', false)
+            ->assertDontSee('livekit-client.umd.js', false);
+
+        $config = $this->roomConfig($response->getContent());
+        $this->assertSame('p2p', $config['engine']);
+        $this->assertNull($config['livekit']);
+        $this->assertSame(10, $config['settings']['maxPeople']);
+    }
+
     public function test_a_room_on_livekit_now_loads_its_client_at_once(): void
     {
         $this->withLiveKit();

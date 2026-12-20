@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Meet;
 use App\Http\Controllers\Controller;
 use App\Models\MeetRoom;
 use App\Services\Media\MediaStorage;
-use App\Services\Meet\LiveKit;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetThemes;
@@ -32,9 +31,9 @@ use Symfony\Component\HttpFoundation\Response;
  * browser records the meeting. The room's looks come from the owner's brand.
  *
  * engine is where the room runs right now; the page follows the poll's
- * room.engine in place (meet-engine.js). A room that may use credits carries
- * the LiveKit client's address (livekit.clientUrl, loaded when the room
- * grows past 10); webinars carry how many the stage holds (webinar.seats).
+ * room.engine in place (meet-engine.js). While LiveKit is switched on, a meeting
+ * that may use credits carries its client's address (livekit.clientUrl, loaded
+ * when the room grows past 10); webinars carry how many the stage holds (webinar.seats).
  *
  * Paid plans: a room with a join form sends guests to it first
  * (MeetRegistrationController) unless they come back with their personal
@@ -90,6 +89,7 @@ class MeetRoomController extends Controller
         $plan = $owner->currentPlan();
         $brand = $owner->brandSettings();
         $themes = MeetThemes::forOwner($owner);
+        $liveKit = MeetRooms::growsWithCredits(false) && ! $room->isWebinar();
 
         $config = [
             'code' => $room->code,
@@ -98,7 +98,7 @@ class MeetRoomController extends Controller
             'title' => $room->title,
             'description' => $room->description,
             'mode' => $room->mode,
-            'engine' => $room->engine,
+            'engine' => $room->isLarge() && $liveKit ? 'livekit' : 'p2p',
             'hasPasscode' => ! $isOwner && $room->passcode !== null && $room->passcode !== '',
             'api' => [
                 'join' => route('meet-api.join'),
@@ -145,9 +145,9 @@ class MeetRoomController extends Controller
                 'startsAt' => $room->scheduledAt?->getTimestampMs(),
                 'viewersPerCredit' => Credits::pricing()['viewersPerCredit'],
             ] : null,
-            'livekit' => ! $room->isWebinar() && ($room->isLarge() || $room->settingsArray()['useCredits']) ? [
+            'livekit' => $liveKit && ($room->isLarge() || $room->settingsArray()['useCredits']) ? [
                 'clientUrl' => MediaStorage::versioned('meet-app/vendor/livekit-client.umd.js'),
-                'configured' => app(LiveKit::class)->configured(),
+                'configured' => true,
                 'maxTiles' => 16,
             ] : null,
             'joinBrand' => JoinBrand::for($owner),

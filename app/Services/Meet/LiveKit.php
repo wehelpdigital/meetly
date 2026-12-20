@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Http;
  *                 roomService('DeleteRoom', ['room' => $name]) to end a room for everyone
  *   verifyWebhook() checks a LiveKit webhook's Authorization JWT and body hash
  *
+ * Switched off unless config('meetly.livekit.enabled'): configured() is then
+ * false, meetings stay at 10 people and nothing here is called.
+ *
  * Docs: https://docs.livekit.io/home/get-started/authentication/ (claims: iss = API key,
  * sub = identity, nbf/exp, name, metadata, video grant {room, roomJoin, canPublish,
  * canSubscribe, canPublishData, roomAdmin, ...}).
@@ -21,7 +24,8 @@ class LiveKit
 {
     public function configured(): bool
     {
-        return trim((string) config('meetly.livekit.url')) !== ''
+        return (bool) config('meetly.livekit.enabled')
+            && trim((string) config('meetly.livekit.url')) !== ''
             && trim((string) config('meetly.livekit.api_key')) !== ''
             && trim((string) config('meetly.livekit.api_secret')) !== '';
     }

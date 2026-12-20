@@ -25,6 +25,7 @@ trait MakesMeetings
     protected function withLiveKit(): void
     {
         config([
+            'meetly.livekit.enabled' => true,
             'meetly.livekit.url' => 'wss://lk.meetly.test',
             'meetly.livekit.api_key' => 'APItestkey',
             'meetly.livekit.api_secret' => $this->liveKitSecret,
@@ -33,7 +34,7 @@ trait MakesMeetings
 
     protected function withoutLiveKit(): void
     {
-        config(['meetly.livekit.url' => null, 'meetly.livekit.api_key' => null, 'meetly.livekit.api_secret' => null]);
+        config(['meetly.livekit.enabled' => false, 'meetly.livekit.url' => null, 'meetly.livekit.api_key' => null, 'meetly.livekit.api_secret' => null]);
     }
 
     /**

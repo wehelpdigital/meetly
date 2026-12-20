@@ -21,7 +21,7 @@ use Throwable;
 
 /**
  * Plan & billing: the current plan and usage, the plans to buy (Free and
- * Starter), credits for rooms of more than 10 people (balance, lots, the
+ * Starter), credits for webinars of more than 10 people (balance, lots, the
  * calculator and a buy form; /billing?credits=N prefills the amount) and the
  * payment history. A purchase asks DS AXIS for a checkout (DS AXIS prices it
  * from its own settings) and opens /pay/{token}. Only accounts with a paid

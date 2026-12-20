@@ -9,6 +9,9 @@
 @if ($room['useCredits'])
     <x-ui.badge color="brand" title="Lets more than 10 people in, using credits"><x-lucide-users-round class="size-3" /> Up to {{ $room['maxPeople'] }} · credits</x-ui.badge>
 @endif
+@if ($room['outgrown'] ?? false)
+    <x-ui.badge color="amber" title="Meetings hold up to 10 people now. Edit it and choose Webinar to let up to 200 in."><x-lucide-users-round class="size-3" /> Holds 10 · make it a webinar for more</x-ui.badge>
+@endif
 @if ($room['live'] > 0)
     <x-ui.badge color="red"><span class="live-dot size-1.5"></span> Live · {{ $room['live'] }} in</x-ui.badge>
 @endif

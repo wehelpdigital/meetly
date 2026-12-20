@@ -25,15 +25,16 @@ use Throwable;
  * Size and engine (balanceEngine, called on every join and poll):
  *   - up to 10 people (plans.credits.freePeople; Free: the plan's 3) a room
  *     runs peer-to-peer and costs nothing;
- *   - a room may hold more (up to its settings.maxPeople, 11–100) only when
- *     it may use credits (canGrow: settings.useCredits, the owner on a paid
- *     plan with credits left, LiveKit configured). The 11th person in moves
- *     it to LiveKit; with 10 or fewer for 120 seconds in a row it moves back.
- *     Every browser follows on its next poll, in place.
- *   - a webinar never uses LiveKit: the 10 people of its stage
- *     (WebinarStage) are connected peer-to-peer, and everyone else watches
- *     the broadcast (WebinarCast; engineFor() tells their page so). Up to
- *     200 people with credits.
+ *   - a webinar holds more (up to its settings.maxPeople, 11–200) when it may
+ *     use credits (canGrow: settings.useCredits, the owner on a paid plan
+ *     with credits left): the 10 people of its stage (WebinarStage) are
+ *     connected peer-to-peer, and everyone else watches the broadcast
+ *     (WebinarCast; engineFor() tells their page so).
+ *   - a meeting stays at 10 while LiveKit is switched off (it is, since Dec
+ *     2026: config('meetly.livekit.enabled')). With it on, a meeting grows on
+ *     credits to 100: the 11th person in moves it to LiveKit; with 10 or
+ *     fewer for 120 seconds in a row it moves back. Every browser follows on
+ *     its next poll, in place.
  */
 final class MeetRooms
 {
@@ -188,18 +189,33 @@ final class MeetRooms
         return max(1, (int) Credits::pricing()['freePeople']);
     }
 
+    /** May a room of this kind hold more than the free size at all: a webinar, or a meeting while LiveKit is on. */
+    public static function growsWithCredits(bool $webinar): bool
+    {
+        return $webinar || app(LiveKit::class)->configured();
+    }
+
+    /**
+     * Is this room set to grow on credits: settings.useCredits, in a room that can. (A meeting saved while
+     * LiveKit was on keeps its setting but holds the free size now.)
+     */
+    public static function usesCredits(MeetRoom $room): bool
+    {
+        return (bool) $room->settingsArray()['useCredits'] && self::growsWithCredits($room->isWebinar());
+    }
+
     /**
      * May this room grow past the free size right now: it uses credits
-     * (settings.useCredits), its owner may use credits (paid plan, credits
-     * left, credits on sale) and, for a meeting, LiveKit is configured.
+     * (usesCredits) and its owner may use them (paid plan, credits left,
+     * credits on sale).
      */
     public static function canGrow(MeetRoom $room): bool
     {
-        if (! $room->settingsArray()['useCredits']) {
+        if (! self::usesCredits($room)) {
             return false;
         }
         $owner = self::owner($room);
-        if (! $owner || $owner->isSuspended() || (! $room->isWebinar() && ! app(LiveKit::class)->configured())) {
+        if (! $owner || $owner->isSuspended()) {
             return false;
         }
 

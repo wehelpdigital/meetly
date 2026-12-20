@@ -13,8 +13,12 @@ return [
         'max_skew' => 300,
     ],
 
-    // LiveKit SFU for large meetings (11-100 people). Webinars do not use it: their audience watches the broadcast.
+    // LiveKit SFU for meetings of 11-100 people who all talk. Switched off since Dec 2026: a meeting holds 10 people
+    // and anything bigger is a webinar, whose audience watches the broadcast. Nothing calls LiveKit while this is off,
+    // even with the keys set. To bring big meetings back: LIVEKIT_ENABLED=true and the three keys; the meeting form
+    // and the room follow, the marketing pages need their copy changed.
     'livekit' => [
+        'enabled' => (bool) env('LIVEKIT_ENABLED', false),
         'url' => env('LIVEKIT_URL'),
         'api_key' => env('LIVEKIT_API_KEY'),
         'api_secret' => env('LIVEKIT_API_SECRET'),

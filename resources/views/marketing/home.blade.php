@@ -139,7 +139,7 @@
                 <article class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8 lg:col-span-2">
                     <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-lucide-video class="size-5" /></span>
                     <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">HD meetings</h3>
-                    <p class="mt-2 leading-7 text-ink-600">Crisp video for up to {{ $pricing['maxPeople'] }} people, with all the basics built in.</p>
+                    <p class="mt-2 leading-7 text-ink-600">Crisp video for up to {{ $freeSize }} people, with all the basics built in.</p>
                     <ul class="mt-5 space-y-2.5 text-sm font-medium text-ink-700">
                         @foreach ([['monitor-up', 'Screen sharing'], ['message-square', 'Chat'], ['smile', 'Reactions'], ['presentation', 'Present slides'], ['door-open', 'Waiting room for guests']] as [$icon, $label])
                             <li class="flex items-center gap-2.5"><x-dynamic-component :component="'lucide-' . $icon" class="size-4 text-brand-600" /> {{ $label }}</li>
@@ -314,8 +314,8 @@
                 <div class="flex items-start gap-4">
                     <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-600"><x-lucide-coins class="size-5" /></span>
                     <div>
-                        <p class="font-extrabold">More than {{ $freeSize }} people? Add credits.</p>
-                        <p class="mt-1 text-sm leading-6 text-ink-300">1 credit = 1 person for 1 hour, from {{ Plans::money($lowestCredit) }}. Meetings of up to {{ $freeSize }} stay unlimited on {{ $starter['name'] }}.</p>
+                        <p class="font-extrabold">More than {{ $freeSize }} people? Run a webinar.</p>
+                        <p class="mt-1 text-sm leading-6 text-ink-300">Up to {{ $pricing['maxWebinarPeople'] }} people can join. 1 credit = {{ $pricing['viewersPerCredit'] }} viewers for 1 hour, from {{ Plans::money($lowestCredit) }}. Meetings of up to {{ $freeSize }} stay unlimited on {{ $starter['name'] }}.</p>
                     </div>
                 </div>
                 <a href="{{ route('pricing') }}#credits" class="btn btn-white shrink-0">Work out the cost <x-lucide-arrow-right class="size-4" /></a>

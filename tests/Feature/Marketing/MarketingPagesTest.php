@@ -137,7 +137,8 @@ class MarketingPagesTest extends TestCase
             ->assertSee('id="pricing-calc-people"', false)
             ->assertSee('id="pricing-calc-hours"', false)
             ->assertSee('id="credits"', false)
-            ->assertSee('1 credit = 1 person for 1 hour')
+            ->assertSee('1 credit = 10 viewers for 1 hour')
+            ->assertDontSee('1 credit = 1 person')
             ->assertSee(Plans::money(10))
             ->assertSee(Plans::money(9))
             ->assertSee(Plans::money(8))
@@ -157,8 +158,19 @@ class MarketingPagesTest extends TestCase
 
         $this->get(route('pricing'))
             ->assertOk()
-            ->assertSee('1 credit is 10 viewers for 1 hour: 200 people watching for an hour use 20 credits.')
+            ->assertSee('200 people watching for an hour use 20 credits.')
             ->assertSee('A webinar for 200');
+    }
+
+    public function test_no_page_sells_meetings_of_more_than_ten_people(): void
+    {
+        foreach (['home', 'features', 'pricing', 'compare', 'use-cases', 'terms', 'privacy'] as $page) {
+            $text = preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($this->get(route($page))->assertOk()->getContent())));
+
+            $this->assertDoesNotMatchRegularExpression('/meetings? (and webinars )?of (up to )?(1[1-9]|[2-9]\d|\d{3})/i', $text, $page);
+            $this->assertStringNotContainsStringIgnoringCase('large room', $text, $page);
+            $this->assertStringNotContainsStringIgnoringCase('large-room', $text, $page);
+        }
     }
 
     public function test_guests_choose_a_plan_by_registering(): void

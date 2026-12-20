@@ -5,7 +5,8 @@ namespace App\Support;
 /**
  * Credits for rooms of more than config('plans.credits.freePeople') people:
  *
- *   meetings  1 credit = 1 person for 1 hour (the room runs on LiveKit)
+ *   meetings  1 credit = 1 person for 1 hour (the room runs on LiveKit, which
+ *             is switched off: meetings stop at the free size for now)
  *   webinars  1 credit = 10 viewers for 1 hour (the audience watches the
  *             broadcast, App\Services\Meet\WebinarCast); the stage is free
  *

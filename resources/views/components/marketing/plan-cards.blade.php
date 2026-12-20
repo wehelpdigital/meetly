@@ -39,7 +39,7 @@
                     $features[] = [true, 'Unlimited meetings of up to ' . min($standardMax, $plan['maxParticipants']) . ' people'];
                 }
                 if ($paid) {
-                    $features[] = [true, '<strong>Webinars</strong> of up to ' . $creditPricing['maxWebinarPeople'] . ' and meetings of up to ' . $creditPricing['maxPeople'] . ' people, with credits'];
+                    $features[] = [true, '<strong>Webinars</strong> of up to ' . $creditPricing['maxWebinarPeople'] . ' people, with credits'];
                 }
                 $features[] = [true, 'Live Studio & recording to your computer'];
                 $features[] = [true, 'Whiteboard, screen sharing & file sharing'];

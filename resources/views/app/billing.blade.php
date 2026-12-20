@@ -51,7 +51,7 @@
                         @endif
                         <a href="#credits" class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline">Add credits <x-lucide-arrow-down class="size-3.5" /></a>
                     @else
-                        <p class="mt-2 text-sm text-ink-600">Rooms of more than {{ $pricing['freePeople'] }} people use credits. They come with {{ $starter['name'] }}.</p>
+                        <p class="mt-2 text-sm text-ink-600">Webinars of more than {{ $pricing['freePeople'] }} people use credits. They come with {{ $starter['name'] }}.</p>
                     @endif
                 </div>
                 <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
@@ -103,7 +103,7 @@
                         <span class="absolute -top-3 left-6 rounded-full bg-brand-600 px-3 py-1 text-xs font-bold text-white">Most popular</span>
                     @endif
                     <h3 class="text-lg font-bold text-ink-900">{{ $plan['name'] }}</h3>
-                    <p class="mt-1 min-h-10 text-sm text-ink-600">{{ $plan['active'] ? ($plan['tagline'] ?? '') : 'No longer sold. Yours stays until it ends; then pick Starter and add credits for big rooms.' }}</p>
+                    <p class="mt-1 min-h-10 text-sm text-ink-600">{{ $plan['active'] ? ($plan['tagline'] ?? '') : 'No longer sold. Yours stays until it ends; then pick Starter and add credits for big webinars.' }}</p>
                     <div class="mt-4">
                         @if ($plan['price'] <= 0)
                             <p class="text-4xl font-extrabold text-ink-900">₱0</p>
@@ -117,7 +117,7 @@
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>Up to <strong>{{ $plan['maxParticipants'] }}</strong> people</span></li>
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Meetings up to {{ Plans::minutesLabel($plan['maxMeetingMinutes']) }}</li>
                         @if ($plan['price'] > 0)
-                            <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>Webinars, up to {{ $pricing['maxWebinarPeople'] }} people with <strong>credits</strong> (meetings: up to {{ $pricing['maxPeople'] }})</span></li>
+                            <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>Webinars, up to {{ $pricing['maxWebinarPeople'] }} people with <strong>credits</strong></span></li>
                         @endif
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Live Studio &amp; recording to your computer</li>
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage for your library</span></li>
@@ -167,7 +167,7 @@
         @if ($creditsWanted) x-init="$nextTick(() => $el.scrollIntoView({ behavior: 'smooth' }))" @endif>
         <div>
             <h2 class="text-xl font-extrabold text-ink-900">Credits</h2>
-            <p class="mt-1 max-w-3xl text-sm text-ink-600">For meetings and webinars of more than {{ $pricing['freePeople'] }} people. <strong class="text-ink-800">1 credit = 1 person in a meeting, or {{ $pricing['viewersPerCredit'] }} viewers of a webinar, for 1 hour</strong>, counted by the second, and only while your room is over {{ $pricing['freePeople'] }}. Rooms of up to {{ $pricing['freePeople'] }} never use credits.</p>
+            <p class="mt-1 max-w-3xl text-sm text-ink-600">For webinars of more than {{ $pricing['freePeople'] }} people. <strong class="text-ink-800">1 credit = {{ $pricing['viewersPerCredit'] }} viewers for 1 hour</strong>, counted by the second, and only while more than {{ $pricing['freePeople'] }} are in. Rooms of up to {{ $pricing['freePeople'] }} never use credits.</p>
         </div>
 
         <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -207,7 +207,7 @@
                         <div class="mt-3 flex flex-col gap-4 rounded-2xl bg-brand-50 p-5 ring-1 ring-brand-100 sm:flex-row sm:items-center sm:justify-between">
                             <div>
                                 <p class="font-semibold text-ink-900">Credits come with a paid plan.</p>
-                                <p class="mt-1 text-sm text-ink-600">Get {{ $starter['name'] }} ({{ Plans::money($starter['price']) }}/month) to unlock webinars of up to {{ $pricing['maxWebinarPeople'] }} people and meetings of up to {{ $pricing['maxPeople'] }} with credits.</p>
+                                <p class="mt-1 text-sm text-ink-600">Get {{ $starter['name'] }} ({{ Plans::money($starter['price']) }}/month) to unlock webinars, with credits for up to {{ $pricing['maxWebinarPeople'] }} people.</p>
                             </div>
                             <a href="#plans" class="btn btn-primary shrink-0">Get {{ $starter['name'] }} first</a>
                         </div>
@@ -261,7 +261,7 @@
             </x-ui.card>
         </div>
 
-        <x-credits.calculator class="mt-6" id-prefix="billing-calc" heading="Not sure how many? Work it out" lead="Pick the size and length of your meeting or webinar.">
+        <x-credits.calculator class="mt-6" id-prefix="billing-calc" heading="Not sure how many? Work it out" lead="Pick the size and length of your webinar.">
             @if ($credits['canBuy'])
                 <button type="button" class="btn btn-white mt-7 w-full" x-show="needsCredits" x-on:click="$dispatch('credits-picked', { credits: buyable })">
                     <span x-text="'Buy ' + label(buyable)">Buy these credits</span>

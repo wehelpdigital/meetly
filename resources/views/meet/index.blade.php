@@ -1,9 +1,10 @@
 {{-- Meetings (/meetings, MeetingsController@index): the owner's meeting links, upcoming and recent, the credit
      balance, and the "Schedule a meeting" form (one modal for new and edit; a failed save reopens it with the errors).
-     The form picks a mode (Meeting / Webinar / Talk) and, on a paid plan, "Let more than 10 people in (uses
-     credits)": the size and planned length sliders with a live estimate (a meeting: 1 credit per person an hour,
-     up to 100; a webinar: 1 credit per 10 viewers an hour, up to 200); saving needs the balance to cover it
-     (the estimate gate), otherwise it offers "Buy N more credits" (Billing, prefilled). --}}
+     The form picks a mode (Meeting / Webinar / Talk) and, for a webinar on a paid plan, "Let more than 10 people
+     in (uses credits)": the size and planned length sliders with a live estimate (1 credit per 10 viewers an hour,
+     up to 200); saving needs the balance to cover it (the estimate gate), otherwise it offers "Buy N more credits"
+     (Billing, prefilled). A meeting holds 10 people and points to a webinar for more; while LiveKit is switched on
+     ($credits['bigMeetings']) it gets the same sliders: 1 credit per person an hour, up to 100. --}}
 @php
     use App\Support\Credits;
     use App\Support\Plans;
@@ -80,9 +81,10 @@
             },
             dated: true,
             pickMode(mode) {
+                const could = this.canGrow;
                 this.form.mode = mode;
-                // webinars let more people in by default (credits), meetings don't, until the host chooses
-                if (!this.creditsTouched && this.canGrow) this.form.useCredits = mode === 'webinar';
+                // webinars let more people in by default (credits), meetings don't, until the host chooses where they can
+                if (this.canGrow && (!this.creditsTouched || !could)) this.form.useCredits = mode === 'webinar';
                 if (!this.canGrow) this.form.useCredits = false;
                 this.form.maxPeople = Math.min(this.form.maxPeople, this.largest);
             },
@@ -123,9 +125,9 @@
                 <x-lucide-users-round class="mt-0.5 size-5 shrink-0" />
                 <span>
                     @if (! $credits['webinars'])
-                        <strong>Webinars and rooms of more than {{ $freePeople }} people</strong> come with {{ $credits['starterName'] }}. Up to {{ $freePeople }} people are always free; bigger rooms use credits only for the time they really run.
-                    @elseif ($credits['available'])
-                        <strong>Credits: {{ $credits['balanceLabel'] }}.</strong> Rooms of up to {{ $freePeople }} people are free. Bigger meetings use 1 credit per person per hour, bigger webinars 1 credit per {{ $credits['pricing']['viewersPerCredit'] }} viewers per hour, only while more than {{ $freePeople }} people are in.
+                        <strong>Webinars, for up to {{ $credits['pricing']['maxWebinarPeople'] }} people,</strong> come with {{ $credits['starterName'] }}. Up to {{ $freePeople }} people are always free; bigger ones use credits only for the time they really run.
+                    @elseif ($credits['availableWebinar'])
+                        <strong>Credits: {{ $credits['balanceLabel'] }}.</strong> Rooms of up to {{ $freePeople }} people are free. For more, make it a webinar of up to {{ $credits['pricing']['maxWebinarPeople'] }}: 1 credit per {{ $credits['pricing']['viewersPerCredit'] }} viewers per hour, only while more than {{ $freePeople }} people are in.@if ($credits['available']) Bigger meetings use 1 credit per person per hour.@endif
                     @else
                         <strong>Credits: {{ $credits['balanceLabel'] }}.</strong> {{ $credits['reason'] }}
                     @endif
@@ -133,7 +135,7 @@
             </p>
             @if (! $credits['webinars'])
                 <a href="{{ $credits['upgradeUrl'] }}" class="btn btn-primary btn-sm shrink-0"><x-lucide-rocket class="size-3.5" /> Upgrade to {{ $credits['starterName'] }}</a>
-            @elseif ($credits['available'])
+            @elseif ($credits['availableWebinar'])
                 <a href="{{ $credits['buyUrl'] }}#credits" class="btn btn-light btn-sm shrink-0"><x-lucide-plus class="size-3.5" /> Buy credits</a>
             @endif
         </div>
@@ -215,7 +217,7 @@
         <p class="mt-8 text-center text-sm text-ink-500">
             On {{ $plan['name'] }}: up to {{ $standardMax }} people, meetings up to {{ Plans::minutesLabel((int) $plan['maxMeetingMinutes']) }}.
             @if ($credits['webinars'])
-                Rooms of more than {{ $freePeople }} people use credits and can run up to {{ Plans::minutesLabel((int) $credits['pricing']['maxSessionMinutes']) }}.
+                Webinars of more than {{ $freePeople }} people use credits and can run up to {{ Plans::minutesLabel((int) $credits['pricing']['maxSessionMinutes']) }}.
             @else
                 <a href="{{ $credits['upgradeUrl'] }}" class="font-semibold text-brand-700 hover:underline">Upgrade</a>
             @endif
@@ -300,8 +302,23 @@
                     </label>
                 </fieldset>
 
+                {{-- A meeting holds 10: for more, a webinar --}}
+                @if (! $credits['bigMeetings'])
+                    <div class="flex items-start gap-3 rounded-2xl bg-ink-50 p-4 text-sm ring-1 ring-ink-100" x-show="!webinar" data-more-people>
+                        <x-lucide-users-round class="mt-0.5 size-5 shrink-0 text-ink-400" />
+                        <p class="text-ink-600">
+                            <span class="font-semibold text-ink-900">More than {{ $freePeople }} people?</span> Make it a webinar: up to {{ $credits['pricing']['maxWebinarPeople'] }} people can join, and {{ \App\Services\Meet\WebinarStage::SEATS }} at a time can talk.
+                            @if ($credits['webinars'])
+                                <button type="button" class="font-semibold text-brand-700 hover:underline" x-on:click="pickMode('webinar')">Switch to a webinar</button>
+                            @else
+                                It comes with {{ $credits['starterName'] }}. <a href="{{ $credits['upgradeUrl'] }}" class="font-semibold text-brand-700 hover:underline">Upgrade</a>
+                            @endif
+                        </p>
+                    </div>
+                @endif
+
                 {{-- More than 10 people: credits, size, planned length, the live estimate and the gate --}}
-                <div class="rounded-2xl p-4 ring-1" :class="canGrow ? 'ring-ink-200' : 'bg-ink-50 ring-ink-100'" data-credits-form>
+                <div class="rounded-2xl p-4 ring-1" :class="canGrow ? 'ring-ink-200' : 'bg-ink-50 ring-ink-100'" @if (! $credits['bigMeetings']) x-show="webinar" x-cloak @endif data-credits-form>
                     <label class="flex items-start gap-3">
                         <input type="checkbox" name="useCredits" value="1" class="checkbox mt-0.5" x-model="form.useCredits" x-on:change="creditsTouched = true" :disabled="!canGrow" @disabled(! $credits['available'] && ! $credits['availableWebinar'])>
                         <span class="text-sm">
@@ -348,16 +365,20 @@
                             </div>
                         </div>
                     </template>
-                    @error('useCredits')
-                        <p class="field-error">{{ $message }}
-                            @if (session('buyCredits'))
-                                <a href="{{ route('billing.index', ['credits' => session('buyCredits')]) }}#credits" class="font-semibold underline" data-buy-credits>Buy {{ Credits::label((int) session('buyCredits')) }}</a>
-                            @endif
-                        </p>
-                    @enderror
-                    @error('maxPeople')<p class="field-error">{{ $message }}</p>@enderror
-                    @error('duration')<p class="field-error">{{ $message }}</p>@enderror
                 </div>
+                @if ($errors->hasAny(['useCredits', 'maxPeople', 'duration']))
+                    <div>
+                        @error('useCredits')
+                            <p class="field-error">{{ $message }}
+                                @if (session('buyCredits'))
+                                    <a href="{{ route('billing.index', ['credits' => session('buyCredits')]) }}#credits" class="font-semibold underline" data-buy-credits>Buy {{ Credits::label((int) session('buyCredits')) }}</a>
+                                @endif
+                            </p>
+                        @enderror
+                        @error('maxPeople')<p class="field-error">{{ $message }}</p>@enderror
+                        @error('duration')<p class="field-error">{{ $message }}</p>@enderror
+                    </div>
+                @endif
 
                 <div>
                     <label for="mf-pass" class="field-label">Passcode <span class="font-normal text-ink-500">(optional)</span></label>

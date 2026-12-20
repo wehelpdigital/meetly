@@ -9,6 +9,7 @@ use App\Models\MeetRoom;
 use App\Models\MeetSession;
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\Meet\MeetRooms;
 use App\Services\Mother\MotherAdmin;
 use App\Support\Credits;
 use Carbon\CarbonImmutable;
@@ -16,8 +17,9 @@ use Illuminate\View\View;
 
 /**
  * Admin home: accounts, paying subscribers, revenue (Meetly's copies of paid
- * DS AXIS checkouts), credits, LiveKit use and its estimated cost, rooms live
- * now, and what is waiting in DS AXIS (payment reviews, open tickets).
+ * DS AXIS checkouts), credits, LiveKit use and its estimated cost (while it
+ * is switched on, or was used this month), rooms live now, and what is
+ * waiting in DS AXIS (payment reviews, open tickets).
  */
 class DashboardController extends Controller
 {
@@ -60,6 +62,7 @@ class DashboardController extends Controller
                 'creditsSold' => Credits::fromMinutes((int) HourCredit::query()->where('source', 'payment')->where('created_at', '>=', $monthStart)->sum('minutes')),
                 'creditsUsed' => Credits::fromMinutes((int) round($creditedSeconds / 60)),
                 'creditsOutstanding' => Credits::fromMinutes((int) HourCredit::query()->where('expires_at', '>', $now)->selectRaw('COALESCE(SUM(minutes - used_minutes), 0) as left_minutes')->value('left_minutes')),
+                'livekitOn' => MeetRooms::growsWithCredits(false),
                 'livekitMinutes' => $livekitMinutes,
                 'livekitCost' => round((self::LIVEKIT_MONTHLY_USD + $livekitMinutes * self::LIVEKIT_USD_PER_MINUTE) * self::USD_TO_PHP, 2),
             ],

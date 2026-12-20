@@ -197,7 +197,7 @@ final class MeetSessions
             }
         }
 
-        if ($room->isLarge() || $room->settingsArray()['useCredits']) {
+        if ($room->isLarge() || MeetRooms::usesCredits($room)) {
             $minutesLeft = self::credits($room)['left'];
             $people = null;
             $runway = null;

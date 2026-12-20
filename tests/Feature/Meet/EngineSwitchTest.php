@@ -90,16 +90,45 @@ class EngineSwitchTest extends TestCase
         $this->assertSame('p2p', $room->fresh()->engine);
     }
 
-    public function test_without_livekit_a_credit_room_stays_at_ten(): void
+    public function test_with_livekit_switched_off_a_credit_meeting_stays_at_ten(): void
     {
-        $this->withoutLiveKit();
+        config(['meetly.livekit.enabled' => false]); // the keys are still set
         $room = $this->creditRoom();
-        $this->joinAsHost($room);
+        $host = $this->joinAsHost($room);
         $this->fillWithGuests($room, 9);
 
         $this->join($room, 'Guest 10')->assertStatus(409);
         $this->assertSame('p2p', $room->fresh()->engine);
-        Http::assertNotSent(fn (HttpRequest $request) => str_contains($request->url(), 'livekit'));
+        $this->poll($host)->assertOk()->assertJsonPath('data.credits', null);
+        Http::assertNothingSent();
+    }
+
+    public function test_a_meeting_on_livekit_moves_back_when_livekit_is_switched_off(): void
+    {
+        $room = $this->creditRoom();
+        $host = $this->joinAsHost($room);
+        $this->fillWithGuests($room, 10);
+        $this->assertSame('livekit', $room->fresh()->engine);
+        config(['meetly.livekit.enabled' => false]);
+
+        $this->poll($host)->assertOk()->assertJsonPath('data.room.engine', 'p2p');
+
+        $this->assertSame('p2p', $room->fresh()->engine);
+    }
+
+    public function test_the_host_of_a_full_meeting_is_pointed_to_a_webinar(): void
+    {
+        config(['meetly.livekit.enabled' => false]);
+        $room = $this->creditRoom();
+        $host = $this->joinAsHost($room);
+        $this->fillWithGuests($room, 8);
+        $room->forceFill(['settings' => array_merge((array) $room->settings, ['lobby' => true])])->save();
+        $waiting = $this->joinAsGuest($room, 'Ana');
+        $room->forceFill(['settings' => array_merge((array) $room->settings, ['lobby' => false])])->save();
+        $this->fillWithGuests($room, 1, from: 9);
+
+        $this->hostAction($host, ['action' => 'admit', 'peerId' => $waiting['peerId']])->assertStatus(409)
+            ->assertJsonPath('message', 'The meeting is full (10 people). For more, make it a webinar on your Meetings page.');
     }
 
     public function test_a_credit_room_holds_at_most_the_hosts_max_people(): void

@@ -1,8 +1,8 @@
 {{-- The meeting room (/m/{code}, MeetRoomController@show): no login needed; the room's owner, signed in, is the host.
      window.MEET = $config. Everything live happens in public/meet-app/js (meet-core → meet-ui); the stage is drawn with
-     the Studio compositor (public/studio-app/js). Both connection engines are on the page, with the same interface:
-     peer-to-peer (meet-rtc.js, up to 10 people) and LiveKit (meet-livekit.js + vendor/livekit-client.umd.js, loaded
-     when the room grows); meet-engine.js follows the server's choice in place. Webinars (audience, stage, raised
+     the Studio compositor (public/studio-app/js). People are connected peer-to-peer (meet-rtc.js, up to 10); while
+     LiveKit is switched on (config meetly.livekit.enabled) a meeting that may grow also gets meet-livekit.js, with the
+     same interface, and meet-engine.js follows the server's choice in place. Webinars (audience, stage, raised
      hands) are meet-webinar.js + meet-webinar.css; their audience is connected to nobody and plays the broadcast
      (meet-watch.js) the owner's page makes (meet-cast.js, encoded by meet-encode.js); the whiteboard (a picture on the stage everyone can draw on) is
      meet-board.js and files in the chat are meet-ui.js, both styled by meet-collab.css. The chat's emoji picker is
@@ -280,7 +280,7 @@
 @if ($large)
 <script src="{{ $v('meet-app/vendor/livekit-client.umd.js') }}"></script>
 @endif
-@foreach (array_merge(['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'], $webinar ? ['meet-cast', 'meet-watch'] : []) as $file)
+@foreach (array_merge(['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc'], ($config['livekit'] ?? null) ? ['meet-livekit'] : [], ['meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'], $webinar ? ['meet-cast', 'meet-watch'] : []) as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

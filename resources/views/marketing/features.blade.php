@@ -1,7 +1,6 @@
 @use('App\Support\Plans')
 @php
     $standardMax = (int) config('plans.standard_room_max', 10);
-    $largest = (int) $pricing['maxPeople'];
     $largestWebinar = (int) $pricing['maxWebinarPeople'];
     $freeSize = (int) $pricing['freePeople'];
     $starter = $plans['starter'];
@@ -42,7 +41,7 @@
             <div>
                 <p class="eyebrow"><x-lucide-video class="size-3.5" /> HD meetings</p>
                 <h2 id="meetings-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Video calls that just work, on any connection</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">Meetings of up to {{ $standardMax }} people connect browser to browser. With credits, rooms grow to {{ $largest }} people on our large-room servers, which adapt the video to each person's connection.</p>
+                <p class="mt-4 text-lg leading-8 text-ink-600">Meetings of up to {{ $standardMax }} people connect browser to browser, so there is hardly any delay. For more people, make it a webinar of up to {{ $largestWebinar }}.</p>
                 <ul class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     @foreach ([
                         ['party-popper', 'Fun filters & beauty', 'Smooth away spots and redness, or try on hats, cat ears and shades from 100 filters that follow your face.'],
@@ -50,7 +49,7 @@
                         ['smile', 'Reactions', 'Quick reactions float across the stage for everyone.'],
                         ['presentation', 'Present slides', 'Show PowerPoint, Keynote or Google Slides decks on the stage. Anyone can expand a shared screen or deck to fill their own screen.'],
                         ['door-open', 'Lobby', 'Guests wait until you let them in.'],
-                        ['users', 'Up to ' . $largest . ' people', 'Rooms of more than ' . $freeSize . ' use credits on ' . $starter['name'] . '.'],
+                        ['users', 'Up to ' . $standardMax . ' people', 'Everyone sees and hears everyone. ' . $starter['name'] . ' has no limit on how many meetings you hold.'],
                     ] as [$icon, $title, $text])
                         <li class="flex gap-3">
                             <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>

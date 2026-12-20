@@ -200,7 +200,7 @@
                     </x-ui.button>
                 @elseif ($summary['credits']['canBuy'])
                     <x-ui.button :href="route('billing.index') . '#credits'" variant="light" class="mt-5 w-full" icon="coins">
-                        Add credits for big rooms
+                        Add credits for big webinars
                     </x-ui.button>
                 @endif
             </x-ui.card>

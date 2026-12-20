@@ -640,7 +640,12 @@ class MeetApiController extends Controller
                     return $this->fail($target->name.' is not waiting to come in.');
                 }
                 if (MeetRooms::isFull($room, $target->id)) {
-                    return $this->fail('The meeting is full ('.MeetRooms::maxPeople($room).' people'.(MeetRooms::canGrow($room) ? '' : ' on your plan').').', 409);
+                    $max = MeetRooms::maxPeople($room);
+                    if (! MeetRooms::growsWithCredits($room->isWebinar()) && $max >= MeetRooms::freePeople()) {
+                        return $this->fail('The meeting is full ('.$max.' people). For more, make it a webinar on your Meetings page.', 409);
+                    }
+
+                    return $this->fail('The '.($room->isWebinar() ? 'webinar' : 'meeting').' is full ('.$max.' people'.(MeetRooms::canGrow($room) ? '' : ' on your plan').').', 409);
                 }
                 MeetRooms::enter($room, $target);
                 break;
