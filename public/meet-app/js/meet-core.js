@@ -8,7 +8,11 @@
  *   Meet.stageT()          seconds on the room's stage clock (same for everyone)
  *   Meet.signal(to, kind, data)   WebRTC offers/answers/candidates, batched
  *   Meet.startPolling()    presence, signals, chat, scene and people, about once a second
- *   Meet.pollExtra         optional () => {...}: more fields for every poll (the whiteboard's cursor)
+ *   Meet.pollAlso(fn)      fn() => {...}: more fields for every poll (the whiteboard's cursor)
+ *   Meet.pollGap           optional () => ms until the next poll, or 0 for the usual (a webinar's audience)
+ *   Meet.told(d)           what is new about the room, its people and what is on, from a poll's answer
+ *                          or a webinar's feed (meet-watch)
+ *   Meet.headcount()       how many are here (a webinar's audience included)
  *
  * Classic script, no build step. Order on the page: Studio's compositor
  * (studio-core/-render/-fx/-stickers/-decor/-calendar/-occasions), then
@@ -16,7 +20,9 @@
  * (meet-rtc: browser to browser, up to 10 people; meet-livekit: LiveKit for
  * bigger rooms; both with the same Meet.rtc interface) and meet-engine, which
  * picks the one the server says and switches in place when the room grows or
- * shrinks, then meet-stage, meet-recorder, meet-ui and meet-webinar.
+ * shrinks, then meet-stage, meet-recorder, meet-ui and meet-webinar. A
+ * webinar's audience is on neither: meet-watch plays the broadcast the
+ * owner's page makes (meet-cast).
  *
  *   Meet.large             the room runs on LiveKit right now (meet-engine keeps
  *                          it up to date): fast events go over its data
@@ -304,6 +310,11 @@
     Meet.pollSoon = function () {
         if (pollNow) pollNow();
     };
+    const also = [];
+    Meet.pollAlso = (fn) => also.push(fn);
+    /** A webinar's audience is not in Meet.people: how many watch (from the poll, or the feed). */
+    Meet.watchers = 0;
+    Meet.headcount = () => Math.max(1, Meet.people.size + Meet.watchers);
 
     Meet.startPolling = function () {
         if (polling) return;
@@ -314,7 +325,7 @@
                 try {
                     const body = { sig: cursor.sig, chat: cursor.chat, sv: cursor.sv };
                     // other parts add their own cursors (the whiteboard's wb: meet-board.js)
-                    if (Meet.pollExtra) Object.assign(body, Meet.pollExtra());
+                    for (const fn of also) Object.assign(body, fn());
                     if (metaDirty) {
                         body.meta = meta;
                         metaDirty = false;
@@ -336,7 +347,8 @@
                 if (!polling) break;
                 const waiting = Meet.me.status === 'waiting';
                 // a large room's fast events travel over LiveKit's data messages: the poll is for presence, chat backup and billing
-                let gap = waiting ? 2000 : Meet.large ? (document.hidden ? 4000 : 2500) : Date.now() < Meet.fastUntil ? 350 : document.hidden ? 1600 : 1000;
+                let gap = waiting ? (Meet.webinar ? 6000 + Math.random() * 2000 : 2000) : Meet.large ? (document.hidden ? 4000 : 2500) : Date.now() < Meet.fastUntil ? 350 : document.hidden ? 1600 : 1000;
+                if (!waiting && Meet.pollGap) gap = Meet.pollGap() || gap;
                 if (fails) gap = Math.min(10000, 1000 * Math.pow(1.6, fails));
                 const wait = Math.max(60, gap - (Date.now() - started));
                 await new Promise((resolve) => {
@@ -356,6 +368,8 @@
     Meet.endMessage = null;
     function handlePoll(d) {
         const before = Meet.me.status;
+        // a webinar's audience is some seconds behind: it sees the rest first (meet-watch)
+        if (d.status === 'ended' && before === 'in' && Meet.playOut && Meet.playOut(() => handlePoll(d))) return;
         if (d.message && (d.status === 'ended' || d.status === 'left')) Meet.endMessage = d.message;
         if (d.status && d.status !== before) {
             Meet.me.status = d.status;
@@ -371,40 +385,14 @@
             Meet.epochMs = d.epochMs;
             Meet.emit('epoch', d.epochMs);
         }
-        if (d.room) {
-            const was = Meet.room;
-            Meet.room = Object.assign({}, was, d.room);
-            Meet.emit('room', Meet.room, was);
-        }
+        told(d);
         Meet.emit('limit', d.limit || null, d.credits || null);
-        if (typeof d.recording === 'boolean' && d.recording !== Meet.recordingOn) {
-            Meet.recordingOn = d.recording;
-            Meet.emit('recording', d.recording);
-        }
-        if (JSON.stringify(d.live || null) !== JSON.stringify(Meet.onAir)) {
-            Meet.onAir = d.live || null;
-            Meet.emit('on-air', Meet.onAir);
-        }
-        if (Array.isArray(d.participants)) {
-            const next = new Map();
-            for (const p of d.participants) next.set(p.peerId, p);
-            // renamed (by me on another page load, or by a host): my own name follows the server
-            const mine = next.get(Meet.me.peerId);
-            if (mine && (mine.name !== Meet.me.name || (mine.headline || '') !== (Meet.me.headline || ''))) {
-                Meet.me.name = mine.name;
-                Meet.me.headline = mine.headline || '';
-                Meet.save();
-                Meet.emit('me-renamed', Meet.me);
-            }
-            const prev = Meet.people;
-            Meet.people = next;
-            Meet.emit('people', next, prev);
-        }
         if (Array.isArray(d.waiting)) {
             const changed = JSON.stringify(d.waiting.map((w) => w.peerId)) !== JSON.stringify(Meet.waiting.map((w) => w.peerId));
             Meet.waiting = d.waiting;
             if (changed) Meet.emit('waiting', d.waiting);
         }
+        if (typeof d.sig === 'number') cursor.sig = Math.max(cursor.sig, d.sig); // the audience skips what the stage told each other
         if (Array.isArray(d.signals)) {
             for (const s of d.signals) {
                 cursor.sig = Math.max(cursor.sig, s.id);
@@ -428,9 +416,44 @@
         }
         Meet.emit('poll', d);
     }
+    /** What is new about the room, who is here and what is on. Only what d carries changes. */
+    function told(d) {
+        if (d.audience && typeof d.audience.count === 'number') Meet.watchers = d.audience.count;
+        if (d.room) {
+            const was = Meet.room;
+            Meet.room = Object.assign({}, was, d.room);
+            Meet.emit('room', Meet.room, was);
+        }
+        if (typeof d.recording === 'boolean' && d.recording !== Meet.recordingOn) {
+            Meet.recordingOn = d.recording;
+            Meet.emit('recording', d.recording);
+        }
+        if ('live' in d && JSON.stringify(d.live || null) !== JSON.stringify(Meet.onAir)) {
+            Meet.onAir = d.live || null;
+            Meet.emit('on-air', Meet.onAir);
+        }
+        if (Array.isArray(d.participants)) {
+            const next = new Map();
+            for (const p of d.participants) next.set(p.peerId, p);
+            // renamed (by me on another page load, or by a host): my own name follows the server
+            const mine = next.get(Meet.me.peerId);
+            if (mine && (mine.name !== Meet.me.name || (mine.headline || '') !== (Meet.me.headline || ''))) {
+                Meet.me.name = mine.name;
+                Meet.me.headline = mine.headline || '';
+                Meet.save();
+                Meet.emit('me-renamed', Meet.me);
+            }
+            const prev = Meet.people;
+            Meet.people = next;
+            Meet.emit('people', next, prev);
+        }
+    }
+    Meet.told = told;
     /** The scene version this page has applied (data channels can bring a newer one before the server does). */
     Meet.sceneVersion = () => cursor.sv;
     Meet.bumpSceneVersion = (v) => (cursor.sv = Math.max(cursor.sv, v || 0));
+    /** The next poll brings the whole scene again (coming up from a webinar's audience). */
+    Meet.sceneAgain = () => (cursor.sv = 0);
     Meet.seed = function (d) {
         if (d.epochMs) Meet.epochMs = d.epochMs;
         if (d.sceneVersion) cursor.sv = d.sceneVersion;

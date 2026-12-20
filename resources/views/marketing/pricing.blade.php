@@ -5,14 +5,15 @@
     $starter = $plans['starter'];
     $lowest = min(array_column($tiers, 'price'));
     $examples = collect([
-        ['users', 'A class of 25', 25, 120],
-        ['presentation', 'A webinar for 60', 60, 90],
-        ['church', 'A town hall of 100', 100, 60],
+        ['users', 'A class of 25', 25, 120, false],
+        ['church', 'A meeting of 60', 60, 60, false],
+        ['presentation', 'A webinar for ' . $pricing['maxWebinarPeople'], $pricing['maxWebinarPeople'], 60, true],
     ])->map(fn ($e) => [
         'icon' => $e[0], 'label' => $e[1], 'people' => $e[2], 'minutes' => $e[3],
-        'credits' => Credits::estimate($e[2], $e[3]),
-        'cost' => Credits::priceFor(Credits::estimate($e[2], $e[3])),
+        'credits' => Credits::estimate($e[2], $e[3], $e[4]),
+        'cost' => Credits::priceFor(Credits::estimate($e[2], $e[3], $e[4])),
     ]);
+    $webinarExample = Credits::estimate(200, 60, webinar: true);
     $check = '<svg class="mx-auto size-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-label="Included" role="img"><path d="M20 6 9 17l-5-5"/></svg>';
     $dash = '<span class="text-ink-300" aria-label="Not included">—</span>';
     $rows = [
@@ -25,7 +26,8 @@
             ['Longest meeting', fn ($p) => Plans::minutesLabel($p['maxMeetingMinutes'])],
             ['Meetings of up to ' . $standardMax . ' people', fn ($p) => $p['price'] > 0 ? 'Unlimited' : 'Up to ' . $p['maxParticipants'] . ' people'],
             ['Webinars (stage, raised hands, audience chat)', fn ($p) => $p['price'] > 0 ? $check : $dash],
-            ['Rooms of ' . ($standardMax + 1) . '–' . $pricing['maxPeople'] . ' people', fn ($p) => $p['price'] > 0 ? 'With credits' : $dash],
+            ['Meetings of ' . ($standardMax + 1) . '–' . $pricing['maxPeople'] . ' people', fn ($p) => $p['price'] > 0 ? 'With credits' : $dash],
+            ['Webinars of ' . ($standardMax + 1) . '–' . $pricing['maxWebinarPeople'] . ' people', fn ($p) => $p['price'] > 0 ? 'With credits, ' . $pricing['viewersPerCredit'] . ' viewers to one' : $dash],
             ['Screen share, slides, chat, reactions, waiting room', fn ($p) => $check],
             ['Whiteboard and file sharing in the chat', fn ($p) => $check],
         ],
@@ -47,7 +49,7 @@
 @endphp
 <x-layouts.marketing
     title="Pricing: Free, {{ Plans::money($starter['price']) }}/Month Starter & Credits · Meetly"
-    description="Meetly in pesos: Free for {{ $free['maxParticipants'] }} people, {{ $starter['name'] }} {{ Plans::money($starter['price']) }}/month for {{ $starter['maxParticipants'] }}, and credits from {{ Plans::money($lowest) }} per person-hour for big rooms. GCash or PayPal."
+    description="Meetly in pesos: Free for {{ $free['maxParticipants'] }} people, {{ $starter['name'] }} {{ Plans::money($starter['price']) }}/month for {{ $starter['maxParticipants'] }}, and credits from {{ Plans::money($lowest) }} for big meetings and webinars. GCash or PayPal."
     :canonical="route('pricing')"
     :schema="$schema">
 
@@ -67,7 +69,7 @@
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Credits" id="credits-title"
                 title="Big meetings and webinars: pay only for what you use"
-                lead="Up to {{ $standardMax }} people is included in {{ $starter['name'] }}. Over {{ $standardMax }}, your room runs on our media servers and uses credits. No monthly webinar add-on." />
+                lead="Up to {{ $standardMax }} people is included in {{ $starter['name'] }}. Over {{ $standardMax }}, it uses credits, and a webinar needs a tenth of what a meeting does. No monthly webinar add-on." />
 
             <div class="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
                 <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
@@ -78,7 +80,7 @@
                 <div class="rounded-3xl bg-ink-950 p-7 text-white shadow-lift">
                     <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white"><x-lucide-coins class="size-5" /></span>
                     <h3 class="mt-4 font-extrabold">1 credit = 1 person for 1 hour</h3>
-                    <p class="mt-2 text-sm leading-6 text-ink-300">Only while your room has more than {{ $standardMax }} people, up to {{ $pricing['maxPeople'] }}. A 1-hour webinar with 50 people uses 50 credits.</p>
+                    <p class="mt-2 text-sm leading-6 text-ink-300">In a meeting, up to {{ $pricing['maxPeople'] }} people. In a webinar, up to {{ $pricing['maxWebinarPeople'] }} people, 1 credit is {{ $pricing['viewersPerCredit'] }} viewers for 1 hour: 200 people watching for an hour use {{ $webinarExample }} credits.</p>
                 </div>
                 <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
                     <span class="grid size-11 place-items-center rounded-2xl bg-accent-50 text-accent-600 ring-1 ring-accent-100"><x-lucide-timer class="size-5" /></span>
@@ -153,7 +155,7 @@
                 @foreach ([
                     ['badge-check', 'Get ' . $starter['name'], 'A paid plan unlocks webinars and credits. Meetings of up to ' . $standardMax . ' people stay free.'],
                     ['wallet', 'Buy credits', 'Pay with GCash or PayPal from Billing. Use the calculator to pick how many.'],
-                    ['users-round', 'Let a room grow', 'Turn on bigger rooms for a meeting or webinar and pick how many people may join, up to ' . $pricing['maxPeople'] . '.'],
+                    ['users-round', 'Let a room grow', 'Let more than ' . $standardMax . ' people in and pick how many: up to ' . $pricing['maxPeople'] . ' in a meeting, ' . $pricing['maxWebinarPeople'] . ' in a webinar.'],
                     ['gauge', 'Pay for real use', 'Credits are used only while more than ' . $standardMax . ' people are in. You see what is left during the meeting.'],
                 ] as $i => [$icon, $title, $text])
                     <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">

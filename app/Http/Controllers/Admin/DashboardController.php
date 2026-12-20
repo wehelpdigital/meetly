@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\HourCredit;
 use App\Models\MeetParticipant;
 use App\Models\MeetRoom;
+use App\Models\MeetSession;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\Mother\MotherAdmin;
@@ -35,7 +36,11 @@ class DashboardController extends Controller
 
         $people = User::query()->where('email', 'not like', '%@meetly.invalid');
         $paid = Payment::query()->where('status', 'paid');
-        $livekitMinutes = (int) round(MeetParticipant::query()->where('joinedAt', '>=', $monthStart)->sum('livekitSeconds') / 60);
+        // Everything credits pay for; a webinar's audience (a run of engine "watch") doesn't touch LiveKit.
+        $credited = MeetParticipant::query()->where('joinedAt', '>=', $monthStart);
+        $creditedSeconds = (int) (clone $credited)->sum('livekitSeconds');
+        $watchedSeconds = (int) (clone $credited)->whereIn('sessionId', MeetSession::query()->where('engine', 'watch')->select('id'))->sum('livekitSeconds');
+        $livekitMinutes = (int) round(($creditedSeconds - $watchedSeconds) / 60);
 
         $liveRooms = MeetRoom::active()->where('status', 'live')->with('owner:id,name,email')->latest('lastActiveAt')->limit(10)->get();
         $present = MeetParticipant::query()->present()->whereIn('roomId', $liveRooms->pluck('id'))
@@ -53,7 +58,7 @@ class DashboardController extends Controller
                 'revenueThisMonth' => (float) (clone $paid)->where('paid_at', '>=', $monthStart)->sum('amount'),
                 'revenueLastMonth' => (float) (clone $paid)->whereBetween('paid_at', [$lastMonthStart, $monthStart])->sum('amount'),
                 'creditsSold' => Credits::fromMinutes((int) HourCredit::query()->where('source', 'payment')->where('created_at', '>=', $monthStart)->sum('minutes')),
-                'creditsUsed' => Credits::fromMinutes($livekitMinutes),
+                'creditsUsed' => Credits::fromMinutes((int) round($creditedSeconds / 60)),
                 'creditsOutstanding' => Credits::fromMinutes((int) HourCredit::query()->where('expires_at', '>', $now)->selectRaw('COALESCE(SUM(minutes - used_minutes), 0) as left_minutes')->value('left_minutes')),
                 'livekitMinutes' => $livekitMinutes,
                 'livekitCost' => round((self::LIVEKIT_MONTHLY_USD + $livekitMinutes * self::LIVEKIT_USD_PER_MINUTE) * self::USD_TO_PHP, 2),

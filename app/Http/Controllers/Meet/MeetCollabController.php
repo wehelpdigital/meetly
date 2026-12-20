@@ -28,7 +28,7 @@ use Throwable;
  *             | show | hide. Ops are kept in meet_board_ops and reach the other pages through the poll
  *             (and, faster, over the data channels: the browser sends each op both ways). Who may:
  *               show / hide  hosts and co-hosts; in a meeting or talk, guests when settings.guestsScreen;
- *                            in a webinar, whoever may use their camera (on the stage, or the open floor)
+ *                            in a webinar, whoever may use their camera (the stage)
  *               draw / undo  hosts and co-hosts; guests when settings.guestsDraw (in a webinar only
  *                            whoever may use their camera); only while the board is on the stage
  *               clear        hosts and co-hosts

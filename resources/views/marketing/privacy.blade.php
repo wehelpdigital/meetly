@@ -27,7 +27,7 @@
             <li><strong>Your library:</strong> pictures, videos, music, logos and slides you upload for the Studio, and files people share in your meetings' chat.</li>
             <li><strong>Usage and device data:</strong> pages you visit in the app, your browser and device type, IP address, and logs that help us keep the service secure and working.</li>
         </ul>
-        <p>Live audio and video in a meeting travel between participants' browsers, or through our media and relay servers for large rooms and difficult networks. We do not record or keep your meetings. Only the host can record, in their own browser (see below).</p>
+        <p>Live audio and video in a meeting travel between participants' browsers, or through our media and relay servers for large rooms and difficult networks. A webinar reaches its audience through our file storage: the host's browser puts the video there in pieces of a few seconds, each one is deleted some minutes after it was shown, and everything is deleted after the webinar. We do not record or keep your meetings. Only the host can record, in their own browser (see below).</p>
 
         <h2 id="use">How we use it</h2>
         <ul>

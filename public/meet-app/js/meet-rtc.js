@@ -288,7 +288,8 @@
         }
         /**
          * Bitrates: fewer people → more each. The recording host gets the best
-         * picture (its stage is what the episode is made of).
+         * picture (its stage is what the episode is made of), and so does the
+         * one sending a webinar to its audience.
          */
         tune() {
             const n = Math.max(1, R.peers.size);
@@ -299,8 +300,12 @@
             if (toRecorder) {
                 cam = Math.max(cam, 1600000);
                 scale = 1;
+            } else if (them && them.meta && them.meta.cast) {
+                // a webinar's broadcast is 720p: sharp enough for it, and up to 9 of these still fit the host's internet
+                cam = Math.max(cam, n <= 4 ? 1200000 : 700000);
+                scale = 1;
             }
-            const screen = n <= 3 || toRecorder ? 2500000 : 1200000;
+            const screen = n <= 3 || toRecorder ? 2500000 : them && them.meta && them.meta.cast ? 1600000 : 1200000;
             for (const sender of this.pc.getSenders()) {
                 if (!sender.track || sender.track.kind !== 'video') continue;
                 const isScreen = sender !== this.senders.cam;

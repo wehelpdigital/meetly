@@ -30,6 +30,10 @@ use Throwable;
  *     plan with credits left, LiveKit configured). The 11th person in moves
  *     it to LiveKit; with 10 or fewer for 120 seconds in a row it moves back.
  *     Every browser follows on its next poll, in place.
+ *   - a webinar never uses LiveKit: the 10 people of its stage
+ *     (WebinarStage) are connected peer-to-peer, and everyone else watches
+ *     the broadcast (WebinarCast; engineFor() tells their page so). Up to
+ *     200 people with credits.
  */
 final class MeetRooms
 {
@@ -41,9 +45,6 @@ final class MeetRooms
 
     /** Seconds in a row with 10 or fewer people before a room on LiveKit goes back to peer-to-peer. */
     public const DOWN_AFTER = 120;
-
-    /** At most this many people on a webinar's stage besides the hosts and co-hosts. */
-    public const STAGE_MAX = 6;
 
     /** Settings only the meetings page sets (never the in-room settings switch). */
     public const OWNER_SETTINGS = ['maxPeople', 'useCredits'];
@@ -190,7 +191,7 @@ final class MeetRooms
     /**
      * May this room grow past the free size right now: it uses credits
      * (settings.useCredits), its owner may use credits (paid plan, credits
-     * left, credits on sale) and LiveKit is configured.
+     * left, credits on sale) and, for a meeting, LiveKit is configured.
      */
     public static function canGrow(MeetRoom $room): bool
     {
@@ -198,7 +199,7 @@ final class MeetRooms
             return false;
         }
         $owner = self::owner($room);
-        if (! $owner || $owner->isSuspended() || ! app(LiveKit::class)->configured()) {
+        if (! $owner || $owner->isSuspended() || (! $room->isWebinar() && ! app(LiveKit::class)->configured())) {
             return false;
         }
 
@@ -207,7 +208,8 @@ final class MeetRooms
 
     /**
      * The most people the room may hold: the owner's plan, at most 10
-     * (Free: 3); a room that may grow, its host's maxPeople (11–100).
+     * (Free: 3); a room that may grow, its host's maxPeople (11–100, a
+     * webinar up to 200).
      */
     public static function maxPeople(MeetRoom $room): int
     {
@@ -222,21 +224,34 @@ final class MeetRooms
         }
         $wanted = (int) $room->settingsArray()['maxPeople'];
 
-        return max($planCap, min((int) Credits::pricing()['maxPeople'], max($free + 1, $wanted)));
+        return max($planCap, min(self::largest($room->isWebinar()), max($free + 1, $wanted)));
+    }
+
+    /** The most people any room of that kind may hold with credits. */
+    public static function largest(bool $webinar): int
+    {
+        return (int) Credits::pricing()[$webinar ? 'maxWebinarPeople' : 'maxPeople'];
     }
 
     /**
      * May $p use a microphone, camera and screen share: everyone in a meeting
-     * or talk; in a webinar hosts, co-hosts and people on stage, or everyone
-     * when the host opened the floor.
+     * or talk; in a webinar hosts, co-hosts and people on the stage.
      */
     public static function canPublish(MeetRoom $room, MeetParticipant $p): bool
     {
-        if (! $room->isWebinar() || $p->isHost()) {
-            return true;
-        }
+        return ! $room->isWebinar() || $p->isHost() || $p->stage === 'on';
+    }
 
-        return $p->stage === 'on' || (bool) $room->settingsArray()['openFloor'];
+    /** How $p is connected: the room's engine, or "watch" for a webinar's audience (their page plays the broadcast). */
+    public static function engineFor(MeetRoom $room, MeetParticipant $p): string
+    {
+        return self::canPublish($room, $p) ? (string) $room->engine : 'watch';
+    }
+
+    /** Is $p's coming and going worth a line in the chat: not for a webinar's audience of hundreds. */
+    public static function announces(MeetRoom $room, MeetParticipant $p): bool
+    {
+        return self::canPublish($room, $p);
     }
 
     /**
@@ -246,6 +261,16 @@ final class MeetRooms
     public static function balanceEngine(MeetRoom $room, int $present): string
     {
         $free = self::freePeople();
+        if ($room->isWebinar()) {
+            if ($room->isLarge()) {
+                self::switchEngine($room, 'p2p'); // started before webinars were broadcast
+            }
+            if ($present > $free && ($session = MeetSessions::current($room)) && $session->engine !== 'watch' && self::canGrow($room)) {
+                MeetSessions::grew($room, $session, 'watch');
+            }
+
+            return (string) $room->engine;
+        }
         if ($room->engine !== 'livekit') {
             if ($present > $free && self::canGrow($room)) {
                 self::switchEngine($room, 'livekit');
@@ -300,6 +325,10 @@ final class MeetRooms
             return false;
         }
         MeetParticipant::inRoom((int) $room->id)->whereIn('status', ['in', 'waiting'])->update(['engine' => $to]);
+        if ($room->isWebinar()) {
+            MeetParticipant::inRoom((int) $room->id)->whereIn('status', ['in', 'waiting'])
+                ->where('role', 'guest')->where('stage', '!=', 'on')->update(['engine' => 'watch']);
+        }
         $session = MeetSessions::current($room);
         if ($to === 'livekit' && $session) {
             MeetSessions::grew($room, $session);
@@ -386,13 +415,15 @@ final class MeetRooms
 
         $p->forceFill([
             'status' => 'in', 'joinedAt' => $now, 'lastSeenAt' => $now, 'leftAt' => null,
-            'sessionId' => $session->id, 'engine' => $room->engine,
+            'sessionId' => $session->id, 'engine' => self::engineFor($room, $p),
         ])->save();
         $present = self::presentCount((int) $room->id);
         MeetSessions::countPeak($session, $present);
         self::balanceEngine($room, $present);
         if (! $wasIn) {
-            self::system($room->id, $p->name.' joined');
+            if (self::announces($room, $p)) {
+                self::system($room->id, $p->name.' joined');
+            }
             if ($p->registrationId) {
                 MeetRegistration::whereKey($p->registrationId)->whereNull('joinedAt')->update(['joinedAt' => $now]);
             }
@@ -452,13 +483,14 @@ final class MeetRooms
 
     /**
      * What every browser in the room is told about it: the engine to be on
-     * (each browser moves over in place when it changes), the mode and the
+     * (each browser moves over in place when it changes; $for: the one whose
+     * page it is, since a webinar's audience is on "watch"), the mode and the
      * settings with the real cap (maxPeople), and the whiteboard (on the stage or not, and its newest
      * op: a page behind it asks the poll for the ops it misses).
      *
      * @return array{title: string, mode: string, settings: array<string, mixed>, locked: bool, status: string, engine: string, board: array{on: bool, last: int}}
      */
-    public static function state(MeetRoom $room): array
+    public static function state(MeetRoom $room, ?MeetParticipant $for = null): array
     {
         return [
             'title' => $room->title,
@@ -466,7 +498,7 @@ final class MeetRooms
             'settings' => array_merge($room->settingsArray(), ['maxPeople' => self::maxPeople($room)]),
             'locked' => $room->lockedAt !== null,
             'status' => $room->status,
-            'engine' => (string) $room->engine,
+            'engine' => $for ? self::engineFor($room, $for) : (string) $room->engine,
             'board' => ['on' => (bool) $room->boardOn, 'last' => (int) $room->boardOpId],
         ];
     }

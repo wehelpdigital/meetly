@@ -3,14 +3,18 @@
 namespace App\Console\Commands;
 
 use App\Models\MeetMedia;
+use App\Models\MeetSession;
 use App\Models\MeetUpload;
 use App\Models\User;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaUploads;
+use App\Services\Meet\WebinarCast;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -25,7 +29,10 @@ use Throwable;
  *   - a chunked upload of two parts (everything uploaded in the room and the
  *     Studio: pictures, videos, music, logos for calls to action, slide
  *     decks, sponsors, backdrops), then served to the browser;
- *   - a chunked upload stopped half-way.
+ *   - a chunked upload stopped half-way;
+ *   - a webinar's video pieces: put in and read by browsers themselves, at
+ *     signed addresses (the bucket must allow the site's own address: CORS),
+ *     and deleted many at a time.
  *
  * Run it after changing the storage (a new bucket, new keys): a bucket can
  * accept a plain file and still refuse an upload in parts.
@@ -45,6 +52,7 @@ class MediaCheck extends Command
             'Files streamed in (chat files, slides from Google)' => fn (): string => $this->streamedFile($owner),
             'Chunked uploads (Studio and room uploads, call-to-action logos, slide decks, sponsors, backdrops, music)' => fn (): string => $this->chunkedUpload($owner),
             'A chunked upload stopped half-way' => fn (): string => $this->stoppedUpload($owner),
+            'A webinar\'s video pieces (sent and watched by browsers directly)' => fn (): string => $this->webinarPieces(),
         ];
         $failed = 0;
         foreach ($checks as $name => $check) {
@@ -147,6 +155,38 @@ class MediaCheck extends Command
         } finally {
             $this->forget($media, $upload);
         }
+    }
+
+    /** The addresses a webinar's pages get, used as they do (a local folder has no server of its own: there the file is just put in). */
+    private function webinarPieces(): string
+    {
+        $session = (new MeetSession)->forceFill(['castKey' => 'check-'.Str::random(26), 'castTake' => 1]);
+        $folder = WebinarCast::FOLDER.'/'.$session->castKey;
+        $file = $folder.'/1/0.m4s';
+        $bytes = random_bytes(300_000);
+        try {
+            if (MediaStorage::onBucket()) {
+                $piece = WebinarCast::pieces($session, 0)['pieces'][0];
+                $origin = rtrim((string) config('app.url'), '/');
+                foreach (['PUT' => $piece['put'], 'GET' => $piece['get']] as $method => $url) {
+                    $asked = Http::withHeaders(['Origin' => $origin, 'Access-Control-Request-Method' => $method] + ($method === 'PUT' ? ['Access-Control-Request-Headers' => 'content-type'] : []))->send('OPTIONS', $url);
+                    $this->expect($asked->successful() && in_array($asked->header('Access-Control-Allow-Origin'), [$origin, '*'], true), 'the bucket does not let browsers on '.$origin.' '.($method === 'PUT' ? 'send' : 'read').' files ('.$asked->status().')');
+                }
+                $sent = Http::withBody($bytes, 'video/mp4')->put($piece['put']);
+                $this->expect($sent->successful(), 'a piece was refused ('.$sent->status().')');
+                $read = Http::get($piece['get']);
+                $this->expect($read->successful() && $read->body() === $bytes, 'a piece came back different ('.$read->status().')');
+            } else {
+                MediaStorage::disk()->put($file, $bytes);
+            }
+            $this->expect(MediaStorage::disk()->exists($file), 'the piece is not there');
+            WebinarCast::forgetBefore($session, WebinarCast::KEEP + WebinarCast::BATCH);
+            $this->expect(! MediaStorage::disk()->exists($file), 'the pieces could not be deleted together');
+        } finally {
+            MediaStorage::disk()->deleteDirectory($folder);
+        }
+
+        return 'sent, read and deleted';
     }
 
     /** A library row nobody sees (already marked deleted, so it never counts against the plan's storage). */

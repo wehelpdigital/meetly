@@ -157,6 +157,29 @@ class MediaStorage
         }
     }
 
+    /**
+     * Deletes many files at once (the bucket takes up to 1,000 in one request).
+     *
+     * @param  list<string>  $paths
+     */
+    public static function deleteMany(array $paths): void
+    {
+        if ($paths === []) {
+            return;
+        }
+        if (! self::onBucket()) {
+            self::disk()->delete($paths);
+
+            return;
+        }
+        foreach (array_chunk($paths, 1000) as $some) {
+            self::s3()->deleteObjects([
+                'Bucket' => self::bucket(),
+                'Delete' => ['Objects' => array_map(fn (string $path) => ['Key' => self::key($path)], $some), 'Quiet' => true],
+            ]);
+        }
+    }
+
     public static function size(string $path): int
     {
         try {

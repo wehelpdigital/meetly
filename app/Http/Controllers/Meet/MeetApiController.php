@@ -10,6 +10,7 @@ use App\Models\MeetParticipant;
 use App\Models\MeetRecording;
 use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
+use App\Models\MeetSession;
 use App\Models\MeetSignal;
 use App\Services\Meet\LiveKit;
 use App\Services\Meet\LiveKitRooms;
@@ -18,7 +19,10 @@ use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetScenes;
 use App\Services\Meet\MeetSessions;
+use App\Services\Meet\WebinarCast;
+use App\Services\Meet\WebinarStage;
 use App\Services\Streaming\LiveStreams;
+use App\Support\Credits;
 use App\Support\SafeErrors;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,11 +51,12 @@ use Throwable;
  * poll keeps the person's seconds in the room up to date (meet_participants.seconds,
  * and livekitSeconds by the same amount while the room runs on LiveKit).
  *
- * Webinars (stage): the audience raises / lowers a hand, answers an invite to
- * the stage (accept / decline) or steps back; hosts and co-hosts invite, send
- * back to the audience, lower hands and open the floor. Who may publish is
- * checked here and, on LiveKit, enforced by LiveKit itself (token grants and
- * UpdateParticipant, see LiveKitRooms).
+ * Webinars: the audience's page plays the broadcast (WebinarCast) and gets the
+ * chat and everything that changes from its feed, so it polls only every half
+ * minute (presence, credits) and gets a short answer. On the stage
+ * (WebinarStage) the audience raises / lowers a hand, answers an invite
+ * (accept / decline) or steps back; hosts and co-hosts bring people up, send
+ * them back and lower hands. Who may publish is checked here.
  */
 class MeetApiController extends Controller
 {
@@ -71,7 +76,7 @@ class MeetApiController extends Controller
     private const META_MAX = 8192;
 
     /** A participant's own browser may not send these events: only the server sends them for a host. */
-    private const HOST_EVENTS = ['mute', 'removed', 'ended', 'role', 'kick'];
+    private const HOST_EVENTS = ['mute', 'removed', 'ended', 'role', 'kick', 'quiet'];
 
     public function __construct(private LiveKit $liveKit) {}
 
@@ -168,6 +173,9 @@ class MeetApiController extends Controller
 
             $secret = $p ? $rejoin['secret'] : Str::random(40);
             $status = ($isHost || $wasIn || ! $room->settingsArray()['lobby']) ? 'in' : 'waiting';
+            if ($p && ! $isHost && ! $wasIn && $room->isWebinar() && ! WebinarStage::keepsPlace($room, $p)) {
+                WebinarStage::toAudience($p);
+            }
             $fields = [
                 'name' => $name,
                 'headline' => $headline,
@@ -178,7 +186,7 @@ class MeetApiController extends Controller
                 'userAgent' => mb_substr((string) $request->userAgent(), 0, 255),
                 'lastSeenAt' => now(),
                 'leftAt' => null,
-                'engine' => $room->engine,
+                'engine' => MeetRooms::engineFor($room, $p ?? new MeetParticipant(['role' => $role, 'stage' => 'audience'])),
             ];
             if ($p) {
                 $p->forceFill($fields + ($status === 'waiting' ? ['status' => 'waiting', 'joinedAt' => $p->status === 'waiting' ? $p->joinedAt : now()] : []))->save();
@@ -196,6 +204,7 @@ class MeetApiController extends Controller
             }
             $room->refresh();
             $p->refresh();
+            $watching = MeetRooms::engineFor($room, $p) === 'watch';
 
             return $this->ok([
                 'peerId' => $p->peerId,
@@ -208,15 +217,17 @@ class MeetApiController extends Controller
                     'title' => $room->title,
                     'description' => $room->description,
                     'mode' => $room->mode,
-                    'engine' => $room->engine,
+                    'engine' => MeetRooms::engineFor($room, $p),
                     'settings' => MeetRooms::state($room)['settings'],
                     'locked' => $room->lockedAt !== null,
                     'status' => $room->status,
                 ],
                 // TURN too, even on LiveKit: the room may go back to peer-to-peer during the meeting
                 'ice' => MeetIce::servers(),
-                'scene' => self::decode($room->scene),
-                'sceneVersion' => (int) $room->sceneVersion,
+                // a webinar's audience sees the stage in the broadcast; it gets the scene when it comes up
+                'scene' => $watching ? null : self::decode($room->scene),
+                'sceneVersion' => $watching ? 0 : (int) $room->sceneVersion,
+                'cast' => $watching && $p->status === 'in' ? WebinarCast::forViewer(MeetSessions::current($room)) : null,
                 'epochMs' => (int) $room->epochMs,
                 'now' => MeetRooms::nowMs(),
             ]);
@@ -258,41 +269,46 @@ class MeetApiController extends Controller
             return $this->ok($this->outcome($p, $room, $nowMs));
         }
 
-        // seconds actually in the room since the last poll (at most the "gone" gap); on LiveKit they also cost credits
-        $gap = $p->lastSeenAt ? max(0, $now->getTimestamp() - $p->lastSeenAt->getTimestamp()) : 0;
-        $delta = (int) min($gap, MeetParticipant::GONE_AFTER);
-        $touch['seconds'] = DB::raw('seconds + '.$delta);
-        if ($room->isLarge()) {
-            $touch['livekitSeconds'] = DB::raw('livekitSeconds + '.$delta);
-        }
-        MeetParticipant::whereKey($p->id)->update($touch);
+        $webinar = $room->isWebinar();
+        $session = MeetSessions::current($room);
+        $present = $webinar ? MeetRooms::presentCount((int) $room->id) : null;
+
+        MeetParticipant::whereKey($p->id)->update($touch + $this->timeSpent($room, $session, $p, $present));
         if (isset($touch['meta'])) {
             $p->meta = $meta;
         }
 
         // the plan's and the credits' limits on this live run
         $limits = ['ended' => null, 'limit' => null, 'credits' => null];
-        $session = MeetSessions::current($room);
         if ($session) {
-            $limits = MeetSessions::check($room, $session);
+            $limits = MeetSessions::check($room, $session, $present);
             if ($limits['ended']) {
                 return $this->ok($this->outcome($p->fresh(), $room->fresh(), $nowMs));
             }
         }
 
-        $sig = max(0, (int) $request->input('sig', 0));
-        $chat = max(0, (int) $request->input('chat', 0));
-        $sv = (int) $request->input('sv', 0);
+        if ($session && $webinar) {
+            MeetSessions::countPeak($session, $present);
+            MeetRooms::balanceEngine($room, $present);
+        }
+        if ($p->isWatching()) {
+            return $this->ok($this->watcherAnswer($request, $room, $session, $p, $present, $limits['limit'], $nowMs));
+        }
 
-        // who is here, and (for hosts) who waits at the door: one query
+        $sig = max(0, (int) $request->input('sig', 0));
+        $sv = (int) $request->input('sv', 0);
+        if ($webinar && $p->isHost()) {
+            WebinarStage::fill($room);
+        }
+
+        // who is here (in a webinar: on the stage), and (for hosts) who waits at the door: one query
         $people = MeetParticipant::inRoom($room->id)
-            ->whereIn('status', ['in', 'waiting'])
-            ->where('lastSeenAt', '>=', $now->copy()->subSeconds(MeetParticipant::GONE_AFTER))
+            ->whereIn('status', ['in', 'waiting'])->seenLately()
+            ->when($webinar, fn ($q) => $q->where(fn ($q) => $q->where('role', '!=', 'guest')->orWhere('stage', 'on')->orWhere('status', 'waiting')))
             ->orderBy('joinedAt')->orderBy('id')
-            ->get(['id', 'peerId', 'name', 'headline', 'role', 'stage', 'handAt', 'status', 'meta', 'joinedAt']);
+            ->get(['id', 'peerId', 'name', 'headline', 'role', 'stage', 'stageAt', 'viaHand', 'handAt', 'status', 'meta', 'joinedAt']);
         $participants = [];
         $waiting = [];
-        $webinar = $room->isWebinar();
         foreach ($people as $x) {
             if ($x->status === 'in') {
                 $participants[] = [
@@ -305,12 +321,12 @@ class MeetApiController extends Controller
                     'speaker' => MeetRooms::canPublish($room, $x),
                     'meta' => $x->id === $p->id ? $p->meta : $x->meta,
                     'joinedAt' => $x->joinedAt ? $x->joinedAt->getTimestampMs() : null,
-                ];
+                ] + ($webinar ? ['viaHand' => $x->viaHand, 'onStageAt' => $x->stageAt?->getTimestampMs()] : []);
             } elseif ($p->isHost()) {
                 $waiting[] = ['peerId' => $x->peerId, 'name' => $x->name, 'headline' => $x->headline, 'since' => $x->joinedAt ? $x->joinedAt->getTimestampMs() : null];
             }
         }
-        if ($session) {
+        if ($session && ! $webinar) {
             MeetSessions::countPeak($session, count($participants));
             // the engine for the people in now: every browser follows room.engine on this poll
             MeetRooms::balanceEngine($room, count($participants));
@@ -326,15 +342,6 @@ class MeetApiController extends Controller
             ->get(['id', 'fromPeer', 'kind', 'payload'])
             ->map(fn ($s) => ['id' => (int) $s->id, 'from' => $s->fromPeer, 'kind' => $s->kind, 'data' => self::decode($s->payload)])
             ->all();
-
-        // chat: what is new; on the first poll the last 50 of this session (files with their library row)
-        if ($chat > 0) {
-            $messages = MeetMessage::active()->with('media')->where('roomId', $room->id)->where('id', '>', $chat)->orderBy('id')->limit(100)->get();
-        } else {
-            $messages = MeetMessage::active()->with('media')->where('roomId', $room->id)
-                ->when($room->epochMs > 0, fn ($q) => $q->where('created_at', '>=', Carbon::createFromTimestampMs((int) $room->epochMs)->timezone(config('app.timezone'))->startOfSecond()))
-                ->orderByDesc('id')->limit(50)->get()->reverse()->values();
-        }
 
         $scene = null;
         if ((int) $room->sceneVersion > $sv) {
@@ -359,16 +366,109 @@ class MeetApiController extends Controller
             'participants' => $participants,
             'waiting' => $waiting,
             'signals' => $signals,
-            'chat' => $messages->map->toClient()->values()->all(),
+            'chat' => $this->newMessages($room, max(0, (int) $request->input('chat', 0))),
             'scene' => $scene,
             'sceneVersion' => (int) $room->sceneVersion,
-            'room' => MeetRooms::state($room),
+            'room' => MeetRooms::state($room, $p),
             'recording' => MeetRecording::where('roomId', $room->id)->where('status', 'recording')->where('delete_status', 'active')->exists(),
             'live' => LiveStreams::onAir((int) $room->id),
             'limit' => $limits['limit'],
             'credits' => $p->isHost() ? $limits['credits'] : null,
             'stage' => $this->stageOf($room, $p),
+            'audience' => $webinar ? $this->audienceFor($request, $room, $p, max(0, $present - count($participants))) : null,
+            // is the audience seeing the stage now; and the owner's page: is it (still) the one sending
+            'cast' => $webinar && $session ? [
+                'state' => $session->castPeer === $p->peerId ? $session->castState : WebinarCast::state($session),
+                'startedAt' => $session->castStartedAt?->getTimestampMs(),
+                'take' => (int) $session->castTake,
+                'mine' => $session->castPeer === $p->peerId,
+            ] : null,
         ]);
+    }
+
+    /**
+     * The seconds $p was in the room since their last poll, as columns to update: all of them, and the ones
+     * credits pay for (everyone while the room runs on LiveKit; a webinar's audience a tenth, while the
+     * broadcast is on and more than 10 people are in).
+     *
+     * @return array<string, mixed>
+     */
+    private function timeSpent(MeetRoom $room, ?MeetSession $session, MeetParticipant $p, ?int $present = null): array
+    {
+        $delta = $p->secondsSinceSeen();
+        $paid = 0;
+        if ($room->isLarge()) {
+            $paid = $delta;
+        } elseif ($p->isWatching() && WebinarCast::onMeter($room, $session, $present ?? MeetRooms::presentCount((int) $room->id))) {
+            $paid = Credits::viewerSeconds((int) $p->seconds, $delta);
+        }
+
+        return ['seconds' => DB::raw('seconds + '.$delta)] + ($paid > 0 ? ['livekitSeconds' => DB::raw('livekitSeconds + '.$paid)] : []);
+    }
+
+    /**
+     * A webinar's audience: where the broadcast is, their place, the limits, and the chat in case the feed
+     * is not there (the host's page writes it). Who is on the stage, reactions and the rest come with the feed.
+     *
+     * @param  array<string, mixed>|null  $limit
+     * @return array<string, mixed>
+     */
+    private function watcherAnswer(Request $request, MeetRoom $room, ?MeetSession $session, MeetParticipant $p, int $present, ?array $limit, int $nowMs): array
+    {
+        return [
+            'now' => $nowMs,
+            'status' => 'in',
+            'role' => $p->role,
+            'epochMs' => (int) $room->epochMs,
+            'chat' => $this->newMessages($room, max(0, (int) $request->input('chat', 0))),
+            'room' => MeetRooms::state($room, $p),
+            'limit' => $limit,
+            'stage' => $this->stageOf($room, $p),
+            'present' => $present,
+            'cast' => WebinarCast::forViewer($session),
+            // the newest signal: when they come up, the stage's earlier ones are skipped
+            'sig' => (int) MeetSignal::where('roomId', $room->id)->max('id'),
+        ];
+    }
+
+    /**
+     * A webinar's audience as its stage sees it: how many are watching, and for hosts the line for the stage
+     * and (when their page asks: the People panel is open) everyone in it.
+     *
+     * @return array{count: int, queue?: list<array<string, mixed>>, list?: list<array<string, mixed>>}
+     */
+    private function audienceFor(Request $request, MeetRoom $room, MeetParticipant $p, int $count): array
+    {
+        $out = ['count' => $count];
+        if ($p->isHost()) {
+            $out['queue'] = WebinarStage::queue((int) $room->id);
+            if ($request->boolean('audience')) {
+                $out['list'] = MeetParticipant::inRoom($room->id)->present()->where('role', 'guest')->where('stage', 'audience')->whereNull('handAt')
+                    ->orderBy('joinedAt')->orderBy('id')->limit(500)->get(['peerId', 'name', 'headline'])
+                    ->map->only(['peerId', 'name', 'headline'])->all();
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The chat after message $after; on the first poll (0) the last 50 of this session (files with their library row).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function newMessages(MeetRoom $room, int $after): array
+    {
+        $messages = MeetMessage::active()->with('media')->where('roomId', $room->id);
+        if ($after > 0) {
+            $messages = $messages->where('id', '>', $after)->orderBy('id')->limit(100)->get();
+        } else {
+            $messages = $messages
+                ->when($room->epochMs > 0, fn ($q) => $q->where('created_at', '>=', Carbon::createFromTimestampMs((int) $room->epochMs)->timezone(config('app.timezone'))->startOfSecond()))
+                ->orderByDesc('id')->limit(50)->get()->reverse()->values();
+        }
+
+        return $messages->map->toClient()->values()->all();
     }
 
     // ------------------------------------------------------------------
@@ -555,7 +655,7 @@ class MeetApiController extends Controller
             case 'admitAll':
                 $n = 0;
                 $waiting = MeetParticipant::inRoom($room->id)->where('status', 'waiting')
-                    ->where('lastSeenAt', '>=', now()->subSeconds(MeetParticipant::GONE_AFTER))->orderBy('joinedAt')->get();
+                    ->seenLately()->orderBy('joinedAt')->get();
                 foreach ($waiting as $w) {
                     if (MeetRooms::isFull($room, $w->id)) {
                         break;
@@ -575,7 +675,9 @@ class MeetApiController extends Controller
                 $target->forceFill(['status' => 'removed', 'leftAt' => now()])->save();
                 $this->event($room, $p, $target->peerId, ['type' => 'removed']);
                 if ($wasIn) {
-                    MeetRooms::system($room->id, $target->name.' was removed');
+                    if (MeetRooms::announces($room, $target)) {
+                        MeetRooms::system($room->id, $target->name.' was removed');
+                    }
                     if ($room->isLarge()) {
                         LiveKitRooms::remove($room, $target);
                     }
@@ -587,7 +689,8 @@ class MeetApiController extends Controller
                 break;
 
             case 'muteAll':
-                $ids = MeetParticipant::inRoom($room->id)->present()->where('id', '!=', $p->id)->pluck('peerId');
+                $ids = MeetParticipant::inRoom($room->id)->present()->where('id', '!=', $p->id)
+                    ->where('engine', '!=', 'watch')->pluck('peerId'); // a webinar's audience has no microphone
                 foreach ($ids as $peerId) {
                     $this->event($room, $p, $peerId, ['type' => 'mute']);
                 }
@@ -602,7 +705,11 @@ class MeetApiController extends Controller
                 if ($target->role === 'host') {
                     return $this->fail('That is the host.');
                 }
-                $target->forceFill($action === 'cohost' ? ['role' => 'cohost', 'handAt' => null] : ['role' => 'guest', 'stage' => 'audience'])->save();
+                if ($action === 'cohost' && $room->isWebinar() && WebinarStage::isFull((int) $room->id, $target->id)) {
+                    return $this->fail('The stage is full ('.WebinarStage::SEATS.' people), and a co-host is always on it. Send someone back to the audience first.', 409);
+                }
+                $target->forceFill($action === 'cohost' ? ['role' => 'cohost', 'handAt' => null] : ['role' => 'guest', 'stage' => 'audience', 'stageAt' => null, 'viaHand' => false]);
+                $target->forceFill(['engine' => MeetRooms::engineFor($room, $target)])->save();
                 LiveKitRooms::syncPermissions($room, [$target]);
                 break;
 
@@ -622,7 +729,7 @@ class MeetApiController extends Controller
             case 'settings':
                 $in = $request->input('settings');
                 if (is_array($in)) {
-                    unset($in['publicSeries'], $in['openFloor']); // the open floor has its own action (stage: openFloor)
+                    unset($in['publicSeries'], $in['openFloor']);
                 }
                 $room->forceFill(['settings' => MeetRooms::cleanSettings($in, $room->settingsArray())])->save();
                 break;
@@ -651,14 +758,15 @@ class MeetApiController extends Controller
     }
 
     // ------------------------------------------------------------------
-    // stage: a webinar's raised hands, invites to the stage and open floor
+    // stage: a webinar's raised hands, the line for the stage and who is on it
     // ------------------------------------------------------------------
 
     /**
      * Anyone in a webinar: hand (raise), lower, accept / decline (an invite to
-     * the stage), leave (back to the audience). Hosts and co-hosts: invite,
-     * back (send someone back to the audience), lowerHand (someone else's),
-     * openFloor {on} (everyone may use their mic and camera).
+     * the stage), leave (back to the audience). Hosts and co-hosts: invite
+     * (bring someone up: next in line when the stage is full), back (send
+     * someone back to the audience, or take an invite back), lowerHand
+     * (someone else's).
      */
     public function stage(Request $request): JsonResponse
     {
@@ -670,12 +778,11 @@ class MeetApiController extends Controller
             return $this->fail('This meeting has no stage: everyone can talk.', 409);
         }
         $action = is_string($request->input('action')) ? $request->input('action') : '';
-        $hostActions = ['invite', 'back', 'lowerHand', 'openFloor'];
-        if (in_array($action, $hostActions, true) && ! $p->isHost()) {
-            return $this->fail('Only the host and co-hosts can do that.', 403);
-        }
         $target = $p;
         if (in_array($action, ['invite', 'back', 'lowerHand'], true)) {
+            if (! $p->isHost()) {
+                return $this->fail('Only the host and co-hosts can do that.', 403);
+            }
             $peerId = $request->input('peerId');
             $target = is_string($peerId) && $peerId !== '' ? MeetParticipant::inRoom($room->id)->where('peerId', $peerId)->where('status', 'in')->first() : null;
             if (! $target) {
@@ -695,7 +802,7 @@ class MeetApiController extends Controller
 
             case 'lower':
             case 'lowerHand':
-                $target->forceFill(['handAt' => null])->save();
+                $target->stage === 'next' ? WebinarStage::toAudience($target) : $target->forceFill(['handAt' => null])->save();
                 break;
 
             case 'invite':
@@ -705,29 +812,24 @@ class MeetApiController extends Controller
                 if ($target->stage === 'on') {
                     return $this->fail($target->name.' is already on the stage.', 409);
                 }
-                if ($this->stageCount($room, $target) >= MeetRooms::STAGE_MAX) {
-                    return $this->fail('The stage is full ('.MeetRooms::STAGE_MAX.' people besides the hosts). Send someone back to the audience first.', 409);
+                if (! in_array($target->stage, ['invited', 'next'], true)) {
+                    WebinarStage::bringUp($room, $target);
                 }
-                $target->forceFill(['stage' => 'invited'])->save();
                 break;
 
             case 'accept':
                 if ($p->stage !== 'invited') {
                     return $this->fail($p->stage === 'on' ? 'You are already on the stage.' : 'Nobody invited you to the stage (or the invite was taken back).', 409);
                 }
-                if ($this->stageCount($room, $p, ['on']) >= MeetRooms::STAGE_MAX) {
-                    $p->forceFill(['stage' => 'audience'])->save();
-
+                if (! WebinarStage::comeUp($room, $p)) {
                     return $this->fail('The stage filled up before you said yes. Raise your hand to ask again.', 409);
                 }
-                $p->forceFill(['stage' => 'on', 'handAt' => null])->save();
-                LiveKitRooms::syncPermissions($room, [$p]);
                 MeetRooms::system($room->id, $p->name.' joined the stage');
                 break;
 
             case 'decline':
-                if ($p->stage === 'invited') {
-                    $p->forceFill(['stage' => 'audience'])->save();
+                if (in_array($p->stage, ['invited', 'next'], true)) {
+                    WebinarStage::toAudience($p);
                 }
                 break;
 
@@ -740,49 +842,28 @@ class MeetApiController extends Controller
                     return $this->fail('Hosts and co-hosts are always on the stage.', 409);
                 }
                 $wasOn = $target->stage === 'on';
-                $target->forceFill(['stage' => 'audience', 'handAt' => null])->save();
-                LiveKitRooms::syncPermissions($room, [$target]);
+                WebinarStage::toAudience($target);
                 if ($wasOn) {
                     MeetRooms::system($room->id, $target->name.' went back to the audience');
-                }
-                break;
-
-            case 'openFloor':
-                $on = $request->has('on') ? filter_var($request->input('on'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) : null;
-                if ($on === null) {
-                    return $this->fail('Say whether the floor is open (on: true or false).');
-                }
-                $settings = $room->settingsArray();
-                if ((bool) $settings['openFloor'] !== $on) {
-                    $settings['openFloor'] = $on;
-                    $room->forceFill(['settings' => $settings])->save();
-                    LiveKitRooms::syncPermissions($room, MeetParticipant::inRoom($room->id)->present()->where('role', 'guest')->get());
-                    MeetRooms::system($room->id, $on ? 'The floor is open: everyone can use their mic and camera' : 'The floor is closed: only the stage can talk now');
                 }
                 break;
 
             default:
                 return $this->fail('Unknown action.');
         }
+        WebinarStage::fill($room); // a seat may be free now, or a raised hand may go up by itself
 
-        $fresh = MeetRoom::whereKey($room->id)->first(self::ROOM_COLUMNS);
+        $fresh = $p->fresh();
+        $answer = ['stage' => $this->stageOf($room, $fresh), 'room' => MeetRooms::state($room, $fresh)];
+        if ($target->id !== $p->id) {
+            $answer['place'] = (string) $target->fresh()->stage; // "next" when the stage was full
+        }
 
-        return $this->ok(['stage' => $this->stageOf($fresh, $p->fresh()), 'room' => MeetRooms::state($fresh)]);
+        return $this->ok($answer);
     }
 
     /**
-     * People on a webinar's stage (or invited to it) besides the hosts, not counting $except.
-     *
-     * @param  list<string>  $stages
-     */
-    private function stageCount(MeetRoom $room, MeetParticipant $except, array $stages = ['on', 'invited']): int
-    {
-        return MeetParticipant::inRoom($room->id)->present()->where('role', 'guest')
-            ->whereIn('stage', $stages)->where('id', '!=', $except->id)->count();
-    }
-
-    /**
-     * What a person is told about themselves in a webinar: {stage: host|on|invited|audience|null
+     * What a person is told about themselves in a webinar: {stage: host|on|invited|next|audience|null
      * (not a webinar), hand (raised at, ms) , canPublish}.
      *
      * @return array{stage: string|null, hand: int|null, canPublish: bool}
@@ -861,23 +942,22 @@ class MeetApiController extends Controller
         if (in_array($p->status, ['in', 'waiting'], true)) {
             $wasIn = $p->status === 'in';
             $fields = ['status' => 'left', 'leftAt' => now()];
-            if ($wasIn && $p->lastSeenAt) {
-                $delta = (int) min(max(0, now()->getTimestamp() - $p->lastSeenAt->getTimestamp()), MeetParticipant::GONE_AFTER);
-                $fields['seconds'] = DB::raw('seconds + '.$delta);
-                if (MeetRoom::whereKey($p->roomId)->value('engine') === 'livekit') {
-                    $fields['livekitSeconds'] = DB::raw('livekitSeconds + '.$delta);
-                }
-                $fields['lastSeenAt'] = now();
+            $room = MeetRoom::find($p->roomId);
+            $session = $room ? MeetSessions::current($room) : null;
+            if ($wasIn && $p->lastSeenAt && $room) {
+                $fields += $this->timeSpent($room, $session, $p) + ['lastSeenAt' => now()];
             }
             MeetParticipant::whereKey($p->id)->update($fields + ['updated_at' => now()]);
             $p->refresh();
-            if ($wasIn) {
-                MeetRooms::system($p->roomId, $p->name.' left');
-                $room = MeetRoom::find($p->roomId);
-                if ($room) {
-                    $room->forceFill(['lastActiveAt' => now()])->save();
-                    MeetRooms::left($room);
+            if ($wasIn && $room) {
+                if (MeetRooms::announces($room, $p)) {
+                    MeetRooms::system($p->roomId, $p->name.' left');
                 }
+                if ($session && $session->castPeer === $p->peerId) {
+                    WebinarCast::pause($session, $p->peerId); // the page that sent the broadcast
+                }
+                $room->forceFill(['lastActiveAt' => now()])->save();
+                MeetRooms::left($room);
             }
         }
 

@@ -151,6 +151,16 @@ class MarketingPagesTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\b(Pro|Business)\b(?!Application)/', strip_tags($response->getContent()));
     }
 
+    public function test_the_pricing_page_prices_a_webinar_by_its_viewers(): void
+    {
+        config(['plans.credits.viewersPerCredit' => 10, 'plans.credits.maxWebinarPeople' => 200]);
+
+        $this->get(route('pricing'))
+            ->assertOk()
+            ->assertSee('1 credit is 10 viewers for 1 hour: 200 people watching for an hour use 20 credits.')
+            ->assertSee('A webinar for 200');
+    }
+
     public function test_guests_choose_a_plan_by_registering(): void
     {
         $this->get(route('pricing'))

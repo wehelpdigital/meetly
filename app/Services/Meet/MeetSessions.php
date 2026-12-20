@@ -25,11 +25,12 @@ use Illuminate\Support\Facades\Cache;
  *   - in its last 5 minutes every poll carries a countdown, and at endsAt the
  *     meeting ends for everyone with a friendly message;
  *   - while the room runs on LiveKit every person present spends the owner's
- *     credits: hosts see the credits left live, are warned when 10 minutes or
- *     less are left at the current burn rate (credit minutes ÷ people
- *     present), and at 0 the meeting ends after a 5-minute grace
- *     (endReason "credits"; the grace clears when credits are bought, or when
- *     the room goes back to peer-to-peer and stops spending).
+ *     credits, and so does a webinar's audience (a tenth as much) while the
+ *     broadcast is on and more than 10 people are in: hosts see the credits
+ *     left live, are warned when 10 minutes or less are left at the current
+ *     burn rate, and at 0 the meeting ends after a 5-minute grace (endReason
+ *     "credits"; the grace clears when credits are bought, or when the room
+ *     goes back to peer-to-peer and stops spending).
  */
 final class MeetSessions
 {
@@ -116,13 +117,16 @@ final class MeetSessions
     }
 
     /**
-     * The room just moved to LiveKit: it was made bigger with credits, so it
+     * The room just grew past the free size (a meeting moved to LiveKit, a
+     * webinar's audience passed 10): it was made bigger with credits, so it
      * may run as long as a credit room (endsAt moves later, never earlier) and
-     * the run counts as a LiveKit run.
+     * the run counts as a large one.
+     *
+     * @param  string  $engine  livekit | watch (a webinar)
      */
-    public static function grew(MeetRoom $room, MeetSession $s): void
+    public static function grew(MeetRoom $room, MeetSession $s, string $engine = 'livekit'): void
     {
-        $fields = ['engine' => 'livekit'];
+        $fields = ['engine' => $engine];
         $minutes = self::lengthMinutes($room);
         if ($s->endsAt && $minutes > 0) {
             $longest = $s->startedAt->copy()->addMinutes($minutes);
@@ -150,6 +154,7 @@ final class MeetSessions
         ]);
         MeetRoom::whereKey($s->roomId)->where('sessionId', $s->id)->where('engine', '!=', 'p2p')
             ->update(['engine' => 'p2p', 'engineAt' => now(), 'smallSince' => null, 'updated_at' => now()]);
+        WebinarCast::end($s);
         $s->refresh();
     }
 
@@ -167,12 +172,14 @@ final class MeetSessions
      *
      * limit:   {reason: time|credits, endsAt (ms), left (s), message} in the last 5 minutes (everyone sees it)
      * credits: for rooms that may use credits (hosts are shown it): {left (credits, one decimal),
-     *          minutesLeft, large (on LiveKit now), people, runwayMinutes (credit minutes ÷ people
-     *          present, while on LiveKit), warn (10 minutes or less at this rate), grace, graceEndsAt (ms)}
+     *          minutesLeft, large (credits are being spent now), people, runwayMinutes (how long they last
+     *          with the people present, while they are being spent), warn (10 minutes or less at this rate),
+     *          grace, graceEndsAt (ms)}
      *
+     * @param  int|null  $present  the people in now, when the caller has counted them
      * @return array{ended: string|null, limit: array<string, mixed>|null, credits: array<string, mixed>|null}
      */
-    public static function check(MeetRoom $room, MeetSession $s): array
+    public static function check(MeetRoom $room, MeetSession $s, ?int $present = null): array
     {
         $now = now();
         $limit = null;
@@ -195,8 +202,12 @@ final class MeetSessions
             $people = null;
             $runway = null;
             $graceEnds = null;
-            if ($room->isLarge()) {
-                $people = max(1, MeetRooms::presentCount((int) $room->id));
+            if ($room->isLarge() || $room->isWebinar()) {
+                $present ??= MeetRooms::presentCount((int) $room->id);
+            }
+            $spending = $room->isLarge() || WebinarCast::onMeter($room, $s, (int) $present);
+            if ($spending) {
+                $people = max(1, (int) $present);
                 if ($minutesLeft <= 0) {
                     if (! $s->graceAt) {
                         $s->forceFill(['graceAt' => $now])->save();
@@ -212,16 +223,16 @@ final class MeetSessions
                         $limit = ['reason' => 'credits', 'endsAt' => $graceEnds->getTimestampMs(), 'left' => (int) ceil($graceLeft), 'message' => self::warnMessage($room, 'credits')];
                     }
                 }
-                $runway = intdiv(max(0, $minutesLeft), $people);
+                $runway = intdiv(max(0, $minutesLeft) * ($room->isWebinar() ? Credits::pricing()['viewersPerCredit'] : 1), $people);
             }
-            if ($s->graceAt && ($minutesLeft > 0 || ! $room->isLarge())) {
+            if ($s->graceAt && ($minutesLeft > 0 || (! $spending && ! $room->isWebinar()))) {
                 $s->forceFill(['graceAt' => null])->save(); // credits were bought, or nothing is being spent any more
                 $graceEnds = null;
             }
             $credits = [
                 'left' => Credits::fromMinutes($minutesLeft),
                 'minutesLeft' => max(0, $minutesLeft),
-                'large' => $room->isLarge(),
+                'large' => $spending,
                 'people' => $people,
                 'runwayMinutes' => $runway,
                 'warn' => $runway !== null && $runway <= self::CREDITS_WARN_MINUTES,
@@ -277,7 +288,7 @@ final class MeetSessions
     public static function warnMessage(MeetRoom $room, string $reason): string
     {
         if ($reason === 'credits' || $reason === 'hours') {
-            return 'The host’s credits have run out: this meeting ends in a few minutes unless more are added.';
+            return 'The host’s credits have run out: this '.($room->isWebinar() ? 'webinar' : 'meeting').' ends in a few minutes unless more are added.';
         }
         $owner = MeetRooms::owner($room);
         $plan = $owner ? $owner->currentPlan() : Plans::get('free');

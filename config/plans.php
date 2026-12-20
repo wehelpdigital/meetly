@@ -13,8 +13,10 @@
  *            A paid subscription unlocks webinars, credits and the paid features
  *            (App\Support\PaidFeatures: branding, join forms, reminders, webhooks,
  *            attendance exports, booking pages, more storage with credits).
- *   Credits  anything over 10 people: 1 credit = 1 person for 1 hour while a
- *            room runs on LiveKit, charged per person per second
+ *   Credits  anything over 10 people. Meetings: 1 credit = 1 person for 1
+ *            hour while the room runs on LiveKit. Webinars: 1 credit = 10
+ *            viewers for 1 hour while the broadcast is on (no LiveKit: the
+ *            audience watches it from the media storage). Charged per second
  *            (meet_participants.livekitSeconds), kept as minutes in
  *            hour_credits and spent oldest-expiring first.
  *
@@ -36,10 +38,11 @@
  *   aiClips               no longer used (AI clips are gone); kept because DS AXIS syncs it
  *   watermark             recordings carry a small Meetly mark
  *
- * Cost model (Dec 2026, LiveKit Cloud: $50/month plan + $0.0005 per
- * participant-minute + about $0.12/GB): a webinar viewer costs about
- * PHP 3.5-4.5 an hour and a person in an interactive grid about PHP 5-6.5, so
- * PHP 8-10 per credit keeps a 35-60% margin before payment fees.
+ * Cost model (Dec 2026). Meetings, LiveKit Cloud ($50/month plan + $0.0005
+ * per participant-minute + about $0.12/GB): about PHP 5-6.5 per person-hour,
+ * so PHP 8-10 per credit keeps a 35-60% margin before payment fees. Webinars,
+ * Laravel Cloud's object storage ($0.0005 per 1,000 reads, $0.005 per 1,000
+ * writes, downloads free): about PHP 22 an hour for 200 viewers (20 credits).
  */
 return [
 
@@ -108,7 +111,7 @@ return [
         ],
     ],
 
-    // Webinar / large-room credits (App\Support\Credits): 1 credit = 1 person for 1 hour on LiveKit.
+    // Credits (App\Support\Credits): 1 credit = 1 person for 1 hour in a big meeting, or 10 webinar viewers for 1 hour.
     // DS AXIS may override enabled, price, tiers, min, max and validDays through /site.
     'credits' => [
         'enabled' => true,
@@ -122,8 +125,11 @@ return [
         'validDays' => 365,
         // Up to this many people a room is peer-to-peer and never uses credits.
         'freePeople' => 10,
-        // The most people a credit room may hold.
+        // The most people a credit room may hold: a meeting (LiveKit), and a webinar (stage and audience together).
         'maxPeople' => 100,
+        'maxWebinarPeople' => 200,
+        // Viewers one credit pays for during one hour of a webinar.
+        'viewersPerCredit' => 10,
         // A room that may use credits can run this long, whatever the plan's meeting length.
         'maxSessionMinutes' => 480,
     ],

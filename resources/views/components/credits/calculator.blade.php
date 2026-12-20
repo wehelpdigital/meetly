@@ -1,8 +1,9 @@
-@props(['people' => 30, 'hours' => 2, 'heading' => 'How many credits do I need?', 'lead' => 'Move the sliders to match your event.', 'idPrefix' => 'calc'])
+@props(['people' => 30, 'hours' => 2, 'webinar' => false, 'heading' => 'How many credits do I need?', 'lead' => 'Move the sliders to match your event.', 'idPrefix' => 'calc'])
 {{--
     The credits calculator (Alpine), used on the pricing page and in Billing.
-    People 2–100 × hours 0.5–8 → credits needed (people × hours, only above the
-    free size), the unit price at that tier and the total. Prices come from
+    A meeting of 2–100 people or a webinar of 2–200 × hours 0.5–8 → credits
+    needed (a meeting: people × hours; a webinar: a tenth of that; only above
+    the free size), the unit price at that tier and the total. Prices come from
     App\Support\Credits (DS AXIS's settings). The slot is shown under the
     result inside the same Alpine scope, so actions can use `credits`,
     `buyable`, `needsCredits` and `peso()`.
@@ -18,11 +19,14 @@
     x-data="{
         people: {{ (int) $people }},
         hours: {{ (float) $hours }},
+        webinar: @js((bool) $webinar),
         p: @js($data),
+        kind(webinar) { this.webinar = webinar; this.people = Math.min(this.people, this.largest); },
+        get largest() { return this.webinar ? this.p.maxWebinarPeople : this.p.maxPeople; },
         peso(n) { return '₱' + Number(n).toLocaleString('en-PH', { maximumFractionDigits: 2 }); },
         unit(n) { let price = this.p.price; for (const t of this.p.tiers) { if (n >= t.from) { price = t.price; } } return price; },
         get needsCredits() { return this.people > this.p.freePeople; },
-        get credits() { return this.needsCredits ? Math.ceil(this.people * Math.round(this.hours * 60) / 60) : 0; },
+        get credits() { return this.needsCredits ? Math.ceil(this.people * Math.round(this.hours * 60) / 60 / (this.webinar ? this.p.viewersPerCredit : 1)) : 0; },
         get buyable() { return Math.min(this.p.max, Math.max(this.p.min, this.credits)); },
         get unitPrice() { return this.unit(this.credits); },
         get total() { return Math.round(this.credits * this.unitPrice * 100) / 100; },
@@ -35,14 +39,22 @@
             <h3 class="flex items-center gap-2 text-lg font-extrabold text-ink-900"><x-lucide-calculator class="size-5 text-brand-600" /> {{ $heading }}</h3>
             <p class="mt-1 text-sm text-ink-500">{{ $lead }}</p>
 
-            <div class="mt-8 space-y-8">
+            <div class="mt-6 inline-flex rounded-2xl bg-ink-50 p-1 ring-1 ring-ink-100" role="group" aria-label="What is it?">
+                @foreach ([[false, 'Meeting', 'users'], [true, 'Webinar', 'presentation']] as [$isWebinar, $kindName, $kindIcon])
+                    <button type="button" x-on:click="kind(@js($isWebinar))" :aria-pressed="webinar === @js($isWebinar)" aria-pressed="{{ (bool) $webinar === $isWebinar ? 'true' : 'false' }}"
+                        :class="webinar === @js($isWebinar) ? 'bg-white text-ink-900 shadow-soft' : 'text-ink-600 hover:text-ink-900'"
+                        class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold"><x-dynamic-component :component="'lucide-' . $kindIcon" class="size-4" /> {{ $kindName }}</button>
+                @endforeach
+            </div>
+
+            <div class="mt-7 space-y-8">
                 <div>
                     <div class="flex items-baseline justify-between gap-4">
-                        <label for="{{ $idPrefix }}-people" class="text-sm font-bold text-ink-800">People in the room</label>
+                        <label for="{{ $idPrefix }}-people" class="text-sm font-bold text-ink-800" x-text="webinar ? 'People watching' : 'People in the room'">People in the room</label>
                         <span class="text-2xl font-extrabold text-ink-900 tabular-nums" x-text="people">{{ (int) $people }}</span>
                     </div>
-                    <input id="{{ $idPrefix }}-people" type="range" min="2" max="{{ $data['maxPeople'] }}" step="1" x-model.number="people" class="mt-3 w-full accent-brand-600">
-                    <div class="mt-1 flex justify-between text-xs text-ink-400"><span>2</span><span>{{ $data['freePeople'] }} free</span><span>{{ $data['maxPeople'] }}</span></div>
+                    <input id="{{ $idPrefix }}-people" type="range" min="2" max="{{ $data[$webinar ? 'maxWebinarPeople' : 'maxPeople'] }}" :max="largest" step="1" x-model.number="people" class="mt-3 w-full accent-brand-600">
+                    <div class="mt-1 flex justify-between text-xs text-ink-400"><span>2</span><span>{{ $data['freePeople'] }} free</span><span x-text="largest">{{ $data[$webinar ? 'maxWebinarPeople' : 'maxPeople'] }}</span></div>
                 </div>
                 <div>
                     <div class="flex items-baseline justify-between gap-4">
@@ -55,7 +67,7 @@
             </div>
 
             <p class="mt-8 rounded-2xl bg-ink-50 p-4 text-sm leading-6 text-ink-600 ring-1 ring-ink-100">
-                <strong class="text-ink-900">1 credit = 1 person for 1 hour</strong> while a room has more than {{ $data['freePeople'] }} people.
+                <strong class="text-ink-900" x-text="webinar ? '1 credit = {{ $data['viewersPerCredit'] }} viewers for 1 hour' : '1 credit = 1 person for 1 hour'">1 credit = 1 person for 1 hour</strong> while more than {{ $data['freePeople'] }} people are in<span x-show="webinar" x-cloak>, and the people on the stage are free</span>.
                 We count by the second and only charge for real use, so people who leave early cost less.
             </p>
         </div>
@@ -71,7 +83,7 @@
                 <div x-show="needsCredits" x-cloak>
                     <p class="text-xs font-bold tracking-wide text-ink-400 uppercase">Credits needed</p>
                     <p class="mt-2 text-5xl font-extrabold tracking-tight tabular-nums" x-text="credits.toLocaleString('en-PH')"></p>
-                    <p class="mt-1 text-sm text-ink-300"><span x-text="people"></span> people × <span x-text="hours"></span> <span x-text="hours === 1 ? 'hour' : 'hours'"></span></p>
+                    <p class="mt-1 text-sm text-ink-300"><span x-text="people"></span> <span x-text="webinar ? 'viewers' : 'people'"></span> × <span x-text="hours"></span> <span x-text="hours === 1 ? 'hour' : 'hours'"></span></p>
 
                     <dl class="mt-6 space-y-3 border-t border-white/10 pt-6 text-sm">
                         <div class="flex justify-between gap-4">

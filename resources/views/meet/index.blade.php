@@ -1,7 +1,8 @@
 {{-- Meetings (/meetings, MeetingsController@index): the owner's meeting links, upcoming and recent, the credit
      balance, and the "Schedule a meeting" form (one modal for new and edit; a failed save reopens it with the errors).
      The form picks a mode (Meeting / Webinar / Talk) and, on a paid plan, "Let more than 10 people in (uses
-     credits)": the size and planned length sliders with a live estimate; saving needs the balance to cover it
+     credits)": the size and planned length sliders with a live estimate (a meeting: 1 credit per person an hour,
+     up to 100; a webinar: 1 credit per 10 viewers an hour, up to 200); saving needs the balance to cover it
      (the estimate gate), otherwise it offers "Buy N more credits" (Billing, prefilled). --}}
 @php
     use App\Support\Credits;
@@ -20,7 +21,7 @@
         'useCredits' => false,
         'maxPeople' => 30,
         'length' => 60,
-        'openFloor' => false,
+        'autoStage' => false,
         'passcode' => '',
         'lobby' => false,
         'muteOnEntry' => false,
@@ -44,7 +45,7 @@
             'useCredits' => $useCreditsOld,
             'maxPeople' => (int) old('maxPeople', 30) ?: 30,
             'length' => $useCreditsOld ? ((int) old('duration', 60) ?: 60) : 60,
-            'openFloor' => (bool) old('openFloor'),
+            'autoStage' => (bool) old('autoStage'),
             'passcode' => (string) old('passcode', ''),
             'lobby' => (bool) old('lobby'),
             'muteOnEntry' => (bool) old('muteOnEntry'),
@@ -68,7 +69,7 @@
     <div x-data="{
             blank: @js($blank),
             form: @js($reopen ?? $blank),
-            offer: @js(['available' => $credits['available'], 'webinars' => $credits['webinars'], 'balance' => $credits['balance'], 'pricing' => $credits['pricing'], 'buyUrl' => $credits['buyUrl']]),
+            offer: @js(['available' => $credits['available'], 'availableWebinar' => $credits['availableWebinar'], 'webinars' => $credits['webinars'], 'balance' => $credits['balance'], 'pricing' => $credits['pricing'], 'buyUrl' => $credits['buyUrl']]),
             creditsTouched: false,
             show(which) {
                 if (which === 'new') this.form = JSON.parse(JSON.stringify(this.blank));
@@ -81,13 +82,18 @@
             pickMode(mode) {
                 this.form.mode = mode;
                 // webinars let more people in by default (credits), meetings don't, until the host chooses
-                if (!this.creditsTouched && this.offer.available) this.form.useCredits = mode === 'webinar';
+                if (!this.creditsTouched && this.canGrow) this.form.useCredits = mode === 'webinar';
+                if (!this.canGrow) this.form.useCredits = false;
+                this.form.maxPeople = Math.min(this.form.maxPeople, this.largest);
             },
+            get webinar() { return this.form.mode === 'webinar'; },
+            get canGrow() { return this.webinar ? this.offer.availableWebinar : this.offer.available; },
+            get largest() { return this.webinar ? this.offer.pricing.maxWebinarPeople : this.offer.pricing.maxPeople; },
             peso(n) { return '₱' + Number(n).toLocaleString('en-PH', { maximumFractionDigits: 2 }); },
             unit(n) { let price = this.offer.pricing.price; for (const t of this.offer.pricing.tiers) { if (n >= t.from) price = t.price; } return price; },
             label(n) { const v = Math.round(Number(n) * 10) / 10; return v.toLocaleString('en-PH', { maximumFractionDigits: 1 }) + (v === 1 ? ' credit' : ' credits'); },
             hours(min) { return min % 60 === 0 ? (min / 60) + (min === 60 ? ' hour' : ' hours') : (min < 60 ? min + ' minutes' : (min / 60).toLocaleString('en-PH', { maximumFractionDigits: 1 }) + ' hours'); },
-            get estimate() { return this.form.useCredits && this.form.maxPeople > this.offer.pricing.freePeople ? Math.ceil(this.form.maxPeople * this.form.length / 60) : 0; },
+            get estimate() { return this.form.useCredits && this.form.maxPeople > this.offer.pricing.freePeople ? Math.ceil(this.form.maxPeople * this.form.length / 60 / (this.webinar ? this.offer.pricing.viewersPerCredit : 1)) : 0; },
             get estimatePrice() { return Math.round(this.estimate * this.unit(this.estimate) * 100) / 100; },
             get short() { return this.estimate > this.offer.balance; },
             get toBuy() { return Math.min(this.offer.pricing.max, Math.max(this.offer.pricing.min, Math.ceil(this.estimate - this.offer.balance))); },
@@ -119,7 +125,7 @@
                     @if (! $credits['webinars'])
                         <strong>Webinars and rooms of more than {{ $freePeople }} people</strong> come with {{ $credits['starterName'] }}. Up to {{ $freePeople }} people are always free; bigger rooms use credits only for the time they really run.
                     @elseif ($credits['available'])
-                        <strong>Credits: {{ $credits['balanceLabel'] }}.</strong> Rooms of up to {{ $freePeople }} people are free. A room that lets more people in uses 1 credit per person per hour, only while more than {{ $freePeople }} are in.
+                        <strong>Credits: {{ $credits['balanceLabel'] }}.</strong> Rooms of up to {{ $freePeople }} people are free. Bigger meetings use 1 credit per person per hour, bigger webinars 1 credit per {{ $credits['pricing']['viewersPerCredit'] }} viewers per hour, only while more than {{ $freePeople }} people are in.
                     @else
                         <strong>Credits: {{ $credits['balanceLabel'] }}.</strong> {{ $credits['reason'] }}
                     @endif
@@ -273,7 +279,7 @@
                     <legend class="field-label">What kind of room</legend>
                     <input type="hidden" name="mode" :value="form.mode">
                     <div class="grid gap-2 sm:grid-cols-3" role="radiogroup">
-                        @foreach (['meeting' => ['Meeting', 'Everyone talks and shows their camera.'], 'webinar' => ['Webinar', 'You and your speakers present; the audience chats and raises hands.'], 'talk' => ['Talk', 'A podcast or interview, recorded.']] as $modeKey => [$modeName, $modeHint])
+                        @foreach (['meeting' => ['Meeting', 'Everyone talks and shows their camera.'], 'webinar' => ['Webinar', 'Up to ' . $credits['pricing']['maxWebinarPeople'] . ' people watch, chat and raise hands; ' . \App\Services\Meet\WebinarStage::SEATS . ' at a time are on the stage.'], 'talk' => ['Talk', 'A podcast or interview, recorded.']] as $modeKey => [$modeName, $modeHint])
                             <button type="button" role="radio" :aria-checked="form.mode === '{{ $modeKey }}'" data-mode="{{ $modeKey }}"
                                 class="flex flex-col items-start gap-0.5 rounded-2xl p-3 text-left ring-1 transition"
                                 :class="form.mode === '{{ $modeKey }}' ? 'bg-brand-50 ring-2 ring-brand-500' : 'ring-ink-200 hover:ring-ink-300'"
@@ -289,24 +295,24 @@
                     @endif
                     @error('mode')<p class="field-error">{{ $message }}</p>@enderror
                     <label class="mt-3 flex items-start gap-3" x-show="form.mode === 'webinar'" x-cloak>
-                        <input type="checkbox" name="openFloor" value="1" class="checkbox mt-0.5" x-model="form.openFloor">
-                        <span class="text-sm"><span class="font-semibold text-ink-900">Open floor</span><span class="block text-ink-600">Everyone may use their mic and camera, like a big meeting. You can change this in the room.</span></span>
+                        <input type="checkbox" name="autoStage" value="1" class="checkbox mt-0.5" x-model="form.autoStage">
+                        <span class="text-sm"><span class="font-semibold text-ink-900">Let raised hands up by themselves</span><span class="block text-ink-600">Whoever raises a hand gets the next free seat on the stage, in order. Off: you let each one up. You can change this in the room.</span></span>
                     </label>
                 </fieldset>
 
                 {{-- More than 10 people: credits, size, planned length, the live estimate and the gate --}}
-                <div class="rounded-2xl p-4 ring-1 {{ $credits['available'] ? 'ring-ink-200' : 'bg-ink-50 ring-ink-100' }}" data-credits-form>
+                <div class="rounded-2xl p-4 ring-1" :class="canGrow ? 'ring-ink-200' : 'bg-ink-50 ring-ink-100'" data-credits-form>
                     <label class="flex items-start gap-3">
-                        <input type="checkbox" name="useCredits" value="1" class="checkbox mt-0.5" x-model="form.useCredits" x-on:change="creditsTouched = true" @disabled(! $credits['available'])>
+                        <input type="checkbox" name="useCredits" value="1" class="checkbox mt-0.5" x-model="form.useCredits" x-on:change="creditsTouched = true" :disabled="!canGrow" @disabled(! $credits['available'] && ! $credits['availableWebinar'])>
                         <span class="text-sm">
                             <span class="flex items-center gap-1.5 font-semibold text-ink-900">Let more than {{ $freePeople }} people in <span class="font-normal text-ink-500">(uses credits)</span>
                                 @if (! $credits['webinars'])<x-ui.badge color="accent">{{ $credits['starterName'] }}</x-ui.badge>@endif
                             </span>
-                            <span class="block text-ink-600">Up to {{ $freePeople }} people it stays free. Past that, every person uses 1 credit an hour, counted by the second.</span>
+                            <span class="block text-ink-600">Up to {{ $freePeople }} people it stays free. Past that, <span x-text="webinar ? 'every ' + offer.pricing.viewersPerCredit + ' viewers use 1 credit an hour' : 'every person uses 1 credit an hour'">every person uses 1 credit an hour</span>, counted by the second.</span>
                         </span>
                     </label>
                     @if (! $credits['available'] && $credits['reason'])
-                        <p class="field-hint mt-2">{{ $credits['reason'] }}
+                        <p class="field-hint mt-2" @if ($credits['availableWebinar']) x-show="!webinar" @endif>{{ $credits['reason'] }}
                             @if (! $credits['webinars'])<a href="{{ $credits['upgradeUrl'] }}" class="font-semibold text-brand-700 hover:underline">Upgrade</a>@endif
                         </p>
                     @endif
@@ -318,8 +324,8 @@
                                     <label for="mf-people" class="text-sm font-semibold text-ink-800">Most people at once</label>
                                     <span class="text-lg font-extrabold text-ink-900 tabular-nums" x-text="form.maxPeople"></span>
                                 </div>
-                                <input id="mf-people" type="range" name="maxPeople" min="{{ $freePeople + 1 }}" max="{{ $credits['pricing']['maxPeople'] }}" step="1" x-model.number="form.maxPeople" class="mt-2 w-full accent-brand-600">
-                                <div class="mt-0.5 flex justify-between text-xs text-ink-400"><span>{{ $freePeople + 1 }}</span><span>{{ $credits['pricing']['maxPeople'] }}</span></div>
+                                <input id="mf-people" type="range" name="maxPeople" min="{{ $freePeople + 1 }}" :max="largest" max="{{ $credits['pricing']['maxPeople'] }}" step="1" x-model.number="form.maxPeople" class="mt-2 w-full accent-brand-600">
+                                <div class="mt-0.5 flex justify-between text-xs text-ink-400"><span>{{ $freePeople + 1 }}</span><span x-text="largest">{{ $credits['pricing']['maxPeople'] }}</span></div>
                             </div>
                             <div>
                                 <div class="flex items-baseline justify-between gap-4">

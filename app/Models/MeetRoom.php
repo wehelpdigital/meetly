@@ -12,8 +12,9 @@ use Illuminate\Support\Str;
  * again (a weekly "Friday Team Sync" keeps one link).
  *
  *   mode    meeting  everyone may talk and show a camera
- *           webinar  hosts, co-hosts and people on stage talk; everyone else is audience
- *                    (chat, reactions, raise a hand) unless settings.openFloor is on
+ *           webinar  up to 10 people on the stage talk (hosts, co-hosts and guests brought up);
+ *                    everyone else is audience: they watch the broadcast the host's browser makes
+ *                    (App\Services\Meet\WebinarCast), chat, react and raise a hand
  *           talk     a talk / podcast (like a meeting)
  *
  *   engine  the engine the room runs on NOW, decided by the server (MeetRooms::balanceEngine),
@@ -21,11 +22,12 @@ use Illuminate\Support\Str;
  *           a room that may use credits (settings.useCredits, a paid owner with credits) moves to
  *           livekit when the 11th person comes in, and back to p2p after 120 seconds with 10 or
  *           fewer (smallSince). Every person present spends credits while it is on livekit.
+ *           A webinar always stays on p2p: only its stage is connected, the audience watches.
  *
  *   settings.useCredits  may grow past 10 people on credits (default on for webinars, off for meetings;
  *                        rooms made as v1 "large rooms" count as on)
- *   settings.maxPeople   the host's cap when useCredits is on (11–100); otherwise the plan decides
- *   settings.openFloor   webinars: everyone may use their mic and camera
+ *   settings.maxPeople   the host's cap when useCredits is on (11–100; webinars up to 200); otherwise the plan decides
+ *   settings.autoStage   webinars: raised hands come to the stage by themselves, in order, as seats free up
  *   settings.guestsDraw  guests may draw on the whiteboard (webinars: only people on the stage)
  *   settings.guestsFiles guests may share files in the chat (they count toward the owner's storage)
  *
@@ -40,21 +42,22 @@ class MeetRoom extends MeetModel
 
     public const MODES = ['meeting' => 'Meeting', 'webinar' => 'Webinar', 'talk' => 'Talk / podcast'];
 
-    public const ENGINES = ['p2p' => 'Peer-to-peer', 'livekit' => 'LiveKit'];
+    public const ENGINES = ['p2p' => 'Peer-to-peer', 'livekit' => 'LiveKit', 'watch' => 'Webinar broadcast'];
 
     public const DEFAULT_SETTINGS = [
         'lobby' => false,         // guests wait until a host lets them in
         'guestsScreen' => true,   // guests may share their screen
         'guestsSfx' => false,     // guests may play sound effects for everyone
         'guestsChat' => true,
-        'maxPeople' => 10,        // the host's cap when useCredits is on (11–100)
+        'maxPeople' => 10,        // the host's cap when useCredits is on (11–100, webinars 11–200)
         'captions' => false,      // live captions were removed (2026-12-14); kept so stored settings stay valid
         'captionLang' => 'en-US',
         'autoClips' => false,     // retired (2026-12-14): nothing is transcribed or sent to AI unless the owner asks; kept so stored settings stay valid
         'publicSeries' => false,  // the room's public episode list
         'muteOnEntry' => false,   // guests join with their microphone off
         'useCredits' => false,    // may grow past 10 people, paid with credits (webinars: on)
-        'openFloor' => false,     // webinars: everyone may use their mic and camera
+        'openFloor' => false,     // retired (2026-12-21): a webinar's stage holds 10 people; kept so stored settings stay valid
+        'autoStage' => false,     // webinars: raised hands come to the stage by themselves as seats free up
         'guestsDraw' => true,     // guests may draw on the whiteboard
         'guestsFiles' => true,    // guests may share files in the chat
     ];

@@ -28,15 +28,16 @@ use Illuminate\View\View;
  *   index    upcoming (scheduled) and recent rooms, who is in them now, the credit balance
  *   instant  a meeting named "{first name}'s meeting", straight into it
  *   store    schedule a meeting (title, date/time in Asia/Manila, duration, mode meeting | webinar
- *            | talk, "let more than 10 people in" with its size and planned length, open floor,
- *            lobby, passcode, mute guests on entry, guests may share their screen)
+ *            | talk, "let more than 10 people in" with its size and planned length, raised
+ *            hands up by themselves (webinars), lobby, passcode, mute guests on entry, guests may share their screen)
  *   update   the same form for an existing room
  *   destroy  delete (soft: delete_status); its link stops working, its recordings stay
  *
  * There is no engine to choose any more: every room starts peer-to-peer and
- * the server moves it to LiveKit past 10 people (MeetRooms::balanceEngine).
+ * the server moves a meeting to LiveKit past 10 people (MeetRooms::balanceEngine),
+ * while a webinar's audience watches its broadcast (WebinarCast).
  * Webinars and credits come with a paid plan. A room that lets more than 10
- * people in (useCredits) needs its size (11–100) and planned length (30–480
+ * people in (useCredits) needs its size (11–100, a webinar up to 200) and planned length (30–480
  * minutes, step 30, kept as durationMinutes), and saving it needs a credit
  * balance at least as big as the estimate (Credits::estimate) — the "estimate
  * gate"; otherwise the form offers to buy the difference. At runtime only
@@ -161,6 +162,8 @@ class MeetingsController extends Controller
         $offer = $this->creditOffer($user);
         $pricing = Credits::pricing();
         $useCredits = $request->boolean('useCredits');
+        $webinar = $request->input('mode', $room->mode ?? 'meeting') === 'webinar';
+        $largest = MeetRooms::largest($webinar);
         $short = 0;
         $v = Validator::make($request->all(), [
             'title' => 'required|string|max:150',
@@ -172,8 +175,8 @@ class MeetingsController extends Controller
                 : 'nullable|integer|min:15|max:720',
             'mode' => ['nullable', Rule::in(array_keys(MeetRoom::MODES))],
             'useCredits' => 'nullable|boolean',
-            'maxPeople' => $useCredits ? ['required', 'integer', 'min:'.(MeetRooms::freePeople() + 1), 'max:'.$pricing['maxPeople']] : 'nullable|integer',
-            'openFloor' => 'nullable|boolean',
+            'maxPeople' => $useCredits ? ['required', 'integer', 'min:'.(MeetRooms::freePeople() + 1), 'max:'.$largest] : 'nullable|integer',
+            'autoStage' => 'nullable|boolean',
             'passcode' => ['nullable', 'string', 'min:4', 'max:20', 'regex:/^[A-Za-z0-9]+$/'],
             'lobby' => 'nullable|boolean',
             'muteOnEntry' => 'nullable|boolean',
@@ -190,12 +193,12 @@ class MeetingsController extends Controller
             'duration.max' => $useCredits ? 'A bigger meeting can run up to '.Plans::minutesLabel((int) $pricing['maxSessionMinutes']).'.' : 'A meeting is at most 12 hours.',
             'duration.multiple_of' => 'Pick the length in steps of 30 minutes.',
             'maxPeople.required' => 'Pick how many people may come in.',
-            'maxPeople.min' => 'With credits a room holds '.(MeetRooms::freePeople() + 1).' to '.$pricing['maxPeople'].' people.',
-            'maxPeople.max' => 'With credits a room holds '.(MeetRooms::freePeople() + 1).' to '.$pricing['maxPeople'].' people.',
+            'maxPeople.min' => 'With credits a '.($webinar ? 'webinar' : 'meeting').' holds '.(MeetRooms::freePeople() + 1).' to '.$largest.' people.',
+            'maxPeople.max' => 'With credits a '.($webinar ? 'webinar' : 'meeting').' holds '.(MeetRooms::freePeople() + 1).' to '.$largest.' people.',
             'passcode.min' => 'A passcode is 4 to 20 letters or numbers.',
             'passcode.regex' => 'A passcode has only letters and numbers.',
         ]);
-        $v->after(function ($validator) use ($request, $offer, $room, $useCredits, &$short) {
+        $v->after(function ($validator) use ($request, $offer, $room, $useCredits, $webinar, &$short) {
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
@@ -205,12 +208,12 @@ class MeetingsController extends Controller
             if (! $useCredits) {
                 return;
             }
-            if (! $offer['available']) {
+            if (! $offer[$webinar ? 'availableWebinar' : 'available']) {
                 $validator->errors()->add('useCredits', $offer['reason'] ?: 'Rooms of more than '.MeetRooms::freePeople().' people are not available on your plan.');
 
                 return;
             }
-            $estimate = Credits::estimate((int) $request->input('maxPeople'), (int) $request->input('duration'));
+            $estimate = Credits::estimate((int) $request->input('maxPeople'), (int) $request->input('duration'), $webinar);
             if ($offer['balance'] < $estimate) {
                 $short = $this->toBuy($estimate, $offer['balance']);
                 $validator->errors()->add('useCredits', 'This could use up to '.Credits::label($estimate).' ('.(int) $request->input('maxPeople').' people for '.Plans::minutesLabel((int) $request->input('duration')).') and you have '.Credits::label($offer['balance']).'. Buy '.number_format($short).' more '.($short === 1 ? 'credit' : 'credits').' to save it — you only pay for what is really used.');
@@ -236,7 +239,7 @@ class MeetingsController extends Controller
             'lobby' => $request->boolean('lobby'),
             'muteOnEntry' => $request->boolean('muteOnEntry'),
             'guestsScreen' => $request->boolean('guestsScreen'),
-            'openFloor' => $mode === 'webinar' && $request->boolean('openFloor'),
+            'autoStage' => $mode === 'webinar' && $request->boolean('autoStage'),
         ], $current);
         $settings['useCredits'] = $useCredits;
         $settings['maxPeople'] = $useCredits ? (int) $request->input('maxPeople') : MeetRoom::DEFAULT_SETTINGS['maxPeople'];
@@ -262,8 +265,8 @@ class MeetingsController extends Controller
 
     /**
      * What this user may do with webinars and credits, for the page and the form:
-     * {webinars (a paid plan), available (rooms past 10 people: paid plan, credits on sale, LiveKit set up),
-     *  balance (credits), balanceLabel, reason (why not), pricing (for the live estimate), buyUrl, upgradeUrl,
+     * {webinars (a paid plan), available (meetings past 10 people: paid plan, credits on sale, LiveKit set up),
+     *  availableWebinar (the same for webinars, which need no LiveKit), balance (credits), balanceLabel, reason (why not), pricing (for the live estimate), buyUrl, upgradeUrl,
      *  buyCredits (credits to buy after a refused save)}.
      *
      * @return array<string, mixed>
@@ -281,12 +284,13 @@ class MeetingsController extends Controller
         } elseif (! $pricing['enabled']) {
             $reason = 'Credits are switched off on Meetly right now. Rooms of up to '.MeetRooms::freePeople().' people work as usual.';
         } elseif (! $configured) {
-            $reason = 'Rooms of more than '.MeetRooms::freePeople().' people are switched off on Meetly right now. Rooms of up to '.MeetRooms::freePeople().' people work as usual.';
+            $reason = 'Meetings of more than '.MeetRooms::freePeople().' people are switched off on Meetly right now. Smaller ones, and webinars, work as usual.';
         }
 
         return [
             'webinars' => $paying,
             'available' => $available,
+            'availableWebinar' => $paying && $pricing['enabled'],
             'balance' => $balance,
             'balanceLabel' => Credits::label($balance),
             'reason' => $reason,
@@ -309,7 +313,7 @@ class MeetingsController extends Controller
         $local = $r->scheduledAt ? $r->scheduledAt->copy()->timezone('Asia/Manila') : null;
         $ends = $local ? $local->copy()->addMinutes($r->durationMinutes ?: 60) : null;
         $useCredits = (bool) $settings['useCredits'];
-        $maxPeople = $useCredits ? min((int) Credits::pricing()['maxPeople'], max(MeetRooms::freePeople() + 1, (int) $settings['maxPeople'])) : null;
+        $maxPeople = $useCredits ? min(MeetRooms::largest($r->isWebinar()), max(MeetRooms::freePeople() + 1, (int) $settings['maxPeople'])) : null;
         $length = (int) ($r->durationMinutes ?: 60);
         $plannedLength = min((int) Credits::pricing()['maxSessionMinutes'], max(self::LENGTH_STEP, (int) (round($length / self::LENGTH_STEP) * self::LENGTH_STEP)));
 
@@ -351,7 +355,7 @@ class MeetingsController extends Controller
                 'useCredits' => $useCredits,
                 'maxPeople' => $maxPeople ?? 30,
                 'length' => $plannedLength,
-                'openFloor' => (bool) $settings['openFloor'],
+                'autoStage' => (bool) $settings['autoStage'],
                 'passcode' => (string) $r->passcode,
                 'lobby' => (bool) $settings['lobby'],
                 'muteOnEntry' => (bool) $settings['muteOnEntry'],

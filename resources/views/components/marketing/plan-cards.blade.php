@@ -8,7 +8,7 @@
 @php
     $plans = array_filter($plans, fn (array $p) => $p['key'] === 'free' || $p['active']);
     $standardMax = (int) config('plans.standard_room_max', 10);
-    $creditPeople = (int) \App\Support\Credits::pricing()['maxPeople'];
+    $creditPricing = \App\Support\Credits::pricing();
     $badges = ['starter' => 'Best value'];
     $maxMonthsFree = collect($plans)->filter(fn ($p) => $p['price'] > 0 && $p['yearlyPrice'] > 0)->map(fn ($p) => (int) round(12 - $p['yearlyPrice'] / $p['price']))->max() ?? 0;
 @endphp
@@ -39,7 +39,7 @@
                     $features[] = [true, 'Unlimited meetings of up to ' . min($standardMax, $plan['maxParticipants']) . ' people'];
                 }
                 if ($paid) {
-                    $features[] = [true, '<strong>Webinars</strong>, and credits for rooms of up to ' . $creditPeople . ' people'];
+                    $features[] = [true, '<strong>Webinars</strong> of up to ' . $creditPricing['maxWebinarPeople'] . ' and meetings of up to ' . $creditPricing['maxPeople'] . ' people, with credits'];
                 }
                 $features[] = [true, 'Live Studio & recording to your computer'];
                 $features[] = [true, 'Whiteboard, screen sharing & file sharing'];

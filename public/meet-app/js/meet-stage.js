@@ -880,8 +880,8 @@
         g.restore();
     }
 
-    /** Others watch this very canvas (recording or live): it must make sense to them too. */
-    const filmed = () => (Meet.live && Meet.live.running()) || (Meet.recorder && ['starting', 'recording', 'paused'].includes(Meet.recorder.state));
+    /** Others watch this very canvas (recording, live, a webinar's audience): it must make sense to them too. */
+    const filmed = () => (Meet.live && Meet.live.running()) || (Meet.cast && Meet.cast.running()) || (Meet.recorder && ['starting', 'recording', 'paused'].includes(Meet.recorder.state));
 
     /**
      * "Made with Meetly" (Free plan), bottom right, while this browser
@@ -1437,7 +1437,8 @@
         return null;
     };
 
-    let raf = 0, tick = null;
+    let raf = 0, tick = null, asleep = false;
+    const keeping = new Set(); // who needs the stage drawn in a background tab: rec, live, cast
     /** A new stage size (the recording's quality); the layout is proportional, so pictures simply re-place. */
     S.resize = function (w, h) {
         if (!S.canvas || (S.W === w && S.H === h)) return;
@@ -1453,13 +1454,29 @@
         S.g = canvas.getContext('2d', { alpha: false });
         S.start();
     };
-    /** Draw by animation frames, or by a worker timer (keeps going in a background tab: needed while recording). */
-    S.start = function (background) {
+    function halt() {
         if (raf) cancelAnimationFrame(raf);
         raf = 0;
         if (tick) tick.stop();
         tick = null;
-        if (background) {
+    }
+    /** The stage is needed in a background tab too, or no longer: it goes back to normal when nobody needs it. */
+    S.keepDrawing = function (who, on) {
+        if (on === keeping.has(who)) return;
+        if (on) keeping.add(who);
+        else keeping.delete(who);
+        S.start();
+    };
+    /** Nobody sees this stage (a webinar's audience watches the broadcast): it is not drawn. */
+    S.sleep = function (on) {
+        asleep = on;
+        S.start();
+    };
+    /** Draw by animation frames, or by a worker timer (keeps going in a background tab: needed while recording). */
+    S.start = function () {
+        halt();
+        if (asleep || !S.canvas) return;
+        if (keeping.size) {
             tick = Meet.ticker(30, paced);
         } else {
             const loop = () => {

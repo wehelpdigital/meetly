@@ -13,7 +13,7 @@ return [
         'max_skew' => 300,
     ],
 
-    // LiveKit SFU for large rooms (11-100 people).
+    // LiveKit SFU for large meetings (11-100 people). Webinars do not use it: their audience watches the broadcast.
     'livekit' => [
         'url' => env('LIVEKIT_URL'),
         'api_key' => env('LIVEKIT_API_KEY'),

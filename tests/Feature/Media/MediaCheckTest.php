@@ -35,11 +35,13 @@ class MediaCheckTest extends TestCase
             ->expectsOutputToContain('PASS  Files streamed in')
             ->expectsOutputToContain('PASS  Chunked uploads')
             ->expectsOutputToContain('PASS  A chunked upload stopped half-way')
+            ->expectsOutputToContain('PASS  A webinar\'s video pieces')
             ->expectsOutputToContain('Every kind of upload works.')
             ->assertSuccessful();
 
         $this->assertSame(0, MeetMedia::count());
         $this->assertSame(0, MeetUpload::count());
         $this->assertSame([], MediaStorage::disk()->allFiles('media/'.$owner->id));
+        $this->assertSame([], MediaStorage::disk()->allFiles('live'));
     }
 }

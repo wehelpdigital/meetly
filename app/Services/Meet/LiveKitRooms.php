@@ -77,8 +77,8 @@ final class LiveKitRooms
 
     /**
      * Tells LiveKit what each of these people may do now (after an invite to
-     * the stage, back to the audience, a co-host change or the open floor), when
-     * the room runs on LiveKit. UpdateParticipant replaces the whole permission,
+     * the stage, back to the audience, or a co-host change), when the room
+     * runs on LiveKit. UpdateParticipant replaces the whole permission,
      * so subscribing and data messages are always sent along.
      *
      * @param  iterable<MeetParticipant>  $people

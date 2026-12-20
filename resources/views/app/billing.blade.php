@@ -117,7 +117,7 @@
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>Up to <strong>{{ $plan['maxParticipants'] }}</strong> people</span></li>
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Meetings up to {{ Plans::minutesLabel($plan['maxMeetingMinutes']) }}</li>
                         @if ($plan['price'] > 0)
-                            <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>Webinars, and <strong>credits</strong> for rooms of up to {{ $pricing['maxPeople'] }}</span></li>
+                            <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>Webinars, up to {{ $pricing['maxWebinarPeople'] }} people with <strong>credits</strong> (meetings: up to {{ $pricing['maxPeople'] }})</span></li>
                         @endif
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Live Studio &amp; recording to your computer</li>
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage for your library</span></li>
@@ -167,7 +167,7 @@
         @if ($creditsWanted) x-init="$nextTick(() => $el.scrollIntoView({ behavior: 'smooth' }))" @endif>
         <div>
             <h2 class="text-xl font-extrabold text-ink-900">Credits</h2>
-            <p class="mt-1 max-w-3xl text-sm text-ink-600">For meetings and webinars of more than {{ $pricing['freePeople'] }} people. <strong class="text-ink-800">1 credit = 1 person for 1 hour</strong>, counted by the second, and only while your room is over {{ $pricing['freePeople'] }}. Rooms of up to {{ $pricing['freePeople'] }} never use credits.</p>
+            <p class="mt-1 max-w-3xl text-sm text-ink-600">For meetings and webinars of more than {{ $pricing['freePeople'] }} people. <strong class="text-ink-800">1 credit = 1 person in a meeting, or {{ $pricing['viewersPerCredit'] }} viewers of a webinar, for 1 hour</strong>, counted by the second, and only while your room is over {{ $pricing['freePeople'] }}. Rooms of up to {{ $pricing['freePeople'] }} never use credits.</p>
         </div>
 
         <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -207,7 +207,7 @@
                         <div class="mt-3 flex flex-col gap-4 rounded-2xl bg-brand-50 p-5 ring-1 ring-brand-100 sm:flex-row sm:items-center sm:justify-between">
                             <div>
                                 <p class="font-semibold text-ink-900">Credits come with a paid plan.</p>
-                                <p class="mt-1 text-sm text-ink-600">Get {{ $starter['name'] }} ({{ Plans::money($starter['price']) }}/month) to unlock webinars and credits for rooms of up to {{ $pricing['maxPeople'] }} people.</p>
+                                <p class="mt-1 text-sm text-ink-600">Get {{ $starter['name'] }} ({{ Plans::money($starter['price']) }}/month) to unlock webinars of up to {{ $pricing['maxWebinarPeople'] }} people and meetings of up to {{ $pricing['maxPeople'] }} with credits.</p>
                             </div>
                             <a href="#plans" class="btn btn-primary shrink-0">Get {{ $starter['name'] }} first</a>
                         </div>

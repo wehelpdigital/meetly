@@ -1,5 +1,5 @@
 /*
- * Meetly meeting room: webinars (meet-webinar.js) and the credits chip (meet-engine.js).
+ * Meetly meeting room: webinars (meet-webinar.js, meet-cast.js, meet-watch.js) and the credits chip (meet-engine.js).
  * Loaded after meet.css; uses its colours (--mt-*).
  */
 
@@ -19,9 +19,49 @@ body.mt-audience #mtShare,
 body.mt-audience #mtCC,
 body.mt-audience .mt-sfx-quick,
 body.mt-audience #mtRecBtn,
+body.mt-audience #mtBoardBtn,
+body.mt-audience #mtBoardBar,
 body.mt-audience #mtPeopleBtn { display: none !important; }
 body.mt-audience .mt-bar { justify-content: center; }
 body.mt-audience .mt-bar-group:last-child { margin-left: 0; position: static; padding: 0; background: none; }
+
+/* The stage: backstage or on the air, and how many watch (meet-cast.js) */
+.mt-castbar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; margin: 0 16px 8px; padding: 7px 12px; border-radius: 12px; background: rgba(110, 91, 255, .14); border: 1px solid rgba(110, 91, 255, .4); font-size: 13.5px; }
+.mt-castbar[hidden] { display: none; }
+.mt-castbar.is-live { background: rgba(224, 54, 42, .12); border-color: rgba(224, 54, 42, .45); }
+.mt-castbar .btn { flex: none; }
+.mt-cast-text b { color: #fff; }
+.mt-air { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 20px; background: #e0362a; color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
+.mt-air b { font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: 0; }
+.mt-sec-title small { font-weight: 500; color: var(--mt-sub); }
+
+/* The audience: the broadcast in the place of the stage (meet-watch.js) */
+body.mt-watching #mtStage { display: none; }
+.mt-watch { position: absolute; inset: 0; background: #05060f; }
+.mt-watch[hidden] { display: none; }
+.mt-watch video, .mt-watch .mt-watch-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.mt-watch-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 20px; text-align: center; background: radial-gradient(closest-side, rgba(46, 38, 110, .72), rgba(9, 10, 26, .8)); }
+.mt-watch-screen[hidden] { display: none; }
+.mt-watch-screen i { font-size: 40px; color: #9d90ff; }
+.mt-watch-screen strong { font-size: clamp(18px, 2.4vw, 28px); color: #fff; line-height: 1.25; }
+.mt-watch-screen span { max-width: 520px; font-size: 14.5px; color: #c9cdea; }
+.mt-watch-sound { position: absolute; left: 50%; top: 50%; z-index: 3; transform: translate(-50%, -50%); box-shadow: 0 12px 34px -8px rgba(0, 0, 0, .8); }
+.mt-watch-sound[hidden] { display: none; }
+.mt-watch-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 26px 12px 10px; background: linear-gradient(transparent, rgba(5, 6, 15, .72)); transition: opacity .2s; }
+.mt-watch-bar .mt-round { width: 38px; height: 38px; font-size: 19px; flex: none; }
+.mt-watch-bar input { width: 96px; accent-color: var(--mt-accent); }
+.mt-watch-bar > :last-child { margin-left: auto; }
+.mt-watch-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .05em; color: #fff; }
+.mt-watch-live[hidden] { display: none; }
+.mt-watch-live i { width: 8px; height: 8px; border-radius: 50%; background: #ff4b3e; }
+@media (hover: hover) {
+    .mt-watch-bar { opacity: 0; }
+    .mt-stage-box:hover .mt-watch-bar, .mt-watch-bar:focus-within { opacity: 1; }
+}
+.mt-watch-floats { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mt-watch-floats span { position: absolute; bottom: 6%; font-size: clamp(26px, 5vw, 46px); animation: mt-float 3.4s ease-out forwards; }
+@keyframes mt-float { 0% { opacity: 0; transform: translateY(0) scale(.7); } 12% { opacity: 1; transform: translateY(-12%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-520%) scale(1); } }
+.mt-stage-box:fullscreen { width: 100vw !important; height: 100vh !important; border-radius: 0; }
 
 /* Invited on stage */
 .mt-invite { position: fixed; inset: 0; z-index: 1060; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(9, 10, 26, .6); backdrop-filter: blur(3px); }
@@ -35,10 +75,10 @@ body.mt-audience .mt-bar-group:last-child { margin-left: 0; position: static; pa
 
 /* People: Hosts · On stage · Raised hands · Audience */
 .mt-floor { margin-bottom: 10px; }
-.mt-stage-btn { padding: 4px 9px; font-size: 12px; border-radius: 9px; gap: 4px; }
+.mt-person .mt-stage-btn { padding: 4px 9px; font-size: 12px; border-radius: 9px; gap: 4px; flex: none; }
 .mt-stage-btn + .mt-stage-btn { margin-left: 4px; }
 .mt-stage-btn.mt-stage-icon span { display: none; }
-.mt-person .mt-pname { min-width: 64px; }
+.mt-person .mt-pname { min-width: 84px; }
 .mt-empty { margin: 0 0 8px; padding: 2px 4px 6px; font-size: 13px; color: var(--mt-sub, #a4a9c9); }
 
 /* The credits chip (hosts of rooms that may use credits) */
@@ -49,7 +89,14 @@ body.mt-audience .mt-bar-group:last-child { margin-left: 0; position: static; pa
 .mt-credits.mt-credits-out { border-color: rgba(255, 92, 77, .6); background: rgba(255, 92, 77, .18); color: #ffc7c0; }
 .mt-credits.mt-credits-out i { color: var(--mt-coral, #ff5c4d); }
 
+.mt-cast-down { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    .mt-watch-floats span { animation-timing-function: steps(2); }
+}
 @media (max-width: 760px) {
+    .mt-castbar { margin: 0 6px 6px; padding: 6px 10px; font-size: 12.5px; }
+    .mt-cast-down { display: inline-flex; }
+    .mt-watch-screen i { font-size: 30px; }
     .mt-stage-btn span { display: none; }
     .mt-credits span { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
 }

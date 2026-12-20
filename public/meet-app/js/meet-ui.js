@@ -390,12 +390,13 @@
             return;
         }
         if (status === 'gone' || status === 'removed' || status === 'denied' || status === 'ended' || status === 'left') {
+            const what = Meet.webinar ? 'webinar' : 'meeting';
             const texts = {
-                removed: ['You were removed', 'A host removed you from this meeting.'],
+                removed: ['You were removed', 'A host removed you from this ' + what + '.'],
                 denied: ['You were not let in', 'A host declined your request to join.'],
-                ended: ['The meeting has ended', Meet.endMessage || 'The host ended the meeting for everyone. Thanks for joining!'],
-                left: ['You left the meeting', Meet.endMessage || ''],
-                gone: ['You are no longer in the meeting', 'Join again to continue.'],
+                ended: ['The ' + what + ' has ended', Meet.endMessage || (Meet.webinar && !Meet.isHost() ? 'Thanks for joining!' : 'The host ended the ' + what + ' for everyone. Thanks for joining!')],
+                left: ['You left the ' + what, Meet.endMessage || ''],
+                gone: ['You are no longer in the ' + what, 'Join again to continue.'],
             }[status];
             // a plan limit ended it: the host can upgrade from here (or buy credits, when they ran out)
             if (status === 'ended' && Meet.endMessage && isAdmin && C.creditsUrl && /credits/i.test(Meet.endMessage)) {
@@ -443,7 +444,8 @@
             setInterval(() => fetch(C.csrfUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
                 .then((r) => r.json()).then((d) => d && d.token && document.querySelector('meta[name="csrf-token"]').setAttribute('content', d.token)).catch(() => null), 20 * 60 * 1000);
         }
-        Meet.toast('success', 'You are in. Share the invite link to bring people in.', '');
+        if (Meet.canSpeak()) Meet.toast('success', 'You are in. Share the invite link to bring people in.', '');
+        else Meet.toast('info', 'You’re in the audience. Chat, react, or raise your hand to ask to speak.');
         const preLobby = $('mtPreLobby');
         if (isAdmin && preLobby && preLobby.checked !== !!((Meet.room && Meet.room.settings) || C.settings || {}).lobby) setLobby(preLobby.checked);
         refreshLobby();
@@ -464,7 +466,7 @@
         if (!entered) return;
         const since = Meet.epochMs ? (Meet.now() - Meet.epochMs) / 1000 : (Date.now() - joinedAt) / 1000;
         $('mtClock').textContent = Meet.fmt(since);
-        $('mtCount').textContent = Math.max(1, Meet.people.size);
+        $('mtCount').textContent = Meet.headcount();
         const Rec = Meet.recorder;
         const recOn = Rec.state === 'recording' || Rec.state === 'paused' || Meet.recordingOn;
         show('mtRecBadge', recOn);
@@ -491,7 +493,7 @@
     Meet.on('recording', (on) => {
         if (on && !toldRecording && Meet.recorder.state === 'idle') {
             toldRecording = true;
-            Meet.toast('warning', 'This meeting is being recorded.', 'REC');
+            Meet.toast('warning', 'This ' + (Meet.webinar ? 'webinar' : 'meeting') + ' is being recorded.', 'REC');
         }
     });
     Meet.on('room', (room, was) => {
@@ -621,6 +623,7 @@
     qsa('#mtTabs [data-tab]').forEach((b) => (b.onclick = () => openSide(b.dataset.tab)));
 
     let sideTab = null;
+    Meet.sideTab = () => sideTab;
     function openSide(tab) {
         sideTab = tab;
         show('mtSide', !!tab);
@@ -639,6 +642,7 @@
         }
         if (tab === 'me') renderMe();
         if (tab === 'studio') renderStudio();
+        if (tab === 'people' && Meet.webinar && Meet.isHost()) Meet.pollSoon(); // the audience's names
         setTimeout(fitStage, 0);
     }
     const toggleSide = (tab) => openSide(sideTab === tab ? null : tab);
@@ -665,12 +669,17 @@
             if (!(await Meet.ask({ title: 'Stop the live video and leave?', body: 'It ends on every platform when you leave.', ok: 'Stop and leave', danger: true }))) return;
             await Meet.live.stop();
         }
+        const what = Meet.webinar ? 'webinar' : 'meeting';
         if (all) {
-            if (!(await Meet.ask({ title: 'End the meeting for everyone?', body: 'Everyone in the room leaves and the call closes.', ok: 'End meeting', danger: true }))) return;
+            if (!(await Meet.ask({ title: 'End the ' + what + ' for everyone?', body: Meet.webinar ? 'The audience sees your last seconds, then the webinar closes for everyone.' : 'Everyone in the room leaves and the call closes.', ok: 'End ' + what, danger: true }))) return;
+            if (Meet.cast) await Meet.cast.quit(true);
             await Meet.api('host', { action: 'end' }).catch((e) => Meet.toast('error', e.message));
+        } else if (Meet.cast && Meet.cast.running()) {
+            if (!(await Meet.ask({ title: 'Leave the webinar?', body: 'The audience waits and sees “Back in a moment” until you return. To finish for good, choose “End the webinar for everyone”.', ok: 'Leave for now', danger: true }))) return;
         }
+        if (Meet.cast) await Meet.cast.quit(false);
         await Meet.api('leave', {}).catch(() => null);
-        finish(all ? 'You ended the meeting' : 'You left the meeting', '', true);
+        finish(all ? 'You ended the ' + what : 'You left the ' + what, '', true);
     }
 
     let finished = false;
@@ -678,6 +687,7 @@
         if (finished) return;
         finished = true;
         Meet.stopPolling();
+        if (Meet.cast) Meet.cast.quit(Meet.me.status === 'ended', Meet.endMessage); // it ended by itself: the audience gets what is left first
         Meet.rtc.closeAll();
         M.screens.slice().forEach((s) => M.stopScreen(s.id));
         if (Meet.recorder.state === 'recording' || Meet.recorder.state === 'paused') Meet.recorder.stop();
@@ -1220,16 +1230,16 @@
         const key = p.peerId;
         const hidden = (sc.hidden || []).includes(key);
         const lower = sc.lower && sc.lower[key] && !sc.lower[key].end;
-        const items = [
+        const items = p.watching ? [] : [ // a webinar's audience has nothing on the stage
             ['rename', self ? 'Change my name' : 'Rename', 'bx-edit-alt'],
             ['spotlight', sc.spotlight === key ? 'Stop spotlight' : 'Spotlight', 'bx-target-lock'],
             ['stage', hidden ? 'Put on stage' : 'Take off stage', hidden ? 'bx-show' : 'bx-hide'],
             ['lower', lower ? 'Hide name on screen' : 'Show name on screen', 'bx-id-card'],
         ];
         if (!self) {
-            items.push(['mute', 'Mute', 'bx-microphone-off']);
+            if (!p.watching) items.push(['mute', 'Mute', 'bx-microphone-off']);
             if (C.isOwner || Meet.me.role === 'host') items.push([p.role === 'cohost' ? 'uncohost' : 'cohost', p.role === 'cohost' ? 'Remove co-host' : 'Make co-host', 'bx-crown']);
-            items.push(['remove', 'Remove from meeting', 'bx-user-x']);
+            items.push(['remove', 'Remove from the ' + (Meet.webinar ? 'webinar' : 'meeting'), 'bx-user-x']);
         }
         return '<div class="dropdown"><button class="mt-icon-btn" type="button" data-bs-toggle="dropdown" title="More"><i class="bx bx-dots-vertical-rounded"></i></button><div class="dropdown-menu dropdown-menu-end">'
             + items.map(([a, label, icon]) => '<button class="dropdown-item' + (a === 'remove' ? ' text-danger' : '') + '" type="button" data-person="' + esc(a) + '" data-peer="' + esc(key) + '"><i class="bx ' + icon + ' me-2"></i>' + esc(label) + '</button>').join('')
@@ -1260,7 +1270,7 @@
             const st = Meet.room.settings || {};
             const sw = (key, label) => '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSet_' + key + '" data-setting="' + key + '"' + (st[key] ? ' checked' : '') + '><label class="form-check-label" for="mtSet_' + key + '">' + label + '</label></div>';
             html += '<div class="mt-sec-title mt-2">Room</div><div class="mt-settings">'
-                + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSetLock" data-lock="1"' + (Meet.room.locked ? ' checked' : '') + '><label class="form-check-label" for="mtSetLock">Lock the meeting (nobody new can join)</label></div>'
+                + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSetLock" data-lock="1"' + (Meet.room.locked ? ' checked' : '') + '><label class="form-check-label" for="mtSetLock">Lock the ' + (Meet.webinar ? 'webinar' : 'meeting') + ' (nobody new can join)</label></div>'
                 + sw('lobby', 'Guests wait until a host lets them in') + sw('guestsScreen', 'Guests can share their screen') + sw('guestsSfx', 'Guests can play sound effects')
                 + sw('guestsChat', 'Guests can chat') + sw('guestsFiles', 'Guests can share files in the chat') + sw('guestsDraw', 'Guests can draw on the whiteboard') + '</div>';
         }
@@ -1287,6 +1297,7 @@
         }
     });
     Meet.on('meta', () => entered && renderPeople());
+    Meet.on('audience', () => sideTab === 'people' && renderPeople()); // a webinar's line and audience (meet-webinar)
     Meet.on('waiting', (list) => {
         renderPeople();
         renderKnock();
@@ -1397,10 +1408,16 @@
                 else sc.lower[key] = { name: p ? p.name : '', title: p ? p.headline || '' : '', start: t };
             });
         } else if (['mute', 'remove', 'cohost', 'uncohost'].includes(action)) {
-            const run = () => api('host', { action, peerId: key }).then(() => Meet.pollSoon()).catch(() => null);
+            const run = () => api('host', { action, peerId: key }).then(() => {
+                Meet.pollSoon();
+                // a webinar's audience hears from the feed that there is news for them
+                if (Meet.webinar && !Meet.people.has(key)) {
+                    if (Meet.cast.mine()) Meet.cast.wake(key);
+                    else Meet.rtc.broadcast({ t: 'wake', peerId: key });
+                }
+            }).catch(() => null);
             if (action !== 'remove') return run();
-            const p = Meet.people.get(key);
-            Meet.ask({ title: 'Remove ' + (p && p.name ? p.name : 'this person') + ' from the meeting?', body: 'They leave the call right away.', ok: 'Remove', danger: true }).then((yes) => yes && run());
+            Meet.ask({ title: 'Remove ' + (Meet.personName(key) || 'this person') + ' from the ' + (Meet.webinar ? 'webinar' : 'meeting') + '?', body: 'They leave ' + (Meet.webinar ? 'it' : 'the call') + ' right away.', ok: 'Remove', danger: true }).then((yes) => yes && run());
         }
     }
     document.addEventListener('change', (e) => {
@@ -2548,7 +2565,7 @@
     }
     async function recordStart() {
         if (!canRecord()) return;
-        const people = Math.max(0, Meet.people.size - 1);
+        const people = Meet.headcount() - 1;
         const intro = 'Everyone' + (people ? ' (' + people + ' other' + (people > 1 ? 's' : '') + ')' : '') + ' will see a REC sign. Keep this tab open while recording; you can use other windows.';
         let folder = null;
         if (Meet.recorder.folder.supported()) {

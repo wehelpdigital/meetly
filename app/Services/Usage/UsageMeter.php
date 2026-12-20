@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  * from the meetings themselves, so it can never drift.
  *
  *   large-room minutes   SUM(meet_participants.livekitSeconds) in rooms the user owns
- *                        (by joinedAt): every person's time while the room ran on LiveKit
+ *                        (by joinedAt): every person's time while the room ran on LiveKit, and a
+ *                        tenth of a webinar audience's time while the broadcast was on
  *   transcription        SUM(meet_recordings.transcribedSeconds) transcribed this cycle
  *   storage              SUM(meet_media.sizeBytes) of the user's library files (and files shared
  *                        in their meetings), against the plan's space plus storage packs
@@ -185,13 +186,13 @@ class UsageMeter
 
     /**
      * May this user's rooms grow past the free size on credits right now? Credits are on sale, the
-     * account has a paid subscription, LiveKit is configured and there are credit minutes left.
+     * account has a paid subscription and there are credit minutes left. (A meeting also needs LiveKit,
+     * a webinar does not: MeetRooms::canGrow.)
      */
     public function canUseCredits(User $user): bool
     {
         return Credits::pricing()['enabled']
             && $user->isPaying()
-            && app(LiveKit::class)->configured()
             && $this->creditMinutesLeft($user) > 0;
     }
 

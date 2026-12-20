@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\SupportTicket;
+use App\Services\Meet\WebinarStage;
 use App\Services\Usage\StorageBoosts;
 use App\Support\Credits;
 use App\Support\Plans;
@@ -165,7 +166,7 @@ class MarketingController extends Controller
             $offers[] = [
                 '@type' => 'Offer',
                 'name' => 'Meetly credits',
-                'description' => '1 credit = 1 person for 1 hour in a meeting or webinar of more than '.$pricing['freePeople'].' people. Valid '.Credits::validityLabel().'.',
+                'description' => '1 credit = 1 person in a meeting, or '.$pricing['viewersPerCredit'].' viewers of a webinar, for 1 hour, in rooms of more than '.$pricing['freePeople'].' people. Valid '.Credits::validityLabel().'.',
                 'price' => number_format($tiers[0]['price'], 2, '.', ''),
                 'priceCurrency' => 'PHP',
                 'priceSpecification' => array_map(fn (array $tier) => [
@@ -198,7 +199,7 @@ class MarketingController extends Controller
             'featureList' => [
                 'HD video meetings in the browser',
                 'Webinars with a stage, raised hands and audience chat',
-                'Pay-as-you-go credits for meetings and webinars of up to '.$pricing['maxPeople'].' people',
+                'Pay-as-you-go credits for meetings of up to '.$pricing['maxPeople'].' people and webinars of up to '.$pricing['maxWebinarPeople'],
                 'Live Studio: scenes with cut and fade transitions, cameras, screens, images, logos, text and video clips placed freely, layers, an audio mixer, a branding kit and scene templates',
                 'Lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
                 'Screen sharing, slides, whiteboard, chat, file sharing, reactions and a waiting room',
@@ -273,11 +274,11 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'How many people can join a meeting?',
-                'a' => 'Free: up to '.$free['maxParticipants'].'. '.$starter['name'].': up to '.$starter['maxParticipants'].', as many meetings as you like. For bigger meetings and webinars of up to '.$pricing['maxPeople'].' people, '.$starter['name'].' accounts use credits: 1 credit is 1 person for 1 hour, from '.Plans::money($lowest).' each.',
+                'a' => 'Free: up to '.$free['maxParticipants'].'. '.$starter['name'].': up to '.$starter['maxParticipants'].', as many meetings as you like. For meetings of up to '.$pricing['maxPeople'].' people and webinars of up to '.$pricing['maxWebinarPeople'].', '.$starter['name'].' accounts use credits: 1 credit is 1 person in a meeting, or '.$pricing['viewersPerCredit'].' viewers of a webinar, for 1 hour, from '.Plans::money($lowest).' each.',
             ],
             [
                 'q' => 'Can I run webinars on Meetly?',
-                'a' => 'Yes, on '.$starter['name'].'. You and your speakers are on stage; everyone else watches, chats, reacts and raises a hand, and you can invite anyone up to speak. Webinars of up to '.$pricing['freePeople'].' people are free. Bigger ones use credits, so you only pay for the webinars you actually run.',
+                'a' => 'Yes, on '.$starter['name'].'. You and your speakers are on stage, '.WebinarStage::SEATS.' people at a time; everyone else opens the link, watches in the browser, chats, reacts and raises a hand to come up and talk. You can send the same webinar to Facebook, YouTube and TikTok. Webinars of up to '.$pricing['freePeople'].' people are free. Bigger ones, up to '.$pricing['maxWebinarPeople'].' people, use credits, so you only pay for the webinars you actually run.',
             ],
         ];
     }
@@ -298,12 +299,12 @@ class MarketingController extends Controller
         $free = $pricing['freePeople'];
         $tiers = Credits::tierTable();
         $tierText = implode(', ', array_map(fn (array $tier) => Plans::money($tier['price']).' each '.($tier['to'] ? 'for '.number_format($tier['from']).'–'.number_format($tier['to']) : 'from '.number_format($tier['from'])), $tiers));
-        $example = Credits::estimate(50, 60);
+        $example = Credits::estimate(200, 60, webinar: true);
 
         return [
             [
                 'q' => 'What is a credit?',
-                'a' => '1 credit = 1 person for 1 hour in a meeting or webinar of more than '.$free.' people. We count each person by the second, and only while the room has more than '.$free.' people in it. A 1-hour webinar with 50 people uses '.$example.' credits ('.Plans::money(Credits::priceFor($example)).').',
+                'a' => '1 credit = 1 person for 1 hour in a meeting of more than '.$free.' people, or '.$pricing['viewersPerCredit'].' viewers for 1 hour in a webinar of more than '.$free.'. We count each person by the second, and only while more than '.$free.' people are in. A 1-hour webinar with 200 people uses '.$example.' credits ('.Plans::money(Credits::priceFor($example)).').',
             ],
             [
                 'q' => 'Are meetings of up to '.$free.' people really unlimited?',

@@ -545,7 +545,7 @@
             Rec.inMemory = info.inMemory = !!vSink.mem;
             await saveInfo();
 
-            S.start(true); // keep drawing in a background tab
+            S.keepDrawing('rec', true); // in a background tab too
             const vTrack = S.canvas.captureStream(30).getVideoTracks()[0];
             const aTrack = Meet.audio.rec.stream.getAudioTracks()[0];
             // a keyframe every 2 s: the recorder hands its pieces out as it goes (to the disk), never all at Stop
@@ -589,7 +589,7 @@
             Meet.emit('rec-state', Rec.state);
         } catch (e) {
             Rec.state = 'idle';
-            Meet.stage.start(live());
+            Meet.stage.keepDrawing('rec', false);
             if (Rec.fSink) {
                 Rec.fSink.failed = new Error('the recording did not start');
                 Rec.fSink.close().catch(() => null); // the empty file goes
@@ -636,7 +636,7 @@
         await stopped(Rec.mr);
         if (Rec.vTrack) Rec.vTrack.stop();
         Meet.setMeta({ rec: false });
-        Meet.stage.start(live()); // a live video still needs the stage in a background tab
+        Meet.stage.keepDrawing('rec', false); // a live video or a webinar may still need it
         let writeError = null;
         try {
             await Rec.vSink.close();

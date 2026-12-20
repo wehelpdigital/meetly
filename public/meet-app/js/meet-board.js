@@ -249,7 +249,7 @@
     }
     B.toggle = toggle;
 
-    Meet.pollExtra = () => ({ wb: B.cursor });
+    Meet.pollAlso(() => ({ wb: B.cursor }));
     Meet.on('room', (room) => {
         const b = room && room.board;
         if (!b) return;

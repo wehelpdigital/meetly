@@ -9,6 +9,8 @@ use App\Services\Meet\LiveKit;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetThemes;
+use App\Services\Meet\WebinarStage;
+use App\Support\Credits;
 use App\Support\JoinBrand;
 use App\Support\PaidFeatures;
 use Illuminate\Http\JsonResponse;
@@ -32,7 +34,7 @@ use Symfony\Component\HttpFoundation\Response;
  * engine is where the room runs right now; the page follows the poll's
  * room.engine in place (meet-engine.js). A room that may use credits carries
  * the LiveKit client's address (livekit.clientUrl, loaded when the room
- * grows past 10); webinars carry their stage size (webinar.stageMax).
+ * grows past 10); webinars carry how many the stage holds (webinar.seats).
  *
  * Paid plans: a room with a join form sends guests to it first
  * (MeetRegistrationController) unless they come back with their personal
@@ -110,6 +112,7 @@ class MeetRoomController extends Controller
                 'ice' => route('meet-api.ice'),
                 'livekitToken' => route('meet-api.livekit-token'),
                 'stage' => route('meet-api.stage'),
+                'cast' => route('meet-api.cast'),
                 'board' => route('meet-api.board'),
                 'fileUpload' => route('meet-api.file-upload'),
             ],
@@ -136,8 +139,13 @@ class MeetRoomController extends Controller
                 'model' => 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
             ],
             'freePeople' => MeetRooms::freePeople(),
-            'webinar' => $room->isWebinar() ? ['stageMax' => MeetRooms::STAGE_MAX] : null,
-            'livekit' => $room->isLarge() || $room->settingsArray()['useCredits'] ? [
+            // a webinar: the size of its stage, and when it starts (the audience's "starts soon" screen)
+            'webinar' => $room->isWebinar() ? [
+                'seats' => WebinarStage::SEATS,
+                'startsAt' => $room->scheduledAt?->getTimestampMs(),
+                'viewersPerCredit' => Credits::pricing()['viewersPerCredit'],
+            ] : null,
+            'livekit' => ! $room->isWebinar() && ($room->isLarge() || $room->settingsArray()['useCredits']) ? [
                 'clientUrl' => MediaStorage::versioned('meet-app/vendor/livekit-client.umd.js'),
                 'configured' => app(LiveKit::class)->configured(),
                 'maxTiles' => 16,

@@ -11,13 +11,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * sha256 is stored.
  *
  *   seconds         every second this person was in the room (kept up to date on every poll)
- *   livekitSeconds  the seconds of those spent while the room ran on LiveKit: what credits pay for
- *   engine          the engine this visit is connected through NOW (p2p | livekit): set from the
- *                   room's engine when the person comes in and kept in step whenever the room
- *                   switches while they are in or waiting (MeetRooms::balanceEngine). It is not a
- *                   billing flag any more: a visit that ever ran on LiveKit has livekitSeconds > 0.
- *   stage           webinars: audience | invited | on (see the 2026_12_08 webinar migration)
+ *   livekitSeconds  the seconds credits pay for: those spent while the room ran on LiveKit, and a
+ *                   tenth of those spent watching a webinar of more than 10 people
+ *   engine          how this visit is connected NOW: p2p | livekit (the room's engine, kept in step
+ *                   whenever the room switches: MeetRooms::balanceEngine), or watch: a webinar's
+ *                   audience, whose page plays the broadcast and asks the server only every half
+ *                   minute, so it counts as present for longer (WATCHER_GONE_AFTER).
+ *   stage           webinars: audience | next (the stage was full: their seat comes) | invited | on
  *   handAt          when this person raised a hand (null: hand down)
+ *   stageAt         since when they are next, invited or on the stage
+ *   viaHand         they got there by raising a hand (not because a host asked them first)
  *   registrationId  the join form they filled in (meet_registrations), when the room has one
  */
 class MeetParticipant extends MeetModel
@@ -27,10 +30,13 @@ class MeetParticipant extends MeetModel
     /** Seconds without a poll after which someone counts as gone. */
     public const GONE_AFTER = 25;
 
-    public const STAGES = ['audience', 'invited', 'on'];
+    /** The same for a webinar's audience, whose page asks about every 30 seconds (a hidden tab: every minute). */
+    public const WATCHER_GONE_AFTER = 100;
+
+    public const STAGES = ['audience', 'next', 'invited', 'on'];
 
     protected $fillable = [
-        'roomId', 'sessionId', 'engine', 'peerId', 'secretHash', 'usersId', 'registrationId', 'name', 'headline', 'role', 'stage', 'handAt',
+        'roomId', 'sessionId', 'engine', 'peerId', 'secretHash', 'usersId', 'registrationId', 'name', 'headline', 'role', 'stage', 'handAt', 'stageAt', 'viaHand',
         'status', 'meta', 'ip', 'userAgent', 'joinedAt', 'lastSeenAt', 'leftAt', 'seconds', 'livekitSeconds',
     ];
 
@@ -48,6 +54,8 @@ class MeetParticipant extends MeetModel
             'lastSeenAt' => 'datetime',
             'leftAt' => 'datetime',
             'handAt' => 'datetime',
+            'stageAt' => 'datetime',
+            'viaHand' => 'boolean',
             'seconds' => 'integer',
             'livekitSeconds' => 'integer',
         ];
@@ -71,7 +79,28 @@ class MeetParticipant extends MeetModel
     /** In the room and seen lately. */
     public function scopePresent(Builder $query): Builder
     {
-        return $query->where('status', 'in')->where('lastSeenAt', '>=', now()->subSeconds(self::GONE_AFTER));
+        return $query->where('status', 'in')->seenLately();
+    }
+
+    /** Their page asked the server lately enough to count as here (a webinar's audience asks less often). */
+    public function scopeSeenLately(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->where('lastSeenAt', '>=', now()->subSeconds(self::GONE_AFTER))
+            ->orWhere(fn (Builder $w) => $w->where('engine', 'watch')->where('lastSeenAt', '>=', now()->subSeconds(self::WATCHER_GONE_AFTER))));
+    }
+
+    /** In a webinar's audience: their page plays the broadcast. */
+    public function isWatching(): bool
+    {
+        return $this->engine === 'watch';
+    }
+
+    /** Seconds since they were last seen that count as time in the room (at most the gap they may be away for). */
+    public function secondsSinceSeen(): int
+    {
+        $gap = $this->lastSeenAt ? now()->getTimestamp() - $this->lastSeenAt->getTimestamp() : 0;
+
+        return (int) min(max(0, $gap), $this->isWatching() ? self::WATCHER_GONE_AFTER : self::GONE_AFTER);
     }
 
     public function isHost(): bool

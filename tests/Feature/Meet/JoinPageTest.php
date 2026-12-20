@@ -230,7 +230,8 @@ class JoinPageTest extends TestCase
 
         $config = $this->roomConfig($response->getContent());
         $this->assertSame('webinar', $config['mode']);
-        $this->assertSame(['stageMax' => 6], $config['webinar']);
+        $this->assertSame(['seats' => 10, 'startsAt' => null, 'viewersPerCredit' => 10], $config['webinar']);
+        $this->assertNull($config['livekit'], 'A webinar’s audience watches the broadcast, not LiveKit.');
         $this->assertNotEmpty($config['api']['stage']);
     }
 

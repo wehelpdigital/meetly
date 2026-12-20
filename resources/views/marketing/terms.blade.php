@@ -34,7 +34,7 @@
 
         <h2 id="credits">Credits</h2>
         <ul>
-            <li><strong>What a credit is.</strong> Meetings and webinars with up to {{ $pricing['freePeople'] }} people never use credits. When a room has more than {{ $pricing['freePeople'] }} people (up to {{ $pricing['maxPeople'] }}), it uses credits: 1 credit = 1 person for 1 hour, counted by the second, and only while the room has more than {{ $pricing['freePeople'] }} people in it.</li>
+            <li><strong>What a credit is.</strong> Meetings and webinars with up to {{ $pricing['freePeople'] }} people never use credits. A meeting with more than {{ $pricing['freePeople'] }} people (up to {{ $pricing['maxPeople'] }}) uses credits: 1 credit = 1 person for 1 hour. A webinar with more than {{ $pricing['freePeople'] }} people (up to {{ $pricing['maxWebinarPeople'] }}) uses 1 credit for every {{ $pricing['viewersPerCredit'] }} viewers for 1 hour, while it is on the air; the people on the stage are free. Both are counted by the second, and only while more than {{ $pricing['freePeople'] }} people are in.</li>
             <li><strong>Who can buy and use them.</strong> Credits need a paid plan. If your plan ends, your credits stay until they expire, but your rooms go back to your plan's size until you renew.</li>
             <li><strong>How long they last.</strong> Credits are valid for {{ Credits::validityLabel() }} from the day you buy them. We use the credits that expire first. Expired credits can't be used or refunded.</li>
             <li><strong>Prices.</strong> The price per credit is shown on our <a href="{{ route('pricing') }}">pricing page</a> and at checkout before you pay. Credits have no cash value and can't be moved to another account.</li>

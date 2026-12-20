@@ -115,16 +115,13 @@ class UsageMeterTest extends TestCase
         $this->assertSame(120, $fresh->fresh()->used_minutes);
     }
 
-    public function test_only_paid_accounts_with_credits_and_livekit_can_use_credits(): void
+    public function test_only_paid_accounts_with_credits_can_use_credits(): void
     {
         config(['meetly.livekit.url' => '']);
         $paid = User::factory()->onPlan('starter')->create();
         $this->lot($paid, 20, now()->addYear()->toDateTimeString());
 
-        $this->assertFalse($this->meter->canUseCredits($paid), 'LiveKit is not configured.');
-
-        config(['meetly.livekit.url' => 'wss://example.livekit.cloud', 'meetly.livekit.api_key' => 'key', 'meetly.livekit.api_secret' => str_repeat('s', 32)]);
-        $this->assertTrue($this->meter->canUseCredits($paid));
+        $this->assertTrue($this->meter->canUseCredits($paid), 'A webinar needs credits, not LiveKit.');
         $this->assertSame(20.0, $this->meter->creditsLeft($paid));
 
         $noCredits = User::factory()->onPlan('starter')->create();

@@ -10,6 +10,7 @@ use App\Models\MeetSignal;
 use App\Services\Media\MediaUploads;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetSessions;
+use App\Services\Meet\WebinarCast;
 use App\Services\Streaming\LiveStreams;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -35,10 +36,12 @@ use Illuminate\Support\Carbon;
  *     off it (its drawing stays for next time);
  *   - chunked uploads nobody finished are aborted (MediaUploads::abortExpired);
  *   - live videos Meetly Streamer stopped reporting on are ended on their
- *     platforms (LiveStreams::endAbandoned).
+ *     platforms (LiveStreams::endAbandoned);
+ *   - the video pieces of finished webinars are deleted from the storage
+ *     (WebinarCast::sweep, which opening a webinar does as well).
  */
 #[Signature('meet:prune')]
-#[Description('Meetings: prune old signals, mark people who left, close stale sessions, idle empty rooms, mark stuck recordings unfinished, abort expired uploads, end abandoned live videos')]
+#[Description('Meetings: prune old signals, mark people who left, close stale sessions, idle empty rooms, mark stuck recordings unfinished, abort expired uploads, end abandoned live videos, delete finished webinars\' video pieces')]
 class MeetPrune extends Command
 {
     /** Signals live this long (minutes). */
@@ -87,6 +90,16 @@ class MeetPrune extends Command
             $this->error('Live videos failed: '.$e->getMessage());
         }
 
+        try {
+            $swept = WebinarCast::sweep();
+            if ($swept) {
+                $this->info('Deleted the video pieces of '.$swept.' finished webinar(s).');
+            }
+        } catch (\Throwable $e) {
+            report($e);
+            $this->error('Webinar pieces failed: '.$e->getMessage());
+        }
+
         return self::SUCCESS;
     }
 
@@ -98,19 +111,23 @@ class MeetPrune extends Command
 
         $stale = MeetParticipant::whereIn('status', ['in', 'waiting'])
             ->where(fn ($q) => $q->where('lastSeenAt', '<', $now->copy()->subMinutes(self::GONE_MINUTES))->orWhereNull('lastSeenAt'))
-            ->get(['id', 'roomId', 'name', 'status']);
+            ->get(['id', 'roomId', 'name', 'role', 'stage', 'status']);
         $touched = [];
+        $rooms = [];
         foreach ($stale as $p) {
             $wasIn = $p->status === 'in';
             $p->forceFill(['status' => 'left', 'leftAt' => $now])->save();
             if ($wasIn) {
-                MeetRooms::system((int) $p->roomId, $p->name.' left');
                 $touched[(int) $p->roomId] = true;
+                $room = $rooms[(int) $p->roomId] ??= MeetRoom::find($p->roomId);
+                if ($room && MeetRooms::announces($room, $p)) {
+                    MeetRooms::system((int) $p->roomId, $p->name.' left');
+                }
             }
         }
         foreach (array_keys($touched) as $roomId) {
-            if ($room = MeetRoom::find($roomId)) {
-                MeetRooms::left($room);
+            if ($rooms[$roomId]) {
+                MeetRooms::left($rooms[$roomId]);
             }
         }
 

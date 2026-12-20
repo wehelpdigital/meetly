@@ -2,6 +2,7 @@
 @php
     $p = $plans;
     $big = (int) $pricing['maxPeople'];
+    $bigWebinar = (int) $pricing['maxWebinarPeople'];
     $freeSize = (int) $pricing['freePeople'];
     $cases = [
         [
@@ -76,7 +77,7 @@
             'eyebrow' => 'Online wakes & memorials',
             'title' => 'Online wakes and funerals, so family far away can say goodbye',
             'text' => 'Not everyone can fly home in time. Bring relatives abroad and in the provinces into the lamay, the funeral Mass and the pasiyam with one link, keep your loved one’s photo, name and dates on the stage, and keep the recording for those who could not watch live.',
-            'points' => ['Their photo, name and dates on the stage, with soft background music', 'Webinar mode keeps the room quiet: relatives raise a hand and the family brings each speaker up for a eulogy or a prayer', 'Up to ' . $big . ' people, using credits only while more than ' . $freeSize . ' are in the room', 'A recording on your computer for relatives in other time zones'],
+            'points' => ['Their photo, name and dates on the stage, with soft background music', 'Webinar mode keeps the room quiet: relatives raise a hand and the family brings each speaker up for a eulogy or a prayer', 'Up to ' . $bigWebinar . ' people watching, using credits only while more than ' . $freeSize . ' are in the room', 'A recording on your computer for relatives in other time zones'],
             'plan' => $p['starter']['name'] . ', plus credits for wakes and Masses with more than ' . $freeSize . ' people',
             'img' => 'online-memorial-flowers',
             'alt' => 'Lit candles, white flowers and a memorial wreath on an easel at a wake',

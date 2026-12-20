@@ -13,17 +13,22 @@
  * current mic, camera and screens; my meta says which one I am on (eng), so
  * pages on direct connections only connect to each other.
  *
+ * Webinars stay browser to browser for the people on the stage (10 at most);
+ * their audience is on the third engine, meet-watch.js (Meet.engines.watch),
+ * which plays the broadcast instead of connecting to anyone. The server tells
+ * each person which one they are on.
+ *
  * If LiveKit cannot be loaded or reached, its card on the stage says so
  * (with Try again): the page never hangs half-way, and chat and the people
  * list keep working through the poll.
  *
  * Credits (rooms that may use them, hosts only, from the poll's "credits"):
- * a chip in the top bar with the credits left and, on LiveKit, about how
- * many minutes that is at the room's size; a toast at 10 minutes left and
+ * a chip in the top bar with the credits left and, while they are being used,
+ * about how many minutes that is at the room's size; a toast at 10 minutes left and
  * when they run out (the meeting then ends after 5 minutes unless more are
  * bought under Billing).
  *
- *   Meet.engine.name           'p2p' | 'livekit'
+ *   Meet.engine.name           'p2p' | 'livekit' | 'watch'
  *   Meet.engine.use(name)      switch now (the poll calls it)
  *   Meet.engine.loadLiveKit()  the LiveKit client (C.livekit.clientUrl), once
  *   events: 'engine' (name, before)
@@ -65,8 +70,8 @@
     // Switching
     // ------------------------------------------------------------------
 
-    const pick = (name) => (name === 'livekit' && engines.livekit ? engines.livekit : engines.p2p || Meet.rtc);
-    const nameOf = (name) => (name === 'livekit' && engines.livekit ? 'livekit' : 'p2p');
+    const nameOf = (name) => (engines[name] ? name : 'p2p');
+    const pick = (name) => engines[nameOf(name)] || Meet.rtc;
 
     /** Before joining: the engine the page was served with (nothing connects until I am in). */
     E.name = nameOf(C.engine);
@@ -98,7 +103,7 @@
             Meet.toast('error', 'The video did not reconnect. Reload the page if you can’t see or hear the others.');
         }
         Meet.emit('engine', name, before);
-        if (!quiet && entered()) {
+        if (!quiet && entered() && name !== 'watch' && before !== 'watch') { // a webinar says so itself (meet-webinar)
             Meet.toast('info', name === 'livekit'
                 ? 'More people joined, so Meetly moved this meeting to a stronger connection. The video may blink for a moment.'
                 : 'The meeting got smaller, so Meetly moved it back to direct connections. The video may blink for a moment.');
@@ -145,11 +150,12 @@
         }
         const left = Number(credits.left || 0);
         const label = (left % 1 ? left.toFixed(1) : String(left)) + ' credit' + (left === 1 ? '' : 's');
-        let text = label + ' left', title = 'Credits pay for meetings with more than ' + (C.freePeople || 10) + ' people.';
+        let text = label + ' left', title = Meet.webinar ? 'Credits pay for the audience of a webinar with more than ' + (C.freePeople || 10) + ' people: 1 credit for every ' + (C.webinar.viewersPerCredit || 10) + ' viewers an hour.'
+            : 'Credits pay for meetings with more than ' + (C.freePeople || 10) + ' people.';
         if (credits.grace) {
             const secs = credits.graceEndsAt ? Math.max(0, Math.round((credits.graceEndsAt - Meet.now()) / 1000)) : 0;
             text = 'Out of credits · ends in ' + Meet.fmt(secs);
-            title = 'Buy credits to keep this meeting going.';
+            title = 'Buy credits to keep this ' + (Meet.webinar ? 'webinar' : 'meeting') + ' going.';
         } else if (credits.large && credits.runwayMinutes !== null && credits.runwayMinutes !== undefined) {
             text = label + ' · about ' + duration(credits.runwayMinutes);
             title = 'About ' + duration(credits.runwayMinutes) + ' left with ' + credits.people + ' people here.';
@@ -177,12 +183,12 @@
             }
             if (credits.grace && !told.has('out')) {
                 told.add('out');
-                Meet.toast('error', 'Your credits have run out. The meeting ends in 5 minutes unless you buy more under Billing.', 'Out of credits');
+                Meet.toast('error', 'Your credits have run out. The ' + (Meet.webinar ? 'webinar' : 'meeting') + ' ends in 5 minutes unless you buy more under Billing.', 'Out of credits');
             }
             if (was && was.grace && !credits.grace) {
                 told.delete('out');
                 told.delete('low');
-                Meet.toast('success', 'Credits added: the meeting goes on.');
+                Meet.toast('success', 'Credits added: the ' + (Meet.webinar ? 'webinar' : 'meeting') + ' goes on.');
             }
         }
         renderCredits();

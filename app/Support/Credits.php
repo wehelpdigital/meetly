@@ -3,18 +3,24 @@
 namespace App\Support;
 
 /**
- * Webinar / large-room credits: 1 credit = 1 person for 1 hour while a room
- * runs on LiveKit (more than config('plans.credits.freePeople') people).
- * Spent per person per second (meet_participants.livekitSeconds) and kept as
- * minutes in hour_credits (1 credit = 60 minutes), oldest-expiring first.
+ * Credits for rooms of more than config('plans.credits.freePeople') people:
+ *
+ *   meetings  1 credit = 1 person for 1 hour (the room runs on LiveKit)
+ *   webinars  1 credit = 10 viewers for 1 hour (the audience watches the
+ *             broadcast, App\Services\Meet\WebinarCast); the stage is free
+ *
+ * Spent per person per second (meet_participants.livekitSeconds, a tenth of
+ * them for a viewer) and kept as minutes in hour_credits (1 credit = 60
+ * minutes), oldest-expiring first.
  *
  * Prices come from config('plans.credits') merged with DS AXIS's overrides
  * (GET /api/meetly/v1/site → credits); DS AXIS always computes the amount
  * charged, these are for showing it.
  *
- * Cost (Dec 2026, LiveKit Cloud): about $0.06–0.08 (PHP 3.5–4.5) per webinar
- * viewer-hour and $0.084–0.11 (PHP 5–6.5) per person-hour in an interactive
- * grid, so PHP 8–10 per credit keeps a 35–60% margin before payment fees.
+ * Cost (Dec 2026): $0.084–0.11 (PHP 5–6.5) per person-hour in a meeting on
+ * LiveKit Cloud, so PHP 8–10 per credit keeps a 35–60% margin before payment
+ * fees. A webinar for 200 reads the storage some 720,000 times an hour: about
+ * $0.38 (PHP 22) against 20 credits.
  */
 final class Credits
 {
@@ -22,7 +28,7 @@ final class Credits
 
     /**
      * @return array{enabled: bool, price: float, tiers: list<array{from: int, price: float}>, min: int, max: int,
-     *               validDays: int, freePeople: int, maxPeople: int, maxSessionMinutes: int}
+     *               validDays: int, freePeople: int, maxPeople: int, maxWebinarPeople: int, viewersPerCredit: int, maxSessionMinutes: int}
      */
     public static function pricing(): array
     {
@@ -52,6 +58,8 @@ final class Credits
             'validDays' => max(1, (int) ($merged['validDays'] ?? 365)),
             'freePeople' => (int) ($defaults['freePeople'] ?? 10),
             'maxPeople' => (int) ($defaults['maxPeople'] ?? 100),
+            'maxWebinarPeople' => (int) ($defaults['maxWebinarPeople'] ?? 200),
+            'viewersPerCredit' => max(1, (int) ($defaults['viewersPerCredit'] ?? 10)),
             'maxSessionMinutes' => (int) ($defaults['maxSessionMinutes'] ?? 480),
         ];
     }
@@ -77,13 +85,25 @@ final class Credits
     }
 
     /** Credits a session would use: $people for $minutes; nothing while it stays within the free size. */
-    public static function estimate(int $people, int $minutes): int
+    public static function estimate(int $people, int $minutes, bool $webinar = false): int
     {
-        if ($people <= self::pricing()['freePeople'] || $minutes <= 0) {
+        $pricing = self::pricing();
+        if ($people <= $pricing['freePeople'] || $minutes <= 0) {
             return 0;
         }
 
-        return (int) ceil($people * $minutes / self::MINUTES_PER_CREDIT);
+        return (int) ceil($people * $minutes / self::MINUTES_PER_CREDIT / ($webinar ? $pricing['viewersPerCredit'] : 1));
+    }
+
+    /**
+     * The seconds credits pay for out of $seconds more of watching a webinar, for a viewer who was in for
+     * $before: one in ten, counted so that nothing is lost or doubled between two polls.
+     */
+    public static function viewerSeconds(int $before, int $seconds): int
+    {
+        $per = self::pricing()['viewersPerCredit'];
+
+        return intdiv($before + $seconds, $per) - intdiv($before, $per);
     }
 
     /** Minutes → credits, rounded down to one decimal (a balance is never shown higher than it is). */
@@ -130,7 +150,7 @@ final class Credits
      * What the credits calculator (resources/views/components/credits/calculator.blade.php) needs in the browser.
      *
      * @return array{price: float, tiers: list<array{from: int, price: float}>, min: int, max: int, validDays: int,
-     *               freePeople: int, maxPeople: int, maxSessionMinutes: int}
+     *               freePeople: int, maxPeople: int, maxWebinarPeople: int, viewersPerCredit: int, maxSessionMinutes: int}
      */
     public static function forCalculator(): array
     {
@@ -144,6 +164,8 @@ final class Credits
             'validDays' => $pricing['validDays'],
             'freePeople' => $pricing['freePeople'],
             'maxPeople' => $pricing['maxPeople'],
+            'maxWebinarPeople' => $pricing['maxWebinarPeople'],
+            'viewersPerCredit' => $pricing['viewersPerCredit'],
             'maxSessionMinutes' => $pricing['maxSessionMinutes'],
         ];
     }

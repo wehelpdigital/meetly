@@ -8,15 +8,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * One live run of a room: from the first person in to the last one out (or the plan's time cap).
  *
- *   engine     p2p, or livekit once the room ran on LiveKit at any point of this run
+ *   engine     p2p, or livekit once the room ran on LiveKit at any point of this run, or watch once a
+ *              webinar grew past 10 people (its audience watches the broadcast)
  *   endReason  host | empty | time | credits (the owner's credits ran out) | hours (v1, the same)
- *   graceAt    when the owner's credits reached 0 while on LiveKit; the run ends 5 minutes later
+ *   graceAt    when the owner's credits reached 0 while they were being spent; the run ends 5 minutes later
+ *
+ * A webinar's broadcast to its audience (App\Services\Meet\WebinarCast):
+ *   castKey, castState (soon | live | paused | ended), castTake, castPeer, castStartedAt, castEndedAt, castPurgedAt
  */
 class MeetSession extends MeetModel
 {
     protected $table = 'meet_sessions';
 
-    protected $fillable = ['roomId', 'usersId', 'engine', 'startedAt', 'endsAt', 'endedAt', 'endReason', 'graceAt', 'peakPeople', 'attendeeSeconds'];
+    protected $fillable = ['roomId', 'usersId', 'engine', 'startedAt', 'endsAt', 'endedAt', 'endReason', 'graceAt', 'peakPeople', 'attendeeSeconds',
+        'castKey', 'castState', 'castTake', 'castPeer', 'castStartedAt', 'castEndedAt', 'castPurgedAt'];
 
     protected function casts(): array
     {
@@ -29,6 +34,10 @@ class MeetSession extends MeetModel
             'graceAt' => 'datetime',
             'peakPeople' => 'integer',
             'attendeeSeconds' => 'integer',
+            'castTake' => 'integer',
+            'castStartedAt' => 'datetime',
+            'castEndedAt' => 'datetime',
+            'castPurgedAt' => 'datetime',
         ];
     }
 

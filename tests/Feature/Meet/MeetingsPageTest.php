@@ -218,14 +218,18 @@ class MeetingsPageTest extends TestCase
         $this->assertSame(0, MeetRoom::count());
     }
 
-    public function test_credit_rooms_are_refused_when_livekit_is_not_set_up(): void
+    public function test_big_meetings_are_refused_when_livekit_is_not_set_up_and_webinars_are_not(): void
     {
         $user = User::factory()->onPlan('starter')->create();
         $this->giveCredits($user, 100);
 
         $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'useCredits' => '1', 'maxPeople' => 30, 'duration' => 60])
-            ->assertSessionHasErrors(['useCredits' => 'Rooms of more than 10 people are switched off on Meetly right now. Rooms of up to 10 people work as usual.']);
+            ->assertSessionHasErrors(['useCredits' => 'Meetings of more than 10 people are switched off on Meetly right now. Smaller ones, and webinars, work as usual.']);
         $this->assertSame(0, MeetRoom::count());
+
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Town hall', 'mode' => 'webinar', 'useCredits' => '1', 'maxPeople' => 200, 'duration' => 60])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('webinar', MeetRoom::sole()->mode);
     }
 
     public function test_the_estimate_must_fit_the_credit_balance(): void
@@ -278,12 +282,18 @@ class MeetingsPageTest extends TestCase
     {
         $this->withLiveKit();
         $user = User::factory()->onPlan('starter')->create();
-        $this->giveCredits($user, 100);
+        $this->giveCredits($user, 29);
+        $form = ['title' => 'Product launch', 'mode' => 'webinar', 'useCredits' => '1', 'maxPeople' => 200, 'duration' => 90, 'autoStage' => '1'];
+
+        // 200 viewers for an hour and a half, 10 to a credit: 30 credits
+        $this->actingAs($user)->post(route('meetings.store'), $form)->assertSessionHasErrors('useCredits')->assertSessionHas('buyCredits', 20);
+        $this->giveCredits($user, 1);
+        MeetRooms::flush();
 
         $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('Let more than 10 people in');
-        $this->actingAs($user)->post(route('meetings.store'), [
-            'title' => 'Product launch', 'mode' => 'webinar', 'useCredits' => '1', 'maxPeople' => 50, 'duration' => 90, 'openFloor' => '1',
-        ])->assertSessionHasNoErrors()->assertRedirect(route('meetings.index'));
+        $this->actingAs($user)->post(route('meetings.store'), ['maxPeople' => 201] + $form)
+            ->assertSessionHasErrors(['maxPeople' => 'With credits a webinar holds 11 to 200 people.']);
+        $this->actingAs($user)->post(route('meetings.store'), $form)->assertSessionHasNoErrors()->assertRedirect(route('meetings.index'));
 
         $room = MeetRoom::where('usersId', $user->id)->sole();
         $this->assertSame('webinar', $room->mode);
@@ -291,9 +301,9 @@ class MeetingsPageTest extends TestCase
         $this->assertSame(90, (int) $room->durationMinutes);
         $settings = $room->settingsArray();
         $this->assertTrue($settings['useCredits']);
-        $this->assertSame(50, (int) $settings['maxPeople']);
-        $this->assertTrue($settings['openFloor']);
-        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('Webinar')->assertSee('Up to 50 · credits');
+        $this->assertSame(200, (int) $settings['maxPeople']);
+        $this->assertTrue($settings['autoStage']);
+        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('Webinar')->assertSee('Up to 200 · credits');
     }
 
     public function test_a_meeting_without_credits_stays_at_ten(): void
@@ -301,12 +311,12 @@ class MeetingsPageTest extends TestCase
         $this->withLiveKit();
         $user = User::factory()->onPlan('starter')->create();
 
-        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Team sync', 'mode' => 'meeting', 'openFloor' => '1'])
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Team sync', 'mode' => 'meeting', 'autoStage' => '1'])
             ->assertSessionHasNoErrors();
 
         $settings = MeetRoom::where('usersId', $user->id)->sole()->settingsArray();
         $this->assertFalse($settings['useCredits']);
-        $this->assertFalse($settings['openFloor']);
+        $this->assertFalse($settings['autoStage']);
         $this->assertSame(10, MeetRooms::maxPeople(MeetRoom::where('usersId', $user->id)->sole()));
     }
 

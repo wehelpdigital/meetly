@@ -2,6 +2,7 @@
 @php
     $standardMax = (int) config('plans.standard_room_max', 10);
     $largest = (int) $pricing['maxPeople'];
+    $largestWebinar = (int) $pricing['maxWebinarPeople'];
     $freeSize = (int) $pricing['freePeople'];
     $starter = $plans['starter'];
     $lowestCredit = \App\Support\Plans::money(min(array_column(\App\Support\Credits::tierTable(), 'price')));
@@ -90,14 +91,14 @@
             <div>
                 <p class="eyebrow"><x-lucide-presentation class="size-3.5" /> Webinars</p>
                 <h2 id="webinars-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Webinars you only pay for when you run one</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">Turn any room into a webinar. Speakers are on stage; everyone else watches, chats and reacts. Up to {{ $freeSize }} people it is free on {{ $starter['name'] }}. Bigger webinars of up to {{ $largest }} people use credits, from {{ $lowestCredit }} per person per hour, with no monthly add-on.</p>
+                <p class="mt-4 text-lg leading-8 text-ink-600">Turn any room into a webinar. Speakers are on stage; everyone else watches in their browser, chats and reacts. Up to {{ $freeSize }} people it is free on {{ $starter['name'] }}. Bigger webinars of up to {{ $largestWebinar }} people use credits, from {{ $lowestCredit }} an hour for every {{ $pricing['viewersPerCredit'] }} viewers, with no monthly add-on.</p>
                 <a href="{{ route('pricing') }}#credits" class="btn btn-primary mt-8">Work out the cost <x-lucide-arrow-right class="size-4" /></a>
             </div>
             <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 @foreach ([
-                    ['presentation', 'A stage for speakers', 'Hosts and invited speakers talk, show their camera and share their screen.'],
-                    ['video-off', 'A calm audience', 'The audience joins without camera or microphone, so nobody talks over the speakers.'],
-                    ['hand', 'Raise a hand', 'See who wants to speak, invite them to the stage, and send them back when they are done.'],
+                    ['presentation', 'A stage for ' . \App\Services\Meet\WebinarStage::SEATS, 'Hosts and guests talk, show their camera and share their screen, ' . \App\Services\Meet\WebinarStage::SEATS . ' at a time.'],
+                    ['video-off', 'A calm audience', 'The audience opens the link, types a name and watches, a few seconds behind the stage. Nobody talks over the speakers.'],
+                    ['hand', 'Raise a hand', 'Let people up to talk yourself, or let the line move by itself: the next hand gets the next free seat.'],
                     ['message-square', 'Chat & reactions', 'Questions and reactions from everyone, live on the stage if you like.'],
                 ] as [$icon, $title, $text])
                     <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">

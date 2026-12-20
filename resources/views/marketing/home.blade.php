@@ -5,7 +5,7 @@
     $perDay = Plans::money(ceil($starter['price'] / 30));
     $freeSize = (int) $pricing['freePeople'];
     $lowestCredit = min(array_column(\App\Support\Credits::tierTable(), 'price'));
-    $webinarExample = \App\Support\Credits::estimate(50, 60);
+    $webinarExample = \App\Support\Credits::estimate(200, 60, webinar: true);
 @endphp
 <x-layouts.marketing
     title="Meetly — Video Meeting App Philippines, Zoom Alternative"
@@ -206,9 +206,9 @@
             </div>
             <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 @foreach ([
-                    ['coins', 'Pay for what you use', 'A 1-hour webinar for 50 people uses ' . $webinarExample . ' credits (' . Plans::money(\App\Support\Credits::priceFor($webinarExample)) . '). Nothing to pay in months without one.'],
+                    ['coins', 'Pay for what you use', 'A 1-hour webinar for 200 people uses ' . $webinarExample . ' credits (' . Plans::money(\App\Support\Credits::priceFor($webinarExample)) . '). Nothing to pay in months without one.'],
                     ['users', 'Free up to ' . $freeSize . ' people', 'Small webinars and meetings never use credits on ' . $starter['name'] . '.'],
-                    ['hand', 'Raise hands, join the stage', 'See who wants to speak and invite them up with one click. Send them back to the audience when they are done.'],
+                    ['hand', 'Raise hands, join the stage', 'See who wants to speak and let them up with one click, or let the line move by itself. Up to ' . \App\Services\Meet\WebinarStage::SEATS . ' people talk at a time.'],
                     ['message-square', 'An audience that talks back', 'Chat and reactions for everyone, without cameras and microphones getting in the way.'],
                 ] as [$icon, $title, $text])
                     <li class="rounded-3xl bg-white/5 p-6 ring-1 ring-white/10">
@@ -292,7 +292,7 @@
                         </tr>
                         <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Webinars</th>
-                            <td class="bg-brand-600/10 px-5 py-4">Free up to {{ $freeSize }}; then credits, from {{ Plans::money($lowestCredit) }} per person-hour</td>
+                            <td class="bg-brand-600/10 px-5 py-4">Free up to {{ $freeSize }}; then credits, from {{ Plans::money($lowestCredit) }} an hour for every {{ $pricing['viewersPerCredit'] }} viewers</td>
                             <td class="px-5 py-4">Separate plan, from US$89/month</td>
                             <td class="px-5 py-4">Live streaming on Enterprise editions</td>
                         </tr>

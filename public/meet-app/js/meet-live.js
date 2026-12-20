@@ -38,12 +38,11 @@
     const Live = Meet.live = { state: 'off', stream: null, targets: [], startedPerf: 0, onAir: null };
     const ICONS = { facebook: 'bxl-facebook-circle', youtube: 'bxl-youtube', tiktok: 'bxl-tiktok', custom: 'bx-broadcast' };
     const SIZES = { 720: { w: 1280, h: 720, kbps: 3500 }, 1080: { w: 1920, h: 1080, kbps: 5500 } };
-    const AUDIO_KBPS = 128;
     const LOWEST_KBPS = 900;
 
     Live.mine = () => !!L;
     const windows = (navigator.userAgentData && navigator.userAgentData.platform === 'Windows') || /Windows NT/.test(navigator.userAgent);
-    Live.supported = () => windows && 'VideoEncoder' in window && 'AudioEncoder' in window && 'MediaStreamTrackProcessor' in window && !!HTMLCanvasElement.prototype.captureStream;
+    Live.supported = () => windows && Meet.canEncode();
     Live.running = () => Live.state === 'starting' || Live.state === 'live' || Live.state === 'stopping';
     Live.elapsed = () => (Live.startedPerf ? (performance.now() - Live.startedPerf) / 1000 : 0);
 
@@ -124,116 +123,18 @@
         return btoa(s);
     };
 
-    /** An H.264 profile this computer encodes at that size (hardware first), or null. */
-    async function videoSettings(size, kbps) {
-        for (const codec of size.h > 720 ? ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'] : ['avc1.64001f', 'avc1.4d001f', 'avc1.42e01f']) {
-            for (const hardwareAcceleration of ['prefer-hardware', 'no-preference']) {
-                const config = {
-                    codec, width: size.w, height: size.h, bitrate: kbps * 1000, framerate: 30, hardwareAcceleration,
-                    bitrateMode: 'constant', latencyMode: 'realtime', avc: { format: 'avc' },
-                };
-                try {
-                    if ((await VideoEncoder.isConfigSupported(config)).supported) return config;
-                } catch (e) { /* not this one */ }
-            }
-        }
-        return null;
-    }
-
-    class Feed {
+    /** The stage for Meetly Streamer: the app gets a config message, then every piece of video and sound. */
+    class Feed extends Meet.StageEncoder {
         constructor(ws, size) {
+            super(size);
             this.ws = ws;
-            this.size = size;
-            this.kbps = size.kbps;
             this.avc = null;
             this.aac = null;
             this.sent = null;
-            this.stopped = false;
-            this.lastKey = -1e9;
-            this.problem = null;
         }
 
-        /** Throws when this computer cannot make the picture or the sound. */
-        async open() {
-            const S = Meet.stage;
-            const track = Meet.audio.rec.stream.getAudioTracks()[0];
-            this.rate = Meet.audio.ctx.sampleRate;
-            this.videoConfig = await videoSettings(this.size, this.kbps);
-            if (!this.videoConfig) throw new Error('This computer’s browser cannot make live video at this size. Try 720p, or update Chrome or Edge.');
-            this.audioConfig = { codec: 'mp4a.40.2', sampleRate: this.rate, numberOfChannels: 2, bitrate: AUDIO_KBPS * 1000, aac: { format: 'aac' } };
-            const sound = await AudioEncoder.isConfigSupported(this.audioConfig).catch(() => ({ supported: false }));
-            if (!sound.supported) throw new Error('This browser cannot make live sound (AAC). Use Chrome or Edge on Windows.');
-
-            const broken = (e) => {
-                this.problem = e;
-                this.onbroken && this.onbroken(e);
-            };
-            this.video = new VideoEncoder({ output: (chunk, meta) => this.picture(chunk, meta), error: broken });
-            this.video.configure(this.videoConfig);
-            this.audio = new AudioEncoder({ output: (chunk, meta) => this.sound(chunk, meta), error: broken });
-            this.audio.configure(this.audioConfig);
-            this.zero = performance.now();
-            this.canvasTrack = S.canvas.captureStream(30).getVideoTracks()[0];
-            this.audioTrack = track.clone();
-            this.pump(new MediaStreamTrackProcessor({ track: this.canvasTrack }).readable.getReader(), (f) => this.frame(f));
-            this.pump(new MediaStreamTrackProcessor({ track: this.audioTrack }).readable.getReader(), (d) => this.samples(d));
-        }
-
-        async pump(reader, take) {
-            try {
-                for (;;) {
-                    const { value, done } = await reader.read();
-                    if (done || this.stopped) {
-                        if (value) value.close();
-                        break;
-                    }
-                    take(value);
-                }
-            } catch (e) {
-                if (!this.stopped && this.onbroken) this.onbroken(e);
-            }
-            reader.cancel().catch(() => null);
-        }
-
-        /** Both timelines count from the same moment on this computer's clock, whatever clock the tracks use. */
-        ms() {
-            return performance.now() - this.zero;
-        }
-
-        frame(f) {
-            try {
-                // an encoder that is behind skips a picture instead of piling them up; so does a full socket
-                if (this.video.state !== 'configured' || this.video.encodeQueueSize > 4 || this.ws.bufferedAmount > 8e6) return;
-                if (f.displayWidth !== this.size.w || f.displayHeight !== this.size.h) return; // the stage is changing size
-                const now = this.ms();
-                const key = now - this.lastKey >= 1980;
-                if (key) this.lastKey = now;
-                const mine = new VideoFrame(f, { timestamp: Math.round(now * 1000) });
-                this.video.encode(mine, { keyFrame: key });
-                mine.close();
-            } finally {
-                f.close();
-            }
-        }
-
-        samples(d) {
-            try {
-                if (this.audio.state !== 'configured') return;
-                // by the number of samples, so the sound is seamless; put right when the two drift apart (a computer that slept)
-                const now = this.ms() - d.duration / 1000;
-                if (this.heard === undefined || Math.abs(this.heard - now) > 250) this.heard = Math.max(0, now);
-                const n = d.numberOfFrames, plane = new Float32Array(n * 2);
-                const left = plane.subarray(0, n), right = plane.subarray(n);
-                d.copyTo(left, { planeIndex: 0, format: 'f32-planar' });
-                if (d.numberOfChannels > 1) d.copyTo(right, { planeIndex: 1, format: 'f32-planar' });
-                else right.set(left);
-                const mine = new AudioData({ format: 'f32-planar', sampleRate: d.sampleRate, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(this.heard * 1000), data: plane });
-                this.heard += n / d.sampleRate * 1000;
-                this.audio.encode(mine);
-                mine.close();
-            } finally {
-                d.close();
-            }
+        full() {
+            return this.ws.bufferedAmount > 8e6;
         }
 
         picture(chunk, meta) {
@@ -261,7 +162,7 @@
                 } else {
                     this.sent = config;
                     this.ws.send(JSON.stringify({
-                        type: 'config', width: this.size.w, height: this.size.h, fps: 30, videoKbps: this.kbps, audioKbps: AUDIO_KBPS,
+                        type: 'config', width: this.size.w, height: this.size.h, fps: 30, videoKbps: this.kbps, audioKbps: this.audioKbps,
                         sampleRate: this.rate, channels: 2, avc: this.avc, aac: this.aac,
                     }));
                 }
@@ -271,25 +172,6 @@
             new DataView(out.buffer).setUint32(1, Math.max(0, Math.round(chunk.timestamp / 1000)));
             chunk.copyTo(out.subarray(5));
             this.ws.send(out);
-        }
-
-        /** A new picture bitrate (the same size), from the next keyframe. */
-        rateTo(kbps) {
-            if (this.stopped || kbps === this.kbps || this.video.state !== 'configured') return;
-            this.kbps = kbps;
-            this.videoConfig = Object.assign({}, this.videoConfig, { bitrate: kbps * 1000 });
-            this.video.configure(this.videoConfig);
-            this.lastKey = -1e9;
-        }
-
-        close() {
-            this.stopped = true;
-            for (const t of [this.canvasTrack, this.audioTrack]) if (t) t.stop();
-            for (const e of [this.video, this.audio]) {
-                try {
-                    if (e && e.state !== 'closed') e.close();
-                } catch (err) { /* closed by its own error */ }
-            }
         }
     }
 
@@ -316,7 +198,7 @@
     }
     document.addEventListener('visibilitychange', keepAwake);
 
-    /** The recording and the live video share the stage: it goes back to normal when both are over. */
+    /** The recording and the live video share the stage, at one size. */
     const recording = () => ['starting', 'recording', 'paused', 'stopping'].includes(Meet.recorder.state);
 
     /** o: {title, description, privacy, forKids, destinations: [ids], keys, quality} */
@@ -338,7 +220,7 @@
             const S = Meet.stage;
             // a running recording keeps its size: the live video takes the same one
             const size = recording() ? { w: S.W, h: S.H, kbps: SIZES[S.H > 720 ? 1080 : 720].kbps } : SIZES[o.quality] || SIZES[720];
-            if (!(await videoSettings(size, size.kbps))) throw new Error('This computer’s browser cannot make live video at this size. Try 720p, or update Chrome or Edge.');
+            if (!(await Meet.h264(size, size.kbps))) throw new Error('This computer’s browser cannot make live video at this size. Try 720p, or update Chrome or Edge.');
 
             const begun = (await Studio.api('POST', L.url, Object.assign({ code: C.code }, o))).data;
             Live.stream = begun.stream;
@@ -355,7 +237,7 @@
             };
             ws.onclose = () => over(Live.ending || 'Meetly Streamer closed the connection, so the live video ended.');
             if (!recording()) S.resize(size.w, size.h);
-            S.start(true); // keep drawing in a background tab
+            S.keepDrawing('live', true); // in a background tab too
             feed = new Feed(ws, size);
             feed.onbroken = (e) => {
                 console.error('Meet: the live video’s encoder stopped', e);
@@ -474,7 +356,7 @@
         ws = null;
         Live.startedPerf = 0;
         Live.toldSlow = false;
-        if (!recording()) Meet.stage.start(false);
+        Meet.stage.keepDrawing('live', false);
         if (Meet.meta().live) Meet.setMeta({ live: false });
         const stream = Live.stream;
         if (stream) {
@@ -627,7 +509,7 @@
 
     async function go() {
         const places = chosen();
-        const people = Math.max(0, Meet.people.size - 1);
+        const people = Meet.headcount() - 1;
         if (!places.length) return;
         const keys = {};
         for (const d of places.filter((p) => p.askKey)) {
@@ -664,7 +546,7 @@
 
     async function askStop() {
         if (Live.state !== 'live') return;
-        if (await Meet.ask({ title: 'Stop the live video?', body: 'It ends on every platform. Your meeting goes on.', ok: 'Stop the live video', danger: true })) await Live.stop();
+        if (await Meet.ask({ title: 'Stop the live video?', body: 'It ends on every platform. Your ' + (Meet.webinar ? 'webinar' : 'meeting') + ' goes on.', ok: 'Stop the live video', danger: true })) await Live.stop();
     }
 
     document.addEventListener('click', (e) => {
@@ -746,7 +628,7 @@
         badge();
         if (air && !told && !Live.running()) {
             told = true;
-            Meet.toast('warning', 'This meeting is live' + (air.on.length ? ' on ' + air.on.join(', ') : '') + '. People outside it can watch.', 'LIVE');
+            Meet.toast('warning', 'This ' + (Meet.webinar ? 'webinar' : 'meeting') + ' is live' + (air.on.length ? ' on ' + air.on.join(', ') : '') + '. People outside it can watch.', 'LIVE');
         }
         if (!air) told = false;
     });

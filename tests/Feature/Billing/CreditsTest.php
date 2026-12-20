@@ -37,6 +37,23 @@ class CreditsTest extends TestCase
         $this->assertSame(8, Credits::estimate(15, 30), '7.5 credits round up to 8.');
     }
 
+    public function test_a_webinars_estimate_is_one_credit_for_ten_viewers_an_hour(): void
+    {
+        $this->assertSame(0, Credits::estimate(10, 120, webinar: true));
+        $this->assertSame(20, Credits::estimate(200, 60, webinar: true));
+        $this->assertSame(2, Credits::estimate(11, 60, webinar: true), '1.1 credits round up to 2.');
+    }
+
+    public function test_a_viewers_tenth_adds_up_however_often_they_are_counted(): void
+    {
+        $paid = 0;
+        for ($seen = 0; $seen < 3600; $seen += 33) {
+            $paid += Credits::viewerSeconds($seen, min(33, 3600 - $seen));
+        }
+
+        $this->assertSame(360, $paid);
+    }
+
     public function test_minutes_and_credits_convert_and_label_with_one_decimal(): void
     {
         $this->assertSame(12.5, Credits::fromMinutes(750));

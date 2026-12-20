@@ -1,14 +1,15 @@
 <?php
 
 use App\Http\Controllers\Meet\MeetApiController;
+use App\Http\Controllers\Meet\MeetCastController;
 use App\Http\Controllers\Meet\MeetCollabController;
 use Illuminate\Support\Facades\Route;
 
 /*
  * The meeting room's live calls (owned by the meeting-room build), mounted
  * at /api/meet/v1 by api.php with the name prefix "meet-api.": join, poll,
- * signal, chat, scene, host, stage (webinars: hands, invites, open floor),
- * profile, leave, ice, livekit-token, and working together:
+ * signal, chat, scene, host, stage (webinars: hands, the line, who is up),
+ * cast (webinars: the broadcast to the audience), profile, leave, ice, livekit-token, and working together:
  * board (the whiteboard), file (share a file in the chat; 25 MB) and the
  * shared file's signed download link (file/{id}/{name}, no peer needed).
  * Guests have no login: after join the browser sends X-Meet-Peer +
@@ -23,6 +24,7 @@ Route::middleware('throttle:meet')->group(function () {
     Route::post('/scene', [MeetApiController::class, 'scene'])->name('scene');
     Route::post('/host', [MeetApiController::class, 'host'])->name('host');
     Route::post('/stage', [MeetApiController::class, 'stage'])->name('stage');
+    Route::post('/cast', MeetCastController::class)->name('cast');
     Route::post('/profile', [MeetApiController::class, 'profile'])->name('profile');
     Route::post('/leave', [MeetApiController::class, 'leave'])->name('leave');
     Route::get('/ice', [MeetApiController::class, 'ice'])->name('ice');

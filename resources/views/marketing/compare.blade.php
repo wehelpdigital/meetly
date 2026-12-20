@@ -5,6 +5,7 @@
     $starter = $plans['starter'];
     $freeSize = (int) $pricing['freePeople'];
     $maxPeople = (int) $pricing['maxPeople'];
+    $maxWebinar = (int) $pricing['maxWebinarPeople'];
     $lowestCredit = Plans::money(min(array_column(Credits::tierTable(), 'price')));
     $columns = ['meetly' => 'Meetly', 'zoom' => 'Zoom Workplace', 'meet' => 'Google Meet', 'teams' => 'Microsoft Teams', 'messenger' => 'Messenger'];
     $rows = [
@@ -42,7 +43,7 @@
         ],
         [
             'label' => 'Webinars',
-            'meetly' => '<strong>Included</strong>: stage, audience chat and raised hands. Free up to ' . $freeSize . ' people on ' . $starter['name'] . '; bigger webinars use credits, from ' . $lowestCredit . ' per person-hour',
+            'meetly' => '<strong>Included</strong>: stage, audience chat and raised hands. Free up to ' . $freeSize . ' people on ' . $starter['name'] . '; bigger webinars of up to ' . $maxWebinar . ' use credits, from ' . $lowestCredit . ' an hour for every ' . $pricing['viewersPerCredit'] . ' viewers',
             'zoom' => 'Separate Zoom Webinars plan, from US$89/month billed monthly (US$66.67 billed yearly)',
             'meet' => 'No webinar plan documented; live streaming on Enterprise editions',
             'teams' => 'Teams webinars and town halls with Teams Enterprise: up to 1,000 interactive attendees',
@@ -200,7 +201,7 @@
             <h2 id="wins-title" class="sr-only">Where Meetly is ahead</h2>
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
-                    ['coins', 'Priced in pesos', Plans::money($starter['price']) . ' a month for meetings of up to ' . $starter['maxParticipants'] . ' people, and pay-as-you-go credits for webinars of up to ' . $maxPeople . '.'],
+                    ['coins', 'Priced in pesos', Plans::money($starter['price']) . ' a month for meetings of up to ' . $starter['maxParticipants'] . ' people, and pay-as-you-go credits for webinars of up to ' . $maxWebinar . '.'],
                     ['wallet', 'GCash & PayPal', 'Pay for a month or a year. Nothing renews by itself, so there are no surprise charges.'],
                     ['wand-sparkles', 'A studio built in', 'Scenes, layers and an audio mixer live, so you can drop OBS. Record the show as everyone sees it, straight to your computer.'],
                     ['calendar-check', 'Your brand, forms & bookings', 'Your logo on join pages, sign-up forms with reminders, attendance export, webhooks and booking pages, all in ' . $starter['name'] . '.'],
@@ -274,7 +275,7 @@
             </div>
             <div class="mt-5 rounded-3xl bg-ink-950 p-6 text-white sm:p-8">
                 <h3 class="text-lg font-extrabold">And Meetly's own limits</h3>
-                <p class="mt-2 leading-7 text-ink-300">Meetly is a new product. It runs in the browser rather than as a desktop app, and meetings and webinars top out at {{ $maxPeople }} people, using credits above {{ $freeSize }}. If you need town halls of 1,000 or a dial-in phone number, one of the tools above is the better choice. If you meet in groups of up to {{ $maxPeople }} and want great-looking recordings for less, try Meetly.</p>
+                <p class="mt-2 leading-7 text-ink-300">Meetly is a new product. It runs in the browser rather than as a desktop app, and meetings top out at {{ $maxPeople }} people and webinars at {{ $maxWebinar }}, using credits above {{ $freeSize }}. If you need town halls of 1,000 or a dial-in phone number, one of the tools above is the better choice. If you meet in groups of up to {{ $maxPeople }} and want great-looking recordings for less, try Meetly.</p>
             </div>
         </div>
     </section>

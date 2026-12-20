@@ -1,0 +1,643 @@
+/*
+ * Meetly meeting room: watching a webinar (its audience: guests who are not
+ * on the stage).
+ *
+ * The third engine next to meet-rtc and meet-livekit (Meet.engines.watch;
+ * meet-engine.js starts and stops it as the server says). Nobody is connected
+ * to anybody: the page plays the broadcast the owner's page puts into the
+ * storage (meet-cast.js), some seconds behind. feed.json, read about every
+ * 2 seconds, names the newest pieces and brings the chat, who is on the stage
+ * and the line for it; the server is asked only every half minute (presence,
+ * credits), or at once when the feed says there is news for me.
+ *
+ * The pieces go into the <video> through MediaSource; an iPhone, which has
+ * none, plays the same pieces as HLS (list.m3u8). localStorage meet:hls = 1
+ * forces that where the browser can do both.
+ *
+ *   Meet.watch.active        am I watching now
+ *   Meet.playOut(done)       (meet-core) the webinar ended at the server: true = wait, done() comes
+ *                            once the rest has been seen
+ *   my reactions             float over my video at once, and go to the stage a few at a time
+ */
+(function () {
+    'use strict';
+
+    const Meet = window.Meet;
+    const C = Meet.C;
+    const S = Meet.stage;
+    const $ = (id) => document.getElementById(id);
+    const V = Meet.watch = { active: false, feed: null, over: false };
+    if (!C.webinar) return;
+
+    const rand = (a, b) => a + Math.random() * (b - a);
+
+    // ------------------------------------------------------------------
+    // What is on the page: the video, a screen over it, the sound and full-screen buttons
+    // ------------------------------------------------------------------
+
+    let ui = null, video = null;
+    function build() {
+        if (ui) return;
+        ui = document.createElement('div');
+        ui.className = 'mt-watch';
+        ui.id = 'mtWatch';
+        ui.hidden = true;
+        ui.innerHTML = '<canvas class="mt-watch-still" aria-hidden="true"></canvas>'
+            + '<video playsinline webkit-playsinline disablepictureinpicture aria-label="The webinar"></video>'
+            + '<div class="mt-watch-floats" aria-hidden="true"></div>'
+            + '<div class="mt-watch-screen" role="status"><i class="bx"></i><strong></strong><span></span></div>'
+            + '<button type="button" class="btn btn-primary mt-watch-sound" hidden><i class="bx bx-volume-full"></i><b>Tap to turn on sound</b></button>'
+            + '<div class="mt-watch-bar"><button type="button" class="mt-round" data-watch="mute" aria-label="Sound on or off"><i class="bx bx-volume-full"></i></button>'
+            + (Meet.ios ? '' : '<input type="range" min="0" max="100" step="5" data-watch="volume" aria-label="Volume">')
+            + '<span class="mt-watch-live" hidden><i></i>LIVE</span><button type="button" class="mt-round" data-watch="full" aria-label="Full screen" title="Full screen"><i class="bx bx-fullscreen"></i></button></div>';
+        $('mtStageBox').appendChild(ui);
+        video = ui.querySelector('video');
+        video.volume = savedVolume();
+        const slider = ui.querySelector('[data-watch="volume"]');
+        if (slider) {
+            slider.value = Math.round(video.volume * 100);
+            slider.oninput = () => {
+                video.volume = slider.value / 100;
+                video.muted = video.volume === 0;
+                hushed = false;
+                try {
+                    localStorage.setItem('meet:watchvol', String(video.volume));
+                } catch (e) { /* not kept */ }
+                sound();
+            };
+        }
+        ui.querySelector('[data-watch="mute"]').onclick = () => {
+            video.muted = !video.muted;
+            if (!video.muted && video.volume === 0) video.volume = 1;
+            if (slider) slider.value = Math.round(video.volume * 100);
+            hushed = false;
+            play();
+            sound();
+        };
+        ui.querySelector('[data-watch="full"]').onclick = full;
+        ui.querySelector('.mt-watch-sound').onclick = () => {
+            hushed = false;
+            video.muted = false;
+            play();
+            sound();
+        };
+        video.onvolumechange = sound;
+    }
+    function savedVolume() {
+        try {
+            const v = parseFloat(localStorage.getItem('meet:watchvol'));
+            return v >= 0 && v <= 1 ? v : 1;
+        } catch (e) {
+            return 1;
+        }
+    }
+
+    /** hushed: the browser plays it only without sound until a tap; blocked: not at all until a tap. */
+    let hushed = false, blocked = false;
+    function sound() {
+        const off = video.muted || video.volume === 0;
+        const b = ui.querySelector('[data-watch="mute"]');
+        b.title = off ? 'Turn the sound on' : 'Mute';
+        b.firstChild.className = 'bx ' + (off ? 'bx-volume-mute' : video.volume < 0.5 ? 'bx-volume-low' : 'bx-volume-full');
+        const tap = ui.querySelector('.mt-watch-sound');
+        tap.hidden = !(hushed || blocked);
+        tap.querySelector('b').textContent = blocked ? 'Tap to go on watching' : 'Tap to turn on sound';
+    }
+    function play() {
+        if (!player) return;
+        const p = video.play();
+        if (!p) return;
+        p.then(() => {
+            blocked = false;
+            sound();
+        }, (e) => {
+            if (e.name !== 'NotAllowedError') return; // a new piece of the story: the next try
+            if (!video.muted) {
+                hushed = video.muted = true;
+                play();
+            } else {
+                blocked = true;
+            }
+            sound();
+        });
+    }
+    function full() {
+        const box = $('mtStageBox');
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (box.requestFullscreen) box.requestFullscreen().catch(() => null);
+        else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+    }
+
+    // pressing Join is the tap that lets this very element play with sound later (iPhones ask for one per element)
+    if (Meet.audienceFirst) {
+        $('mtJoinForm').addEventListener('submit', () => {
+            build();
+            video.load();
+            video.play().catch(() => null);
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // The players
+    // ------------------------------------------------------------------
+
+    /** Seconds of video that should always be waiting, at least; each hiccup asks for more. */
+    const RESERVE = 2.2;
+
+    /** MediaSource: pieces are fetched one after the other and appended. */
+    class Pieces {
+        constructor(take) {
+            this.no = take.no;
+            this.urls = new Map();
+            this.todo = [];
+            this.want = null;   // the next piece to fetch
+            this.last = -1;     // the newest there is
+            this.reserve = RESERVE;
+            this.lows = [];
+            this.stalls = 0;
+            this.ms = new MediaSource();
+            this.src = URL.createObjectURL(this.ms);
+            video.src = this.src;
+            this.ms.addEventListener('sourceopen', () => this.begin(take), { once: true });
+        }
+
+        async begin(take) {
+            try {
+                this.sb = this.ms.addSourceBuffer(take.type);
+                this.sb.addEventListener('updateend', () => this.append());
+                this.todo.push(await get(take.init));
+                this.append();
+                this.ready = true;
+                this.pull();
+            } catch (e) {
+                this.fail(e);
+            }
+        }
+
+        fail(e) {
+            if (this.gone) return;
+            console.warn('Meet: the webinar could not be played this way', e);
+            this.failed = true;
+        }
+
+        sync(take) {
+            for (const [n, dur, url] of take.pieces) this.urls.set(n, url);
+            this.last = take.pieces[take.pieces.length - 1][0];
+            // begin two pieces back; a page that fell far behind (a slow connection, a phone that slept) jumps ahead
+            if (this.want === null || this.last - this.want > 5) this.want = take.pieces[Math.max(0, take.pieces.length - 2)][0];
+            for (const n of this.urls.keys()) if (n < this.last - 40) this.urls.delete(n);
+            this.pull();
+        }
+
+        async pull() {
+            if (this.pulling || !this.ready) return;
+            this.pulling = true;
+            for (let tries = 0; !this.gone && !this.failed && this.urls.has(this.want);) {
+                const n = this.want;
+                try {
+                    const b = await get(this.urls.get(n));
+                    if (this.want === n) this.want = n + 1;
+                    else if (n < this.want) continue; // it jumped ahead meanwhile
+                    this.todo.push(b);
+                    this.append();
+                    tries = 0;
+                } catch (e) {
+                    if (++tries > 4 || e.status === 404) {
+                        this.want = n + 1;
+                        tries = 0;
+                    } else {
+                        await Meet.sleep(400 * tries);
+                    }
+                }
+            }
+            this.pulling = false;
+        }
+
+        append() {
+            if (this.gone || !this.sb || this.sb.updating || this.ms.readyState !== 'open') return;
+            try {
+                const b = video.buffered;
+                if (b.length && video.currentTime - b.start(0) > 40) {
+                    this.sb.remove(0, video.currentTime - 15);
+                    return;
+                }
+                if (b.length && !this.shown) {
+                    this.shown = true;
+                    video.currentTime = b.start(0) + 0.01;
+                    play();
+                }
+                if (this.todo.length) this.sb.appendBuffer(this.todo[0]), this.todo.shift();
+            } catch (e) {
+                if (e.name === 'QuotaExceededError' && video.currentTime > 5) this.sb.remove(0, video.currentTime - 2);
+                else this.fail(video.error || e);
+            }
+        }
+
+        /** Seconds ready to play without a break. */
+        ahead() {
+            const b = video.buffered, t = video.currentTime;
+            for (let i = 0; i < b.length; i++) if (t >= b.start(i) - 0.15 && t < b.end(i)) return b.end(i) - t;
+            return 0;
+        }
+        dry() {
+            return this.ahead() < 0.25 && !this.todo.length && !this.urls.has(this.want);
+        }
+
+        /** Four times a second: keeps a steady few seconds in hand, jumps over holes, catches up after a hiccup. */
+        steer() {
+            if (video.error) this.fail(video.error);
+            if (!this.shown) return;
+            const ahead = this.ahead(), b = video.buffered;
+            if (ahead < 0.1) {
+                for (let i = 0; i < b.length; i++) {
+                    if (b.start(i) > video.currentTime && b.end(i) - b.start(i) > 0.3) {
+                        video.currentTime = b.start(i) + 0.01; // a piece is missing: on to the next
+                        return;
+                    }
+                }
+                if (!this.stalled) {
+                    this.stalled = true;
+                    this.reserve = Math.min(6, this.reserve + 1);
+                }
+                video.playbackRate = 1;
+                return;
+            }
+            this.stalled = false;
+            this.lows.push(ahead);
+            if (this.lows.length < 24) return;
+            const low = Math.min(...this.lows.splice(0, 8), ...this.lows);
+            if (low > this.reserve + 9) {
+                video.currentTime = video.currentTime + low - this.reserve - 1;
+                this.lows = [];
+            } else {
+                video.playbackRate = low > this.reserve + 1.2 ? 1.07 : low < this.reserve + 0.3 ? 1 : video.playbackRate;
+            }
+            this.reserve = Math.max(RESERVE, this.reserve - 0.02);
+        }
+
+        stop() {
+            this.gone = true;
+            URL.revokeObjectURL(this.src);
+        }
+    }
+
+    /** The browser's own HLS player (iPhone). It starts once three pieces are there: with fewer, such players give up. */
+    class Playlist {
+        constructor(take) {
+            this.no = take.no;
+            this.movedAt = performance.now();
+        }
+        load() {
+            this.loadedAt = this.movedAt = performance.now();
+            this.at = -1;
+            video.src = this.list;
+            play();
+        }
+        sync(take) {
+            const newest = take.pieces[take.pieces.length - 1][0];
+            if (newest !== this.newest) this.freshAt = performance.now();
+            this.newest = newest;
+            this.list = take.list;
+            if (!this.loadedAt && take.pieces.length > 2) this.load();
+        }
+        ahead() {
+            return performance.now() - this.movedAt < 1500 ? 1 : 0;
+        }
+        dry() {
+            return video.ended || performance.now() - this.movedAt > 2500;
+        }
+        steer() {
+            if (!this.loadedAt) return;
+            const now = performance.now();
+            if (video.currentTime !== this.at) {
+                this.at = video.currentTime;
+                this.movedAt = now;
+                this.shown = this.shown || video.readyState >= 2;
+            }
+            // pieces keep coming but the picture stands still: start it again at the newest
+            const stuck = video.error ? now - this.loadedAt > 2500 : !video.paused && now - this.movedAt > 9000 && now - this.loadedAt > 9000;
+            if (stuck && now - this.freshAt < 5000) this.load();
+        }
+        stop() { /* the next one, or close(), takes the element */ }
+    }
+
+    const hlsOnly = () => {
+        try {
+            return localStorage.getItem('meet:hls') === '1';
+        } catch (e) {
+            return false;
+        }
+    };
+    let failures = 0;
+    function make(take) {
+        const hls = !!video.canPlayType('application/vnd.apple.mpegurl');
+        const pieces = (failures < 3 || !hls) && 'MediaSource' in window && MediaSource.isTypeSupported(take.type);
+        if (pieces && !(hls && hlsOnly())) return new Pieces(take);
+        return hls ? new Playlist(take) : null;
+    }
+
+    async function get(url, json) {
+        const ctl = new AbortController();
+        const late = setTimeout(() => ctl.abort(), json ? 7000 : 15000);
+        try {
+            const r = await fetch(url, { signal: ctl.signal, credentials: 'omit', cache: json ? 'no-store' : 'default' });
+            if (!r.ok) throw Object.assign(new Error('The storage answered ' + r.status + '.'), { status: r.status });
+            return json ? await r.json() : new Uint8Array(await r.arrayBuffer());
+        } finally {
+            clearTimeout(late);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // The take that plays
+    // ------------------------------------------------------------------
+
+    let player = null, coming = null, comingSince = 0, unplayable = false;
+    function follow(f) {
+        const take = f.take && f.take.pieces.length ? f.take : null;
+        if (!take) return;
+        if (player && player.no === take.no && !player.failed) {
+            player.sync(take);
+        } else if (player && !player.failed) {
+            // the owner's page started over: what is still here plays first, then on to the new one
+            if (!coming || coming.no !== take.no) comingSince = performance.now();
+            coming = take;
+        } else if (f.state === 'live' && Meet.now() - f.at < 30000) { // an older one: the host's page is gone
+            swap(take);
+        }
+    }
+    function swap(take) {
+        if (player) {
+            if (player.failed) failures++;
+            keepStill();
+            player.stop();
+        }
+        coming = null;
+        player = make(take);
+        unplayable = !player;
+        if (player) player.sync(take);
+    }
+    /** The last picture stays while the next player starts. */
+    function keepStill() {
+        const still = ui.querySelector('canvas');
+        if (!video.videoWidth) return;
+        still.width = video.videoWidth;
+        still.height = video.videoHeight;
+        try {
+            still.getContext('2d').drawImage(video, 0, 0);
+        } catch (e) { /* not readable: black */ }
+    }
+    function close() {
+        if (player) player.stop();
+        player = coming = null;
+        if (video) {
+            video.removeAttribute('src');
+            video.load();
+        }
+    }
+
+    let stuckSince = 0;
+    function steer() {
+        if (!V.active) return;
+        if (player) {
+            player.steer();
+            if (coming && (player.dry() || performance.now() - comingSince > 7000)) swap(coming);
+            if (player && player.failed && V.feed && V.feed.state === 'live') follow(V.feed);
+            // a phone call or the system paused it
+            if (player && player.shown && video.paused && !video.ended && !blocked && !document.hidden) play();
+        }
+        const moving = player && player.shown && !player.dry() && player.ahead() > 0.1;
+        stuckSince = moving ? 0 : stuckSince || performance.now();
+        screen();
+    }
+
+    // ------------------------------------------------------------------
+    // The screen over the video: soon, a break, a lost connection
+    // ------------------------------------------------------------------
+
+    let on = '';
+    function screen() {
+        const f = V.feed, age = f ? Meet.now() - f.at : Infinity;
+        const stuck = stuckSince ? performance.now() - stuckSince : 0;
+        let s = null;
+        if (stuck > (player && player.shown ? 700 : 0)) {
+            const at = C.webinar.startsAt, left = at ? at - Meet.now() : 0;
+            if (f && f.state === 'ended') {
+                s = ['bx-check-circle', 'The webinar has ended', ''];
+            } else if (unplayable) {
+                s = ['bx-error', 'This browser can’t play the webinar', 'Open the link in Chrome, Edge or Safari.'];
+            } else if (f && f.state === 'live' && age < 14000) {
+                s = ['bx-loader-alt bx-spin', player && player.shown ? 'Catching up…' : 'Connecting…', stuck > 9000 ? 'Your internet may be slow. The webinar needs about 2 Mbps.' : ''];
+            } else if (f && f.state === 'live') {
+                s = ['bx-wifi-off', 'The host’s connection dropped', 'Stay here: the webinar goes on as soon as they are back.'];
+            } else if (f && f.state === 'paused') {
+                s = ['bx-coffee', 'Back in a moment', 'Stay here: the webinar goes on by itself.'];
+            } else if (left > 60000) {
+                const day = new Date(at), today = day.toDateString() === new Date().toDateString();
+                s = ['bx-calendar', 'Starts ' + (today ? 'at ' : day.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + ', ') + day.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+                    (left < 86400000 ? 'In ' + Meet.fmt(left / 1000) + '. ' : '') + 'This page starts by itself.'];
+            } else {
+                s = ['bx-time-five', 'The webinar starts soon', 'You’re in. This page starts by itself.'];
+            }
+        }
+        const key = JSON.stringify(s);
+        if (key !== on) {
+            on = key;
+            const el = ui.querySelector('.mt-watch-screen');
+            el.hidden = !s;
+            if (s) {
+                el.querySelector('i').className = 'bx ' + s[0];
+                el.querySelector('strong').textContent = s[1];
+                el.querySelector('span').textContent = s[2];
+            }
+        }
+        ui.querySelector('.mt-watch-live').hidden = !!s;
+    }
+
+    // ------------------------------------------------------------------
+    // The feed
+    // ------------------------------------------------------------------
+
+    let url = null, run = 0, poke = null;
+    const place = (u) => new URL(u, location.href).pathname;
+    function address(cast) {
+        if (!cast || !cast.url) return;
+        const fresh = !url || place(url) !== place(cast.url);
+        url = cast.url;
+        if (fresh) {
+            V.feed = null; // another run of the webinar
+            if (poke) poke();
+        }
+    }
+    const nap = (ms) => new Promise((resolve) => {
+        const t = setTimeout(resolve, ms);
+        poke = () => {
+            clearTimeout(t);
+            resolve();
+        };
+    });
+    /** Until the next reading: the owner's page writes again about 2 seconds after the last time. */
+    function pause(news) {
+        const f = V.feed;
+        if (!f) return rand(2500, 4000);
+        if (f.state === 'ended') return rand(1200, 1800);
+        if (f.state !== 'live') return rand(3500, 5000);
+        const age = Meet.now() - f.at;
+        if (age > 9000) return rand(2500, 3500);
+        return news ? Meet.clamp(2150 + rand(0, 300) - age, 700, 2400) : rand(650, 950);
+    }
+    async function read() {
+        const mine = ++run;
+        while (V.active && mine === run) {
+            let news = false;
+            if (url) {
+                try {
+                    const f = await get(url, true);
+                    if (!V.active || mine !== run) return;
+                    news = !V.feed || f.at > V.feed.at;
+                    if (news) hear(f);
+                } catch (e) {
+                    if (e.status === 401 || e.status === 403) ask(); // the address is used up: the server gives a new one
+                }
+            }
+            await nap(pause(news));
+        }
+    }
+
+    function hear(f) {
+        V.feed = f;
+        Meet.told({ audience: { count: f.count }, participants: f.people, recording: !!f.recording, live: f.live, room: f.room });
+        for (const m of f.chat || []) Meet.emit('chat', m, 'feed');
+        const w = (f.wake || []).filter((x) => x[0] === Meet.me.peerId && x[1] > woken).pop();
+        if (w) {
+            woken = w[1];
+            Meet.pollSoon();
+        }
+        myPlace(f);
+        follow(f);
+        screen();
+    }
+
+    /** The line for the stage, as the feed has it, differs from what I know about myself: ask the server. */
+    let woken = 0, asked = 0, askedAt = 0;
+    function myPlace(f) {
+        const me = (Meet.webinarState && Meet.webinarState.me) || {};
+        const mine = me.stage === 'invited' || me.stage === 'next' ? me.stage : me.hand ? 'hand' : '';
+        const row = (f.hands || []).find((h) => h[0] === Meet.me.peerId);
+        if ((row ? row[1] : '') === mine) {
+            asked = 0;
+        } else if (f.at > (me.at || 0) + (row ? 0 : 4000)) {
+            ask();
+        }
+    }
+    function ask() {
+        if (Date.now() - askedAt < Math.min(30000, 2500 * Math.pow(2, asked))) return;
+        askedAt = Date.now();
+        asked++;
+        Meet.pollSoon();
+    }
+
+    /** How long until I ask the server again: the feed brings almost everything. */
+    Meet.pollGap = function () {
+        if (!V.active) return 0;
+        const f = V.feed;
+        if (f && f.state === 'ended') return rand(2500, 5000);
+        if (!f) return rand(9000, 15000);
+        return Meet.now() - f.at > 25000 ? rand(12000, 18000) : rand(27000, 34000);
+    };
+    Meet.on('poll', (d) => {
+        if (!V.active) return;
+        address(d.cast);
+        if (typeof d.present === 'number' && !V.feed) Meet.watchers = Math.max(0, d.present - Meet.people.size);
+    });
+    Meet.on('joined', (d) => address(d.cast));
+    document.addEventListener('visibilitychange', () => !document.hidden && V.active && poke && poke());
+
+    /** The server says it is over; my video is some seconds behind it: the end screen waits for the last words. */
+    let ending = false;
+    Meet.playOut = function (done) {
+        if (!V.active || V.over || !player || !player.shown) return false;
+        if (ending) return true;
+        ending = true;
+        const t0 = performance.now();
+        const t = setInterval(() => {
+            const waited = performance.now() - t0;
+            const all = V.feed && V.feed.state === 'ended' && !coming && player && player.dry();
+            if (!all && waited < 16000 && !(stuckSince && performance.now() - stuckSince > 5000)) return;
+            clearInterval(t);
+            V.over = true;
+            done();
+        }, 250);
+        return true;
+    };
+
+    // ------------------------------------------------------------------
+    // Reactions: at once over my video, then to the stage, a few at a time
+    // ------------------------------------------------------------------
+
+    let cheers = [], sentAt = 0, sendTimer = null;
+    function sendCheers() {
+        sendTimer = null;
+        if (!cheers.length || !V.active) return;
+        sentAt = Date.now();
+        Meet.signal(null, 'event', { type: 'react', name: Meet.me.name, list: cheers.splice(0, 12) });
+        cheers = [];
+    }
+    const react = S.react;
+    S.react = function (emoji, name) {
+        if (!V.active) return react(emoji, name);
+        const el = document.createElement('span');
+        el.textContent = emoji;
+        el.style.left = rand(10, 86) + '%';
+        ui.querySelector('.mt-watch-floats').appendChild(el);
+        setTimeout(() => el.remove(), 3400);
+        return undefined;
+    };
+
+    // ------------------------------------------------------------------
+    // The engine
+    // ------------------------------------------------------------------
+
+    let steering = null;
+    const E = { engine: 'watch', peers: new Map(), setIce() {}, sendTo: () => false };
+    E.start = function () {
+        if (V.active) return;
+        build();
+        V.active = true;
+        V.feed = null;
+        document.body.classList.add('mt-watching');
+        ui.hidden = false;
+        S.sleep(true);
+        Meet.music.apply(null); // the broadcast brings the stage's own music and videos
+        Meet.applyMedia([]);
+        stuckSince = performance.now();
+        steering = setInterval(steer, 250);
+        sound();
+        screen();
+        read();
+    };
+    E.closeAll = function () {
+        V.active = false;
+        run++;
+        clearInterval(steering);
+        close();
+    };
+    E.stop = function () {
+        E.closeAll();
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => null);
+        ui.hidden = true;
+        document.body.classList.remove('mt-watching');
+        Meet.watchers = 0;
+        Meet.sceneAgain();
+        S.sleep(false);
+        return Promise.resolve();
+    };
+    E.broadcast = function (msg) {
+        if (msg && msg.t === 'react') {
+            cheers.push(msg.e);
+            if (!sendTimer) sendTimer = setTimeout(sendCheers, Math.max(60, 5000 - (Date.now() - sentAt)));
+        }
+        return 0; // the chat goes through the server
+    };
+    Meet.engines.watch = E;
+})();

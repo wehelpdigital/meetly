@@ -3,7 +3,8 @@
      the Studio compositor (public/studio-app/js). Both connection engines are on the page, with the same interface:
      peer-to-peer (meet-rtc.js, up to 10 people) and LiveKit (meet-livekit.js + vendor/livekit-client.umd.js, loaded
      when the room grows); meet-engine.js follows the server's choice in place. Webinars (audience, stage, raised
-     hands) are meet-webinar.js + meet-webinar.css; the whiteboard (a picture on the stage everyone can draw on) is
+     hands) are meet-webinar.js + meet-webinar.css; their audience is connected to nobody and plays the broadcast
+     (meet-watch.js) the owner's page makes (meet-cast.js, encoded by meet-encode.js); the whiteboard (a picture on the stage everyone can draw on) is
      meet-board.js and files in the chat are meet-ui.js, both styled by meet-collab.css. The chat's emoji picker is
      meet-emoji.js (its data, meet-emoji-data.js, loads on first open); YouTube music and sounds are meet-youtube.js;
      presentations are meet-slides.js (vendor/pdfjs, loaded when a deck goes on stage) and the "only me" full-size
@@ -14,6 +15,7 @@
     use App\Services\Media\MediaStorage;
     $v = fn (string $path) => MediaStorage::versioned($path);
     $large = ($config['engine'] ?? 'p2p') === 'livekit';
+    $webinar = ($config['mode'] ?? 'meeting') === 'webinar';
     $jb = $config['joinBrand'] ?? null; // the host's brand on the join, waiting and goodbye screens (paid plans)
 @endphp
 <!DOCTYPE html>
@@ -108,7 +110,7 @@
                 <button class="btn btn-primary btn-lg w-100" id="mtJoinBtn" type="submit"><i class="bx bx-log-in-circle"></i><span>Join now</span></button>
                 <div class="mt-pre-note" id="mtPreNote"></div>
             </form>
-            <div class="mt-pre-code">{{ ($config['mode'] ?? 'meeting') === 'webinar' ? 'Webinar' : 'Meeting' }} code <b>{{ $config['prettyCode'] }}</b></div>
+            <div class="mt-pre-code">{{ $webinar ? 'Webinar' : 'Meeting' }} code <b>{{ $config['prettyCode'] }}</b></div>
         </div>
     </div>
 </section>
@@ -143,6 +145,9 @@
     </header>
 
     <div class="mt-limit" id="mtLimit" role="status" hidden></div>
+    @if ($webinar)
+    <div class="mt-castbar" id="mtCastBar" role="status" hidden></div>
+    @endif
     <div class="mt-knock" id="mtKnock" role="status" aria-live="polite" hidden></div>
 
     <main class="mt-main">
@@ -211,8 +216,8 @@
             <div class="dropup">
                 <button type="button" class="mt-btn mt-leave" id="mtLeave" title="Leave" aria-label="Leave the meeting"><i class="bx bx-phone-off"></i><span>Leave</span></button>
                 <div class="dropdown-menu dropdown-menu-end" id="mtLeaveMenu">
-                    <button class="dropdown-item" type="button" data-leave="me"><i class="bx bx-exit me-2"></i>Leave the meeting</button>
-                    <button class="dropdown-item text-danger" type="button" data-leave="all"><i class="bx bx-power-off me-2"></i>End the meeting for everyone</button>
+                    <button class="dropdown-item" type="button" data-leave="me"><i class="bx bx-exit me-2"></i>Leave the {{ $webinar ? 'webinar' : 'meeting' }}</button>
+                    <button class="dropdown-item text-danger" type="button" data-leave="all"><i class="bx bx-power-off me-2"></i>End the {{ $webinar ? 'webinar' : 'meeting' }} for everyone</button>
                 </div>
             </div>
         </div>
@@ -275,7 +280,7 @@
 @if ($large)
 <script src="{{ $v('meet-app/vendor/livekit-client.umd.js') }}"></script>
 @endif
-@foreach (['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-recorder', 'meet-live', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'] as $file)
+@foreach (array_merge(['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-livekit', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'], $webinar ? ['meet-cast', 'meet-watch'] : []) as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

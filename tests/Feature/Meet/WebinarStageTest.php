@@ -8,17 +8,17 @@ use App\Models\MeetRoom;
 use App\Models\User;
 use App\Services\Meet\MeetRooms;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Webinars: guests join the audience and may not publish; a raised hand,
- * the host's invitation, accepting or declining, and going back to the
- * audience (POST stage, checked on the server); at most 6 on stage besides
- * the hosts; the open floor; and on LiveKit the audience's token cannot
- * publish and every change updates the person's permission (UpdateParticipant).
+ * A webinar's stage: guests join the audience and may not talk; a raised
+ * hand, the host's invitation, accepting or declining, and going back to the
+ * audience (POST stage, checked on the server); 10 people on the stage at
+ * most, hosts included, with a line for the next ones that moves by itself
+ * (and lets raised hands up without a host when the owner wants that). No
+ * part of a webinar runs on LiveKit.
  */
 class WebinarStageTest extends TestCase
 {
@@ -59,12 +59,37 @@ class WebinarStageTest extends TestCase
         return collect($this->poll($poller)->assertOk()->json('data.participants'))->firstWhere('peerId', $peerId);
     }
 
-    private function permissionSent(string $peerId, bool $canPublish): bool
+    /**
+     * The line for the stage as the host's page gets it.
+     *
+     * @param  array<string, mixed>  $host
+     * @return array<string, string> name => stage
+     */
+    private function line(array $host): array
     {
-        return Http::recorded(fn (HttpRequest $request) => str_ends_with($request->url(), '/twirp/livekit.RoomService/UpdateParticipant')
-            && $request['identity'] === $peerId
-            && $request['permission']['canPublish'] === $canPublish
-            && $request['permission']['canSubscribe'] === true)->isNotEmpty();
+        return collect($this->poll($host)->assertOk()->json('data.audience.queue'))->pluck('stage', 'name')->all();
+    }
+
+    private function stageOf(array $joined): ?string
+    {
+        return MeetParticipant::where('peerId', $joined['peerId'])->value('stage');
+    }
+
+    /**
+     * $count guests brought up by the host, all on the stage.
+     *
+     * @param  array<string, mixed>  $host
+     * @return list<array<string, mixed>>
+     */
+    private function bringUp(MeetRoom $room, array $host, int $count): array
+    {
+        $guests = $this->fillWithGuests($room, $count);
+        foreach ($guests as $guest) {
+            $this->stage($host, ['action' => 'invite', 'peerId' => $guest['peerId']])->assertOk()->assertJsonPath('data.place', 'invited');
+            $this->stage($guest, ['action' => 'accept'])->assertOk();
+        }
+
+        return $guests;
     }
 
     public function test_guests_join_the_audience_and_hosts_can_talk(): void
@@ -77,11 +102,15 @@ class WebinarStageTest extends TestCase
         $this->assertSame(['stage' => 'audience', 'hand' => null, 'canPublish' => false], $ana['stage']);
         $this->assertSame('webinar', $ana['room']['mode']);
 
-        $seen = $this->personSeenBy($host, $ana['peerId']);
-        $this->assertSame('audience', $seen['stage']);
-        $this->assertFalse($seen['speaker']);
-        $this->assertTrue($this->personSeenBy($ana, $host['peerId'])['speaker']);
-        $this->poll($ana)->assertOk()->assertJsonPath('data.stage.canPublish', false);
+        $this->assertSame('watch', $ana['room']['engine']);
+        $this->assertNull($ana['scene'], 'The audience sees the stage in the broadcast.');
+
+        // the stage's people list leaves the audience out; hosts get their names on request
+        $seen = $this->poll($host, ['audience' => true])->assertOk()->assertJsonCount(1, 'data.participants');
+        $this->assertSame(1, $seen->json('data.audience.count'));
+        $this->assertSame(['Ana'], array_column($seen->json('data.audience.list'), 'name'));
+        $this->poll($host)->assertOk()->assertJsonMissingPath('data.audience.list');
+        $this->poll($ana)->assertOk()->assertJsonPath('data.stage.canPublish', false)->assertJsonMissingPath('data.participants');
     }
 
     public function test_the_audience_cant_take_the_stage_or_run_it(): void
@@ -94,13 +123,11 @@ class WebinarStageTest extends TestCase
         $this->stage($ana, ['action' => 'invite', 'peerId' => $ana['peerId']])->assertForbidden();
         $this->stage($ana, ['action' => 'back', 'peerId' => $ben['peerId']])->assertForbidden();
         $this->stage($ana, ['action' => 'lowerHand', 'peerId' => $ben['peerId']])->assertForbidden();
-        $this->stage($ana, ['action' => 'openFloor', 'on' => true])->assertForbidden();
         $this->stage($ana, ['action' => 'accept'])->assertStatus(409)
             ->assertJsonPath('message', 'Nobody invited you to the stage (or the invite was taken back).');
         $this->stage($ana, ['action' => 'dance'])->assertStatus(422);
 
-        $this->assertSame('audience', MeetParticipant::where('peerId', $ana['peerId'])->value('stage'));
-        $this->assertFalse((bool) $room->fresh()->settingsArray()['openFloor']);
+        $this->assertSame('audience', $this->stageOf($ana));
     }
 
     public function test_a_raised_hand_an_invitation_and_back_to_the_audience(): void
@@ -112,21 +139,25 @@ class WebinarStageTest extends TestCase
         $hand = $this->stage($ana, ['action' => 'hand'])->assertOk()->json('data.stage');
         $this->assertSame('audience', $hand['stage']);
         $this->assertSame(now()->getTimestampMs(), $hand['hand']);
-        $this->assertSame(now()->getTimestampMs(), $this->personSeenBy($host, $ana['peerId'])['hand']);
+        $this->poll($host)->assertOk()->assertJsonPath('data.audience.queue.0', [
+            'peerId' => $ana['peerId'], 'name' => 'Ana', 'headline' => null, 'stage' => 'audience', 'hand' => now()->getTimestampMs(),
+        ]);
 
         $this->stage($host, ['action' => 'invite', 'peerId' => $ana['peerId']])->assertOk();
         $this->poll($ana)->assertOk()->assertJsonPath('data.stage.stage', 'invited')->assertJsonPath('data.stage.canPublish', false);
 
         $this->stage($ana, ['action' => 'accept'])->assertOk()
             ->assertJsonPath('data.stage', ['stage' => 'on', 'hand' => null, 'canPublish' => true]);
-        $this->assertTrue($this->personSeenBy($host, $ana['peerId'])['speaker']);
+        $seen = $this->personSeenBy($host, $ana['peerId']);
+        $this->assertTrue($seen['speaker']);
+        $this->assertTrue($seen['viaHand'], 'They came up by raising a hand.');
+        $this->assertSame([], $this->line($host));
         $this->assertTrue(MeetMessage::where('roomId', $room->id)->where('body', 'Ana joined the stage')->exists());
 
         $this->stage($host, ['action' => 'back', 'peerId' => $ana['peerId']])->assertOk();
         $this->poll($ana)->assertOk()->assertJsonPath('data.stage', ['stage' => 'audience', 'hand' => null, 'canPublish' => false]);
         $this->assertTrue(MeetMessage::where('roomId', $room->id)->where('body', 'Ana went back to the audience')->exists());
-        // p2p: the browsers enforce it, nothing to tell LiveKit
-        Http::assertNotSent(fn (HttpRequest $request) => str_contains($request->url(), 'livekit'));
+        Http::assertNothingSent();
     }
 
     public function test_declining_leaving_and_lowering_hands(): void
@@ -150,35 +181,109 @@ class WebinarStageTest extends TestCase
         $this->stage($host, ['action' => 'leave'])->assertStatus(409)->assertJsonPath('message', 'Hosts and co-hosts are always on the stage.');
     }
 
-    public function test_the_stage_holds_six_besides_the_hosts(): void
+    public function test_the_stage_holds_ten_hosts_included_and_the_next_one_gets_the_first_free_seat(): void
     {
-        $room = $this->webinar();
+        $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
         $host = $this->joinAsHost($room);
-        $guests = $this->fillWithGuests($room, 7);
-
-        foreach (array_slice($guests, 0, 6) as $guest) {
-            $this->stage($host, ['action' => 'invite', 'peerId' => $guest['peerId']])->assertOk();
-        }
-        $this->stage($host, ['action' => 'invite', 'peerId' => $guests[6]['peerId']])->assertStatus(409)
-            ->assertJsonPath('message', 'The stage is full (6 people besides the hosts). Send someone back to the audience first.');
-
-        $this->stage($host, ['action' => 'back', 'peerId' => $guests[0]['peerId']])->assertOk();
-        $this->stage($host, ['action' => 'invite', 'peerId' => $guests[6]['peerId']])->assertOk();
-    }
-
-    public function test_the_open_floor_lets_everyone_talk(): void
-    {
-        $room = $this->webinar();
-        $host = $this->joinAsHost($room);
+        $speakers = $this->bringUp($room, $host, 9);
         $ana = $this->joinAsGuest($room, 'Ana');
 
-        $this->stage($host, ['action' => 'openFloor', 'on' => true])->assertOk()->assertJsonPath('data.room.settings.openFloor', true);
-        $this->poll($ana)->assertOk()->assertJsonPath('data.stage.canPublish', true);
-        $this->stage($ana, ['action' => 'hand'])->assertStatus(409);
+        $this->stage($host, ['action' => 'invite', 'peerId' => $ana['peerId']])->assertOk()->assertJsonPath('data.place', 'next');
+        $this->assertSame(['Ana' => 'next'], $this->line($host), 'Nobody stepped down yet.');
+        $this->stage($ana, ['action' => 'accept'])->assertStatus(409);
 
-        $this->stage($host, ['action' => 'openFloor', 'on' => false])->assertOk();
-        $this->poll($ana)->assertOk()->assertJsonPath('data.stage.canPublish', false);
-        $this->stage($host, ['action' => 'openFloor'])->assertStatus(422);
+        $this->stage($speakers[0], ['action' => 'leave'])->assertOk();
+        $this->assertSame('invited', $this->stageOf($ana), 'The free seat is theirs at once.');
+        $this->stage($ana, ['action' => 'accept'])->assertOk()->assertJsonPath('data.stage.canPublish', true);
+    }
+
+    public function test_the_owners_seat_is_kept_while_they_are_away(): void
+    {
+        $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
+        $host = $this->joinAsHost($room);
+        $cohost = $this->joinAsGuest($room, 'Cora');
+        $this->hostAction($host, ['action' => 'cohost', 'peerId' => $cohost['peerId']])->assertOk();
+        $this->bringUp($room, $host, 8);
+        $this->postJson(route('meet-api.leave'), [], $this->peerHeaders($host))->assertOk();
+        $ana = $this->joinAsGuest($room, 'Ana');
+
+        $this->stage($cohost, ['action' => 'invite', 'peerId' => $ana['peerId']])->assertOk()->assertJsonPath('data.place', 'next');
+    }
+
+    public function test_no_co_host_is_added_to_a_full_stage(): void
+    {
+        $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
+        $host = $this->joinAsHost($room);
+        $speakers = $this->bringUp($room, $host, 9);
+        $ana = $this->joinAsGuest($room, 'Ana');
+
+        $this->hostAction($host, ['action' => 'cohost', 'peerId' => $ana['peerId']])->assertStatus(409);
+        $this->assertSame('guest', MeetParticipant::where('peerId', $ana['peerId'])->value('role'));
+        // someone who is on the stage already has their seat
+        $this->hostAction($host, ['action' => 'cohost', 'peerId' => $speakers[0]['peerId']])->assertOk();
+    }
+
+    public function test_an_invite_nobody_answers_goes_to_the_next_in_line_only_when_someone_waits(): void
+    {
+        $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
+        $host = $this->joinAsHost($room);
+        $speakers = $this->bringUp($room, $host, 8);
+        $ana = $this->joinAsGuest($room, 'Ana');
+        $ben = $this->joinAsGuest($room, 'Ben');
+        $this->stage($host, ['action' => 'invite', 'peerId' => $ana['peerId']])->assertOk()->assertJsonPath('data.place', 'invited');
+
+        $this->travel(20)->seconds();
+        collect($speakers)->each(fn (array $speaker) => $this->poll($speaker)->assertOk());
+        $this->poll($host)->assertOk();
+        $this->travel(20)->seconds();
+        collect($speakers)->each(fn (array $speaker) => $this->poll($speaker)->assertOk());
+        $this->poll($host)->assertOk();
+        $this->travel(20)->seconds();
+        $this->assertSame(['Ana' => 'invited'], $this->line($host), 'Nobody else waits: Ana may take her time.');
+
+        $this->stage($host, ['action' => 'invite', 'peerId' => $ben['peerId']])->assertOk()->assertJsonPath('data.place', 'invited');
+        $this->assertSame(['Ben' => 'invited'], $this->line($host));
+        $this->assertSame('audience', $this->stageOf($ana));
+    }
+
+    public function test_with_auto_stage_raised_hands_come_up_in_order_without_a_host(): void
+    {
+        $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
+        $host = $this->joinAsHost($room);
+        $speakers = $this->bringUp($room, $host, 8);
+        [$ana, $ben] = [$this->joinAsGuest($room, 'Ana'), $this->joinAsGuest($room, 'Ben')];
+
+        $this->stage($ben, ['action' => 'hand'])->assertOk();
+        $this->travel(2)->seconds();
+        $this->stage($ana, ['action' => 'hand'])->assertOk();
+        $this->assertSame(['Ben' => 'audience', 'Ana' => 'audience'], $this->line($host), 'Off: the host decides.');
+
+        $this->hostAction($host, ['action' => 'settings', 'settings' => ['autoStage' => true]])->assertOk();
+        $this->assertSame(['Ben' => 'invited', 'Ana' => 'audience'], $this->line($host), 'One seat is free: the first hand gets it.');
+
+        $this->stage($speakers[0], ['action' => 'leave'])->assertOk();
+        $this->assertSame('invited', $this->stageOf($ana));
+    }
+
+    public function test_a_reload_keeps_the_place_on_the_stage_for_a_minute(): void
+    {
+        $room = $this->webinar();
+        $host = $this->joinAsHost($room);
+        [$ana] = $this->bringUp($room, $host, 1);
+        $rejoin = ['rejoin' => ['peerId' => $ana['peerId'], 'secret' => $ana['secret']]];
+
+        $this->postJson(route('meet-api.leave'), [], $this->peerHeaders($ana))->assertOk();
+        $this->travel(20)->seconds();
+        $this->poll($host)->assertOk();
+        $this->join($room, 'Ana', $rejoin)->assertOk()->assertJsonPath('data.stage.stage', 'on');
+
+        $this->postJson(route('meet-api.leave'), [], $this->peerHeaders($ana))->assertOk();
+        foreach ([20, 40, 60] as $seconds) {
+            $this->travel(20)->seconds();
+            $this->poll($host)->assertOk();
+        }
+        $this->travel(5)->seconds();
+        $this->join($room, 'Ana', $rejoin)->assertOk()->assertJsonPath('data.stage.stage', 'audience')->assertJsonPath('data.room.engine', 'watch');
     }
 
     public function test_meetings_have_no_stage(): void
@@ -192,36 +297,15 @@ class WebinarStageTest extends TestCase
             ->assertJsonPath('message', 'This meeting has no stage: everyone can talk.');
     }
 
-    public function test_on_livekit_the_audience_cant_publish_until_it_is_on_stage(): void
+    public function test_nobody_in_a_webinar_gets_a_livekit_token(): void
     {
         $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
         $host = $this->joinAsHost($room);
-        $room->refresh();
-        MeetRooms::switchEngine($room, 'livekit');
-        $ana = $this->joinAsGuest($room, 'Ana');
-        $ben = $this->joinAsGuest($room, 'Ben');
+        $this->fillWithGuests($room, 11);
+        $this->poll($host)->assertOk()->assertJsonPath('data.room.engine', 'p2p');
 
-        $access = $this->postJson(route('meet-api.livekit-token'), [], $this->peerHeaders($ana))->assertOk()->json('data');
-        $this->assertFalse($access['canPublish']);
-        $this->assertFalse($this->jwtClaims($access['token'])['video']['canPublish']);
-        $this->assertTrue($this->jwtClaims($this->postJson(route('meet-api.livekit-token'), [], $this->peerHeaders($host))->json('data.token'))['video']['canPublish']);
-
-        $this->stage($host, ['action' => 'invite', 'peerId' => $ana['peerId']])->assertOk();
-        $this->assertFalse($this->permissionSent($ana['peerId'], true), 'An invitation alone changes nothing.');
-        $this->stage($ana, ['action' => 'accept'])->assertOk();
-        $this->assertTrue($this->permissionSent($ana['peerId'], true));
-        $this->assertTrue($this->jwtClaims($this->postJson(route('meet-api.livekit-token'), [], $this->peerHeaders($ana))->json('data.token'))['video']['canPublish']);
-
-        $this->stage($host, ['action' => 'back', 'peerId' => $ana['peerId']])->assertOk();
-        $this->assertTrue($this->permissionSent($ana['peerId'], false));
-
-        $this->stage($host, ['action' => 'openFloor', 'on' => true])->assertOk();
-        $this->assertTrue($this->permissionSent($ben['peerId'], true));
-
-        $this->stage($host, ['action' => 'openFloor', 'on' => false])->assertOk();
-        $this->hostAction($host, ['action' => 'cohost', 'peerId' => $ben['peerId']])->assertOk();
-        $this->assertTrue($this->permissionSent($ben['peerId'], true));
-        $this->poll($ben)->assertOk()->assertJsonPath('data.stage.stage', 'host');
+        $this->postJson(route('meet-api.livekit-token'), [], $this->peerHeaders($host))->assertStatus(409);
+        Http::assertNothingSent();
     }
 
     public function test_a_co_host_who_steps_down_goes_back_to_the_audience(): void
