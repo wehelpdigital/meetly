@@ -2,7 +2,8 @@
  * Meetly video editor: the panels on the left (Studio.Panels): Media, Text,
  * Elements, Filters, Effects, Transitions, Sound and Frame. Everything is a
  * picture to click; most of them move while the pointer is over them, and can
- * be dragged onto the timeline.
+ * be dragged onto the timeline. Each effect is a layer on the timeline: over
+ * the selected clip (and only that clip), else over everything under it.
  *
  *   P.show(tab, sub)   opens a tab
  *   P.sync()           after a change or another selection
@@ -557,16 +558,39 @@
     // Effects
     // ------------------------------------------------------------------
 
+    /**
+     * Where an effect goes: { clip: the picture it is only for ({ item, track }) or null, layer: the selected
+     * effect layer or null, span: { start, len } the time it takes, or null for 5 seconds at the playhead }.
+     */
+    function fxContext() {
+        const f = E.selected();
+        if (!f) return { clip: null, layer: null, span: null };
+        const span = { start: f.item.start, len: R.len(f.item) };
+        if (f.item.type === 'fx') return { clip: E.fxClip(f.item), layer: f.item, span };
+        return { clip: isPic(f.item) ? f : null, layer: null, span };
+    }
+    /** What has this effect on in that place: the clip itself (an older edit) and the layers over it, or the layer. */
+    function fxHolders(c, k) {
+        const has = (i) => !!i.fx && Number(i.fx[k]) > 0;
+        if (c.clip) {
+            const clip = c.clip.item;
+            return [clip, ...E.fxOf(clip).filter((l) => l.start < R.end(clip) - 1e-3 && R.end(l) > clip.start + 1e-3)].filter(has);
+        }
+        return c.layer && has(c.layer) ? [c.layer] : [];
+    }
+
     function effects() {
-        const f = P.picTarget(true), sub = subs.effects;
+        const c = fxContext(), sub = subs.effects;
         const keys = Object.keys(R.FX).filter((k) => (sub === 'falling') === (R.FX[k].group === 'particles'));
         const grid = (l) => '<div class="ed-grid is-three">' + l.map((k) => tile('fx', k, R.FX[k].label, 120, 80)).join('') + '</div>';
         let html = '<h2>Effects</h2>' + subtabs({ effects: 'Picture', falling: 'Falling & floating' })
-            + (f ? onWhat(E.nameOf(f.item)) : target(ic('layers') + '<span>Nothing is selected: it goes on a layer over the video, at the playhead.</span>'));
+            + (c.clip ? target(ic('crosshair') + '<span>Only on <b>' + esc(E.nameOf(c.clip.item)) + '</b>: each effect is a layer over it, on the timeline.</span>')
+                : c.span ? target(ic('layers') + '<span>A layer over everything under it, at the time of <b>' + esc(E.nameOf(E.selected().item)) + '</b>.</span>')
+                    : target(ic('layers') + '<span>Nothing is selected: it goes on a layer over the video, at the playhead.</span>'));
         if (sub === 'falling') html += Object.keys(R.SITUATIONS).map((s) => [s, keys.filter((k) => R.FX[k].sit === s)]).filter((x) => x[1].length).map(([s, l]) => '<h3>' + esc(R.SITUATIONS[s]) + '</h3>' + grid(l)).join('');
         else html += grid(keys);
-        box.innerHTML = html + '<p class="ed-hint">Click again to take one off. How strong it is: on the right.</p>';
-        const src = P.sourceOf((f || mainHere() || {}).item);
+        box.innerHTML = html + '<p class="ed-hint">Click again to take one off. How strong it is: on the right. Move or stretch the layer on the timeline to change when.</p>';
+        const src = P.sourceOf((c.clip || mainHere() || {}).item);
         each('[data-use]', (el) => {
             const k = valueOf(el);
             live(el, (g, t, c) => R.fx.paint(g, src, { fx: { [k]: R.FX[k].def } }, c.width, c.height, t), 1.3);
@@ -885,13 +909,25 @@
             });
         }
         if (k === 'fx') {
-            const f = P.picTarget(true);
-            if (!f) return E.addFx({ fx: { [v]: R.FX[v].def } });
-            return E.change(() => {
-                f.item.fx = Object.assign({}, f.item.fx);
-                if (Number(f.item.fx[v]) > 0) delete f.item.fx[v];
-                else f.item.fx[v] = R.FX[v].def;
-            });
+            // dropped on an empty place: a layer at that time
+            if (opts.time !== undefined && !opts.clip) return E.addFx({ fx: { [v]: R.FX[v].def } });
+            const c = fxContext(), have = fxHolders(c, v);
+            if (have.length) {
+                if (opts.clip) return null; // dropped where it is on already
+                // on already: off again, and a layer with nothing left goes
+                return E.change(() => have.forEach((i) => {
+                    i.fx = Object.assign({}, i.fx);
+                    delete i.fx[v];
+                    if (i.type !== 'fx' || !E.fxEmpty(i)) return;
+                    const f = E.find(i.id);
+                    if (f) f.track.items.splice(f.track.items.indexOf(i), 1);
+                    if (st.sel === i.id) st.sel = c.clip ? c.clip.item.id : null;
+                }));
+            }
+            const props = { fx: { [v]: R.FX[v].def } };
+            if (c.span) Object.assign(props, { start: c.span.start, out: c.span.len });
+            if (c.clip) Object.assign(props, { on: E.rootOf(c.clip.item), fadeIn: 0, fadeOut: 0 });
+            return E.addFx(props);
         }
         if (k === 'trans') {
             const c = P.cutTarget();
@@ -950,13 +986,13 @@
     };
     /** Which tiles are on. */
     function mark() {
-        const f = P.picTarget(P.tab === 'effects'), c = P.tab === 'transitions' ? P.cutTarget() : null;
+        const f = P.picTarget(), c = P.tab === 'transitions' ? P.cutTarget() : null, fc = P.tab === 'effects' ? fxContext() : null;
         each('.ed-tile[data-use]', (el) => {
             const { k, v } = JSON.parse(el.getAttribute('data-use'));
             let is = false;
             if (k === 'look') is = !!f && (f.item.look || 'none') === v && !(v === 'none' && f.item.lut);
             else if (k === 'cube') is = !!f && !!f.item.lut && f.item.lut.id === v;
-            else if (k === 'fx') is = !!f && !!f.item.fx && Number(f.item.fx[v]) > 0;
+            else if (k === 'fx') is = !!fc && fxHolders(fc, v).length > 0;
             else if (k === 'trans') is = !!c && ((c.item.trans && c.item.trans.type) || 'none') === v;
             else if (k === 'letters') {
                 const s = E.selected();

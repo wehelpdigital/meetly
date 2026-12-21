@@ -22,7 +22,8 @@
  * The video editor (recordings/edit) adds:
  *   crop: { l, t, r, b } (fractions cut from each side), adj, key, lut (colour: studio-grade.js), mask, blend, box.h
  *   (a picture cut to fill a box of its own shape), keys: [{ t, ...pose }] (keyframes, R.keyed), text variant 'free'
- *   (font, weight, background, outline...), and the item types 'shape' and 'blur' (studio-layers.js).
+ *   (font, weight, background, outline...), the item types 'shape' and 'blur' (studio-layers.js), and effect layers
+ *   (type 'fx') made for one clip: on (that clip's root or id), drawn with the clip (studio-fx.js F.onClip).
  */
 (function () {
     'use strict';
@@ -469,6 +470,8 @@
         ctx.fillStyle = project.background || '#000000';
         ctx.fillRect(0, 0, W, H);
         if (env.bounds) env.bounds.clear();
+        // the effect layers made for one clip, put on that clip as it is drawn (studio-fx.js)
+        R.clipFx = R.fx && R.fx.clipLayers ? R.fx.clipLayers(project, t) : null;
 
         for (const track of R.drawOrder(project)) {
             if (track.hidden) continue;
@@ -494,8 +497,8 @@
                     } else if (item.type === 'shape') {
                         if (R.layers) R.layers.drawShape(ctx, item, t, W, H, env);
                     } else if (item.type === 'fx') {
-                        // an effect layer: changes everything drawn under it
-                        if (R.fx) R.fx.drawLayer(ctx, item, t, W, H, env);
+                        // an effect layer: changes everything drawn under it (one made for a clip: that clip, as it is drawn)
+                        if (R.fx && !item.on) R.fx.drawLayer(ctx, item, t, W, H, env);
                     } else if (item.type === 'text') {
                         R.drawText(ctx, item, t, project, env);
                     } else if (item.type === 'sticker') {
@@ -515,6 +518,7 @@
                 }
             }
         }
+        R.clipFx = null;
         ctx.restore();
     };
 
@@ -538,6 +542,7 @@
      * transition moves it ({ alpha, dx, dy, scale, rot, blur, clip(ctx) }).
      */
     R.drawMain = function (ctx, item, src, t, W, H, env, mod) {
+        if (R.clipFx) item = R.fx.onClip(item);
         const a = R.anim(item, t, W, H);
         if (mod) {
             a.alpha *= mod.alpha === undefined ? 1 : mod.alpha;
@@ -604,6 +609,7 @@
 
     /** A picture or video on top: placed by its box, keeps its own shape. */
     R.drawOverlay = function (ctx, item, src, t, W, H, env) {
+        if (R.clipFx) item = R.fx.onClip(item);
         const box = item.box || { x: 0.5, y: 0.5, w: 0.5, rot: 0 };
         const w = box.w * W;
         // its own shape, or cut to fill a box of another one (box.h, a fraction of the frame's height)

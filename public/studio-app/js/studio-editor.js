@@ -14,6 +14,8 @@
  *   link: when the main video is cut, what is on top of it moves along with the moment it belongs to.
  * Items add: root (parts cut from one clip share it), whole (lasts as long as the video), role ('music' |
  *   'voice'), pitch, voice, duck (studio-sound.js).
+ * Effects are layers on the timeline (type 'fx'). One made for a clip carries on (the clip's root or id) and changes
+ *   only that clip (studio-fx.js); it goes when the clip goes, and comes along when the clip is copied.
  */
 (function () {
     'use strict';
@@ -168,6 +170,43 @@
     // Changes and undo
     // ------------------------------------------------------------------
 
+    /** Effect layers made for a clip that is gone go too. */
+    function dropOrphans() {
+        const refs = new Set();
+        for (const t of st.p.tracks) for (const i of t.items) if (i.type !== 'fx') (refs.add(i.id), i.root && refs.add(i.root));
+        const lost = (i) => i.type === 'fx' && i.on && !refs.has(i.on);
+        for (const t of st.p.tracks) if (t.items.some(lost)) t.items = t.items.filter((i) => !lost(i));
+    }
+
+    /** The effect layers made for a clip (any of its parts). */
+    E.fxOf = function (item) {
+        const ref = rootOf(item), out = [];
+        for (const t of st.p.tracks) for (const i of t.items) if (i.type === 'fx' && i.on && (i.on === ref || i.on === item.id)) out.push(i);
+        return out;
+    };
+    E.rootOf = rootOf;
+    /** The clip an effect layer was made for (the part of it under the layer, when it was cut), or null. */
+    E.fxClip = function (layer) {
+        if (!layer || !layer.on) return null;
+        let first = null;
+        for (const t of st.p.tracks) {
+            for (const i of t.items) {
+                if (i.type === 'fx' || (i.id !== layer.on && i.root !== layer.on)) continue;
+                if (i.start < R.end(layer) && R.end(i) > layer.start) return { item: i, track: t };
+                first = first || { item: i, track: t };
+            }
+        }
+        return first;
+    };
+    /** The main clip under the start of a layer, or null. */
+    E.clipUnder = (layer) => {
+        const item = E.main().items.find((i) => R.isActive(i, layer.start + 0.01));
+        return item ? { item, track: E.main() } : null;
+    };
+    /** Has an effect layer nothing left to change? */
+    E.fxEmpty = (item) => !Object.keys(item.fx || {}).some((k) => R.FX[k] && Number(item.fx[k]) > 0) && !(item.look && item.look !== 'none' && R.LOOKS[item.look])
+        && !(item.lut && item.lut.id) && !Object.values(item.adj || {}).some((v) => Number(v)) && !(Number((item.filters || {}).blur) > 0);
+
     let pending = null;
     /** Before a change (once per gesture). */
     E.begin = function () {
@@ -184,6 +223,7 @@
             const before = JSON.parse(pending);
             if (!opts.linked) follow(before);
             stretchWhole();
+            dropOrphans();
             // a layer with nothing left on it goes
             st.p.tracks = st.p.tracks.filter((t) => t.type === 'main' || t.items.length);
             if (pending !== JSON.stringify(st.p)) {
@@ -1489,7 +1529,7 @@
         const a = part(item, item.start, t), b = part(item, t, R.end(item));
         const root = rootOf(item);
         b.id = Studio.uid();
-        if (item.type === 'video' || item.type === 'audio') (a.root = root), (b.root = root);
+        if (item.type === 'video' || item.type === 'audio' || item.type === 'image') (a.root = root), (b.root = root);
         const i = track.items.indexOf(item);
         Object.keys(item).forEach((k) => delete item[k]);
         Object.assign(item, a);
@@ -1656,6 +1696,16 @@
         if (!list.length) return;
         E.change(() => {
             for (const f of list) f.track.items.splice(f.track.items.indexOf(f.item), 1);
+            // the effects made for a clip that goes, over it, go too (unless another part of it is under them)
+            for (const { item } of list) {
+                if (item.type !== 'video' && item.type !== 'image') continue;
+                for (const l of E.fxOf(item)) {
+                    if (!(l.start < R.end(item) - 1e-3 && R.end(l) > item.start + 1e-3)) continue;
+                    const other = E.fxClip(l), f = E.find(l.id);
+                    if (other && other.item.start < R.end(l) - 1e-3 && R.end(other.item) > l.start + 1e-3) continue;
+                    if (f && !f.track.locked) f.track.items.splice(f.track.items.indexOf(l), 1);
+                }
+            }
             st.sel = null;
             st.also.clear();
         });
@@ -1675,17 +1725,19 @@
         delete n.root;
         return n;
     }
-    /** Puts copies in (inside a change) and selects them. */
+    /** Puts copies in (inside a change) and selects them. A clip's copy has copies of its effect layers. */
     function drop(list, at) {
-        const made = [];
+        const made = [], pairs = [];
         const mains = list.filter((x) => x.main);
         if (mains.length) {
             const i = E.indexAt(at);
             E.main().items.splice(i, 0, ...mains.map((x) => {
                 const n = fresh(x.item);
                 made.push(n);
+                pairs.push([x.item, n]);
                 return n;
             }));
+            pack();
         }
         for (const x of list) {
             if (x.main) continue;
@@ -1693,6 +1745,22 @@
             n.start = Math.max(0, at + x.off);
             trackFor(n).items.push(n);
             made.push(n);
+            pairs.push([x.item, n]);
+        }
+        const copied = new Map(pairs.map(([a, n]) => [a.id, n]));
+        for (const [a, n] of pairs) {
+            if (n.type !== 'video' && n.type !== 'image') continue;
+            // the layers over this part of the clip, not over others cut from it
+            for (const l of E.fxOf(a).filter((x) => x.start < R.end(a) - 1e-3 && R.end(x) > a.start + 1e-3)) {
+                const c = copied.get(l.id);
+                if (c) c.on = n.id; // copied along with it
+                else if (!made.includes(l)) {
+                    const fx = fresh(l);
+                    fx.on = n.id;
+                    fx.start = Math.max(0, n.start + (l.start - a.start));
+                    trackFor(fx).items.push(fx);
+                }
+            }
         }
         st.sel = made[0] ? made[0].id : null;
         st.also = new Set(made.slice(1).map((i) => i.id));

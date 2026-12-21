@@ -148,7 +148,11 @@
                 + slide('Fades in', 'fadeIn', 0, 5, 0.1, 0, 's') + slide('Fades out', 'fadeOut', 0, 5, 0.1, 0, 's')) + timing(item) + layer(item, track);
         },
         fx(item, track) {
-            return group('Layer over the video', slide('Strength', 'opacity', 0, 1, 0.01, 1, 'pct') + slide('Fades in', 'fadeIn', 0, 5, 0.1, 0, 's') + slide('Fades out', 'fadeOut', 0, 5, 0.1, 0, 's') + hint('It changes everything on the rows under it. Texts on the rows above stay as they are.')) + effectList(item) + timing(item) + layer(item, track);
+            const clip = E.fxClip(item);
+            return group(clip ? 'Effect on a clip' : 'Layer over the video', (clip ? '<div class="ed-now">' + ic('link') + '<b title="' + esc('Only on ' + E.nameOf(clip.item)) + '">Only on ' + esc(E.nameOf(clip.item)) + '</b>' + act('fxall', '', 'Everything', 'is-small', 'Change everything on the rows under it instead') + '</div>' : '')
+                + slide('Strength', 'opacity', 0, 1, 0.01, 1, 'pct') + slide('Fades in', 'fadeIn', 0, 5, 0.1, 0, 's') + slide('Fades out', 'fadeOut', 0, 5, 0.1, 0, 's')
+                + hint(clip ? 'It changes only that clip, while both are on. Move or stretch it on the timeline to change when.' : 'It changes everything on the rows under it. Texts on the rows above stay as they are.')
+                + (!clip && E.clipUnder(item) ? act('fxclip', 'crosshair', 'Only on the clip under it', 'is-wide') : '')) + effectList(item) + timing(item) + layer(item, track);
         },
         audio: (item) => soundOf(item) + timing(item),
         sfx: (item) => soundOf(item) + timing(item),
@@ -163,7 +167,12 @@
 
     function effectList(item) {
         const on = Object.keys(item.fx || {}).filter((k) => R.FX[k] && Number(item.fx[k]) > 0);
-        return group('Effects', on.map((k) => '<div class="ed-fxrow">' + slide(esc(R.FX[k].label), 'fx.' + k, 0.05, 1, 0.01, R.FX[k].def, 'pct') + '<button type="button" data-fxoff="' + k + '" title="Take it off" aria-label="Take ' + esc(R.FX[k].label) + ' off">' + ic('x') + '</button></div>').join('') + act('effects', 'plus', on.length ? 'Another effect' : 'Add an effect', 'is-wide'));
+        // a clip's effects are layers over it: one click selects one on the timeline
+        const layers = isPic(item) ? E.fxOf(item).filter((l) => l.start < R.end(item) - 1e-3 && R.end(l) > item.start + 1e-3) : [];
+        return group('Effects', on.map((k) => '<div class="ed-fxrow">' + slide(esc(R.FX[k].label), 'fx.' + k, 0.05, 1, 0.01, R.FX[k].def, 'pct') + '<button type="button" data-fxoff="' + k + '" title="Take it off" aria-label="Take ' + esc(R.FX[k].label) + ' off">' + ic('x') + '</button></div>').join('')
+            + layers.map((l) => '<button type="button" class="ed-btn is-wide ed-fxlayer" data-pick="' + esc(l.id) + '" title="Select it on the timeline">' + ic('sparkles') + '<span>' + esc(E.nameOf(l)) + '</span>' + ic('chevron-right') + '</button>').join('')
+            + (isPic(item) ? hint('An effect you add is a layer over this clip, on the timeline. Move or stretch it there to change when.') : '')
+            + act('effects', 'plus', on.length || layers.length ? 'Another effect' : 'Add an effect', 'is-wide'));
     }
 
     function colour(item) {
@@ -384,6 +393,11 @@
     const ACTS = {
         dup: () => E.duplicate(), del: () => E.remove(), left: () => E.turn(-90), right: () => E.turn(90), up: () => E.layerStep(-1), down: () => E.layerStep(1), 'to-layer': () => E.toLayer(), 'to-main': () => E.toMain(),
         freeze: () => E.freeze(3), silences: () => ui.silences(), detach: () => E.detach(), filters: () => P.show('filters'), effects: () => P.show('effects'),
+        fxall: (i) => E.change(() => delete i.on),
+        fxclip: (i) => {
+            const c = E.clipUnder(i);
+            if (c) E.change(() => (i.on = E.rootOf(c.item)));
+        },
         replace: (i) => ui.replace(i), repeat: (i) => E.repeatSound(i), find: (i) => ui.relink(i.mediaId), key: (i) => E.toggleKey(i),
         'key-none': (i) => E.change(() => {
             const pose = E.poseNow(i);
@@ -492,9 +506,13 @@
                 return I.draw();
             }
             if (at('data-act')) return ACTS[at('data-act')](item);
+            if (at('data-pick')) return E.select(at('data-pick'));
             if (at('data-fxoff')) return E.change(() => {
                 item.fx = Object.assign({}, item.fx);
                 delete item.fx[at('data-fxoff')];
+                // an effect layer with nothing left goes
+                const f = item.type === 'fx' && E.fxEmpty(item) ? E.find(item.id) : null;
+                if (f) f.track.items.splice(f.track.items.indexOf(f.item), 1);
             });
             if (at('data-flip')) return E.change(() => (item[at('data-flip')] = !item[at('data-flip')]));
             if (at('data-tog')) return E.change(() => {

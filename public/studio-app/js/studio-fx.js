@@ -8,7 +8,9 @@
  *     soft glow, light leak, RGB split, glitch, VHS, old film, camera shake,
  *     pixelate, cinema bars, snow, confetti, sparkles, bokeh, hearts;
  *   - effect layers (items of type 'fx' on an overlay track): the same
- *     filters and effects over everything drawn under that track;
+ *     filters and effects over everything drawn under that track; one made
+ *     for a clip (item.on: the clip's root or id) changes only that clip, while
+ *     both are on (F.clipLayers, F.onClip);
  *   - transitions between main-track clips (clip.trans = { type, dur }, from
  *     the clip before into this one; R.TRANSITIONS). The clip before shows on
  *     under the next one for the transition's length (R.tailOf), playing on
@@ -561,12 +563,63 @@
         ctx.drawImage(L, area.x, area.y, area.w, area.h);
     };
 
-    /** An effect layer: its filter and effects over everything drawn so far. */
-    F.drawLayer = function (ctx, item, t) {
+    /** How strongly an effect layer acts at t: its strength, faded in and out. */
+    function strengthOf(item, t) {
         const local = t - item.start, len = R.len(item);
         let k = item.opacity === undefined ? 1 : clamp(Number(item.opacity), 0, 1);
         if (item.fadeIn > 0 && local < item.fadeIn) k *= clamp(local / item.fadeIn, 0, 1);
         if (item.fadeOut > 0 && len - local < item.fadeOut) k *= clamp((len - local) / item.fadeOut, 0, 1);
+        return k;
+    }
+
+    /**
+     * The effect layers made for one clip that are on at t: Map(the clip's root or id -> [{ l, k }]), or null.
+     * R.renderFrame keeps it in R.clipFx while it draws the frame.
+     */
+    F.clipLayers = function (project, t) {
+        let map = null;
+        for (const track of project.tracks) {
+            if (track.type !== 'overlay' || track.hidden) continue;
+            for (const raw of track.items) {
+                if (raw.type !== 'fx' || !raw.on || !R.isActive(raw, t)) continue;
+                const l = R.keyed(raw, t), k = strengthOf(l, t);
+                if (k <= 0.002) continue;
+                map = map || new Map();
+                if (!map.has(l.on)) map.set(l.on, []);
+                map.get(l.on).push({ l, k });
+            }
+        }
+        return map;
+    };
+
+    /** A clip as it is drawn now: with the filter, colours and effects of the layers made for it (R.clipFx). */
+    F.onClip = function (item) {
+        const map = R.clipFx;
+        if (!map) return item;
+        const list = (map.get(item.id) || []).concat(item.root && item.root !== item.id ? map.get(item.root) || [] : []);
+        if (!list.length) return item;
+        const n = Object.assign({}, item, { fx: Object.assign({}, item.fx) });
+        for (const { l, k } of list) {
+            for (const q in l.fx || {}) if (R.FX[q]) n.fx[q] = Math.max(amtOf(n.fx, q), amtOf(l.fx, q) * k);
+            // colours in steps while it fades: each new mix of colours is a table to work out (studio-grade.js)
+            const kc = Math.round(k * 20) / 20;
+            if (l.look && l.look !== 'none' && R.LOOKS[l.look]) {
+                n.look = l.look;
+                n.lookAmount = clamp((l.lookAmount === undefined || l.lookAmount === null ? 1 : Number(l.lookAmount)) * kc, 0, 1);
+            }
+            if (l.lut && l.lut.id) n.lut = { id: l.lut.id, amount: clamp((l.lut.amount === undefined ? 1 : Number(l.lut.amount)) * kc, 0, 1) };
+            if (l.adj && R.ADJ) {
+                n.adj = Object.assign({}, n.adj);
+                for (const q in l.adj) if (R.ADJ[q]) n.adj[q] = clamp((Number(n.adj[q]) || 0) + (Number(l.adj[q]) || 0) * kc, R.ADJ[q].min === undefined ? -1 : R.ADJ[q].min, 1);
+            }
+            if (l.filters && Number(l.filters.blur) > 0) n.filters = Object.assign({}, n.filters, { blur: (Number((n.filters || {}).blur) || 0) + Number(l.filters.blur) * k });
+        }
+        return n;
+    };
+
+    /** An effect layer: its filter and effects over everything drawn so far. */
+    F.drawLayer = function (ctx, item, t) {
+        const k = strengthOf(item, t);
         if (k <= 0.002) return;
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);

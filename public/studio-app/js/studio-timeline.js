@@ -2,7 +2,9 @@
  * Meetly video editor: the timeline (part of Studio.E).
  *
  * One row per track, the top row on top of the picture, the main video near
- * the bottom, sounds under it. Only the clips in view are drawn, each with its
+ * the bottom, sounds under it. Effects are layers too, on their own rows; one
+ * made for a clip says so (a link), and a clip with a filter or effects of its
+ * own shows them on it. Only the clips in view are drawn, each with its
  * pictures (Studio.Media.shot) and sound (Studio.Media.peaks) on a canvas as
  * wide as the part of it that is seen, so a two-hour recording cut into
  * hundreds of pieces stays quick.
@@ -149,12 +151,25 @@
         if (w > 26) {
             const pre = (item.type === 'text' ? ic('type') : item.type === 'sfx' ? ic('bell') : item.type === 'audio' ? ic(item.role === 'voice' ? 'mic' : 'music') : item.type === 'video' || item.type === 'image' ? '' : ic(ICONS[item.type]));
             html += '<div class="lb">' + pre + '<span>' + esc(E.nameOf(item)) + '</span>'
+                + (item.type === 'fx' && item.on ? onClip(item) : '') + (item.type === 'video' || item.type === 'image' ? ownLook(item) : '')
                 + (item.speed && item.speed !== 1 ? '<em>' + Math.round(item.speed * 100) / 100 + '×</em>' : '')
                 + (item.muted ? '<em>' + ic('volume-x') + '</em>' : '') + (item.keys && item.keys.length ? '<em>' + ic('diamond') + '</em>' : '') + '</div>';
         }
         if (item.keys && w > 30) html += item.keys.map((k) => (k.t >= 0 && k.t <= R.len(item) ? '<i class="kf" style="left:' + X(k.t) + 'px"></i>' : '')).join('');
         if (w > 26) html += '<span class="hd l"></span><span class="hd r"></span>';
         return html + '</div>';
+    }
+
+    /** On an effect layer made for one clip: which. */
+    function onClip(item) {
+        const c = E.fxClip(item);
+        return c ? '<em class="on" title="' + esc('Only on ' + E.nameOf(c.item)) + '">' + ic('link') + '</em>' : '';
+    }
+    /** On a clip: the filter and effects it has itself (the effects added to it now are layers over it). */
+    function ownLook(item) {
+        const look = item.lut && item.lut.id ? ((E.cubes || []).find((c) => c.id === item.lut.id) || { name: 'Filter file' }).name : item.look && item.look !== 'none' && R.LOOKS[item.look] ? R.LOOKS[item.look].label : '';
+        const fx = Object.keys(item.fx || {}).filter((k) => R.FX[k] && Number(item.fx[k]) > 0).map((k) => R.FX[k].label);
+        return (look ? '<em title="' + esc('Filter: ' + look) + '">' + ic('palette') + '</em>' : '') + (fx.length ? '<em title="' + esc('Effects: ' + fx.join(', ')) + '">' + ic('sparkles') + '</em>' : '');
     }
 
     /** The pictures and the sound of the clips on the screen. */
