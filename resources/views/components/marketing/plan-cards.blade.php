@@ -50,7 +50,7 @@
                     [true, $plan['monthlyMinutes'] > 0 ? Plans::monthlyLabel($plan['monthlyMinutes']) . ', counted only while you are both in' : '<strong>' . Plans::monthlyLabel($plan['monthlyMinutes']) . '</strong>'],
                     [true, Plans::meetingLengthLabel($plan['maxMeetingMinutes']) . ' on a meeting'],
                     [true, Plans::storageLabel($plan['storageMb']) . ' storage for your library'],
-                    [! $plan['watermark'], $plan['watermark'] ? 'Small Meetly mark on recordings & live streams' : 'No Meetly mark on recordings or live streams'],
+                    [! $plan['watermark'], $plan['watermark'] ? 'Small Meetly mark on meetings, recordings & live streams' : 'No Meetly mark on meetings, recordings or live streams'],
                 ];
             @endphp
             <div @class([

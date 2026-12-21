@@ -24,9 +24,10 @@
  *          ctas: calls to action (subscribe, like, comment, follow...) and when they show (meet-cta.js)}
  *
  * Meetly: the fallback look is Meetly's (violet #6E5BFF, coral #FF5C4D, ink
- * #0F1024, Plus Jakarta Sans); a Free plan's recordings and live videos carry
- * a small "Made with Meetly" mark (C.watermark, drawn while this browser
- * records or sends the meeting live).
+ * #0F1024, Plus Jakarta Sans); a meeting of a Free plan carries a small
+ * "Made with Meetly" mark (C.watermark, the owner's plan): on everyone's
+ * stage, and so in its recordings, live videos and webinar broadcast. It is
+ * drawn last, over every layer, effect and pop-up of the scene.
  */
 (function () {
     'use strict';
@@ -860,13 +861,12 @@
     const filmed = () => (Meet.live && Meet.live.running()) || (Meet.cast && Meet.cast.running()) || (Meet.recorder && ['starting', 'recording', 'paused'].includes(Meet.recorder.state));
 
     /**
-     * "Made with Meetly" (Free plan), bottom right, while this browser
-     * records or goes live to other platforms: that video carries it; the
-     * meeting itself, and a webinar's audience inside Meetly, do not need it.
+     * "Made with Meetly" (Free plan), bottom right, all the time: drawn after
+     * everything else, from a clean drawing state, so no layer, effect or
+     * pop-up of a scene can cover, hide or change it.
      */
-    const marked = () => !!C.watermark && ((Meet.live && Meet.live.running()) || (Meet.recorder && ['starting', 'recording', 'paused'].includes(Meet.recorder.state)));
     function drawWatermark(g) {
-        if (!marked() || !R) return;
+        if (!C.watermark || !R) return;
         // above the banner when there is one
         R.drawMeetlyMark(g, S.W, S.H, S.scene.banner ? S.H * 0.075 : 0);
     }
@@ -1325,8 +1325,9 @@
         if (S.drawCallouts) S.drawCallouts(g, t);
         drawLogo(g);
         drawReactions(g, now);
-        drawWatermark(g);
         g.restore();
+        // after the restore: whatever the scene left set (a clip, a filter, a blend) is gone
+        drawWatermark(g);
         Meet.emit('rendered');
     };
     /** The stage before the Studio's scenes: one auto layout over the whole stage, tiles gliding to their places. */

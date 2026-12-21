@@ -9,7 +9,8 @@
  * goes full screen when the browser allows it, else it fills the window.
  * A screen share plays its own live video; a deck draws the current slide at
  * the size of the screen and follows the presenter's slide changes.
- * Esc, the Close button or leaving full screen closes it.
+ * Esc, the Close button or leaving full screen closes it. A Free plan's
+ * meeting shows its "Made with Meetly" mark here too, as on the stage.
  */
 (function () {
     'use strict';
@@ -75,6 +76,12 @@
     // ------------------------------------------------------------------
 
     let viewEl = null, videoEl = null, canvasEl = null, nameEl = null, navEl = null, posEl = null;
+    /** The Meetly mark (resources/views/components/brand/mark.blade.php) and its words, bottom right. */
+    const MARK = '<div class="mt-expand-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><defs><linearGradient id="mtExpandMarkG" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">'
+        + '<stop stop-color="#8B78FF"/><stop offset=".55" stop-color="#5B45F2"/><stop offset="1" stop-color="#3D2CA8"/></linearGradient></defs>'
+        + '<rect width="64" height="64" rx="18" fill="url(#mtExpandMarkG)"/><path d="M16.5 45V31.75a7.75 7.75 0 0 1 15.5 0V45M32 31.75a7.75 7.75 0 0 1 15.5 0V45" fill="none" stroke="#fff" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>'
+        + '<circle cx="48.5" cy="15.5" r="6.5" fill="#FF5C4D" stroke="#fff" stroke-width="2.6"/></svg>Made with Meetly</div>';
+
     function ensureView() {
         if (viewEl) return viewEl;
         viewEl = document.createElement('div');
@@ -86,7 +93,8 @@
         viewEl.setAttribute('aria-label', 'Expanded view');
         viewEl.innerHTML = '<div class="mt-expand-top"><strong class="mt-expand-name"></strong><span class="mt-expand-only"><i class="bx bx-show"></i> Only you see this</span>'
             + '<button type="button" class="mt-expand-close" data-x="close" title="Close (Esc)"><i class="bx bx-exit-fullscreen"></i><span>Close</span></button></div>'
-            + '<div class="mt-expand-body"><video class="mt-expand-video" muted playsinline autoplay hidden></video><canvas class="mt-expand-canvas" hidden></canvas></div>'
+            + '<div class="mt-expand-body"><video class="mt-expand-video" muted playsinline autoplay hidden></video><canvas class="mt-expand-canvas" hidden></canvas>'
+            + (Meet.C.watermark ? MARK : '') + '</div>'
             + '<div class="mt-expand-nav" hidden><button type="button" data-x="prev" title="Previous slide (←)" aria-label="Previous slide"><i class="bx bx-chevron-left"></i></button>'
             + '<span class="mt-expand-pos" aria-live="polite"></span>'
             + '<button type="button" data-x="next" title="Next slide (→)" aria-label="Next slide"><i class="bx bx-chevron-right"></i></button></div>';

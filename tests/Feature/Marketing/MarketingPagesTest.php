@@ -160,8 +160,8 @@ class MarketingPagesTest extends TestCase
         foreach ($features as $feature) {
             $this->assertSame(2, substr_count($response->getContent(), '<span>'.e($feature).'</span>'), $feature.' should be on both plan cards.');
         }
-        $response->assertSee('Small Meetly mark on recordings & live streams', false)
-            ->assertSee('No Meetly mark on recordings or live streams')
+        $response->assertSee('Small Meetly mark on meetings, recordings & live streams', false)
+            ->assertSee('No Meetly mark on meetings, recordings or live streams')
             ->assertDontSee('aria-label="Not included"', false);
     }
 

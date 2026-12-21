@@ -11,7 +11,7 @@
     $rows = [
         [
             'label' => 'Free plan',
-            'meetly' => $onFree . ', no cut-off in the middle of a call. <strong>Every feature included</strong>; a small Meetly mark on recordings and live streams',
+            'meetly' => $onFree . ', no cut-off in the middle of a call. <strong>Every feature included</strong>; a small Meetly mark on meetings, recordings and live streams',
             'zoom' => 'Basic: up to 100 participants, 40 min per meeting',
             'meet' => 'Up to 100 participants; 60 min when 3+ people join (1:1 calls up to 24 h)',
             'teams' => 'Teams (free): up to 100 participants for 60 min; for personal use',

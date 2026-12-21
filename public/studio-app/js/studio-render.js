@@ -2891,14 +2891,23 @@
 
     /**
      * "Made with Meetly", bottom right of a W×H picture: what a Free plan's
-     * recordings, live videos (meet-stage.js) and edited videos (the video
-     * editor) carry. lift raises it (px), over a banner along the bottom.
+     * meetings (meet-stage.js) and edited videos (the video editor) carry.
+     * lift raises it (px), over a banner along the bottom. It starts from a
+     * clean drawing state, so nothing drawn before can turn, blend or blur it.
      */
     R.drawMeetlyMark = function (g, W, H, lift) {
         const u = Math.min(W, H);
         const px = u * 0.024, m = u * 0.03;
         const label = 'Made with Meetly';
         g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'source-over';
+        g.filter = 'none';
+        g.shadowColor = 'transparent';
+        g.shadowBlur = 0;
+        g.shadowOffsetX = g.shadowOffsetY = 0;
+        g.setLineDash([]);
+        if ('letterSpacing' in g) g.letterSpacing = '0px';
         g.font = font(700, px, 'Plus Jakarta Sans');
         const tw = g.measureText(label).width;
         const ic = px * 1.35, pad = px * 0.55;

@@ -290,7 +290,7 @@ class MarketingController extends Controller
         return [
             [
                 'q' => 'What is the difference between '.$free['name'].' and '.$starter['name'].'?',
-                'a' => 'Not the features: both plans have all of them. '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', and puts a small Meetly mark on your recordings, edited videos and live streams. '.$starter['name'].' holds up to '.$starter['maxParticipants'].' people, has no monthly limit and no mark, and comes with '.Plans::storageLabel($starter['storageMb']).' of storage instead of '.Plans::storageLabel($free['storageMb']).'.',
+                'a' => 'Not the features: both plans have all of them. '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', and puts a small Meetly mark on your meetings, recordings, edited videos and live streams. '.$starter['name'].' holds up to '.$starter['maxParticipants'].' people, has no monthly limit and no mark, and comes with '.Plans::storageLabel($starter['storageMb']).' of storage instead of '.Plans::storageLabel($free['storageMb']).'.',
             ],
             [
                 'q' => 'How do the '.number_format($free['monthlyMinutes']).' free minutes work?',
@@ -387,7 +387,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Is the Live Studio included on the Free plan?',
-                'a' => 'Yes. The Live Studio and recording come with every plan, including Free. On Free, recordings and live streams show a small Meetly mark.',
+                'a' => 'Yes. The Live Studio and recording come with every plan, including Free. On Free, the meeting, its recordings and its live streams show a small Meetly mark.',
             ],
             [
                 'q' => 'What happens if my browser crashes while recording?',
