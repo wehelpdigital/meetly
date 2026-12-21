@@ -178,6 +178,28 @@ class JoinPageTest extends TestCase
             ->assertSeeInOrder(['meet-app/js/meet-filters.js', 'meet-app/js/meet-beauty.js', 'meet-app/js/meet-media.js'], false);
     }
 
+    public function test_a_free_account_s_webinar_on_webinar_time_shows_no_meetly_mark(): void
+    {
+        $owner = User::factory()->create();
+        $this->giveWebinarTime($owner, 120);
+        $bigWebinar = $this->webinarRoom($owner, minutes: 0);
+        $smallWebinar = $this->webinarRoom($owner, maxPeople: 2, minutes: 0);
+        $meeting = $this->meetRoom($owner);
+        $unpaidOwner = User::factory()->create();
+        $unpaidWebinar = $this->webinarRoom($unpaidOwner, minutes: 0);
+
+        $this->assertFalse($this->roomConfig($this->get(route('room', $bigWebinar->code))->getContent())['watermark']);
+        $this->assertTrue($this->roomConfig($this->get(route('room', $smallWebinar->code))->getContent())['watermark'], 'It needs no webinar time.');
+        $this->assertTrue($this->roomConfig($this->get(route('room', $meeting->code))->getContent())['watermark']);
+        $this->assertTrue($this->roomConfig($this->get(route('room', $unpaidWebinar->code))->getContent())['watermark']);
+
+        // every page on the stage follows the poll: webinar time bought during the webinar takes the mark away
+        $host = $this->joinAsHost($unpaidWebinar);
+        $this->poll($host)->assertOk()->assertJsonPath('data.mark', true);
+        $this->giveWebinarTime($unpaidOwner, 60);
+        $this->poll($host)->assertOk()->assertJsonPath('data.mark', false);
+    }
+
     public function test_a_webinar_page_knows_its_stage(): void
     {
         $room = $this->meetRoom(User::factory()->onPlan('starter')->create(), ['mode' => 'webinar']);

@@ -126,7 +126,7 @@ class MeetRoomController extends Controller
             'fonts' => MeetThemes::FONTS,
             'settings' => array_merge($room->settingsArray(), ['maxPeople' => MeetRooms::maxPeople($room)]),
             'plan' => ['key' => $plan['key'], 'name' => $plan['name'], 'maxMeetingMinutes' => (int) $plan['maxMeetingMinutes']],
-            'watermark' => (bool) $plan['watermark'],
+            'watermark' => MeetRooms::carriesMark($room),
             'segmenter' => [
                 'wasm' => 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
                 'model' => 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',

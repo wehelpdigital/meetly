@@ -271,7 +271,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Can I run webinars on Meetly?',
-                'a' => 'Yes, on any plan, '.$free['name'].' included. For an audience of up to '.$webinar['maxPeople'].' people you buy webinar time: '.WebinarTime::offer().', one price however many people watch. What you do not use stays for next time. A webinar with no more people than your plan holds needs none.',
+                'a' => 'Yes, on any plan, '.$free['name'].' included. For an audience of up to '.$webinar['maxPeople'].' people you buy webinar time: '.WebinarTime::offer().', one price however many people watch. What you do not use stays for next time. A webinar with no more people than your plan holds needs none. A webinar on webinar time shows no Meetly mark, on either plan.',
             ],
             [
                 'q' => 'Can I stream to Facebook, YouTube or TikTok?',

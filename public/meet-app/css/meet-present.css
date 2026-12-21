@@ -69,6 +69,7 @@
     background: rgba(15, 16, 36, .72); color: #fff; font: 700 13px/1 "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif; opacity: .88;
 }
 .mt-expand-mark svg { width: 22px; height: 22px; flex: none; }
+.mt-expand-mark[hidden] { display: none; }
 .mt-expand-nav {
     position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 14px;

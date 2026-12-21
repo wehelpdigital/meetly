@@ -10,7 +10,8 @@
  * A screen share plays its own live video; a deck draws the current slide at
  * the size of the screen and follows the presenter's slide changes.
  * Esc, the Close button or leaving full screen closes it. A Free plan's
- * meeting shows its "Made with Meetly" mark here too, as on the stage.
+ * meeting shows its "Made with Meetly" mark here too, as on the stage
+ * (C.watermark, which a webinar on webinar time turns off).
  */
 (function () {
     'use strict';
@@ -94,7 +95,7 @@
         viewEl.innerHTML = '<div class="mt-expand-top"><strong class="mt-expand-name"></strong><span class="mt-expand-only"><i class="bx bx-show"></i> Only you see this</span>'
             + '<button type="button" class="mt-expand-close" data-x="close" title="Close (Esc)"><i class="bx bx-exit-fullscreen"></i><span>Close</span></button></div>'
             + '<div class="mt-expand-body"><video class="mt-expand-video" muted playsinline autoplay hidden></video><canvas class="mt-expand-canvas" hidden></canvas>'
-            + (Meet.C.watermark ? MARK : '') + '</div>'
+            + MARK + '</div>'
             + '<div class="mt-expand-nav" hidden><button type="button" data-x="prev" title="Previous slide (←)" aria-label="Previous slide"><i class="bx bx-chevron-left"></i></button>'
             + '<span class="mt-expand-pos" aria-live="polite"></span>'
             + '<button type="button" data-x="next" title="Next slide (→)" aria-label="Next slide"><i class="bx bx-chevron-right"></i></button></div>';
@@ -133,6 +134,7 @@
             videoEl.play().catch(() => null);
         }
         navEl.hidden = true;
+        el.querySelector('.mt-expand-mark').hidden = !Meet.C.watermark;
         el.hidden = false;
         hideButton();
         const goFull = el.requestFullscreen || el.webkitRequestFullscreen;

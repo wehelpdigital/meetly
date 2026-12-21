@@ -31,6 +31,9 @@ use Throwable;
  *     connected peer-to-peer, and everyone else watches the broadcast
  *     (WebinarCast; engineFor() tells their page so). Without webinar time it
  *     holds what the plan says.
+ *
+ * The "Made with Meetly" mark (carriesMark) is on the stage of a Free plan's
+ * rooms, but not on a webinar on bought webinar time (onWebinarTime).
  */
 final class MeetRooms
 {
@@ -201,6 +204,30 @@ final class MeetRooms
     public static function canGrow(MeetRoom $room): bool
     {
         return self::ownerActive($room) && self::wantsAudience($room) && WebinarMinutes::leftCached(self::owner($room)) > 0;
+    }
+
+    /**
+     * Is this a webinar on bought webinar time: for more people than the plan holds, with time
+     * left, or in the minutes it is given to finish after the time ran out.
+     */
+    public static function onWebinarTime(MeetRoom $room): bool
+    {
+        if (self::canGrow($room)) {
+            return true;
+        }
+
+        return self::ownerActive($room) && self::wantsAudience($room) && MeetSessions::current($room)?->graceAt !== null;
+    }
+
+    /**
+     * Does the stage show the "Made with Meetly" mark: when the owner's plan puts it on (Free),
+     * except in a webinar on webinar time.
+     */
+    public static function carriesMark(MeetRoom $room): bool
+    {
+        $owner = self::owner($room);
+
+        return (bool) ($owner ? $owner->currentPlan() : Plans::get('free'))['watermark'] && ! self::onWebinarTime($room);
     }
 
     /** The most people the room may hold now: what the plan holds, or the webinar's own number. */

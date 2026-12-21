@@ -379,6 +379,8 @@
             Meet.emit('epoch', d.epochMs);
         }
         told(d);
+        // the stage's "Made with Meetly" mark: a webinar on webinar time has none (meet-stage.js)
+        if (typeof d.mark === 'boolean') C.watermark = d.mark;
         Meet.emit('limit', d.limit || null, d.meter || null);
         if (Array.isArray(d.waiting)) {
             const changed = JSON.stringify(d.waiting.map((w) => w.peerId)) !== JSON.stringify(Meet.waiting.map((w) => w.peerId));

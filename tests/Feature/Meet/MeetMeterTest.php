@@ -202,6 +202,17 @@ class MeetMeterTest extends TestCase
         $this->assertNull($this->lastRun($room)->graceAt);
     }
 
+    public function test_a_free_account_s_webinar_shows_no_meetly_mark_in_its_last_minutes_either(): void
+    {
+        $room = $this->webinarRoom(User::factory()->create(), minutes: 1);
+        $host = $this->joinAsHost($room);
+        $people = [$host, ...$this->fillWithGuests($room, 4)];
+        $this->onAir($host);
+        $this->poll($host)->assertOk()->assertJsonPath('data.mark', false);
+
+        $this->pass(100, $people)->assertJsonPath('data.limit.reason', 'webinarTime')->assertJsonPath('data.mark', false);
+    }
+
     public function test_without_more_the_webinar_ends_and_says_why(): void
     {
         $owner = User::factory()->onPlan('starter')->create();

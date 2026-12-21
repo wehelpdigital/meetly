@@ -25,9 +25,10 @@
  *
  * Meetly: the fallback look is Meetly's (violet #6E5BFF, coral #FF5C4D, ink
  * #0F1024, Plus Jakarta Sans); a meeting of a Free plan carries a small
- * "Made with Meetly" mark (C.watermark, the owner's plan): on everyone's
- * stage, and so in its recordings, live videos and webinar broadcast. It is
- * drawn last, over every layer, effect and pop-up of the scene.
+ * "Made with Meetly" mark (C.watermark, from the room page and every poll):
+ * on everyone's stage, and so in its recordings, live videos and webinar
+ * broadcast. It is drawn last, over every layer, effect and pop-up of the
+ * scene. A webinar on bought webinar time has none, whatever the plan.
  */
 (function () {
     'use strict';

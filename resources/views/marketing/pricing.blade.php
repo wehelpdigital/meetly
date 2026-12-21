@@ -88,7 +88,7 @@
                 <div class="rounded-3xl bg-ink-950 p-7 text-white shadow-lift">
                     <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white"><x-lucide-users class="size-5" /></span>
                     <h3 class="mt-4 font-extrabold">One price, any audience</h3>
-                    <p class="mt-2 text-sm leading-6 text-ink-300">You pay the same for 20 people or {{ $webinar['maxPeople'] }}. {{ WebinarStage::SEATS }} at a time are on the stage and can talk. The rest watch a few seconds behind, chat, react and raise a hand.</p>
+                    <p class="mt-2 text-sm leading-6 text-ink-300">You pay the same for 20 people or {{ $webinar['maxPeople'] }}. {{ WebinarStage::SEATS }} at a time are on the stage and can talk. The rest watch a few seconds behind, chat, react and raise a hand. No Meetly mark, on either plan.</p>
                 </div>
                 <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
                     <span class="grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"><x-lucide-hourglass class="size-5" /></span>
@@ -239,7 +239,7 @@
                     @endforeach
                 </table>
             </div>
-            <p class="mt-4 text-center text-xs text-ink-500">Webinar time: {{ $offer }}, on either plan, for webinars with more people than the plan holds. Live streaming needs a Windows computer with Meetly Streamer.</p>
+            <p class="mt-4 text-center text-xs text-ink-500">Webinar time: {{ $offer }}, on either plan, for webinars with more people than the plan holds; they show no Meetly mark. Live streaming needs a Windows computer with Meetly Streamer.</p>
         </div>
     </section>
 

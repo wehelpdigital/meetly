@@ -364,6 +364,8 @@ class MeetApiController extends Controller
             'live' => LiveStreams::onAir((int) $room->id),
             'limit' => $limits['limit'],
             'meter' => $p->isHost() ? $limits['meter'] : null,
+            // the "Made with Meetly" mark on the stage: off once a webinar runs on webinar time
+            'mark' => MeetRooms::carriesMark($room),
             'stage' => $this->stageOf($room, $p),
             'audience' => $webinar ? $this->audienceFor($request, $room, $p, max(0, $present - count($participants))) : null,
             // is the audience seeing the stage now; and the owner's page: is it (still) the one sending
