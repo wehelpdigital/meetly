@@ -1,0 +1,938 @@
+/*
+ * Meetly video editor: the page (window.STUDIO_EDITOR from resources/views/
+ * recordings/edit.blade.php). The screen it starts with, the bars, windows,
+ * the menu, the keyboard, and saving the finished video. The panels on the
+ * left are studio-panels.js, the settings on the right studio-inspector.js.
+ *
+ * Nothing that is opened here is sent to Meetly: files are read where they
+ * are, and the finished video is written on the person's computer (and, when
+ * they ask for it, sent by this browser to their own Google Drive or Dropbox).
+ */
+(function () {
+    'use strict';
+
+    const Studio = window.Studio;
+    const { E, R, Media: M, Store, Panels: P, Export: X, esc } = Studio;
+    const { st, ui, C, ic } = E;
+    const $ = (id) => document.getElementById(id);
+    const canFolder = typeof window.showDirectoryPicker === 'function' && window.isSecureContext;
+
+    // ------------------------------------------------------------------
+    // Windows, notes, the menu
+    // ------------------------------------------------------------------
+
+    ui.toast = function (type, text) {
+        const box = $('edToasts');
+        if (!box) return;
+        const el = document.createElement('div');
+        el.className = 'ed-toast is-' + type;
+        el.innerHTML = ic({ success: 'check', error: 'circle-alert', warning: 'triangle-alert' }[type] || 'info') + '<span>' + esc(text) + '</span>';
+        box.appendChild(el);
+        while (box.children.length > 2) box.firstChild.remove();
+        setTimeout(() => el.classList.add('is-gone'), type === 'error' ? 9000 : 4500);
+        setTimeout(() => el.remove(), type === 'error' ? 9400 : 4900);
+    };
+
+    /** A window over the page. build(el, close) fills it; resolves with what close() was given. */
+    ui.dialog = function (html, build, opts) {
+        return new Promise((resolve) => {
+            const d = document.createElement('dialog');
+            d.className = 'ed-dlg' + (opts && opts.wide ? ' is-wide' : '');
+            d.innerHTML = html;
+            document.body.appendChild(d);
+            let value = null;
+            const close = (v) => {
+                value = v === undefined ? null : v;
+                d.close();
+            };
+            d.addEventListener('close', () => {
+                d.remove();
+                resolve(value);
+            });
+            d.addEventListener('cancel', (e) => {
+                if (opts && opts.stay && opts.stay()) e.preventDefault();
+            });
+            d.addEventListener('click', (e) => {
+                if (e.target.closest('[data-close]')) close(null);
+            });
+            d.addEventListener('keydown', (e) => e.stopPropagation());
+            if (build) build(d, close);
+            d.showModal();
+            const first = d.querySelector('[autofocus]');
+            if (first) first.focus();
+        });
+    };
+    ui.confirm = (o) => ui.dialog('<h2>' + esc(o.title) + '</h2>' + (o.body ? '<p>' + esc(o.body) + '</p>' : '') + '<div class="ed-acts"><button type="button" class="ed-btn" data-close>' + esc(o.no || 'Cancel') + '</button><button type="button" class="ed-btn ' + (o.danger ? 'is-red' : 'is-main') + '" data-yes autofocus>' + esc(o.ok || 'OK') + '</button></div>',
+        (d, close) => (d.querySelector('[data-yes]').onclick = () => close(true))).then((v) => !!v);
+    ui.ask = (o) => ui.dialog('<form method="dialog"><h2>' + esc(o.title) + '</h2><input class="ed-in" maxlength="' + (o.max || 100) + '" value="' + esc(o.value || '') + '" autofocus><div class="ed-acts"><button type="button" class="ed-btn" data-close>Cancel</button><button type="submit" class="ed-btn is-main">' + esc(o.ok || 'OK') + '</button></div></form>', (d, close) => {
+        const i = d.querySelector('input');
+        i.select();
+        d.querySelector('form').onsubmit = (e) => {
+            e.preventDefault();
+            close(i.value);
+        };
+    });
+
+    /** Waiting, over the whole page. */
+    function wait(text) {
+        const el = $('edWait');
+        el.hidden = !text;
+        if (text) el.innerHTML = '<div>' + ic('loader-circle', 'spin') + '<p>' + esc(text) + '</p></div>';
+    }
+
+    let menuEl = null;
+    const closeMenu = () => {
+        if (menuEl) menuEl.remove();
+        menuEl = null;
+    };
+    ui.menu = function (x, y) {
+        closeMenu();
+        const f = E.selected();
+        if (!f) return;
+        const { item, track } = f, many = st.also.size > 0, pic = item.type === 'video' || item.type === 'image', m = E.media(item);
+        const list = [
+            ['scissors', 'Cut here', 'S', () => E.split()], ['copy', 'Copy', 'Ctrl C', () => E.copy()], ['clipboard', 'Paste', 'Ctrl V', () => E.paste()], ['copy-plus', 'Duplicate', 'Ctrl D', () => E.duplicate()], null,
+            !many && item.type !== 'sfx' && item.type !== 'audio' ? ['paintbrush', 'Copy its look', '', () => E.copyStyle()] : 0, E.canPasteStyle() ? ['paint-roller', 'Paste the look', '', () => E.pasteStyle()] : 0,
+            !many && pic && track.type === 'main' ? ['layers', 'Put it on top of the video', '', () => E.toLayer()] : 0, !many && pic && track.type === 'overlay' ? ['clapperboard', 'Make it part of the main video', '', () => E.toMain()] : 0,
+            !many && track.type === 'overlay' && E.layerMoves(item, track).up ? ['bring-to-front', 'Bring forward', '', () => E.layerStep(-1)] : 0, !many && track.type === 'overlay' && E.layerMoves(item, track).down ? ['send-to-back', 'Send back', '', () => E.layerStep(1)] : 0,
+            !many && item.type === 'video' && m && m.hasAudio && !item.muted ? ['audio-lines', 'Put its sound on its own row', '', () => E.detach()] : 0,
+            !many && item.type === 'video' && track.type === 'main' ? ['snowflake', 'Freeze this moment (3 s)', '', () => E.freeze(3)] : 0,
+            !many && item.mediaId ? ['replace', 'Use another file here', '', () => ui.replace(item)] : 0, null, ['trash-2', 'Delete', 'Del', () => E.remove()],
+        ].filter((x) => x !== 0);
+        menuEl = document.createElement('div');
+        menuEl.className = 'ed-menu';
+        menuEl.setAttribute('role', 'menu');
+        menuEl.innerHTML = list.map((i, n) => (i ? '<button type="button" role="menuitem" data-n="' + n + '">' + ic(i[0]) + '<span>' + esc(i[1]) + '</span><kbd>' + esc(i[2]) + '</kbd></button>' : '<hr>')).join('');
+        document.body.appendChild(menuEl);
+        const r = menuEl.getBoundingClientRect();
+        menuEl.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 8)) + 'px';
+        menuEl.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 8)) + 'px';
+        menuEl.onclick = (e) => {
+            const b = e.target.closest('[data-n]');
+            if (!b) return;
+            closeMenu();
+            list[Number(b.getAttribute('data-n'))][3]();
+        };
+    };
+    document.addEventListener('pointerdown', (e) => menuEl && !menuEl.contains(e.target) && closeMenu(), true);
+
+    // ------------------------------------------------------------------
+    // The page
+    // ------------------------------------------------------------------
+
+    const btn = (id, icon, label, title, cls) => '<button type="button" id="' + id + '" class="' + (cls || 'ed-t') + '" title="' + esc(title || label) + '"' + (label ? '' : ' aria-label="' + esc(title) + '"') + '>' + ic(icon) + (label ? '<span>' + esc(label) + '</span>' : '') + '</button>';
+
+    function build() {
+        $('ed').innerHTML = '<header class="ed-top"><a class="ed-back" href="' + esc(C.routes.back) + '" title="Back to Recordings">' + ic('arrow-left') + '<span>Recordings</span></a>'
+            + '<input id="edName" class="ed-name" maxlength="120" aria-label="Name of the video" spellcheck="false"><span id="edSaved" class="ed-saved" role="status"></span><span class="sp"></span>'
+            + btn('edUndo', 'undo-2', '', 'Undo (Ctrl Z)') + btn('edRedo', 'redo-2', '', 'Redo (Ctrl Y)') + btn('edNew', 'folder-open', 'Open', 'Open another video or edit') + btn('edHelp', 'circle-question-mark', 'Help', 'How it works, and the keys')
+            + btn('edExport', 'download', 'Save video', 'Make the finished video', 'ed-btn is-main') + '</header>'
+            + '<div class="ed-main"><nav class="ed-tabs" role="tablist" aria-label="Things to add">' + Object.entries(P.TABS).map(([k, [l, i]]) => '<button type="button" role="tab" data-tab="' + k + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '</nav>'
+            + '<aside class="ed-panel" id="edPanel" aria-label="Things to add"></aside>'
+            + '<section class="ed-mid"><div class="ed-stage" id="edStage"><div class="ed-box" id="edBox"><canvas id="edCanvas" width="1920" height="1080"></canvas><canvas id="edGuides"></canvas><div id="edHandles"></div></div><div id="edRead" class="ed-read" hidden></div></div>'
+            + '<div class="ed-transport"><span class="tc" id="edTime">0:00.0 / 0:00.0</span><span class="sp"></span>' + btn('edPrev', 'skip-back', '', 'To the last cut (↑)') + btn('edBack', 'chevron-left', '', 'One frame back (←)') + btn('edPlay', 'play', '', 'Play (Space)', 'ed-play') + btn('edFwd', 'chevron-right', '', 'One frame on (→)') + btn('edNext', 'skip-forward', '', 'To the next cut (↓)')
+            + '<span class="sp"></span>' + btn('edBefore', 'square-split-horizontal', '', 'Hold: the video without filters and effects') + btn('edSnapPic', 'camera', '', 'Save this picture') + btn('edFull', 'maximize', '', 'Full screen (F)') + '</div></section>'
+            + '<aside class="ed-ins" id="edIns" aria-label="Settings"></aside></div>'
+            + '<div class="ed-split" id="edSplitBar" role="separator" aria-orientation="horizontal" title="Drag: more room for the timeline"></div>'
+            + '<div class="ed-bottom" id="edBottom"><div class="ed-tools" id="edTools">' + btn('edCut', 'scissors', 'Cut', 'Cut at the playhead (S)') + btn('edDel', 'trash-2', 'Delete', 'Delete what is selected (Del)') + btn('edDup', 'copy-plus', 'Copy', 'Duplicate (Ctrl D)')
+            + btn('edTrimL', 'arrow-left-to-line', '', 'Cut off everything before the playhead (Q)') + btn('edTrimR', 'arrow-right-to-line', '', 'Cut off everything after the playhead (W)') + '<i class="bar"></i>'
+            + btn('edMark', 'brackets', 'Mark a part', 'Mark a part of the video to cut out, keep, mute or save (I and O, or drag with Shift)') + btn('edSilence', 'audio-waveform', 'Cut silences', 'Find the quiet pauses and cut them out') + btn('edFlag', 'flag', '', 'Put a marker here (M)')
+            + '<span class="sp"></span>' + btn('edLink', 'link', '', 'Layers and sounds move along when the video is cut') + btn('edMagnet', 'magnet', '', 'Stick to edges (hold Alt: not)') + '<i class="bar"></i>' + btn('edZoomOut', 'zoom-out', '', 'See more (−)') + '<input type="range" id="edZoom" min="0" max="1000" value="300" aria-label="Zoom of the timeline">' + btn('edZoomIn', 'zoom-in', '', 'See closer (+)') + btn('edFitTl', 'move-horizontal', 'All', 'The whole video in view (Shift Z)') + '</div>'
+            + '<div class="ed-rangebar" id="edRange" hidden></div><div class="ed-tl" id="edTl"></div></div>'
+            + '<div class="ed-start" id="edStart"></div><div class="ed-wait" id="edWait" hidden></div><div class="ed-drop" id="edDrop" hidden><div>' + ic('import') + '<p>Drop it here</p></div></div><div class="ed-toasts" id="edToasts" role="status" aria-live="polite"></div>';
+
+        const click = (id, fn) => ($(id).onclick = fn);
+        document.querySelectorAll('.ed-tabs [data-tab]').forEach((b) => (b.onclick = () => P.show(b.getAttribute('data-tab'))));
+        click('edUndo', () => E.undo());
+        click('edRedo', () => E.redo());
+        click('edHelp', help);
+        click('edNew', () => start(true));
+        click('edExport', () => exporting());
+        click('edPlay', () => E.toggle());
+        click('edBack', () => E.step(-1));
+        click('edFwd', () => E.step(1));
+        click('edPrev', () => E.jump(-1));
+        click('edNext', () => E.jump(1));
+        click('edFull', fullscreen);
+        click('edSnapPic', () => picture());
+        click('edCut', () => E.split());
+        click('edDel', () => (E.picked().length ? E.remove() : ui.toast('info', 'Click something on the timeline first.')));
+        click('edDup', () => (E.picked().length ? E.duplicate() : ui.toast('info', 'Click something on the timeline first.')));
+        click('edTrimL', () => E.trimHere(-1));
+        click('edTrimR', () => E.trimHere(1));
+        click('edMark', () => {
+            if (st.range) return E.setRange(null);
+            if (!(E.length() > 0)) return;
+            const a = Math.min(st.time, Math.max(0, E.length() - 1));
+            E.setRange({ a, b: Math.min(E.length(), a + Math.max(1, Math.min(10, E.length() / 5))) });
+        });
+        click('edSilence', () => ui.silences());
+        click('edFlag', () => E.addMarker());
+        click('edLink', () => {
+            const on = st.p.link === false;
+            E.change(() => (st.p.link = on));
+            ui.toast('info', on ? 'Linked: texts, layers and sounds move along when you cut the video.' : 'Not linked: texts, layers and sounds stay where they are when you cut the video.');
+        });
+        click('edMagnet', () => {
+            st.snap = !st.snap;
+            ui.transport(true);
+        });
+        click('edZoomIn', () => E.setZoom(st.zoom * 1.5));
+        click('edZoomOut', () => E.setZoom(st.zoom / 1.5));
+        click('edFitTl', () => E.fitTimeline());
+        $('edZoom').oninput = (e) => E.zoomSlide(Number(e.target.value));
+        $('edName').onchange = (e) => {
+            st.name = e.target.value.trim() || 'My video';
+            e.target.value = st.name;
+            E.dirty();
+        };
+        const before = $('edBefore'), plain = (on) => {
+            E.before = on ? without : null;
+            E.redraw();
+        };
+        before.onpointerdown = () => plain(true);
+        before.onpointerup = before.onpointerleave = () => plain(false);
+
+        // more or less room for the timeline
+        const bar = $('edSplitBar'), bottom = $('edBottom');
+        const height = (h) => {
+            bottom.style.height = Math.max(150, Math.min(innerHeight * 0.65, h)) + 'px';
+        };
+        height(Number(localStorage.getItem('meetly.editor.tl')) || Math.max(230, innerHeight * 0.32));
+        bar.onpointerdown = (e) => {
+            bar.setPointerCapture(e.pointerId);
+            const y = e.clientY, h = bottom.offsetHeight;
+            bar.onpointermove = (ev) => height(h + y - ev.clientY);
+            bar.onpointerup = () => {
+                bar.onpointermove = bar.onpointerup = null;
+                try {
+                    localStorage.setItem('meetly.editor.tl', bottom.offsetHeight);
+                } catch (err) { /* this visit only */ }
+            };
+        };
+    }
+
+    /** The edit as it was filmed: no filters, colours or effects (to compare). */
+    function without(p) {
+        return Object.assign({}, p, {
+            tracks: p.tracks.map((t) => Object.assign({}, t, {
+                items: t.items.filter((i) => i.type !== 'fx').map((i) => (i.type === 'video' || i.type === 'image' ? Object.assign({}, i, { look: null, adj: null, lut: null, fx: null, filters: null }) : i)),
+            })),
+        });
+    }
+
+    function fullscreen() {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else $('edStage').requestFullscreen().catch(() => null);
+    }
+
+    let shown = '';
+    ui.transport = function (all) {
+        $('edTime').textContent = Studio.time(st.time, true) + ' / ' + Studio.time(E.length(), true);
+        const key = [st.playing, st.snap, st.p && st.p.link].join();
+        if (key === shown && !all) return;
+        shown = key;
+        $('edPlay').innerHTML = ic(st.playing ? 'pause' : 'play');
+        $('edPlay').title = st.playing ? 'Pause (Space)' : 'Play (Space)';
+        $('edPlay').setAttribute('aria-label', $('edPlay').title);
+        $('edMagnet').classList.toggle('is-on', st.snap);
+        $('edLink').classList.toggle('is-on', !!st.p && st.p.link !== false);
+        $('edLink').innerHTML = ic(st.p && st.p.link === false ? 'unlink' : 'link');
+        if (!st.playing) P.sync();
+    };
+    ui.top = function () {
+        $('edUndo').disabled = !st.undo.length;
+        $('edRedo').disabled = !st.redo.length;
+        const has = E.length() > 0;
+        ['edExport', 'edCut', 'edMark', 'edSilence', 'edPlay', 'edSnapPic', 'edFlag'].forEach((id) => ($(id).disabled = !has));
+        const some = E.picked().length > 0;
+        $('edDel').disabled = $('edDup').disabled = !some;
+        P.sync();
+    };
+    ui.media = () => P.tab === 'media' && P.draw();
+    ui.saved = function (state, e) {
+        const el = $('edSaved');
+        el.className = 'ed-saved is-' + state;
+        el.innerHTML = state === 'saved' ? ic('check') + 'Edit kept on this computer' : state === 'error' ? ic('triangle-alert') + 'Not kept: ' + esc((e && e.message) || 'the browser is full') : '';
+    };
+    ui.range = function () {
+        const el = $('edRange'), r = st.range;
+        el.hidden = !r;
+        $('edMark').classList.toggle('is-on', !!r);
+        if (!r) return;
+        if (!el.firstChild) {
+            el.innerHTML = '<b></b><span></span>' + [['cut', 'scissors', 'Cut this out'], ['keep', 'crop', 'Keep only this'], ['mute', 'volume-x', 'Mute it'], ['blur', 'scan-eye', 'Blur a spot'], ['save', 'download', 'Save only this']].map(([k, i, l]) => '<button type="button" class="ed-t" data-r="' + k + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '<button type="button" class="ed-t" data-r="none" title="Unmark" aria-label="Unmark">' + ic('x') + '</button>';
+            el.onclick = (e) => {
+                const b = e.target.closest('[data-r]'), k = b && b.getAttribute('data-r'), q = st.range;
+                if (!k || !q) return;
+                if (k === 'cut') {
+                    const n = E.cutOut([[q.a, q.b]]);
+                    ui.toast('success', Studio.time(n, true) + ' cut out. Ctrl Z brings it back.');
+                } else if (k === 'keep') E.keepOnly(q.a, q.b);
+                else if (k === 'mute') E.muteRange(q.a, q.b);
+                else if (k === 'save') exporting(true);
+                else if (k === 'blur') {
+                    E.seek(q.a);
+                    const it = E.addArea('blur');
+                    E.change(() => {
+                        it.start = q.a;
+                        it.out = q.b - q.a;
+                    });
+                    ui.toast('info', 'Drag the box over what should not be seen.');
+                } else E.setRange(null);
+            };
+        }
+        el.firstChild.textContent = 'Marked';
+        el.children[1].textContent = Studio.time(r.a, true) + ' to ' + Studio.time(r.b, true) + ' (' + Studio.time(r.b - r.a, true) + ')';
+    };
+
+    // ------------------------------------------------------------------
+    // Opening files
+    // ------------------------------------------------------------------
+
+    /** Files into the edit. place(media) → where on the timeline (E.addMedia's options), or null: only into the list. */
+    ui.files = async function (promise, place) {
+        const files = (await promise) || [];
+        if (!files.length) return;
+        const got = [];
+        for (const { file, handle } of files) {
+            if (/\.(srt|vtt)$/i.test(file.name)) {
+                await subtitles(file);
+                continue;
+            }
+            wait('Opening ' + file.name + '…');
+            try {
+                got.push(await M.add(file, handle));
+            } catch (e) {
+                ui.toast('error', e.message);
+            }
+        }
+        wait(null);
+        ui.media();
+        E.dirty();
+        for (const m of got) {
+            const empty = !E.main().items.length;
+            const at = place ? place(m) : empty && m.kind !== 'audio' ? {} : null;
+            if (at) E.addMedia(m.id, at);
+        }
+        if (got.length && !place && P.tab !== 'media') P.show('media');
+        return got;
+    };
+    ui.pick = async function (kind, opts) {
+        const list = await M.pick(kind, true);
+        if (opts) return ui.files(list, (m) => (m.kind === 'audio' ? opts : null));
+        return ui.files(list);
+    };
+    ui.relink = async function (id) {
+        const m = M.items.get(id);
+        if (!m) return;
+        if (m.missing === 'permission') {
+            await M.allow();
+            if (!m.missing) return refreshed();
+        }
+        const [got] = await M.pick(m.kind, false);
+        if (!got) return;
+        wait('Opening ' + got.file.name + '…');
+        try {
+            let ok = await M.relink(id, got.file, got.handle);
+            wait(null);
+            if (!ok && (await ui.confirm({ title: 'Another file?', body: 'This edit used “' + m.name + '”. Use “' + got.file.name + '” in its place?', ok: 'Use it' }))) {
+                wait('Opening ' + got.file.name + '…');
+                ok = await M.relink(id, got.file, got.handle, true);
+            }
+            if (ok) refreshed();
+        } catch (e) {
+            ui.toast('error', e.message);
+        }
+        wait(null);
+    };
+    function refreshed() {
+        E.dropPlayers();
+        E.refresh();
+        ui.media();
+    }
+    ui.replace = async function (item) {
+        const [got] = await M.pick(item.type === 'audio' ? 'audio' : 'any', false);
+        if (!got) return;
+        wait('Opening ' + got.file.name + '…');
+        try {
+            const m = await M.add(got.file, got.handle);
+            E.replace(item, m.id);
+        } catch (e) {
+            ui.toast('error', e.message);
+        }
+        wait(null);
+        ui.media();
+    };
+    async function subtitles(file) {
+        try {
+            const n = E.addSubtitles(await file.text(), P.TEXTS.find((p) => p.name === 'Boxed caption'));
+            ui.toast('success', n + ' subtitles are on the timeline. Change the look of one, copy it, select the others and paste the look.');
+        } catch (e) {
+            ui.toast('error', e.message);
+        }
+    }
+    ui.subtitles = function () {
+        const el = document.createElement('input');
+        el.type = 'file';
+        el.accept = '.srt,.vtt';
+        el.onchange = () => el.files[0] && subtitles(el.files[0]);
+        el.click();
+    };
+    ui.logo = async function () {
+        try {
+            wait('Getting your logo…');
+            const res = await fetch(C.brand.logoUrl);
+            if (!res.ok) throw new Error('Your logo could not be opened. Upload it again in Settings › Brand.');
+            const blob = await res.blob();
+            const ext = (blob.type.split('/')[1] || 'png').replace('svg+xml', 'svg').replace('jpeg', 'jpg');
+            const m = await M.add(new File([blob], 'My logo.' + ext, { type: blob.type || 'image/png', lastModified: 1 }));
+            wait(null);
+            const item = E.addMedia(m.id, { overlay: true, time: 0 });
+            E.change(() => {
+                const w = Math.min(0.14, (0.14 * st.p.height * (m.width / m.height)) / st.p.width), h = (w * st.p.width * m.height) / m.width / st.p.height;
+                Object.assign(item, { whole: true, out: Math.max(1, E.length()), radius: 0 });
+                Object.assign(item.box, { w, x: 0.97 - w / 2, y: 0.04 * (st.p.width / st.p.height) + h / 2 });
+            });
+            ui.media();
+        } catch (e) {
+            wait(null);
+            ui.toast('error', e.message);
+        }
+    };
+
+    // ------------------------------------------------------------------
+    // The first screen
+    // ------------------------------------------------------------------
+
+    /** What the meeting recorder kept in this browser: its folder, and each recording's file (meet-recorder.js). */
+    function recorder(key) {
+        return new Promise((resolve) => {
+            const req = indexedDB.open('meetly-recorder', 1);
+            req.onupgradeneeded = () => req.result.createObjectStore('kv');
+            req.onerror = () => resolve(null);
+            req.onsuccess = () => {
+                const db = req.result;
+                try {
+                    const op = db.transaction('kv').objectStore('kv').get(key);
+                    op.onsuccess = () => (db.close(), resolve(op.result || null));
+                    op.onerror = () => (db.close(), resolve(null));
+                } catch (e) {
+                    db.close();
+                    resolve(null);
+                }
+            };
+        });
+    }
+    const allowed = async (h, mode) => {
+        try {
+            return (await h.queryPermission({ mode })) === 'granted' || (await h.requestPermission({ mode })) === 'granted';
+        } catch (e) {
+            return false;
+        }
+    };
+
+    async function begin(file, handle, about) {
+        wait('Opening ' + file.name + '…');
+        try {
+            M.clear();
+            const m = await M.add(file, handle);
+            st.sized = false;
+            E.open({ name: (about && about.title) || file.name.replace(/\.[^.]+$/, ''), recordingId: about ? about.id : null, project: E.blank() });
+            opened();
+            E.addMedia(m.id);
+            st.undo = [];
+            E.select(null);
+            P.show('media');
+            Store.persist();
+            E.save();
+        } catch (e) {
+            ui.toast('error', e.message);
+        }
+        wait(null);
+    }
+    async function openRecording(rec) {
+        const kept = await recorder('file-' + rec.id);
+        if (kept && kept.handle && (await allowed(kept.handle, 'read'))) {
+            try {
+                return await begin(await kept.handle.getFile(), kept.handle, rec);
+            } catch (e) { /* moved or deleted: it is picked instead */ }
+        }
+        const dir = await recorder('folder');
+        ui.toast('info', 'Choose the file of “' + rec.title + '”' + (dir ? '. It was saved in “' + dir.name + '”.' : ' on this computer.'));
+        const [got] = await M.pick('video', false, dir || undefined);
+        if (got) begin(got.file, got.handle, rec);
+    }
+    async function openProject(id) {
+        const row = await Store.get('projects', id).catch(() => null);
+        if (!row) return ui.toast('error', 'This edit is not in this browser any more.');
+        wait('Opening “' + row.name + '”…');
+        M.clear();
+        const waiting = await M.load(row.media || []);
+        if (waiting.some((w) => w.needs === 'permission')) {
+            wait('Your browser asks to open the files again: press Allow.');
+            await M.allow();
+        }
+        st.sized = true;
+        try {
+            E.open(row);
+        } catch (e) {
+            wait(null);
+            return ui.toast('error', 'This edit could not be opened: ' + e.message);
+        }
+        opened();
+        P.show('media');
+        wait(null);
+        const missing = Array.from(M.items.values()).filter((m) => m.missing && E.usedMedia().has(m.id));
+        if (missing.length) {
+            await ui.dialog('<h2>' + (missing.length === 1 ? 'One file is missing' : missing.length + ' files are missing') + '</h2><p>Your edit is here, but the browser can’t find ' + (missing.length === 1 ? 'this file' : 'these files') + ' by itself. Show it where ' + (missing.length === 1 ? 'it is' : 'they are') + ':</p><div class="ed-list" id="edMissing"></div><div class="ed-acts"><button type="button" class="ed-btn is-main" data-close>Done</button></div>', (d) => {
+                const list = () => (d.querySelector('#edMissing').innerHTML = missing.map((m) => '<button type="button" data-id="' + m.id + '"' + (m.missing ? '' : ' disabled') + '>' + ic(m.missing ? 'folder-search' : 'check') + '<span><b>' + esc(m.name) + '</b><small>' + (m.missing ? 'Choose this file' : 'Found') + '</small></span></button>').join(''));
+                list();
+                d.onclick = async (e) => {
+                    const b = e.target.closest('[data-id]');
+                    if (!b) return;
+                    await ui.relink(b.getAttribute('data-id'));
+                    list();
+                };
+            });
+        }
+    }
+    function opened() {
+        $('edStart').hidden = true;
+        document.title = st.name + ' · Video editor';
+        $('edName').value = st.name;
+        ui.saved('');
+        ui.transport(true);
+    }
+
+    async function start(again) {
+        if (again && st.dirty) await E.save();
+        E.pause();
+        const el = $('edStart'), projects = await Store.projects(), recs = C.recordings || [], one = !again && C.recording;
+        const kept = new Set();
+        await Promise.all(recs.map(async (r) => (await recorder('file-' + r.id)) && kept.add(r.id)));
+        const no = X.missing();
+        el.hidden = false;
+        el.innerHTML = '<div class="in">' + (st.p ? '<button type="button" class="ed-btn x" data-s="close">' + ic('x') + 'Back to my edit</button>' : '<a class="ed-back" href="' + esc(C.routes.back) + '">' + ic('arrow-left') + '<span>Recordings</span></a>')
+            + '<h1>Video editor</h1><p class="lead">Cut your recordings, add titles, music, filters and layers. Everything happens on this computer: your videos are never uploaded.</p>'
+            + (no ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(no) + '</span></p>' : '')
+            + (one ? '<div class="one">' + ic('clapperboard') + '<span><b>' + esc(one.title) + '</b><small>' + esc([one.date, one.duration].filter(Boolean).join(' · ')) + '</small></span><button type="button" class="ed-btn is-main" data-s="rec" data-id="' + one.id + '">Edit this recording</button></div>' : '')
+            + '<div class="cards"><button type="button" class="card' + (one ? '' : ' is-main') + '" data-s="file">' + ic('folder-open') + '<b>Open a video</b><small>Any MP4, MOV or WebM on this computer. You can drop it here too.</small></button>'
+            + '<button type="button" class="card" data-s="blank">' + ic('square-plus') + '<b>Start empty</b><small>From photos, clips, titles and music</small></button></div>'
+            + (projects.length ? '<h2>Go on with an edit</h2><div class="list">' + projects.slice(0, 24).map((p) => '<div class="row"><button type="button" data-s="project" data-id="' + esc(p.id) + '"><i' + (p.thumb ? ' style="background-image:url(&quot;' + esc(p.thumb) + '&quot;)"' : '') + '>' + (p.thumb ? '' : ic('film')) + '</i><span><b>' + esc(p.name) + '</b><small>' + Studio.time(p.seconds || 0) + ' · ' + esc(new Date(p.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })) + '</small></span></button><button type="button" class="del" data-s="forget" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '" title="Delete this edit" aria-label="Delete ' + esc(p.name) + '">' + ic('trash-2') + '</button></div>').join('') + '</div><p class="ed-hint">Edits are kept in this browser, on this computer only.</p>' : '')
+            + (recs.length ? '<h2>Your recordings</h2><div class="list">' + recs.map((r) => '<div class="row"><button type="button" data-s="rec" data-id="' + r.id + '"><i>' + ic('clapperboard') + '</i><span><b>' + esc(r.title) + '</b><small>' + esc([r.date, r.duration].filter(Boolean).join(' · ')) + (kept.has(r.id) ? ' · on this computer' : '') + '</small></span></button></div>').join('') + '</div>' : '') + '</div>';
+        el.scrollTop = 0;
+        el.onclick = async (e) => {
+            const b = e.target.closest('[data-s]'), k = b && b.getAttribute('data-s'), id = b && b.getAttribute('data-id');
+            if (!k) return;
+            if (k === 'close') return opened();
+            if (k === 'file') {
+                const [got] = await M.pick('video', false);
+                return got && begin(got.file, got.handle);
+            }
+            if (k === 'blank') {
+                M.clear();
+                st.sized = false;
+                E.open({ name: 'My video', project: E.blank() });
+                opened();
+                return P.show('media');
+            }
+            if (k === 'rec') return openRecording([one, ...recs].find((r) => r && String(r.id) === id));
+            if (k === 'project') return openProject(id);
+            if (k === 'forget' && (await ui.confirm({ title: 'Delete the edit “' + b.getAttribute('data-name') + '”?', body: 'Only the edit goes. Your videos and the ones you saved stay on your computer.', ok: 'Delete', danger: true }))) {
+                if (st.id === id) st.dirty = false;
+                await Store.removeProject(id).catch(() => null);
+                if (st.id === id) return location.reload();
+                start(again);
+            }
+        };
+    }
+
+    // ------------------------------------------------------------------
+    // Cutting silences
+    // ------------------------------------------------------------------
+
+    ui.silences = function () {
+        const clips = E.main().items.filter((i) => i.type === 'video' && !i.muted && (E.media(i) || {}).hasAudio);
+        if (!clips.length) return ui.toast('info', 'The main video has no sound to look for silences in.');
+        E.pause();
+        const o = { min: 0.8, pad: 0.15, level: 0.5 };
+        let timer = null;
+        return ui.dialog('<h2>Cut out silences</h2><p>Finds the pauses where nobody talks and cuts them all out at once.</p>'
+            + '<label class="ed-slide">Cut pauses longer than<output></output><input type="range" data-o="min" min="0.3" max="4" step="0.1" value="0.8"></label>'
+            + '<label class="ed-slide">Leave before and after words<output></output><input type="range" data-o="pad" min="0" max="0.6" step="0.05" value="0.15"></label>'
+            + '<label class="ed-slide">What counts as quiet<output></output><input type="range" data-o="level" min="0" max="1" step="0.05" value="0.5"></label>'
+            + '<div class="ed-found" id="edFound" role="status"></div><canvas id="edQuiet" width="880" height="90"></canvas>'
+            + '<div class="ed-acts"><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-go disabled>' + ic('scissors') + 'Cut them out</button></div>', (d, close) => {
+            let found = null;
+            const go = d.querySelector('[data-go]');
+            const say = { min: (v) => v.toFixed(1) + ' s', pad: (v) => v.toFixed(2) + ' s', level: (v) => (v < 0.35 ? 'Only real silence' : v > 0.65 ? 'Soft noises too' : 'Normal') };
+            const look = () => {
+                d.querySelectorAll('[data-o]').forEach((i) => {
+                    o[i.getAttribute('data-o')] = Number(i.value);
+                    i.parentNode.querySelector('output').textContent = say[i.getAttribute('data-o')](Number(i.value));
+                });
+                found = E.quietParts(o);
+                const el = d.querySelector('#edFound');
+                if (!found) {
+                    const p = clips.map((i) => M.peaks(i.mediaId)).find((x) => x && !x.done);
+                    if (p) {
+                        el.innerHTML = ic('loader-circle', 'spin') + ' Listening to the video… ' + Math.round(p.progress * 100) + '%';
+                        timer = setTimeout(look, 400);
+                    } else el.textContent = 'The sound of this video could not be read.';
+                    go.disabled = true;
+                    return;
+                }
+                const gone = found.reduce((n, r) => n + r[1] - r[0], 0);
+                go.disabled = !found.length;
+                el.innerHTML = found.length ? '<b>' + found.length + (found.length === 1 ? ' pause' : ' pauses') + '</b>, ' + Studio.time(gone) + ' in all. The video gets ' + Studio.time(E.length() - gone) + ' long.' : 'No pauses like that. Try shorter pauses, or let soft noises count.';
+                paint(d.querySelector('#edQuiet'));
+            };
+            const paint = (c) => {
+                const g = c.getContext('2d'), len = E.length();
+                g.clearRect(0, 0, c.width, c.height);
+                g.fillStyle = 'rgba(239,68,68,.35)';
+                for (const [a, b] of found) g.fillRect((a / len) * c.width, 0, Math.max(1, ((b - a) / len) * c.width), c.height);
+                g.fillStyle = '#7dd3fc';
+                for (const item of clips) {
+                    const p = M.peaks(item.mediaId), x0 = (item.start / len) * c.width, x1 = (R.end(item) / len) * c.width, k = (item.out - item.in) / Math.max(1, x1 - x0) / M.BUCKET;
+                    for (let x = 0; x < x1 - x0; x++) {
+                        let top = 0;
+                        const s = Math.floor(item.in / M.BUCKET + x * k);
+                        for (let i = s, e = Math.max(s + 1, Math.min(s + 600, s + k)); i < e; i++) if (p.data[i] > top) top = p.data[i];
+                        const h = Math.max(1, (top / 255) * c.height);
+                        g.fillRect(x0 + x, (c.height - h) / 2, 1, h);
+                    }
+                }
+            };
+            d.querySelectorAll('[data-o]').forEach((i) => (i.oninput = () => {
+                clearTimeout(timer);
+                look();
+            }));
+            go.onclick = () => close(found);
+            d.addEventListener('close', () => clearTimeout(timer));
+            look();
+        }).then((found) => {
+            if (!found) return;
+            const gone = E.cutOut(found);
+            ui.toast('success', found.length + (found.length === 1 ? ' pause' : ' pauses') + ' cut out: the video is ' + Studio.time(gone) + ' shorter. Ctrl Z brings them back.');
+        });
+    };
+
+    // ------------------------------------------------------------------
+    // Saving the video
+    // ------------------------------------------------------------------
+
+    let folder; // the folder's handle; null: Downloads
+    async function savedFolder() {
+        if (folder === undefined) folder = canFolder ? (await Store.get('kv', 'folder').catch(() => null)) || (await recorder('folder')) || null : null;
+        return folder;
+    }
+    async function chooseFolder() {
+        try {
+            const dir = await window.showDirectoryPicker(Object.assign({ id: 'meetly-recordings', mode: 'readwrite' }, folder ? { startIn: folder } : { startIn: 'videos' }));
+            folder = dir;
+            await Store.put('kv', 'folder', dir).catch(() => null);
+        } catch (e) {
+            if (e.name !== 'AbortError') ui.toast('error', 'This folder can’t be used: ' + e.message);
+        }
+        return folder;
+    }
+    const env = () => ({ theme: E.theme, logo: E.logo, ready: E.assetsReady, length: E.length() });
+    const fileName = () => X.cleanName(/edited/i.test(st.name) ? st.name : st.name + ' (edited)');
+
+    async function picture() {
+        const c = document.createElement('canvas');
+        c.width = st.p.width;
+        c.height = st.p.height;
+        E.frame(c, Math.min(st.time, Math.max(0, E.length() - 0.001)));
+        const dir = await savedFolder();
+        const target = dir && (await allowed(dir, 'readwrite')) ? { dir } : null;
+        try {
+            const got = await X.put(await X.picture(c, 'image/png'), X.cleanName(st.name + ' at ' + Studio.time(st.time).replace(/:/g, '.')), 'png', target);
+            ui.toast('success', '“' + got.name + '” is in ' + (got.where ? 'the folder “' + got.where + '”.' : 'your Downloads.'));
+        } catch (e) {
+            ui.toast('error', e.message);
+        }
+    }
+
+    async function exporting(part) {
+        E.pause();
+        E.commit();
+        const gone = Array.from(M.items.values()).filter((m) => m.missing && E.usedMedia().has(m.id));
+        if (gone.length) return ui.toast('error', 'First find the missing file “' + gone[0].name + '” (Media, on the left).');
+        const no = X.missing();
+        if (no) return ui.dialog('<h2>Not in this browser</h2><p>' + esc(no) + '</p><p>Your edit stays here. To go on in another browser, start again there with the same video.</p><div class="ed-acts"><button type="button" class="ed-btn is-main" data-close>OK</button></div>');
+        await savedFolder();
+        const sizes = X.sizes(st.p.width, st.p.height), range = st.range;
+        const o = Object.assign({ size: 0, quality: 'good', cloud: false }, JSON.parse(localStorage.getItem('meetly.editor.save') || '{}'), { size: 0, part: !!(part && range) });
+        let stopper = null, busy = false;
+        await ui.dialog('<div id="edSaveBox"></div>', (d, close) => {
+            const box = d.querySelector('#edSaveBox');
+            const span = () => (o.part && st.range ? st.range : { a: 0, b: E.length() });
+            const form = () => {
+                const r = span(), s = sizes[o.size], bytes = X.bytes(s.w, s.h, st.p.fps, o.quality, r.b - r.a);
+                box.innerHTML = '<h2>Save the video</h2><label class="ed-row">Name<input class="ed-in" id="edOut" maxlength="120" value="' + esc(o.name || fileName()) + '"></label>'
+                    + (range ? '<div class="ed-seg" data-g="part"><button type="button" data-v="" class="' + (o.part ? '' : 'is-on') + '">The whole video (' + Studio.time(E.length()) + ')</button><button type="button" data-v="1" class="' + (o.part ? 'is-on' : '') + '">Only the marked part (' + Studio.time(range.b - range.a) + ')</button></div>' : '')
+                    + '<h3>Size</h3><div class="ed-seg" data-g="size">' + sizes.map((z, i) => '<button type="button" data-v="' + i + '" class="' + (o.size === i ? 'is-on' : '') + '">' + X.sizeName(z.w, z.h) + '<small>' + z.w + ' × ' + z.h + '</small></button>').join('') + '</div>'
+                    + '<h3>Quality</h3><div class="ed-seg" data-g="quality">' + Object.entries(X.QUALITY).map(([k, q]) => '<button type="button" data-v="' + k + '" class="' + (o.quality === k ? 'is-on' : '') + '">' + q.label + '<small>about ' + Studio.bytes(X.bytes(s.w, s.h, st.p.fps, k, r.b - r.a)) + '</small></button>').join('') + '</div>'
+                    + '<h3>Where</h3><div class="ed-where">' + ic('folder') + '<span>' + (folder ? 'The folder “<b>' + esc(folder.name) + '</b>”' : 'Your <b>Downloads</b>') + '</span>' + (canFolder ? '<button type="button" class="ed-btn is-small" data-a="folder">' + (folder ? 'Another folder' : 'Choose a folder') + '</button>' : '') + '</div>'
+                    + (C.drive ? '<label class="ed-check"><input type="checkbox" id="edCloud"' + (o.cloud ? ' checked' : '') + '> Put a copy in my ' + esc(C.drive.name) + ' too</label>' : '')
+                    + '<p class="ed-hint">A new MP4 is made (about ' + Studio.bytes(bytes) + '); your original stays as it is. Keep this tab open until it is done.</p>'
+                    + '<div class="ed-acts"><button type="button" class="ed-btn" data-a="sound" title="An M4A with only the sound">' + ic('audio-lines') + 'Only the sound</button><span class="sp"></span><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-a="go" autofocus>' + ic('download') + 'Save video</button></div>';
+            };
+            const keepForm = () => {
+                const n = box.querySelector('#edOut'), c = box.querySelector('#edCloud');
+                if (n) o.name = n.value;
+                if (c) o.cloud = c.checked;
+            };
+            const run = async (kind) => {
+                keepForm();
+                try {
+                    localStorage.setItem('meetly.editor.save', JSON.stringify({ quality: o.quality, cloud: o.cloud }));
+                } catch (e) { /* asked again next time */ }
+                let target = null;
+                if (folder) {
+                    if (await allowed(folder, 'readwrite')) target = { dir: folder };
+                    else return ui.toast('error', 'The browser did not let Meetly write in “' + folder.name + '”. Choose the folder again, or allow it.');
+                }
+                const r = span(), s = sizes[o.size], signal = (stopper = { aborted: false });
+                busy = E.busy = true;
+                E.dropPlayers();
+                box.innerHTML = '<h2>' + (kind === 'sound' ? 'Saving the sound' : 'Making your video') + '</h2><div class="ed-bar"><i></i></div><p id="edPct" role="status">Getting ready…</p><p class="ed-hint">Keep this tab open. You can work in other windows meanwhile.</p><div class="ed-acts"><button type="button" class="ed-btn" data-a="stop">Stop</button></div>';
+                const bar = box.querySelector('.ed-bar i'), pct = box.querySelector('#edPct');
+                const opts = {
+                    from: r.a, to: r.b, width: s.w, height: s.h, quality: o.quality, name: X.cleanName(o.name || fileName()), target, signal,
+                    onProgress(x) {
+                        const p = Math.round((x.p || 0) * 100);
+                        bar.style.width = p + '%';
+                        document.title = p + '% · ' + st.name;
+                        pct.textContent = x.label && !(x.p > 0) ? x.label : p + '%' + (x.left > 1 ? ', about ' + human(x.left) + ' left' : '');
+                    },
+                };
+                try {
+                    const project = JSON.parse(JSON.stringify(st.p));
+                    const got = kind === 'sound' ? await X.sound(project, env(), opts) : await X.video(project, env(), opts);
+                    done(got, kind);
+                } catch (e) {
+                    if (e instanceof X.Stop) ui.toast('info', 'Stopped. Nothing was saved.');
+                    else {
+                        console.error('Studio: the video was not made', e);
+                        ui.toast('error', e.message || 'The video could not be made.');
+                    }
+                    form();
+                }
+                busy = E.busy = false;
+                document.title = st.name + ' · Video editor';
+                E.sync();
+                E.redraw();
+            };
+            const done = async (got, kind) => {
+                if (!got.handle) Studio.download(got.file, got.name);
+                const drive = C.drive && kind !== 'sound';
+                box.innerHTML = '<div class="ed-done">' + ic('circle-check') + '<h2>' + (kind === 'sound' ? 'The sound is saved' : 'Your video is ready') + '</h2><p>“<b>' + esc(got.name) + '</b>” is in ' + (got.where ? 'the folder “' + esc(got.where) + '”' : 'your Downloads') + '.<br><small>' + Studio.time(got.seconds) + ' · ' + Studio.bytes(got.file.size) + (got.width ? ' · ' + got.width + ' × ' + got.height : '') + '</small></p>'
+                    + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div></div><div class="ed-acts">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(C.drive.name) + '</button>' : '') + '<span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
+                const v = box.querySelector('video');
+                if (v) v.src = URL.createObjectURL(got.file);
+                d.addEventListener('close', () => v && URL.revokeObjectURL(v.src));
+                const send = async () => {
+                    const b = box.querySelector('[data-a="send"]'), say = box.querySelector('#edSend');
+                    if (b) b.remove();
+                    busy = E.busy = true;
+                    say.innerHTML = '<div class="ed-bar"><i></i></div><p>Sending to ' + esc(C.drive.name) + '… Keep this tab open.</p>';
+                    const upload = Studio.uid('up');
+                    try {
+                        const cloud = await window.MeetlyCloud.send(got.file, {
+                            url: C.routes.cloud, name: got.name, api: (url, body) => Studio.api('POST', url, Object.assign({ upload }, body)).then((x) => x.data),
+                            onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
+                        });
+                        say.innerHTML = '<p class="ed-ok">' + ic('cloud-check') + 'Saved to ' + esc(C.drive.name) + '. ' + (cloud && cloud.url ? '<a href="' + esc(cloud.url) + '" target="_blank" rel="noopener">Open it there</a>' : '') + '</p>';
+                    } catch (e) {
+                        say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + ' The video is safe on this computer.</span></p>';
+                    }
+                    busy = E.busy = false;
+                };
+                const b = box.querySelector('[data-a="send"]');
+                if (b) b.onclick = send;
+                if (drive && o.cloud) send();
+                E.save();
+            };
+            form();
+            d.addEventListener('click', async (e) => {
+                const g = e.target.closest('[data-g] [data-v]'), a = e.target.closest('[data-a]');
+                if (g) {
+                    const k = g.closest('[data-g]').getAttribute('data-g'), v = g.getAttribute('data-v');
+                    keepForm();
+                    o[k] = k === 'size' ? Number(v) : k === 'part' ? !!v : v;
+                    form();
+                }
+                const k = a && a.getAttribute('data-a');
+                if (k === 'folder') {
+                    keepForm();
+                    await chooseFolder();
+                    form();
+                }
+                if (k === 'go') run('video');
+                if (k === 'sound') run('sound');
+                if (k === 'stop' && stopper) {
+                    stopper.aborted = true;
+                    a.disabled = true;
+                    a.textContent = 'Stopping…';
+                }
+            });
+        }, { wide: true, stay: () => busy });
+    }
+    ui.exporting = exporting;
+    const human = (s) => (s < 90 ? Math.max(1, Math.round(s)) + ' seconds' : s < 5400 ? Math.round(s / 60) + ' minutes' : (s / 3600).toFixed(1) + ' hours');
+
+    // ------------------------------------------------------------------
+    // Help, the keyboard
+    // ------------------------------------------------------------------
+
+    function help() {
+        const keys = [['Space', 'Play or pause'], ['S', 'Cut at the playhead'], ['Delete', 'Delete what is selected'], ['Ctrl Z / Ctrl Y', 'Undo / redo'], ['Q / W', 'Cut off everything before / after the playhead'], ['I / O', 'Mark where a part starts / ends'], ['← →', 'One frame (with Shift: one second)'], ['↑ ↓', 'To the last / next cut'], ['Ctrl C, Ctrl V, Ctrl D', 'Copy, paste, duplicate'], ['Shift click', 'Select several'], ['M', 'Marker'], ['+ − or Ctrl wheel', 'Zoom the timeline'], ['Shift Z', 'The whole video in view'], ['F', 'Full screen'], ['Alt while dragging', 'Without sticking to edges']];
+        ui.dialog('<h2>How it works</h2><ol class="ed-how"><li><b>Open a video.</b> It lands on the bottom row of pictures, the <i>main video</i>. Clips there play one after another.</li>'
+            + '<li><b>Cut.</b> Put the red line where you want and press <b>Cut</b>. Click the part you don’t want and press <b>Delete</b>: the rest closes up. Or pull the ends of a clip.</li>'
+            + '<li><b>Add things on top.</b> Texts, stickers, pictures, a second video or a blur go on rows <i>above</i> the video. The higher the row, the more on top. Drag them on the picture to place them.</li>'
+            + '<li><b>Change anything.</b> Click it, then use the settings on the right: colours, movement, sound.</li>'
+            + '<li><b>Save video.</b> A new MP4 is made on your computer. The original is never changed.</li></ol>'
+            + '<h3>Keys</h3><dl class="ed-keys">' + keys.map(([k, t]) => '<dt><kbd>' + k + '</kbd></dt><dd>' + t + '</dd>').join('') + '</dl><div class="ed-acts"><button type="button" class="ed-btn is-main" data-close autofocus>Got it</button></div>', null, { wide: true });
+    }
+
+    function keys() {
+        document.addEventListener('keydown', (e) => {
+            const t = e.target, tag = t.tagName;
+            if (!st.p || !$('edStart').hidden || document.querySelector('dialog[open]')) return;
+            if (menuEl && e.key === 'Escape') return closeMenu();
+            const typing = tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !['range', 'checkbox', 'color', 'button'].includes(t.type));
+            if (typing) {
+                if (e.key === 'Escape') t.blur();
+                return;
+            }
+            const mod = e.ctrlKey || e.metaKey, k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+            const run = (fn) => {
+                e.preventDefault();
+                fn();
+            };
+            if (mod) {
+                if (k === 'z') return run(e.shiftKey ? E.redo : E.undo);
+                if (k === 'y') return run(E.redo);
+                if (k === 'd') return run(E.duplicate);
+                if (k === 'c' && E.picked().length && !String(getSelection())) return run(E.copy);
+                if (k === 'x' && E.picked().length) return run(() => (E.copy(), E.remove()));
+                if (k === 'v') return run(E.paste);
+                if (k === 'a') return run(E.selectAll);
+                if (k === 's') return run(() => E.save().then(() => ui.toast('success', 'Your edit is kept on this computer. For the finished video, press Save video.')));
+                return;
+            }
+            if (e.altKey) return;
+            const f = E.selected();
+            switch (k) {
+            case ' ': return run(E.toggle);
+            case 's': case 'b': return run(E.split);
+            case 'q': return run(() => E.trimHere(-1));
+            case 'w': return run(() => E.trimHere(1));
+            case 'i': return run(() => E.mark('a'));
+            case 'o': return run(() => E.mark('b'));
+            case 'm': return run(E.addMarker);
+            case 'f': return run(fullscreen);
+            case 'z': return e.shiftKey ? run(E.fitTimeline) : undefined;
+            case '+': case '=': return run(() => E.setZoom(st.zoom * 1.4));
+            case '-': case '_': return run(() => E.setZoom(st.zoom / 1.4));
+            case '?': return run(help);
+            case 'Delete': case 'Backspace': return run(E.remove);
+            case 'ArrowLeft': case 'ArrowRight': {
+                if (tag === 'INPUT') return;
+                const d = k === 'ArrowLeft' ? -1 : 1;
+                return run(() => (E.step(e.shiftKey ? d * st.p.fps : d), E.revealPlayhead()));
+            }
+            case 'ArrowUp': case 'ArrowDown': return tag === 'INPUT' ? undefined : run(() => (E.jump(k === 'ArrowUp' ? -1 : 1), E.revealPlayhead()));
+            case 'Home': return run(() => (E.seek(0), E.revealPlayhead()));
+            case 'End': return run(() => (E.seek(E.length()), E.revealPlayhead()));
+            case 'Escape': return f ? run(() => E.select(null)) : st.range ? run(() => E.setRange(null)) : undefined;
+            }
+        });
+        // a space on a focused button plays the video, it does not press the button again
+        document.addEventListener('keyup', (e) => {
+            if (e.key === ' ' && e.target.tagName === 'BUTTON' && !e.target.closest('dialog, .ed-start')) e.preventDefault();
+        });
+    }
+
+    /** Things from the panels dropped on the picture: they go where they were dropped, at the playhead. */
+    function stageDrops() {
+        const stage = $('edStage');
+        const known = (dt) => dt && (dt.types.includes(E.DRAG_MEDIA) || dt.types.includes(E.DRAG_ADD));
+        stage.addEventListener('dragover', (e) => {
+            if (!known(e.dataTransfer)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            stage.classList.add('is-drop');
+        });
+        stage.addEventListener('dragleave', (e) => !stage.contains(e.relatedTarget) && stage.classList.remove('is-drop'));
+        stage.addEventListener('drop', (e) => {
+            if (!known(e.dataTransfer)) return;
+            e.preventDefault();
+            stage.classList.remove('is-drop');
+            const id = e.dataTransfer.getData(E.DRAG_MEDIA), add = e.dataTransfer.getData(E.DRAG_ADD), pt = E.point(e);
+            const at = { x: Studio.clamp(pt.x / st.p.width, 0.05, 0.95), y: Studio.clamp(pt.y / st.p.height, 0.05, 0.95) };
+            if (id) return E.addMedia(id, E.main().items.length ? { overlay: true, at } : {});
+            const last = st.undo.length;
+            P.use(add);
+            const f = E.selected(), k = JSON.parse(add).k;
+            if (['text', 'sticker', 'shape', 'area'].includes(k) && f && f.item.box && st.undo.length > last) E.change(() => Object.assign(f.item.box, at));
+        });
+    }
+
+    /** Files dropped anywhere on the page. */
+    function drops() {
+        stageDrops();
+        const el = $('edDrop');
+        let depth = 0;
+        const files = (e) => e.dataTransfer && e.dataTransfer.types.includes('Files');
+        window.addEventListener('dragenter', (e) => {
+            if (!files(e) || document.querySelector('dialog[open]')) return;
+            depth++;
+            el.hidden = false;
+        });
+        window.addEventListener('dragleave', (e) => files(e) && --depth <= 0 && (depth = 0, (el.hidden = true)));
+        window.addEventListener('dragover', (e) => files(e) && e.preventDefault());
+        window.addEventListener('drop', () => {
+            depth = 0;
+            el.hidden = true;
+        }, true);
+        // (the timeline takes what is dropped on it itself)
+        window.addEventListener('drop', async (e) => {
+            if (!files(e)) return;
+            e.preventDefault();
+            const list = M.dropped(e.dataTransfer);
+            if ($('edStart').hidden) return ui.files(list);
+            const [got] = await list;
+            if (got && M.kindOf(got.file) === 'video') return begin(got.file, got.handle);
+            ui.toast('info', 'Drop a video to start.');
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Starting
+    // ------------------------------------------------------------------
+
+    function boot() {
+        const small = Math.min(screen.width, screen.height) < 700 && matchMedia('(pointer: coarse)').matches;
+        if (small) {
+            $('ed').innerHTML = '<div class="ed-phone">' + ic('monitor') + '<h1>The video editor needs a computer</h1><p>Editing needs a big screen, a mouse and a strong browser. Open Meetly on a laptop or desktop in Chrome or Edge, the one your recordings are on.</p><a class="ed-btn is-main" href="' + esc(C.routes.back) + '">Back to Recordings</a></div>';
+            return;
+        }
+        build();
+        P.init($('edPanel'));
+        E.init();
+        E.initTimeline();
+        Studio.Inspector.init($('edIns'));
+        keys();
+        drops();
+        E.loadCubes();
+        X.sweep(6);
+        start(false);
+    }
+    ui.wait = wait;
+    boot();
+})();

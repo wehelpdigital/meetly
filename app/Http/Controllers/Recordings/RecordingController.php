@@ -169,7 +169,7 @@ class RecordingController extends Controller
     /**
      * The list's rows, newest first.
      *
-     * @return list<array{id: int, title: string, status: string, error: ?string, date: string, ts: int, durationMs: int, duration: string, meeting: ?string, cloud: ?array<string, mixed>, url: string}>
+     * @return list<array{id: int, title: string, status: string, error: ?string, date: string, ts: int, durationMs: int, duration: string, meeting: ?string, cloud: ?array<string, mixed>, url: string, edit: ?string}>
      */
     private function rows(int $userId): array
     {
@@ -191,6 +191,7 @@ class RecordingController extends Controller
                     'meeting' => $r->room?->title,
                     'cloud' => CloudSave::state($r),
                     'url' => route('recordings.show', ['id' => $r->id]),
+                    'edit' => $r->status === 'local' ? route('recordings.edit', ['id' => $r->id]) : null,
                 ];
             })->values()->all();
     }
@@ -208,7 +209,7 @@ class RecordingController extends Controller
     /**
      * What the recording page shows.
      *
-     * @return array{id: int, title: string, state: string, error: ?string, date: string, duration: string, width: ?int, height: ?int, room: ?array{title: string, url: ?string}, download: ?array{url: string, size: string}, cloud: ?array<string, mixed>, routes: array{data: string, action: string, list: string, cloud: string}}
+     * @return array{id: int, title: string, state: string, error: ?string, date: string, duration: string, width: ?int, height: ?int, room: ?array{title: string, url: ?string}, download: ?array{url: string, size: string}, cloud: ?array<string, mixed>, routes: array{data: string, action: string, list: string, cloud: string, edit: string}}
      */
     private function payload(MeetRecording $rec): array
     {
@@ -234,6 +235,7 @@ class RecordingController extends Controller
                 'action' => route('recordings.action', ['id' => $rec->id]),
                 'list' => route('recordings.index'),
                 'cloud' => route('recordings.cloud', ['id' => $rec->id]),
+                'edit' => route('recordings.edit', ['id' => $rec->id]),
             ],
         ];
     }

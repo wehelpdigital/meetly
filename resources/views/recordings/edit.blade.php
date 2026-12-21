@@ -1,0 +1,52 @@
+{{--
+    The video editor (VideoEditorController@show): a full-window page of its
+    own, built by public/studio-app/js/studio-editor-ui.js inside #ed. Videos
+    are opened from the person's computer, edited in the browser and saved back
+    to that computer; nothing is uploaded to Meetly.
+
+    The scripts are plain files, in this order: the compositor the meeting
+    room's Studio uses too, the editor's own layers, files, sound and export,
+    then the editor itself (studio-editor-ui.js starts it).
+--}}
+@php
+    $v = fn (string $path) => \App\Services\Media\MediaStorage::versioned($path);
+    $scripts = [
+        'studio-app/js/studio-core.js', 'studio-app/js/studio-render.js', 'studio-app/js/studio-fx.js', 'studio-app/js/studio-stickers.js',
+        'studio-app/js/studio-decor.js', 'studio-app/js/studio-calendar.js', 'studio-app/js/studio-occasions.js', 'studio-app/js/studio-grade.js',
+        'studio-app/js/studio-layers.js', 'studio-app/js/studio-media.js', 'studio-app/js/studio-sound.js', 'studio-app/js/studio-export.js',
+        'studio-app/js/studio-beats.js', 'meet-app/js/meet-cloud.js', 'studio-app/js/studio-editor.js', 'studio-app/js/studio-timeline.js',
+        'studio-app/js/studio-panels.js', 'studio-app/js/studio-inspector.js', 'studio-app/js/studio-editor-ui.js',
+    ];
+@endphp
+<!DOCTYPE html>
+<html lang="en-PH">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#0c0d1c">
+    <title>Video editor · {{ config('app.name') }}</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
+    <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+    <link rel="stylesheet" href="{{ $fontsUrl }}">
+    <link rel="stylesheet" href="{{ $v('studio-app/css/studio-editor.css') }}">
+</head>
+<body class="ed-body">
+    <div id="ed"><p class="ed-boot">Opening the video editor…</p></div>
+    <noscript><p class="ed-boot">The video editor needs JavaScript.</p></noscript>
+
+    <script>
+        window.STUDIO_EDITOR = @js($config);
+        window.STUDIO_ICONS = @js($icons);
+        window.Studio = {
+            mediabunnyUrl: @js($v('studio-app/vendor/mediabunny.min.js')),
+            aacEncoderUrl: @js($v('studio-app/vendor/mediabunny-aac-encoder.min.js')),
+        };
+    </script>
+    @foreach ($scripts as $script)
+        <script src="{{ $v($script) }}"></script>
+    @endforeach
+</body>
+</html>

@@ -1559,11 +1559,12 @@
         if (k <= 0.002) return;
         const speed = fr.speed === undefined || fr.speed === null ? 1 : clamp(Number(fr.speed), 0, 4);
         ctx.save();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const cw = ctx.canvas.width, ch = ctx.canvas.height;
+        // mirrored (flipX / flipY): both = turned upside down
+        ctx.setTransform(item.flipX ? -1 : 1, 0, 0, item.flipY ? -1 : 1, item.flipX ? cw : 0, item.flipY ? ch : 0);
         ctx.globalAlpha = k;
         ctx.globalCompositeOperation = 'source-over';
         ctx.filter = 'none';
-        const cw = ctx.canvas.width, ch = ctx.canvas.height;
         try {
             def.draw(ctx, cw, ch, (Math.max(0, local) + (Number(fr.t0) || 0)) * speed, D.palette(def, fr), Math.min(cw, ch) / 1080, F.colors());
         } finally {

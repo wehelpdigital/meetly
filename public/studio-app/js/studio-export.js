@@ -1,0 +1,576 @@
+/*
+ * Meetly video editor: making the finished video (Studio.Export).
+ *
+ * Frame by frame, faster than real time where the machine allows: every clip
+ * is decoded (WebCodecs, through Mediabunny) at the source time each frame of
+ * the result needs, the frame is drawn by the same compositor as the preview
+ * (Studio.R) and encoded as H.264; the sound (Studio.Sound.mix) is made a few
+ * seconds at a time and encoded as AAC. The file is written to the disk as it
+ * is made, so a two-hour recording does not have to fit in memory:
+ *
+ *   into the person's own folder (Chrome and Edge), or
+ *   onto the browser's private disk and then downloaded (other browsers).
+ *
+ * Nothing is uploaded. A video that is stopped or fails leaves no file behind.
+ */
+(function () {
+    'use strict';
+
+    const Studio = window.Studio;
+    const R = Studio.R;
+    const M = Studio.Media;
+    const clamp = Studio.clamp;
+    const X = Studio.Export = {};
+
+    class Stop extends Error {}
+    X.Stop = Stop;
+
+    // ------------------------------------------------------------------
+    // The browser's private disk, written by a worker
+    // ------------------------------------------------------------------
+
+    const DIR = 'meetly-edits';
+    let worker = null, seq = 0;
+    const waiting = new Map();
+    function disk(op, name, buf, at) {
+        if (!worker) {
+            const src = [
+                'const h = {};',
+                'async function dir() { const r = await navigator.storage.getDirectory(); return r.getDirectoryHandle("' + DIR + '", { create: true }); }',
+                'onmessage = async (e) => {',
+                '  const { op, name, buf, at, id } = e.data;',
+                '  try {',
+                '    if (op === "open") { const fh = await (await dir()).getFileHandle(name, { create: true }); h[name] = await fh.createSyncAccessHandle(); h[name].truncate(0); }',
+                '    else if (op === "write") { h[name].write(new Uint8Array(buf), { at }); }',
+                '    else if (op === "close") { if (h[name]) { h[name].flush(); h[name].close(); delete h[name]; } }',
+                '    postMessage({ id, ok: true });',
+                '  } catch (err) { postMessage({ id, ok: false, error: String((err && err.message) || err), kind: err && err.name }); }',
+                '};',
+            ].join('\n');
+            worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+            worker.onmessage = (e) => {
+                const w = waiting.get(e.data.id);
+                if (!w) return;
+                waiting.delete(e.data.id);
+                if (e.data.ok) w.resolve();
+                else w.reject(Object.assign(new Error(e.data.error), { name: e.data.kind || 'Error' }));
+            };
+        }
+        const id = ++seq;
+        return new Promise((resolve, reject) => {
+            waiting.set(id, { resolve, reject });
+            worker.postMessage({ op, name, id, at, buf }, buf ? [buf] : []);
+        });
+    }
+    const privateDir = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(DIR, { create: true });
+
+    /** Videos left on the private disk by a closed tab, older than `hours`. */
+    X.sweep = async function (hours) {
+        try {
+            const dir = await privateDir(), old = Date.now() - (hours || 6) * 3600000;
+            for await (const [name, h] of dir.entries()) {
+                try {
+                    if (h.kind === 'file' && (await h.getFile()).lastModified < old) await dir.removeEntry(name);
+                } catch (e) { /* still open in another tab */ }
+            }
+        } catch (e) { /* no private disk */ }
+    };
+
+    // ------------------------------------------------------------------
+    // Where the file goes
+    // ------------------------------------------------------------------
+
+    const clean = (name) => String(name || '').replace(/[\x00-\x1F\x7F/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 120) || 'Edited video';
+    X.cleanName = clean;
+
+    async function freeName(dir, base, ext) {
+        for (let n = 1; n < 500; n++) {
+            const name = base + (n > 1 ? ' ' + n : '') + '.' + ext;
+            try {
+                await dir.getFileHandle(name);
+            } catch (e) {
+                if (e.name === 'NotFoundError') return name;
+                if (e.name !== 'TypeMismatchError') throw e;
+            }
+        }
+        return base + ' ' + Date.now() + '.' + ext;
+    }
+
+    function writeError(e, where) {
+        if (e && (e.name === 'QuotaExceededError' || /quota|space/i.test(e.message || ''))) return new Error('The disk is full: there is no room for the video. Free some space, then save it again.');
+        if (e && e.name === 'NotAllowedError') return new Error('The browser did not let Meetly write in “' + where + '”. Choose the folder again.');
+        return e;
+    }
+
+    /**
+     * Opens the file the video is written into: target.dir (a folder's handle),
+     * or the private disk. { name, write(data, at), close() -> File, drop() }.
+     */
+    async function openFile(target, base, ext) {
+        if (target && target.dir) {
+            const dir = target.dir;
+            const name = await freeName(dir, base, ext);
+            const handle = await dir.getFileHandle(name, { create: true });
+            const w = await handle.createWritable();
+            return {
+                name, handle, where: dir.name,
+                write: (data, position) => w.write({ type: 'write', data, position }),
+                async close() {
+                    await w.close();
+                    return handle.getFile();
+                },
+                async drop() {
+                    await w.abort().catch(() => null);
+                    await dir.removeEntry(name).catch(() => null);
+                },
+            };
+        }
+        const name = base + '.' + ext, own = Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.' + ext;
+        try {
+            await disk('open', own);
+        } catch (e) {
+            // no private disk (a private window): in memory, for as long as that lasts
+            let parts = new Uint8Array(1 << 22), size = 0;
+            return {
+                name, handle: null, where: null,
+                async write(data, at) {
+                    const end = at + data.byteLength;
+                    if (end > parts.length) {
+                        const more = new Uint8Array(Math.max(end, parts.length * 2));
+                        more.set(parts.subarray(0, size));
+                        parts = more;
+                    }
+                    parts.set(data, at);
+                    size = Math.max(size, end);
+                },
+                close: async () => new File([parts.subarray(0, size)], name, { type: ext === 'm4a' ? 'audio/mp4' : 'video/mp4' }),
+                async drop() {
+                    parts = null;
+                },
+            };
+        }
+        return {
+            name, handle: null, where: null,
+            write: (data, at) => disk('write', own, data.slice().buffer, at),
+            async close() {
+                await disk('close', own);
+                const f = await (await (await privateDir()).getFileHandle(own)).getFile();
+                return new File([f], name, { type: ext === 'm4a' ? 'audio/mp4' : 'video/mp4' });
+            },
+            async drop() {
+                await disk('close', own).catch(() => null);
+                await (await privateDir()).removeEntry(own).catch(() => null);
+            },
+        };
+    }
+
+    // ------------------------------------------------------------------
+    // Sizes
+    // ------------------------------------------------------------------
+
+    /** Megabits a second for a 1080p video at 30 frames. */
+    X.QUALITY = {
+        small: { label: 'Smaller file', hint: 'Good for sending', rate: 3 },
+        good: { label: 'Good', hint: 'Right for most videos', rate: 6.5 },
+        best: { label: 'Best', hint: 'Big file, for a last touch elsewhere', rate: 14 },
+    };
+    const AUDIO = 160000;
+
+    X.bitrate = function (w, h, fps, quality) {
+        const q = X.QUALITY[quality] || X.QUALITY.good;
+        const share = (w * h) / (1920 * 1080) * Math.pow((fps || 30) / 30, 0.6);
+        return Math.round(q.rate * 1e6 * Math.pow(share, 0.82));
+    };
+    /** About how big the file will be. */
+    X.bytes = (w, h, fps, quality, seconds) => (X.bitrate(w, h, fps, quality) + AUDIO) * seconds / 8;
+
+    /** The sizes a video can be saved in: its own, and smaller ones with the same shape. */
+    X.sizes = function (w, h) {
+        const short = Math.min(w, h), out = [{ w, h, own: true }];
+        for (const s of [1440, 1080, 720, 480]) {
+            if (s >= short - 1) continue;
+            out.push({ w: Math.round((w * s) / short / 2) * 2, h: Math.round((h * s) / short / 2) * 2 });
+        }
+        return out;
+    };
+    X.sizeName = (w, h) => {
+        const s = Math.min(w, h);
+        return s >= 2160 ? '4K' : s >= 1440 ? '1440p' : s >= 1080 ? '1080p' : s >= 720 ? '720p' : s >= 480 ? '480p' : s + 'p';
+    };
+
+    X.missing = function () {
+        if (typeof window.VideoEncoder !== 'function' || typeof window.VideoDecoder !== 'function' || typeof window.OfflineAudioContext !== 'function') {
+            return 'This browser can’t make videos. Use Google Chrome or Microsoft Edge on a computer.';
+        }
+        return null;
+    };
+
+    // ------------------------------------------------------------------
+    // Reading the clips
+    // ------------------------------------------------------------------
+
+    /**
+     * Frames of one clip at the source times the result asks for, in order.
+     * tail: seconds it shows on after its end, under the next clip's
+     * transition (playing on in the file while it has more, then holding).
+     */
+    class ClipReader {
+        constructor(item, fps, from, to, tail) {
+            this.item = item;
+            this.fps = fps;
+            this.tail = tail || 0;
+            this.first = Math.max(from, Math.ceil(item.start * fps - 1e-6));
+            this.last = Math.min(to, Math.ceil((R.end(item) + this.tail) * fps - 1e-6) - 1);
+            this.maxT = Infinity;
+            this.now = null;
+        }
+
+        sourceTime(i) {
+            const it = this.item, speed = it.speed || 1;
+            const t = it.in + (i / this.fps - it.start) * speed;
+            const end = this.tail > 0 ? Math.min(this.maxT, it.out + this.tail * speed) : it.out;
+            return clamp(t, it.in, Math.max(it.in, end - 0.001));
+        }
+
+        * times() {
+            for (let i = this.first; i <= this.last; i++) yield this.sourceTime(i);
+        }
+
+        open() {
+            if (!this.opened) this.opened = this.start();
+            return this.opened;
+        }
+
+        async start() {
+            const file = M.file(this.item.mediaId), m = M.items.get(this.item.mediaId) || {};
+            if (this.tail > 0) this.maxT = Math.max(this.item.out, (m.pictureEnd || m.duration || this.item.out) - 0.04);
+            try {
+                const MB = await Studio.mediabunny();
+                this.input = await M.input(file);
+                const track = await this.input.getPrimaryVideoTrack();
+                if (track && await track.canDecode()) {
+                    const sink = new MB.CanvasSink(track, { poolSize: 2, alpha: !!m.alpha });
+                    this.iter = sink.canvasesAtTimestamps(this.times())[Symbol.asyncIterator]();
+                    return;
+                }
+            } catch (e) {
+                console.warn('Studio: read with the browser’s player instead', e);
+            }
+            const el = this.el = document.createElement('video');
+            el.muted = true;
+            el.playsInline = true;
+            el.preload = 'auto';
+            el.src = URL.createObjectURL(file);
+            await Studio.once(el, 'loadeddata', 20000);
+        }
+
+        /** The frame for frame i of the result (once per frame, in order). */
+        async frame(i) {
+            await this.open();
+            if (this.iter) {
+                const got = await this.iter.next();
+                if (got.value && got.value.canvas) this.now = { el: got.value.canvas, w: got.value.canvas.width, h: got.value.canvas.height };
+                return this.now;
+            }
+            const t = this.sourceTime(i);
+            if (Math.abs(this.el.currentTime - t) > 0.0005) {
+                this.el.currentTime = t;
+                await Studio.once(this.el, 'seeked', 10000).catch(() => null);
+            }
+            return { el: this.el, w: this.el.videoWidth, h: this.el.videoHeight };
+        }
+
+        async close() {
+            this.closed = true;
+            if (!this.opened) return;
+            await this.opened.catch(() => null);
+            try {
+                if (this.iter && this.iter.return) await this.iter.return();
+            } catch (e) { /* stopped already */ }
+            if (this.input && this.input.dispose) this.input.dispose();
+            if (this.el) {
+                URL.revokeObjectURL(this.el.src);
+                this.el.removeAttribute('src');
+                this.el.load();
+            }
+            this.now = null;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // The video
+    // ------------------------------------------------------------------
+
+    let aac = null;
+    async function ensureAac(MB) {
+        if (await MB.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000, bitrate: AUDIO }).catch(() => false)) return;
+        if (!aac) aac = import(Studio.aacEncoderUrl || '/studio-app/vendor/mediabunny-aac-encoder.min.js').then((m) => m.registerAacEncoder());
+        await aac;
+    }
+
+    async function awake() {
+        try {
+            const lock = await navigator.wakeLock.request('screen');
+            return () => lock.release().catch(() => null);
+        } catch (e) {
+            return () => null;
+        }
+    }
+
+    /** Pieces in order into the open file; a full disk stops the video with words for people. */
+    function targetOf(MB, out) {
+        let failed = null;
+        const ws = new WritableStream({
+            async write(c) {
+                try {
+                    await out.write(c.data, c.position);
+                } catch (e) {
+                    failed = writeError(e, out.where || 'this browser');
+                    throw failed;
+                }
+            },
+        });
+        return { target: new MB.StreamTarget(ws, { chunked: true, chunkSize: 8 * 1024 * 1024 }), error: () => failed };
+    }
+
+    async function lengthOf(file) {
+        const input = await M.input(file);
+        try {
+            return await input.computeDuration();
+        } finally {
+            if (input.dispose) input.dispose();
+        }
+    }
+
+    /**
+     * Makes the MP4. env: { theme(id), logo(theme), ready() (fonts, logos) }.
+     * opts: { from, to (part of the edit, s), width, height, quality, name, target: { dir } | null,
+     *         onProgress({ p, label, left, speed }), signal }.
+     * Resolves with { file, name, handle, where, seconds, width, height }.
+     */
+    X.video = async function (project, env, opts) {
+        opts = opts || {};
+        const say = opts.onProgress || (() => {});
+        const signal = opts.signal || { aborted: false };
+        const check = () => {
+            if (signal.aborted) throw new Stop('Stopped');
+        };
+        const no = X.missing();
+        if (no) throw new Error(no);
+        const MB = await Studio.mediabunny();
+        const W = project.width, H = project.height, fps = project.fps || 30;
+        const OW = opts.width || W, OH = opts.height || H;
+        const from = Math.max(0, opts.from || 0), to = Math.min(env.length !== undefined ? env.length : R.duration(project), opts.to || Infinity);
+        const seconds = to - from;
+        if (!(seconds > 0.1)) throw new Error('There is nothing on the timeline to save yet.');
+
+        say({ p: 0, label: 'Getting ready…' });
+        const bitrate = X.bitrate(OW, OH, fps, opts.quality);
+        if (!(await MB.canEncodeVideo('avc', { width: OW, height: OH, frameRate: fps, bitrate }).catch(() => false))) {
+            throw new Error('This computer can’t make an MP4 of ' + OW + ' × ' + OH + '. Choose a smaller size, or update the browser.');
+        }
+        const sounds = Studio.Sound.any(project);
+        if (sounds) await ensureAac(MB);
+        await env.ready();
+        for (const track of project.tracks) {
+            for (const item of track.items) if (item.type === 'image' && !track.hidden) await M.picture(item.mediaId).promise;
+        }
+        check();
+
+        const i0 = Math.round(from * fps), total = Math.max(1, Math.round(seconds * fps));
+        const readers = [];
+        for (const track of R.drawOrder(project)) {
+            if (track.hidden) continue;
+            for (const item of track.items) {
+                if (item.type !== 'video') continue;
+                const r = new ClipReader(item, fps, i0, i0 + total - 1, track.type === 'main' ? R.tailOf(project, item) : 0);
+                if (r.last >= r.first) readers.push(r);
+            }
+        }
+        readers.sort((a, b) => a.first - b.first);
+
+        const out = await openFile(opts.target, clean(opts.name), 'mp4').catch((e) => {
+            throw writeError(e, opts.target && opts.target.dir ? opts.target.dir.name : 'this browser');
+        });
+        const release = await awake();
+        let output = null, done = false;
+        const mix = sounds ? Studio.Sound.mix(project, { from, to: from + total / fps, step: 5, signal }) : null;
+        const sink = targetOf(MB, out);
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.width = W;
+            canvas.height = H;
+            const ctx = canvas.getContext('2d', { alpha: false });
+            let small = canvas, sctx = null;
+            if (OW !== W || OH !== H) {
+                small = document.createElement('canvas');
+                small.width = OW;
+                small.height = OH;
+                sctx = small.getContext('2d', { alpha: false });
+                sctx.imageSmoothingQuality = 'high';
+            }
+            output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: false }), target: sink.target });
+            const video = new MB.CanvasSource(small, { codec: 'avc', bitrate, keyFrameInterval: 2 });
+            output.addVideoTrack(video, { frameRate: fps });
+            const audio = sounds ? new MB.AudioBufferSource({ codec: 'aac', bitrate: AUDIO }) : null;
+            if (audio) output.addAudioTrack(audio);
+            await output.start();
+
+            const now = new Map();
+            let t = from;
+            const view = {
+                getSource: (item) => (item.type === 'video' ? now.get(item.id) || null : M.pictureAt(item.mediaId, t - item.start)),
+                theme: env.theme,
+                logo: env.logo,
+                bounds: null,
+            };
+            let soundTo = 0, soundOver = !audio;
+            const feed = async (until) => {
+                while (!soundOver && soundTo < until) {
+                    const got = await mix.next();
+                    if (got.done) {
+                        soundOver = true;
+                        break;
+                    }
+                    await audio.add(got.value);
+                    soundTo += got.value.duration;
+                }
+            };
+            const started = performance.now();
+            let told = 0, next = 0;
+            const open = [];
+            for (let n = 0; n < total; n++) {
+                check();
+                const i = i0 + n;
+                t = i / fps;
+                // a clip's file opens a second before it is needed, and closes after its last frame
+                while (next < readers.length && readers[next].first <= i + fps) {
+                    readers[next].open().catch(() => null);
+                    open.push(readers[next++]);
+                }
+                now.clear();
+                for (const r of open.slice()) {
+                    if (i > r.last) {
+                        open.splice(open.indexOf(r), 1);
+                        await r.close();
+                    } else if (i >= r.first) {
+                        const f = await r.frame(i);
+                        if (f) now.set(r.item.id, f);
+                    }
+                }
+                R.renderFrame(ctx, project, t, view);
+                if (sctx) sctx.drawImage(canvas, 0, 0, OW, OH);
+                await feed(n / fps + 1);
+                await video.add(n / fps, 1 / fps);
+                if (sink.error()) throw sink.error();
+                const at = performance.now();
+                if (at - told > 200 || n === total - 1) {
+                    told = at;
+                    const took = (at - started) / 1000, speed = (n + 1) / fps / Math.max(0.001, took);
+                    say({ p: 0.99 * ((n + 1) / total), label: 'Saving your video…', left: (total - n - 1) / fps / Math.max(0.001, speed), speed, took });
+                }
+            }
+            await feed(Infinity);
+            check();
+            say({ p: 0.99, label: 'Finishing the file…' });
+            await output.finalize();
+            const file = await out.close();
+            done = true;
+            // the file is there, whole: as long as it should be
+            const got = file.size ? await lengthOf(file).catch(() => 0) : 0;
+            if (Math.abs(got - total / fps) > Math.max(1, (total / fps) * 0.02)) {
+                await out.drop();
+                throw new Error('The video did not come out whole (' + Studio.time(got) + ' of ' + Studio.time(total / fps) + '). Save it again.');
+            }
+            say({ p: 1, label: 'Saved' });
+            return { file, name: out.name, handle: out.handle, where: out.where, seconds: total / fps, width: OW, height: OH };
+        } catch (e) {
+            if (output && !done) await output.cancel().catch(() => null);
+            if (!done) await out.drop();
+            throw sink.error() || writeError(e, out.where || 'this browser');
+        } finally {
+            if (mix && mix.return) await mix.return().catch(() => null);
+            for (const r of readers) await r.close();
+            release();
+        }
+    };
+
+    /** Only the sound, as an M4A. */
+    X.sound = async function (project, env, opts) {
+        opts = opts || {};
+        const say = opts.onProgress || (() => {});
+        const signal = opts.signal || { aborted: false };
+        if (!Studio.Sound.any(project)) throw new Error('This video has no sound to save.');
+        const MB = await Studio.mediabunny();
+        await ensureAac(MB);
+        const from = Math.max(0, opts.from || 0), to = Math.min(env.length, opts.to || Infinity);
+        const out = await openFile(opts.target, clean(opts.name), 'm4a').catch((e) => {
+            throw writeError(e, opts.target && opts.target.dir ? opts.target.dir.name : 'this browser');
+        });
+        const sink = targetOf(MB, out);
+        const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: false }), target: sink.target });
+        let done = false;
+        try {
+            const audio = new MB.AudioBufferSource({ codec: 'aac', bitrate: AUDIO });
+            output.addAudioTrack(audio);
+            await output.start();
+            let at = 0;
+            for await (const piece of Studio.Sound.mix(project, { from, to, step: 10, signal })) {
+                await audio.add(piece);
+                at += piece.duration;
+                say({ p: 0.99 * Math.min(1, at / (to - from)), label: 'Saving the sound…' });
+                if (sink.error()) throw sink.error();
+            }
+            if (signal.aborted) throw new Stop('Stopped');
+            await output.finalize();
+            const file = await out.close();
+            done = true;
+            say({ p: 1, label: 'Saved' });
+            return { file, name: out.name, handle: out.handle, where: out.where, seconds: to - from };
+        } catch (e) {
+            if (!done) {
+                await output.cancel().catch(() => null);
+                await out.drop();
+            }
+            throw sink.error() || writeError(e, out.where || 'this browser');
+        }
+    };
+
+    /** The frame at t as a picture (a Blob). draw(ctx) paints it. */
+    X.picture = function (canvas, type) {
+        return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The picture could not be made.'))), type || 'image/png', 0.92));
+    };
+
+    /** Writes a finished blob (a picture) into the folder, or downloads it. Resolves with { name, where }. */
+    X.put = async function (blob, base, ext, target) {
+        if (target && target.dir) {
+            try {
+                const name = await freeName(target.dir, clean(base), ext);
+                const w = await (await target.dir.getFileHandle(name, { create: true })).createWritable();
+                await w.write(blob);
+                await w.close();
+                return { name, where: target.dir.name };
+            } catch (e) {
+                throw writeError(e, target.dir.name);
+            }
+        }
+        Studio.download(blob, clean(base) + '.' + ext);
+        return { name: clean(base) + '.' + ext, where: null };
+    };
+
+    /** A recording made in the browser (WebM) as a file that can be cut anywhere: its sound copied into an MP4. */
+    X.voice = async function (blob, name) {
+        const MB = await Studio.mediabunny();
+        const input = await M.input(blob);
+        try {
+            const target = new MB.BufferTarget();
+            const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+            const conv = await MB.Conversion.init({ input, output, video: { discard: true } });
+            if (!conv.isValid) throw new Error('The browser recorded something it can’t read back.');
+            await conv.execute();
+            return new File([target.buffer], name + '.m4a', { type: 'audio/mp4' });
+        } finally {
+            if (input.dispose) input.dispose();
+        }
+    };
+})();

@@ -138,7 +138,7 @@ class MarketingController extends Controller
             'webinar' => WebinarTime::pricing(),
             'storagePacks' => StorageBoosts::packs(),
             'supportEmail' => Plans::payments()['supportEmail'] ?? config('meetly.support_email'),
-            'updated' => '21 December 2026',
+            'updated' => '22 December 2026',
             'schema' => [$this->breadcrumbs([$label => route($page)])],
         ]);
     }
@@ -195,6 +195,7 @@ class MarketingController extends Controller
                 'Lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
                 'Screen sharing, slides, whiteboard, chat, file sharing, reactions and a waiting room',
                 'Recording in the browser, exactly as everyone sees it, saved as an MP4 on your computer',
+                'A video editor in the browser: cut, titles, music, filters and layers, saved back to your computer',
                 'Your brand on join pages, join forms, e-mail reminders, attendance export and webhooks',
                 'Booking pages that create meetings, in each visitor\'s time zone',
             ],
@@ -373,6 +374,10 @@ class MarketingController extends Controller
             [
                 'q' => 'Where is my recording saved?',
                 'a' => 'On your own computer. In Chrome or Edge you choose a folder before you press Record, and the MP4 is written there as it records; other browsers download the file when you stop. Meetly does not upload it or keep a copy. Your Recordings page lists each one with its meeting, date and length, so you can tell which file is which.',
+            ],
+            [
+                'q' => 'Can I edit my recordings?',
+                'a' => 'Yes, on every plan. Press Edit on a recording, or open the Video editor, to cut and trim, add titles, music, pictures and logos, blur part of the picture, change the colours and stack layers. It works in your browser on a computer, best in Chrome or Edge: the video opens from your computer and the finished MP4 is saved back there. Meetly does not upload it.',
             ],
             [
                 'q' => 'Can I add more microphones or cameras?',

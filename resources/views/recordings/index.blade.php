@@ -5,7 +5,8 @@
     which meeting each one is of, when and how long, so the host can tell the
     files apart. Search and sort run in the page (Alpine); while a recording is
     still being made or saved, the rows refresh from recordings.list every 8
-    seconds.
+    seconds. Edit opens the video editor (VideoEditorController), which works
+    on the file on this computer.
 --}}
 @php
     $config = ['rows' => $rows, 'list' => route('recordings.list')];
@@ -69,47 +70,53 @@
                 {{-- Grid --}}
                 <div x-show="view === 'grid'" class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                     <template x-for="r in shown" :key="r.id">
-                        <a :href="r.url" class="group card flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lift focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none">
-                            <div class="relative grid aspect-video place-items-center overflow-hidden bg-gradient-to-br from-ink-800 to-brand-950 text-white/40">
-                                <x-lucide-clapperboard class="size-10" />
-                                <span x-show="r.duration" class="absolute right-2.5 bottom-2.5 rounded-md bg-ink-950/75 px-1.5 py-0.5 text-xs font-semibold text-white tabular-nums" x-text="r.duration"></span>
-                                <span class="absolute top-2.5 left-2.5 badge" :class="statusClass(r.status)">
-                                    <span x-show="r.status === 'recording'" class="live-dot"></span>
-                                    <span x-show="r.status === 'saving'"><x-lucide-loader-circle class="size-3.5 animate-spin" /></span>
-                                    <span x-show="r.status === 'failed'"><x-lucide-circle-alert class="size-3.5" /></span>
-                                    <span x-show="r.status === 'local'"><x-lucide-hard-drive class="size-3.5" /></span>
-                                    <span x-text="statusLabel(r.status)"></span>
-                                </span>
-                            </div>
-                            <div class="flex flex-1 flex-col p-4">
-                                <h3 class="line-clamp-2 font-bold text-ink-900 group-hover:text-brand-700" x-text="r.title"></h3>
-                                <p class="mt-1 truncate text-sm text-ink-500"><span x-text="r.meeting || 'Meeting'"></span> · <span x-text="r.date"></span></p>
-                                <p x-show="r.status === 'local'" x-cloak class="mt-2 text-xs text-ink-500" :title="r.error || ''" x-text="localHint"></p>
-                                <p x-show="r.cloud" x-cloak class="mt-1 text-xs font-semibold" :class="cloudClass(r.cloud)" :title="r.cloud && r.cloud.error || ''" x-text="cloudLabel(r.cloud)"></p>
-                            </div>
-                        </a>
+                        <div class="group relative flex">
+                            <a :href="r.url" class="card flex w-full flex-col overflow-hidden transition hover:shadow-lift focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none">
+                                <div class="relative grid aspect-video place-items-center overflow-hidden bg-gradient-to-br from-ink-800 to-brand-950 text-white/40">
+                                    <x-lucide-clapperboard class="size-10" />
+                                    <span x-show="r.duration" class="absolute right-2.5 bottom-2.5 rounded-md bg-ink-950/75 px-1.5 py-0.5 text-xs font-semibold text-white tabular-nums" x-text="r.duration"></span>
+                                    <span class="absolute top-2.5 left-2.5 badge" :class="statusClass(r.status)">
+                                        <span x-show="r.status === 'recording'" class="live-dot"></span>
+                                        <span x-show="r.status === 'saving'"><x-lucide-loader-circle class="size-3.5 animate-spin" /></span>
+                                        <span x-show="r.status === 'failed'"><x-lucide-circle-alert class="size-3.5" /></span>
+                                        <span x-show="r.status === 'local'"><x-lucide-hard-drive class="size-3.5" /></span>
+                                        <span x-text="statusLabel(r.status)"></span>
+                                    </span>
+                                </div>
+                                <div class="flex flex-1 flex-col p-4">
+                                    <h3 class="line-clamp-2 font-bold text-ink-900 group-hover:text-brand-700" x-text="r.title"></h3>
+                                    <p class="mt-1 truncate text-sm text-ink-500"><span x-text="r.meeting || 'Meeting'"></span> · <span x-text="r.date"></span></p>
+                                    <p x-show="r.status === 'local'" x-cloak class="mt-2 text-xs text-ink-500" :title="r.error || ''" x-text="localHint"></p>
+                                    <p x-show="r.cloud" x-cloak class="mt-1 text-xs font-semibold" :class="cloudClass(r.cloud)" :title="r.cloud && r.cloud.error || ''" x-text="cloudLabel(r.cloud)"></p>
+                                </div>
+                            </a>
+                            <a x-show="r.edit" :href="r.edit" class="btn btn-light btn-sm absolute top-2 right-2 hidden shadow-soft sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit</a>
+                        </div>
                     </template>
                 </div>
 
                 {{-- List --}}
                 <div x-show="view === 'list'" x-cloak class="card divide-y divide-ink-100 overflow-hidden">
                     <template x-for="r in shown" :key="r.id">
-                        <a :href="r.url" class="flex items-center gap-4 p-3 transition hover:bg-ink-50 sm:p-4">
-                            <div class="relative grid aspect-video w-28 shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-ink-800 to-brand-950 text-white/40 sm:w-36">
-                                <x-lucide-clapperboard class="size-6" />
-                                <span x-show="r.duration" class="absolute right-1.5 bottom-1.5 rounded bg-ink-950/75 px-1 text-[11px] font-semibold text-white tabular-nums" x-text="r.duration"></span>
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate font-bold text-ink-900" x-text="r.title"></p>
-                                <p class="truncate text-sm text-ink-500"><span x-text="r.meeting || 'Meeting'"></span> · <span x-text="r.date"></span></p>
-                                <p x-show="r.status === 'local'" x-cloak class="truncate text-xs text-ink-500" :title="r.error || ''" x-text="localHint"></p>
-                                <div class="mt-1.5 flex flex-wrap gap-1.5">
-                                    <span class="badge" :class="statusClass(r.status)" x-text="statusLabel(r.status)"></span>
-                                    <span x-show="r.cloud" x-cloak class="badge bg-white ring-1 ring-ink-200" :class="cloudClass(r.cloud)" x-text="cloudLabel(r.cloud)"></span>
+                        <div class="flex items-center transition hover:bg-ink-50">
+                            <a :href="r.url" class="flex min-w-0 flex-1 items-center gap-4 p-3 sm:p-4">
+                                <div class="relative grid aspect-video w-28 shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-ink-800 to-brand-950 text-white/40 sm:w-36">
+                                    <x-lucide-clapperboard class="size-6" />
+                                    <span x-show="r.duration" class="absolute right-1.5 bottom-1.5 rounded bg-ink-950/75 px-1 text-[11px] font-semibold text-white tabular-nums" x-text="r.duration"></span>
                                 </div>
-                            </div>
-                            <x-lucide-chevron-right class="hidden size-5 shrink-0 text-ink-300 sm:block" />
-                        </a>
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate font-bold text-ink-900" x-text="r.title"></p>
+                                    <p class="truncate text-sm text-ink-500"><span x-text="r.meeting || 'Meeting'"></span> · <span x-text="r.date"></span></p>
+                                    <p x-show="r.status === 'local'" x-cloak class="truncate text-xs text-ink-500" :title="r.error || ''" x-text="localHint"></p>
+                                    <div class="mt-1.5 flex flex-wrap gap-1.5">
+                                        <span class="badge" :class="statusClass(r.status)" x-text="statusLabel(r.status)"></span>
+                                        <span x-show="r.cloud" x-cloak class="badge bg-white ring-1 ring-ink-200" :class="cloudClass(r.cloud)" x-text="cloudLabel(r.cloud)"></span>
+                                    </div>
+                                </div>
+                            </a>
+                            <a x-show="r.edit" :href="r.edit" class="btn btn-light btn-sm hidden shrink-0 sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit</a>
+                            <x-lucide-chevron-right class="mx-4 hidden size-5 shrink-0 text-ink-300 sm:block" />
+                        </div>
                     </template>
                 </div>
             </div>

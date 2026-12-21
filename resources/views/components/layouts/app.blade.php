@@ -9,6 +9,7 @@
         ['Webinars', 'webinars.index', 'presentation', 'webinars.*'],
         ['Bookings', 'bookings.index', 'calendar-check', 'bookings.*'],
         ['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'],
+        ['Video editor', 'editor', 'scissors', 'editor'],
         ['Billing', 'billing.index', 'credit-card', 'billing.*'],
         ['Settings', 'settings.index', 'settings', 'settings.*|streaming.*|cloud.*'],
         ['Help & support', 'support.index', 'life-buoy', 'support.*'],

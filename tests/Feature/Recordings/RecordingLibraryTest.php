@@ -13,8 +13,9 @@ use Tests\TestCase;
 /**
  * The recordings list and the recording page: only the owner's recordings
  * show, anyone else's is a 404; renaming; deleting. Recordings are saved on
- * the host's computer, so there is no player, transcript, AI, clips, editor or
- * share page any more.
+ * the host's computer, so there is no player, transcript, AI, clips or share
+ * page any more, and the video editor opens the file on that computer
+ * (VideoEditorTest).
  */
 class RecordingLibraryTest extends TestCase
 {

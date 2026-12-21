@@ -8,6 +8,8 @@
     is still in the library. With a Google Drive or Dropbox connected, it shows
     the copy there, or sends one: the host picks the file on their computer and
     the browser sends it straight there (public/meet-app/js/meet-cloud.js).
+    Edit video opens the video editor (VideoEditorController), which works on
+    the file on this computer; it needs a computer, so phones don't get it.
 --}}
 <x-layouts.app :title="$rec->title ?: 'Recording'">
     <a href="{{ route('recordings.index') }}" class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 hover:text-ink-900"><x-lucide-arrow-left class="size-4" /> All recordings</a>
@@ -91,6 +93,9 @@
         </div>
 
         <div class="mt-6 flex flex-wrap gap-2">
+            <template x-if="rec.state === 'local'">
+                <a :href="rec.routes.edit" class="btn btn-primary btn-sm hidden sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit video</a>
+            </template>
             <template x-if="rec.download">
                 <a :href="rec.download.url" class="btn btn-primary btn-sm"><x-lucide-download class="size-4" /> Download <span class="font-normal opacity-80" x-text="'(' + rec.download.size + ')'"></span></a>
             </template>
@@ -103,7 +108,7 @@
     </section>
 
     <x-slot:scripts>
-        <script src="{{ asset('meet-app/js/meet-cloud.js') }}?v={{ filemtime(public_path('meet-app/js/meet-cloud.js')) }}"></script>
+        <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-cloud.js') }}"></script>
         <script>
             /**
              * The recording page: rename in place, delete, send it to the connected Google Drive or Dropbox, and a

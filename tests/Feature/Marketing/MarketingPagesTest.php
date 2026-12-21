@@ -87,15 +87,15 @@ class MarketingPagesTest extends TestCase
     }
 
     /**
-     * Recordings are saved on the host's computer: no page may still promise the
-     * editor, AI transcripts, summaries or clips, or share pages.
+     * Recordings are saved on the host's computer: no page may still promise AI
+     * transcripts, summaries or clips, editing a copy on Meetly, or share pages.
      */
     #[DataProvider('pageRoutes')]
     public function test_no_page_promises_the_removed_recording_features(string $routeName): void
     {
         $text = strip_tags($this->get(route($routeName))->assertOk()->getContent());
 
-        $this->assertDoesNotMatchRegularExpression('/AI transcri|transcribe|AI summar|AI (clips|notes)|highlight clips?|built-in (video )?editor|edit a copy|share pages?|share links?/i', $text);
+        $this->assertDoesNotMatchRegularExpression('/AI transcri|transcribe|AI summar|AI (clips|notes)|highlight clips?|edit a copy|share pages?|share links?/i', $text);
     }
 
     public function test_titles_are_different_on_every_page(): void
@@ -217,7 +217,7 @@ class MarketingPagesTest extends TestCase
     {
         $this->get(route('terms'))
             ->assertOk()
-            ->assertSee('Last updated: 21 December 2026')
+            ->assertSee('Last updated: 22 December 2026')
             ->assertSee('id="webinar-time"', false)
             ->assertSee('1 credit = 8 minutes')
             ->assertSee('Accounts made before December 22, 2026')

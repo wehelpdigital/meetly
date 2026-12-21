@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Http\Controllers\Recordings;
+
+use App\Http\Controllers\Concerns\JsonEnvelope;
+use App\Http\Controllers\Concerns\PageOrigin;
+use App\Http\Controllers\Controller;
+use App\Models\MeetRecording;
+use App\Services\Cloud\CloudSave;
+use App\Services\Media\MediaStorage;
+use App\Services\Meet\MeetThemes;
+use App\Support\SafeErrors;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\View\View;
+use Throwable;
+
+/**
+ * The video editor (public/studio-app/js/studio-editor*.js), on every plan.
+ * It opens videos from the person's computer, edits them in the browser and
+ * writes the finished MP4 back to that computer: nothing is uploaded to
+ * Meetly, and the edits themselves are kept in the browser.
+ *
+ *   show   the editor; with a recording's id it offers that recording first
+ *   cloud  POST {step, upload}: a finished video goes from the browser to the
+ *          person's Google Drive or Dropbox, with the steps of
+ *          RecordingCloudController (start, token, done, failed)
+ */
+class VideoEditorController extends Controller
+{
+    use JsonEnvelope, PageOrigin;
+
+    /** The Lucide icons the editor's scripts draw (ic('...') and their icon lists). */
+    public const ICONS = [
+        'arrow-left', 'arrow-left-to-line', 'arrow-right-to-line', 'audio-lines', 'audio-waveform', 'badge-check', 'bell', 'blend', 'bold', 'brackets',
+        'bring-to-front', 'camera', 'captions', 'case-upper', 'check', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
+        'circle-question-mark', 'clapperboard', 'clipboard', 'cloud-check', 'cloud-upload', 'copy', 'copy-plus', 'crop', 'crosshair', 'diamond', 'dices', 'download',
+        'eye', 'eye-off', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'folder', 'folder-open', 'folder-search', 'frame', 'grid-3x3',
+        'image', 'import', 'info', 'italic', 'layers', 'link', 'loader-circle', 'lock', 'lock-open', 'magnet', 'maximize', 'mic', 'monitor',
+        'move-horizontal', 'music', 'paint-roller', 'paintbrush', 'palette', 'party-popper', 'pause', 'pipette', 'play', 'plus', 'proportions', 'redo-2',
+        'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scissors', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'smartphone',
+        'snowflake', 'sparkles', 'spotlight', 'square', 'square-plus', 'square-split-horizontal', 'sticker', 'text-align-center', 'text-align-end',
+        'text-align-start', 'trash-2', 'triangle-alert', 'type', 'undo-2', 'unlink', 'volume-2', 'volume-x', 'x', 'zoom-in', 'zoom-out',
+    ];
+
+    public function __construct(private CloudSave $cloud) {}
+
+    public function show(Request $request, ?int $id = null): View
+    {
+        $user = $request->user();
+        $onComputer = MeetRecording::active()->forUser($user->id)->where('status', 'local');
+        $recordings = (clone $onComputer)->orderByDesc('id')->limit(24)->get();
+        $chosen = null;
+        if ($id !== null) {
+            // only a recording saved on the computer has a file there to open
+            $chosen = (clone $onComputer)->whereKey($id)->first();
+            abort_unless($chosen, 404);
+        }
+        $brand = $user->brandSettings();
+        $drive = $this->cloud->drive($user);
+
+        return view('recordings.edit', [
+            'config' => [
+                'brandName' => (string) $brand['name'],
+                'brand' => ['logoUrl' => MediaStorage::assetUrl($brand['logoPath'] ?? null)],
+                'themes' => MeetThemes::forOwner($user),
+                'fonts' => [...MeetThemes::FONTS, ...MeetThemes::EDITOR_FONTS],
+                'recording' => $chosen ? $this->row($chosen) : null,
+                'recordings' => $recordings->map(fn (MeetRecording $r) => $this->row($r))->all(),
+                // where a finished video can go too (null: nothing connected)
+                'drive' => $drive ? ['provider' => $drive->provider, 'name' => $drive->label(), 'account' => $drive->account()] : null,
+                'routes' => [
+                    'back' => route('recordings.index'),
+                    'cloud' => route('editor.cloud'),
+                ],
+            ],
+            'icons' => self::icons(),
+            // baybayin (stickers) is drawn in Noto Sans Tagalog
+            'fontsUrl' => MeetThemes::fontsUrl([...MeetThemes::EDITOR_FONTS, 'Noto Sans Tagalog']),
+        ]);
+    }
+
+    public function cloud(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if ($user->isSuspended()) {
+            return $this->fail('Your account is on hold, so videos can’t be sent right now.', 403);
+        }
+        $drive = $this->cloud->drive($user);
+        if (! $drive) {
+            return $this->fail('Connect Google Drive or Dropbox first, in Settings › Recordings.', 409);
+        }
+        $v = Validator::make($request->all(), [
+            'step' => 'required|in:start,token,done,failed',
+            'upload' => 'required|alpha_dash:ascii|max:60',
+            'bytes' => 'required_if:step,start|integer|min:1|max:'.CloudSave::MAX_BYTES,
+            'name' => 'nullable|string|max:255',
+            'fileId' => 'nullable|string|max:200',
+            'id' => 'nullable|string|max:200',
+            'path' => 'nullable|string|max:1000',
+            'size' => 'nullable|integer|min:0',
+        ], ['bytes.required_if' => 'How big is the file?']);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        $upload = (string) $request->input('upload');
+
+        try {
+            return match ((string) $request->input('step')) {
+                'start' => $this->ok($this->cloud->startEdited($drive, $upload, (string) ($request->input('name') ?: 'Edited video'), (int) $request->input('bytes'), $this->origin($request))),
+                'token' => $this->ok($this->cloud->editedToken($drive, $upload)),
+                'done' => $this->ok(['cloud' => $this->cloud->editedDone($drive, $upload, $request->only(['fileId', 'id', 'path', 'size']))], 'Saved to '.$drive->label().'.'),
+                // the page tells the person itself; nothing is kept about it
+                default => $this->ok(),
+            };
+        } catch (Throwable $e) {
+            return $this->fail(SafeErrors::say($e, 'Saving to '.$drive->label().' did not work. Try again in a moment.'));
+        }
+    }
+
+    /** @return array{id: int, title: string, date: string, duration: string} */
+    private function row(MeetRecording $rec): array
+    {
+        $at = $rec->startedAt();
+        $ms = (int) $rec->durationMs;
+
+        return [
+            'id' => $rec->id,
+            'title' => $rec->title ?: 'Untitled recording',
+            'date' => $at ? $at->format('M j, Y g:i A') : '',
+            'duration' => $ms > 0 ? RecordingController::clock($ms / 1000) : '',
+        ];
+    }
+
+    /** @return array<string, string> each icon's shapes, without its <svg> around them */
+    private static function icons(): array
+    {
+        return array_combine(self::ICONS, array_map(
+            fn (string $name) => trim((string) preg_replace('/^.*?<svg[^>]*>|<\/svg>.*$/s', '', svg('lucide-'.$name)->contents())),
+            self::ICONS,
+        ));
+    }
+}

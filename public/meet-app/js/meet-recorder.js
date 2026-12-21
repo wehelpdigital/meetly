@@ -980,6 +980,8 @@
             }
             Object.assign(F, { file: done.name, bytes: done.bytes, raw: null, rawOk: false, saved: true, error: null, permission: false });
             await saveInfo(info);
+            // the video editor opens this recording by itself (studio-editor-ui.js)
+            await dir.getFileHandle(done.name).then((handle) => kv('file-' + info.id, { name: done.name, handle })).catch(() => null);
             progress('folder', 1, info);
             return true;
         } catch (e) {

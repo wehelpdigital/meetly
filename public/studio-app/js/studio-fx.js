@@ -103,6 +103,7 @@
         g.clearRect(0, 0, w, h);
         return c;
     }
+    F.layer = layer;
 
     const wrap = (v, m) => ((v % m) + m) % m;
 
@@ -574,7 +575,8 @@
         const spec = specOf(item, null);
         // only falling and floating things: drawn straight over the frame (nothing under them changes)
         const keys = Object.keys(spec.fx).filter((q) => amtOf(spec.fx, q) > 0);
-        if (keys.length && keys.every((q) => F.particles[q]) && !(spec.look && spec.look !== R.LOOKS.none) && R.filterString(item) === 'none' && !Number((spec.filters || {}).warmth) && !Number((spec.filters || {}).fade)) {
+        const graded = R.prep ? R.prep(item, { el: ctx.canvas, w: cw, h: ch }).el : ctx.canvas; // its colours (studio-grade.js)
+        if (keys.length && graded === ctx.canvas && keys.every((q) => F.particles[q]) && !(spec.look && spec.look !== R.LOOKS.none) && R.filterString(item) === 'none' && !Number((spec.filters || {}).warmth) && !Number((spec.filters || {}).fade)) {
             ctx.globalAlpha = k;
             const c = colors();
             for (const q of keys) F.particles[q](ctx, amtOf(spec.fx, q), cw, ch, t, u, c);
@@ -584,8 +586,8 @@
         const L = layer('frame', cw, ch);
         const j = jitter(spec.fx, t, u);
         L.g.filter = joinFilter(R.filterString(item), cssExtra(spec.fx, t));
-        if (j) L.g.drawImage(ctx.canvas, -cw * (j.s - 1) / 2 + j.dx, -ch * (j.s - 1) / 2 + j.dy, cw * j.s, ch * j.s);
-        else L.g.drawImage(ctx.canvas, 0, 0);
+        if (j) L.g.drawImage(graded, -cw * (j.s - 1) / 2 + j.dx, -ch * (j.s - 1) / 2 + j.dy, cw * j.s, ch * j.s);
+        else L.g.drawImage(graded, 0, 0, cw, ch);
         L.g.filter = 'none';
         post(L, spec, t, u, null);
         ctx.globalAlpha = k;
@@ -636,7 +638,9 @@
     };
 
     F.drawTransition = function (ctx, tr, t, W, H, env) {
-        const { A, B, type, p } = tr;
+        const { type, p } = tr;
+        // where their keyframes have them now
+        const A = R.keyed(tr.A, Math.min(t, R.end(tr.A))), B = R.keyed(tr.B, t);
         const e = R.ease.inOut(p);
         const u = Math.min(W, H) / 1080;
         const sA = env.getSource(A), sB = env.getSource(B);
@@ -802,6 +806,7 @@
 
     /** A picture (src) through an item's look and effects at time t, filling w×h of g. */
     F.paint = function (g, src, item, w, h, t) {
+        if (R.prep) src = R.prep(item, src);
         const s = Math.max(w / src.w, h / src.h);
         const dw = src.w * s, dh = src.h * s;
         const x = (w - dw) / 2, y = (h - dh) / 2;

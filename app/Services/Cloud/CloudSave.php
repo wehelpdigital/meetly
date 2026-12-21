@@ -6,6 +6,7 @@ use App\Models\CloudApp;
 use App\Models\CloudDrive;
 use App\Models\MeetRecording;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 use Throwable;
 
@@ -19,6 +20,9 @@ use Throwable;
  *   start                  opens the upload of one recording (cloudStatus uploading)
  *   uploadToken            Dropbox: a new short write-only token when the last one ran out mid-upload
  *   done / failed          what came of it (saved, with a link; or failed, with the reason)
+ *   startEdited, editedToken, editedDone
+ *                          the same for a video made in the video editor: that one is not a recording on the
+ *                          list, so its upload is only remembered (in the cache) until it has arrived
  *
  * Saving is offered only for providers an admin has set up (CloudApp, /admin/cloud).
  */
@@ -144,15 +148,11 @@ final class CloudSave
      */
     public function start(MeetRecording $rec, CloudDrive $drive, string $name, int $bytes, string $origin): array
     {
-        if ($bytes < 1 || $bytes > self::MAX_BYTES) {
-            throw new RuntimeException('That file can’t be sent: it is empty or bigger than 100 GB.');
-        }
-        $app = $this->appOrFail($drive);
+        $app = $this->uploadable($drive, $bytes);
         $file = self::fileName($name);
         try {
-            $upload = $this->provider($drive->provider)->startUpload($drive, $app, $file, self::mime($file), $bytes, $origin);
+            $upload = $this->open($drive, $app, $file, $bytes, $origin);
         } catch (RuntimeException $e) {
-            $drive->forceFill(['last_error' => mb_substr($e->getMessage(), 0, 500)])->save();
             $this->failed($rec, $e->getMessage(), $drive->provider, $file);
 
             throw $e;
@@ -167,7 +167,7 @@ final class CloudSave
             'cloudSavedAt' => null,
         ])->save();
 
-        return $upload + ['provider' => $drive->provider, 'name' => $drive->label(), 'file' => $file];
+        return $upload;
     }
 
     /**
@@ -207,6 +207,51 @@ final class CloudSave
         $drive->forceFill(['last_saved_at' => now(), 'last_error' => null])->save();
 
         return $rec;
+    }
+
+    /**
+     * Opens the upload of a video made in the video editor.
+     *
+     * @param  string  $upload  the page's own id of this upload
+     * @return array<string, mixed> as start()
+     */
+    public function startEdited(CloudDrive $drive, string $upload, string $name, int $bytes, string $origin): array
+    {
+        $app = $this->uploadable($drive, $bytes);
+        $started = $this->open($drive, $app, self::fileName($name), $bytes, $origin);
+        Cache::put(self::editedKey($drive, $upload), ['provider' => $drive->provider, 'bytes' => $bytes, 'file' => $started['file']], now()->addDays(2));
+
+        return $started;
+    }
+
+    /** @return array{token: string, expiresIn: int} */
+    public function editedToken(CloudDrive $drive, string $upload): array
+    {
+        if ($drive->provider !== 'dropbox' || ! $this->edited($drive, $upload)) {
+            throw new RuntimeException('Start sending the video first.');
+        }
+
+        return $this->dropbox->uploadToken($drive, $this->appOrFail($drive));
+    }
+
+    /**
+     * @param  array<string, mixed>  $reported  what the provider told the browser when the last piece arrived
+     * @return array{provider: string, name: string, status: string, file: string, url: string}
+     */
+    public function editedDone(CloudDrive $drive, string $upload, array $reported): array
+    {
+        $sent = $this->edited($drive, $upload) ?? throw new RuntimeException('Start sending the video first.');
+        $got = $this->provider($drive->provider)->check($drive, $this->appOrFail($drive), $reported, (int) $sent['bytes']);
+        Cache::forget(self::editedKey($drive, $upload));
+        $drive->forceFill(['last_saved_at' => now(), 'last_error' => null])->save();
+
+        return [
+            'provider' => $drive->provider,
+            'name' => $drive->label(),
+            'status' => 'saved',
+            'file' => $got['name'] !== '' ? $got['name'] : $sent['file'],
+            'url' => $got['url'],
+        ];
     }
 
     /** The upload did not finish (the reason is for the host). */
@@ -252,6 +297,43 @@ final class CloudSave
         $base = trim((string) preg_replace('/\s+/u', ' ', $base), ' .');
 
         return (mb_substr($base, 0, 150) ?: 'Meetly recording').'.'.$ext;
+    }
+
+    /** Meetly's app for an upload of so many bytes, or why it can't be sent. */
+    private function uploadable(CloudDrive $drive, int $bytes): CloudApp
+    {
+        if ($bytes < 1 || $bytes > self::MAX_BYTES) {
+            throw new RuntimeException('That file can’t be sent: it is empty or bigger than 100 GB.');
+        }
+
+        return $this->appOrFail($drive);
+    }
+
+    /** @return array<string, mixed> what the browser needs to send the file, with its name there */
+    private function open(CloudDrive $drive, CloudApp $app, string $file, int $bytes, string $origin): array
+    {
+        try {
+            $upload = $this->provider($drive->provider)->startUpload($drive, $app, $file, self::mime($file), $bytes, $origin);
+        } catch (RuntimeException $e) {
+            $drive->forceFill(['last_error' => mb_substr($e->getMessage(), 0, 500)])->save();
+
+            throw $e;
+        }
+
+        return $upload + ['provider' => $drive->provider, 'name' => $drive->label(), 'file' => $file];
+    }
+
+    private static function editedKey(CloudDrive $drive, string $upload): string
+    {
+        return 'cloud-edited:'.$drive->user_id.':'.$upload;
+    }
+
+    /** @return array{provider: string, bytes: int, file: string}|null an edited video being sent to this Drive or Dropbox */
+    private function edited(CloudDrive $drive, string $upload): ?array
+    {
+        $sent = Cache::get(self::editedKey($drive, $upload));
+
+        return is_array($sent) && $sent['provider'] === $drive->provider ? $sent : null;
     }
 
     private static function mime(string $file): string

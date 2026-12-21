@@ -12,11 +12,17 @@
  *   { id, type: 'video'|'image'|'text'|'audio'|'sfx', mediaId?, sfx?,
  *     start (timeline s), in, out (source s; image/text: 0..length), speed,
  *     volume, muted, fadeIn, fadeOut,
- *     fit: 'cover'|'contain'|'blur', zoom, panX, panY          (main track)
+ *     fit: 'cover'|'contain'|'blur', zoom, panX, panY, rot (degrees, turned about the frame's middle)  (main track)
  *     box: { x, y, w, rot } (centre and width as fractions of the frame) (overlays, texts)
+ *     text.lineHeight (a multiple of the font size; unset = the style's own spacing)
  *     opacity, radius, filters: {brightness, contrast, saturate, grayscale, sepia, hue, blur}, look,
  *     enter: {type, dur}, exit: {type, dur}, sound (effect on enter),
  *     text: { variant, label, body, answer, revealAt, themeId, size, align, color } }
+ *
+ * The video editor (recordings/edit) adds:
+ *   crop: { l, t, r, b } (fractions cut from each side), adj, key, lut (colour: studio-grade.js), mask, blend, box.h
+ *   (a picture cut to fill a box of its own shape), keys: [{ t, ...pose }] (keyframes, R.keyed), text variant 'free'
+ *   (font, weight, background, outline...), and the item types 'shape' and 'blur' (studio-layers.js).
  */
 (function () {
     'use strict';
@@ -135,6 +141,7 @@
 
     R.VARIANTS = {
         trivia: 'Trivia card', title: 'Big title', lower: 'Lower third', bubble: 'Speech bubble', caption: 'Caption', plain: 'Plain text',
+        free: 'Your own style',
     };
 
     R.len = (item) => Math.max(0.05, ((Number(item.out) || 0) - (Number(item.in) || 0)) / (Number(item.speed) || 1));
@@ -155,6 +162,50 @@
             for (const item of track.items) d = Math.max(d, R.end(item));
         }
         return d;
+    };
+
+    /** What a keyframe holds: of a clip that fills the frame, and of a layer (its box). */
+    R.POSE_MAIN = { zoom: 1, panX: 0.5, panY: 0.5, rot: 0, opacity: 1 };
+    R.POSE_BOX = { x: 0.5, y: 0.5, w: 0.5, h: null, rot: 0 };
+
+    /**
+     * The item as its keyframes have it at time t (item.keys: [{ t (seconds
+     * from its start), ...pose }], in order): the pose glides from one to the
+     * next, and stays put before the first and after the last. The item itself
+     * when it has none.
+     */
+    R.keyed = function (item, t) {
+        const keys = item.keys;
+        if (!keys || !keys.length) return item;
+        const local = t - item.start;
+        let a = keys[0], b = keys[0];
+        for (const k of keys) {
+            if (k.t <= local + 1e-6) a = b = k;
+            else {
+                b = k;
+                break;
+            }
+        }
+        if (keys[0].t > local) a = b = keys[0];
+        const p = a === b ? 0 : clamp((local - a.t) / Math.max(0.0001, b.t - a.t), 0, 1);
+        const e = p <= 0 ? 0 : p >= 1 ? 1 : p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+        const at = (k, def) => {
+            const x = a[k] === undefined || a[k] === null ? def : Number(a[k]);
+            const y = b[k] === undefined || b[k] === null ? def : Number(b[k]);
+            return x === null || y === null ? null : x + (y - x) * e;
+        };
+        const out = Object.assign({}, item);
+        if (item.box) {
+            out.box = Object.assign({}, item.box);
+            for (const k in R.POSE_BOX) {
+                const v = at(k, item.box[k] === undefined ? R.POSE_BOX[k] : item.box[k]);
+                if (v !== null) out.box[k] = v;
+            }
+            out.opacity = at('opacity', item.opacity === undefined ? 1 : Number(item.opacity));
+        } else {
+            for (const k in R.POSE_MAIN) out[k] = at(k, item[k] === undefined ? R.POSE_MAIN[k] : item[k]);
+        }
+        return out;
     };
 
     /**
@@ -433,10 +484,16 @@
                     continue;
                 }
             }
-            for (const item of track.items) {
-                if (!R.isActive(item, t)) continue;
+            for (const raw of track.items) {
+                if (!R.isActive(raw, t)) continue;
+                const item = R.keyed(raw, t);
                 try {
-                    if (item.type === 'fx') {
+                    if (item.type === 'blur') {
+                        // a blurred, pixelated, covered or lit area of what is under it (studio-layers.js)
+                        if (R.layers) R.layers.drawBlur(ctx, item, t, W, H, env);
+                    } else if (item.type === 'shape') {
+                        if (R.layers) R.layers.drawShape(ctx, item, t, W, H, env);
+                    } else if (item.type === 'fx') {
                         // an effect layer: changes everything drawn under it
                         if (R.fx) R.fx.drawLayer(ctx, item, t, W, H, env);
                     } else if (item.type === 'text') {
@@ -491,6 +548,7 @@
             a.blur += mod.blur || 0;
         }
         if (a.alpha <= 0.002 || a.scale <= 0.002) return;
+        if (R.prep) src = R.prep(item, src); // cropped and coloured (studio-grade.js)
         const fit = item.fit || 'cover';
         let zoom = Number(item.zoom) || 1;
         let panX = item.panX === undefined ? 0.5 : Number(item.panX);
@@ -510,19 +568,32 @@
         ctx.globalAlpha = clamp((item.opacity === undefined ? 1 : item.opacity) * a.alpha, 0, 1);
         withAnim(ctx, a, W / 2, H / 2);
         revealClip(ctx, a, -W / 2, -H / 2, W, H);
+        // Turned (item.rot, degrees): the picture turns about the middle of the
+        // frame. "Fill" then covers the turned frame (FW x FH: the smallest box,
+        // turned with the picture, that holds the whole frame) and "Whole"
+        // keeps all of the turned picture inside the frame. Unturned: as before.
+        const rot = Number(item.rot) || 0;
+        let FW = W, FH = H, fitS = null;
+        if (rot) {
+            const r = rot * Math.PI / 180, kc = Math.abs(Math.cos(r)), ks = Math.abs(Math.sin(r));
+            ctx.rotate(r);
+            FW = W * kc + H * ks;
+            FH = W * ks + H * kc;
+            if (fit !== 'cover') fitS = Math.min(W / (src.w * kc + src.h * ks), H / (src.w * ks + src.h * kc));
+        }
         flip(ctx, item);
         if (fit === 'blur') {
-            const s = Math.max(W / src.w, H / src.h) * 1.08;
+            const s = Math.max(FW / src.w, FH / src.h) * 1.08;
             ctx.filter = 'blur(' + Math.round(W / 22) + 'px) brightness(0.62)';
             ctx.drawImage(src.el, -src.w * s / 2, -src.h * s / 2, src.w * s, src.h * s);
         }
-        const s = (fit === 'cover' ? Math.max(W / src.w, H / src.h) : Math.min(W / src.w, H / src.h)) * zoom;
+        const s = (fit === 'cover' ? Math.max(FW / src.w, FH / src.h) : (fitS !== null ? fitS : Math.min(W / src.w, H / src.h))) * zoom;
         const dw = src.w * s, dh = src.h * s;
-        const x = -W / 2 + (W - dw) * panX;
-        const y = -H / 2 + (H - dh) * panY;
+        const x = -FW / 2 + (FW - dw) * panX;
+        const y = -FH / 2 + (FH - dh) * panY;
         const filter = R.filterString(item, a.blur, a.bright);
         if (R.fx && R.fx.wants(item, a)) {
-            R.fx.drawSource(ctx, item, src, x, y, dw, dh, filter, { x: -W / 2, y: -H / 2, w: W, h: H }, t, a);
+            R.fx.drawSource(ctx, item, src, x, y, dw, dh, filter, { x: -FW / 2, y: -FH / 2, w: FW, h: FH }, t, a);
         } else {
             ctx.filter = filter;
             ctx.drawImage(src.el, x, y, dw, dh);
@@ -535,34 +606,56 @@
     R.drawOverlay = function (ctx, item, src, t, W, H, env) {
         const box = item.box || { x: 0.5, y: 0.5, w: 0.5, rot: 0 };
         const w = box.w * W;
-        const h = w * (src.h / src.w);
+        // its own shape, or cut to fill a box of another one (box.h, a fraction of the frame's height)
+        const size = R.cropped ? R.cropped(item, src) : src;
+        const h = box.h > 0 ? box.h * H : w * (size.h / size.w);
         const cx = box.x * W, cy = box.y * H;
         if (env.bounds) env.bounds.set(item.id, { cx, cy, w, h, rot: box.rot || 0 });
         const a = R.anim(item, t, W, H);
         if (a.alpha <= 0.002 || a.scale <= 0.002) return;
+        if (R.prep) src = R.prep(item, src); // cropped and coloured (studio-grade.js)
         ctx.save();
         ctx.globalAlpha = clamp((item.opacity === undefined ? 1 : item.opacity) * a.alpha, 0, 1);
+        if (item.blend && item.blend !== 'normal') ctx.globalCompositeOperation = item.blend;
         withAnim(ctx, a, cx, cy);
         if (box.rot) ctx.rotate(box.rot * Math.PI / 180);
         const radius = Math.min(w, h) / 2 * clamp(Number(item.radius) || 0, 0, 1);
-        if (item.shadow) {
+        const mask = item.mask && R.MASKS && R.MASKS[item.mask] ? R.MASKS[item.mask] : null;
+        const outline = () => {
+            if (mask) {
+                ctx.beginPath();
+                mask.path(ctx, -w / 2, -h / 2, w, h);
+            } else {
+                roundRect(ctx, -w / 2, -h / 2, w, h, radius);
+            }
+        };
+        // a see-through picture (a logo, a green screen taken out) casts its own shadow, not its box's
+        const cutout = !!(item.cutout || (item.key && item.key.on));
+        if (item.shadow && !cutout) {
             ctx.save();
             ctx.shadowColor = 'rgba(0,0,0,.45)';
             ctx.shadowBlur = W * 0.03;
             ctx.shadowOffsetY = W * 0.01;
             ctx.fillStyle = '#000';
-            roundRect(ctx, -w / 2, -h / 2, w, h, radius);
+            outline();
             ctx.fill();
             ctx.restore();
         }
         revealClip(ctx, a, -w / 2, -h / 2, w, h);
-        ctx.beginPath();
-        roundRect(ctx, -w / 2, -h / 2, w, h, radius);
-        ctx.clip();
+        if (!cutout || mask || radius > 0) {
+            outline();
+            ctx.clip();
+        } else if (item.shadow) {
+            ctx.shadowColor = 'rgba(0,0,0,.5)';
+            ctx.shadowBlur = W * 0.02;
+            ctx.shadowOffsetY = W * 0.008;
+        }
+        ctx.save();
         flip(ctx, item);
         // camera motion inside the frame of the picture
         const mo = R.motionAt(item, t);
-        const dw = w * (mo ? mo.z : 1), dh = h * (mo ? mo.z : 1);
+        const fill = Math.max(w / src.w, h / src.h);
+        const dw = src.w * fill * (mo ? mo.z : 1), dh = src.h * fill * (mo ? mo.z : 1);
         const x = -w / 2 + (w - dw) * (mo && mo.px !== undefined ? mo.px : 0.5);
         const y = -h / 2 + (h - dh) * (mo && mo.py !== undefined ? mo.py : 0.5);
         const filter = R.filterString(item, a.blur, a.bright);
@@ -572,11 +665,13 @@
             ctx.filter = filter;
             ctx.drawImage(src.el, x, y, dw, dh);
         }
+        ctx.restore();
         ctx.filter = 'none';
+        ctx.shadowColor = 'transparent';
         if (item.border && item.border.w > 0) {
             ctx.lineWidth = item.border.w * (Math.min(W, H) / 1080);
             ctx.strokeStyle = item.border.color || '#ffffff';
-            roundRect(ctx, -w / 2, -h / 2, w, h, radius);
+            outline();
             ctx.stroke();
         }
         ctx.restore();
@@ -833,6 +928,7 @@
         const g = L.g;
         g.setTransform(k, 0, 0, k, (mx - x) * k, (my - y) * k);
         g.font = ctx.font;
+        if ('letterSpacing' in g) g.letterSpacing = ctx.letterSpacing;
         g.textBaseline = ctx.textBaseline;
         g.textAlign = 'left';
         g.lineJoin = ctx.lineJoin;
@@ -1095,7 +1191,10 @@
 
     // Display fonts that come in one weight: asking them for 800 makes the
     // browser fake a bold (smeared letters), so they are always drawn at 400.
-    const ONE_WEIGHT = new Set(['Lilita One', 'Russo One', 'Black Ops One', 'Bebas Neue', 'Anton', 'Bangers', 'Permanent Marker']);
+    const ONE_WEIGHT = new Set([
+        'Lilita One', 'Russo One', 'Black Ops One', 'Bebas Neue', 'Anton', 'Bangers', 'Permanent Marker',
+        'Archivo Black', 'Abril Fatface', 'Lobster', 'Pacifico', 'Luckiest Guy', 'Righteous', 'Press Start 2P',
+    ]);
     function font(weight, px, family) {
         return (ONE_WEIGHT.has(family) ? 400 : weight) + ' ' + Math.max(1, Math.round(px)) + 'px "' + family + '", "Poppins", sans-serif';
     }
@@ -1144,6 +1243,7 @@
         else if (variant === 'lower') layout = layoutLower(ctx, tx, theme, u, w);
         else if (variant === 'bubble') layout = layoutBubble(ctx, tx, theme, u, w);
         else if (variant === 'caption') layout = layoutCaption(ctx, tx, theme, u, w);
+        else if (variant === 'free') layout = layoutFree(ctx, tx, theme, u, w);
         else layout = layoutPlain(ctx, tx, theme, u, w);
         ctx.restore();
 
@@ -1152,6 +1252,7 @@
 
         ctx.save();
         ctx.globalAlpha = clamp((item.opacity === undefined ? 1 : item.opacity) * a.alpha, 0, 1);
+        if (item.blend && item.blend !== 'normal') ctx.globalCompositeOperation = item.blend;
         withAnim(ctx, a, cx, cy);
         if (box.rot) ctx.rotate(box.rot * Math.PI / 180);
         const fl = [];
@@ -1286,6 +1387,27 @@
         return { a: clamp(b, 0, 1) * (1 - l), s: Math.max(0.01, (0.5 + 0.5 * b) * (1 - 0.5 * l)), rot: -20 * (1 - b) + 20 * l };
     }
 
+    /**
+     * Line height (2026-12-14): text.lineHeight is a multiple of the font
+     * size, like CSS (0.6-3). Unset, every style keeps its own spacing
+     * (R.LINE_HEIGHTS), so older projects do not move. lineK(tx, own): how
+     * much taller than the style's own spacing (1 = as designed); a card's
+     * answer lines follow the same share.
+     */
+    R.LINE_HEIGHTS = { classic: 1.26, glass: 1.2, pop: 1.16, pro: 1.18, arcade: 1.14, title: 1.08, lower: 1.2, bubble: 1.28, caption: 1.45, plain: 1.2 };
+    function lineK(tx, own) {
+        const v = Number(tx && tx.lineHeight);
+        return v > 0 ? clamp(v, 0.6, 3) / own : 1;
+    }
+    /** The line height a text shows when it has none of its own (its style's, in its theme). */
+    R.lineHeightOf = function (item, theme) {
+        const tx = (item && item.text) || {};
+        const v = tx.variant || 'trivia';
+        if (v !== 'trivia') return R.LINE_HEIGHTS[v] || 1.2;
+        const card = theme && theme.style && theme.style.card;
+        return R.LINE_HEIGHTS[card] || R.LINE_HEIGHTS.classic;
+    };
+
     function layoutTrivia(ctx, tx, theme, u, w, local, item, logo) {
         if (theme.style && theme.style.card === 'glass') return layoutTriviaGlass(ctx, tx, theme, u, w, local, logo);
         if (theme.style && theme.style.card === 'pop') return layoutTriviaPop(ctx, tx, theme, u, w, local, logo);
@@ -1293,7 +1415,8 @@
         if (theme.style && theme.style.card === 'arcade') return layoutTriviaArcade(ctx, tx, theme, u, w, local, logo);
         const P = 46 * u;               // room on every side, from the ink
         const stripe = 14 * u;          // the accent stripe down the left
-        const bodyPx = 54 * u, lineH = bodyPx * 1.26;
+        const lk = lineK(tx, 1.26);
+        const bodyPx = 54 * u, lineH = bodyPx * 1.26 * lk;
         const bodyFont = font(700, bodyPx, theme.bodyFont);
         const labelPx = 32 * u;
         const innerW = w - stripe - P * 2;
@@ -1301,7 +1424,7 @@
         const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
         const bi = ink(ctx, bodyFont);
         const answer = String(tx.answer || '').trim();
-        const answerPx = 48 * u, answerLineH = answerPx * 1.22, tick = 50 * u;
+        const answerPx = 48 * u, answerLineH = answerPx * 1.22 * lk, tick = 50 * u;
         const answerFont = font(800, answerPx, theme.headingFont);
         let answerLines = [];
         if (answer) {
@@ -1452,7 +1575,8 @@
         const label = String(tx.label === undefined ? (theme.triviaLabel || '') : (tx.label || '')).trim().toUpperCase();
         const labelFont = font(900, 30 * u, theme.headingFont);
         const li = ink(ctx, labelFont);
-        const bodyPx = 58 * u, lineH = bodyPx * 1.2;
+        const lk = lineK(tx, 1.2);
+        const bodyPx = 58 * u, lineH = bodyPx * 1.2 * lk;
         const bodyFont = font(800, bodyPx, theme.headingFont);
         const bi = ink(ctx, bodyFont);
         const innerW = w - P * 2;
@@ -1474,7 +1598,7 @@
         ctx.font = bodyFont;
         const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
         const answer = String(tx.answer || '').trim();
-        const answerPx = 50 * u, answerLineH = answerPx * 1.2, check = 60 * u, checkGap = 24 * u;
+        const answerPx = 50 * u, answerLineH = answerPx * 1.2 * lk, check = 60 * u, checkGap = 24 * u;
         const answerFont = font(800, answerPx, theme.headingFont);
         const ai = ink(ctx, answerFont);
         let answerLines = [];
@@ -1706,13 +1830,14 @@
         const iconW = mark ? markW : emoji ? tile : 0;
         const iconH = mark ? markH : emoji ? tile + tileLedge : 0;
         const headH = Math.max(iconH, label ? pillH : 0);
-        const bodyPx = 60 * u, lineH = bodyPx * 1.16;
+        const lk = lineK(tx, 1.16);
+        const bodyPx = 60 * u, lineH = bodyPx * 1.16 * lk;
         const bodyFont = font(400, bodyPx, theme.headingFont);
         const bi = ink(ctx, bodyFont);
         ctx.font = bodyFont;
         const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
         const answer = String(tx.answer || '').trim();
-        const answerPx = 52 * u, answerLineH = answerPx * 1.16, check = 58 * u, checkLedge = 5 * u, checkGap = 24 * u;
+        const answerPx = 52 * u, answerLineH = answerPx * 1.16 * lk, check = 58 * u, checkLedge = 5 * u, checkGap = 24 * u;
         const answerFont = font(400, answerPx, theme.headingFont);
         const ai = ink(ctx, answerFont);
         let answerLines = [];
@@ -1978,13 +2103,14 @@
             }
         }
         const headH = mark ? markH : (label ? li.cap : 0);
-        const bodyPx = 58 * u, lineH = bodyPx * 1.18;
+        const lk = lineK(tx, 1.18);
+        const bodyPx = 58 * u, lineH = bodyPx * 1.18 * lk;
         const bodyFont = font(800, bodyPx, theme.headingFont);
         const bi = ink(ctx, bodyFont);
         ctx.font = bodyFont;
         const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
         const answer = String(tx.answer || '').trim();
-        const answerPx = 50 * u, answerLineH = answerPx * 1.18, tile = 64 * u, tileGap = 24 * u;
+        const answerPx = 50 * u, answerLineH = answerPx * 1.18 * lk, tile = 64 * u, tileGap = 24 * u;
         const answerFont = font(800, answerPx, theme.headingFont);
         const ai = ink(ctx, answerFont);
         let answerLines = [];
@@ -2236,13 +2362,14 @@
         const iconW = mark ? markW : emoji ? tile : 0;
         const iconH = mark ? markH : emoji ? tile : 0;
         const headH = Math.max(iconH, label ? bandH + 16 * u : 0);
-        const bodyPx = 62 * u, lineH = bodyPx * 1.14;
+        const lk = lineK(tx, 1.14);
+        const bodyPx = 62 * u, lineH = bodyPx * 1.14 * lk;
         const bodyFont = font(400, bodyPx, theme.headingFont);
         const bi = ink(ctx, bodyFont);
         ctx.font = bodyFont;
         const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
         const answer = String(tx.answer || '').trim();
-        const answerPx = 52 * u, answerLineH = answerPx * 1.12, badge = 58 * u, badgeGap = 22 * u, bandPadX = 30 * u, bandPadY = 22 * u;
+        const answerPx = 52 * u, answerLineH = answerPx * 1.12 * lk, badge = 58 * u, badgeGap = 22 * u, bandPadX = 30 * u, bandPadY = 22 * u;
         const answerFont = font(400, answerPx, theme.headingFont);
         const ai = ink(ctx, answerFont);
         let answerLines = [];
@@ -2549,7 +2676,7 @@
 
     function layoutTitle(ctx, tx, theme, u, w) {
         const px = 100 * u;
-        const lineH = px * 1.08;
+        const lineH = px * 1.08 * lineK(tx, 1.08);
         ctx.font = font(900, px, theme.headingFont);
         const lines = R.wrap(ctx, tx.body || 'Big title', w);
         const label = String(tx.label || '').trim();
@@ -2588,8 +2715,9 @@
         const nameLines = R.wrap(ctx, tx.label || 'Name Here', w - 80 * u);
         ctx.font = font(600, subPx, theme.bodyFont);
         const subLines = String(tx.body || '').trim() ? R.wrap(ctx, tx.body, w - 80 * u) : [];
-        const nameH = nameLines.length * namePx * 1.2 + 34 * u;
-        const subH = subLines.length ? subLines.length * subPx * 1.25 + 26 * u : 0;
+        const lk = lineK(tx, 1.2), nameLH = namePx * 1.2 * lk, subLH = subPx * 1.25 * lk;
+        const nameH = nameLines.length * nameLH + 34 * u;
+        const subH = subLines.length ? subLines.length * subLH + 26 * u : 0;
         return {
             w, h: nameH + subH, chars: charCount(nameLines) + charCount(subLines),
             draw(ctx, x, y, c, style, align, budget) {
@@ -2607,7 +2735,7 @@
                 ctx.fillRect(x, y, 16 * u, nameH + subH);
                 ctx.restore();
                 ctx.font = font(800, namePx, theme.headingFont);
-                drawLines(ctx, nameLines, x + 44 * u, y + 17 * u, w - 80 * u, namePx * 1.2, align, c.text, c.accent, budget, false);
+                drawLines(ctx, nameLines, x + 44 * u, y + 17 * u, w - 80 * u, nameLH, align, c.text, c.accent, budget, false);
                 if (subLines.length) {
                     ctx.save();
                     ctx.globalAlpha *= 0.96 * ba;
@@ -2616,14 +2744,14 @@
                     ctx.fill();
                     ctx.restore();
                     ctx.font = font(600, subPx, theme.bodyFont);
-                    drawLines(ctx, subLines, x + 44 * u, y + nameH + 13 * u, w - 80 * u, subPx * 1.25, align, c.cardText, c.primary, budget === null ? null : Math.max(0, budget - charCount(nameLines)), false);
+                    drawLines(ctx, subLines, x + 44 * u, y + nameH + 13 * u, w - 80 * u, subLH, align, c.cardText, c.primary, budget === null ? null : Math.max(0, budget - charCount(nameLines)), false);
                 }
             },
         };
     }
 
     function layoutBubble(ctx, tx, theme, u, w) {
-        const px = 52 * u, pad = 40 * u, lineH = px * 1.28, tail = 46 * u;
+        const px = 52 * u, pad = 40 * u, lineH = px * 1.28 * lineK(tx, 1.28), tail = 46 * u;
         ctx.font = font(700, px, theme.bodyFont);
         const lines = R.wrap(ctx, tx.body || 'Hello!', w - pad * 2);
         const bodyH = lines.length * lineH + pad * 2;
@@ -2651,7 +2779,7 @@
     }
 
     function layoutCaption(ctx, tx, theme, u, w) {
-        const px = 58 * u, lineH = px * 1.45;
+        const px = 58 * u, lineH = px * 1.45 * lineK(tx, 1.45);
         ctx.font = font(800, px, theme.bodyFont);
         const lines = R.wrap(ctx, tx.body || 'Caption text', w - 40 * u);
         return {
@@ -2674,7 +2802,7 @@
     }
 
     function layoutPlain(ctx, tx, theme, u, w) {
-        const px = 68 * u, lineH = px * 1.2;
+        const px = 68 * u, lineH = px * 1.2 * lineK(tx, 1.2);
         ctx.font = font(800, px, theme.bodyFont);
         const lines = R.wrap(ctx, tx.body || 'Text', w);
         return {
@@ -2686,6 +2814,73 @@
                 ctx.shadowOffsetY = 4 * u;
                 drawLines(ctx, lines, x, y, w, lineH, align, c.text, c.accent, budget, false);
                 shadowOff(ctx);
+            },
+        };
+    }
+
+    /**
+     * A text styled freely (the video editor): tx.font, weight, italic, upper,
+     * color, hl (the *highlight*), bg + bgA (behind the whole text, or each line
+     * with bgMode 'lines'), radius, pad, stroke + strokeW, fxShadow
+     * ('none' | 'soft' | 'hard' | 'glow') + shadowColor, ls (letter spacing, em).
+     */
+    function layoutFree(ctx, tx, theme, u, w) {
+        const px = 72 * u;
+        const family = tx.font || theme.headingFont;
+        const f = (tx.italic ? 'italic ' : '') + font(Number(tx.weight) || 800, px, family);
+        const spacing = (Number(tx.ls) || 0) * px;
+        const setFont = (g) => {
+            g.font = f;
+            if ('letterSpacing' in g) g.letterSpacing = spacing.toFixed(2) + 'px';
+        };
+        const body = String(tx.body || 'Your text');
+        const lineH = px * (Number(tx.lineHeight) > 0 ? clamp(Number(tx.lineHeight), 0.6, 3) : 1.2);
+        const hasBg = !!tx.bg && tx.bgA !== 0;
+        const lined = hasBg && tx.bgMode === 'lines';
+        const pad = hasBg ? (tx.pad === undefined ? 0.35 : Number(tx.pad)) * px : 0;
+        setFont(ctx);
+        const lines = R.wrap(ctx, tx.upper ? body.toUpperCase() : body, Math.max(px, w - pad * 2));
+        const widest = lines.reduce((m, l) => Math.max(m, l.width), 0);
+        const step = lined ? Math.max(lineH, px * 1.18 + pad * 0.7) : lineH;
+        const h = lines.length * step + (lined ? 0 : pad * 2);
+        return {
+            w, h, chars: charCount(lines),
+            draw(ctx, x, y, c, style, align, budget) {
+                const color = tx.color || c.text;
+                if (hasBg) {
+                    ctx.save();
+                    ctx.globalAlpha *= boxAlpha() * (tx.bgA === undefined ? 1 : clamp(Number(tx.bgA), 0, 1));
+                    ctx.fillStyle = tx.bg;
+                    const r = (tx.radius === undefined ? 0.2 : Number(tx.radius)) * px;
+                    const boxes = lined
+                        ? lines.map((l, i) => [l.width + pad * 2, y + i * step, step + (i < lines.length - 1 ? 1 : 0)])
+                        : [[widest + pad * 2, y, h]];
+                    for (const [bw, by, bh] of boxes) {
+                        if (lined && bw <= pad * 2) continue;
+                        const bx = align === 'left' ? x : align === 'right' ? x + w - bw : x + (w - bw) / 2;
+                        roundRect(ctx, bx, by, bw, bh, r);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+                setFont(ctx);
+                const sw = Number(tx.strokeW) || 0;
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = Math.max(0, sw) * px * 0.24;
+                ctx.strokeStyle = tx.stroke || '#000000';
+                const sh = tx.fxShadow || 'none';
+                if (sh !== 'none') {
+                    ctx.shadowColor = tx.shadowColor || (sh === 'glow' ? color : 'rgba(0,0,0,.6)');
+                    ctx.shadowBlur = (sh === 'hard' ? 0 : sh === 'glow' ? 0.5 : 0.24) * px;
+                    ctx.shadowOffsetX = sh === 'hard' ? px * 0.06 : 0;
+                    ctx.shadowOffsetY = sh === 'glow' ? 0 : px * (sh === 'hard' ? 0.06 : 0.05);
+                }
+                const top = lined ? y + (step - px) / 2 : y + pad + (lineH - px) / 2;
+                const run = () => drawLines(ctx, lines, x + pad, top, w - pad * 2, step, align, color, tx.hl || c.accent, budget, sw > 0);
+                run();
+                if (sh === 'glow') run(); // twice: a light that is really seen
+                ctx.shadowColor = 'transparent';
+                if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
             },
         };
     }

@@ -23,6 +23,12 @@ final class MeetThemes
         'Plus Jakarta Sans', 'Inter', 'Poppins', 'Montserrat', 'Playfair Display', 'Bebas Neue', 'Fredoka', 'Lilita One',
     ];
 
+    /** More fonts for texts in the video editor, after FONTS. */
+    public const EDITOR_FONTS = [
+        'Roboto', 'Open Sans', 'Oswald', 'Raleway', 'Space Grotesk', 'Anton', 'Archivo Black', 'Abril Fatface', 'Righteous', 'Bangers', 'Luckiest Guy',
+        'Lobster', 'Pacifico', 'Caveat', 'Dancing Script', 'Permanent Marker', 'Press Start 2P', 'Courier Prime',
+    ];
+
     /** @return array<int, array> */
     public static function forOwner(?User $owner): array
     {
@@ -67,10 +73,14 @@ final class MeetThemes
         ];
     }
 
-    /** The Bunny Fonts stylesheet for every theme font. */
-    public static function fontsUrl(): string
+    /**
+     * The Bunny Fonts stylesheet for every theme font.
+     *
+     * @param  list<string>  $more  other fonts to load too
+     */
+    public static function fontsUrl(array $more = []): string
     {
-        $families = array_map(fn (string $f) => strtolower(str_replace(' ', '-', $f)).':400,600,700,800', self::FONTS);
+        $families = array_map(fn (string $f) => strtolower(str_replace(' ', '-', $f)).':400,600,700,800', [...self::FONTS, ...$more]);
 
         return 'https://fonts.bunny.net/css?family='.implode('|', $families).'&display=swap';
     }

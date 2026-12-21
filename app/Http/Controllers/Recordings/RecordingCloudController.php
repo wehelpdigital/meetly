@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Recordings;
 
 use App\Http\Controllers\Concerns\JsonEnvelope;
+use App\Http\Controllers\Concerns\PageOrigin;
 use App\Http\Controllers\Controller;
 use App\Models\MeetRecording;
 use App\Services\Cloud\CloudSave;
@@ -28,7 +29,7 @@ use Throwable;
  */
 class RecordingCloudController extends Controller
 {
-    use JsonEnvelope;
+    use JsonEnvelope, PageOrigin;
 
     public function __construct(private CloudSave $cloud) {}
 
@@ -87,17 +88,5 @@ class RecordingCloudController extends Controller
         }
 
         return $this->ok(['cloud' => CloudSave::state($rec)]);
-    }
-
-    /** The page's own address (scheme, host, port): Google lets that page send the chunks. */
-    private function origin(Request $request): string
-    {
-        $origin = (string) $request->headers->get('Origin');
-        if ($origin !== '' && parse_url($origin, PHP_URL_HOST) === $request->getHost()) {
-            return $origin;
-        }
-        $app = parse_url((string) config('app.url'));
-
-        return ($app['scheme'] ?? 'https').'://'.($app['host'] ?? $request->getHost()).(isset($app['port']) ? ':'.$app['port'] : '');
     }
 }
