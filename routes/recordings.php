@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Recordings\RecordingCloudController;
 use App\Http\Controllers\Recordings\RecordingController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Route;
  *   recordings.show    GET  /recordings/{id}         one recording: what and where it is, rename, delete
  *   recordings.data    GET  /recordings/{id}/data    JSON: what the recording page shows
  *   recordings.action  POST /recordings/{id}/action  rename | delete
+ *   recordings.cloud   POST /recordings/{id}/cloud   the browser sends it to the host's Google Drive or Dropbox (step)
  */
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/recordings', [RecordingController::class, 'index'])->name('recordings.index');
@@ -21,4 +23,5 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/recordings/{id}', [RecordingController::class, 'show'])->whereNumber('id')->name('recordings.show');
     Route::get('/recordings/{id}/data', [RecordingController::class, 'data'])->whereNumber('id')->name('recordings.data');
     Route::post('/recordings/{id}/action', [RecordingController::class, 'action'])->whereNumber('id')->name('recordings.action');
+    Route::post('/recordings/{id}/cloud', RecordingCloudController::class)->whereNumber('id')->middleware('throttle:60,1')->name('recordings.cloud');
 });

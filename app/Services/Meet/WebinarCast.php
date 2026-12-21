@@ -125,7 +125,7 @@ final class WebinarCast
         return $s->castState === 'live' && ! self::senderIsHere($s) ? 'paused' : $s->castState;
     }
 
-    /** The host stepped out: the audience waits (and spends no credits). */
+    /** The host stepped out: the audience waits (and spends no webinar time). */
     public static function pause(MeetSession $s, string $peerId): void
     {
         MeetSession::whereKey($s->id)->where('castState', 'live')->where('castPeer', $peerId)
@@ -151,11 +151,10 @@ final class WebinarCast
         return $s && $s->castKey && $s->castState ? ['state' => $s->castState, 'url' => self::read($s, 'feed.json')] : null;
     }
 
-    /** Is the audience paying credits right now: the broadcast is on, its page is here, and more than the free 10 are in. */
-    public static function onMeter(MeetRoom $room, ?MeetSession $s, int $present): bool
+    /** Is the broadcast on, with the page that sends it here? */
+    public static function isOnAir(MeetRoom $room, ?MeetSession $s): bool
     {
-        return $room->isWebinar() && $s !== null && $s->castState === 'live' && $present > MeetRooms::freePeople()
-            && self::senderIsHere($s);
+        return $room->isWebinar() && $s !== null && $s->castState === 'live' && self::senderIsHere($s);
     }
 
     /** Deletes the pieces that were shown some minutes ago: the $from'th and later are about to be made. */

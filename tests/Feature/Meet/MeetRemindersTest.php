@@ -81,16 +81,26 @@ class MeetRemindersTest extends TestCase
         $this->assertSame([60], $room->fresh()->remindersSent);
     }
 
-    public function test_free_owners_and_rooms_without_a_date_send_nothing(): void
+    public function test_rooms_without_a_date_and_owners_on_hold_send_nothing(): void
     {
-        $free = $this->meetRoom(User::factory()->create(), ['scheduledAt' => now()->addMinutes(30), 'reminders' => ['offsets' => [60]]]);
-        $undated = $this->meetRoom(User::factory()->onPlan('starter')->create(), ['reminders' => ['offsets' => [60]]]);
-        $this->registrant($free, 'a@example.com', now()->subDay()->toDateTimeString());
+        $onHold = $this->meetRoom(User::factory()->suspended()->create(), ['scheduledAt' => now()->addMinutes(30), 'reminders' => ['offsets' => [60]]]);
+        $undated = $this->meetRoom(User::factory()->create(), ['reminders' => ['offsets' => [60]]]);
+        $this->registrant($onHold, 'a@example.com', now()->subDay()->toDateTimeString());
         $this->registrant($undated, 'b@example.com', now()->subDay()->toDateTimeString());
 
         $this->artisan('meet:reminders');
 
         Mail::assertNothingSent();
+    }
+
+    public function test_they_work_on_free_too(): void
+    {
+        $room = $this->meetRoom(User::factory()->create(), ['scheduledAt' => now()->addMinutes(30), 'reminders' => ['offsets' => [60]]]);
+        $this->registrant($room, 'a@example.com', now()->subDay()->toDateTimeString());
+
+        $this->artisan('meet:reminders');
+
+        Mail::assertSent(MeetReminderMail::class, 1);
     }
 
     public function test_the_reminder_shows_the_registrants_own_time(): void

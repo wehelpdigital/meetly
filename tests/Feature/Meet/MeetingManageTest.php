@@ -28,7 +28,6 @@ class MeetingManageTest extends TestCase
         parent::setUp();
         Http::fake(['hooks.example.com/*' => Http::response('ok', 200), '*' => Http::response('', 200)]);
         MeetRooms::flush();
-        $this->withoutLiveKit();
         PublicUrl::resolveUsing(fn (string $host) => $host === 'intranet.example.com' ? ['192.168.1.10'] : ['93.184.216.34']);
     }
 
@@ -38,15 +37,15 @@ class MeetingManageTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_free_accounts_see_the_paid_parts_locked(): void
+    public function test_every_part_is_open_on_free(): void
     {
         $owner = User::factory()->create();
         $room = $this->meetRoom($owner);
 
-        $this->actingAs($owner)->get(route('meetings.show', $room->id))->assertOk()->assertSee('Upgrade to Starter');
-        $this->actingAs($owner)->put(route('meetings.join-form', $room->id), ['enabled' => 1, 'phone' => 'off'])->assertSessionHas('error');
-        $this->actingAs($owner)->get(route('meetings.export.registrations', $room->id))->assertRedirect();
-        $this->assertNull($room->fresh()->joinForm);
+        $this->actingAs($owner)->get(route('meetings.show', $room->id))->assertOk()->assertDontSee('Upgrade to Starter');
+        $this->actingAs($owner)->put(route('meetings.join-form', $room->id), ['enabled' => 1, 'phone' => 'off'])->assertSessionHasNoErrors();
+        $this->actingAs($owner)->get(route('meetings.export.registrations', $room->id))->assertOk();
+        $this->assertTrue($room->fresh()->joinForm['enabled']);
     }
 
     public function test_only_the_owner_opens_it(): void

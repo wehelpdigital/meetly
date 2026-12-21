@@ -13,10 +13,10 @@
  *
  * Meetly: the host is the room's owner, signed in (C.ticket); guests may
  * need the passcode (C.hasPasscode) and join muted when the host asks
- * (settings.muteOnEntry); the owner's plan sets the length: a countdown
- * shows in the last 5 minutes (toasts at 5 and 1), and the end screen says
- * why ("Free meetings last 45 minutes — upgrade for longer"). Hosts of
- * rooms that use credits see the credits left (meet-engine.js); a webinar's
+ * (settings.muteOnEntry); when a limit is near (the longest a run may last,
+ * or the host's webinar time) a countdown shows in the last 5 minutes (toasts
+ * at 5 and 1), and the end screen says why. Hosts see the webinar time and
+ * the free minutes left (meet-engine.js); a webinar's
  * audience, stage and raised hands are meet-webinar.js. Phones get
  * a front/back camera switch. Music and media come from the owner's
  * library (or an upload); there is no free-music search here.
@@ -398,12 +398,12 @@
                 left: ['You left the ' + what, Meet.endMessage || ''],
                 gone: ['You are no longer in the ' + what, 'Join again to continue.'],
             }[status];
-            // a plan limit ended it: the host can upgrade from here (or buy credits, when they ran out)
-            if (status === 'ended' && Meet.endMessage && isAdmin && C.creditsUrl && /credits/i.test(Meet.endMessage)) {
-                $('mtEndUpgrade').href = C.creditsUrl;
-                $('mtEndUpgrade').innerHTML = '<i class="bx bx-coin-stack"></i>Buy credits';
+            // the host's webinar time ran out, or their free minutes did while they talked: what to do next, from here
+            if (status === 'ended' && Meet.endMessage && isAdmin && C.webinarTimeUrl && /webinar time/i.test(Meet.endMessage)) {
+                $('mtEndUpgrade').href = C.webinarTimeUrl;
+                $('mtEndUpgrade').innerHTML = '<i class="bx bx-time-five"></i>Buy webinar time';
                 show('mtEndUpgrade', true);
-            } else if (status === 'ended' && Meet.endMessage && isAdmin && C.upgradeUrl && /upgrade|limit/i.test(Meet.endMessage)) {
+            } else if (isAdmin && C.upgradeUrl && Meet.minutesUsedUp && Meet.minutesUsedUp()) {
                 $('mtEndUpgrade').href = C.upgradeUrl;
                 show('mtEndUpgrade', true);
             }
@@ -424,7 +424,7 @@
         screen('mtRoom');
         document.body.classList.toggle('mt-is-host', Meet.isHost());
         document.body.classList.toggle('mt-can-record', canRecord());
-        document.body.classList.toggle('mt-can-live', Meet.live.mine() && C.live.allowed && Meet.live.supported());
+        document.body.classList.toggle('mt-can-live', Meet.live.mine() && Meet.live.supported());
         $('mtTitle').textContent = Meet.room.title || C.title || 'Meeting';
         const big = canRecord();
         S.mount($('mtStage'), big ? 1920 : 1280, big ? 1080 : 720);
@@ -521,8 +521,8 @@
     };
 
     // ------------------------------------------------------------------
-    // The plan's limits: a countdown in the last 5 minutes (toasts at 5 and
-    // 1), or when the host's credits ran out (the credits left: meet-engine)
+    // The limits: a countdown in the last 5 minutes (toasts at 5 and 1), also
+    // when the host's webinar time ran out (what is left of it: meet-engine)
     // ------------------------------------------------------------------
 
     const limitTold = new Set();
@@ -548,8 +548,7 @@
         }
         const left = Math.max(0, Math.round((limitState.endsAt - Meet.now()) / 1000));
         box.innerHTML = '<i class="bx bx-time-five"></i><span>' + esc(limitState.message) + '</span><b>' + Meet.fmt(left) + '</b>'
-            + (isAdmin && C.upgradeUrl && limitState.reason === 'time' ? '<a href="' + esc(C.upgradeUrl) + '" target="_blank" rel="noopener">Upgrade</a>' : '')
-            + (isAdmin && C.creditsUrl && limitState.reason === 'credits' ? '<a href="' + esc(C.creditsUrl) + '" target="_blank" rel="noopener">Buy credits</a>' : '');
+            + (isAdmin && C.webinarTimeUrl && limitState.reason === 'webinarTime' ? '<a href="' + esc(C.webinarTimeUrl) + '" target="_blank" rel="noopener">Buy webinar time</a>' : '');
         box.classList.toggle('mt-limit-urgent', left <= 60);
         show(box, true);
     }
@@ -715,6 +714,7 @@
         screen('mtEnd');
         // the recording's state (saving into the folder, saved, or kept in the browser) shows under the end screen's text
         if (Meet.recorder.saving || $('mtEndSaving').innerHTML) show('mtEndSaving', true);
+        Meet.emit('left-room'); // a recording waiting for the host's Google Drive or Dropbox goes now (meet-cloud.js)
     }
     $('mtRejoin').onclick = () => location.reload();
     $('mtLobbyLeave').onclick = async () => {
@@ -1724,7 +1724,7 @@
                 + '<button class="btn btn-outline-light btn-sm" type="button" data-rec="pause"><i class="bx bx-pause"></i> Pause</button>'
                 + '<button class="btn btn-outline-light btn-sm" type="button" data-rec="stop"><i class="bx bx-stop"></i> Stop</button></div>'
                 + '<div class="small text-secondary mt-2">Records the stage with every voice, music and sound effect. Before it starts you choose a folder on this computer: it is written there as it records, and the finished MP4 is saved there when you stop (the browser keeps a copy too while it records, safe if the tab closes). Recordings stay on your computer: nothing is uploaded. Long ones are fine; the disk needs about twice the recording’s size free while it is saved.' + (C.watermark ? ' On the Free plan the video carries a small “Made with Meetly” mark.' : '') + '</div>'
-                + '<div id="mtRecProgress" class="mt-2"></div><div id="mtLeftovers" class="mt-2"></div></div>';
+                + '<div id="mtRecProgress" class="mt-2"></div><div id="mtCloud" class="mt-cloud-list mt-2"></div><div id="mtLeftovers" class="mt-2"></div></div>';
         } else if (isAdmin) {
             rec = '<div class="small text-secondary">Recording needs Chrome or Edge on a computer.</div>';
         } else {
@@ -1748,6 +1748,7 @@
             + sec('record', 'Record', 'bx-radio-circle-marked', rec);
         refreshStudioState();
         renderLeftovers();
+        if (Meet.cloud) Meet.cloud.render(); // recordings on their way to Google Drive or Dropbox (meet-cloud.js)
     }
 
     // --- full-screen cards: what they say, what they show and their design (kept in this browser for next time)

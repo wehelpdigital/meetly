@@ -3,19 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\SupportTicket;
+use App\Services\Cloud\CloudSave;
 use App\Services\Meet\WebinarStage;
 use App\Services\Usage\StorageBoosts;
-use App\Support\Credits;
 use App\Support\Plans;
+use App\Support\WebinarTime;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
 
 /**
  * The public site: home, product pages, pricing, compare, use cases and the
  * company/legal pages. Prices and limits always come from the live plan
- * catalogue (Plans::onSale(): Free and Starter) and the credit prices
- * (Credits), so a change in DS AXIS shows up here without a deploy. Pro,
- * Business and hour packs are retired and never shown.
+ * catalogue (Plans::onSale(): Free and Starter), the webinar time prices
+ * (WebinarTime) and the storage packs (StorageBoosts), so a change in DS AXIS
+ * shows up here without a deploy. Every feature is on both plans. Pro and
+ * Business are retired and never shown.
  */
 class MarketingController extends Controller
 {
@@ -25,7 +27,7 @@ class MarketingController extends Controller
 
         return view('marketing.home', [
             'plans' => Plans::onSale(),
-            'pricing' => Credits::pricing(),
+            'webinar' => WebinarTime::pricing(),
             'faqs' => $faqs,
             'schema' => [$this->softwareApplication(), $this->faqPage($faqs, route('home'))],
         ]);
@@ -35,7 +37,8 @@ class MarketingController extends Controller
     {
         return view('marketing.features', [
             'plans' => Plans::onSale(),
-            'pricing' => Credits::pricing(),
+            'webinar' => WebinarTime::pricing(),
+            'storagePacks' => StorageBoosts::packs(),
             'schema' => [$this->softwareApplication(), $this->breadcrumbs(['Features' => route('features')])],
         ]);
     }
@@ -60,9 +63,8 @@ class MarketingController extends Controller
 
         return view('marketing.pricing', [
             'plans' => Plans::onSale(),
-            'pricing' => Credits::pricing(),
-            'tiers' => Credits::tierTable(),
-            'standardMax' => Credits::pricing()['freePeople'],
+            'webinar' => WebinarTime::pricing(),
+            'storagePacks' => StorageBoosts::packs(),
             'faqs' => $faqs,
             'schema' => [
                 $this->softwareApplication(),
@@ -78,7 +80,7 @@ class MarketingController extends Controller
 
         return view('marketing.compare', [
             'plans' => Plans::onSale(),
-            'pricing' => Credits::pricing(),
+            'webinar' => WebinarTime::pricing(),
             'faqs' => $faqs,
             'schema' => [
                 $this->breadcrumbs(['Compare' => route('compare')]),
@@ -91,7 +93,7 @@ class MarketingController extends Controller
     {
         return view('marketing.use-cases', [
             'plans' => Plans::onSale(),
-            'pricing' => Credits::pricing(),
+            'webinar' => WebinarTime::pricing(),
             'schema' => [$this->breadcrumbs(['Use cases' => route('use-cases')])],
         ]);
     }
@@ -133,15 +135,16 @@ class MarketingController extends Controller
     {
         return view('marketing.'.$page, [
             'plans' => Plans::onSale(),
-            'pricing' => Credits::pricing(),
+            'webinar' => WebinarTime::pricing(),
+            'storagePacks' => StorageBoosts::packs(),
             'supportEmail' => Plans::payments()['supportEmail'] ?? config('meetly.support_email'),
-            'updated' => '20 December 2026',
+            'updated' => '21 December 2026',
             'schema' => [$this->breadcrumbs([$label => route($page)])],
         ]);
     }
 
     /**
-     * Meetly as a web app: one offer per plan on sale, plus credits with their bulk prices (from Plans/Credits).
+     * Meetly as a web app: one offer per plan on sale, plus webinar time (from Plans/WebinarTime).
      *
      * @return array<string, mixed>
      */
@@ -152,7 +155,7 @@ class MarketingController extends Controller
             $offers[] = [
                 '@type' => 'Offer',
                 'name' => 'Meetly '.$plan['name'],
-                'description' => 'Meetings of up to '.$plan['maxParticipants'].' people'.($plan['price'] > 0 ? ', billed monthly; unlocks webinars and credits' : ', free forever'),
+                'description' => Plans::peopleLabel($plan['maxParticipants']).', '.lcfirst(Plans::monthlyLabel($plan['monthlyMinutes'])).', every feature'.($plan['price'] > 0 ? ', paid by the month or the year' : ', free forever'),
                 'price' => number_format($plan['price'], 2, '.', ''),
                 'priceCurrency' => 'PHP',
                 'url' => route('pricing'),
@@ -160,28 +163,15 @@ class MarketingController extends Controller
             ];
         }
 
-        $pricing = Credits::pricing();
-        if ($pricing['enabled']) {
-            $tiers = Credits::tierTable();
+        $webinar = WebinarTime::pricing();
+        if ($webinar['enabled']) {
             $offers[] = [
                 '@type' => 'Offer',
-                'name' => 'Meetly credits',
-                'description' => '1 credit = '.$pricing['viewersPerCredit'].' viewers for 1 hour, in webinars of more than '.$pricing['freePeople'].' people. Valid '.Credits::validityLabel().'.',
-                'price' => number_format($tiers[0]['price'], 2, '.', ''),
+                'name' => 'Meetly webinar time',
+                'description' => Plans::minutesLabel($webinar['hours'] * 60).' of webinars for up to '.$webinar['maxPeople'].' people, one price whatever the size of the audience. On any plan, valid '.WebinarTime::validityLabel().'.',
+                'price' => number_format($webinar['price'], 2, '.', ''),
                 'priceCurrency' => 'PHP',
-                'priceSpecification' => array_map(fn (array $tier) => [
-                    '@type' => 'UnitPriceSpecification',
-                    'price' => number_format($tier['price'], 2, '.', ''),
-                    'priceCurrency' => 'PHP',
-                    'unitText' => 'credit',
-                    'eligibleQuantity' => array_filter([
-                        '@type' => 'QuantitativeValue',
-                        'minValue' => $tier['from'],
-                        'maxValue' => $tier['to'] ?? $pricing['max'],
-                        'unitText' => 'credit',
-                    ]),
-                ], $tiers),
-                'url' => route('pricing').'#credits',
+                'url' => route('pricing').'#webinar-time',
                 'availability' => 'https://schema.org/InStock',
             ];
         }
@@ -199,7 +189,8 @@ class MarketingController extends Controller
             'featureList' => [
                 'HD video meetings in the browser',
                 'Webinars with a stage, raised hands and audience chat',
-                'Pay-as-you-go credits for webinars of up to '.$pricing['maxWebinarPeople'].' people',
+                'Webinars for up to '.$webinar['maxPeople'].' people on any plan, with webinar time bought only when you need it',
+                'Live streaming to Facebook, YouTube, TikTok and other platforms',
                 'Live Studio: scenes with cut and fade transitions, cameras, screens, images, logos, text and video clips placed freely, layers, an audio mixer, a branding kit and scene templates',
                 'Lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
                 'Screen sharing, slides, whiteboard, chat, file sharing, reactions and a waiting room',
@@ -248,17 +239,16 @@ class MarketingController extends Controller
     {
         $free = Plans::get('free');
         $starter = Plans::get('starter');
-        $pricing = Credits::pricing();
-        $lowest = min(array_column(Credits::tierTable(), 'price'));
+        $webinar = WebinarTime::pricing();
 
         return [
             [
                 'q' => 'Is Meetly a good Zoom alternative in the Philippines?',
-                'a' => 'Yes. Meetly gives you Zoom-style video meetings and webinars in your browser, with prices in pesos and payment by GCash or PayPal. Every plan also includes a Live Studio and browser recording. Zoom still offers things Meetly does not, such as very large webinars and phone dial-in. Our compare page lists both sides.',
+                'a' => 'Yes. Meetly gives you Zoom-style video meetings and webinars in your browser, with prices in pesos and payment by GCash or PayPal. Every plan has every feature, the Live Studio and browser recording included. Zoom still offers things Meetly does not, such as bigger meetings, very large webinars and phone dial-in. Our compare page lists both sides.',
             ],
             [
                 'q' => 'Is Meetly free?',
-                'a' => 'Yes. The Free plan lets you host meetings of up to '.$free['maxParticipants'].' people, each up to '.Plans::minutesLabel($free['maxMeetingMinutes']).' long, with no card needed. '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for meetings of up to '.$starter['maxParticipants'].' people.',
+                'a' => 'Yes. The '.$free['name'].' plan is for 1-on-1 meetings, you and one guest, with '.Plans::monthlyLabel($free['monthlyMinutes']).', no time limit on a meeting and every feature included. No card needed. '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people.',
             ],
             [
                 'q' => 'Do my guests need an account or an app?',
@@ -266,69 +256,80 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'How do I pay?',
-                'a' => 'With GCash or PayPal. Pick a plan for a month or a year and pay once. Buy credits only when you run a big webinar. Nothing renews by itself: when a paid plan ends, your account goes back to Free.',
+                'a' => 'With GCash or PayPal. Pick a plan for a month or a year and pay once. Buy webinar time only when you run a webinar for a bigger audience. Nothing renews by itself: when a paid plan ends, your account goes back to Free.',
             ],
             [
                 'q' => 'Can I record my meetings?',
-                'a' => 'Yes. The host records the meeting in the browser, exactly as everyone sees it, studio scenes and effects included. The recording is saved as an MP4 on your own computer, in a folder you choose before you press Record. Meetly does not upload it or keep a copy.',
+                'a' => 'Yes, on every plan. The host records the meeting in the browser, exactly as everyone sees it, studio scenes and effects included. The recording is saved as an MP4 on your own computer, in a folder you choose before you press Record. Meetly does not upload it to its servers or keep a copy.'
+                    .(CloudSave::offered() ? ' Connect your Google Drive or Dropbox and a copy goes there too, straight from your browser.' : '')
+                    .' On '.$free['name'].', it shows a small Meetly mark.',
             ],
             [
-                'q' => 'How many people can join a meeting?',
-                'a' => 'Free: up to '.$free['maxParticipants'].'. '.$starter['name'].': up to '.$starter['maxParticipants'].', as many meetings as you like. For more people, run a webinar: up to '.$pricing['maxWebinarPeople'].' can join and '.WebinarStage::SEATS.' at a time can talk. Webinars of more than '.$pricing['freePeople'].' people use credits: 1 credit is '.$pricing['viewersPerCredit'].' viewers for 1 hour, from '.Plans::money($lowest).'.',
+                'q' => 'What is the difference between a meeting and a webinar?',
+                'a' => 'In a meeting everyone sees, hears and talks to everyone: 2 people on '.$free['name'].', up to '.$starter['maxParticipants'].' on '.$starter['name'].'. A webinar has an audience: up to '.$webinar['maxPeople'].' people can join, '.WebinarStage::SEATS.' at a time are on the stage and can talk, and the rest watch a few seconds behind, chat, react and raise a hand.',
             ],
             [
                 'q' => 'Can I run webinars on Meetly?',
-                'a' => 'Yes, on '.$starter['name'].'. You and your speakers are on stage, '.WebinarStage::SEATS.' people at a time; everyone else opens the link, watches in the browser, chats, reacts and raises a hand to come up and talk. You can send the same webinar to Facebook, YouTube and TikTok. Webinars of up to '.$pricing['freePeople'].' people are free. Bigger ones, up to '.$pricing['maxWebinarPeople'].' people, use credits, so you only pay for the webinars you actually run.',
+                'a' => 'Yes, on any plan, '.$free['name'].' included. For an audience of up to '.$webinar['maxPeople'].' people you buy webinar time: '.WebinarTime::offer().', one price however many people watch. What you do not use stays for next time. A webinar with no more people than your plan holds needs none.',
+            ],
+            [
+                'q' => 'Can I stream to Facebook, YouTube or TikTok?',
+                'a' => 'Yes. You can send a meeting or a webinar live to Facebook, YouTube, TikTok and other platforms on both plans, and it needs no webinar time. You need a Windows computer with our small app, Meetly Streamer. On '.$free['name'].', the stream shows a small Meetly mark.',
             ],
         ];
     }
 
     /** @return array<int, array{q: string, a: string}> */
-    /** "5 GB for 3 credits": the smallest storage pack on sale. */
-    private static function smallestStoragePack(): string
-    {
-        $pack = collect(StorageBoosts::packs())->sortBy('mb')->first();
-
-        return $pack ? $pack['label'].' for '.Credits::label($pack['credits']) : 'a few credits';
-    }
-
     private function pricingFaqs(): array
     {
+        $free = Plans::get('free');
         $starter = Plans::get('starter');
-        $pricing = Credits::pricing();
-        $free = $pricing['freePeople'];
-        $tiers = Credits::tierTable();
-        $tierText = implode(', ', array_map(fn (array $tier) => Plans::money($tier['price']).' each '.($tier['to'] ? 'for '.number_format($tier['from']).'–'.number_format($tier['to']) : 'from '.number_format($tier['from'])), $tiers));
-        $example = Credits::estimate(200, 60, webinar: true);
+        $webinar = WebinarTime::pricing();
 
         return [
             [
-                'q' => 'What is a credit?',
-                'a' => '1 credit = '.$pricing['viewersPerCredit'].' viewers for 1 hour in a webinar of more than '.$free.' people. We count each person by the second, and only while more than '.$free.' people are in. A 1-hour webinar with 200 people uses '.$example.' credits ('.Plans::money(Credits::priceFor($example)).').',
+                'q' => 'What is the difference between '.$free['name'].' and '.$starter['name'].'?',
+                'a' => 'Not the features: both plans have all of them. '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', and puts a small Meetly mark on your recordings and live streams. '.$starter['name'].' holds up to '.$starter['maxParticipants'].' people, has no monthly limit and no mark, and comes with '.Plans::storageLabel($starter['storageMb']).' of storage instead of '.Plans::storageLabel($free['storageMb']).'.',
             ],
             [
-                'q' => 'Are meetings of up to '.$free.' people really unlimited?',
-                'a' => 'Yes. On '.$starter['name'].', meetings and webinars of up to '.$free.' people never use credits. Hold as many as you like, each up to '.Plans::minutesLabel($starter['maxMeetingMinutes']).' long.',
+                'q' => 'How do the '.number_format($free['monthlyMinutes']).' free minutes work?',
+                'a' => 'They count only while you and your guest are both in, so waiting alone costs nothing. One call can be as long as you like. If the minutes run out during a meeting, that meeting can still finish. After that, guests can join again when you get new minutes the next month, or as soon as you get '.$starter['name'].'.',
             ],
             [
-                'q' => 'How much do credits cost?',
-                'a' => 'Credits get cheaper the more you buy: '.$tierText.'. The smallest purchase is '.Credits::label($pricing['min']).' ('.Plans::money(Credits::priceFor($pricing['min'])).'), and you can buy up to '.Credits::label($pricing['max']).' at a time.',
+                'q' => 'Are meetings on '.$starter['name'].' really unlimited?',
+                'a' => 'Yes. Hold as many meetings of up to '.$starter['maxParticipants'].' people as you like, with no monthly limit and no time limit on a meeting.',
             ],
             [
-                'q' => 'Do credits expire?',
-                'a' => 'Credits last '.Credits::validityLabel().' from the day you buy them. We always use the credits that expire first, and you can see each batch and its end date on your Billing page.',
+                'q' => 'What is webinar time?',
+                'a' => 'It is what you need to run a webinar for more people than your plan holds, up to '.$webinar['maxPeople'].'. It costs '.WebinarTime::offer().' and works like a balance: a 90-minute webinar uses 90 minutes, and the rest stays for next time.',
             ],
             [
-                'q' => 'Who can buy credits?',
-                'a' => 'Anyone with a paid plan ('.$starter['name'].' or higher). If your plan ends, your credits stay until they expire, but your rooms go back to '.$starter['maxParticipants'].' people until you renew.',
+                'q' => 'Does the price depend on how many people watch?',
+                'a' => 'No. It is one price whether 20 people come or '.$webinar['maxPeople'].'. Up to '.WebinarStage::SEATS.' people at a time are on the stage and can talk; everyone else watches a few seconds behind, chats, reacts and raises a hand.',
             ],
             [
-                'q' => 'What happens if I run out of credits during a webinar?',
-                'a' => 'The host sees the credits left during the webinar and gets a warning about 10 minutes before they run out. When they reach zero there is a 5-minute grace period: buy more and the webinar carries on, or it ends for everyone.',
+                'q' => 'When does webinar time count?',
+                'a' => 'Only while you are on air with more people in than your plan holds. Practising before you go on air is free. A webinar with no more people than your plan holds ('.$starter['maxParticipants'].' on '.$starter['name'].') uses none.',
+            ],
+            [
+                'q' => 'Do I need '.$starter['name'].' to run a webinar?',
+                'a' => 'No. You can buy webinar time on any plan, '.$free['name'].' too.',
+            ],
+            [
+                'q' => 'What happens if my webinar time runs out during a webinar?',
+                'a' => 'You can see the time you have left while you host. When it reaches zero there is a 5-minute grace period: buy more and the webinar carries on, or it ends for everyone.',
+            ],
+            [
+                'q' => 'Does webinar time expire?',
+                'a' => 'It lasts '.WebinarTime::validityLabel().' from the day you buy it. We always use the time that ends first, and you can see each purchase and its end date on your Billing page.',
+            ],
+            [
+                'q' => 'Do I need webinar time to stream to Facebook or YouTube?',
+                'a' => 'No. Live streaming to Facebook, YouTube, TikTok and other platforms is included in both plans. You need a Windows computer with our small app, Meetly Streamer.',
             ],
             [
                 'q' => 'How much storage do I get?',
-                'a' => Plans::get('free')['name'].' has '.Plans::storageLabel(Plans::get('free')['storageMb']).' and '.$starter['name'].' '.Plans::storageLabel($starter['storageMb']).', for the pictures, videos, music, logos and slides in your Studio library and the files shared in your meetings. Recordings do not count: they are saved on your own computer. On '.$starter['name'].' you can add a storage pack with credits whenever you need more, starting at '.self::smallestStoragePack().'. A pack lasts 30 days, and renews from your credits only if you ask it to.',
+                'a' => $free['name'].' has '.Plans::storageLabel($free['storageMb']).' and '.$starter['name'].' '.Plans::storageLabel($starter['storageMb']).', for the pictures, videos, music, logos and slides in your Studio library and the files shared in your meetings. Recordings do not count: they are saved on your own computer.'.$this->storagePacksSentence(),
             ],
             [
                 'q' => 'Does my plan renew automatically?',
@@ -340,9 +341,21 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Can I get a refund?',
-                'a' => 'Unused credits can be refunded if you ask within 7 days of buying them; credits you have used cannot. For plans, contact us within 7 days of paying. Our refund policy page has the details.',
+                'a' => 'Unused webinar time can be refunded if you ask within 7 days of buying it; time you have used cannot. For plans, contact us within 7 days of paying. Our refund policy page has the details.',
             ],
         ];
+    }
+
+    /** " Need more? ...: 5 GB for ₱30, 20 GB for ₱100 ...", or nothing when no pack is on sale. */
+    private function storagePacksSentence(): string
+    {
+        $packs = collect(StorageBoosts::packs());
+        if ($packs->isEmpty()) {
+            return '';
+        }
+        $prices = $packs->map(fn (array $pack): string => $pack['label'].' for '.Plans::money($pack['price']))->implode(', ');
+
+        return ' Need more? Add a storage pack on any plan: '.$prices.'. A pack lasts '.$packs->first()['days'].' days and does not renew by itself.';
     }
 
     /** @return array<int, array{q: string, a: string}> */
@@ -367,7 +380,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Is the Live Studio included on the Free plan?',
-                'a' => 'Yes. The Live Studio and recording come with every plan, including Free. On Free, recordings carry a small Meetly mark.',
+                'a' => 'Yes. The Live Studio and recording come with every plan, including Free. On Free, recordings and live streams show a small Meetly mark.',
             ],
             [
                 'q' => 'What happens if my browser crashes while recording?',
@@ -384,17 +397,22 @@ class MarketingController extends Controller
      */
     private function compareFaqs(): array
     {
+        $free = Plans::get('free');
         $starter = Plans::get('starter');
-        $pricing = Credits::pricing();
+        $webinar = WebinarTime::pricing();
 
         return [
             [
                 'q' => 'Is Meetly cheaper than Zoom?',
-                'a' => 'For small groups, usually yes. Meetly '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for meetings of up to '.$starter['maxParticipants'].' people, priced in pesos. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked on 8 December 2026. Zoom Pro allows 100 participants in a meeting. A Meetly meeting holds '.$starter['maxParticipants'].'; for more people, '.$starter['name'].' runs webinars of up to '.$pricing['maxWebinarPeople'].' with credits.',
+                'a' => 'For small groups, usually yes. Meetly '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people, priced in pesos. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked on 8 December 2026. Zoom Pro allows 100 participants in a meeting. A Meetly meeting holds '.$starter['maxParticipants'].'; for more people you run a webinar of up to '.$webinar['maxPeople'].', where '.WebinarStage::SEATS.' at a time can talk.',
+            ],
+            [
+                'q' => 'Is the free plan better than Zoom\'s?',
+                'a' => 'It depends on how you meet. Zoom\'s free plan holds up to 100 people, but each meeting stops after 40 minutes. Meetly '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', with no cut-off in the middle of a call and every feature included. If you need free calls for a group, Zoom, Google Meet or Teams is the better choice.',
             ],
             [
                 'q' => 'Do I pay a monthly fee for webinars?',
-                'a' => 'No. Webinars come with '.$starter['name'].'. Up to '.$pricing['freePeople'].' people is free, and bigger webinars use credits you buy only when you need them. Zoom sells webinars as a separate plan, listed from US$89 a month (billed monthly) when we checked on 8 December 2026.',
+                'a' => 'No. You can run webinars on any plan, and buy webinar time only when you need it: '.WebinarTime::offer().' for up to '.$webinar['maxPeople'].' people. Zoom sells webinars as a separate plan, listed from US$89 a month (billed monthly) when we checked on 8 December 2026.',
             ],
             [
                 'q' => 'Can I use Meetly instead of Google Meet or Microsoft Teams?',

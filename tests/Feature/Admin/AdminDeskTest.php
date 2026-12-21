@@ -99,7 +99,7 @@ class AdminDeskTest extends TestCase
     public function test_the_sales_report_and_its_csv(): void
     {
         $this->actingAs($this->admin)->get(route('admin.sales'))->assertOk()
-            ->assertSee('₱1,200')->assertSee('Credits')->assertSee('Starter plan')->assertSee('PayPal');
+            ->assertSee('₱1,200')->assertSee('Webinar time')->assertSee('Starter plan')->assertSee('PayPal');
 
         $csv = $this->actingAs($this->admin)->get(route('admin.sales.export'))->assertOk();
         $this->assertStringStartsWith('text/csv', (string) $csv->headers->get('Content-Type'));

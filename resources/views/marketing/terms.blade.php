@@ -1,14 +1,19 @@
-@use('App\Support\Credits')
+@use('App\Services\Meet\WebinarStage')
 @use('App\Support\Plans')
+@use('App\Support\WebinarTime')
+@php
+    $free = $plans['free'];
+    $starter = $plans['starter'];
+@endphp
 <x-layouts.marketing
     title="Terms of Service · Meetly"
-    description="The terms for using Meetly: your account, prepaid plans and credits paid with GCash or PayPal, recordings you own and fair use. Plain language."
+    description="The terms for using Meetly: your account, prepaid plans and webinar time paid with GCash or PayPal, recordings you own and fair use. Plain language."
     :canonical="route('terms')"
     :schema="$schema">
 
     <x-marketing.legal title="Terms of service" crumb="Terms" :updated="$updated"
         lead="These terms are the agreement between you and us when you use Meetly. We have written them in plain language. Please read them before you sign up."
-        :toc="['about' => 'About these terms', 'account' => 'Your account', 'plans' => 'Plans & payments', 'credits' => 'Credits', 'content' => 'Your recordings & content', 'rules' => 'Acceptable use', 'service' => 'Availability & changes', 'ending' => 'Closing an account', 'liability' => 'Liability', 'law' => 'Governing law', 'contact' => 'Contact']">
+        :toc="['about' => 'About these terms', 'account' => 'Your account', 'plans' => 'Plans & payments', 'webinar-time' => 'Webinar time', 'content' => 'Your recordings & content', 'rules' => 'Acceptable use', 'service' => 'Availability & changes', 'ending' => 'Closing an account', 'liability' => 'Liability', 'law' => 'Governing law', 'contact' => 'Contact']">
 
         <h2 id="about">About these terms</h2>
         <p>Meetly is a video meeting service operated by <strong>Dragon Scale Web Company</strong> in the Philippines ("we", "us"). By creating an account, or by joining a meeting as a guest, you agree to these terms and to our <a href="{{ route('privacy') }}">privacy policy</a>. If you use Meetly for a company, school or group, you confirm that you may accept these terms for it.</p>
@@ -23,32 +28,40 @@
 
         <h2 id="plans">Plans & payments</h2>
         <ul>
-            <li><strong>Free plan.</strong> You can use the Free plan for as long as you like, within its limits ({{ $plans['free']['maxParticipants'] }} people and {{ Plans::minutesLabel((int) $plans['free']['maxMeetingMinutes']) }} per meeting).</li>
-            <li><strong>Paid plans are prepaid.</strong> You pay for one month or one year in Philippine pesos with GCash or PayPal, and buy credits separately when you need them. Prices are shown on our <a href="{{ route('pricing') }}">pricing page</a> before you pay.</li>
-            <li><strong>Nothing renews by itself.</strong> We never charge you automatically. When a paid plan ends, your account goes back to the Free plan. You can renew from Billing at any time.</li>
-            <li><strong>GCash payments.</strong> You send the amount to our GCash account and give us the reference number and receipt. Most payments are confirmed automatically; some are checked by a person. Your plan or credits start once the payment is confirmed.</li>
+            <li><strong>{{ $free['name'] }} plan.</strong> You can use the {{ $free['name'] }} plan for as long as you like, within its limits: {{ Plans::peopleLabel($free['maxParticipants']) }} and {{ Plans::monthlyLabel($free['monthlyMinutes']) }}. Minutes count only while you and your guest are both in. If they run out during a meeting, that meeting can still finish. Recordings and live streams made on {{ $free['name'] }} show a small Meetly mark.</li>
+            <li><strong>{{ $starter['name'] }} plan.</strong> {{ $starter['name'] }} holds up to {{ $starter['maxParticipants'] }} people in a meeting, with no monthly limit and no Meetly mark. Every feature is on both plans.</li>
+            <li><strong>Accounts made before December 22, 2026</strong> keep the earlier {{ $free['name'] }} plan limits (3 people in a meeting, no monthly limit) until January 5, 2027.</li>
+            <li><strong>Length of a meeting.</strong> We set no time limit on a meeting, but a room that is left open closes after {{ Plans::minutesLabel($free['maxMeetingMinutes']) }}. A webinar can run for up to {{ Plans::minutesLabel($webinar['maxSessionMinutes']) }}.</li>
+            <li><strong>Paid plans are prepaid.</strong> You pay for one month or one year in Philippine pesos with GCash or PayPal, and buy webinar time and extra storage separately when you need them. Prices are shown on our <a href="{{ route('pricing') }}">pricing page</a> before you pay.</li>
+            <li><strong>Nothing renews by itself.</strong> We never charge you automatically. When a paid plan ends, your account goes back to the {{ $free['name'] }} plan. You can renew from Billing at any time.</li>
+            <li><strong>GCash payments.</strong> You send the amount to our GCash account and give us the reference number and receipt. Most payments are confirmed automatically; some are checked by a person. Your plan, webinar time or storage starts once the payment is confirmed.</li>
             <li><strong>PayPal payments</strong> are handled by PayPal under its own terms.</li>
+            @if ($storagePacks)
+                <li><strong>Extra storage.</strong> A storage pack ({{ collect($storagePacks)->map(fn ($pack) => $pack['label'] . ' for ' . Plans::money($pack['price']))->implode(', ') }}) adds room to your library for {{ collect($storagePacks)->first()['days'] }} days, on any plan. It does not renew by itself.</li>
+            @endif
             <li>Payments and plans are managed in Dragon Scale Web Company's own admin system. Refunds follow our <a href="{{ route('refunds') }}">refund policy</a>.</li>
-            <li>We may change prices for future purchases. A change never affects a plan or credits you have already paid for.</li>
+            <li>We may change prices for future purchases. A change never affects a plan, webinar time or storage you have already paid for.</li>
         </ul>
 
-        <h2 id="credits">Credits</h2>
+        <h2 id="webinar-time">Webinar time</h2>
         <ul>
-            <li><strong>What a credit is.</strong> Meetings and webinars with up to {{ $pricing['freePeople'] }} people never use credits. A meeting holds up to {{ $pricing['freePeople'] }} people. A webinar with more than {{ $pricing['freePeople'] }} people (up to {{ $pricing['maxWebinarPeople'] }}) uses credits: 1 credit = {{ $pricing['viewersPerCredit'] }} viewers for 1 hour, while it is on the air; the people on the stage are free. It is counted by the second, and only while more than {{ $pricing['freePeople'] }} people are in.</li>
-            <li><strong>Who can buy and use them.</strong> Credits need a paid plan. If your plan ends, your credits stay until they expire, but your rooms go back to your plan's size until you renew.</li>
-            <li><strong>How long they last.</strong> Credits are valid for {{ Credits::validityLabel() }} from the day you buy them. We use the credits that expire first. Expired credits can't be used or refunded.</li>
-            <li><strong>Prices.</strong> The price per credit is shown on our <a href="{{ route('pricing') }}">pricing page</a> and at checkout before you pay. Credits have no cash value and can't be moved to another account.</li>
-            <li><strong>Running out.</strong> The host sees the credits left during a webinar. When they reach zero, the webinar continues for a 5-minute grace period; if no more credits are added, it ends for everyone.</li>
-            <li><strong>Refunds.</strong> Unused credits can be refunded if you ask within 7 days of buying them. Credits you have used can't be refunded. See our <a href="{{ route('refunds') }}">refund policy</a>.</li>
+            <li><strong>What it is.</strong> Webinar time lets you run a webinar for more people than your plan holds, up to {{ $webinar['maxPeople'] }}, the stage included. Up to {{ WebinarStage::SEATS }} people at a time are on the stage and can talk. It is sold in packs: {{ WebinarTime::offer() }}, whatever the size of the audience.</li>
+            <li><strong>When it counts.</strong> By the minute, and only while you are on air with more people in than your plan holds. Practising off air, and webinars with no more people than your plan holds, use none. Live streaming to other platforms uses none.</li>
+            <li><strong>Who can buy and use it.</strong> Anyone with an account, on any plan. If your plan ends, your webinar time stays until it expires.</li>
+            <li><strong>How long it lasts.</strong> Webinar time is valid for {{ WebinarTime::validityLabel() }} from the day you buy it. We use the time that ends first. Expired time can't be used or refunded.</li>
+            <li><strong>Prices.</strong> The price is shown on our <a href="{{ route('pricing') }}">pricing page</a> and at checkout before you pay. Webinar time has no cash value and can't be moved to another account.</li>
+            <li><strong>Running out.</strong> The host sees the time left during a webinar. When it reaches zero, the webinar continues for a 5-minute grace period; if no more time is added, it ends for everyone.</li>
+            <li><strong>Refunds.</strong> Unused webinar time can be refunded if you ask within 7 days of buying it. Time you have used can't be refunded. See our <a href="{{ route('refunds') }}">refund policy</a>.</li>
+            <li><strong>Earlier credits.</strong> Meetly used to sell credits for webinars. Credits that were unused when we stopped were turned into webinar time of the same value (1 credit = {{ WebinarTime::MINUTES_PER_OLD_CREDIT }} minutes).</li>
         </ul>
 
         <h2 id="content">Your recordings & content</h2>
         <ul>
             <li><strong>You own your content.</strong> Recordings, chat messages and files you add stay yours. You give us only the permission we need to store, process and show them to you and to the people in your meetings.</li>
-            <li><strong>Recordings stay on your computer.</strong> They are made in your browser and saved in a folder you choose. Meetly does not upload them or keep a copy, so keeping them safe, and backing them up, is up to you.</li>
+            <li><strong>Recordings stay on your computer.</strong> They are made in your browser and saved in a folder you choose. Meetly does not upload them to its servers or keep a copy, so keeping them safe, and backing them up, is up to you. If you connect your own Google Drive or Dropbox, your browser also sends a copy there; that copy follows Google's or Dropbox's terms.</li>
             <li><strong>Tell people before you record.</strong> As host, you must let participants know when a meeting is recorded and get any consent the law requires, including under the Data Privacy Act.</li>
             <li>Only upload or show music, video, logos and other material you have the right to use.</li>
-            <li>Storage for your library (the pictures, videos, music, logos and slides you upload for the Studio, and files shared in your meetings) is limited by your plan. If your library goes over the limit after a plan ends, nothing is deleted, but you may not be able to add new files until you free up space or upgrade.</li>
+            <li>Storage for your library (the pictures, videos, music, logos and slides you upload for the Studio, and files shared in your meetings) is limited by your plan. If your library goes over the limit after a plan ends, nothing is deleted, but you may not be able to add new files until you free up space or add more.</li>
         </ul>
 
         <h2 id="rules">Acceptable use</h2>

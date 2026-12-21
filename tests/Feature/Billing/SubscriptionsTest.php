@@ -3,14 +3,12 @@
 namespace Tests\Feature\Billing;
 
 use App\Models\HourCredit;
-use App\Models\MeetRoom;
 use App\Models\User;
 use App\Services\Billing\Subscriptions;
-use App\Services\Usage\UsageMeter;
+use App\Services\Usage\WebinarMinutes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\InteractsWithAxis;
 use Tests\TestCase;
 
@@ -51,7 +49,7 @@ class SubscriptionsTest extends TestCase
 
     public function test_switching_plans_credits_the_unused_days_pro_rata(): void
     {
-        // 15 days of Starter (₱200/mo) left are worth 15 × 200/30 = ₱100 → 100 / (999/30) = 3 extra days of Pro.
+        // 15 days of Starter (₱199 a month) left are worth half a month of it, as days of Pro.
         $user = User::factory()->onPlan('starter', 15)->create();
 
         $this->subscriptions->extendPlan($user, 'pro', 1, 'payment');
@@ -62,80 +60,46 @@ class SubscriptionsTest extends TestCase
         $this->assertTrue($fresh->plan_ends_at->equalTo(now()->addMonthNoOverflow()->addDays($expectedExtra)));
     }
 
-    public function test_a_paid_hour_pack_becomes_a_credit_once(): void
+    /** @return array<string, array{array<string, mixed>, int, int}> */
+    public static function paidTime(): array
     {
-        $user = User::factory()->onPlan('pro')->create();
-        $data = $this->axisPayment($user, ['status' => 'paid', 'item' => ['type' => 'hours', 'packs' => 1, 'hours' => 50], 'paidAt' => now()->toIso8601String()]);
-
-        $this->subscriptions->sync($user, $data);
-        $this->subscriptions->sync($user, $data);
-
-        $this->assertSame(1, HourCredit::count());
-        $credit = HourCredit::firstOrFail();
-        $this->assertSame(3000, $credit->minutes);
-        $this->assertTrue($credit->expires_at->equalTo(now()->addDays(config('plans.hour_pack.validDays'))));
+        return [
+            'webinar time' => [['type' => 'hours', 'packs' => 2, 'hours' => 4, 'validDays' => 365], 240, 365],
+            'without the details' => [['type' => 'hours', 'packs' => 2], 240, 365],
+            'credits bought before they were retired' => [['type' => 'credits', 'credits' => 120], 960, 365],
+        ];
     }
 
-    public function test_paid_credits_become_one_lot_once(): void
+    /** @param array<string, mixed> $item */
+    #[DataProvider('paidTime')]
+    public function test_paid_webinar_time_becomes_one_lot_once(array $item, int $minutes, int $days): void
     {
-        $user = User::factory()->onPlan('starter')->create();
-        $data = $this->axisPayment($user, [
-            'status' => 'paid', 'item' => ['type' => 'credits', 'credits' => 120], 'title' => 'Meetly credits × 120',
-            'amount' => 1200, 'paidAt' => now()->toIso8601String(),
-        ]);
+        $user = User::factory()->create();
+        $data = $this->axisPayment($user, ['status' => 'paid', 'item' => $item, 'title' => 'Meetly webinar time', 'amount' => 300, 'paidAt' => now()->toIso8601String()]);
 
         $payment = $this->subscriptions->sync($user, $data);
         $this->subscriptions->sync($user, $data);
         $this->subscriptions->apply($payment);
 
-        $this->assertSame('credits', $payment->item_type);
-        $this->assertSame(120, $payment->credits);
         $this->assertNotNull($payment->applied_at);
-        $this->assertSame(1, HourCredit::count());
-        $lot = HourCredit::firstOrFail();
-        $this->assertSame(120 * 60, $lot->minutes);
-        $this->assertSame('payment', $lot->source);
-        $this->assertSame($data['token'], $lot->payment_token);
-        $this->assertTrue($lot->expires_at->equalTo(now()->addDays(config('plans.credits.validDays'))));
-        $this->assertSame(120.0, app(UsageMeter::class)->creditsLeft($user->fresh()));
+        $lot = HourCredit::sole();
+        $this->assertSame([$minutes, 'payment', $data['token']], [$lot->minutes, $lot->source, $lot->payment_token]);
+        $this->assertTrue($lot->expires_at->equalTo(now()->addDays($days)));
+        $this->assertSame($minutes, WebinarMinutes::left($user));
     }
 
-    public function test_support_can_add_credits_and_take_unused_ones_away_oldest_expiring_first(): void
+    public function test_support_adds_hours_and_takes_unused_ones_away(): void
     {
-        $user = User::factory()->onPlan('starter')->create();
-        $this->subscriptions->grantCredits($user, 10, 365, 'Sorry for the outage');
-        $this->subscriptions->grantCredits($user, 5, 30, null);
+        $user = User::factory()->create();
+        $this->assertSame(90, $this->subscriptions->grantHours($user, 1.5, 30, null));
 
-        $soon = HourCredit::query()->orderBy('expires_at')->firstOrFail();
-        $this->assertSame('admin', $soon->source);
-        $this->assertSame('Added by Meetly support', $soon->note);
-        $this->assertSame(15.0, app(UsageMeter::class)->creditsLeft($user));
+        $lot = HourCredit::sole();
+        $this->assertSame(['admin', 'Added by Meetly support'], [$lot->source, $lot->note]);
+        $this->assertTrue($lot->expires_at->equalTo(now()->addDays(30)));
 
-        $taken = $this->subscriptions->grantCredits($user, -7, 365, 'Granted by mistake');
-
-        $this->assertSame(-7.0, $taken);
-        $this->assertSame(0, $soon->fresh()->minutes, 'The lot expiring first is emptied first.');
-        $this->assertSame(8 * 60, HourCredit::query()->orderByDesc('expires_at')->firstOrFail()->minutes);
-        $this->assertSame(8.0, app(UsageMeter::class)->creditsLeft($user));
-
-        $this->assertSame(-8.0, $this->subscriptions->grantCredits($user, -50, 365, 'Close account'), 'Never more than what is left.');
-        $this->assertSame(0.0, app(UsageMeter::class)->creditsLeft($user));
-    }
-
-    public function test_taking_credits_away_never_touches_minutes_already_used_this_cycle(): void
-    {
-        $user = User::factory()->onPlan('starter')->create();
-        $this->subscriptions->grantCredits($user, 10, 365, 'Welcome');
-        $room = MeetRoom::create(['usersId' => $user->id, 'code' => 'abcdefghij', 'title' => 'Big class', 'engine' => 'livekit']);
-        DB::table('meet_participants')->insert([
-            'roomId' => $room->id, 'engine' => 'livekit', 'peerId' => (string) Str::uuid(), 'secretHash' => str_repeat('0', 64),
-            'name' => 'Guest', 'status' => 'left', 'joinedAt' => now(), 'seconds' => 3 * 3600, 'livekitSeconds' => 3 * 3600,
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-
-        $this->assertSame(-7.0, $this->subscriptions->grantCredits($user, -10, 365, 'Refunded'));
-        $this->assertSame(0.0, app(UsageMeter::class)->creditsLeft($user));
-        $this->assertSame(3 * 60, HourCredit::firstOrFail()->minutes);
+        $this->assertSame(-30, $this->subscriptions->grantHours($user, -0.5, 365, 'Granted by mistake'));
+        $this->assertSame(-60, $this->subscriptions->grantHours($user, -10, 365, 'Close account'), 'Never more than what is left.');
+        $this->assertSame(0, WebinarMinutes::left($user));
     }
 
     public function test_a_pending_payment_gives_nothing(): void

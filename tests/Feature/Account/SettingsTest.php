@@ -34,7 +34,7 @@ class SettingsTest extends TestCase
 
     public function test_the_brand_keeps_a_theme_a_page_style_and_the_join_pages_switch(): void
     {
-        $user = User::factory()->onPlan('starter')->create();
+        $user = User::factory()->create();
 
         $this->actingAs($user)->put(route('settings.brand'), [
             'brand_name' => 'Acme Coaching', 'primary' => '#0B6BCB', 'accent' => '#22C3B5',
@@ -49,7 +49,7 @@ class SettingsTest extends TestCase
         $guestBrand = JoinBrand::for($user->fresh());
         $this->assertSame('#0B6BCB', $guestBrand['primary']);
         $this->assertSame('#FFFFFF', $guestBrand['primaryInk']);
-        $this->assertNull(JoinBrand::for(User::factory()->create(['brand' => $brand])), 'Free accounts keep Meetly’s look');
+        $this->assertNull(JoinBrand::for(User::factory()->create(['brand' => ['joinPages' => false] + $brand])), 'Switched off, the join pages keep Meetly’s look');
     }
 
     public function test_the_goodbye_screen_picture_is_saved(): void

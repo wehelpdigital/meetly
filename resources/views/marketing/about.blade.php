@@ -1,4 +1,3 @@
-@use('App\Support\Plans')
 <x-layouts.marketing
     title="About Meetly — Video Meetings Made in the Philippines"
     description="Meetly is a video meeting app with a live studio, webinars and recording, built in the Philippines by Dragon Scale Web Company. Fair prices in pesos."
@@ -58,7 +57,7 @@
                     ['Company', 'Dragon Scale Web Company'],
                     ['Based in', 'The Philippines'],
                     ['Product', 'Meetly, video meetings with a live studio'],
-                    ['Plans', 'Free, ' . collect(Plans::all())->reject(fn ($p) => $p['key'] === 'free')->pluck('name')->implode(', ')],
+                    ['Plans', collect($plans)->pluck('name')->implode(' and ') . ', every feature on both'],
                     ['Payments', 'GCash and PayPal, in Philippine pesos'],
                     ['Works on', 'Phones, tablets and computers, in the browser'],
                 ] as [$term, $value])

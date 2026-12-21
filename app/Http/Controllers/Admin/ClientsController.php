@@ -15,7 +15,7 @@ use Illuminate\View\View;
 
 /**
  * Admin > Clients: every account with search and filters (plan, status,
- * admin, has credits), and one account's page with everything an admin can
+ * admin, has webinar time), and one account's page with everything an admin can
  * see and do (ClientActionsController).
  */
 class ClientsController extends Controller
@@ -27,13 +27,13 @@ class ClientsController extends Controller
             'plan' => (string) $request->query('plan', ''),
             'status' => (string) $request->query('status', ''),
             'admin' => $request->boolean('admin'),
-            'credits' => $request->boolean('credits'),
+            'time' => $request->boolean('time'),
         ];
         $now = now();
 
         $clients = User::query()
             ->select('users.*')
-            ->addSelect(['credit_minutes' => HourCredit::query()
+            ->addSelect(['webinar_minutes' => HourCredit::query()
                 ->selectRaw('COALESCE(SUM(minutes - used_minutes), 0)')
                 ->whereColumn('hour_credits.user_id', 'users.id')
                 ->where('expires_at', '>', $now)])
@@ -51,7 +51,7 @@ class ClientsController extends Controller
             ->when(in_array($filters['status'], ['active', 'suspended'], true), fn (Builder $query) => $query->where('status', $filters['status']))
             ->when($filters['status'] === 'deleted', fn (Builder $query) => $query->where('email', 'like', '%@meetly.invalid'), fn (Builder $query) => $query->where('email', 'not like', '%@meetly.invalid'))
             ->when($filters['admin'], fn (Builder $query) => $query->where('is_admin', true))
-            ->when($filters['credits'], fn (Builder $query) => $query->whereHas('hourCredits', fn (Builder $query) => $query->where('expires_at', '>', $now)->whereColumn('used_minutes', '<', 'minutes')))
+            ->when($filters['time'], fn (Builder $query) => $query->whereHas('hourCredits', fn (Builder $query) => $query->where('expires_at', '>', $now)->whereColumn('used_minutes', '<', 'minutes')))
             ->latest('id')
             ->paginate(25)
             ->withQueryString();

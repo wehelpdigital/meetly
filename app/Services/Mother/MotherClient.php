@@ -25,7 +25,7 @@ class MotherClient
         return trim((string) config('meetly.mother.token')) !== '' && (string) config('meetly.mother.url') !== '';
     }
 
-    /** Plans, hour pack, GCash/PayPal availability; null when DS AXIS can't be reached. */
+    /** Plans, webinar time, storage packs, GCash/PayPal availability; null when DS AXIS can't be reached. */
     public function site(): ?array
     {
         $answer = $this->get('/site');
@@ -49,10 +49,10 @@ class MotherClient
     }
 
     /**
-     * Opens a checkout in DS AXIS, which prices it: a plan ({type: plan, plan, months}) or credits
-     * ({type: credits, credits}); retired hour packs ({type: hours, packs}) are no longer offered.
+     * Opens a checkout in DS AXIS, which prices it: a plan ({type: plan, plan, months}), webinar time
+     * ({type: hours, packs}) or a storage pack ({type: storage, pack: "20gb"}).
      *
-     * @param  array{type: string, plan?: string, months?: int, packs?: int, credits?: int}  $item
+     * @param  array{type: string, plan?: string, months?: int, packs?: int, pack?: string}  $item
      */
     public function createCheckout(User $user, array $item, ?string $ip): array
     {

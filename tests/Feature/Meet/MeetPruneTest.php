@@ -33,7 +33,6 @@ class MeetPruneTest extends TestCase
         Http::fake();
         MeetRooms::flush();
         $this->freezeSecond();
-        $this->withoutLiveKit();
     }
 
     public function test_it_runs_every_minute(): void
@@ -158,18 +157,18 @@ class MeetPruneTest extends TestCase
         $this->assertSame($session->endsAt->getTimestamp(), $session->endedAt->getTimestamp());
     }
 
-    public function test_a_meeting_with_people_still_in_ends_at_the_plans_limit(): void
+    public function test_a_meeting_with_people_still_in_ends_at_its_limit(): void
     {
         $room = $this->meetRoom(User::factory()->create());
         $ana = $this->joinAsGuest($room, 'Ana');
         $session = MeetSession::where('roomId', $room->id)->sole();
-        $session->forceFill(['endsAt' => now()->subMinutes(2)])->save();
+        $session->forceFill(['startedAt' => now()->subMinutes(1442), 'endsAt' => now()->subMinutes(2)])->save();
 
         $this->artisan('meet:prune')->assertSuccessful();
 
         $this->assertSame('time', $session->fresh()->endReason);
         $this->assertSame('ended', $room->fresh()->status);
         $this->poll($ana)->assertOk()->assertJsonPath('data.status', 'ended')
-            ->assertJsonPath('data.message', 'Free meetings last 1 hour 30 minutes — upgrade for longer.');
+            ->assertJsonPath('data.message', 'This meeting reached its 24 hours limit.');
     }
 }

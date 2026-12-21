@@ -12,17 +12,16 @@ use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Models\MeetSession;
 use App\Models\MeetSignal;
-use App\Services\Meet\LiveKit;
-use App\Services\Meet\LiveKitRooms;
 use App\Services\Meet\MeetIce;
 use App\Services\Meet\MeetJoinForms;
+use App\Services\Meet\MeetMeter;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetScenes;
 use App\Services\Meet\MeetSessions;
 use App\Services\Meet\WebinarCast;
 use App\Services\Meet\WebinarStage;
 use App\Services\Streaming\LiveStreams;
-use App\Support\Credits;
+use App\Support\Plans;
 use App\Support\SafeErrors;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,25 +34,24 @@ use Throwable;
  * The meeting page's live calls, /api/meet/v1 (no login, no session; port of
  * DS AXIS's MeetApiController): join, then about once a second poll; WebRTC
  * offers/answers/ICE go through signal, plus chat, the host's stage (scene)
- * and controls, profile, leave, ICE servers and, in large rooms,
- * the LiveKit access token.
+ * and controls, profile, leave and ICE servers.
  *
  * After join every call carries X-Meet-Peer + X-Meet-Secret (the secret's
  * sha256 is stored). leave also takes a raw JSON body {peer, secret}, since
  * navigator.sendBeacon sends text/plain without headers.
  * Answers are {success: true, data: {...}} or {success: false, message} with a 4xx.
  *
- * The room runs on its OWNER's plan and credits: how many people may be in
- * it (MeetRooms::maxPeople), how long one live run may last
- * (meet_sessions.endsAt) and, while it runs on LiveKit, the owner's credits.
- * The server picks the engine (MeetRooms::balanceEngine) on every join and
- * poll; the poll's room.engine tells each browser which one to be on. Every
- * poll keeps the person's seconds in the room up to date (meet_participants.seconds,
- * and livekitSeconds by the same amount while the room runs on LiveKit).
+ * The room runs on its OWNER's plan: how many people may be in it
+ * (MeetRooms::maxPeople) and how long one live run may last
+ * (meet_sessions.endsAt). Every poll counts what the run uses (MeetMeter):
+ * webinar time while an audience watches, minutes on a plan with a monthly
+ * limit; and keeps the person's seconds in the room up to date
+ * (meet_participants.seconds). The poll's room.engine tells each browser how
+ * it is connected.
  *
  * Webinars: the audience's page plays the broadcast (WebinarCast) and gets the
  * chat and everything that changes from its feed, so it polls only every half
- * minute (presence, credits) and gets a short answer. On the stage
+ * minute (presence, time) and gets a short answer. On the stage
  * (WebinarStage) the audience raises / lowers a hand, answers an invite
  * (accept / decline) or steps back; hosts and co-hosts bring people up, send
  * them back and lower hands. Who may publish is checked here.
@@ -62,8 +60,8 @@ class MeetApiController extends Controller
 {
     use JsonEnvelope;
 
-    private const ROOM_COLUMNS = ['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'engineAt',
-        'smallSince', 'settings', 'sceneVersion', 'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt',
+    private const ROOM_COLUMNS = ['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'settings',
+        'sceneVersion', 'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt',
         'lastActiveAt', 'delete_status', 'created_at', 'updated_at', 'boardOn', 'boardOpId'];
 
     private const SIGNAL_MAX = 65536;
@@ -77,8 +75,6 @@ class MeetApiController extends Controller
 
     /** A participant's own browser may not send these events: only the server sends them for a host. */
     private const HOST_EVENTS = ['mute', 'removed', 'ended', 'role', 'kick', 'quiet'];
-
-    public function __construct(private LiveKit $liveKit) {}
 
     // ------------------------------------------------------------------
     // join
@@ -144,7 +140,7 @@ class MeetApiController extends Controller
                 }
             }
 
-            // a join form or a booking (paid plans): the page sends the registration it came with (the form's,
+            // a join form or a booking: the page sends the registration it came with (the form's,
             // or a personal link's); a room whose join form is on lets nobody else in
             $registrationId = $p?->registrationId;
             $token = $request->input('registration');
@@ -155,12 +151,11 @@ class MeetApiController extends Controller
                 return $this->fail('Fill in the join form first: open the meeting link again.', 403);
             }
 
-            if (MeetSessions::current($room) === null) {
-                MeetSessions::credits($room, true); // a new run reads the owner's credits fresh
-            }
-
             if (! $isHost && $room->lockedAt && ! $wasIn) {
                 return $this->fail('The host locked this meeting: nobody new can join right now.', 423);
+            }
+            if (! $isHost && ! $wasIn && MeetMeter::outOfMinutes($room)) {
+                return $this->fail('The host’s free meeting time for this month is used up, so this '.($room->isWebinar() ? 'webinar' : 'meeting').' can’t start. Ask them for another time or link.', 402);
             }
             if ($role !== 'host' && ! $wasIn && MeetRooms::isFull($room, $p ? $p->id : null)) {
                 $max = MeetRooms::maxPeople($room);
@@ -222,7 +217,6 @@ class MeetApiController extends Controller
                     'locked' => $room->lockedAt !== null,
                     'status' => $room->status,
                 ],
-                // TURN too, even on LiveKit: the room may go back to peer-to-peer during the meeting
                 'ice' => MeetIce::servers(),
                 // a webinar's audience sees the stage in the broadcast; it gets the scene when it comes up
                 'scene' => $watching ? null : self::decode($room->scene),
@@ -237,8 +231,7 @@ class MeetApiController extends Controller
     }
 
     // ------------------------------------------------------------------
-    // poll: about once a second per person (every few seconds in large
-    // rooms); kept to a handful of queries
+    // poll: about once a second per person; kept to a handful of queries
     // ------------------------------------------------------------------
 
     public function poll(Request $request): JsonResponse
@@ -273,13 +266,13 @@ class MeetApiController extends Controller
         $session = MeetSessions::current($room);
         $present = $webinar ? MeetRooms::presentCount((int) $room->id) : null;
 
-        MeetParticipant::whereKey($p->id)->update($touch + $this->timeSpent($room, $session, $p, $present));
+        MeetParticipant::whereKey($p->id)->update($touch + ['seconds' => DB::raw('seconds + '.$p->secondsSinceSeen())]);
         if (isset($touch['meta'])) {
             $p->meta = $meta;
         }
 
-        // the plan's and the credits' limits on this live run
-        $limits = ['ended' => null, 'limit' => null, 'credits' => null];
+        // what this live run uses, and its limits
+        $limits = ['ended' => null, 'limit' => null, 'meter' => null];
         if ($session) {
             $limits = MeetSessions::check($room, $session, $present);
             if ($limits['ended']) {
@@ -289,7 +282,6 @@ class MeetApiController extends Controller
 
         if ($session && $webinar) {
             MeetSessions::countPeak($session, $present);
-            MeetRooms::balanceEngine($room, $present);
         }
         if ($p->isWatching()) {
             return $this->ok($this->watcherAnswer($request, $room, $session, $p, $present, $limits['limit'], $nowMs));
@@ -328,8 +320,6 @@ class MeetApiController extends Controller
         }
         if ($session && ! $webinar) {
             MeetSessions::countPeak($session, count($participants));
-            // the engine for the people in now: every browser follows room.engine on this poll
-            MeetRooms::balanceEngine($room, count($participants));
         }
 
         // signals for me or for everyone, not my own; on the first poll only those since I came in
@@ -373,7 +363,7 @@ class MeetApiController extends Controller
             'recording' => MeetRecording::where('roomId', $room->id)->where('status', 'recording')->where('delete_status', 'active')->exists(),
             'live' => LiveStreams::onAir((int) $room->id),
             'limit' => $limits['limit'],
-            'credits' => $p->isHost() ? $limits['credits'] : null,
+            'meter' => $p->isHost() ? $limits['meter'] : null,
             'stage' => $this->stageOf($room, $p),
             'audience' => $webinar ? $this->audienceFor($request, $room, $p, max(0, $present - count($participants))) : null,
             // is the audience seeing the stage now; and the owner's page: is it (still) the one sending
@@ -384,26 +374,6 @@ class MeetApiController extends Controller
                 'mine' => $session->castPeer === $p->peerId,
             ] : null,
         ]);
-    }
-
-    /**
-     * The seconds $p was in the room since their last poll, as columns to update: all of them, and the ones
-     * credits pay for (everyone while the room runs on LiveKit; a webinar's audience a tenth, while the
-     * broadcast is on and more than 10 people are in).
-     *
-     * @return array<string, mixed>
-     */
-    private function timeSpent(MeetRoom $room, ?MeetSession $session, MeetParticipant $p, ?int $present = null): array
-    {
-        $delta = $p->secondsSinceSeen();
-        $paid = 0;
-        if ($room->isLarge()) {
-            $paid = $delta;
-        } elseif ($p->isWatching() && WebinarCast::onMeter($room, $session, $present ?? MeetRooms::presentCount((int) $room->id))) {
-            $paid = Credits::viewerSeconds((int) $p->seconds, $delta);
-        }
-
-        return ['seconds' => DB::raw('seconds + '.$delta)] + ($paid > 0 ? ['livekitSeconds' => DB::raw('livekitSeconds + '.$paid)] : []);
     }
 
     /**
@@ -641,8 +611,8 @@ class MeetApiController extends Controller
                 }
                 if (MeetRooms::isFull($room, $target->id)) {
                     $max = MeetRooms::maxPeople($room);
-                    if (! MeetRooms::growsWithCredits($room->isWebinar()) && $max >= MeetRooms::freePeople()) {
-                        return $this->fail('The meeting is full ('.$max.' people). For more, make it a webinar on your Meetings page.', 409);
+                    if (! $room->isWebinar() && $max >= Plans::largestMeeting()) {
+                        return $this->fail('The meeting is full ('.$max.' people). For more, make a webinar on your Webinars page.', 409);
                     }
 
                     return $this->fail('The '.($room->isWebinar() ? 'webinar' : 'meeting').' is full ('.$max.' people'.(MeetRooms::canGrow($room) ? '' : ' on your plan').').', 409);
@@ -683,9 +653,6 @@ class MeetApiController extends Controller
                     if (MeetRooms::announces($room, $target)) {
                         MeetRooms::system($room->id, $target->name.' was removed');
                     }
-                    if ($room->isLarge()) {
-                        LiveKitRooms::remove($room, $target);
-                    }
                 }
                 break;
 
@@ -715,7 +682,6 @@ class MeetApiController extends Controller
                 }
                 $target->forceFill($action === 'cohost' ? ['role' => 'cohost', 'handAt' => null] : ['role' => 'guest', 'stage' => 'audience', 'stageAt' => null, 'viaHand' => false]);
                 $target->forceFill(['engine' => MeetRooms::engineFor($room, $target)])->save();
-                LiveKitRooms::syncPermissions($room, [$target]);
                 break;
 
             case 'lock':
@@ -950,7 +916,7 @@ class MeetApiController extends Controller
             $room = MeetRoom::find($p->roomId);
             $session = $room ? MeetSessions::current($room) : null;
             if ($wasIn && $p->lastSeenAt && $room) {
-                $fields += $this->timeSpent($room, $session, $p) + ['lastSeenAt' => now()];
+                $fields += ['seconds' => DB::raw('seconds + '.$p->secondsSinceSeen()), 'lastSeenAt' => now()];
             }
             MeetParticipant::whereKey($p->id)->update($fields + ['updated_at' => now()]);
             $p->refresh();
@@ -984,31 +950,6 @@ class MeetApiController extends Controller
     }
 
     // ------------------------------------------------------------------
-    // livekit-token: the LiveKit access token while the room runs on LiveKit (only for someone in it)
-    // ------------------------------------------------------------------
-
-    public function liveKitToken(Request $request): JsonResponse
-    {
-        [$p, $room] = $this->peer($request, true);
-        if (! $p) {
-            return $room;
-        }
-        if (! $room->isLarge()) {
-            return $this->fail('This meeting is on direct connections right now: there is nothing to connect to.', 409);
-        }
-        if (! $this->liveKit->configured()) {
-            return $this->fail('Big meetings are switched off on Meetly right now.', 503);
-        }
-        $access = LiveKitRooms::access($room, $p);
-        if (! $access) {
-            return $this->fail('This meeting is not live any more.', 409);
-        }
-
-        return $this->ok($access + ['now' => MeetRooms::nowMs()]);
-    }
-
-    // ------------------------------------------------------------------
-
     /**
      * What someone no longer in the room is told: left, removed, denied, or
      * ended (with the reason when a plan limit ended it).

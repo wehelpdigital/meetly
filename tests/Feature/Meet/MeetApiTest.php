@@ -29,7 +29,6 @@ class MeetApiTest extends TestCase
         Http::fake();
         MeetRooms::flush();
         $this->freezeSecond();
-        $this->withoutLiveKit();
     }
 
     public function test_a_guest_joins_by_code_and_sees_the_room(): void
@@ -42,7 +41,7 @@ class MeetApiTest extends TestCase
             ->assertJsonPath('data.role', 'guest')
             ->assertJsonPath('data.status', 'in')
             ->assertJsonPath('data.room.title', 'Design review')
-            ->assertJsonPath('data.room.settings.maxPeople', 3)
+            ->assertJsonPath('data.room.settings.maxPeople', 2)
             ->json('data');
         $this->assertNotEmpty($ana['ice']['iceServers']);
 
@@ -50,7 +49,7 @@ class MeetApiTest extends TestCase
             ->assertJsonPath('data.status', 'in')
             ->assertJsonPath('data.participants.0.name', 'Ana Cruz')
             ->assertJsonPath('data.limit', null)
-            ->assertJsonPath('data.credits', null)
+            ->assertJsonPath('data.meter', null)
             ->assertJsonPath('data.stage.stage', null);
         $this->assertSame('live', $room->fresh()->status);
     }
@@ -121,19 +120,18 @@ class MeetApiTest extends TestCase
         $this->join($room, 'Late Larry')->assertStatus(423);
     }
 
-    public function test_a_free_meeting_holds_three_people_with_the_host(): void
+    public function test_a_free_meeting_holds_the_host_and_one_guest(): void
     {
         $room = $this->meetRoom(User::factory()->create());
 
         $this->joinAsGuest($room, 'Ana');
-        $this->joinAsGuest($room, 'Ben');
         // the host's seat is kept while they are away
-        $this->join($room, 'Cora')->assertStatus(409);
+        $this->join($room, 'Ben')->assertStatus(409);
         $this->joinAsHost($room);
 
-        $this->join($room, 'Dino')->assertStatus(409)
-            ->assertJsonPath('message', 'This meeting is full (3 people on the host’s plan). Try again in a little while.');
-        $this->assertSame(3, MeetRooms::presentCount((int) $room->id));
+        $this->join($room, 'Cora')->assertStatus(409)
+            ->assertJsonPath('message', 'This meeting is full (2 people on the host’s plan). Try again in a little while.');
+        $this->assertSame(2, MeetRooms::presentCount((int) $room->id));
     }
 
     public function test_a_standard_room_holds_ten_people_even_on_a_bigger_plan(): void
@@ -148,7 +146,7 @@ class MeetApiTest extends TestCase
         $this->assertSame(10, MeetRooms::presentCount((int) $room->id));
     }
 
-    public function test_a_session_opens_with_the_free_plans_end_and_closes_when_everyone_leaves(): void
+    public function test_a_session_opens_with_an_end_a_day_away_and_closes_when_everyone_leaves(): void
     {
         $room = $this->meetRoom(User::factory()->create());
 
@@ -157,7 +155,7 @@ class MeetApiTest extends TestCase
 
         $session = MeetSession::where('roomId', $room->id)->sole();
         $this->assertNull($session->endedAt);
-        $this->assertSame(90 * 60, (int) $session->startedAt->diffInSeconds($session->endsAt));
+        $this->assertSame(24 * 3600, (int) $session->startedAt->diffInSeconds($session->endsAt));
         $this->assertSame(2, (int) $session->peakPeople);
         $this->assertSame($session->id, (int) $room->fresh()->sessionId);
 
@@ -177,15 +175,6 @@ class MeetApiTest extends TestCase
         $this->assertSame(50, (int) $session->attendeeSeconds);
         $this->assertSame('idle', $room->fresh()->status);
         $this->assertTrue(MeetMessage::where('roomId', $room->id)->where('body', 'Ana left')->exists());
-    }
-
-    public function test_a_paid_plans_session_runs_to_its_own_limit(): void
-    {
-        $room = $this->meetRoom(User::factory()->onPlan('pro')->create());
-        $this->joinAsHost($room);
-
-        $session = MeetSession::where('roomId', $room->id)->sole();
-        $this->assertSame((int) config('plans.plans.pro.maxMeetingMinutes') * 60, (int) $session->startedAt->diffInSeconds($session->endsAt));
     }
 
     public function test_coming_back_after_a_reload_keeps_the_same_session(): void
@@ -224,26 +213,26 @@ class MeetApiTest extends TestCase
         $this->assertSame(13 + MeetParticipant::GONE_AFTER, (int) $row()->seconds);
     }
 
-    public function test_the_last_five_minutes_count_down_and_a_free_meeting_ends_at_45_minutes(): void
+    public function test_a_meeting_left_open_counts_down_and_ends_after_a_day(): void
     {
-        $room = $this->meetRoom(User::factory()->create());
+        $room = $this->meetRoom(User::factory()->onPlan('starter')->create());
         $host = $this->joinAsHost($room);
         $ana = $this->joinAsGuest($room, 'Ana');
 
-        $this->travel(30)->minutes();
+        $this->travel(23)->hours();
         $this->poll($host)->assertOk()->assertJsonPath('data.limit', null);
 
         $this->travel(56)->minutes();
         $limit = $this->poll($ana)->assertOk()->json('data.limit');
         $this->assertSame('time', $limit['reason']);
         $this->assertSame(240, $limit['left']);
-        $this->assertSame('Free meetings last 1 hour 30 minutes: this one ends soon.', $limit['message']);
+        $this->assertSame('This meeting is reaching its 24 hours limit.', $limit['message']);
 
         $this->travel(4)->minutes();
         $this->travel(1)->seconds();
         $this->poll($ana)->assertOk()
             ->assertJsonPath('data.status', 'ended')
-            ->assertJsonPath('data.message', 'Free meetings last 1 hour 30 minutes — upgrade for longer.');
+            ->assertJsonPath('data.message', 'This meeting reached its 24 hours limit.');
         $this->poll($host)->assertOk()->assertJsonPath('data.status', 'ended');
 
         $session = MeetSession::where('roomId', $room->id)->sole();
@@ -272,7 +261,7 @@ class MeetApiTest extends TestCase
     {
         $room = $this->meetRoom(User::factory()->create());
         $ana = $this->joinAsGuest($room, 'Ana');
-        $ben = $this->joinAsGuest($room, 'Ben');
+        $ben = $this->joinAsHost($room);
 
         $this->postJson(route('meet-api.chat'), ['body' => 'Hello, Ben!'], $this->peerHeaders($ana))->assertOk();
         $this->postJson(route('meet-api.signal'), ['signals' => [

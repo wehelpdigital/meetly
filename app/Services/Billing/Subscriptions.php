@@ -2,28 +2,27 @@
 
 namespace App\Services\Billing;
 
-use App\Models\HourCredit;
 use App\Models\Payment;
 use App\Models\Subscription;
 use App\Models\User;
-use App\Services\Meet\MeetSessions;
-use App\Services\Usage\UsageMeter;
-use App\Support\Credits;
+use App\Services\Usage\StorageBoosts;
+use App\Services\Usage\WebinarMinutes;
 use App\Support\Plans;
+use App\Support\WebinarTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Plans and credits given to accounts. Everything here is idempotent: DS AXIS
+ * Plans, webinar time and storage given to accounts. Everything here is idempotent: DS AXIS
  * may deliver the same event twice, and the payment page may see "paid"
  * before the event arrives — a payment is applied once (payments.applied_at).
  *
  *   plan bought, same plan still running   ends_at moves on by the months bought
  *   plan bought, different plan            starts now; unused days of the old paid plan
  *                                          are credited pro-rata as extra days
- *   credits bought                         one lot of credits × 60 minutes in hour_credits
- *                                          (expires after the pricing's validDays)
- *   hours bought (retired hour packs)      a lot of hours × 60 minutes (expires after validDays)
+ *   webinar time bought ("hours")          one lot of minutes (WebinarMinutes; expires after validDays)
+ *   storage bought                         one storage pack (StorageBoosts)
+ *   credits (retired, paid late)           webinar time of the same value
  */
 class Subscriptions
 {
@@ -31,7 +30,7 @@ class Subscriptions
     public function record(User $user, array $data): Payment
     {
         $item = (array) ($data['item'] ?? []);
-        $type = in_array($item['type'] ?? 'plan', ['hours', 'credits'], true) ? (string) $item['type'] : 'plan';
+        $type = in_array($item['type'] ?? 'plan', ['hours', 'storage', 'credits'], true) ? (string) $item['type'] : 'plan';
 
         $payment = Payment::firstOrNew(['token' => (string) $data['token']]);
         $payment->fill([
@@ -42,6 +41,8 @@ class Subscriptions
             'packs' => $type === 'hours' ? (int) ($item['packs'] ?? 1) : null,
             'hours' => $type === 'hours' ? (int) ($item['hours'] ?? 0) : null,
             'credits' => $type === 'credits' ? max(0, (int) ($item['credits'] ?? 0)) : null,
+            'storage_pack' => $type === 'storage' ? (string) ($item['pack'] ?? '') : null,
+            'storage_mb' => $type === 'storage' ? max(0, (int) ($item['mb'] ?? 0)) : null,
             'title' => (string) ($data['title'] ?? 'Meetly'),
             'amount' => (float) ($data['amount'] ?? 0),
             'currency' => (string) ($data['currency'] ?? 'PHP'),
@@ -81,34 +82,21 @@ class Subscriptions
                 return;
             }
 
-            if ($locked->item_type === 'credits') {
-                $validDays = (int) ($locked->data['item']['validDays'] ?? Credits::pricing()['validDays']);
-                if ((int) $locked->credits > 0) {
-                    HourCredit::firstOrCreate(['payment_token' => $locked->token], [
-                        'user_id' => $user->id,
-                        'minutes' => Credits::toMinutes((int) $locked->credits),
-                        'expires_at' => now()->addDays(max(1, $validDays)),
-                        'source' => 'payment',
-                        'note' => mb_substr($locked->title, 0, 250),
-                    ]);
-                }
-            } elseif ($locked->item_type === 'hours') {
-                $pack = Plans::hourPack();
-                $hours = $locked->hours ?: (int) $pack['hours'] * max(1, (int) $locked->packs);
-                HourCredit::firstOrCreate(['payment_token' => $locked->token], [
-                    'user_id' => $user->id,
-                    'minutes' => $hours * 60,
-                    'expires_at' => now()->addDays((int) ($pack['validDays'] ?? 90)),
-                    'source' => 'payment',
-                    'note' => $locked->title,
-                ]);
-            } else {
-                $this->extendPlan($user, (string) $locked->plan, max(1, (int) $locked->months), 'payment', $locked->token, $locked->title);
-            }
+            $validDays = (int) ($locked->data['item']['validDays'] ?? 0);
+            match ($locked->item_type) {
+                'hours' => WebinarMinutes::add($user, $this->hoursOf($locked) * 60, $validDays ?: WebinarTime::pricing()['validDays'], 'payment', $locked->title, $locked->token),
+                'credits' => WebinarMinutes::add($user, (int) $locked->credits * WebinarTime::MINUTES_PER_OLD_CREDIT, $validDays ?: 365, 'payment', $locked->title, $locked->token),
+                'storage' => StorageBoosts::add($user, (string) $locked->storage_pack, (int) $locked->storage_mb, $validDays ?: 30, $locked->token),
+                default => $this->extendPlan($user, (string) $locked->plan, max(1, (int) $locked->months), 'payment', $locked->token, $locked->title),
+            };
 
             $locked->forceFill(['applied_at' => now()])->save();
-            MeetSessions::forgetCredits($user);
         });
+    }
+
+    private function hoursOf(Payment $payment): int
+    {
+        return (int) $payment->hours ?: WebinarTime::pricing()['hours'] * max(1, (int) $payment->packs);
     }
 
     /** A plan bought for $months: extends the same plan, or switches with a pro-rata credit. */
@@ -192,70 +180,19 @@ class Subscriptions
         $user->forceFill(['status' => $status, 'status_reason' => $reason ? mb_substr($reason, 0, 250) : null])->save();
     }
 
-    /** Retired hour packs granted by hand (client.hours): 1 hour = 1 credit. */
-    public function grantHours(User $user, int $hours, int $validDays, ?string $reason): void
-    {
-        if ($hours > 0) {
-            $this->grantCredits($user, $hours, $validDays, $reason);
-        }
-    }
-
     /**
-     * Credits added or taken away by support (client.credits). A positive amount is a new lot that expires
-     * after $validDays; a negative amount comes off the unused part of the lots, oldest-expiring first (never
-     * below what is already used). Returns the credits actually added (or taken, as a negative number).
+     * Webinar time added or taken away by support (client.hours). A positive amount is a new lot that lasts
+     * $validDays; a negative one comes off the unused time, the lot that ends first first. Returns the minutes
+     * really added (or taken, as a negative number).
      */
-    public function grantCredits(User $user, int $credits, int $validDays, ?string $reason): float
+    public function grantHours(User $user, float $hours, int $validDays, ?string $reason): int
     {
-        $note = $reason ? mb_substr($reason, 0, 250) : ($credits >= 0 ? 'Added by Meetly support' : 'Taken off by Meetly support');
-
-        if ($credits > 0) {
-            HourCredit::create([
-                'user_id' => $user->id,
-                'minutes' => Credits::toMinutes($credits),
-                'expires_at' => now()->addDays(max(1, $validDays)),
-                'source' => 'admin',
-                'note' => $note,
-            ]);
-            MeetSessions::forgetCredits($user);
-
-            return (float) $credits;
+        $minutes = (int) round($hours * 60);
+        if ($minutes < 0) {
+            return -WebinarMinutes::remove($user, -$minutes);
         }
+        WebinarMinutes::add($user, $minutes, $validDays, 'admin', $reason ?: 'Added by Meetly support');
 
-        if ($credits === 0) {
-            return 0.0;
-        }
-
-        $toTake = Credits::toMinutes(abs($credits));
-        $liveLeft = collect(app(UsageMeter::class)->largeRoom($user)['lots'])->pluck('left', 'id');
-
-        $taken = DB::transaction(function () use ($user, $toTake, $liveLeft) {
-            $lots = HourCredit::query()
-                ->where('user_id', $user->id)
-                ->where('expires_at', '>', now())
-                ->whereColumn('used_minutes', '<', 'minutes')
-                ->orderBy('expires_at')
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
-
-            $taken = 0;
-            foreach ($lots as $lot) {
-                if ($taken >= $toTake) {
-                    break;
-                }
-                $unused = min(max(0, $lot->minutes - $lot->used_minutes), (int) ($liveLeft[$lot->id] ?? 0));
-                $take = min($unused, $toTake - $taken);
-                if ($take > 0) {
-                    $lot->forceFill(['minutes' => $lot->minutes - $take])->save();
-                    $taken += $take;
-                }
-            }
-
-            return $taken;
-        });
-        MeetSessions::forgetCredits($user);
-
-        return -Credits::fromMinutes($taken);
+        return $minutes;
     }
 }

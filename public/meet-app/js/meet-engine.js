@@ -1,36 +1,28 @@
 /*
- * Meetly meeting room: which connection the room runs on, and the credits
- * it uses.
+ * Meetly meeting room: how I am connected, and (for hosts) the time the
+ * room uses up.
  *
- * The server decides (MeetRooms::balanceEngine): up to 10 people talk
- * browser to browser (meet-rtc.js, Meet.engines.p2p); when an 11th joins a
- * room whose host has credits, the room moves to LiveKit (meet-livekit.js,
- * Meet.engines.livekit); after 2 minutes back at 10 or fewer it moves back.
- * Every page follows on its next poll (Meet.room.engine), in place: no
- * reload, chat and the scene carry on, and a recording keeps
- * going (it records the stage and the sound mix, which the new connection
- * feeds again). The old engine stops first, then the new one starts with my
- * current mic, camera and screens; my meta says which one I am on (eng), so
- * pages on direct connections only connect to each other.
+ * Up to 10 people talk browser to browser (meet-rtc.js, Meet.engines.p2p). A
+ * webinar's audience is connected to nobody: it plays the broadcast
+ * (meet-watch.js, Meet.engines.watch). The server tells each person which one
+ * they are on; when a guest comes up to the stage or steps down, the page
+ * follows on its next poll (Meet.room.engine), in place: no reload, chat and
+ * the scene carry on. The old engine stops first, then the new one starts
+ * with my current mic, camera and screens; my meta says which one I am on
+ * (eng), so pages on direct connections only connect to each other.
  *
- * Webinars stay browser to browser for the people on the stage (10 at most);
- * their audience is on the third engine, meet-watch.js (Meet.engines.watch),
- * which plays the broadcast instead of connecting to anyone. The server tells
- * each person which one they are on.
+ * Time (hosts only, from the poll's "meter"): a chip in the top bar with
+ *   webinar time   in a webinar that may hold more people than the owner's
+ *                  plan: the time left, a toast at 10 minutes left and when it
+ *                  runs out (the webinar then ends after 5 minutes unless
+ *                  more is bought under Billing)
+ *   free minutes   on a plan with a monthly limit, once an hour or less is
+ *                  left; a meeting that is going on when they run out can
+ *                  finish
  *
- * If LiveKit cannot be loaded or reached, its card on the stage says so
- * (with Try again): the page never hangs half-way, and chat and the people
- * list keep working through the poll.
- *
- * Credits (rooms that may use them, hosts only, from the poll's "credits"):
- * a chip in the top bar with the credits left and, while they are being used,
- * about how many minutes that is at the room's size; a toast at 10 minutes left and
- * when they run out (the meeting then ends after 5 minutes unless more are
- * bought under Billing).
- *
- *   Meet.engine.name           'p2p' | 'livekit' | 'watch'
+ *   Meet.engine.name           'p2p' | 'watch'
  *   Meet.engine.use(name)      switch now (the poll calls it)
- *   Meet.engine.loadLiveKit()  the LiveKit client (C.livekit.clientUrl), once
+ *   Meet.minutesUsedUp()       did the month's free minutes run out while I was here
  *   events: 'engine' (name, before)
  */
 (function () {
@@ -42,31 +34,6 @@
     const E = Meet.engine = { name: null, busy: false };
 
     // ------------------------------------------------------------------
-    // The LiveKit client, loaded when the room first needs it
-    // ------------------------------------------------------------------
-
-    let loading = null;
-    E.loadLiveKit = function () {
-        if (window.LivekitClient) return Promise.resolve(window.LivekitClient);
-        if (!C.livekit || !C.livekit.clientUrl) return Promise.reject(new Error('This meeting can’t grow past ' + (C.freePeople || 10) + ' people.'));
-        if (!loading) {
-            loading = new Promise((resolve, reject) => {
-                const s = document.createElement('script');
-                s.src = C.livekit.clientUrl;
-                s.async = true;
-                s.onload = () => (window.LivekitClient ? resolve(window.LivekitClient) : reject(new Error('The video software for big meetings did not load.')));
-                s.onerror = () => {
-                    loading = null; // a later try loads it again
-                    s.remove();
-                    reject(new Error('The video software for big meetings did not load.'));
-                };
-                document.head.appendChild(s);
-            });
-        }
-        return loading;
-    };
-
-    // ------------------------------------------------------------------
     // Switching
     // ------------------------------------------------------------------
 
@@ -76,11 +43,10 @@
     /** Before joining: the engine the page was served with (nothing connects until I am in). */
     E.name = nameOf(C.engine);
     Meet.rtc = pick(E.name);
-    Meet.large = E.name === 'livekit';
     if (Meet.rtc && Meet.rtc.start) Meet.rtc.start();
 
     let wanted = null;
-    E.use = async function (name, quiet) {
+    E.use = async function (name) {
         name = nameOf(name);
         wanted = name;
         if (E.busy || name === E.name) return;
@@ -94,7 +60,6 @@
         }
         E.name = name;
         Meet.rtc = to;
-        Meet.large = name === 'livekit';
         Meet.setMeta({ eng: name });
         try {
             if (to.start) to.start();
@@ -103,99 +68,125 @@
             Meet.toast('error', 'The video did not reconnect. Reload the page if you can’t see or hear the others.');
         }
         Meet.emit('engine', name, before);
-        if (!quiet && entered() && name !== 'watch' && before !== 'watch') { // a webinar says so itself (meet-webinar)
-            Meet.toast('info', name === 'livekit'
-                ? 'More people joined, so Meetly moved this meeting to a stronger connection. The video may blink for a moment.'
-                : 'The meeting got smaller, so Meetly moved it back to direct connections. The video may blink for a moment.');
-        }
         E.busy = false;
-        if (wanted && wanted !== E.name) E.use(wanted, quiet); // the room moved again meanwhile
+        if (wanted && wanted !== E.name) E.use(wanted); // moved again meanwhile
     };
-    const entered = () => document.body.classList.contains('mt-in-room');
 
-    // joined: the room's engine now (it may have moved since the page loaded), and fresh TURN details for direct connections
+    // joined: my engine now (it may have changed since the page loaded), and fresh TURN details for direct connections
     Meet.on('joined', (d) => {
         if (d.ice && engines.p2p) engines.p2p.setIce(d.ice);
         Meet.setMeta({ eng: E.name });
         const now = d.room && d.room.engine;
-        if (now && nameOf(now) !== E.name) E.use(now, true);
+        if (now && nameOf(now) !== E.name) E.use(now);
     });
     // every poll: follow the server
     Meet.on('room', (room) => {
         if (room && room.engine && nameOf(room.engine) !== E.name) E.use(room.engine);
     });
+    // TURN details expire: fresh ones for direct connections now and then (meet-ui asks)
+    Meet.on('ice', (ice) => engines.p2p && engines.p2p.setIce(ice));
 
     // ------------------------------------------------------------------
-    // Credits (hosts of rooms that may use them)
+    // Webinar time and free minutes (hosts)
     // ------------------------------------------------------------------
 
-    let chip = null, credits = null, told = new Set();
-    function renderCredits() {
-        const bar = document.querySelector('.mt-top-right');
-        if (!bar) return;
-        if (!credits || !Meet.isHost()) {
-            if (chip) chip.hidden = true;
-            return;
-        }
-        if (!chip) {
-            chip = document.createElement(C.creditsUrl ? 'a' : 'span');
-            chip.className = 'mt-chip mt-credits';
-            chip.id = 'mtCredits';
-            if (C.creditsUrl) {
-                chip.href = C.creditsUrl;
-                chip.target = '_blank';
-                chip.rel = 'noopener';
-            }
-            bar.insertBefore(chip, bar.firstChild);
-        }
-        const left = Number(credits.left || 0);
-        const label = (left % 1 ? left.toFixed(1) : String(left)) + ' credit' + (left === 1 ? '' : 's');
-        let text = label + ' left', title = Meet.webinar ? 'Credits pay for the audience of a webinar with more than ' + (C.freePeople || 10) + ' people: 1 credit for every ' + (C.webinar.viewersPerCredit || 10) + ' viewers an hour.'
-            : 'Credits pay for meetings with more than ' + (C.freePeople || 10) + ' people.';
-        if (credits.grace) {
-            const secs = credits.graceEndsAt ? Math.max(0, Math.round((credits.graceEndsAt - Meet.now()) / 1000)) : 0;
-            text = 'Out of credits · ends in ' + Meet.fmt(secs);
-            title = 'Buy credits to keep this ' + (Meet.webinar ? 'webinar' : 'meeting') + ' going.';
-        } else if (credits.large && credits.runwayMinutes !== null && credits.runwayMinutes !== undefined) {
-            text = label + ' · about ' + duration(credits.runwayMinutes);
-            title = 'About ' + duration(credits.runwayMinutes) + ' left with ' + credits.people + ' people here.';
-        }
-        chip.innerHTML = '<i class="bx bx-coin-stack"></i> <span></span>';
-        chip.querySelector('span').textContent = text;
-        chip.title = title + (C.creditsUrl ? ' Click to buy more.' : '');
-        chip.classList.toggle('mt-credits-low', !!credits.warn && !credits.grace);
-        chip.classList.toggle('mt-credits-out', !!credits.grace);
-        chip.hidden = false;
-    }
+    const LOW = 10;           // minutes of webinar time left: say so
+    const SHOW_MINUTES = 60;  // free minutes left: show them from here on
+    const LOW_MINUTES = 15;
+
+    let chip = null, meter = null, ending = null;
+    const told = new Set();
+    const once = (key, fn) => {
+        if (told.has(key)) return;
+        told.add(key);
+        fn();
+    };
+
     function duration(minutes) {
         minutes = Math.max(0, Math.floor(minutes || 0));
         if (minutes < 60) return minutes + ' minute' + (minutes === 1 ? '' : 's');
         const h = Math.floor(minutes / 60), m = minutes % 60;
         return h + ' hour' + (h === 1 ? '' : 's') + (m ? ' ' + m + ' min' : '');
     }
-    Meet.on('limit', (limit, c) => {
-        const was = credits;
-        credits = c || null;
-        if (credits && Meet.isHost()) {
-            if (credits.warn && !credits.grace && !told.has('low')) {
-                told.add('low');
-                Meet.toast('warning', 'About ' + duration(credits.runwayMinutes) + ' of credits left at this size. Buy more under Billing to keep going.', 'Credits running low');
-            }
-            if (credits.grace && !told.has('out')) {
-                told.add('out');
-                Meet.toast('error', 'Your credits have run out. The ' + (Meet.webinar ? 'webinar' : 'meeting') + ' ends in 5 minutes unless you buy more under Billing.', 'Out of credits');
-            }
-            if (was && was.grace && !credits.grace) {
-                told.delete('out');
-                told.delete('low');
-                Meet.toast('success', 'Credits added: the ' + (Meet.webinar ? 'webinar' : 'meeting') + ' goes on.');
-            }
-        }
-        renderCredits();
-    });
-    Meet.on('role', renderCredits);
-    setInterval(() => credits && credits.grace && renderCredits(), 1000);
 
-    // TURN details expire: fresh ones for direct connections now and then (meet-ui asks; LiveKit brings its own)
-    Meet.on('ice', (ice) => engines.p2p && engines.p2p.setIce(ice));
+    /** What the chip says: {text, title, tone: ''|'low'|'out', url} or null. */
+    function chipFor() {
+        const w = meter && meter.webinar, f = meter && meter.minutes;
+        if (w) {
+            const what = 'Webinar time is used while you are on air with more than ' + w.size + ' people in. Practising off air is free.';
+            if (ending) return { text: 'Webinar time used up · ends in ' + Meet.fmt(Math.max(0, Math.round((ending - Meet.now()) / 1000))), title: 'Buy webinar time to keep this webinar going.', tone: 'out', url: C.webinarTimeUrl };
+            return {
+                text: w.left ? duration(w.left) + ' of webinar time' : 'No webinar time',
+                title: w.left ? what : what + ' Until you buy some, this webinar holds ' + w.size + ' people.',
+                tone: w.left <= LOW ? 'low' : '',
+                url: C.webinarTimeUrl,
+            };
+        }
+        if (f && f.left <= SHOW_MINUTES) {
+            return {
+                text: f.left ? duration(f.left) + ' free this month' : 'Free minutes used up',
+                title: f.left ? 'Your free meeting time left this month. It starts again on ' + f.renews + '.' : 'This meeting can go on until you end it. Your free minutes start again on ' + f.renews + '.',
+                tone: f.left <= LOW_MINUTES ? 'low' : '',
+                url: C.upgradeUrl,
+            };
+        }
+        return null;
+    }
+
+    function render() {
+        const bar = document.querySelector('.mt-top-right');
+        if (!bar) return;
+        const now = Meet.isHost() ? chipFor() : null;
+        if (!now) {
+            if (chip) chip.hidden = true;
+            return;
+        }
+        if (!chip) {
+            chip = document.createElement(now.url ? 'a' : 'span'); // a co-host has no address: only the owner can buy
+            chip.className = 'mt-chip mt-timeleft';
+            chip.id = 'mtTimeLeft';
+            if (now.url) {
+                chip.target = '_blank';
+                chip.rel = 'noopener';
+            }
+            chip.innerHTML = '<i class="bx bx-time-five"></i> <span></span>';
+            bar.insertBefore(chip, bar.firstChild);
+        }
+        if (now.url) chip.href = now.url;
+        chip.querySelector('span').textContent = now.text;
+        chip.title = now.title;
+        chip.classList.toggle('is-low', now.tone === 'low');
+        chip.classList.toggle('is-out', now.tone === 'out');
+        chip.hidden = false;
+    }
+
+    function tell() {
+        const w = meter && meter.webinar, f = meter && meter.minutes;
+        if (w && w.spending && w.left > 0 && w.left <= LOW) {
+            once('low', () => Meet.toast('warning', 'About ' + duration(w.left) + ' of webinar time left. Buy more under Billing to keep going.', 'Webinar time running low'));
+        }
+        if (ending) {
+            once('out', () => Meet.toast('error', 'Your webinar time is used up. The webinar ends in 5 minutes unless you buy more under Billing.', 'Webinar time used up'));
+        } else if (w && w.left > 0 && told.has('out')) {
+            told.delete('out');
+            told.delete('low');
+            Meet.toast('success', 'Webinar time added: the webinar goes on.');
+        }
+        if (f && f.left > 0 && f.left <= LOW_MINUTES) {
+            once('minutes-low', () => Meet.toast('info', 'About ' + duration(f.left) + ' of free meeting time left this month. If it runs out, this meeting can still finish.', 'Free minutes running low'));
+        }
+        if (f && f.left === 0) {
+            once('minutes-out', () => Meet.toast('warning', 'Your free meeting time for this month is used up. You can finish this meeting; the next one needs Starter, or waits until ' + f.renews + '.', 'Free minutes used up'));
+        }
+    }
+    Meet.minutesUsedUp = () => !!(meter && meter.minutes && meter.minutes.left === 0);
+
+    Meet.on('limit', (limit, m) => {
+        meter = m || null;
+        ending = limit && limit.reason === 'webinarTime' ? limit.endsAt : null;
+        if (Meet.isHost()) tell();
+        render();
+    });
+    Meet.on('role', render);
+    setInterval(() => ending && render(), 1000);
 })();

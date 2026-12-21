@@ -10,7 +10,12 @@
 @php
     $config = ['rows' => $rows, 'list' => route('recordings.list')];
 @endphp
-<x-layouts.app title="Recordings" heading="Recordings" subheading="Every meeting you recorded. Recordings are saved on your computer, in the folder you choose when you press Record.">
+<x-layouts.app title="Recordings" heading="Recordings" :subheading="'Every meeting you recorded. Recordings are saved on your computer, in the folder you choose when you press Record'.($drive ? ', and a copy goes to your '.$drive->label().'.' : '.')">
+    @if ($drive || $cloudOffered)
+        <x-slot:actions>
+            <a href="{{ route('cloud.index') }}" class="btn btn-light" data-cloud-settings><x-lucide-cloud-upload class="size-4" /> {{ $drive ? $drive->label() : 'Save to Google Drive or Dropbox' }}</a>
+        </x-slot:actions>
+    @endif
     <div x-data="recordingLibrary(@js($config))" x-init="start()" class="space-y-6">
         {{-- Empty list --}}
         <template x-if="!rows.length">
@@ -80,6 +85,7 @@
                                 <h3 class="line-clamp-2 font-bold text-ink-900 group-hover:text-brand-700" x-text="r.title"></h3>
                                 <p class="mt-1 truncate text-sm text-ink-500"><span x-text="r.meeting || 'Meeting'"></span> · <span x-text="r.date"></span></p>
                                 <p x-show="r.status === 'local'" x-cloak class="mt-2 text-xs text-ink-500" :title="r.error || ''" x-text="localHint"></p>
+                                <p x-show="r.cloud" x-cloak class="mt-1 text-xs font-semibold" :class="cloudClass(r.cloud)" :title="r.cloud && r.cloud.error || ''" x-text="cloudLabel(r.cloud)"></p>
                             </div>
                         </a>
                     </template>
@@ -99,6 +105,7 @@
                                 <p x-show="r.status === 'local'" x-cloak class="truncate text-xs text-ink-500" :title="r.error || ''" x-text="localHint"></p>
                                 <div class="mt-1.5 flex flex-wrap gap-1.5">
                                     <span class="badge" :class="statusClass(r.status)" x-text="statusLabel(r.status)"></span>
+                                    <span x-show="r.cloud" x-cloak class="badge bg-white ring-1 ring-ink-200" :class="cloudClass(r.cloud)" x-text="cloudLabel(r.cloud)"></span>
                                 </div>
                             </div>
                             <x-lucide-chevron-right class="hidden size-5 shrink-0 text-ink-300 sm:block" />
@@ -144,6 +151,13 @@
                         return list.sort(by[this.sort] || by.new);
                     },
                     localHint: 'Saved on the computer that recorded it, in the folder chosen there.',
+                    cloudLabel(c) {
+                        if (!c) return '';
+                        return { saved: 'In your ' + c.name, uploading: 'Being sent to ' + c.name, failed: 'Not in your ' + c.name + ' yet' }[c.status] || '';
+                    },
+                    cloudClass(c) {
+                        return { saved: 'text-emerald-700', uploading: 'text-amber-700', failed: 'text-red-700' }[(c && c.status) || ''] || 'text-ink-500';
+                    },
                     statusLabel(s) {
                         return { recording: 'Recording', saving: 'Saving', local: 'On your computer', failed: 'Failed', uploaded: 'Uploaded before' }[s] || s;
                     },
@@ -157,7 +171,7 @@
                     },
                     poll() {
                         clearTimeout(this.timer);
-                        if (!this.rows.some((r) => r.status === 'recording' || r.status === 'saving')) return;
+                        if (!this.rows.some((r) => r.status === 'recording' || r.status === 'saving' || (r.cloud && r.cloud.status === 'uploading'))) return;
                         this.timer = setTimeout(async () => {
                             try {
                                 const res = await window.Meetly.api('GET', config.list);

@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Services\Account\AccountDeletion;
 use App\Services\Billing\Subscriptions;
 use App\Services\Mother\MotherAdmin;
-use App\Support\Credits;
 use App\Support\Plans;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -30,7 +29,7 @@ use Illuminate\Support\Str;
  *   setPassword            a new password; optionally tells the customer it changed
  *   sendSignInLink         a one-time, 30-minute signed sign-in link by e-mail
  *   verifyEmail            marks the e-mail verified
- *   setPlan / changeCredits / setStatus   plan, credits, suspension (synced to DS AXIS)
+ *   setPlan / changeWebinarTime / setStatus   plan, webinar time, suspension (synced to DS AXIS)
  *   setAdmin               make / revoke admin (never yourself, never the last admin)
  *   delete                 the account (type its e-mail; never yourself, never the last admin)
  */
@@ -131,7 +130,7 @@ class AccountActions
             throw new AccountActionException('Choose a plan.');
         }
         if (Plans::isRetired($plan)) {
-            throw new AccountActionException(Plans::get($plan)['name'].' is no longer offered. Choose Free or '.Plans::get('starter')['name'].'; rooms over 10 people use credits.');
+            throw new AccountActionException(Plans::get($plan)['name'].' is no longer offered. Choose Free or '.Plans::get('starter')['name'].'. Webinar time can be added to any plan.');
         }
 
         $before = ['plan' => $target->planKey(), 'endsAt' => $target->planEndsAt()?->toDateString()];
@@ -151,31 +150,32 @@ class AccountActions
             : $target->firstName().' is on '.Plans::get($plan)['name'].' until '.$target->planEndsAt()?->format('M j, Y').'.';
     }
 
-    /** Credits added (positive) or taken off the unused part (negative). */
-    public function changeCredits(User $target, int $credits, int $validDays, string $reason, AdminActor $by): string
+    /** Webinar time added (positive hours) or taken off the unused part (negative). */
+    public function changeWebinarTime(User $target, float $hours, int $validDays, string $reason, AdminActor $by): string
     {
         $this->guardDeleted($target);
-        if ($credits === 0) {
-            throw new AccountActionException('Type how many credits to add (or a minus number to take off).');
+        $minutes = (int) round($hours * 60);
+        if ($minutes === 0) {
+            throw new AccountActionException('Type how many hours to add (or a minus number to take off).');
         }
 
-        $changed = $this->subscriptions->grantCredits($target, $credits, $validDays, $reason);
-        $this->audit->record($by, 'credits.changed', $target, [
-            'asked' => $credits,
-            'changed' => $changed,
-            'validDays' => $credits > 0 ? $validDays : null,
+        $changed = $this->subscriptions->grantHours($target, $hours, $validDays, $reason);
+        $this->audit->record($by, 'webinar-time.changed', $target, [
+            'askedMinutes' => $minutes,
+            'changedMinutes' => $changed,
+            'validDays' => $minutes > 0 ? $validDays : null,
             'reason' => $reason,
         ]);
         SyncClientToAxis::dispatch($target->id);
 
         if ($changed > 0) {
-            return 'Added '.Credits::label($changed).' (valid for '.$validDays.' days).';
+            return 'Added '.Plans::minutesLabel($changed).' of webinar time (valid for '.$validDays.' days).';
         }
         if ($changed < 0) {
-            return 'Took off '.Credits::label(abs($changed)).'.'.(abs($changed) < abs($credits) ? ' That was all the unused credit left.' : '');
+            return 'Took off '.Plans::minutesLabel(abs($changed)).'.'.(abs($changed) < abs($minutes) ? ' That was all the unused time left.' : '');
         }
 
-        return 'There were no unused credits to take off.';
+        return 'There was no unused webinar time to take off.';
     }
 
     /** Suspend or reactivate. DS AXIS decides status, so it hears first (when Meetly is linked to it). */

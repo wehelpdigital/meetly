@@ -6,7 +6,6 @@ use App\Jobs\SendMeetWebhook;
 use App\Models\MeetParticipant;
 use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
-use App\Support\PaidFeatures;
 use App\Support\PublicUrl;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -15,7 +14,7 @@ use Throwable;
 use function Illuminate\Support\defer;
 
 /**
- * A meeting's webhook (paid plans): Meetly POSTs JSON to the host's URL when
+ * A meeting's webhook: Meetly POSTs JSON to the host's URL when
  * someone registers (registration.created) or comes into the room
  * (participant.joined), so they can pass people on to a CRM, a sheet or an
  * automation tool. Sent right after the response (deferred: never slows the guest down),
@@ -73,11 +72,11 @@ class MeetWebhooks
         defer(fn () => (new SendMeetWebhook($roomId, $event, $data))->handle());
     }
 
-    /** The room has a webhook and its owner's plan includes webhooks. */
+    /** The room has a webhook (and its owner's account is not on hold). */
     public static function active(MeetRoom $room): bool
     {
         return (string) $room->webhookUrl !== '' && (string) $room->webhookSecret !== ''
-            && PaidFeatures::allows(MeetRooms::owner($room), 'webhooks');
+            && MeetRooms::ownerActive($room);
     }
 
     /**

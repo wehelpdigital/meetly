@@ -329,16 +329,6 @@ body.modal-open { overflow: hidden; }
 .mt-freebox { margin-top: 8px; }
 .mt-tilemenu { position: absolute; z-index: 30; }
 
-/* the large-room connection (meet-livekit.js) */
-.mt-lk-state { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-start; justify-content: center; padding: 14px; pointer-events: none; }
-.mt-lk-state.mt-lk-failed { align-items: center; background: rgba(9, 10, 26, .62); backdrop-filter: blur(3px); pointer-events: auto; }
-.mt-lk-pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 20px; background: rgba(20, 22, 46, .9); border: 1px solid var(--mt-line); font-size: 13px; font-weight: 600; }
-.mt-lk-card { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 420px; text-align: center; padding: 22px 20px; border-radius: 20px; background: rgba(20, 22, 46, .96); border: 1px solid rgba(255, 92, 77, .35); box-shadow: 0 24px 60px -16px rgba(0, 0, 0, .8); }
-.mt-lk-card > i { font-size: 36px; color: var(--mt-coral); }
-.mt-lk-card strong { font-size: 16px; color: #fff; }
-.mt-lk-card span { font-size: 13px; color: var(--mt-sub); }
-.mt-lk-card .mt-lk-hint { margin-bottom: 8px; }
-
 /* side panel */
 .mt-side { width: 360px; max-width: 100%; display: flex; flex-direction: column; background: rgba(20, 22, 46, .96); border: 1px solid var(--mt-line); border-radius: 18px; min-height: 0; overflow: hidden; }
 .mt-side-head { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 10px; border-bottom: 1px solid var(--mt-line); }
@@ -519,13 +509,6 @@ body.modal-open { overflow: hidden; }
     .mt-side { top: 52px; bottom: calc(var(--mt-bar-h) + 4px); left: 6px; right: 6px; width: auto; }
     .mt-limit { margin: 0 6px 6px; font-size: 12.5px; }
     .mt-toasts { top: auto; bottom: calc(var(--mt-bar-h) + 10px); left: 10px; right: 10px; width: auto; }
-    /* the large-room message fits a phone's small stage */
-    .mt-lk-state.mt-lk-failed { padding: 6px; overflow-y: auto; }
-    .mt-lk-card { gap: 3px; padding: 10px 12px; border-radius: 14px; }
-    .mt-lk-card > i { font-size: 22px; }
-    .mt-lk-card strong { font-size: 14px; line-height: 1.25; }
-    .mt-lk-card span { font-size: 12px; line-height: 1.35; }
-    .mt-lk-card .mt-lk-hint { display: none; }
 }
 /* phones held upright: the stage on top, the open panel under it */
 @media (max-width: 720px) and (orientation: portrait) {
@@ -533,3 +516,8 @@ body.modal-open { overflow: hidden; }
     .mt-side-open .mt-stage-wrap { flex: none; width: 100%; aspect-ratio: 16 / 9; }
     .mt-side { position: static; flex: 1; width: 100%; border-radius: 14px; box-shadow: none; }
 }
+
+/* Recordings on their way to the host's Google Drive or Dropbox (meet-cloud.js) */
+.mt-cloud-list > * + * { margin-top: 8px; }
+.mt-cloud { font-size: .875rem; }
+.mt-cloud .btn { margin-left: 4px; }

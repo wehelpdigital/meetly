@@ -30,9 +30,6 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="MOTHER_API_TOKEN" value=""/>
         <env name="MOTHER_API_URL" value="https://axis.test"/>
-        <env name="LIVEKIT_URL" value=""/>
-        <env name="LIVEKIT_API_KEY" value=""/>
-        <env name="LIVEKIT_API_SECRET" value=""/>
         <env name="CLOUDFLARE_TURN_KEY_ID" value=""/>
         <env name="CLOUDFLARE_TURN_API_TOKEN" value=""/>
         <env name="OPENAI_API_KEY" value=""/>

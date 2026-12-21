@@ -7,11 +7,10 @@ use App\Models\AxisEvent;
 use App\Models\MeetSession;
 use App\Models\User;
 use App\Services\Billing\Subscriptions;
-use App\Services\Meet\LiveKit;
 use App\Services\Mother\MotherClient;
 use App\Services\Support\SupportThreads;
 use App\Services\Usage\UsageMeter;
-use App\Support\Credits;
+use App\Support\WebinarTime;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,10 +19,11 @@ use Illuminate\Support\Facades\DB;
 /**
  * DS AXIS → Meetly (signed; see VerifyAxisSignature):
  *
- *   POST /api/axis/v1/events        payment.updated | client.plan | client.status | client.credits
- *                                   | client.hours (retired hour packs; 1 hour = 1 credit)
+ *   POST /api/axis/v1/events        payment.updated | client.plan | client.status | client.hours (webinar
+ *                                   time, half hours too, minus takes it away) | client.credits (retired:
+ *                                   given as webinar time) | ticket.message | ticket.status (support
+ *                                   threads; no ref needed)
  *   GET  /api/axis/v1/health        is the link alive, a few counts
- *                                   | ticket.message | ticket.status (support threads; no ref needed)
  *   GET  /api/axis/v1/clients/{ref} one account's plan, usage and recent meetings
  *
  * Events are idempotent by id: a redelivered event answers ok without doing it again.
@@ -68,8 +68,8 @@ class AxisController extends Controller
                     'payment.updated' => empty($data['token']) ? null : $this->subscriptions->sync($user, $data),
                     'client.plan' => $this->subscriptions->setPlan($user, (string) ($data['plan'] ?? 'free'), $data['endsAt'] ?? null, $data['reason'] ?? null),
                     'client.status' => $this->subscriptions->setStatus($user, (string) ($data['status'] ?? 'active'), $data['reason'] ?? null),
-                    'client.hours' => $this->subscriptions->grantHours($user, (int) ($data['hours'] ?? 0), (int) ($data['validDays'] ?? 90), $data['reason'] ?? null),
-                    'client.credits' => $this->subscriptions->grantCredits($user, (int) ($data['credits'] ?? 0), (int) ($data['validDays'] ?? Credits::pricing()['validDays']), $data['reason'] ?? null),
+                    'client.hours' => $this->subscriptions->grantHours($user, (float) ($data['hours'] ?? 0), (int) ($data['validDays'] ?? WebinarTime::pricing()['validDays']), $data['reason'] ?? null),
+                    'client.credits' => $this->subscriptions->grantHours($user, (int) ($data['credits'] ?? 0) * WebinarTime::MINUTES_PER_OLD_CREDIT / 60, (int) ($data['validDays'] ?? 365), $data['reason'] ?? null),
                 };
             });
         } catch (UniqueConstraintViolationException) {
@@ -99,7 +99,7 @@ class AxisController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function health(LiveKit $liveKit, MotherClient $mother): JsonResponse
+    public function health(MotherClient $mother): JsonResponse
     {
         return response()->json(['data' => [
             'app' => 'meetly',
@@ -107,7 +107,6 @@ class AxisController extends Controller
             'time' => now()->toIso8601String(),
             'users' => User::count(),
             'payingUsers' => User::query()->where('plan', '!=', 'free')->where('plan_ends_at', '>', now())->count(),
-            'livekit' => $liveKit->configured(),
             'mother' => $mother->configured(),
         ]]);
     }
@@ -147,26 +146,21 @@ class AxisController extends Controller
             'usage' => [
                 'periodStart' => $summary['periodStart']->toIso8601String(),
                 'periodEnd' => $summary['periodEnd']->toIso8601String(),
-                'largeRoomMinutes' => $summary['largeRoom']['used'],
-                'largeRoomCapMinutes' => $summary['largeRoom']['cap'],
-                'extraMinutes' => $summary['largeRoom']['creditLeft'],
-                'creditMinutes' => $summary['credits']['minutesLeft'],
-                'creditsUsed' => $summary['credits']['used'],
+                'meetingMinutes' => $summary['meeting']['used'],
+                'meetingCapMinutes' => (int) $summary['meeting']['cap'],
                 'storageBytes' => $summary['storage']['used'],
                 'storageCapBytes' => $summary['storage']['cap'],
-                'transcriptionMinutes' => $summary['transcription']['used'],
-                'transcriptionCapMinutes' => $summary['transcription']['cap'],
             ],
-            'credits' => [
-                'left' => $summary['credits']['left'],
-                'usedThisCycle' => $summary['credits']['used'],
+            'webinarTime' => [
+                'minutesLeft' => $summary['webinar']['left'],
+                'minutesUsedThisCycle' => $summary['webinar']['used'],
                 'lots' => array_map(fn (array $lot) => [
-                    'credits' => $lot['credits'],
+                    'minutes' => $lot['minutes'],
                     'left' => $lot['left'],
                     'expiresAt' => $lot['expiresAt']->toIso8601String(),
                     'source' => $lot['source'],
                     'note' => $lot['note'],
-                ], $summary['credits']['lots']),
+                ], $summary['webinar']['lots']),
             ],
             'meetings' => $meetings,
             'recordings' => $user->recordings()->where('delete_status', 'active')->count(),

@@ -2,20 +2,21 @@
 
 namespace Tests\Feature\Billing;
 
-use App\Models\HourCredit;
 use App\Models\StorageBoost;
 use App\Models\User;
+use App\Services\Billing\Subscriptions;
 use App\Services\Usage\StorageBoosts;
 use App\Services\Usage\UsageMeter;
-use App\Support\Plans;
-use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Tests\Concerns\InteractsWithAxis;
 use Tests\TestCase;
 
+/** Extra storage: what each plan has, and packs bought in pesos for 30 days on any plan. */
 class StorageBoostsTest extends TestCase
 {
+    use InteractsWithAxis;
     use RefreshDatabase;
 
     private const MB = 1024 * 1024;
@@ -23,8 +24,8 @@ class StorageBoostsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['meetly.mother.url' => null, 'meetly.mother.token' => null]);
-        Plans::forget();
+        Http::fake();
+        $this->freezeSecond();
     }
 
     public function test_free_has_500_mb_and_starter_1_gb(): void
@@ -35,142 +36,51 @@ class StorageBoostsTest extends TestCase
         $this->assertSame(1024 * self::MB, $meter->storageCapBytes(User::factory()->onPlan('starter')->create()));
     }
 
-    public function test_a_starter_account_adds_storage_with_credits(): void
-    {
-        $user = User::factory()->onPlan('starter')->create();
-        $this->lot($user, 10, now()->addYear());
-
-        $this->actingAs($user)->post(route('billing.storage'), ['pack' => '5gb', 'auto_renew' => '1'])
-            ->assertRedirect(route('billing.index').'#storage')
-            ->assertSessionHas('status', '+5 GB added until '.now()->addDays(30)->format('M j, Y').'.');
-
-        $meter = app(UsageMeter::class);
-        $this->assertSame((1024 + 5120) * self::MB, $meter->storageCapBytes($user));
-        $this->assertSame(7 * 60, $meter->creditMinutesLeft($user));
-        $boost = StorageBoost::sole();
-        $this->assertTrue($boost->auto_renew);
-        $this->assertSame(180, $boost->minutes);
-
-        $this->actingAs($user)->get(route('billing.index'))->assertOk()
-            ->assertSee('+5 GB')->assertSee('Renews')->assertSee('6 GB');
-    }
-
-    public function test_auto_renew_is_off_unless_asked_for(): void
-    {
-        $user = User::factory()->onPlan('starter')->create();
-        $this->lot($user, 10, now()->addYear());
-
-        $this->actingAs($user)->post(route('billing.storage'), ['pack' => '5gb', 'auto_renew' => '0'])->assertSessionHas('status');
-
-        $this->assertFalse(StorageBoost::sole()->auto_renew);
-        $this->travelTo(StorageBoost::sole()->expires_at->copy()->subMinutes(5));
-        $this->assertSame(0, app(StorageBoosts::class)->renewDue());
-    }
-
-    public function test_not_enough_credits_buys_nothing(): void
-    {
-        $user = User::factory()->onPlan('starter')->create();
-        $this->lot($user, 5, now()->addYear());
-
-        $this->actingAs($user)->post(route('billing.storage'), ['pack' => '20gb'])
-            ->assertSessionHas('error', 'You need 10 credits for 20 GB. Buy more credits first.');
-
-        $this->assertSame(0, StorageBoost::count());
-        $this->assertSame(0, HourCredit::sole()->used_minutes);
-    }
-
-    public function test_free_accounts_cannot_add_storage(): void
+    public function test_a_paid_pack_adds_its_space_for_30_days_once(): void
     {
         $user = User::factory()->create();
-        $this->lot($user, 10, now()->addYear());
+        $this->pay($user, '20gb', 20480, 'tok1');
+        $this->pay($user, '20gb', 20480, 'tok1');
 
-        $this->actingAs($user)->post(route('billing.storage'), ['pack' => '5gb'])
-            ->assertSessionHas('error', 'More storage comes with the Starter plan.');
+        $boost = StorageBoost::sole();
+        $this->assertSame(['20gb', 20480, 'tok1'], [$boost->pack, $boost->mb, $boost->payment_token]);
+        $this->assertSame((500 + 20480) * self::MB, app(UsageMeter::class)->storageCapBytes($user));
+        $this->actingAs($user)->get(route('billing.index'))->assertOk()->assertSee('+20 GB')->assertSee('Until '.now()->addDays(30)->format('M j, Y'));
 
-        $this->assertSame(0, StorageBoost::count());
-        $this->actingAs($user)->get(route('billing.index'))->assertOk()->assertSee('More storage comes with Starter');
+        $this->travel(30)->days();
+        $this->travel(1)->minutes();
+        $this->assertSame(500 * self::MB, app(UsageMeter::class)->storageCapBytes($user));
     }
 
-    public function test_packs_spend_the_credits_meetings_have_not_already_used(): void
+    public function test_the_same_pack_again_carries_on_where_the_first_ends_and_another_size_adds_up(): void
     {
-        $this->travelTo(CarbonImmutable::parse('2026-02-10 10:00'));
-        $user = User::factory()->create(['plan' => 'starter', 'plan_started_at' => '2026-02-01 00:00', 'plan_ends_at' => '2027-02-01 00:00']);
-        $soon = $this->lot($user, 2, '2026-06-01');
-        $later = $this->lot($user, 10, '2027-01-01');
-        $this->attend($user, '2026-02-08 10:00', 100);   // a big room this cycle: 100 of the first lot's 120 minutes
+        $user = User::factory()->create();
+        $this->pay($user, '5gb', 5120, 'tok1');
+        $this->travel(20)->days();
+        $this->pay($user, '5gb', 5120, 'tok2');
+        $this->pay($user, '50gb', 51200, 'tok3');
 
-        $meter = app(UsageMeter::class);
-        $this->assertSame(620, $meter->creditMinutesLeft($user));
-
-        $this->assertTrue(app(StorageBoosts::class)->buy($user, '5gb')['ok']);
-
-        $this->assertSame(440, $meter->creditMinutesLeft($user));
-        $this->assertSame(20, $soon->fresh()->used_minutes);
-        $this->assertSame(160, $later->fresh()->used_minutes);
-
-        // Next cycle the meeting is settled into the lots and nothing is charged twice.
-        $this->travelTo(CarbonImmutable::parse('2026-03-02 10:00'));
-        $this->assertSame(440, $meter->creditMinutesLeft($user));
-        $this->assertSame(120, $soon->fresh()->used_minutes);
+        $this->assertSame(5120 + 51200, StorageBoosts::activeMb($user));
+        [$first, $second] = StorageBoost::where('pack', '5gb')->orderBy('starts_at')->get();
+        $this->assertTrue($second->starts_at->equalTo($first->expires_at));
+        $this->assertTrue($second->expires_at->equalTo($first->expires_at->addDays(30)));
     }
 
-    public function test_packs_renew_from_credits_or_end(): void
+    public function test_ds_axis_sets_the_prices_and_can_take_a_pack_off_sale(): void
     {
-        $user = User::factory()->onPlan('starter', 365)->create();
-        $this->lot($user, 7, now()->addYear());
-        $boosts = app(StorageBoosts::class);
-        $first = $boosts->buy($user, '5gb', true)['boost'];
-        $ending = $first->expires_at->copy();
+        Cache::put('meetly.mother.site', ['storagePacks' => [['key' => '5gb', 'price' => 45, 'mb' => 5120], ['key' => '50gb', 'price' => 0], ['key' => '9tb', 'price' => 1]]], 600);
 
-        $this->travelTo($ending->copy()->subMinutes(30));
-        $this->assertSame(1, $boosts->renewDue());
-        $this->assertNotNull($first->fresh()->renewed_at);
-        $next = StorageBoost::query()->whereKeyNot($first->id)->sole();
-        $this->assertTrue($next->starts_at->equalTo($ending));
-        $this->assertSame(0, $boosts->renewDue(), 'A pack renews once.');
+        $packs = StorageBoosts::packs();
 
-        // After the first pack ends the renewal carries on; 1 credit left can't pay for another.
-        $this->travelTo($ending->copy()->addMinute());
-        $this->assertSame(5120, StorageBoosts::activeMb($user));
-        $this->travelTo($next->expires_at->copy()->addMinute());
-        $this->assertSame(0, $boosts->renewDue());
-        $this->assertFalse($next->fresh()->auto_renew);
-        $this->assertSame(1024 * self::MB, app(UsageMeter::class)->storageCapBytes($user));
+        $this->assertSame(['5gb', '20gb'], array_keys($packs));
+        $this->assertSame([45.0, 100.0], array_column($packs, 'price'));
     }
 
-    public function test_auto_renew_can_be_turned_off_only_by_the_owner(): void
+    private function pay(User $user, string $pack, int $mb, string $token): void
     {
-        $user = User::factory()->onPlan('starter')->create();
-        $this->lot($user, 5, now()->addYear());
-        $boost = app(StorageBoosts::class)->buy($user, '5gb', true)['boost'];
-
-        $this->actingAs(User::factory()->onPlan('starter')->create())
-            ->put(route('billing.storage.renewal', $boost), ['auto_renew' => '0'])->assertNotFound();
-        $this->assertTrue($boost->fresh()->auto_renew);
-
-        $this->actingAs($user)->put(route('billing.storage.renewal', $boost), ['auto_renew' => '0'])
-            ->assertRedirect(route('billing.index').'#storage');
-        $this->assertFalse($boost->fresh()->auto_renew);
-
-        $this->travelTo($boost->expires_at->copy()->subMinutes(10));
-        $this->assertSame(0, app(StorageBoosts::class)->renewDue());
-    }
-
-    private function lot(User $user, int $credits, mixed $expiresAt): HourCredit
-    {
-        return HourCredit::create(['user_id' => $user->id, 'minutes' => $credits * 60, 'expires_at' => $expiresAt, 'source' => 'payment', 'note' => 'Credits']);
-    }
-
-    private function attend(User $user, string $joinedAt, int $minutes): void
-    {
-        $roomId = DB::table('meet_rooms')->insertGetId([
-            'usersId' => $user->id, 'code' => Str::lower(Str::random(10)), 'title' => 'Big room', 'engine' => 'livekit',
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
-        DB::table('meet_participants')->insert([
-            'roomId' => $roomId, 'engine' => 'livekit', 'peerId' => (string) Str::uuid(), 'secretHash' => str_repeat('0', 64),
-            'name' => 'Guest', 'status' => 'left', 'joinedAt' => $joinedAt, 'seconds' => $minutes * 60, 'livekitSeconds' => $minutes * 60,
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
+        app(Subscriptions::class)->sync($user, $this->axisPayment($user, [
+            'token' => $token, 'status' => 'paid', 'item' => ['type' => 'storage', 'pack' => $pack, 'mb' => $mb, 'validDays' => 30],
+            'title' => 'Meetly extra storage', 'amount' => 100, 'paidAt' => now()->toIso8601String(),
+        ]));
     }
 }

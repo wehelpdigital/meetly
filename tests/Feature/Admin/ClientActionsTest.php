@@ -123,7 +123,7 @@ class ClientActionsTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_verify_email_plan_and_credits(): void
+    public function test_verify_email_plan_and_webinar_time(): void
     {
         $this->actingAs($this->admin)->post(route('admin.clients.verify-email', $this->client))->assertSessionHas('success', 'lia@example.ph is now verified.');
         $this->assertTrue($this->client->fresh()->hasVerifiedEmail());
@@ -139,14 +139,14 @@ class ClientActionsTest extends TestCase
         $this->actingAs($this->admin)->post(route('admin.clients.plan', $this->client), ['plan' => 'starter', 'reason' => 'x'])
             ->assertSessionHasErrors('ends_at', null, 'plan');
 
-        $this->actingAs($this->admin)->post(route('admin.clients.credits', $this->client), ['credits' => 50, 'valid_days' => 30, 'reason' => 'Goodwill'])
-            ->assertSessionHas('success');
-        $credits = $this->audited('credits.changed');
-        $this->assertEquals(50, $credits->details['changed']);
-        $this->actingAs($this->admin)->post(route('admin.clients.credits', $this->client), ['credits' => -20, 'reason' => 'Mistake'])->assertSessionHas('success');
-        $this->assertEquals(-20, $this->audited('credits.changed')->details['changed']);
-        $this->actingAs($this->admin)->post(route('admin.clients.credits', $this->client), ['credits' => 0, 'reason' => 'x'])
-            ->assertSessionHasErrors('credits', null, 'credits');
+        $this->actingAs($this->admin)->post(route('admin.clients.webinar-time', $this->client), ['hours' => 2.5, 'valid_days' => 30, 'reason' => 'Goodwill'])
+            ->assertSessionHas('success', 'Added 2 hr 30 min of webinar time (valid for 30 days).');
+        $this->assertSame(150, $this->audited('webinar-time.changed')->details['changedMinutes']);
+        $this->actingAs($this->admin)->post(route('admin.clients.webinar-time', $this->client), ['hours' => -1, 'reason' => 'Mistake'])->assertSessionHas('success', 'Took off 1 hour.');
+        $this->assertSame(-60, $this->audited('webinar-time.changed')->details['changedMinutes']);
+        foreach ([0, 0.3] as $hours) {
+            $this->actingAs($this->admin)->post(route('admin.clients.webinar-time', $this->client), ['hours' => $hours, 'reason' => 'x'])->assertSessionHasErrors('hours', null, 'time');
+        }
     }
 
     public function test_status_goes_to_ds_axis_first(): void

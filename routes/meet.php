@@ -9,12 +9,13 @@ use App\Http\Controllers\Meet\MeetRoomController;
 use App\Http\Controllers\Meet\MeetSceneTemplateController;
 use App\Http\Controllers\Meet\MeetSlidesController;
 use App\Http\Controllers\Meet\MeetStudioPresetController;
+use App\Http\Controllers\Meet\WebinarsController;
 use Illuminate\Support\Facades\Route;
 
 /*
- * Meetings (owned by the meeting-room build). Route NAMES join, room,
- * meetings.index, meetings.instant and meetings.store are fixed — the app
- * layout, dashboard and marketing pages link to them:
+ * Meetings and webinars (owned by the meeting-room build). Route NAMES join,
+ * room, meetings.index, meetings.instant, meetings.store and webinars.index
+ * are fixed — the app layout, dashboard and marketing pages link to them:
  *
  *   join              GET  /join             enter a meeting code or paste a link
  *   room              GET  /m/{code}         the meeting room (guests by link, no login; never in search)
@@ -23,9 +24,10 @@ use Illuminate\Support\Facades\Route;
  *   meetings.store    POST /meetings         schedule a meeting
  *   meetings.update   PUT  /meetings/{room}  edit it
  *   meetings.destroy  DELETE /meetings/{room} delete it (its link stops working)
- *   meetings.show     GET  /meetings/{room}  one meeting: people (registered, came in) + CSV, join form, reminders, webhook, shared files
+ *   meetings.show     GET  /meetings/{room}  one meeting or webinar: people (registered, came in) + CSV, join form, reminders, webhook, shared files
+ *   webinars.*        GET|POST /webinars, PUT|DELETE /webinars/{room}: the same for the owner's webinars
  *
- *   room.register     GET|POST /m/{code}/register   a meeting's join form (paid plans), then the room or "registered"
+ *   room.register     GET|POST /m/{code}/register   a meeting's join form, then the room or "registered"
  *   room.registered   GET  /m/{code}/r/{token}      "You're registered": personal link, add to calendar (+ /ics)
  *
  * The room's owner (the host) records in the browser, saved only on their computer:
@@ -50,6 +52,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/meetings/{room}', [MeetingsController::class, 'update'])->whereNumber('room')->name('meetings.update');
     Route::delete('/meetings/{room}', [MeetingsController::class, 'destroy'])->whereNumber('room')->name('meetings.destroy');
 
+    Route::get('/webinars', [WebinarsController::class, 'index'])->name('webinars.index');
+    Route::post('/webinars', [WebinarsController::class, 'store'])->middleware('throttle:30,1')->name('webinars.store');
+    Route::put('/webinars/{room}', [WebinarsController::class, 'update'])->whereNumber('room')->name('webinars.update');
+    Route::delete('/webinars/{room}', [WebinarsController::class, 'destroy'])->whereNumber('room')->name('webinars.destroy');
+
     Route::whereNumber(['room', 'registration', 'media'])->group(function () {
         Route::get('/meetings/{room}', [MeetingManageController::class, 'show'])->name('meetings.show');
         Route::put('/meetings/{room}/join-form', [MeetingManageController::class, 'saveForm'])->name('meetings.join-form');
@@ -72,7 +79,7 @@ Route::middleware('auth')->prefix('meet')->group(function () {
     // A Google Slides deck (shared "Anyone with the link") → a PDF in the library, for the stage's presentations.
     Route::post('/slides/google', [MeetSlidesController::class, 'google'])->middleware('throttle:20,1')->name('meet.slides.google');
 
-    // Going live on Facebook, YouTube, TikTok and others through Meetly Streamer, the Windows app (paid plans).
+    // Going live on Facebook, YouTube, TikTok and others through Meetly Streamer, the Windows app.
     Route::get('/live', [MeetLiveController::class, 'setup'])->name('meet.live.setup');
     Route::post('/live', [MeetLiveController::class, 'begin'])->middleware('throttle:20,1')->name('meet.live.begin');
     Route::get('/live/{stream}', [MeetLiveController::class, 'show'])->whereNumber('stream')->name('meet.live.show');

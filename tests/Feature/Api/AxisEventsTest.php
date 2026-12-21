@@ -60,7 +60,7 @@ class AxisEventsTest extends TestCase
         $this->assertFalse($user->fresh()->isSuspended());
     }
 
-    public function test_axis_can_set_a_plan_and_grant_hours(): void
+    public function test_axis_can_set_a_plan_and_give_webinar_time(): void
     {
         $user = User::factory()->create();
 
@@ -85,30 +85,37 @@ class AxisEventsTest extends TestCase
         $this->axisGet('/api/axis/v1/clients/'.$user->axisRef())
             ->assertOk()
             ->assertJsonPath('data.plan', 'pro')
-            ->assertJsonPath('data.usage.largeRoomCapMinutes', config('plans.plans.pro.largeRoomMinutes'));
+            ->assertJsonPath('data.usage.meetingCapMinutes', 0);
+        $this->axisGet('/api/axis/v1/clients/'.User::factory()->create()->axisRef())->assertOk()->assertJsonPath('data.usage.meetingCapMinutes', 600);
     }
 
-    public function test_axis_can_add_and_take_away_credits(): void
+    public function test_webinar_time_is_given_once_per_event_and_taken_away_in_half_hours(): void
     {
-        $user = User::factory()->onPlan('starter')->create();
+        $user = User::factory()->create();
+        $give = ['id' => 'evt_c1', 'type' => 'client.hours', 'data' => ['ref' => $user->axisRef(), 'hours' => 4, 'validDays' => 90, 'reason' => 'Webinar promo']];
 
-        $this->axisPost(self::URI, ['id' => 'evt_c1', 'type' => 'client.credits', 'data' => ['ref' => $user->axisRef(), 'credits' => 50, 'validDays' => 365, 'reason' => 'Webinar promo']])->assertOk();
-        $this->axisPost(self::URI, ['id' => 'evt_c1', 'type' => 'client.credits', 'data' => ['ref' => $user->axisRef(), 'credits' => 50, 'validDays' => 365, 'reason' => 'Webinar promo']])->assertOk()->assertJson(['duplicate' => true]);
+        $this->axisPost(self::URI, $give)->assertOk();
+        $this->axisPost(self::URI, $give)->assertOk()->assertJson(['duplicate' => true]);
 
-        $lot = HourCredit::firstOrFail();
-        $this->assertSame(50 * 60, $lot->minutes);
-        $this->assertSame('admin', $lot->source);
-        $this->assertSame('Webinar promo', $lot->note);
-        $this->assertTrue($lot->expires_at->isSameDay(now()->addDays(365)));
+        $lot = HourCredit::sole();
+        $this->assertSame([240, 'admin', 'Webinar promo'], [$lot->minutes, $lot->source, $lot->note]);
+        $this->assertTrue($lot->expires_at->isSameDay(now()->addDays(90)));
 
-        $this->axisPost(self::URI, ['id' => 'evt_c2', 'type' => 'client.credits', 'data' => ['ref' => $user->axisRef(), 'credits' => -20, 'reason' => 'Refunded 20']])->assertOk();
-        $this->assertSame(30 * 60, $lot->fresh()->minutes);
+        $this->axisPost(self::URI, ['id' => 'evt_c2', 'type' => 'client.hours', 'data' => ['ref' => $user->axisRef(), 'hours' => -1.5, 'reason' => 'Refunded']])->assertOk();
 
         $this->axisGet('/api/axis/v1/clients/'.$user->axisRef())
             ->assertOk()
-            ->assertJsonPath('data.credits.left', 30)
-            ->assertJsonPath('data.credits.lots.0.left', 30)
-            ->assertJsonPath('data.credits.lots.0.source', 'admin')
-            ->assertJsonPath('data.usage.creditMinutes', 30 * 60);
+            ->assertJsonPath('data.webinarTime.minutesLeft', 150)
+            ->assertJsonPath('data.webinarTime.lots.0.left', 150)
+            ->assertJsonPath('data.webinarTime.lots.0.source', 'admin');
+    }
+
+    public function test_credits_from_an_event_still_on_its_way_become_webinar_time(): void
+    {
+        $user = User::factory()->create();
+
+        $this->axisPost(self::URI, ['id' => 'evt_c3', 'type' => 'client.credits', 'data' => ['ref' => $user->axisRef(), 'credits' => 50, 'validDays' => 365, 'reason' => 'Webinar promo']])->assertOk();
+
+        $this->assertSame(400, HourCredit::sole()->minutes);
     }
 }

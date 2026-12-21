@@ -3,11 +3,10 @@
 namespace App\Services\Meet;
 
 use App\Models\MeetRoom;
-use App\Support\PaidFeatures;
 use Illuminate\Validation\Rule;
 
 /**
- * A meeting's join form and reminders (paid plans).
+ * A meeting's join form and reminders.
  *
  * joinForm (meet_rooms.joinForm):
  *   enabled      guests fill it in before they come in
@@ -49,10 +48,10 @@ final class MeetJoinForms
         return self::normalize((array) $room->joinForm);
     }
 
-    /** The form is on and the owner's plan includes join forms. */
+    /** The form is on (and the owner's account is not on hold). */
     public static function active(MeetRoom $room): bool
     {
-        return self::config($room)['enabled'] && PaidFeatures::allows(MeetRooms::owner($room), 'joinForm');
+        return self::config($room)['enabled'] && MeetRooms::ownerActive($room);
     }
 
     /**
@@ -185,11 +184,11 @@ final class MeetJoinForms
         return ['offsets' => $offsets, 'host' => filter_var($stored['host'] ?? false, FILTER_VALIDATE_BOOLEAN)];
     }
 
-    /** Reminders will go out: a date and time, at least one reminder, and a plan that includes them. */
+    /** Reminders will go out: a date and time, at least one reminder, and an owner whose account is not on hold. */
     public static function remindersActive(MeetRoom $room): bool
     {
         return $room->scheduledAt !== null && self::reminders($room)['offsets'] !== []
-            && PaidFeatures::allows(MeetRooms::owner($room), 'reminders');
+            && MeetRooms::ownerActive($room);
     }
 
     /** After registering: straight into the room (no date, live, or starting within 15 minutes) rather than to a thank-you page. */

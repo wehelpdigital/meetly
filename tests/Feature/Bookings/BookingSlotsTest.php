@@ -171,10 +171,10 @@ class BookingSlotsTest extends TestCase
 
     public function test_a_closed_page_offers_nothing(): void
     {
-        $free = BookingPage::factory()->create(['usersId' => User::factory()->create()->id]);
+        $onHold = BookingPage::factory()->create(['usersId' => User::factory()->suspended()->create()->id]);
         $paused = BookingPage::factory()->create(['isActive' => false]);
 
-        $this->getJson(route('book.slots', ['slug' => $free->slug, 'from' => '2026-12-14', 'to' => '2026-12-14']))->assertNotFound();
+        $this->getJson(route('book.slots', ['slug' => $onHold->slug, 'from' => '2026-12-14', 'to' => '2026-12-14']))->assertNotFound();
         $this->getJson(route('book.slots', ['slug' => $paused->slug, 'from' => '2026-12-14', 'to' => '2026-12-14']))->assertNotFound();
     }
 }

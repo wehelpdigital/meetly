@@ -25,7 +25,7 @@ use Throwable;
  *                     whether the webinar was on before, and from which page
  *   start             it starts sending: a new take with the addresses of its first pieces
  *   more {take, from} the addresses of the next pieces (409 once another tab took over)
- *   pause             it stopped sending for now: the audience waits (and spends no credits)
+ *   pause             it stopped sending for now: the audience waits (and spends no webinar time)
  *   clear             after the end: deletes what is left in the storage
  */
 class MeetCastController extends Controller

@@ -1,10 +1,9 @@
 {{-- The meeting room (/m/{code}, MeetRoomController@show): no login needed; the room's owner, signed in, is the host.
      window.MEET = $config. Everything live happens in public/meet-app/js (meet-core → meet-ui); the stage is drawn with
-     the Studio compositor (public/studio-app/js). People are connected peer-to-peer (meet-rtc.js, up to 10); while
-     LiveKit is switched on (config meetly.livekit.enabled) a meeting that may grow also gets meet-livekit.js, with the
-     same interface, and meet-engine.js follows the server's choice in place. Webinars (audience, stage, raised
-     hands) are meet-webinar.js + meet-webinar.css; their audience is connected to nobody and plays the broadcast
-     (meet-watch.js) the owner's page makes (meet-cast.js, encoded by meet-encode.js); the whiteboard (a picture on the stage everyone can draw on) is
+     the Studio compositor (public/studio-app/js). People are connected peer-to-peer (meet-rtc.js, up to 10). Webinars
+     (audience, stage, raised hands) are meet-webinar.js + meet-webinar.css; their audience is connected to nobody and plays the broadcast
+     (meet-watch.js) the owner's page makes (meet-cast.js, encoded by meet-encode.js), and meet-engine.js moves a guest
+     between the two as they come up to the stage; the whiteboard (a picture on the stage everyone can draw on) is
      meet-board.js and files in the chat are meet-ui.js, both styled by meet-collab.css. The chat's emoji picker is
      meet-emoji.js (its data, meet-emoji-data.js, loads on first open); YouTube music and sounds are meet-youtube.js;
      presentations are meet-slides.js (vendor/pdfjs, loaded when a deck goes on stage) and the "only me" full-size
@@ -14,9 +13,8 @@
 @php
     use App\Services\Media\MediaStorage;
     $v = fn (string $path) => MediaStorage::versioned($path);
-    $large = ($config['engine'] ?? 'p2p') === 'livekit';
     $webinar = ($config['mode'] ?? 'meeting') === 'webinar';
-    $jb = $config['joinBrand'] ?? null; // the host's brand on the join, waiting and goodbye screens (paid plans)
+    $jb = $config['joinBrand'] ?? null; // the host's brand on the join, waiting and goodbye screens
 @endphp
 <!DOCTYPE html>
 <html lang="en-PH">
@@ -227,7 +225,7 @@
 {{-- 4. Left, ended, removed --}}
 <section id="mtEnd" class="mt-center" hidden>
     <div class="mt-center-card">
-        {{-- the host's pick in Settings > Brand (JoinBrand::goodbye, paid plans): their logo or an icon; else the door --}}
+        {{-- the host's pick in Settings > Brand (JoinBrand::goodbye): their logo or an icon; else the door --}}
         @if ($goodbye['logoUrl'] ?? null)
             <div class="mt-end-logo"><img src="{{ $goodbye['logoUrl'] }}" alt="{{ $goodbye['name'] }}"></div>
         @elseif ($goodbye['icon'] ?? null)
@@ -239,11 +237,12 @@
         <p id="mtEndText"></p>
         <div class="d-flex gap-2 justify-content-center flex-wrap">
             <button class="btn btn-primary" id="mtRejoin" type="button"><i class="bx bx-revision"></i>Rejoin</button>
-            <a class="btn btn-primary" id="mtEndUpgrade" href="#" target="_blank" rel="noopener" hidden><i class="bx bx-rocket"></i>Upgrade for longer meetings</a>
+            <a class="btn btn-primary" id="mtEndUpgrade" href="#" target="_blank" rel="noopener" hidden><i class="bx bx-rocket"></i>See the plans</a>
             <a class="btn btn-outline-light" id="mtEndRecordings" href="#" hidden><i class="bx bx-movie-play"></i>Recordings</a>
             <a class="btn btn-outline-light" id="mtEndRooms" href="#" hidden><i class="bx bx-video"></i>My meetings</a>
         </div>
         <div id="mtEndSaving" class="mt-end-saving" hidden></div>
+        <div id="mtEndCloud" class="mt-end-saving mt-cloud-list" hidden></div>
         <p class="mt-end-brand">Meetings by <a href="{{ $config['homeUrl'] }}" target="_blank" rel="noopener">Meetly</a></p>
     </div>
 </section>
@@ -277,10 +276,7 @@
 @foreach (['studio-core', 'studio-render', 'studio-fx', 'studio-stickers', 'studio-decor', 'studio-calendar', 'studio-occasions'] as $file)
 <script src="{{ $v('studio-app/js/' . $file . '.js') }}"></script>
 @endforeach
-@if ($large)
-<script src="{{ $v('meet-app/vendor/livekit-client.umd.js') }}"></script>
-@endif
-@foreach (array_merge(['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc'], ($config['livekit'] ?? null) ? ['meet-livekit'] : [], ['meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'], $webinar ? ['meet-cast', 'meet-watch'] : []) as $file)
+@foreach (array_merge(['meet-core', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-cloud', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'], $webinar ? ['meet-cast', 'meet-watch'] : []) as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

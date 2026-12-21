@@ -28,7 +28,7 @@
                     <a href="{{ route('meetings.index') }}" class="font-semibold text-white hover:underline">Go to your meetings</a>
                 @else
                     @php($free = \App\Support\Plans::get('free'))
-                    <a href="{{ route('register') }}" class="font-semibold text-white hover:underline">Start free</a> — meetings up to {{ \App\Support\Plans::minutesLabel((int) $free['maxMeetingMinutes']) }} for {{ $free['maxParticipants'] }} people.
+                    <a href="{{ route('register') }}" class="font-semibold text-white hover:underline">Start free</a> — {{ \App\Support\Plans::peopleLabel((int) $free['maxParticipants']) }}, {{ \App\Support\Plans::monthlyLabel((int) $free['monthlyMinutes']) }}, every feature.
                 @endauth
             </p>
         </div>

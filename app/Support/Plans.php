@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\User;
 use App\Services\Mother\MotherClient;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -13,21 +15,21 @@ use Throwable;
  * onSale() is what the public sees. Pro and Business are retired for good
  * (RETIRED): always switched off, whatever DS AXIS says, so they are never
  * shown or sold; anyone who still holds one keeps its limits until it ends.
- * Credits have their own math in App\Support\Credits. Admin accounts work
- * with unlimited() instead of their plan (User::currentPlan).
+ * Webinar time has its own math in App\Support\WebinarTime. Admin accounts
+ * work with unlimited() instead of their plan (User::currentPlan).
  */
 final class Plans
 {
     public const ORDER = ['free', 'starter', 'pro', 'business'];
 
-    /** Plans that are no longer sold (rooms over 10 people use credits instead). */
+    /** Plans that are no longer sold. */
     public const RETIRED = ['pro', 'business'];
 
-    /** How long one run of an admin's meeting may last (a day, so a forgotten tab still ends). */
-    public const UNLIMITED_MEETING_MINUTES = 1440;
+    /** A whole day: how long a meeting "without a time limit" may run, so a forgotten tab still ends. */
+    public const NO_TIME_LIMIT = 1440;
 
     private const FIELDS = [
-        'name', 'tagline', 'price', 'yearlyPrice', 'maxParticipants', 'maxMeetingMinutes', 'largeRoomMinutes',
+        'name', 'tagline', 'price', 'yearlyPrice', 'maxParticipants', 'maxMeetingMinutes', 'monthlyMinutes',
         'storageMb', 'transcriptionMinutes', 'aiClips', 'watermark', 'active',
     ];
 
@@ -53,7 +55,7 @@ final class Plans
             foreach (['price', 'yearlyPrice'] as $money) {
                 $plan[$money] = (float) ($plan[$money] ?? 0);
             }
-            foreach (['maxParticipants', 'maxMeetingMinutes', 'largeRoomMinutes', 'storageMb', 'transcriptionMinutes'] as $int) {
+            foreach (['maxParticipants', 'maxMeetingMinutes', 'monthlyMinutes', 'storageMb', 'transcriptionMinutes'] as $int) {
                 $plan[$int] = (int) ($plan[$int] ?? 0);
             }
             foreach (['aiClips', 'watermark', 'active'] as $bool) {
@@ -75,22 +77,23 @@ final class Plans
     }
 
     /**
-     * What an admin account works with instead of its plan: everything Starter has, rooms of up to the
-     * free size (10 people), meetings of up to a day, and storage that is as good as endless. Rooms
-     * past 10 people use credits, as on any paid plan. Never sold or shown publicly.
+     * What an admin account works with instead of its plan: everything Starter has, meetings of up to 10
+     * people, and storage that is as good as endless. Webinars for more people use webinar time, as on any
+     * plan. Never sold or shown publicly.
      */
     public static function unlimited(): array
     {
-        $freePeople = max(1, (int) Credits::pricing()['freePeople']);
+        $people = self::largestMeeting();
 
         return array_merge(self::get('starter'), [
             'key' => 'admin',
             'name' => 'Admin',
-            'tagline' => 'No limits up to '.$freePeople.' people',
+            'tagline' => 'No limits up to '.$people.' people',
             'price' => 0.0,
             'yearlyPrice' => 0.0,
-            'maxParticipants' => $freePeople,
-            'maxMeetingMinutes' => self::UNLIMITED_MEETING_MINUTES,
+            'maxParticipants' => $people,
+            'maxMeetingMinutes' => self::NO_TIME_LIMIT,
+            'monthlyMinutes' => 0,
             'storageMb' => 1024 * 1024,
             'transcriptionMinutes' => 1_000_000,
             'aiClips' => true,
@@ -143,17 +146,37 @@ final class Plans
         return false;
     }
 
-    /** The retired hour pack (no longer sold; kept so old payments still read). */
-    public static function hourPack(): array
+    /** The most people any meeting (or a webinar's stage) can hold. */
+    public static function largestMeeting(): int
     {
-        $remote = (array) (self::site()['hourPack'] ?? []);
-
-        return array_merge((array) config('plans.hour_pack'), array_filter($remote, fn ($v) => $v !== null));
+        return max(1, (int) config('plans.standard_room_max', 10));
     }
 
-    public static function canBuyHours(string $planKey): bool
+    /**
+     * The Free plan for someone who signed up before the December 2026 price list: the old limits until
+     * config('plans.early_accounts.until'), so nobody's calls change without notice.
+     */
+    public static function freeFor(User $user): array
     {
-        return in_array($planKey, (array) config('plans.hour_pack_plans'), true);
+        $plan = self::get('free');
+        if (self::changesOn($user) === null) {
+            return $plan;
+        }
+        $old = (array) config('plans.early_accounts');
+
+        return array_merge($plan, ['maxParticipants' => (int) $old['maxParticipants'], 'monthlyMinutes' => (int) $old['monthlyMinutes']]);
+    }
+
+    /** The day this Free account moves to the new Free limits, or null when it already has them. */
+    public static function changesOn(User $user): ?CarbonImmutable
+    {
+        $old = (array) config('plans.early_accounts');
+        if (empty($old['before']) || empty($old['until']) || ! $user->created_at || $user->planKey() !== 'free' || $user->hasNoLimits()) {
+            return null;
+        }
+        $until = CarbonImmutable::parse($old['until'], 'Asia/Manila');
+
+        return $until->isFuture() && $user->created_at->lt(CarbonImmutable::parse($old['before'], 'Asia/Manila')) ? $until : null;
     }
 
     /** GCash / PayPal availability and the support e-mail, as DS AXIS says. */
@@ -211,6 +234,24 @@ final class Plans
         }
 
         return $mb >= 1024 ? rtrim(rtrim(number_format($mb / 1024, 1), '0'), '.').' GB' : $mb.' MB';
+    }
+
+    /** 2 → "1-on-1 meetings", 10 → "Up to 10 people". */
+    public static function peopleLabel(int $people): string
+    {
+        return $people <= 2 ? '1-on-1 meetings' : 'Up to '.$people.' people';
+    }
+
+    /** "600 minutes a month", or "Unlimited meetings" for a plan without a monthly limit. */
+    public static function monthlyLabel(int $minutes): string
+    {
+        return $minutes > 0 ? number_format($minutes).' minutes a month' : 'Unlimited meetings';
+    }
+
+    /** "Up to 10 hours", or "No time limit" for a plan whose meetings may run all day. */
+    public static function meetingLengthLabel(int $minutes): string
+    {
+        return $minutes <= 0 || $minutes >= self::NO_TIME_LIMIT ? 'No time limit' : 'Up to '.self::minutesLabel($minutes);
     }
 
     /** 45 → "45 min", 120 → "2 hours", 90 → "1 hr 30 min". */

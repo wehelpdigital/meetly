@@ -8,7 +8,6 @@ use App\Models\StreamDestination;
 use App\Services\Meet\MeetRooms;
 use App\Services\Streaming\LiveStreams;
 use App\Services\Streaming\StreamLicenses;
-use App\Support\PaidFeatures;
 use App\Support\SafeErrors;
 use App\Support\StreamPlatforms;
 use Closure;
@@ -41,11 +40,9 @@ class StreamingController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $allowed = PaidFeatures::allows($user, 'liveStream');
 
         return view('app.streaming', [
-            'allowed' => $allowed,
-            'license' => $allowed ? $this->licenses->for($user) : null,
+            'license' => $this->licenses->for($user),
             'apps' => StreamApp::where('user_id', $user->id)->get()->keyBy('platform'),
             'destinations' => StreamDestination::where('user_id', $user->id)->orderBy('kind')->orderBy('name')->get()->groupBy('platform'),
             'platforms' => StreamPlatforms::ALL,
@@ -207,8 +204,8 @@ class StreamingController extends Controller
 
     private function locked(Request $request): ?RedirectResponse
     {
-        return PaidFeatures::allows($request->user(), 'liveStream') ? null
-            : redirect()->route('streaming.index')->with('error', 'Going live on other platforms comes with the '.PaidFeatures::planName().' plan.');
+        return $request->user()->isSuspended()
+            ? redirect()->route('streaming.index')->with('error', 'Your account is on hold, so you can’t change live streaming right now.') : null;
     }
 
     private function back(string $section): RedirectResponse

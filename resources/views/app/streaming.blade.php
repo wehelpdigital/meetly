@@ -3,7 +3,6 @@
      and stream keys. Going live itself is in the meeting room (public/meet-app/js/meet-live.js). --}}
 @php
     use App\Services\Media\MediaStorage;
-    use App\Support\PaidFeatures;
     $sections = [
         'app' => ['The Windows app', 'monitor-down'],
         'facebook' => ['Facebook', 'facebook'],
@@ -18,123 +17,110 @@
         <a href="{{ route('settings.index') }}" class="btn btn-light"><x-lucide-arrow-left class="size-4" /> All settings</a>
     </x-slot:actions>
 
-    @unless ($allowed)
-        <div class="overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white shadow-glow sm:p-8" data-streaming-locked>
-            <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-                <div>
-                    <x-ui.badge color="dark">{{ PaidFeatures::planName() }}</x-ui.badge>
-                    <h2 class="mt-3 text-2xl font-extrabold tracking-tight">Go live everywhere at once</h2>
-                    <p class="mt-2 max-w-2xl text-white/85">Your meeting’s stage, with every scene, banner and sound, goes out live to your Facebook Page, YouTube channel, TikTok and more. A small Windows app sends it from your computer, so there is no extra cost per hour.</p>
-                </div>
-                <a href="{{ route('billing.index') }}#plans" class="btn btn-white btn-lg shrink-0"><x-lucide-rocket class="size-5" /> Upgrade to {{ PaidFeatures::planName() }}</a>
-            </div>
-        </div>
-    @else
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]"
-            x-data="{ tab: @js($opened ?? 'app'), open(key) { if (@js(array_keys($sections)).includes(key)) this.tab = key } }"
-            x-init="if (@js($opened === null)) open(location.hash.slice(1))" x-on:hashchange.window="open(location.hash.slice(1))">
-            <nav class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0" aria-label="Live streaming sections">
-                @foreach ($sections as $key => [$label, $icon])
-                    @php($count = $key === 'app' ? null : ($destinations->get($key)?->count() ?? 0))
-                    <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" :aria-current="tab === '{{ $key }}' ? 'true' : null"
-                        x-effect="if (tab === '{{ $key }}') $nextTick(() => $el.scrollIntoView({ block: 'nearest', inline: 'nearest' }))"
-                        class="flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition"
-                        :class="tab === '{{ $key }}' ? 'bg-white text-ink-900 shadow-soft ring-1 ring-ink-100' : 'text-ink-600 hover:bg-white/70 hover:text-ink-900'">
-                        <x-dynamic-component :component="'lucide-'.$icon" class="size-4" /> {{ $label }}
-                        @if ($key === 'app' && $license->isActivated())
-                            <x-lucide-circle-check class="ml-auto size-4 text-emerald-600" aria-label="Connected" />
-                        @elseif ($count)
-                            <span class="ml-auto rounded-full bg-ink-100 px-2 text-xs font-bold text-ink-700">{{ $count }}</span>
-                        @endif
-                    </a>
-                @endforeach
-            </nav>
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]"
+        x-data="{ tab: @js($opened ?? 'app'), open(key) { if (@js(array_keys($sections)).includes(key)) this.tab = key } }"
+        x-init="if (@js($opened === null)) open(location.hash.slice(1))" x-on:hashchange.window="open(location.hash.slice(1))">
+        <nav class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0" aria-label="Live streaming sections">
+            @foreach ($sections as $key => [$label, $icon])
+                @php($count = $key === 'app' ? null : ($destinations->get($key)?->count() ?? 0))
+                <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" :aria-current="tab === '{{ $key }}' ? 'true' : null"
+                    x-effect="if (tab === '{{ $key }}') $nextTick(() => $el.scrollIntoView({ block: 'nearest', inline: 'nearest' }))"
+                    class="flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition"
+                    :class="tab === '{{ $key }}' ? 'bg-white text-ink-900 shadow-soft ring-1 ring-ink-100' : 'text-ink-600 hover:bg-white/70 hover:text-ink-900'">
+                    <x-dynamic-component :component="'lucide-'.$icon" class="size-4" /> {{ $label }}
+                    @if ($key === 'app' && $license->isActivated())
+                        <x-lucide-circle-check class="ml-auto size-4 text-emerald-600" aria-label="Connected" />
+                    @elseif ($count)
+                        <span class="ml-auto rounded-full bg-ink-100 px-2 text-xs font-bold text-ink-700">{{ $count }}</span>
+                    @endif
+                </a>
+            @endforeach
+        </nav>
 
-            <div>
-                {{-- The Windows app --}}
-                <section x-show="tab === 'app'" @if ($opened) x-cloak @endif class="space-y-6" data-section="app">
-                    <x-ui.card>
-                        <h2 class="text-lg font-bold text-ink-900">Meetly Streamer for Windows</h2>
-                        <p class="mt-1 max-w-2xl text-sm text-ink-600">A browser can’t send video to Facebook, YouTube or TikTok by itself. This small app does it, from the computer you host on.</p>
+        <div>
+            {{-- The Windows app --}}
+            <section x-show="tab === 'app'" @if ($opened) x-cloak @endif class="space-y-6" data-section="app">
+                <x-ui.card>
+                    <h2 class="text-lg font-bold text-ink-900">Meetly Streamer for Windows</h2>
+                    <p class="mt-1 max-w-2xl text-sm text-ink-600">A browser can’t send video to Facebook, YouTube or TikTok by itself. This small app does it, from the computer you host on.</p>
 
-                        <ol class="mt-6 space-y-6">
-                            <li class="flex gap-4">
-                                <span class="step">1</span>
-                                <div class="min-w-0 flex-1">
-                                    <h3 class="font-bold text-ink-900">Download it and open it</h3>
-                                    <p class="mt-1 text-sm text-ink-600">There is nothing to install: keep the file anywhere and double-click it. The app is new, so the first time Windows may say it “protected your PC”. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
-                                    <a href="{{ MediaStorage::versioned((string) config('meetly.streaming.app_file')) }}" download class="btn btn-primary mt-3" data-download><x-lucide-download class="size-4" /> Download for Windows</a>
-                                    <span class="ml-2 text-xs text-ink-500">Version {{ config('meetly.streaming.app_version') }} · Windows 10 or 11</span>
+                    <ol class="mt-6 space-y-6">
+                        <li class="flex gap-4">
+                            <span class="step">1</span>
+                            <div class="min-w-0 flex-1">
+                                <h3 class="font-bold text-ink-900">Download it and open it</h3>
+                                <p class="mt-1 text-sm text-ink-600">There is nothing to install: keep the file anywhere and double-click it. The app is new, so the first time Windows may say it “protected your PC”. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
+                                <a href="{{ MediaStorage::versioned((string) config('meetly.streaming.app_file')) }}" download class="btn btn-primary mt-3" data-download><x-lucide-download class="size-4" /> Download for Windows</a>
+                                <span class="ml-2 text-xs text-ink-500">Version {{ config('meetly.streaming.app_version') }} · Windows 10 or 11</span>
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="step">2</span>
+                            <div class="min-w-0 flex-1" x-data="{ show: false }">
+                                <h3 class="font-bold text-ink-900">Type your licence code</h3>
+                                <p class="mt-1 text-sm text-ink-600">It connects the app to your Meetly account. Keep it private. It works on one computer at a time.</p>
+                                <div class="mt-3 flex flex-wrap items-center gap-2">
+                                    <code class="rounded-xl bg-ink-50 px-3.5 py-2.5 font-mono text-sm font-semibold tracking-wide text-ink-900 ring-1 ring-ink-200" x-text="show ? @js($license->code) : 'MTLY-•••••-•••••-•••••-•••••'" data-licence>MTLY-•••••-•••••-•••••-•••••</code>
+                                    <button type="button" class="btn btn-light btn-sm" x-on:click="show = !show"><x-lucide-eye class="size-4" /> <span x-text="show ? 'Hide' : 'Show'">Show</span></button>
+                                    <button type="button" class="btn btn-light btn-sm" x-on:click="Meetly.copy(@js($license->code), 'Licence code copied')"><x-lucide-copy class="size-4" /> Copy</button>
+                                    <form method="POST" action="{{ route('streaming.licence.renew') }}" data-confirm="Make a new licence code?" data-confirm-body="The code you have now stops working, and the computer using it is signed out." data-confirm-ok="Make a new code">
+                                        @csrf
+                                        <button type="submit" class="btn btn-ghost btn-sm"><x-lucide-refresh-cw class="size-4" /> New code</button>
+                                    </form>
                                 </div>
-                            </li>
-                            <li class="flex gap-4">
-                                <span class="step">2</span>
-                                <div class="min-w-0 flex-1" x-data="{ show: false }">
-                                    <h3 class="font-bold text-ink-900">Type your licence code</h3>
-                                    <p class="mt-1 text-sm text-ink-600">It connects the app to your Meetly account. Keep it private. It works on one computer at a time.</p>
-                                    <div class="mt-3 flex flex-wrap items-center gap-2">
-                                        <code class="rounded-xl bg-ink-50 px-3.5 py-2.5 font-mono text-sm font-semibold tracking-wide text-ink-900 ring-1 ring-ink-200" x-text="show ? @js($license->code) : 'MTLY-•••••-•••••-•••••-•••••'" data-licence>MTLY-•••••-•••••-•••••-•••••</code>
-                                        <button type="button" class="btn btn-light btn-sm" x-on:click="show = !show"><x-lucide-eye class="size-4" /> <span x-text="show ? 'Hide' : 'Show'">Show</span></button>
-                                        <button type="button" class="btn btn-light btn-sm" x-on:click="Meetly.copy(@js($license->code), 'Licence code copied')"><x-lucide-copy class="size-4" /> Copy</button>
-                                        <form method="POST" action="{{ route('streaming.licence.renew') }}" data-confirm="Make a new licence code?" data-confirm-body="The code you have now stops working, and the computer using it is signed out." data-confirm-ok="Make a new code">
-                                            @csrf
-                                            <button type="submit" class="btn btn-ghost btn-sm"><x-lucide-refresh-cw class="size-4" /> New code</button>
+                                @if ($license->isActivated())
+                                    <div class="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900 ring-1 ring-emerald-100" data-computer>
+                                        <x-lucide-monitor class="size-4 shrink-0" />
+                                        <span class="min-w-0 flex-1">Connected to <b>{{ $license->device_name ?: 'a computer' }}</b>{{ $license->isReady() ? ', started and ready' : '' }}</span>
+                                        <form method="POST" action="{{ route('streaming.computer.destroy') }}" data-confirm="Disconnect that computer?" data-confirm-body="It needs the licence code again before it can go live." data-confirm-ok="Disconnect">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="font-semibold underline-offset-2 hover:underline">Disconnect</button>
                                         </form>
                                     </div>
-                                    @if ($license->isActivated())
-                                        <div class="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900 ring-1 ring-emerald-100" data-computer>
-                                            <x-lucide-monitor class="size-4 shrink-0" />
-                                            <span class="min-w-0 flex-1">Connected to <b>{{ $license->device_name ?: 'a computer' }}</b>{{ $license->isReady() ? ', started and ready' : '' }}</span>
-                                            <form method="POST" action="{{ route('streaming.computer.destroy') }}" data-confirm="Disconnect that computer?" data-confirm-body="It needs the licence code again before it can go live." data-confirm-ok="Disconnect">
-                                                @csrf @method('DELETE')
-                                                <button type="submit" class="font-semibold underline-offset-2 hover:underline">Disconnect</button>
-                                            </form>
-                                        </div>
-                                    @endif
+                                @endif
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="step">3</span>
+                            <div class="min-w-0 flex-1">
+                                <h3 class="font-bold text-ink-900">Add where you go live</h3>
+                                <p class="mt-1 text-sm text-ink-600">Connect your Facebook Page or YouTube channel, or paste a stream key from any platform.</p>
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    @foreach (array_slice($sections, 1) as $key => [$label, $icon])
+                                        <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" class="btn btn-light btn-sm"><x-dynamic-component :component="'lucide-'.$icon" class="size-4" /> {{ $label }}</a>
+                                    @endforeach
                                 </div>
-                            </li>
-                            <li class="flex gap-4">
-                                <span class="step">3</span>
-                                <div class="min-w-0 flex-1">
-                                    <h3 class="font-bold text-ink-900">Add where you go live</h3>
-                                    <p class="mt-1 text-sm text-ink-600">Connect your Facebook Page or YouTube channel, or paste a stream key from any platform.</p>
-                                    <div class="mt-3 flex flex-wrap gap-2">
-                                        @foreach (array_slice($sections, 1) as $key => [$label, $icon])
-                                            <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" class="btn btn-light btn-sm"><x-dynamic-component :component="'lucide-'.$icon" class="size-4" /> {{ $label }}</a>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            </li>
-                            <li class="flex gap-4">
-                                <span class="step">4</span>
-                                <div class="min-w-0 flex-1">
-                                    <h3 class="font-bold text-ink-900">Press Start, then Go live</h3>
-                                    <p class="mt-1 text-sm text-ink-600">Press <b>Start</b> in the app. Then open your meeting in Chrome or Edge on the same computer, and choose <b>Studio › Go live</b>. The first time, your browser asks to let Meetly reach apps on this device: choose <b>Allow</b>.</p>
-                                </div>
-                            </li>
-                        </ol>
-                    </x-ui.card>
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="step">4</span>
+                            <div class="min-w-0 flex-1">
+                                <h3 class="font-bold text-ink-900">Press Start, then Go live</h3>
+                                <p class="mt-1 text-sm text-ink-600">Press <b>Start</b> in the app. Then open your meeting in Chrome or Edge on the same computer, and choose <b>Studio › Go live</b>. The first time, your browser asks to let Meetly reach apps on this device: choose <b>Allow</b>.</p>
+                            </div>
+                        </li>
+                    </ol>
+                </x-ui.card>
 
-                    <x-ui.card>
-                        <h2 class="font-bold text-ink-900">Your internet matters</h2>
-                        <p class="mt-1 text-sm text-ink-600">Each platform is a separate upload from your computer: about 4 Mbps for each in 720p, 6 Mbps in 1080p. For Facebook and YouTube together in 720p, have at least 12 Mbps of upload so your meeting stays smooth too. A cable is steadier than Wi-Fi.</p>
-                    </x-ui.card>
+                <x-ui.card>
+                    <h2 class="font-bold text-ink-900">Your internet matters</h2>
+                    <p class="mt-1 text-sm text-ink-600">Each platform is a separate upload from your computer: about 4 Mbps for each in 720p, 6 Mbps in 1080p. For Facebook and YouTube together in 720p, have at least 12 Mbps of upload so your meeting stays smooth too. A cable is steadier than Wi-Fi.</p>
+                </x-ui.card>
+            </section>
+
+            {{-- Facebook and YouTube: their own app, connected accounts, or a stream key --}}
+            @foreach (['facebook', 'youtube'] as $platform)
+                <section x-show="tab === '{{ $platform }}'" @if ($opened !== $platform) x-cloak @endif class="space-y-6" data-section="{{ $platform }}">
+                    @include('app.partials.streaming-account', ['platform' => $platform, 'app' => $apps->get($platform), 'accounts' => $destinations->get($platform, collect())->where('kind', 'account')])
+                    @include('app.partials.streaming-keys', ['platform' => $platform, 'keys' => $destinations->get($platform, collect())->where('kind', 'key')])
                 </section>
+            @endforeach
 
-                {{-- Facebook and YouTube: their own app, connected accounts, or a stream key --}}
-                @foreach (['facebook', 'youtube'] as $platform)
-                    <section x-show="tab === '{{ $platform }}'" @if ($opened !== $platform) x-cloak @endif class="space-y-6" data-section="{{ $platform }}">
-                        @include('app.partials.streaming-account', ['platform' => $platform, 'app' => $apps->get($platform), 'accounts' => $destinations->get($platform, collect())->where('kind', 'account')])
-                        @include('app.partials.streaming-keys', ['platform' => $platform, 'keys' => $destinations->get($platform, collect())->where('kind', 'key')])
-                    </section>
-                @endforeach
-
-                @foreach (['tiktok', 'custom'] as $platform)
-                    <section x-show="tab === '{{ $platform }}'" @if ($opened !== $platform) x-cloak @endif class="space-y-6" data-section="{{ $platform }}">
-                        @include('app.partials.streaming-keys', ['platform' => $platform, 'keys' => $destinations->get($platform, collect())])
-                    </section>
-                @endforeach
-            </div>
+            @foreach (['tiktok', 'custom'] as $platform)
+                <section x-show="tab === '{{ $platform }}'" @if ($opened !== $platform) x-cloak @endif class="space-y-6" data-section="{{ $platform }}">
+                    @include('app.partials.streaming-keys', ['platform' => $platform, 'keys' => $destinations->get($platform, collect())])
+                </section>
+            @endforeach
         </div>
-    @endunless
+    </div>
 </x-layouts.app>

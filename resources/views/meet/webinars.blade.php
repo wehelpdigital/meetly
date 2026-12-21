@@ -1,0 +1,162 @@
+{{-- Webinars (/webinars, WebinarsController@index): the owner's webinars, upcoming and recent, the webinar time left, and
+     the "Schedule a webinar" form (one modal for new and edit; a failed save reopens it with the errors). The form says
+     how much webinar time it may use; saving without enough is fine, it can be bought any time before the start. --}}
+@php
+    use App\Support\Plans;
+    use App\Support\WebinarTime;
+    $noun = 'webinar';
+    $manila = now('Asia/Manila');
+    $next = $manila->copy()->addDay()->setTime(19, 0);
+    $blank = [
+        'id' => null,
+        'title' => '',
+        'description' => '',
+        'date' => $next->format('Y-m-d'),
+        'time' => $next->format('H:i'),
+        'duration' => 60,
+        'maxPeople' => $time['maxPeople'],
+        'autoStage' => false,
+        'passcode' => '',
+        'lobby' => false,
+        'guestsScreen' => true,
+        'booked' => false,
+        'action' => route('webinars.store'),
+    ];
+    // A save that failed comes back here with its input: the form opens again, as it was.
+    $failed = session('form');
+    $reopen = null;
+    if ($failed) {
+        $editId = str_starts_with($failed, 'edit-') ? (int) substr($failed, 5) : null;
+        $reopen = [
+            'id' => $editId,
+            'title' => (string) old('title', ''),
+            'description' => (string) old('description', ''),
+            'date' => (string) old('date', ''),
+            'time' => (string) old('time', ''),
+            'duration' => (int) old('duration', 60) ?: 60,
+            'maxPeople' => (int) old('maxPeople', $time['maxPeople']) ?: $time['maxPeople'],
+            'autoStage' => (bool) old('autoStage'),
+            'passcode' => (string) old('passcode', ''),
+            'lobby' => (bool) old('lobby'),
+            'guestsScreen' => (bool) old('guestsScreen'),
+            'booked' => false,
+            'action' => $editId ? route('webinars.update', $editId) : route('webinars.store'),
+        ];
+    }
+    $openOnLoad = $reopen ? 'reopen' : (request()->boolean('schedule') && ! $suspended ? 'new' : null);
+    $created = session('created') ? $upcoming->concat($recent)->firstWhere('code', session('created')) : null;
+    $steps = [
+        ['calendar-plus', 'Schedule it', 'You get one link. Send it to everyone you want there.'],
+        ['mic', 'Get the stage ready', 'You and up to '.($seats - 1).' others can talk. Practising before you go on air is free.'],
+        ['radio', 'Go on air', 'The audience watches, chats, reacts and raises hands. Stream it to Facebook and YouTube too.'],
+    ];
+@endphp
+<x-layouts.app title="Webinars" heading="Webinars" subheading="For an audience of up to {{ $time['maxPeople'] }} people: {{ $seats }} at a time can talk, everyone else watches.">
+    <x-slot:actions>
+        <button type="button" class="btn btn-primary" x-on:click="$dispatch('meeting-form', 'new')" @disabled($suspended)><x-lucide-calendar-plus class="size-4" /> Schedule a webinar</button>
+    </x-slot:actions>
+
+    <div x-data="{
+            blank: @js($blank),
+            form: @js($reopen ?? $blank),
+            time: @js(['left' => $time['left'], 'pack' => $time['packMinutes'], 'price' => $time['packPrice'], 'maxPacks' => $time['maxPacks'], 'buyUrl' => $time['buyUrl']]),
+            planPeople: {{ $people }},
+            dated: true,
+            show(which) {
+                if (which === 'new') this.form = JSON.parse(JSON.stringify(this.blank));
+                else if (which && typeof which === 'object') this.form = JSON.parse(JSON.stringify(which));
+                this.dated = !!(this.form.date || this.form.time);
+                this.$dispatch('open-modal', 'meeting-form');
+            },
+            length(min) { const h = Math.floor(min / 60), m = min % 60; if (!h) return m + ' min'; return m ? h + ' hr ' + m + ' min' : h + (h === 1 ? ' hour' : ' hours'); },
+            peso(n) { return '₱' + Number(n).toLocaleString('en-PH', { maximumFractionDigits: 2 }); },
+            get uses() { return this.form.maxPeople > this.planPeople ? Number(this.form.duration) : 0; },
+            get short() { return Math.max(0, this.uses - this.time.left); },
+            get packs() { return Math.min(this.time.maxPacks, Math.max(1, Math.ceil(this.short / this.time.pack))); },
+        }"
+        x-init="dated = !!(form.date || form.time); @if ($openOnLoad) $nextTick(() => show(@js($openOnLoad === 'new' ? 'new' : 'keep'))); @endif"
+        x-on:meeting-form.window="show($event.detail)">
+
+        @include('meet.partials.room-created')
+
+        {{-- The balance --}}
+        <div class="mb-6 flex flex-col gap-4 rounded-2xl p-5 ring-1 sm:flex-row sm:items-center sm:justify-between {{ $time['left'] > 0 ? 'bg-brand-50 text-brand-900 ring-brand-100' : 'bg-amber-50 text-amber-900 ring-amber-200' }}" data-webinar-time>
+            <div class="flex items-start gap-4">
+                <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/80"><x-lucide-hourglass class="size-5" /></span>
+                <div>
+                    <p class="text-sm font-semibold">Webinar time left</p>
+                    <p class="text-2xl font-extrabold tabular-nums">{{ $time['left'] > 0 ? Plans::minutesLabel($time['left']) : 'None yet' }}</p>
+                    <p class="mt-1 max-w-2xl text-sm">
+                        {{ WebinarTime::offer() }}, for up to {{ $time['maxPeople'] }} people. It counts only while you are on air with an audience inside Meetly, so a 90-minute webinar leaves the other 30 minutes for next time. Without it, a webinar holds {{ $people }} people.
+                    </p>
+                </div>
+            </div>
+            @if ($time['canBuy'])
+                <a href="{{ $time['buyUrl'] }}#webinar-time" class="btn {{ $time['left'] > 0 ? 'btn-light' : 'btn-primary' }} shrink-0"><x-lucide-plus class="size-4" /> Buy webinar time</a>
+            @endif
+        </div>
+
+        {{-- How it works, until the first one is made --}}
+        @if ($upcoming->isEmpty() && $recent->isEmpty())
+            <ol class="mb-8 grid gap-4 sm:grid-cols-3">
+                @foreach ($steps as $i => [$icon, $name, $text])
+                    <li class="card p-5">
+                        <span class="grid size-10 place-items-center rounded-xl bg-accent-50 text-accent-600"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
+                        <p class="mt-3 font-bold text-ink-900">{{ $i + 1 }}. {{ $name }}</p>
+                        <p class="mt-1 text-sm text-ink-600">{{ $text }}</p>
+                    </li>
+                @endforeach
+            </ol>
+        @endif
+
+        @include('meet.partials.room-lists', ['recentEmpty' => 'Press Schedule a webinar to make your first one.'])
+
+        <p class="mt-8 text-center text-sm text-ink-500">
+            Streaming to Facebook, YouTube, TikTok and others needs no webinar time. Set it up in <a href="{{ route('streaming.index') }}" class="font-semibold text-brand-700 hover:underline">Live streaming</a>.
+        </p>
+
+        {{-- Schedule / edit --}}
+        <x-ui.modal name="meeting-form" max-width="max-w-xl">
+            <div class="mb-4 flex items-start justify-between gap-4">
+                <h2 class="text-lg font-bold text-ink-900" x-text="form.id ? 'Edit webinar' : 'Schedule a webinar'">Schedule a webinar</h2>
+                <button type="button" class="-m-1.5 rounded-lg p-1.5 text-ink-500 hover:bg-ink-100 hover:text-ink-900" x-on:click="$dispatch('close-modal', 'meeting-form')" aria-label="Close"><x-lucide-x class="size-5" /></button>
+            </div>
+            <form method="POST" :action="form.action" action="{{ route('webinars.store') }}" class="space-y-4" novalidate>
+                @include('meet.partials.room-form-basics')
+
+                <div class="space-y-5 rounded-2xl p-4 ring-1 ring-ink-200">
+                    <div>
+                        <div class="flex items-baseline justify-between gap-4">
+                            <label for="mf-length" class="text-sm font-semibold text-ink-800">Planned length</label>
+                            <span class="text-lg font-extrabold text-ink-900 tabular-nums" x-text="length(form.duration)"></span>
+                        </div>
+                        <input id="mf-length" type="range" name="duration" min="30" max="{{ $time['maxLength'] }}" step="30" x-model.number="form.duration" class="mt-2 w-full accent-brand-600">
+                        <div class="mt-0.5 flex justify-between text-xs text-ink-400"><span>30 min</span><span>{{ Plans::minutesLabel($time['maxLength']) }}</span></div>
+                    </div>
+                    <div>
+                        <div class="flex items-baseline justify-between gap-4">
+                            <label for="mf-people" class="text-sm font-semibold text-ink-800">Most people at once</label>
+                            <span class="text-lg font-extrabold text-ink-900 tabular-nums" x-text="form.maxPeople"></span>
+                        </div>
+                        <input id="mf-people" type="range" name="maxPeople" min="10" max="{{ $time['maxPeople'] }}" step="10" x-model.number="form.maxPeople" class="mt-2 w-full accent-brand-600">
+                        <div class="mt-0.5 flex justify-between text-xs text-ink-400"><span>10</span><span>{{ $time['maxPeople'] }}</span></div>
+                    </div>
+                    <div class="rounded-xl p-3 text-sm ring-1" :class="short ? 'bg-amber-50 text-amber-900 ring-amber-200' : 'bg-ink-50 text-ink-700 ring-ink-100'" aria-live="polite" data-time-needed>
+                        <p x-show="uses">Uses up to <strong x-text="length(uses)"></strong> of webinar time, the same for any number of people. You have <strong x-text="time.left ? length(time.left) : 'none yet'"></strong>.</p>
+                        <p x-show="!uses" x-cloak>Up to {{ $people }} people is part of your plan: no webinar time needed.</p>
+                        @if ($time['canBuy'])
+                            <p class="mt-1 font-semibold" x-show="short">You can save it now and <a class="underline" :href="time.buyUrl + '?packs=' + packs + '#webinar-time'">buy <span x-text="length(packs * time.pack)"></span> for <span x-text="peso(packs * time.price)"></span></a> any time before it starts.</p>
+                        @endif
+                    </div>
+                </div>
+
+                <label class="flex items-start gap-3">
+                    <input type="checkbox" name="autoStage" value="1" class="checkbox mt-0.5" x-model="form.autoStage">
+                    <span class="text-sm"><span class="font-semibold text-ink-900">Let raised hands up by themselves</span><span class="block text-ink-600">Whoever raises a hand gets the next free seat on the stage, in order. Off: you let each one up. You can change this in the room.</span></span>
+                </label>
+
+                @include('meet.partials.room-form-options')
+            </form>
+        </x-ui.modal>
+    </div>
+</x-layouts.app>

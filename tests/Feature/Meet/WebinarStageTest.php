@@ -17,8 +17,7 @@ use Tests\TestCase;
  * hand, the host's invitation, accepting or declining, and going back to the
  * audience (POST stage, checked on the server); 10 people on the stage at
  * most, hosts included, with a line for the next ones that moves by itself
- * (and lets raised hands up without a host when the owner wants that). No
- * part of a webinar runs on LiveKit.
+ * (and lets raised hands up without a host when the owner wants that).
  */
 class WebinarStageTest extends TestCase
 {
@@ -31,7 +30,6 @@ class WebinarStageTest extends TestCase
         Http::fake();
         MeetRooms::flush();
         $this->freezeSecond();
-        $this->withLiveKit();
     }
 
     private function webinar(): MeetRoom
@@ -183,7 +181,7 @@ class WebinarStageTest extends TestCase
 
     public function test_the_stage_holds_ten_hosts_included_and_the_next_one_gets_the_first_free_seat(): void
     {
-        $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
+        $room = $this->webinarRoom();
         $host = $this->joinAsHost($room);
         $speakers = $this->bringUp($room, $host, 9);
         $ana = $this->joinAsGuest($room, 'Ana');
@@ -199,7 +197,7 @@ class WebinarStageTest extends TestCase
 
     public function test_the_owners_seat_is_kept_while_they_are_away(): void
     {
-        $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
+        $room = $this->webinarRoom();
         $host = $this->joinAsHost($room);
         $cohost = $this->joinAsGuest($room, 'Cora');
         $this->hostAction($host, ['action' => 'cohost', 'peerId' => $cohost['peerId']])->assertOk();
@@ -212,7 +210,7 @@ class WebinarStageTest extends TestCase
 
     public function test_no_co_host_is_added_to_a_full_stage(): void
     {
-        $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
+        $room = $this->webinarRoom();
         $host = $this->joinAsHost($room);
         $speakers = $this->bringUp($room, $host, 9);
         $ana = $this->joinAsGuest($room, 'Ana');
@@ -225,7 +223,7 @@ class WebinarStageTest extends TestCase
 
     public function test_an_invite_nobody_answers_goes_to_the_next_in_line_only_when_someone_waits(): void
     {
-        $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
+        $room = $this->webinarRoom();
         $host = $this->joinAsHost($room);
         $speakers = $this->bringUp($room, $host, 8);
         $ana = $this->joinAsGuest($room, 'Ana');
@@ -248,7 +246,7 @@ class WebinarStageTest extends TestCase
 
     public function test_with_auto_stage_raised_hands_come_up_in_order_without_a_host(): void
     {
-        $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
+        $room = $this->webinarRoom();
         $host = $this->joinAsHost($room);
         $speakers = $this->bringUp($room, $host, 8);
         [$ana, $ben] = [$this->joinAsGuest($room, 'Ana'), $this->joinAsGuest($room, 'Ben')];
@@ -295,17 +293,6 @@ class WebinarStageTest extends TestCase
         $this->assertSame(['stage' => null, 'hand' => null, 'canPublish' => true], $ana['stage']);
         $this->stage($host, ['action' => 'invite', 'peerId' => $ana['peerId']])->assertStatus(409)
             ->assertJsonPath('message', 'This meeting has no stage: everyone can talk.');
-    }
-
-    public function test_nobody_in_a_webinar_gets_a_livekit_token(): void
-    {
-        $room = $this->creditRoom(attributes: ['mode' => 'webinar']);
-        $host = $this->joinAsHost($room);
-        $this->fillWithGuests($room, 11);
-        $this->poll($host)->assertOk()->assertJsonPath('data.room.engine', 'p2p');
-
-        $this->postJson(route('meet-api.livekit-token'), [], $this->peerHeaders($host))->assertStatus(409);
-        Http::assertNothingSent();
     }
 
     public function test_a_co_host_who_steps_down_goes_back_to_the_audience(): void

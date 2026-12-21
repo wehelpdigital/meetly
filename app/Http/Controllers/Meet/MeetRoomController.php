@@ -4,14 +4,13 @@ namespace App\Http\Controllers\Meet;
 
 use App\Http\Controllers\Controller;
 use App\Models\MeetRoom;
+use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetThemes;
 use App\Services\Meet\WebinarStage;
-use App\Support\Credits;
 use App\Support\JoinBrand;
-use App\Support\PaidFeatures;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,12 +29,11 @@ use Symfony\Component\HttpFoundation\Response;
  * and the library's upload and recording addresses, since the host's
  * browser records the meeting. The room's looks come from the owner's brand.
  *
- * engine is where the room runs right now; the page follows the poll's
- * room.engine in place (meet-engine.js). While LiveKit is switched on, a meeting
- * that may use credits carries its client's address (livekit.clientUrl, loaded
- * when the room grows past 10); webinars carry how many the stage holds (webinar.seats).
+ * The page follows the poll's room.engine in place (meet-engine.js): everyone
+ * is connected to everyone else, except a webinar's audience, which watches
+ * the broadcast. Webinars carry how many the stage holds (webinar.seats).
  *
- * Paid plans: a room with a join form sends guests to it first
+ * A room with a join form sends guests to it first
  * (MeetRegistrationController) unless they come back with their personal
  * link (?r=) or this browser already filled it in (cookie); the page then
  * carries registration {token, name, email} so the join is tied to it. The
@@ -61,7 +59,7 @@ class MeetRoomController extends Controller
         return view('meet.join', ['typed' => is_string($typed) ? $typed : '', 'error' => $error]);
     }
 
-    public function show(Request $request, string $code): Response
+    public function show(Request $request, string $code, CloudSave $cloud): Response
     {
         $normal = MeetRooms::normalizeCode($code);
         $room = $normal ? MeetRoom::active()->where('code', $normal)->first() : null;
@@ -89,7 +87,6 @@ class MeetRoomController extends Controller
         $plan = $owner->currentPlan();
         $brand = $owner->brandSettings();
         $themes = MeetThemes::forOwner($owner);
-        $liveKit = MeetRooms::growsWithCredits(false) && ! $room->isWebinar();
 
         $config = [
             'code' => $room->code,
@@ -98,7 +95,7 @@ class MeetRoomController extends Controller
             'title' => $room->title,
             'description' => $room->description,
             'mode' => $room->mode,
-            'engine' => $room->isLarge() && $liveKit ? 'livekit' : 'p2p',
+            'engine' => 'p2p',
             'hasPasscode' => ! $isOwner && $room->passcode !== null && $room->passcode !== '',
             'api' => [
                 'join' => route('meet-api.join'),
@@ -110,7 +107,6 @@ class MeetRoomController extends Controller
                 'profile' => route('meet-api.profile'),
                 'leave' => route('meet-api.leave'),
                 'ice' => route('meet-api.ice'),
-                'livekitToken' => route('meet-api.livekit-token'),
                 'stage' => route('meet-api.stage'),
                 'cast' => route('meet-api.cast'),
                 'board' => route('meet-api.board'),
@@ -138,23 +134,16 @@ class MeetRoomController extends Controller
             'faces' => [
                 'model' => 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
             ],
-            'freePeople' => MeetRooms::freePeople(),
             // a webinar: the size of its stage, and when it starts (the audience's "starts soon" screen)
             'webinar' => $room->isWebinar() ? [
                 'seats' => WebinarStage::SEATS,
                 'startsAt' => $room->scheduledAt?->getTimestampMs(),
-                'viewersPerCredit' => Credits::pricing()['viewersPerCredit'],
-            ] : null,
-            'livekit' => $liveKit && ($room->isLarge() || $room->settingsArray()['useCredits']) ? [
-                'clientUrl' => MediaStorage::versioned('meet-app/vendor/livekit-client.umd.js'),
-                'configured' => true,
-                'maxTiles' => 16,
             ] : null,
             'joinBrand' => JoinBrand::for($owner),
             'registration' => $registration ? ['token' => $registration->token, 'name' => $registration->name, 'email' => $registration->email] : null,
             'homeUrl' => url('/'),
             'upgradeUrl' => $isOwner ? route('billing.index').'#plans' : null,
-            'creditsUrl' => $isOwner ? route('billing.index').'#credits' : null,
+            'webinarTimeUrl' => $isOwner ? route('billing.index').'#webinar-time' : null,
         ];
 
         if ($isOwner) {
@@ -185,11 +174,11 @@ class MeetRoomController extends Controller
             ];
             $config['live'] = [
                 'url' => route('meet.live.setup'),
-                'allowed' => PaidFeatures::allows($owner, 'liveStream'),
-                'planName' => PaidFeatures::planName(),
                 'settingsUrl' => route('streaming.index'),
             ];
-            $config['roomsUrl'] = route('meetings.index');
+            // the host's Google Drive or Dropbox, where finished recordings go too (meet-cloud.js)
+            $config['cloud'] = $cloud->forRoom($user);
+            $config['roomsUrl'] = route($room->isWebinar() ? 'webinars.index' : 'meetings.index');
         }
 
         $response = response()->view('meet.room', ['config' => $config, 'room' => $room, 'fontsUrl' => MeetThemes::fontsUrl(), 'goodbye' => JoinBrand::goodbye($owner)]);

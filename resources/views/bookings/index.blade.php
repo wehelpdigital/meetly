@@ -1,33 +1,11 @@
 {{-- Bookings (/bookings, BookingPagesController@index): the host's booking pages (copy the link, open, edit, delete)
-     and the times people booked, each in its page's time zone (Philippine time by default). Free accounts see what
-     booking pages do and an upgrade button. --}}
+     and the times people booked, each in its page's time zone (Philippine time by default). --}}
 <x-layouts.app title="Bookings" heading="Bookings" subheading="Let clients book a time on their own. They see your free times in their time zone; you get them in yours.">
-    @if ($allowed)
-        <x-slot:actions>
-            <a href="{{ route('bookings.create') }}" class="btn btn-primary {{ $suspended ? 'pointer-events-none opacity-55' : '' }}"><x-lucide-calendar-plus class="size-4" /> New booking page</a>
-        </x-slot:actions>
-    @endif
+    <x-slot:actions>
+        <a href="{{ route('bookings.create') }}" class="btn btn-primary {{ $suspended ? 'pointer-events-none opacity-55' : '' }}"><x-lucide-calendar-plus class="size-4" /> New booking page</a>
+    </x-slot:actions>
 
-    @if (! $allowed)
-        <div class="overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white shadow-glow sm:p-8" data-bookings-locked>
-            <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-                <div>
-                    <x-ui.badge color="dark">{{ $planName }}</x-ui.badge>
-                    <h2 class="mt-3 text-2xl font-extrabold tracking-tight">Your own booking page</h2>
-                    <p class="mt-2 max-w-2xl text-white/85">Share one link. Clients pick a free time in their own time zone, answer your questions, and get a meeting link with reminders. It lands on your calendar in Philippine time, so nobody does the math.</p>
-                    <ul class="mt-4 grid gap-2 text-sm text-white/90 sm:grid-cols-2">
-                        <li class="flex items-center gap-2"><x-lucide-clock class="size-4" /> Your weekly hours, breaks and notice</li>
-                        <li class="flex items-center gap-2"><x-lucide-globe class="size-4" /> Time zones converted both ways</li>
-                        <li class="flex items-center gap-2"><x-lucide-palette class="size-4" /> Your logo and colours</li>
-                        <li class="flex items-center gap-2"><x-lucide-bell-ring class="size-4" /> E-mail reminders for you and them</li>
-                    </ul>
-                </div>
-                <a href="{{ route('billing.index') }}#plans" class="btn btn-white btn-lg shrink-0"><x-lucide-rocket class="size-5" /> Upgrade to {{ $planName }}</a>
-            </div>
-        </div>
-    @endif
-
-    <div class="mt-6 grid gap-8 xl:grid-cols-5">
+    <div class="grid gap-8 xl:grid-cols-5">
         {{-- Upcoming bookings --}}
         <section class="xl:col-span-3" aria-labelledby="upcoming-h">
             <h2 id="upcoming-h" class="mb-3 text-base font-bold text-ink-900">Upcoming bookings</h2>
@@ -98,7 +76,7 @@
                         </div>
                         @if (! $page->isActive)
                             <x-ui.badge color="gray">Off</x-ui.badge>
-                        @elseif (! $allowed)
+                        @elseif ($suspended)
                             <x-ui.badge color="amber">Paused</x-ui.badge>
                         @else
                             <x-ui.badge color="green">{{ (int) ($counts[$page->id] ?? 0) }} upcoming</x-ui.badge>
@@ -121,9 +99,9 @@
                     <div class="mx-auto grid size-14 place-items-center rounded-2xl bg-accent-50 text-accent-600"><x-lucide-link class="size-7" /></div>
                     <p class="mt-3 font-semibold text-ink-900">No booking pages yet</p>
                     <p class="mt-1 text-sm text-ink-600">Make one for each kind of meeting: a 15-minute intro, a 1-hour consultation…</p>
-                    @if ($allowed)
+                    @unless ($suspended)
                         <a href="{{ route('bookings.create') }}" class="btn btn-light btn-sm mt-4"><x-lucide-calendar-plus class="size-3.5" /> New booking page</a>
-                    @endif
+                    @endunless
                 </x-ui.card>
             @endforelse
         </section>

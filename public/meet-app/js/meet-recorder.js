@@ -37,6 +37,10 @@
  * (past 4 GB the MP4 takes 64-bit offsets), and while it is saved the disk
  * holds it at most twice (the file made while recording and the finished one).
  *
+ * Once a recording is saved here, rec-file hands its file to meet-cloud.js,
+ * which sends a copy to the host's Google Drive or Dropbox when they
+ * connected one (C.cloud).
+ *
  * A Free plan's video carries "Made with Meetly" (meet-stage.js draws it
  * while this browser records). While recording, the host's meta says rec:
  * true, so everyone sends the host their best picture (the episode is made
@@ -1024,9 +1028,11 @@
     Rec.finish = async function (info) {
         await prepare(info);
         if (info.folder && info.folder.saved) {
+            const file = C.cloud ? await folderFile(info).catch(() => null) : null; // before the folder is let go of
             await letGo(info);
             progress('saved', 1, info);
             Meet.emit('rec-saved', info);
+            handOver(info, file, info.folder.file);
             return info;
         }
         if (!info.folder) {
@@ -1038,6 +1044,7 @@
                 }
             }
             progress(info.downloaded ? 'downloaded' : 'kept', 1, info);
+            if (C.cloud) handOver(info, await videoFile(info).catch(() => null), cleanName(info.title || 'recording') + '.mp4');
             return info;
         }
         progress('kept', 1, info);
@@ -1071,11 +1078,18 @@
         info.folder.saved = false;
         await prepare(info);
         if (!info.folder.saved) throw new Error(info.folder.error || 'It was not saved in the folder.');
+        const file = C.cloud ? await folderFile(info).catch(() => null) : null;
         await letGo(info);
         progress('saved', 1, info);
         Meet.emit('rec-saved', info);
+        handOver(info, file, info.folder.file);
         return true;
     };
+
+    /** The finished file, for the host's Google Drive or Dropbox (meet-cloud.js). */
+    function handOver(info, file, name) {
+        if (file && file.size) Meet.emit('rec-file', { info, file, name: name || file.name });
+    }
 
     /** Recordings left in this browser, not in a folder yet (cut off by a closed tab, a folder that refused, no folder): [{info, bytes, inMemory}] */
     Rec.leftovers = async function () {

@@ -24,6 +24,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * The transcript, AI notes / summary, clip, share and edit columns are from
  * those older recordings' features, which are gone.
+ *
+ * cloud* columns: its copy in the host's Google Drive or Dropbox, sent from the
+ * host's browser (App\Services\Cloud\CloudSave): cloudStatus uploading | saved | failed.
  */
 class MeetRecording extends MeetModel
 {
@@ -56,6 +59,8 @@ class MeetRecording extends MeetModel
             'editedMediaId' => 'integer',
             'editedAt' => 'datetime',
             'episodeUsesEdit' => 'boolean',
+            'cloudBytes' => 'integer',
+            'cloudSavedAt' => 'datetime',
         ];
     }
 

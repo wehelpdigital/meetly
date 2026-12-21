@@ -1,19 +1,20 @@
 @php
-    use App\Support\Credits;
     use App\Support\Plans;
+    use App\Support\WebinarTime;
     use App\Services\Media\MediaStorage;
     $current = $summary['plan'];
-    $large = $summary['largeRoom'];
-    $credits = $summary['credits'];
+    $webinar = $summary['webinar'];
+    $meeting = $summary['meeting'];
     $gcashOn = (bool) ($methods['gcash']['enabled'] ?? false);
     $paypalOn = (bool) ($methods['paypal']['enabled'] ?? false);
     $starter = Plans::get('starter');
-    $quickPicks = collect([$pricing['min'], 50, 100, 200, 500, 1000])->filter(fn ($n) => $n >= $pricing['min'] && $n <= $pricing['max'])->unique()->sort()->values();
 @endphp
-<x-layouts.app title="Plan & billing" heading="Plan & billing" subheading="Your plan, your credits, what you've used this month, and your payments.">
+<x-layouts.app title="Plan & billing" heading="Plan & billing" subheading="Your plan, webinar time, storage, what you've used this month, and your payments.">
     @if (session('error'))
         <div class="mb-6 flex items-start gap-3 rounded-2xl bg-red-50 p-4 text-sm font-medium text-red-800 ring-1 ring-red-200"><x-lucide-circle-alert class="mt-0.5 size-5 shrink-0" /> {{ session('error') }}</div>
     @endif
+
+    <x-plan-notice :minutes="$meeting" />
 
     {{-- Current plan + usage --}}
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -23,8 +24,8 @@
             <p class="mt-2 text-3xl font-extrabold">{{ $current['name'] }}</p>
             <p class="mt-1 text-white/80">{{ $current['unlimited'] ? 'Admin account' : ($current['price'] > 0 ? Plans::money($current['price']) . ' / month' : 'Free forever') }}</p>
             <ul class="mt-5 space-y-2 text-sm text-white/90">
-                <li class="flex items-center gap-2"><x-lucide-users class="size-4 text-white/70" /> Up to {{ $current['maxParticipants'] }} people per meeting</li>
-                <li class="flex items-center gap-2"><x-lucide-timer class="size-4 text-white/70" /> Meetings up to {{ Plans::minutesLabel($current['maxMeetingMinutes']) }}</li>
+                <li class="flex items-center gap-2"><x-lucide-users class="size-4 text-white/70" /> {{ Plans::peopleLabel($current['maxParticipants']) }}</li>
+                <li class="flex items-center gap-2"><x-lucide-timer class="size-4 text-white/70" /> {{ Plans::monthlyLabel($current['monthlyMinutes']) }}, {{ lcfirst(Plans::meetingLengthLabel($current['maxMeetingMinutes'])) }}</li>
                 <li class="flex items-center gap-2"><x-lucide-hard-drive class="size-4 text-white/70" /> {{ Plans::storageLabel($current['storageMb']) }} of storage{{ $summary['storage']['boostMb'] > 0 ? ' + ' . Plans::storageLabel($summary['storage']['boostMb']) . ' extra' : '' }}</li>
             </ul>
             @if ($user->planEndsAt())
@@ -40,19 +41,23 @@
                 <h2 class="text-base font-bold text-ink-900">This month's usage</h2>
                 <p class="text-sm text-ink-500">{{ $summary['periodStart']->format('M j') }} – {{ $summary['periodEnd']->copy()->subDay()->format('M j, Y') }}</p>
             </div>
-            <div class="mt-5 grid gap-5 sm:grid-cols-2">
-                <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
-                    <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-coins class="size-4 text-brand-600" /> Credits</p>
-                    @if ($credits['canBuy'] || $credits['left'] > 0)
-                        <p class="mt-2 text-2xl font-extrabold text-ink-900">{{ number_format($credits['left'], 1) }} <span class="text-sm font-semibold text-ink-500">left</span></p>
-                        <p class="mt-2 text-xs text-ink-500">{{ Credits::label($credits['used']) }} used this month</p>
-                        @if ($large['cap'] > 0)
-                            <p class="mt-1 text-xs text-ink-500">Plus {{ round(max(0, $large['cap'] - $large['used']) / 60, 1) }} h included with {{ $current['name'] }}</p>
-                        @endif
-                        <a href="#credits" class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline">Add credits <x-lucide-arrow-down class="size-3.5" /></a>
+            <div class="mt-5 grid gap-5 sm:grid-cols-3">
+                <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100" data-meeting-minutes>
+                    <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-video class="size-4 text-brand-600" /> Meetings</p>
+                    @if ($meeting['cap'] !== null)
+                        <p class="mt-2 text-2xl font-extrabold text-ink-900">{{ number_format($meeting['left']) }} <span class="text-sm font-semibold text-ink-500">minutes left</span></p>
+                        <div class="mt-2 h-2 rounded-full bg-ink-200"><div class="h-2 rounded-full {{ $meeting['percent'] > 90 ? 'bg-red-500' : 'bg-brand-500' }}" style="width: {{ max(2, $meeting['percent']) }}%"></div></div>
+                        <p class="mt-2 text-xs text-ink-500">{{ number_format($meeting['used']) }} of {{ number_format($meeting['cap']) }} used. Only time with a guest in counts.</p>
                     @else
-                        <p class="mt-2 text-sm text-ink-600">Webinars of more than {{ $pricing['freePeople'] }} people use credits. They come with {{ $starter['name'] }}.</p>
+                        <p class="mt-2 text-2xl font-extrabold text-ink-900">Unlimited</p>
+                        <p class="mt-2 text-xs text-ink-500">Meet as often and as long as you like.</p>
                     @endif
+                </div>
+                <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
+                    <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-hourglass class="size-4 text-brand-600" /> Webinar time</p>
+                    <p class="mt-2 text-2xl font-extrabold text-ink-900">{{ $webinar['left'] > 0 ? Plans::minutesLabel($webinar['left']) : 'None' }} @if ($webinar['left'] > 0)<span class="text-sm font-semibold text-ink-500">left</span>@endif</p>
+                    <p class="mt-2 text-xs text-ink-500">{{ $webinar['used'] > 0 ? Plans::minutesLabel($webinar['used']) . ' used this month' : 'For webinars with an audience inside Meetly' }}</p>
+                    <a href="#webinar-time" class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline">Buy webinar time <x-lucide-arrow-down class="size-3.5" /></a>
                 </div>
                 <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
                     <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-hard-drive class="size-4 text-brand-600" /> Storage</p>
@@ -103,7 +108,7 @@
                         <span class="absolute -top-3 left-6 rounded-full bg-brand-600 px-3 py-1 text-xs font-bold text-white">Most popular</span>
                     @endif
                     <h3 class="text-lg font-bold text-ink-900">{{ $plan['name'] }}</h3>
-                    <p class="mt-1 min-h-10 text-sm text-ink-600">{{ $plan['active'] ? ($plan['tagline'] ?? '') : 'No longer sold. Yours stays until it ends; then pick Starter and add credits for big webinars.' }}</p>
+                    <p class="mt-1 min-h-10 text-sm text-ink-600">{{ $plan['active'] ? ($plan['tagline'] ?? '') : 'No longer sold. Yours stays until it ends; then pick Starter, and buy webinar time when you need it.' }}</p>
                     <div class="mt-4">
                         @if ($plan['price'] <= 0)
                             <p class="text-4xl font-extrabold text-ink-900">₱0</p>
@@ -114,18 +119,21 @@
                         @endif
                     </div>
                     <ul class="mt-5 flex-1 space-y-2.5 text-sm text-ink-700">
-                        <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>Up to <strong>{{ $plan['maxParticipants'] }}</strong> people</span></li>
-                        <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Meetings up to {{ Plans::minutesLabel($plan['maxMeetingMinutes']) }}</li>
-                        @if ($plan['price'] > 0)
-                            <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>Webinars, up to {{ $pricing['maxWebinarPeople'] }} people with <strong>credits</strong></span></li>
-                        @endif
-                        <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Live Studio &amp; recording to your computer</li>
+                        @foreach ([
+                            Plans::peopleLabel($plan['maxParticipants']),
+                            Plans::monthlyLabel($plan['monthlyMinutes']),
+                            Plans::meetingLengthLabel($plan['maxMeetingMinutes']) . ' per meeting',
+                            'Every feature: the Live Studio, recording, live streaming, join forms, booking pages, your brand',
+                            'Webinars for up to ' . $pricing['maxPeople'] . ' people with webinar time',
+                        ] as $line)
+                            <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ $line }}</span></li>
+                        @endforeach
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage for your library</span></li>
                         <li class="flex gap-2">
                             @if ($plan['watermark'])
-                                <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-300" /> <span class="text-ink-500">Recordings show a small Meetly mark</span>
+                                <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-300" /> <span class="text-ink-500">Recordings and live streams show a small Meetly mark</span>
                             @else
-                                <x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>No Meetly mark on recordings</span>
+                                <x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>No Meetly mark on recordings and live streams</span>
                             @endif
                         </li>
                     </ul>
@@ -152,133 +160,89 @@
         <p class="mt-4 text-xs text-ink-500">Switching plans before your paid time ends? We add the unused value of your current plan as extra days on the new one.</p>
     </section>
 
-    {{-- Credits --}}
-    <section id="credits" class="mt-10 scroll-mt-24"
+    {{-- Webinar time --}}
+    <section id="webinar-time" class="mt-10 scroll-mt-24"
         x-data="{
-            amount: {{ (int) $creditsAmount }},
-            p: @js(Credits::forCalculator()),
+            packs: {{ $packs }},
+            max: {{ $pricing['maxPacks'] }},
             peso(n) { return '₱' + Number(n).toLocaleString('en-PH', { maximumFractionDigits: 2 }); },
-            unit(n) { let price = this.p.price; for (const t of this.p.tiers) { if (n >= t.from) { price = t.price; } } return price; },
-            get valid() { return Number.isInteger(this.amount) && this.amount >= this.p.min && this.amount <= this.p.max; },
-            get total() { return Math.round(this.amount * this.unit(this.amount) * 100) / 100; },
-            step(by) { this.amount = Math.min(this.p.max, Math.max(this.p.min, (parseInt(this.amount) || 0) + by)); },
-        }"
-        x-on:credits-picked.window="amount = $event.detail.credits; $nextTick(() => $refs.buy && $refs.buy.scrollIntoView({ behavior: 'smooth', block: 'center' }))"
-        @if ($creditsWanted) x-init="$nextTick(() => $el.scrollIntoView({ behavior: 'smooth' }))" @endif>
+            hours(n) { const h = n * {{ $pricing['hours'] }}; return h.toLocaleString('en-PH') + (h === 1 ? ' hour' : ' hours'); },
+            step(by) { this.packs = Math.min(this.max, Math.max(1, this.packs + by)); },
+        }">
         <div>
-            <h2 class="text-xl font-extrabold text-ink-900">Credits</h2>
-            <p class="mt-1 max-w-3xl text-sm text-ink-600">For webinars of more than {{ $pricing['freePeople'] }} people. <strong class="text-ink-800">1 credit = {{ $pricing['viewersPerCredit'] }} viewers for 1 hour</strong>, counted by the second, and only while more than {{ $pricing['freePeople'] }} are in. Rooms of up to {{ $pricing['freePeople'] }} never use credits.</p>
+            <h2 class="text-xl font-extrabold text-ink-900">Webinar time</h2>
+            <p class="mt-1 max-w-3xl text-sm text-ink-600">For webinars with up to {{ $pricing['maxPeople'] }} people watching inside Meetly, on any plan. <strong class="text-ink-800">{{ WebinarTime::offer() }}</strong>, the same for any number of people. It counts only while you are on air with more people than your plan holds. Practising is free, and so is streaming to Facebook, YouTube and others.</p>
         </div>
 
         <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
             <x-ui.card>
-                <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">Credits left</p>
-                <p class="mt-2 text-4xl font-extrabold text-ink-900 tabular-nums">{{ number_format($credits['left'], 1) }}</p>
-                <p class="mt-1 text-sm text-ink-600">{{ Credits::label($credits['used']) }} used since {{ $summary['periodStart']->format('M j') }}</p>
-                @if (! $user->isPaying() && $credits['left'] > 0)
-                    <p class="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 ring-1 ring-amber-200">Your credits are kept until they expire. Renew {{ $starter['name'] }} to use them again.</p>
+                <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">Webinar time left</p>
+                <p class="mt-2 text-3xl font-extrabold text-ink-900 tabular-nums">{{ $webinar['left'] > 0 ? Plans::minutesLabel($webinar['left']) : 'None yet' }}</p>
+                @if ($webinar['used'] > 0)
+                    <p class="mt-1 text-sm text-ink-600">{{ Plans::minutesLabel($webinar['used']) }} used since {{ $summary['periodStart']->format('M j') }}</p>
                 @endif
-                @if (count($credits['lots']) > 0)
+                @if (count($webinar['lots']) > 0)
                     <ul class="mt-5 space-y-3 border-t border-ink-100 pt-4 text-sm">
-                        @foreach ($credits['lots'] as $lot)
+                        @foreach ($webinar['lots'] as $lot)
                             <li class="flex items-start gap-3">
                                 <span class="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl {{ $lot['source'] === 'admin' ? 'bg-accent-50 text-accent-600' : 'bg-brand-50 text-brand-600' }}">
-                                    <x-dynamic-component :component="$lot['source'] === 'admin' ? 'lucide-gift' : 'lucide-package'" class="size-4" />
+                                    <x-dynamic-component :component="$lot['source'] === 'admin' ? 'lucide-gift' : 'lucide-hourglass'" class="size-4" />
                                 </span>
                                 <div class="min-w-0">
-                                    <p class="font-semibold text-ink-900">{{ Credits::label($lot['left']) }} left <span class="font-normal text-ink-500">of {{ number_format($lot['credits'], 1) }}</span></p>
-                                    <p class="text-xs text-ink-500">Expires {{ $lot['expiresAt']->format('M j, Y') }}{{ $lot['source'] === 'admin' ? ' · added by Meetly' : '' }}</p>
+                                    <p class="font-semibold text-ink-900">{{ Plans::minutesLabel($lot['left']) }} left <span class="font-normal text-ink-500">of {{ Plans::minutesLabel($lot['minutes']) }}</span></p>
+                                    <p class="text-xs text-ink-500">Use it by {{ $lot['expiresAt']->format('M j, Y') }}{{ $lot['source'] === 'admin' ? ' · added by Meetly' : '' }}</p>
                                 </div>
                             </li>
                         @endforeach
                     </ul>
-                    <p class="mt-4 text-xs text-ink-500">We use the credits that expire first.</p>
+                    @if (count($webinar['lots']) > 1)<p class="mt-4 text-xs text-ink-500">We use the time that ends first.</p>@endif
                 @else
-                    <p class="mt-5 border-t border-ink-100 pt-4 text-sm text-ink-600">No credits yet.</p>
+                    <p class="mt-5 border-t border-ink-100 pt-4 text-sm text-ink-600">What you buy stays here until you use it: a 90-minute webinar leaves 30 minutes of a {{ $pricing['hours'] }}-hour pack.</p>
                 @endif
             </x-ui.card>
 
             <x-ui.card class="lg:col-span-2">
-                <div x-ref="buy">
-                    <h3 class="text-base font-bold text-ink-900">Buy credits</h3>
-                    @if (! $pricing['enabled'])
-                        <p class="mt-2 text-sm text-ink-600">Credits are not on sale just now. Please check back soon.</p>
-                    @elseif (! $credits['canBuy'])
-                        <div class="mt-3 flex flex-col gap-4 rounded-2xl bg-brand-50 p-5 ring-1 ring-brand-100 sm:flex-row sm:items-center sm:justify-between">
+                <h3 class="text-base font-bold text-ink-900">Buy webinar time</h3>
+                @if (! $canBuyTime)
+                    <p class="mt-2 text-sm text-ink-600">Webinar time is not on sale just now. Please check back soon.</p>
+                @else
+                    <form method="POST" action="{{ route('billing.checkout') }}" class="mt-4">
+                        @csrf
+                        <input type="hidden" name="type" value="hours">
+                        <div class="flex flex-col gap-5 sm:flex-row sm:items-end">
                             <div>
-                                <p class="font-semibold text-ink-900">Credits come with a paid plan.</p>
-                                <p class="mt-1 text-sm text-ink-600">Get {{ $starter['name'] }} ({{ Plans::money($starter['price']) }}/month) to unlock webinars, with credits for up to {{ $pricing['maxWebinarPeople'] }} people.</p>
+                                <label for="buy-packs" class="field-label">How many {{ $pricing['hours'] }}-hour packs</label>
+                                <div class="mt-1 flex w-fit items-center rounded-xl bg-white ring-1 ring-ink-200">
+                                    <button type="button" class="px-3 py-2.5 text-ink-600 hover:text-ink-900 disabled:opacity-40" x-on:click="step(-1)" :disabled="packs <= 1" aria-label="One fewer"><x-lucide-minus class="size-4" /></button>
+                                    <input id="buy-packs" name="packs" type="text" inputmode="numeric" readonly x-model="packs" value="{{ $packs }}" class="w-16 border-0 bg-transparent p-0 text-center text-lg font-extrabold tabular-nums focus:ring-0">
+                                    <button type="button" class="px-3 py-2.5 text-ink-600 hover:text-ink-900 disabled:opacity-40" x-on:click="step(1)" :disabled="packs >= max" aria-label="One more"><x-lucide-plus class="size-4" /></button>
+                                </div>
                             </div>
-                            <a href="#plans" class="btn btn-primary shrink-0">Get {{ $starter['name'] }} first</a>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach ([1, 2, 3, 5] as $pick)
+                                    <button type="button" class="rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition" :class="packs === {{ $pick }} ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" x-on:click="packs = {{ $pick }}">{{ Plans::minutesLabel($pick * $pricing['hours'] * 60) }}</button>
+                                @endforeach
+                            </div>
                         </div>
-                    @else
-                        <form method="POST" action="{{ route('billing.checkout') }}" class="mt-4">
-                            @csrf
-                            <input type="hidden" name="type" value="credits">
-                            <div class="flex flex-col gap-5 sm:flex-row sm:items-end">
-                                <div>
-                                    <label for="buy-credits" class="field-label">How many credits</label>
-                                    <div class="mt-1 flex items-center rounded-xl bg-white ring-1 ring-ink-200">
-                                        <button type="button" class="px-3 py-2.5 text-ink-600 hover:text-ink-900" x-on:click="step(-10)" aria-label="10 fewer"><x-lucide-minus class="size-4" /></button>
-                                        <input id="buy-credits" name="credits" type="number" inputmode="numeric" min="{{ $pricing['min'] }}" max="{{ $pricing['max'] }}" step="1" x-model.number="amount" value="{{ (int) $creditsAmount }}" class="w-24 border-0 p-0 text-center text-lg font-extrabold tabular-nums focus:ring-0" required>
-                                        <button type="button" class="px-3 py-2.5 text-ink-600 hover:text-ink-900" x-on:click="step(10)" aria-label="10 more"><x-lucide-plus class="size-4" /></button>
-                                    </div>
-                                </div>
-                                <div class="flex flex-wrap gap-2">
-                                    @foreach ($quickPicks as $pick)
-                                        <button type="button" class="rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition" :class="amount === {{ $pick }} ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" x-on:click="amount = {{ $pick }}">{{ number_format($pick) }}</button>
-                                    @endforeach
-                                </div>
-                            </div>
-                            @error('credits')
-                                <p class="field-error mt-2">{{ $message }}</p>
-                            @enderror
+                        @error('packs')<p class="field-error mt-2">{{ $message }}</p>@enderror
 
-                            <div class="mt-5 flex flex-col gap-4 rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100 sm:flex-row sm:items-center sm:justify-between">
-                                <p class="text-sm text-ink-600" x-show="valid">
-                                    <span class="font-bold text-ink-900" x-text="amount.toLocaleString('en-PH')"></span> credits ×
-                                    <span class="font-bold text-ink-900" x-text="peso(unit(amount))"></span> =
-                                    <span class="text-xl font-extrabold text-ink-900" x-text="peso(total)"></span>
-                                </p>
-                                <p class="text-sm text-red-700" x-show="!valid" x-cloak>Choose {{ number_format($pricing['min']) }} to {{ number_format($pricing['max']) }} credits.</p>
-                                <button type="submit" class="btn btn-primary" @disabled(! $paymentsOpen) :disabled="{{ $paymentsOpen ? '!valid' : 'true' }}">
-                                    <x-lucide-shopping-cart class="size-4" /> <span x-text="valid ? 'Buy ' + amount.toLocaleString('en-PH') + ' credits' : 'Buy credits'">Buy credits</span>
-                                </button>
-                            </div>
-                        </form>
-                    @endif
-
-                    <div @class(['mt-5 grid grid-cols-1 gap-3', 'sm:grid-cols-2' => count($tiers) === 2, 'sm:grid-cols-3' => count($tiers) >= 3])>
-                        @foreach ($tiers as $tier)
-                            <div class="rounded-2xl p-4 ring-1 ring-ink-100">
-                                <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">{{ number_format($tier['from']) }}{{ $tier['to'] ? '–' . number_format($tier['to']) : '+' }} credits</p>
-                                <p class="mt-1 text-xl font-extrabold text-ink-900">{{ Plans::money($tier['price']) }} <span class="text-sm font-semibold text-ink-500">each</span></p>
-                            </div>
-                        @endforeach
-                    </div>
-                    <p class="mt-4 text-xs leading-5 text-ink-500">Pay with GCash or PayPal. Credits last {{ Credits::validityLabel() }} from the day you buy them. Unused credits can be refunded within 7 days of buying; used credits can't (see our <a href="{{ route('refunds') }}" class="font-semibold text-brand-700 hover:underline">refund policy</a>).</p>
-                </div>
+                        <div class="mt-5 flex flex-col gap-4 rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100 sm:flex-row sm:items-center sm:justify-between">
+                            <p class="text-sm text-ink-600"><span class="font-bold text-ink-900" x-text="hours(packs)">{{ Plans::minutesLabel($packs * $pricing['hours'] * 60) }}</span> of webinar time = <span class="text-xl font-extrabold text-ink-900" x-text="peso(packs * {{ $pricing['price'] }})">{{ Plans::money(WebinarTime::priceFor($packs)) }}</span></p>
+                            <button type="submit" class="btn btn-primary" @disabled(! $paymentsOpen)><x-lucide-shopping-cart class="size-4" /> <span x-text="'Buy ' + hours(packs)">Buy webinar time</span></button>
+                        </div>
+                    </form>
+                @endif
+                <p class="mt-4 text-xs leading-5 text-ink-500">Pay with GCash or PayPal. Webinar time lasts {{ WebinarTime::validityLabel() }} from the day you buy it. Unused time can be refunded within 7 days of buying; used time can't (see our <a href="{{ route('refunds') }}" class="font-semibold text-brand-700 hover:underline">refund policy</a>).</p>
             </x-ui.card>
         </div>
-
-        <x-credits.calculator class="mt-6" id-prefix="billing-calc" heading="Not sure how many? Work it out" lead="Pick the size and length of your webinar.">
-            @if ($credits['canBuy'])
-                <button type="button" class="btn btn-white mt-7 w-full" x-show="needsCredits" x-on:click="$dispatch('credits-picked', { credits: buyable })">
-                    <span x-text="'Buy ' + label(buyable)">Buy these credits</span>
-                </button>
-            @endif
-        </x-credits.calculator>
     </section>
 
     {{-- Storage packs --}}
-    @php
-        $storage = $summary['storage'];
-        $creditsLeft = (float) $credits['left'];
-    @endphp
+    @php($storage = $summary['storage'])
     <section id="storage" class="mt-10 scroll-mt-24">
         <div>
             <h2 class="text-xl font-extrabold text-ink-900">Storage</h2>
-            <p class="mt-1 max-w-3xl text-sm text-ink-600">Everything in your library counts: pictures, videos, music, logos and slides for the Studio, files shared in your meetings, and any older recordings uploaded to Meetly. New recordings are saved on your computer and don't count. {{ Plans::get('free')['name'] }} has {{ Plans::storageLabel(Plans::get('free')['storageMb']) }}, {{ $starter['name'] }} {{ Plans::storageLabel($starter['storageMb']) }}. Need more? Add a pack with your credits: it works at once and lasts {{ collect($storagePacks)->first()['days'] ?? 30 }} days.</p>
+            <p class="mt-1 max-w-3xl text-sm text-ink-600">Everything in your library counts: pictures, videos, music, logos and slides for the Studio, files shared in your meetings, and any older recordings uploaded to Meetly. New recordings are saved on your computer{{ \App\Services\Cloud\CloudSave::offered() ? ', or in your own Google Drive or Dropbox,' : '' }} and don't count. {{ Plans::get('free')['name'] }} has {{ Plans::storageLabel(Plans::get('free')['storageMb']) }}, {{ $starter['name'] }} {{ Plans::storageLabel($starter['storageMb']) }}. Need more? Add a pack: it works as soon as it is paid and lasts {{ collect($storagePacks)->first()['days'] ?? 30 }} days.</p>
         </div>
         <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
             <x-ui.card>
@@ -292,26 +256,15 @@
                             <li class="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                     <p class="font-semibold text-ink-900">+{{ Plans::storageLabel($boost->mb) }}</p>
-                                    <p class="text-xs text-ink-500">
-                                        @if ($boost->starts_at->isFuture())
-                                            Starts {{ $boost->starts_at->format('M j') }}, ends {{ $boost->expires_at->format('M j, Y') }}
-                                        @elseif ($boost->renewed_at)
-                                            Until {{ $boost->expires_at->format('M j, Y') }}, then the renewal
-                                        @else
-                                            Until {{ $boost->expires_at->format('M j, Y') }}
-                                        @endif
-                                    </p>
+                                    <p class="text-xs text-ink-500">{{ $boost->starts_at->isFuture() ? 'Starts ' . $boost->starts_at->format('M j') . ', ends' : 'Until' }} {{ $boost->expires_at->format('M j, Y') }}</p>
                                 </div>
-                                @unless ($boost->renewed_at)
-                                    <form method="POST" action="{{ route('billing.storage.renewal', $boost) }}">
+                                @if (isset($storagePacks[$boost->pack]))
+                                    <form method="POST" action="{{ route('billing.checkout') }}">
                                         @csrf
-                                        @method('PUT')
-                                        <input type="hidden" name="auto_renew" value="{{ $boost->auto_renew ? 0 : 1 }}">
-                                        <button type="submit" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 {{ $boost->auto_renew ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-ink-50 text-ink-600 ring-ink-200' }}" title="{{ $boost->auto_renew ? 'Turn auto-renew off' : 'Turn auto-renew on' }}">
-                                            <x-lucide-refresh-cw class="size-3.5" /> {{ $boost->auto_renew ? 'Renews' : 'Ends' }}
-                                        </button>
+                                        <input type="hidden" name="type" value="storage">
+                                        <button type="submit" name="pack" value="{{ $boost->pack }}" class="inline-flex items-center gap-1.5 rounded-full bg-ink-50 px-2.5 py-1 text-xs font-bold text-ink-700 ring-1 ring-ink-200 hover:ring-ink-400" title="Adds {{ $storagePacks[$boost->pack]['days'] }} days after it ends" @disabled(! $paymentsOpen)><x-lucide-refresh-cw class="size-3.5" /> Renew</button>
                                     </form>
-                                @endunless
+                                @endif
                             </li>
                         @endforeach
                     </ul>
@@ -320,47 +273,24 @@
             </x-ui.card>
 
             <x-ui.card class="lg:col-span-2">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="text-base font-bold text-ink-900">Add storage</h3>
-                    @if ($storagePaid)
-                        <p class="text-sm text-ink-600">You have <strong class="text-ink-900">{{ Credits::label($creditsLeft) }}</strong></p>
-                    @endif
-                </div>
-                @if (! $storagePaid)
-                    <div class="mt-4 rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-100">
-                        <p class="text-sm font-bold text-ink-900">More storage comes with {{ $starter['name'] }}</p>
-                        <p class="mt-1 text-sm text-ink-600">Get {{ $starter['name'] }} ({{ Plans::money($starter['price']) }}/month) for {{ Plans::storageLabel($starter['storageMb']) }}, then add packs with credits whenever you need more.</p>
-                        <a href="#plans" class="btn btn-primary mt-3">See {{ $starter['name'] }}</a>
-                    </div>
-                @endif
-                <form method="POST" action="{{ route('billing.storage') }}" class="mt-4">
+                <h3 class="text-base font-bold text-ink-900">Add storage</h3>
+                <form method="POST" action="{{ route('billing.checkout') }}" class="mt-4">
                     @csrf
+                    <input type="hidden" name="type" value="storage">
                     <div class="grid gap-4 sm:grid-cols-3">
                         @foreach ($storagePacks as $pack)
-                            @php $short = max(0, $pack['credits'] - $creditsLeft); @endphp
                             <div class="flex flex-col rounded-2xl p-4 ring-1 ring-ink-200">
                                 <p class="text-2xl font-extrabold text-ink-900">+{{ $pack['label'] }}</p>
-                                <p class="mt-1 text-sm text-ink-600">{{ $pack['days'] }} days · {{ Credits::label($pack['credits']) }}</p>
-                                <button type="submit" name="pack" value="{{ $pack['key'] }}" class="btn {{ $loop->index === 1 ? 'btn-primary' : 'btn-white' }} mt-4 w-full" @disabled(! $storagePaid || $short > 0)>
-                                    <x-lucide-hard-drive class="size-4" /> Add {{ $pack['label'] }}
-                                </button>
-                                @if ($storagePaid && $short > 0)
-                                    <p class="mt-2 text-xs text-ink-500">{{ Credits::label(ceil($short)) }} short. <a href="#credits" class="font-semibold text-brand-700 hover:underline">Buy credits</a></p>
-                                @endif
+                                <p class="mt-1 text-sm text-ink-600">{{ Plans::money($pack['price']) }} for {{ $pack['days'] }} days</p>
+                                <button type="submit" name="pack" value="{{ $pack['key'] }}" class="btn {{ $loop->index === 1 ? 'btn-primary' : 'btn-light' }} mt-4 w-full" @disabled(! $paymentsOpen)><x-lucide-hard-drive class="size-4" /> Add {{ $pack['label'] }}</button>
                             </div>
                         @endforeach
                     </div>
-                    @if ($storagePaid)
-                        <label class="mt-4 flex items-center gap-2 text-sm text-ink-700">
-                            <input type="hidden" name="auto_renew" value="0">
-                            <input type="checkbox" name="auto_renew" value="1" class="checkbox">
-                            Renew it from my credits when it ends (turn off any time)
-                        </label>
-                    @endif
                     @error('pack')
                         <p class="mt-2 text-sm text-red-700">{{ $message }}</p>
                     @enderror
                 </form>
+                <p class="mt-4 text-xs leading-5 text-ink-500">Pay with GCash or PayPal. A pack doesn't renew by itself: buy the same one again before it ends and it carries on from there.</p>
             </x-ui.card>
         </div>
     </section>

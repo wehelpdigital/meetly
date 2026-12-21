@@ -6,6 +6,7 @@ use App\Models\MeetRecording;
 use App\Models\MeetSession;
 use App\Models\User;
 use App\Services\Usage\UsageMeter;
+use App\Services\Usage\WebinarMinutes;
 
 /**
  * Keeps DS AXIS's client registry in step with Meetly (POST /clients): on
@@ -23,7 +24,7 @@ class ClientSync
         return [
             'meetings' => (clone $sessions)->count(),
             'meetingMinutes' => (int) ceil((clone $sessions)->whereNotNull('endedAt')->get(['startedAt', 'endedAt'])->sum(fn ($s) => $s->startedAt->diffInSeconds($s->endedAt, true)) / 60),
-            'largeRoomMinutes' => $this->usage->largeRoom($user)['used'],
+            'webinarMinutes' => WebinarMinutes::spentThisCycle($user),
             'recordings' => MeetRecording::query()->where('usersId', $user->id)->where('delete_status', 'active')->count(),
             'storageBytes' => $this->usage->storageUsedBytes($user),
         ];

@@ -1,5 +1,5 @@
 /*
- * Meetly meeting room: webinars (meet-webinar.js, meet-cast.js, meet-watch.js) and the credits chip (meet-engine.js).
+ * Meetly meeting room: webinars (meet-webinar.js, meet-cast.js, meet-watch.js) and the host's time left (meet-engine.js).
  * Loaded after meet.css; uses its colours (--mt-*).
  */
 
@@ -81,13 +81,13 @@ body.mt-watching #mtStage { display: none; }
 .mt-person .mt-pname { min-width: 84px; }
 .mt-empty { margin: 0 0 8px; padding: 2px 4px 6px; font-size: 13px; color: var(--mt-sub, #a4a9c9); }
 
-/* The credits chip (hosts of rooms that may use credits) */
-.mt-credits { text-decoration: none; }
-.mt-credits i { color: var(--mt-ok, #2fd4a0); }
-.mt-credits.mt-credits-low { border-color: rgba(255, 181, 71, .5); background: rgba(255, 181, 71, .14); color: #ffe1b0; }
-.mt-credits.mt-credits-low i { color: var(--mt-warn, #ffb547); }
-.mt-credits.mt-credits-out { border-color: rgba(255, 92, 77, .6); background: rgba(255, 92, 77, .18); color: #ffc7c0; }
-.mt-credits.mt-credits-out i { color: var(--mt-coral, #ff5c4d); }
+/* The time left: webinar time, or the month's free minutes (hosts) */
+.mt-timeleft { text-decoration: none; }
+.mt-timeleft i { color: var(--mt-ok, #2fd4a0); }
+.mt-timeleft.is-low { border-color: rgba(255, 181, 71, .5); background: rgba(255, 181, 71, .14); color: #ffe1b0; }
+.mt-timeleft.is-low i { color: var(--mt-warn, #ffb547); }
+.mt-timeleft.is-out { border-color: rgba(255, 92, 77, .6); background: rgba(255, 92, 77, .18); color: #ffc7c0; }
+.mt-timeleft.is-out i { color: var(--mt-coral, #ff5c4d); }
 
 .mt-cast-down { display: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -98,5 +98,5 @@ body.mt-watching #mtStage { display: none; }
     .mt-cast-down { display: inline-flex; }
     .mt-watch-screen i { font-size: 30px; }
     .mt-stage-btn span { display: none; }
-    .mt-credits span { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
+    .mt-timeleft span { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
 }

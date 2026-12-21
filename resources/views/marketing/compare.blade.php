@@ -1,16 +1,17 @@
+@use('App\Services\Meet\WebinarStage')
 @use('App\Support\Plans')
-@use('App\Support\Credits')
+@use('App\Support\WebinarTime')
 @php
     $free = $plans['free'];
     $starter = $plans['starter'];
-    $freeSize = (int) $pricing['freePeople'];
-    $maxWebinar = (int) $pricing['maxWebinarPeople'];
-    $lowestCredit = Plans::money(min(array_column(Credits::tierTable(), 'price')));
+    $maxWebinar = $webinar['maxPeople'];
+    $offer = WebinarTime::offer();
+    $onFree = Plans::peopleLabel($free['maxParticipants']) . ', ' . lcfirst(Plans::monthlyLabel($free['monthlyMinutes']));
     $columns = ['meetly' => 'Meetly', 'zoom' => 'Zoom Workplace', 'meet' => 'Google Meet', 'teams' => 'Microsoft Teams', 'messenger' => 'Messenger'];
     $rows = [
         [
             'label' => 'Free plan',
-            'meetly' => 'Up to ' . $free['maxParticipants'] . ' people, ' . Plans::minutesLabel($free['maxMeetingMinutes']) . ' per meeting',
+            'meetly' => $onFree . ', no cut-off in the middle of a call. <strong>Every feature included</strong>; a small Meetly mark on recordings and live streams',
             'zoom' => 'Basic: up to 100 participants, 40 min per meeting',
             'meet' => 'Up to 100 participants; 60 min when 3+ people join (1:1 calls up to 24 h)',
             'teams' => 'Teams (free): up to 100 participants for 60 min; for personal use',
@@ -26,7 +27,7 @@
         ],
         [
             'label' => 'People per meeting on that plan',
-            'meetly' => $starter['maxParticipants'] . ', unlimited use; <strong>up to ' . $maxWebinar . ' in a webinar with credits</strong>',
+            'meetly' => $starter['maxParticipants'] . ', unlimited meetings; <strong>up to ' . $maxWebinar . ' in a webinar</strong> with webinar time',
             'zoom' => '100',
             'meet' => '100',
             'teams' => '300',
@@ -34,7 +35,7 @@
         ],
         [
             'label' => 'Longest meeting on that plan',
-            'meetly' => Plans::minutesLabel($starter['maxMeetingMinutes']),
+            'meetly' => Plans::minutesLabel($starter['maxMeetingMinutes']) . '; a webinar up to ' . Plans::minutesLabel($webinar['maxSessionMinutes']),
             'zoom' => '30 hours',
             'meet' => '24 hours',
             'teams' => '30 hours',
@@ -42,7 +43,7 @@
         ],
         [
             'label' => 'Webinars',
-            'meetly' => '<strong>Included</strong>: stage, audience chat and raised hands. Free up to ' . $freeSize . ' people on ' . $starter['name'] . '; bigger webinars of up to ' . $maxWebinar . ' use credits, from ' . $lowestCredit . ' an hour for every ' . $pricing['viewersPerCredit'] . ' viewers',
+            'meetly' => '<strong>Every plan, no monthly fee</strong>: stage, audience chat and raised hands. Webinar time is ' . $offer . ' for up to ' . $maxWebinar . ' people; a webinar with no more people than your plan holds needs none',
             'zoom' => 'Separate Zoom Webinars plan, from US$89/month billed monthly (US$66.67 billed yearly)',
             'meet' => 'No webinar plan documented; live streaming on Enterprise editions',
             'teams' => 'Teams webinars and town halls with Teams Enterprise: up to 1,000 interactive attendees',
@@ -58,7 +59,7 @@
         ],
         [
             'label' => 'Recording',
-            'meetly' => '<strong>Every plan</strong>, in the browser, with studio effects. Saved as an MP4 on your own computer, not in the cloud',
+            'meetly' => '<strong>Every plan</strong>, in the browser, with studio effects. Saved as an MP4 on your own computer, not in the cloud; a small Meetly mark on ' . $free['name'],
             'zoom' => 'Basic: local only. Pro: local + 10 GB cloud',
             'meet' => 'Business Standard and up',
             'teams' => 'Teams Essentials includes recordings and transcripts',
@@ -90,7 +91,7 @@
         ],
         [
             'label' => 'Your brand on join pages',
-            'meetly' => '<strong>' . $starter['name'] . '</strong>: your logo and colours on the join screen, the sign-up form, booking pages and guest e-mails, and your logo or icon on the goodbye screen',
+            'meetly' => '<strong>Every plan</strong>: your logo and colours on the join screen, the sign-up form, booking pages and guest e-mails, and your logo or icon on the goodbye screen',
             'zoom' => 'Pro: a banner and logo on meeting registration pages and e-mails; more account branding on Business and up',
             'meet' => 'No built-in branding; Google points to its partner Brandlive (a separate licence) for branded events',
             'teams' => 'Webinar sign-up pages take a banner, logo and colour; branded meeting themes need Teams Premium',
@@ -98,7 +99,7 @@
         ],
         [
             'label' => 'Sign-up forms & reminders',
-            'meetly' => '<strong>' . $starter['name'] . '</strong>: your own questions, optional phone, reminder e-mails from a week to 15 minutes before, and your own thank-you link',
+            'meetly' => '<strong>Every plan</strong>: your own questions, optional phone, reminder e-mails from a week to 15 minutes before, and your own thank-you link',
             'zoom' => 'Pro: meeting registration with custom questions; automatic reminder e-mails are documented for Zoom Webinars',
             'meet' => 'No built-in registration; Google points to Brandlive',
             'teams' => 'Teams Essentials: event registration with custom questions; choosing reminder times needs an Enterprise-tier licence',
@@ -106,7 +107,7 @@
         ],
         [
             'label' => 'Who joined, with export',
-            'meetly' => '<strong>' . $starter['name'] . '</strong>: everyone who registered and everyone who came in, with join and leave times, as CSV',
+            'meetly' => '<strong>Every plan</strong>: everyone who registered and everyone who came in, with join and leave times, as CSV',
             'zoom' => 'Pro: participant reports, exported as CSV',
             'meet' => 'Business Plus and up: an attendance report sent as a Google Sheet',
             'teams' => 'Teams Essentials: organisers download the attendance report as CSV',
@@ -114,7 +115,7 @@
         ],
         [
             'label' => 'Send joiners to another app',
-            'meetly' => '<strong>' . $starter['name'] . '</strong>: paste a webhook URL on a meeting or booking page; signed JSON for each sign-up and each person who joins, no developer account',
+            'meetly' => '<strong>Every plan</strong>: paste a webhook URL on a meeting or booking page; signed JSON for each sign-up and each person who joins, no developer account',
             'zoom' => 'Marketplace webhooks for registrations and participants joining; you build an app with your own HTTPS endpoint',
             'meet' => 'Workspace Events API for people joining and leaving, through a Google Cloud project and Pub/Sub; no registration events',
             'teams' => 'Microsoft Graph change notifications; needs an Entra app with admin consent and your own HTTPS endpoint',
@@ -122,7 +123,7 @@
         ],
         [
             'label' => 'Booking pages',
-            'meetly' => '<strong>' . $starter['name'] . '</strong>: each booking creates the meeting; visitors pick in their own time zone and you see it in Philippine time; e-mail reminders for both',
+            'meetly' => '<strong>Every plan</strong>: each booking creates the meeting; visitors pick in their own time zone and you see it in Philippine time; e-mail reminders for both',
             'zoom' => 'Basic: one booking page with Zoom Scheduler; the full Scheduler is US$5.99/user/month (US$4.99 billed yearly), included in Business',
             'meet' => 'Google Calendar: one booking page on free and Business Starter; reminders and more pages from Business Standard',
             'teams' => 'Teams Essentials includes Microsoft Bookings, which adds Teams meeting links',
@@ -200,10 +201,10 @@
             <h2 id="wins-title" class="sr-only">Where Meetly is ahead</h2>
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
-                    ['coins', 'Priced in pesos', Plans::money($starter['price']) . ' a month for meetings of up to ' . $starter['maxParticipants'] . ' people, and pay-as-you-go credits for webinars of up to ' . $maxWebinar . '.'],
+                    ['coins', 'Priced in pesos', Plans::money($starter['price']) . ' a month for unlimited meetings of up to ' . $starter['maxParticipants'] . ' people, and ' . $offer . ' of webinars for up to ' . $maxWebinar . '.'],
                     ['wallet', 'GCash & PayPal', 'Pay for a month or a year. Nothing renews by itself, so there are no surprise charges.'],
                     ['wand-sparkles', 'A studio built in', 'Scenes, layers and an audio mixer live, so you can drop OBS. Record the show as everyone sees it, straight to your computer.'],
-                    ['calendar-check', 'Your brand, forms & bookings', 'Your logo on join pages, sign-up forms with reminders, attendance export, webhooks and booking pages, all in ' . $starter['name'] . '.'],
+                    ['calendar-check', 'Every feature on every plan', 'Your logo on join pages, sign-up forms with reminders, attendance export, webhooks and booking pages, on ' . $free['name'] . ' too.'],
                 ] as [$icon, $title, $text])
                     <div class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
                         <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white shadow-glow"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
@@ -274,7 +275,7 @@
             </div>
             <div class="mt-5 rounded-3xl bg-ink-950 p-6 text-white sm:p-8">
                 <h3 class="text-lg font-extrabold">And Meetly's own limits</h3>
-                <p class="mt-2 leading-7 text-ink-300">Meetly is a new product. It runs in the browser rather than as a desktop app, and meetings top out at {{ $starter['maxParticipants'] }} people and webinars at {{ $maxWebinar }}, where {{ \App\Services\Meet\WebinarStage::SEATS }} people talk at a time. If you need a meeting where 50 people talk, town halls of 1,000 or a dial-in phone number, one of the tools above is the better choice. If you meet in small groups, run webinars of up to {{ $maxWebinar }} and want great-looking recordings for less, try Meetly.</p>
+                <p class="mt-2 leading-7 text-ink-300">Meetly is a new product. It runs in the browser rather than as a desktop app, and meetings top out at {{ $starter['maxParticipants'] }} people and webinars at {{ $maxWebinar }}, where {{ WebinarStage::SEATS }} people talk at a time. Our {{ $free['name'] }} plan is for {{ $onFree }}; the free plans of Zoom, Google Meet and Teams let up to 100 people in. If you need free group calls, a meeting where 50 people talk, town halls of 1,000 or a dial-in phone number, one of the tools above is the better choice. If you meet in small groups, run webinars of up to {{ $maxWebinar }} and want great-looking recordings for less, try Meetly.</p>
             </div>
         </div>
     </section>

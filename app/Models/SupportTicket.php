@@ -17,7 +17,7 @@ class SupportTicket extends Model
         'technical' => 'Technical problem',
         'billing' => 'Billing & payments',
         'account' => 'My account',
-        'sales' => 'Sales, plans & credits',
+        'sales' => 'Sales, plans & webinar time',
         'other' => 'Something else',
     ];
 

@@ -1,10 +1,11 @@
+@use('App\Services\Meet\WebinarStage')
 @use('App\Support\Plans')
+@use('App\Support\WebinarTime')
 @php
     $standardMax = (int) config('plans.standard_room_max', 10);
-    $largestWebinar = (int) $pricing['maxWebinarPeople'];
-    $freeSize = (int) $pricing['freePeople'];
+    $free = $plans['free'];
     $starter = $plans['starter'];
-    $lowestCredit = \App\Support\Plans::money(min(array_column(\App\Support\Credits::tierTable(), 'price')));
+    $smallestPack = collect($storagePacks)->sortBy('mb')->first();
 @endphp
 <x-layouts.marketing
     title="Features: Meetings, Webinars, Studio & Recording · Meetly"
@@ -14,12 +15,12 @@
 
     <x-marketing.page-hero crumb="Features" eyebrow="Features"
         title="Meet, present and record <span class='text-gradient'>in one place</span>"
-        lead="Meetly covers the whole meeting: the invite and the join form, the live call, the studio effects and the recording you keep on your own computer.">
+        lead="Meetly covers the whole meeting: the invite and the join form, the live call, the studio effects and the recording you keep on your own computer. Every feature on this page is on every plan, {{ $free['name'] }} included.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Start free <x-lucide-arrow-right class="size-5" /></a>
         <a href="{{ route('studio') }}" class="btn btn-lg btn-light"><x-lucide-wand-sparkles class="size-5 text-brand-600" /> See the Live Studio</a>
         <x-slot:below>
             <nav aria-label="On this page" class="mx-auto mt-12 flex max-w-4xl flex-wrap justify-center gap-2">
-                @foreach (['meetings' => 'HD meetings', 'collab' => 'Whiteboard & files', 'webinars' => 'Webinars', 'studio' => 'Live Studio', 'recording' => 'Recording', 'branding' => 'Your brand', 'registration' => 'Join forms & attendance', 'bookings' => 'Booking pages', 'devices' => 'Any device', 'payments' => 'GCash & PayPal'] as $id => $label)
+                @foreach (['meetings' => 'HD meetings', 'collab' => 'Whiteboard & files', 'webinars' => 'Webinars', 'streaming' => 'Live streaming', 'studio' => 'Live Studio', 'recording' => 'Recording', 'branding' => 'Your brand', 'registration' => 'Join forms & attendance', 'bookings' => 'Booking pages', 'devices' => 'Any device', 'payments' => 'GCash & PayPal'] as $id => $label)
                     <a href="#{{ $id }}" class="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:text-brand-700 hover:ring-brand-200">{{ $label }}</a>
                 @endforeach
             </nav>
@@ -41,7 +42,7 @@
             <div>
                 <p class="eyebrow"><x-lucide-video class="size-3.5" /> HD meetings</p>
                 <h2 id="meetings-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Video calls that just work, on any connection</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">Meetings of up to {{ $standardMax }} people connect browser to browser, so there is hardly any delay. For more people, make it a webinar of up to {{ $largestWebinar }}.</p>
+                <p class="mt-4 text-lg leading-8 text-ink-600">Meetings of up to {{ $standardMax }} people connect browser to browser, so there is hardly any delay. No meeting is cut off in the middle. For a bigger audience, run a webinar for up to {{ $webinar['maxPeople'] }}.</p>
                 <ul class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     @foreach ([
                         ['party-popper', 'Fun filters & beauty', 'Smooth away spots and redness, or try on hats, cat ears and shades from 100 filters that follow your face.'],
@@ -49,7 +50,7 @@
                         ['smile', 'Reactions', 'Quick reactions float across the stage for everyone.'],
                         ['presentation', 'Present slides', 'Show PowerPoint, Keynote or Google Slides decks on the stage. Anyone can expand a shared screen or deck to fill their own screen.'],
                         ['door-open', 'Lobby', 'Guests wait until you let them in.'],
-                        ['users', 'Up to ' . $standardMax . ' people', 'Everyone sees and hears everyone. ' . $starter['name'] . ' has no limit on how many meetings you hold.'],
+                        ['users', 'Up to ' . $standardMax . ' people', 'Everyone sees and hears everyone. ' . $free['name'] . ' is for 1-on-1 meetings, ' . Plans::monthlyLabel($free['monthlyMinutes']) . '; ' . $starter['name'] . ' holds ' . $starter['maxParticipants'] . ', with no monthly limit.'],
                     ] as [$icon, $title, $text])
                         <li class="flex gap-3">
                             <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
@@ -80,7 +81,7 @@
                     </li>
                 @endforeach
             </ul>
-            <p class="mt-6 text-center text-sm text-ink-500">Shared files count toward your storage: {{ collect($plans)->map(fn ($p) => Plans::storageLabel($p['storageMb']) . ' on ' . $p['name'])->implode(', ') }}, and more with credits.</p>
+            <p class="mt-6 text-center text-sm text-ink-500">Shared files count toward your storage: {{ collect($plans)->map(fn ($p) => Plans::storageLabel($p['storageMb']) . ' on ' . $p['name'])->implode(', ') }}.@if ($smallestPack) Need more? <a href="{{ route('pricing') }}#storage" class="font-semibold text-brand-700 hover:underline">Storage packs</a> start at {{ Plans::money($smallestPack['price']) }} for {{ $smallestPack['label'] }}.@endif</p>
         </div>
     </section>
 
@@ -90,12 +91,12 @@
             <div>
                 <p class="eyebrow"><x-lucide-presentation class="size-3.5" /> Webinars</p>
                 <h2 id="webinars-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Webinars you only pay for when you run one</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">Turn any room into a webinar. Speakers are on stage; everyone else watches in their browser, chats and reacts. Up to {{ $freeSize }} people it is free on {{ $starter['name'] }}. Bigger webinars of up to {{ $largestWebinar }} people use credits, from {{ $lowestCredit }} an hour for every {{ $pricing['viewersPerCredit'] }} viewers, with no monthly add-on.</p>
-                <a href="{{ route('pricing') }}#credits" class="btn btn-primary mt-8">Work out the cost <x-lucide-arrow-right class="size-4" /></a>
+                <p class="mt-4 text-lg leading-8 text-ink-600">Speakers are on stage; everyone else watches in their browser, chats and reacts. Up to {{ $webinar['maxPeople'] }} people for {{ WebinarTime::offer() }}, on any plan, with no monthly add-on. The price is the same however many people come, and the time you don't use stays for your next webinar.</p>
+                <a href="{{ route('pricing') }}#webinar-time" class="btn btn-primary mt-8">Work out the cost <x-lucide-arrow-right class="size-4" /></a>
             </div>
             <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 @foreach ([
-                    ['presentation', 'A stage for ' . \App\Services\Meet\WebinarStage::SEATS, 'Hosts and guests talk, show their camera and share their screen, ' . \App\Services\Meet\WebinarStage::SEATS . ' at a time.'],
+                    ['presentation', 'A stage for ' . WebinarStage::SEATS, 'Hosts and guests talk, show their camera and share their screen, ' . WebinarStage::SEATS . ' at a time. Practise before you go on air, for free.'],
                     ['video-off', 'A calm audience', 'The audience opens the link, types a name and watches, a few seconds behind the stage. Nobody talks over the speakers.'],
                     ['hand', 'Raise a hand', 'Let people up to talk yourself, or let the line move by itself: the next hand gets the next free seat.'],
                     ['message-square', 'Chat & reactions', 'Questions and reactions from everyone, live on the stage if you like.'],
@@ -107,6 +108,29 @@
                     </li>
                 @endforeach
             </ul>
+        </div>
+        <div class="container-page mt-16">
+            <h3 class="text-center text-2xl font-extrabold tracking-tight text-balance text-ink-900">Should it be a meeting or a webinar?</h3>
+            <p class="mx-auto mt-3 max-w-2xl text-center leading-7 text-ink-600">Each has its own page in Meetly, so you always know which one you are making.</p>
+            <x-marketing.meeting-or-webinar class="mx-auto mt-8 max-w-5xl" />
+        </div>
+    </section>
+
+    {{-- Live streaming --}}
+    <section id="streaming" class="pb-16 sm:pb-24" aria-labelledby="streaming-title">
+        <div class="container-page">
+            <div class="grid grid-cols-1 gap-8 rounded-[2rem] bg-brand-50 p-7 ring-1 ring-brand-100 sm:p-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center lg:gap-14">
+                <div>
+                    <p class="eyebrow"><x-lucide-radio class="size-3.5" /> Live streaming</p>
+                    <h2 id="streaming-title" class="mt-4 text-2xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-3xl">Go live on Facebook, YouTube and TikTok</h2>
+                    <p class="mt-3 leading-7 text-ink-600">Send your meeting or webinar, studio effects and all, to Facebook, YouTube, TikTok and other platforms. Your followers watch where they already are.</p>
+                </div>
+                <ul class="space-y-3 text-ink-700">
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Included in both plans, and it needs no webinar time</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Runs through Meetly Streamer, a small app for your Windows computer</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> On {{ $free['name'] }} the stream shows a small Meetly mark; on {{ $starter['name'] }} it does not</li>
+                </ul>
+            </div>
         </div>
     </section>
 
@@ -159,8 +183,12 @@
                 <p class="mt-4 text-lg leading-8 text-ink-600">The host presses record and Meetly captures the stage exactly as everyone sees it, studio effects included, with every voice, the music and the sound effects mixed in. The video is saved on your own computer.</p>
                 <ul class="mt-6 space-y-3 text-ink-700">
                     <li class="flex gap-3"><x-lucide-folder-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Saved as an MP4 in a folder you choose before you press Record. Meetly never uploads it or keeps a copy.</li>
+                    @if (\App\Services\Cloud\CloudSave::offered())
+                        <li class="flex gap-3" data-cloud-feature><x-lucide-cloud-upload class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Connect your Google Drive or Dropbox and a copy goes there too, straight from your browser.</li>
+                    @endif
                     <li class="flex gap-3"><x-lucide-shield-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Written to your computer as it records: a crash or a closed tab costs seconds, not the meeting.</li>
                     <li class="flex gap-3"><x-lucide-list-video class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your Recordings page lists each one with its meeting, date and length, so you can tell which file is which.</li>
+                    <li class="flex gap-3"><x-lucide-badge-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Included in every plan. On {{ $free['name'] }} the video shows a small Meetly mark; on {{ $starter['name'] }} it does not.</li>
                 </ul>
             </div>
         </div>
@@ -170,7 +198,7 @@
     <section id="branding" class="py-16 sm:py-24" aria-labelledby="branding-title">
         <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
             <div>
-                <p class="eyebrow"><x-lucide-palette class="size-3.5" /> Your brand · {{ $starter['name'] }}</p>
+                <p class="eyebrow"><x-lucide-palette class="size-3.5" /> Your brand</p>
                 <h2 id="branding-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Your logo and colours, from the invite to the meeting</h2>
                 <p class="mt-4 text-lg leading-8 text-ink-600">People who join your meetings and webinars see your business, not ours. Add your logo once, pick a colour theme or your own two colours, and Meetly uses them everywhere a guest looks.</p>
                 <ul class="mt-6 space-y-3 text-ink-700">
@@ -201,7 +229,7 @@
     {{-- Join forms, reminders, attendance, webhooks --}}
     <section id="registration" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="registration-title">
         <div class="container-page">
-            <x-marketing.section-heading :eyebrow="'Join forms & attendance · ' . $starter['name']" id="registration-title"
+            <x-marketing.section-heading eyebrow="Join forms & attendance" id="registration-title"
                 title="Know who is coming, and who came"
                 lead="Ask a few questions before people join a scheduled meeting or webinar, remind them before it starts, and take the list with you after." />
             <ul class="mx-auto mt-12 grid max-w-6xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -228,7 +256,7 @@
     <section id="bookings" class="py-16 sm:py-24" aria-labelledby="bookings-title">
         <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
             <div class="lg:order-2">
-                <p class="eyebrow"><x-lucide-calendar-check class="size-3.5" /> Booking pages · {{ $starter['name'] }}</p>
+                <p class="eyebrow"><x-lucide-calendar-check class="size-3.5" /> Booking pages</p>
                 <h2 id="bookings-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Let people book you, in their time. See it in yours.</h2>
                 <p class="mt-4 text-lg leading-8 text-ink-600">Share one link. Clients see your free times in their own time zone and pick one; Meetly creates the meeting and puts it on your list in Philippine time. No more "is that your 3 PM or mine?"</p>
                 <ul class="mt-6 space-y-3 text-ink-700">

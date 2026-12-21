@@ -11,7 +11,6 @@ use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetWebhooks;
 use App\Support\JoinBrand;
 use App\Support\MeetTime;
-use App\Support\PaidFeatures;
 use App\Support\Plans;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -22,7 +21,7 @@ use Throwable;
 use function Illuminate\Support\defer;
 
 /**
- * A meeting's join form (paid plans, MeetJoinForms), no login:
+ * A meeting's join form (MeetJoinForms), no login:
  *
  *   show   GET  /m/{code}/register          the form, in the host's brand
  *   store  POST /m/{code}/register          keeps the answers (one registration per e-mail; filling it in again
@@ -109,7 +108,7 @@ class MeetRegistrationController extends Controller
         if (MeetJoinForms::goesStraightIn($room)) {
             return redirect()->route('room', ['code' => $room->code, 'r' => $registration->token])->withCookie($cookie);
         }
-        if ($form['redirectUrl'] && PaidFeatures::allows(MeetRooms::owner($room), 'redirect')) {
+        if ($form['redirectUrl']) {
             return redirect()->away($form['redirectUrl'])->withCookie($cookie);
         }
 

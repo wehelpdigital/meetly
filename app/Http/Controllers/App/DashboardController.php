@@ -28,7 +28,7 @@ class DashboardController extends Controller
         $live = MeetRoom::active()->forUser($user->id)->where('status', 'live')->latest('lastActiveAt')->limit(3)->get();
 
         $recentSessions = MeetSession::query()
-            ->with('room:id,title,code,engine,delete_status')
+            ->with('room:id,title,code,mode,delete_status')
             ->where('usersId', $user->id)
             ->whereNotNull('endedAt')
             ->latest('startedAt')
@@ -52,7 +52,6 @@ class DashboardController extends Controller
         return view('app.dashboard', [
             'user' => $user,
             'summary' => $usage->summary($user),
-            'canUseLargeRooms' => $usage->canUseLargeRooms($user),
             'upcoming' => $upcoming,
             'live' => $live,
             'recentSessions' => $recentSessions,

@@ -106,7 +106,7 @@
                 @if (! empty($can['approve']))
                     <x-ui.card>
                         <h2 class="text-base font-bold text-ink-900">Approve</h2>
-                        <p class="mt-1 text-sm text-ink-600">The money is in: the plan or credits start right away.</p>
+                        <p class="mt-1 text-sm text-ink-600">The money is in: what they bought starts right away.</p>
                         <form method="POST" action="{{ route('admin.orders.approve', $token) }}" class="mt-4 space-y-3">
                             @csrf
                             <x-ui.input name="note" id="approve-note" label="Message to the customer (optional)" maxlength="1000" />

@@ -11,7 +11,6 @@ use App\Models\MeetSession;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetWebhooks;
 use App\Support\MeetTime;
-use App\Support\PaidFeatures;
 use App\Support\Plans;
 use App\Support\PublicUrl;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,7 +25,7 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * One meeting's own page (/meetings/{room}, the owner's), for what paid plans add:
+ * One meeting's or webinar's own page (/meetings/{room}, the owner's):
  *
  *   show                 People (who registered and who came in, by session), the join form, the webhook
  *   saveForm             the join form (on/off, intro, phone, questions), the thank-you link and e-mail reminders
@@ -36,14 +35,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   exportAttendance     everyone who came in, per session, as CSV
  *   cancelRegistration   takes someone off the list (their personal link stops working)
  *   deleteFile           deletes a file shared in the meeting's chat (frees the owner's storage)
- *
- * Free accounts see the page with the paid parts locked (the Files tab is on every plan).
  */
 class MeetingManageController extends Controller
 {
     public function show(Request $request, int $room): View
     {
-        $user = $request->user();
         $model = $this->room($request, $room);
         $form = MeetJoinForms::config($model);
         $reminders = MeetJoinForms::reminders($model);
@@ -52,15 +48,6 @@ class MeetingManageController extends Controller
 
         return view('meet.manage', [
             'room' => $model,
-            'paid' => [
-                'joinForm' => PaidFeatures::allows($user, 'joinForm'),
-                'reminders' => PaidFeatures::allows($user, 'reminders'),
-                'redirect' => PaidFeatures::allows($user, 'redirect'),
-                'attendance' => PaidFeatures::allows($user, 'attendance'),
-                'webhooks' => PaidFeatures::allows($user, 'webhooks'),
-            ],
-            'planName' => PaidFeatures::planName(),
-            'upgradeUrl' => route('billing.index').'#plans',
             'whenLabel' => $local ? $local->format('D, M j, Y · g:i A').($model->durationMinutes ? ' · '.Plans::minutesLabel((int) $model->durationMinutes) : '') : null,
             'form' => array_merge($form, ['fields' => array_map(fn (array $f) => $f + ['optionsText' => implode("\n", $f['options'])], $form['fields'])]),
             'reminders' => $reminders,
@@ -87,9 +74,6 @@ class MeetingManageController extends Controller
     public function saveForm(Request $request, int $room): RedirectResponse
     {
         $model = $this->room($request, $room);
-        if (! PaidFeatures::allows($request->user(), 'joinForm')) {
-            return $this->locked('Join forms');
-        }
         $data = Validator::make($request->all(), [
             'enabled' => ['nullable', 'boolean'],
             'intro' => ['nullable', 'string', 'max:300'],
@@ -125,9 +109,6 @@ class MeetingManageController extends Controller
     public function saveWebhook(Request $request, int $room): RedirectResponse
     {
         $model = $this->room($request, $room);
-        if (! PaidFeatures::allows($request->user(), 'webhooks')) {
-            return $this->locked('Webhooks');
-        }
         $data = $request->validateWithBag('webhook', [
             'webhookUrl' => ['nullable', 'string', 'max:500'],
             'regenerate' => ['nullable', 'boolean'],
@@ -151,9 +132,6 @@ class MeetingManageController extends Controller
     public function testWebhook(Request $request, int $room): RedirectResponse
     {
         $model = $this->room($request, $room);
-        if (! PaidFeatures::allows($request->user(), 'webhooks')) {
-            return $this->locked('Webhooks');
-        }
         if (! $model->webhookUrl) {
             return redirect()->to(route('meetings.show', $model->id).'#webhook')->with('error', 'Save a webhook URL first.');
         }
@@ -166,12 +144,9 @@ class MeetingManageController extends Controller
             ->with($result['ok'] ? 'success' : 'error', $result['ok'] ? 'Test sent: your server answered '.$result['status'].'.' : 'The test didn’t go through. '.$result['error']);
     }
 
-    public function exportRegistrations(Request $request, int $room): StreamedResponse|RedirectResponse
+    public function exportRegistrations(Request $request, int $room): StreamedResponse
     {
         $model = $this->room($request, $room);
-        if (! PaidFeatures::allows($request->user(), 'attendance')) {
-            return $this->locked('Exports');
-        }
         $fields = MeetJoinForms::config($model)['fields'];
 
         return $this->csv('registrations', $model, function ($out) use ($model, $fields) {
@@ -190,12 +165,9 @@ class MeetingManageController extends Controller
         });
     }
 
-    public function exportAttendance(Request $request, int $room): StreamedResponse|RedirectResponse
+    public function exportAttendance(Request $request, int $room): StreamedResponse
     {
         $model = $this->room($request, $room);
-        if (! PaidFeatures::allows($request->user(), 'attendance')) {
-            return $this->locked('Exports');
-        }
 
         return $this->csv('attendance', $model, function ($out) use ($model) {
             fputcsv($out, ['Session (PH time)', 'Name', 'E-mail', 'Phone', 'Role', 'Status', 'First came in (PH time)', 'Left (PH time)', 'Minutes in the room']);
@@ -228,11 +200,6 @@ class MeetingManageController extends Controller
     {
         return MeetMedia::active()->where('usersId', $room->usersId)->where('source', 'chat')
             ->where('meta->roomId', $room->id)->orderByDesc('id');
-    }
-
-    private function locked(string $what): RedirectResponse
-    {
-        return back()->with('error', $what.' come with the '.PaidFeatures::planName().' plan.');
     }
 
     /**

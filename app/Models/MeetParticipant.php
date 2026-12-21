@@ -11,12 +11,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * sha256 is stored.
  *
  *   seconds         every second this person was in the room (kept up to date on every poll)
- *   livekitSeconds  the seconds credits pay for: those spent while the room ran on LiveKit, and a
- *                   tenth of those spent watching a webinar of more than 10 people
- *   engine          how this visit is connected NOW: p2p | livekit (the room's engine, kept in step
- *                   whenever the room switches: MeetRooms::balanceEngine), or watch: a webinar's
+ *   livekitSeconds  until December 2026: the seconds credits paid for
+ *   engine          how this visit is connected NOW: p2p (to everyone else), or watch: a webinar's
  *                   audience, whose page plays the broadcast and asks the server only every half
- *                   minute, so it counts as present for longer (WATCHER_GONE_AFTER).
+ *                   minute, so it counts as present for longer (WATCHER_GONE_AFTER)
  *   stage           webinars: audience | next (the stage was full: their seat comes) | invited | on
  *   handAt          when this person raised a hand (null: hand down)
  *   stageAt         since when they are next, invited or on the stage

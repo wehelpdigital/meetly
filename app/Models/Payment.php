@@ -7,15 +7,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Meetly's copy of a checkout made in DS AXIS. DS AXIS owns the money and the
- * status; `applied_at` records that a paid payment's plan, credits or (retired)
- * hours were given. item_type: plan | credits | hours.
+ * status; `applied_at` records that what a paid payment bought was given.
+ * item_type: plan | hours (webinar time) | storage | credits (retired).
  */
 class Payment extends Model
 {
     public const OPEN = ['pending', 'review'];
 
     protected $fillable = [
-        'user_id', 'token', 'item_type', 'plan', 'months', 'packs', 'hours', 'credits', 'title', 'amount', 'currency', 'status',
+        'user_id', 'token', 'item_type', 'plan', 'months', 'packs', 'hours', 'credits', 'storage_pack', 'storage_mb', 'title', 'amount', 'currency', 'status',
         'method', 'reference', 'note', 'data', 'paid_at', 'applied_at',
     ];
 
@@ -26,6 +26,7 @@ class Payment extends Model
             'packs' => 'integer',
             'hours' => 'integer',
             'credits' => 'integer',
+            'storage_mb' => 'integer',
             'amount' => 'decimal:2',
             'data' => 'array',
             'paid_at' => 'datetime',
@@ -41,6 +42,16 @@ class Payment extends Model
     public function isOpen(): bool
     {
         return in_array($this->status, self::OPEN, true);
+    }
+
+    /** The part of the billing page that sells what this payment is for. */
+    public function billingSection(): string
+    {
+        return match ($this->item_type) {
+            'hours', 'credits' => 'webinar-time',
+            'storage' => 'storage',
+            default => 'plans',
+        };
     }
 
     public function statusLabel(): string

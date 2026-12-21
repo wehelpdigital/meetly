@@ -1,16 +1,19 @@
-@props(['title' => 'Dashboard', 'heading' => null, 'subheading' => null])
+@props(['title' => 'Dashboard', 'heading' => null, 'subheading' => null, 'area' => null])
+{{-- area: the menu item a page belongs to when its route name doesn't say so (a webinar's own page is meetings.show) --}}
 @php
     $user = auth()->user();
     $plan = $user->currentPlan();
     $nav = [
         ['Dashboard', 'dashboard', 'layout-dashboard', 'dashboard'],
         ['Meetings', 'meetings.index', 'video', 'meetings.*'],
+        ['Webinars', 'webinars.index', 'presentation', 'webinars.*'],
         ['Bookings', 'bookings.index', 'calendar-check', 'bookings.*'],
         ['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'],
         ['Billing', 'billing.index', 'credit-card', 'billing.*'],
-        ['Settings', 'settings.index', 'settings', 'settings.*|streaming.*'],
+        ['Settings', 'settings.index', 'settings', 'settings.*|streaming.*|cloud.*'],
         ['Help & support', 'support.index', 'life-buoy', 'support.*'],
     ];
+    $isIn = fn (string $pattern) => $area ? $pattern === $area . '.*' : request()->routeIs(...explode('|', $pattern));
     $initials = collect(explode(' ', trim($user->name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
 @endphp
 <!DOCTYPE html>
@@ -35,7 +38,7 @@
             </div>
             <nav class="flex-1 space-y-1 overflow-y-auto px-3" aria-label="App">
                 @foreach ($nav as [$label, $route, $icon, $pattern])
-                    @php($active = request()->routeIs($pattern))
+                    @php($active = $isIn($pattern))
                     <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
                         class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ $active ? 'bg-brand-50 text-brand-700' : 'text-ink-600 hover:bg-ink-50 hover:text-ink-900' }}">
                         <x-dynamic-component :component="'lucide-' . $icon" class="size-5 {{ $active ? 'text-brand-600' : 'text-ink-400 group-hover:text-ink-600' }}" />
@@ -48,14 +51,14 @@
                     <span class="text-xs font-bold tracking-wide text-white/75 uppercase">Your plan</span>
                     <span class="rounded-full bg-white/15 px-2 py-0.5 text-xs font-bold">{{ $plan['name'] }}</span>
                 </div>
-                <p class="mt-2 text-sm text-white/90">Up to <strong>{{ $plan['maxParticipants'] }}</strong> people per meeting</p>
+                <p class="mt-2 text-sm text-white/90">{{ \App\Support\Plans::peopleLabel((int) $plan['maxParticipants']) }}<br>{{ \App\Support\Plans::monthlyLabel((int) $plan['monthlyMinutes']) }}</p>
                 @if ($user->planEndsAt())
                     <p class="mt-1 text-xs text-white/70">Renews by {{ $user->planEndsAt()->format('M j, Y') }}</p>
                 @endif
                 @if ($plan['key'] === 'free')
                     <a href="{{ route('billing.index') }}#plans" class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Upgrade <x-lucide-arrow-right class="size-4" /></a>
                 @else
-                    <a href="{{ route('billing.index') }}#credits" class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Add credits <x-lucide-arrow-right class="size-4" /></a>
+                    <a href="{{ route('billing.index') }}#webinar-time" class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Buy webinar time <x-lucide-arrow-right class="size-4" /></a>
                 @endif
             </div>
         </aside>
@@ -128,8 +131,8 @@
         {{-- Phone bottom bar --}}
         <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-ink-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="App">
             <div class="mx-auto grid max-w-lg grid-cols-5 items-end px-2">
-                @foreach ([['Home', 'dashboard', 'layout-dashboard', 'dashboard'], ['Meetings', 'meetings.index', 'video', 'meetings.*']] as [$label, $route, $icon, $pattern])
-                    <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ request()->routeIs($pattern) ? 'text-brand-700' : 'text-ink-500' }}">
+                @foreach ([['Meetings', 'meetings.index', 'video', 'meetings.*'], ['Webinars', 'webinars.index', 'presentation', 'webinars.*']] as [$label, $route, $icon, $pattern])
+                    <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ $isIn($pattern) ? 'text-brand-700' : 'text-ink-500' }}">
                         <x-dynamic-component :component="'lucide-' . $icon" class="size-6" />{{ $label }}
                     </a>
                 @endforeach
@@ -137,8 +140,8 @@
                     @csrf
                     <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-brand-600 text-white shadow-glow" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
                 </form>
-                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|billing.*|support.*|bookings.*']] as [$label, $route, $icon, $pattern])
-                    <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ request()->routeIs(...explode('|', $pattern)) ? 'text-brand-700' : 'text-ink-500' }}">
+                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|cloud.*|billing.*|support.*|bookings.*']] as [$label, $route, $icon, $pattern])
+                    <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ $isIn($pattern) ? 'text-brand-700' : 'text-ink-500' }}">
                         <x-dynamic-component :component="'lucide-' . $icon" class="size-6" />{{ $label }}
                     </a>
                 @endforeach

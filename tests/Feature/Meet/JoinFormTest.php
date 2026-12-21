@@ -8,6 +8,7 @@ use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Models\User;
 use App\Services\Meet\MeetRooms;
+use App\Services\Meet\MeetWebhooks;
 use App\Support\PublicUrl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -34,7 +35,6 @@ class JoinFormTest extends TestCase
         Http::fake();
         Mail::fake();
         MeetRooms::flush();
-        $this->withoutLiveKit();
         $this->withoutDefer();
         PublicUrl::resolveUsing(fn () => ['93.184.216.34']);
     }
@@ -68,13 +68,11 @@ class JoinFormTest extends TestCase
         $this->get(route('room.register', $room->code))->assertOk()->assertSee('Company')->assertSee('Your role')->assertSee('Mobile number');
     }
 
-    public function test_a_free_owners_form_is_skipped(): void
+    public function test_the_form_works_on_free_too(): void
     {
         $room = $this->formRoom(User::factory()->create());
 
-        $this->get(route('room', $room->code))->assertOk();
-        $this->get(route('room.register', $room->code))->assertRedirect(route('room', $room->code));
-        $this->joinAsGuest($room);
+        $this->get(route('room', $room->code))->assertRedirect(route('room.register', $room->code));
     }
 
     public function test_registering_for_a_scheduled_meeting_remembers_the_guest_and_e_mails_their_link(): void
@@ -184,11 +182,11 @@ class JoinFormTest extends TestCase
         $this->assertTrue($room->fresh()->webhookLog['ok']);
     }
 
-    public function test_no_webhook_for_a_free_owner(): void
+    public function test_no_webhook_for_an_owner_on_hold(): void
     {
-        $room = $this->meetRoom(User::factory()->create(), ['webhookUrl' => 'https://hooks.example.com/meetly', 'webhookSecret' => 'secret']);
+        $room = $this->meetRoom(User::factory()->suspended()->create(), ['webhookUrl' => 'https://hooks.example.com/meetly', 'webhookSecret' => 'secret']);
 
-        $this->joinAsGuest($room);
+        MeetWebhooks::send($room, 'participant.joined', []);
 
         Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'hooks.example.com'));
     }
@@ -206,16 +204,16 @@ class JoinFormTest extends TestCase
         $this->assertTrue(PublicUrl::check('https://hooks.example.com/meetly')['ok']);
     }
 
-    public function test_the_join_screens_wear_a_paid_hosts_brand(): void
+    public function test_the_join_screens_wear_the_hosts_brand_when_they_want_it(): void
     {
         $brand = ['name' => 'Acme Coaching', 'primary' => '#0B6BCB', 'accent' => '#22C3B5', 'pageStyle' => 'brand', 'joinPages' => true];
-        $paid = $this->formRoom(User::factory()->onPlan('starter')->create(['brand' => $brand]));
-        $free = $this->meetRoom(User::factory()->create(['brand' => $brand]));
+        $branded = $this->formRoom(User::factory()->create(['brand' => $brand]));
+        $plain = $this->meetRoom(User::factory()->create(['brand' => ['joinPages' => false] + $brand]));
 
-        $this->get(route('room.register', $paid->code))->assertOk()->assertSee('Acme Coaching')->assertSee('--brand: #0B6BCB', false);
-        $registration = MeetRegistration::create(['roomId' => $paid->id, 'token' => MeetRegistration::newToken(), 'name' => 'Ana', 'email' => 'ana@example.com']);
-        $this->get(route('room', ['code' => $paid->code, 'r' => $registration->token]))->assertOk()->assertSee('mt-branded', false)->assertSee('Acme Coaching');
+        $this->get(route('room.register', $branded->code))->assertOk()->assertSee('Acme Coaching')->assertSee('--brand: #0B6BCB', false);
+        $registration = MeetRegistration::create(['roomId' => $branded->id, 'token' => MeetRegistration::newToken(), 'name' => 'Ana', 'email' => 'ana@example.com']);
+        $this->get(route('room', ['code' => $branded->code, 'r' => $registration->token]))->assertOk()->assertSee('mt-branded', false)->assertSee('Acme Coaching');
 
-        $this->get(route('room', $free->code))->assertOk()->assertDontSee('mt-branded', false);
+        $this->get(route('room', $plain->code))->assertOk()->assertDontSee('mt-branded', false);
     }
 }

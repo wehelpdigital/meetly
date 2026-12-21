@@ -544,8 +544,8 @@
     /**
      * The track the others get for my voice (M.micTrack): the microphone
      * itself, or the Studio mixer's mix of it with my extra audio inputs
-     * (meet-mixer.js). Both connections (meet-rtc / meet-livekit) send
-     * whatever M.micTrack is when 'local-tracks' fires.
+     * (meet-mixer.js). The connections (meet-rtc) send whatever M.micTrack is
+     * when 'local-tracks' fires.
      */
     M.refreshSend = function (force) {
         const want = (Meet.mixer && Meet.mixer.sendTrack ? Meet.mixer.sendTrack(M.micRaw) : M.micRaw) || null;
@@ -571,14 +571,13 @@
     };
 
     /**
-     * The camera. A large room sends at most 540p (LiveKit simulcasts it in
-     * smaller layers too); a standard room 720p. On a phone with no camera
-     * picked, the front or back camera is chosen by M.facing, and the old
-     * camera is let go first (phones cannot keep two open).
+     * The camera, at 720p. On a phone with no camera picked, the front or back
+     * camera is chosen by M.facing, and the old camera is let go first (phones
+     * cannot keep two open).
      */
     M.openCam = async function () {
         const id = M.prefs.camId;
-        const big = Meet.large ? { width: { ideal: 960 }, height: { ideal: 540 } } : { width: { ideal: 1280 }, height: { ideal: 720 } };
+        const big = { width: { ideal: 1280 }, height: { ideal: 720 } };
         const pick = id ? { deviceId: { exact: id } } : Meet.mobile ? { facingMode: { ideal: M.facing } } : {};
         if (Meet.mobile && M.camRaw) {
             M.camRaw.getTracks().forEach((t) => t.stop());

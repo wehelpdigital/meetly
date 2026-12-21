@@ -40,6 +40,7 @@
 
     Meet.canSpeak = function () {
         if (!W.on || Meet.isHost()) return true;
+        if (Meet.me.status === 'new') return !Meet.audienceFirst; // not in yet: the owner tries out their camera, a guest does not
         return !!(W.me && W.me.canPublish);
     };
     Meet.isOffStage = function (p) {

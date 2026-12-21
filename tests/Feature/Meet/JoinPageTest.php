@@ -26,7 +26,6 @@ class JoinPageTest extends TestCase
         parent::setUp();
         Http::fake();
         MeetRooms::flush();
-        $this->withoutLiveKit();
     }
 
     public function test_the_join_page_shows_the_code_form(): void
@@ -58,19 +57,18 @@ class JoinPageTest extends TestCase
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertSee('Design review')
             ->assertSee('meet-app/js/meet-rtc.js', false)
-            ->assertSee('meet-app/js/meet-engine.js', false)
-            ->assertDontSee('livekit-client.umd.js', false);
+            ->assertSee('meet-app/js/meet-engine.js', false);
 
         $config = $this->roomConfig($response->getContent());
         $this->assertNull($config['ticket']);
-        $this->assertNull($config['livekit']);
         $this->assertNull($config['webinar']);
-        $this->assertNull($config['creditsUrl']);
+        $this->assertNull($config['upgradeUrl']);
+        $this->assertNull($config['webinarTimeUrl']);
         $this->assertFalse($config['isOwner']);
         $this->assertTrue($config['hasPasscode']);
         $this->assertArrayNotHasKey('rec', $config);
         $this->assertArrayNotHasKey('roomId', $config);
-        $this->assertSame(3, $config['settings']['maxPeople']);
+        $this->assertSame(2, $config['settings']['maxPeople']);
         $this->assertTrue($config['watermark']);
     }
 
@@ -87,6 +85,7 @@ class JoinPageTest extends TestCase
         $this->assertSame(route('meet-rec.begin'), $config['rec']['begin']);
         $this->assertArrayNotHasKey('attach', $config['rec']); // recordings stay on the host's computer
         $this->assertSame(route('meetings.index'), $config['roomsUrl']);
+        $this->assertSame(route('billing.index').'#webinar-time', $config['webinarTimeUrl']);
         $this->assertSame(10, $config['settings']['maxPeople']);
         $this->assertFalse($config['watermark']);
     }
@@ -112,7 +111,7 @@ class JoinPageTest extends TestCase
 
     public function test_the_goodbye_screen_shows_the_hosts_logo_or_icon_to_everyone(): void
     {
-        $owner = User::factory()->onPlan('starter')->create(['brand' => ['goodbye' => 'heart']]);
+        $owner = User::factory()->create(['brand' => ['goodbye' => 'heart']]);
         $room = $this->meetRoom($owner);
 
         $this->get(route('room', $room->code))->assertOk()
@@ -129,15 +128,6 @@ class JoinPageTest extends TestCase
         $this->get(route('room', $room->code))->assertOk()
             ->assertSee('<div class="mt-pulse mt-pulse-quiet"><i class="bx bx-door-open"></i></div>', false)
             ->assertDontSee('mt-end-logo"', false);
-    }
-
-    public function test_a_free_hosts_goodbye_screen_keeps_meetlys_door(): void
-    {
-        $room = $this->meetRoom(User::factory()->create(['brand' => ['goodbye' => 'heart']]));
-
-        $this->get(route('room', $room->code))->assertOk()
-            ->assertSee('<div class="mt-pulse mt-pulse-quiet"><i class="bx bx-door-open"></i></div>', false)
-            ->assertDontSee('mt-end-icon', false);
     }
 
     public function test_a_missing_room_is_a_friendly_404(): void
@@ -188,53 +178,6 @@ class JoinPageTest extends TestCase
             ->assertSeeInOrder(['meet-app/js/meet-filters.js', 'meet-app/js/meet-beauty.js', 'meet-app/js/meet-media.js'], false);
     }
 
-    public function test_a_room_that_may_grow_knows_where_the_livekit_client_is(): void
-    {
-        $this->withLiveKit();
-        $room = $this->creditRoom(maxPeople: 40);
-
-        $response = $this->get(route('room', $room->code))
-            ->assertOk()
-            ->assertSee('meet-app/js/meet-rtc.js', false)
-            ->assertSee('meet-app/js/meet-livekit.js', false)
-            ->assertDontSee('<script src="'.url('meet-app/vendor/livekit-client.umd.js'), false);
-
-        $config = $this->roomConfig($response->getContent());
-        $this->assertSame('p2p', $config['engine']);
-        $this->assertTrue($config['livekit']['configured']);
-        $this->assertStringContainsString('meet-app/vendor/livekit-client.umd.js', $config['livekit']['clientUrl']);
-        $this->assertSame(16, $config['livekit']['maxTiles']);
-        $this->assertSame(40, $config['settings']['maxPeople']);
-        $this->assertSame(10, $config['freePeople']);
-    }
-
-    public function test_with_livekit_switched_off_the_room_loads_nothing_of_it(): void
-    {
-        $this->withLiveKit();
-        config(['meetly.livekit.enabled' => false]);
-        $room = $this->creditRoom(attributes: ['engine' => 'livekit', 'status' => 'live'], maxPeople: 40);
-
-        $response = $this->get(route('room', $room->code))->assertOk()
-            ->assertSee('meet-app/js/meet-rtc.js', false)
-            ->assertDontSee('meet-livekit.js', false)
-            ->assertDontSee('livekit-client.umd.js', false);
-
-        $config = $this->roomConfig($response->getContent());
-        $this->assertSame('p2p', $config['engine']);
-        $this->assertNull($config['livekit']);
-        $this->assertSame(10, $config['settings']['maxPeople']);
-    }
-
-    public function test_a_room_on_livekit_now_loads_its_client_at_once(): void
-    {
-        $this->withLiveKit();
-        $room = $this->creditRoom(attributes: ['engine' => 'livekit', 'status' => 'live']);
-
-        $response = $this->get(route('room', $room->code))->assertOk()->assertSee('livekit-client.umd.js', false);
-
-        $this->assertSame('livekit', $this->roomConfig($response->getContent())['engine']);
-    }
-
     public function test_a_webinar_page_knows_its_stage(): void
     {
         $room = $this->meetRoom(User::factory()->onPlan('starter')->create(), ['mode' => 'webinar']);
@@ -247,8 +190,7 @@ class JoinPageTest extends TestCase
 
         $config = $this->roomConfig($response->getContent());
         $this->assertSame('webinar', $config['mode']);
-        $this->assertSame(['seats' => 10, 'startsAt' => null, 'viewersPerCredit' => 10], $config['webinar']);
-        $this->assertNull($config['livekit'], 'A webinar’s audience watches the broadcast, not LiveKit.');
+        $this->assertSame(['seats' => 10, 'startsAt' => null], $config['webinar']);
         $this->assertNotEmpty($config['api']['stage']);
     }
 

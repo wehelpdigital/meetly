@@ -18,9 +18,8 @@ use Tests\TestCase;
 /**
  * A webinar's broadcast (POST cast, for the owner's page): where to put the
  * feed and the pieces, taking over from another tab, a break, the end; what
- * the audience's page is told; that nothing stays in the storage; and the
- * credits an audience of more than 10 uses (a tenth of a credit an hour each,
- * only while it is on the air).
+ * the audience's page is told; and that nothing stays in the storage. What it
+ * costs the owner is MeetMeterTest.
  */
 class WebinarCastTest extends TestCase
 {
@@ -34,7 +33,6 @@ class WebinarCastTest extends TestCase
         Storage::fake(MediaStorage::diskName());
         MeetRooms::flush();
         $this->freezeSecond();
-        $this->withoutLiveKit();
     }
 
     private function webinar(): MeetRoom
@@ -246,91 +244,5 @@ class WebinarCastTest extends TestCase
         $this->travel(3)->minutes();
         WebinarCast::sweep();
         MediaStorage::disk()->assertMissing($left);
-    }
-
-    public function test_a_large_audience_uses_a_tenth_of_a_credit_an_hour_each_while_it_is_on_the_air(): void
-    {
-        $room = $this->creditRoom(attributes: ['mode' => 'webinar'], maxPeople: 200);
-        $host = $this->joinAsHost($room);
-        $viewers = $this->fillWithGuests($room, 11);
-        $used = fn () => (int) MeetParticipant::where('roomId', $room->id)->sum('livekitSeconds');
-        $halfMinute = function () use ($host, $viewers): TestResponse {
-            $this->travel(20)->seconds();
-            $this->poll($host)->assertOk();
-            collect($viewers)->each(fn (array $viewer) => $this->poll($viewer)->assertOk());
-
-            return $this->poll($host)->assertOk();
-        };
-
-        // backstage: the audience waits for nothing
-        $halfMinute()->assertJsonPath('data.credits.large', false);
-        $this->assertSame(0, $used());
-
-        // on the air: 11 viewers × 20 s ÷ 10; the stage is free
-        $this->cast($host, ['action' => 'start'])->assertOk();
-        $halfMinute()->assertJsonPath('data.credits.large', true)->assertJsonPath('data.credits.people', 12);
-        $this->assertSame(22, $used());
-        $this->assertSame(0, (int) MeetParticipant::where('peerId', $host['peerId'])->value('livekitSeconds'));
-
-        // a break is free again
-        $this->cast($host, ['action' => 'pause'])->assertOk();
-        $halfMinute()->assertJsonPath('data.credits.large', false);
-        $this->assertSame(22, $used());
-    }
-
-    public function test_up_to_ten_people_are_free(): void
-    {
-        $room = $this->creditRoom(attributes: ['mode' => 'webinar'], maxPeople: 200);
-        $host = $this->joinAsHost($room);
-        $viewers = $this->fillWithGuests($room, 9);
-        $this->cast($host, ['action' => 'start'])->assertOk();
-
-        $this->travel(20)->seconds();
-        $this->poll($host)->assertOk()->assertJsonPath('data.credits.large', false);
-        collect($viewers)->each(fn (array $viewer) => $this->poll($viewer)->assertOk());
-
-        $this->assertSame(0, (int) MeetParticipant::where('roomId', $room->id)->sum('livekitSeconds'));
-    }
-
-    public function test_the_webinar_ends_some_minutes_after_the_credits_ran_out(): void
-    {
-        $room = $this->creditRoom(attributes: ['mode' => 'webinar'], maxPeople: 200, credits: 1);
-        $host = $this->joinAsHost($room);
-        $viewers = $this->fillWithGuests($room, 12);
-        $this->cast($host, ['action' => 'start'])->assertOk();
-        $this->spendLargeRoomMinutes($room, 60);
-
-        $minute = function () use ($host, $viewers): array {
-            $this->travel(20)->seconds();
-            $answer = $this->poll($host)->assertOk()->json('data');
-            collect($viewers)->each(fn (array $viewer) => $this->poll($viewer)->assertOk());
-
-            return $answer;
-        };
-        $minute();
-        $answer = $minute();
-        $this->assertSame('credits', $answer['limit']['reason']);
-        $this->assertTrue($answer['credits']['grace']);
-        $this->assertStringContainsString('webinar ends', $answer['limit']['message']);
-
-        for ($i = 0; $i < 20 && ($answer['status'] ?? '') === 'in'; $i++) {
-            $answer = $minute();
-        }
-        $this->assertSame('credits', $this->liveRun($room)->endReason);
-        $this->assertSame('ended', $this->liveRun($room)->castState);
-    }
-
-    public function test_a_webinar_holds_two_hundred_without_livekit_and_a_meeting_needs_it_to_grow(): void
-    {
-        $owner = User::factory()->onPlan('starter')->create();
-        $webinar = $this->creditRoom($owner, ['mode' => 'webinar'], maxPeople: 200);
-        $meeting = $this->creditRoom($owner, maxPeople: 100, credits: 0);
-
-        $this->assertSame(200, MeetRooms::maxPeople($webinar));
-        $this->assertSame(10, MeetRooms::maxPeople($meeting));
-
-        $this->withLiveKit();
-        MeetRooms::flush();
-        $this->assertSame(100, MeetRooms::maxPeople($meeting));
     }
 }

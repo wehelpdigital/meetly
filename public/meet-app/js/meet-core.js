@@ -17,19 +17,15 @@
  * Classic script, no build step. Order on the page: Studio's compositor
  * (studio-core/-render/-fx/-stickers/-decor/-calendar/-occasions), then
  * meet-core, meet-sfx, meet-backgrounds, meet-media, then the connections
- * (meet-rtc: browser to browser, up to 10 people; meet-livekit: LiveKit for
- * bigger rooms; both with the same Meet.rtc interface) and meet-engine, which
- * picks the one the server says and switches in place when the room grows or
- * shrinks, then meet-stage, meet-recorder, meet-ui and meet-webinar. A
- * webinar's audience is on neither: meet-watch plays the broadcast the
- * owner's page makes (meet-cast).
+ * (meet-rtc: browser to browser, up to 10 people) and meet-engine, then
+ * meet-stage, meet-recorder, meet-ui and meet-webinar. A webinar's audience
+ * is connected to nobody: meet-watch plays the broadcast the owner's page
+ * makes (meet-cast), and meet-engine moves a guest from one to the other, in
+ * place, when they come up to the stage or step down.
  *
- *   Meet.large             the room runs on LiveKit right now (meet-engine keeps
- *                          it up to date): fast events go over its data
- *                          messages, so the poll (presence, billing) runs slower
- *   events 'limit' (limit, credits) on every poll: the plan's countdown in the
- *                          last 5 minutes, and (hosts of rooms that use
- *                          credits) the credits left: meet-engine shows them
+ *   events 'limit' (limit, meter) on every poll: the countdown in the last 5
+ *                          minutes, and (hosts) the webinar time and free
+ *                          minutes left: meet-engine shows them
  *          'poll' (data)   every poll's answer while in the room (the stage
  *                          of a webinar: meet-webinar)
  */
@@ -73,8 +69,6 @@
     // nobody's camera)
     // ------------------------------------------------------------------
 
-    /** On LiveKit right now (meet-livekit.js) or browser to browser (meet-rtc.js): meet-engine.js follows the server. */
-    Meet.large = C.engine === 'livekit';
     /** A webinar (meet-webinar.js): guests join the audience with just a name and talk only on the stage. */
     Meet.webinar = !!C.webinar;
     /** A guest of a webinar (the owner hosts): no camera or microphone check before joining. */
@@ -346,8 +340,7 @@
                 }
                 if (!polling) break;
                 const waiting = Meet.me.status === 'waiting';
-                // a large room's fast events travel over LiveKit's data messages: the poll is for presence, chat backup and billing
-                let gap = waiting ? (Meet.webinar ? 6000 + Math.random() * 2000 : 2000) : Meet.large ? (document.hidden ? 4000 : 2500) : Date.now() < Meet.fastUntil ? 350 : document.hidden ? 1600 : 1000;
+                let gap = waiting ? (Meet.webinar ? 6000 + Math.random() * 2000 : 2000) : Date.now() < Meet.fastUntil ? 350 : document.hidden ? 1600 : 1000;
                 if (!waiting && Meet.pollGap) gap = Meet.pollGap() || gap;
                 if (fails) gap = Math.min(10000, 1000 * Math.pow(1.6, fails));
                 const wait = Math.max(60, gap - (Date.now() - started));
@@ -386,7 +379,7 @@
             Meet.emit('epoch', d.epochMs);
         }
         told(d);
-        Meet.emit('limit', d.limit || null, d.credits || null);
+        Meet.emit('limit', d.limit || null, d.meter || null);
         if (Array.isArray(d.waiting)) {
             const changed = JSON.stringify(d.waiting.map((w) => w.peerId)) !== JSON.stringify(Meet.waiting.map((w) => w.peerId));
             Meet.waiting = d.waiting;

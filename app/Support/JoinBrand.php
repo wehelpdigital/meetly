@@ -9,13 +9,12 @@ use App\Services\Media\MediaStorage;
  * The host's brand on the pages guests see before a meeting: the room's join
  * screen, the join / registration form, booking pages and the e-mails those
  * send. It is the Studio brand (Settings > Brand: name, tagline, logo, main and
- * accent colours) plus a colour theme and a page style, and it needs a paid
- * plan (PaidFeatures 'branding') with "Use on join pages" left on. Without it
- * the pages keep Meetly's look.
+ * accent colours) plus a colour theme and a page style, with "Use on join
+ * pages" left on. Without it the pages keep Meetly's look.
  *
  * The goodbye screen ("You left the meeting", "The meeting has ended") shows
  * the host's pick from Settings > Brand: their logo or one of GOODBYE_ICONS.
- * It needs the paid plan too, but not "Use on join pages".
+ * It does not need "Use on join pages".
  */
 final class JoinBrand
 {
@@ -58,7 +57,7 @@ final class JoinBrand
      */
     public static function for(?User $owner): ?array
     {
-        if (! $owner || ! PaidFeatures::allows($owner, 'branding')) {
+        if (! $owner || $owner->isSuspended()) {
             return null;
         }
         $brand = $owner->brandSettings();
@@ -81,14 +80,14 @@ final class JoinBrand
     }
 
     /**
-     * The picture on a host's goodbye screen, or null for Meetly's door (no paid plan, the door picked,
+     * The picture on a host's goodbye screen, or null for Meetly's door (the door picked,
      * or the logo picked with no logo uploaded).
      *
      * @return array{icon: ?string, logoUrl: ?string, name: string}|null
      */
     public static function goodbye(?User $owner): ?array
     {
-        if (! $owner || ! PaidFeatures::allows($owner, 'branding')) {
+        if (! $owner || $owner->isSuspended()) {
             return null;
         }
         $brand = $owner->brandSettings();

@@ -20,9 +20,9 @@ use Illuminate\Notifications\Notifiable;
  * `is_admin` opens /admin (never mass-assigned: meetly:admin or an admin grants it)
  * and lifts the plan's limits for meetings of up to 10 people (hasNoLimits): an admin works
  * with Plans::unlimited() whatever plan they hold, while planKey() stays their real plan for
- * billing and DS AXIS. Bigger rooms use credits, as on any paid plan.
+ * billing and DS AXIS. Bigger webinars use webinar time, as on any plan.
  */
-#[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'last_seen_at', 'axis_synced_at', 'usage_settled_at'])]
+#[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'last_seen_at', 'axis_synced_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -43,7 +43,6 @@ class User extends Authenticatable implements MustVerifyEmail
             'plan_ends_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'axis_synced_at' => 'datetime',
-            'usage_settled_at' => 'datetime',
             'brand' => 'array',
             'is_admin' => 'boolean',
         ];
@@ -105,7 +104,12 @@ class User extends Authenticatable implements MustVerifyEmail
     /** The plan in effect now, with its limits (see config/plans.php); an admin's is Plans::unlimited(). */
     public function currentPlan(): array
     {
-        return $this->hasNoLimits() ? Plans::unlimited() : Plans::get($this->planKey());
+        if ($this->hasNoLimits()) {
+            return Plans::unlimited();
+        }
+        $key = $this->planKey();
+
+        return $key === 'free' ? Plans::freeFor($this) : Plans::get($key);
     }
 
     public function planEndsAt(): ?CarbonInterface
@@ -113,7 +117,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->planKey() === 'free' ? null : $this->plan_ends_at;
     }
 
-    /** On a paid plan now, or an admin (who gets everything a paid plan unlocks). */
+    /** On a paid plan now, or an admin. */
     public function isPaying(): bool
     {
         return $this->planKey() !== 'free' || $this->hasNoLimits();
@@ -146,7 +150,7 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * The brand: the Studio's (lower thirds, frames, colours in the meeting room) and, on a paid plan, the
+     * The brand: the Studio's (lower thirds, frames, colours in the meeting room) and the
      * guest pages' (App\Support\JoinBrand): theme (a ready-made colour pair, or custom), pageStyle
      * (light | dark | brand), joinPages (use it on join, registration and booking pages) and goodbye (the picture
      * on the screen people see when they leave or the meeting ends: door, logo or a JoinBrand::GOODBYE_ICONS key).

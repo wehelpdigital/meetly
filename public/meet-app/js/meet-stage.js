@@ -24,10 +24,9 @@
  *          ctas: calls to action (subscribe, like, comment, follow...) and when they show (meet-cta.js)}
  *
  * Meetly: the fallback look is Meetly's (violet #6E5BFF, coral #FF5C4D, ink
- * #0F1024, Plus Jakarta Sans); a Free plan's recording carries a small
- * "Made with Meetly" mark (C.watermark, drawn while this browser records);
- * a large room shows at most C.livekit.maxTiles cameras (the speaker, the
- * spotlight and me first), the rest stay in the people list.
+ * #0F1024, Plus Jakarta Sans); a Free plan's recordings and live videos carry
+ * a small "Made with Meetly" mark (C.watermark, drawn while this browser
+ * records or sends the meeting live).
  */
 (function () {
     'use strict';
@@ -134,8 +133,8 @@
 
     /**
      * Everything that could be on stage, in order: [{key, kind: cam|screen|media, ...}].
-     * opts.all: also the people taken off the stage and those a large room leaves out
-     * (a Studio source can show any one person: meet-scenes.js).
+     * opts.all: also the people taken off the stage (a Studio source can show
+     * any one person: meet-scenes.js).
      */
     S.sources = function (opts) {
         const all = !!(opts && opts.all);
@@ -176,7 +175,6 @@
                 out.push({ key, kind: x.kind === 'cam2' ? 'cam2' : 'screen', phone: !!x.phone, self, owner: src.name, name: x.kind === 'cam2' ? src.name : (src.name || 'Someone') + (x.phone ? '’s phone' : '’s screen'), el: ready(v) ? v : null });
             }
         }
-        if (!all) capTiles(out);
         for (const m of sc.media || []) {
             const key = 'media:' + m.id;
             if (hidden.has(key) || m.onStage === false) continue;
@@ -185,28 +183,6 @@
         }
         return out;
     };
-
-    /**
-     * A large room: at most maxTiles cameras on the stage. Kept first: the
-     * spotlight, me, whoever is talking (or talked last), raised hands, then
-     * the earliest to join. The others drop off the stage (their video is not
-     * even downloaded: meet-livekit.js pauses what is not drawn).
-     */
-    const recentSpeakers = new Map();
-    function capTiles(out) {
-        const max = (C.livekit && C.livekit.maxTiles) || 0;
-        if (!max) return;
-        const cams = out.filter((s) => s.kind === 'cam');
-        if (cams.length <= max) return;
-        const now = Date.now();
-        for (const k of Meet.levels.speaking) recentSpeakers.set(k === 'me' ? Meet.me.peerId : k, now);
-        const sp = S.scene.spotlight;
-        const rank = (s) => (s.key === sp ? 1e13 : 0) + (s.self ? 1e12 : 0) + (recentSpeakers.get(s.key) || 0) + (s.hand ? 1e11 : 0) + (s.el ? 1e9 : 0);
-        const keep = new Set(cams.slice().sort((a, b) => rank(b) - rank(a)).slice(0, max).map((s) => s.key));
-        for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === 'cam' && !keep.has(out[i].key)) out.splice(i, 1);
-        S.offStage = cams.length - keep.size;
-    }
-    S.offStage = 0;
 
     // ------------------------------------------------------------------
     // Layouts: target rectangles (px) for each visible source
@@ -885,10 +861,12 @@
 
     /**
      * "Made with Meetly" (Free plan), bottom right, while this browser
-     * records: the saved video carries it; the live stage does not.
+     * records or goes live to other platforms: that video carries it; the
+     * meeting itself, and a webinar's audience inside Meetly, do not need it.
      */
+    const marked = () => !!C.watermark && ((Meet.live && Meet.live.running()) || (Meet.recorder && ['starting', 'recording', 'paused'].includes(Meet.recorder.state)));
     function drawWatermark(g) {
-        if (!C.watermark || !Meet.recorder || (Meet.recorder.state !== 'recording' && Meet.recorder.state !== 'paused' && Meet.recorder.state !== 'starting')) return;
+        if (!marked()) return;
         const W = S.W, H = S.H;
         const px = H * 0.024, m = H * 0.03;
         const label = 'Made with Meetly';

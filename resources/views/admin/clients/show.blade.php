@@ -1,11 +1,11 @@
 @php
-    use App\Support\Credits;
     use App\Support\Plans;
+    use App\Support\WebinarTime;
     $me = auth()->user();
     $isMe = $me->is($client);
     $plan = $summary['plan'];
-    $credits = $summary['credits'];
-    $large = $summary['largeRoom'];
+    $webinar = $summary['webinar'];
+    $meeting = $summary['meeting'];
 @endphp
 <x-layouts.admin :title="$client->name">
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -38,7 +38,7 @@
                 <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-3">
                     <div><dt class="text-xs text-ink-500">Plan</dt><dd class="font-semibold text-ink-900">{{ $plan['name'] }}</dd></div>
                     <div><dt class="text-xs text-ink-500">Plan ends</dt><dd class="font-semibold text-ink-900">{{ $client->planEndsAt()?->format('M j, Y') ?? '—' }}</dd></div>
-                    <div><dt class="text-xs text-ink-500">Credits left</dt><dd class="font-semibold text-ink-900">{{ Credits::label($credits['left']) }}</dd></div>
+                    <div><dt class="text-xs text-ink-500">Webinar time left</dt><dd class="font-semibold text-ink-900">{{ $webinar['left'] > 0 ? Plans::minutesLabel($webinar['left']) : 'None' }}</dd></div>
                     <div><dt class="text-xs text-ink-500">Phone</dt><dd class="font-semibold text-ink-900">{{ $client->phone ?: '—' }}</dd></div>
                     <div><dt class="text-xs text-ink-500">Joined</dt><dd class="font-semibold text-ink-900">{{ $client->created_at?->format('M j, Y') }}</dd></div>
                     <div><dt class="text-xs text-ink-500">Last seen</dt><dd class="font-semibold text-ink-900">{{ $client->last_seen_at?->diffForHumans() ?? '—' }}</dd></div>
@@ -50,33 +50,33 @@
             <x-ui.card>
                 <h2 class="text-base font-bold text-ink-900">Usage this period</h2>
                 <div class="mt-4 space-y-4 text-sm">
-                    @foreach ([
+                    @foreach (array_filter([
+                        $meeting['cap'] !== null ? ['Meeting minutes', number_format($meeting['used']), number_format($meeting['cap']), $meeting['percent']] : null,
                         ['Storage', Plans::storageLabel((int) round($summary['storage']['used'] / 1048576)), Plans::storageLabel((int) round($summary['storage']['cap'] / 1048576)), $summary['storage']['percent']],
-                        ['Transcripts', $summary['transcription']['used'] . ' min', $summary['transcription']['cap'] . ' min', $summary['transcription']['percent']],
-                    ] as [$label, $used, $cap, $percent])
+                    ]) as [$label, $used, $cap, $percent])
                         <div>
                             <div class="flex justify-between"><span class="font-semibold text-ink-800">{{ $label }}</span><span class="text-ink-500">{{ $used }} of {{ $cap }}</span></div>
                             <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-ink-100"><div class="h-full rounded-full {{ $percent >= 100 ? 'bg-accent-500' : 'bg-brand-500' }}" style="width: {{ $percent }}%"></div></div>
                         </div>
                     @endforeach
-                    <p class="text-ink-600">Large-room time this period: <strong class="text-ink-900">{{ number_format($large['used']) }} person-minutes</strong> ({{ Credits::label($credits['used']) }} used).</p>
+                    <p class="text-ink-600">Webinar time used this period: <strong class="text-ink-900">{{ Plans::minutesLabel($webinar['used']) }}</strong>.</p>
                 </div>
             </x-ui.card>
 
             <x-ui.card padding="p-0">
-                <h2 class="px-5 pt-5 text-base font-bold text-ink-900 sm:px-6">Credit lots</h2>
-                @if (empty($credits['lots']))
-                    <p class="px-5 py-5 text-sm text-ink-500 sm:px-6">No unused credits.</p>
+                <h2 class="px-5 pt-5 text-base font-bold text-ink-900 sm:px-6">Webinar time</h2>
+                @if (empty($webinar['lots']))
+                    <p class="px-5 py-5 text-sm text-ink-500 sm:px-6">No unused webinar time.</p>
                 @else
                     <div class="mt-3 overflow-x-auto">
                         <table class="w-full min-w-[520px] text-left text-sm">
-                            <thead class="border-y border-ink-100 bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase"><tr><th class="px-6 py-2.5">From</th><th class="px-3 py-2.5">Credits</th><th class="px-3 py-2.5">Left</th><th class="px-6 py-2.5">Expires</th></tr></thead>
+                            <thead class="border-y border-ink-100 bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase"><tr><th class="px-6 py-2.5">From</th><th class="px-3 py-2.5">Time</th><th class="px-3 py-2.5">Left</th><th class="px-6 py-2.5">Expires</th></tr></thead>
                             <tbody class="divide-y divide-ink-100">
-                                @foreach ($credits['lots'] as $lot)
+                                @foreach ($webinar['lots'] as $lot)
                                     <tr>
                                         <td class="px-6 py-3"><span class="font-semibold text-ink-800">{{ $lot['source'] === 'payment' ? 'Bought' : 'Given by support' }}</span>@if ($lot['note'])<p class="text-xs text-ink-500">{{ $lot['note'] }}</p>@endif</td>
-                                        <td class="px-3 py-3 text-ink-700">{{ Credits::label($lot['credits']) }}</td>
-                                        <td class="px-3 py-3 font-semibold text-ink-900">{{ Credits::label($lot['left']) }}</td>
+                                        <td class="px-3 py-3 text-ink-700">{{ Plans::minutesLabel($lot['minutes']) }}</td>
+                                        <td class="px-3 py-3 font-semibold text-ink-900">{{ Plans::minutesLabel($lot['left']) }}</td>
                                         <td class="px-6 py-3 text-ink-600">{{ $lot['expiresAt']->format('M j, Y') }}</td>
                                     </tr>
                                 @endforeach
@@ -221,17 +221,17 @@
                 </x-ui.card>
 
                 <x-ui.card>
-                    <h2 class="text-base font-bold text-ink-900">Credits</h2>
-                    <p class="mt-1 text-sm text-ink-600">Balance: <strong class="text-ink-900">{{ Credits::label($credits['left']) }}</strong></p>
-                    <form method="POST" action="{{ route('admin.clients.credits', $client) }}" class="mt-4 space-y-3">
+                    <h2 class="text-base font-bold text-ink-900">Webinar time</h2>
+                    <p class="mt-1 text-sm text-ink-600">Balance: <strong class="text-ink-900">{{ $webinar['left'] > 0 ? Plans::minutesLabel($webinar['left']) : 'none' }}</strong></p>
+                    <form method="POST" action="{{ route('admin.clients.webinar-time', $client) }}" class="mt-4 space-y-3">
                         @csrf
                         <div class="grid grid-cols-2 gap-3">
-                            <x-ui.input name="credits" type="number" label="Credits" bag="credits" required min="-100000" max="100000" step="1" placeholder="e.g. 20 or -5" :value="old('credits')" />
-                            <x-ui.input name="valid_days" type="number" label="Valid for (days)" bag="credits" min="1" max="3650" :value="old('valid_days', Credits::pricing()['validDays'])" />
+                            <x-ui.input name="hours" type="number" label="Hours" bag="time" required min="-1000" max="1000" step="0.5" placeholder="e.g. 2 or -0.5" :value="old('hours')" />
+                            <x-ui.input name="valid_days" type="number" label="Valid for (days)" bag="time" min="1" max="3650" :value="old('valid_days', WebinarTime::pricing()['validDays'])" />
                         </div>
-                        <x-ui.input name="reason" id="credits-reason" label="Reason" bag="credits" required maxlength="250" placeholder="e.g. Webinar dropped for 20 minutes" :value="old('reason')" />
-                        <p class="text-xs text-ink-500">A minus number takes credits off the unused part, oldest-expiring first.</p>
-                        <x-ui.button type="submit" icon="coins">Change credits</x-ui.button>
+                        <x-ui.input name="reason" id="time-reason" label="Reason" bag="time" required maxlength="250" placeholder="e.g. Webinar dropped for 20 minutes" :value="old('reason')" />
+                        <p class="text-xs text-ink-500">A minus number takes unused time off, starting with what ends first.</p>
+                        <x-ui.button type="submit" icon="hourglass">Change webinar time</x-ui.button>
                     </form>
                 </x-ui.card>
 

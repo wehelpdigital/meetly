@@ -67,13 +67,13 @@ class StreamerTest extends TestCase
         $this->withToken($second)->postJson(route('streamer.ready'), $body)->assertOk();
     }
 
-    public function test_a_wrong_code_or_an_unpaid_account_is_not_signed_in(): void
+    public function test_a_wrong_code_or_an_account_on_hold_is_not_signed_in(): void
     {
         $this->postJson(route('streamer.activate'), $this->device('MTLY-AAAAA-BBBBB-CCCCC-DDDDD'))->assertUnprocessable()->assertJsonPath('success', false);
 
-        $free = StreamLicense::factory()->for(User::factory()->create())->create();
-        $this->postJson(route('streamer.activate'), $this->device($free->code))->assertForbidden();
-        $this->assertFalse($free->fresh()->isActivated());
+        $onHold = StreamLicense::factory()->for(User::factory()->suspended()->create())->create();
+        $this->postJson(route('streamer.activate'), $this->device($onHold->code))->assertForbidden();
+        $this->assertFalse($onHold->fresh()->isActivated());
     }
 
     public function test_start_and_stop_tell_meetly_where_the_app_listens(): void
@@ -90,11 +90,13 @@ class StreamerTest extends TestCase
         $this->assertFalse($license->refresh()->isReady());
     }
 
-    public function test_an_account_whose_plan_ended_cannot_start_the_app(): void
+    public function test_the_app_starts_on_free_but_not_for_an_account_on_hold(): void
     {
-        $host = User::factory()->onPlan('starter')->create(['plan_ends_at' => now()->subDay()]);
+        $host = User::factory()->create();
         StreamLicense::factory()->for($host)->ready(self::TOKEN)->create();
+        $this->withToken(self::TOKEN)->postJson(route('streamer.ready'), ['ready' => true, 'port' => 47811])->assertOk();
 
+        $host->forceFill(['status' => 'suspended'])->save();
         $this->withToken(self::TOKEN)->postJson(route('streamer.ready'), ['ready' => true, 'port' => 47811])->assertForbidden();
     }
 

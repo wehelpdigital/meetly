@@ -1,7 +1,7 @@
 @php
-    use App\Support\Credits;
+    use App\Support\Plans;
 @endphp
-<x-layouts.admin title="Clients" heading="Clients" subheading="Every Meetly account. Open one to see its plan, credits and usage, and to help them.">
+<x-layouts.admin title="Clients" heading="Clients" subheading="Every Meetly account. Open one to see its plan, webinar time and usage, and to help them.">
     <x-ui.card class="mb-6">
         <form method="GET" action="{{ route('admin.clients.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))_auto]">
             <div>
@@ -29,7 +29,7 @@
             </div>
             <div class="flex flex-wrap items-end gap-x-4 gap-y-2 sm:col-span-2 lg:col-span-1">
                 <label class="flex items-center gap-2 py-2.5 text-sm font-semibold text-ink-700"><input type="checkbox" name="admin" value="1" class="checkbox" @checked($filters['admin'])> Admins</label>
-                <label class="flex items-center gap-2 py-2.5 text-sm font-semibold text-ink-700"><input type="checkbox" name="credits" value="1" class="checkbox" @checked($filters['credits'])> Has credits</label>
+                <label class="flex items-center gap-2 py-2.5 text-sm font-semibold text-ink-700"><input type="checkbox" name="time" value="1" class="checkbox" @checked($filters['time'])> Has webinar time</label>
                 <x-ui.button type="submit" icon="filter">Filter</x-ui.button>
             </div>
         </form>
@@ -51,7 +51,7 @@
                             <div class="min-w-0">
                                 <p class="truncate font-semibold text-ink-900">{{ $client->name }} @if ($client->is_admin)<x-ui.badge color="dark">Admin</x-ui.badge>@endif</p>
                                 <p class="truncate text-xs text-ink-500">{{ $client->email }}</p>
-                                <p class="mt-1 text-xs text-ink-600">{{ $client->currentPlan()['name'] }} · {{ Credits::label(Credits::fromMinutes((int) $client->credit_minutes)) }}</p>
+                                <p class="mt-1 text-xs text-ink-600">{{ $client->currentPlan()['name'] }} @if ($client->webinar_minutes > 0)· {{ Plans::minutesLabel((int) $client->webinar_minutes) }} of webinar time @endif</p>
                             </div>
                             <x-ui.badge :color="$client->isSuspended() ? 'red' : 'green'">{{ $client->isSuspended() ? 'On hold' : 'Active' }}</x-ui.badge>
                         </a>
@@ -62,7 +62,7 @@
             <div class="mt-3 hidden overflow-x-auto md:block">
                 <table class="w-full text-left text-sm">
                     <thead class="border-y border-ink-100 bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase">
-                        <tr><th class="px-6 py-2.5">Account</th><th class="px-3 py-2.5">Plan</th><th class="px-3 py-2.5">Credits</th><th class="px-3 py-2.5">Status</th><th class="px-3 py-2.5">Joined</th><th class="px-6 py-2.5">Last seen</th></tr>
+                        <tr><th class="px-6 py-2.5">Account</th><th class="px-3 py-2.5">Plan</th><th class="px-3 py-2.5">Webinar time</th><th class="px-3 py-2.5">Status</th><th class="px-3 py-2.5">Joined</th><th class="px-6 py-2.5">Last seen</th></tr>
                     </thead>
                     <tbody class="divide-y divide-ink-100">
                         @foreach ($clients as $client)
@@ -76,7 +76,7 @@
                                     <span class="font-semibold text-ink-800">{{ $client->currentPlan()['name'] }}</span>
                                     @if ($client->planEndsAt())<p class="text-xs text-ink-500">until {{ $client->planEndsAt()->format('M j, Y') }}</p>@endif
                                 </td>
-                                <td class="px-3 py-3 text-ink-700">{{ Credits::label(Credits::fromMinutes((int) $client->credit_minutes)) }}</td>
+                                <td class="px-3 py-3 text-ink-700">{{ $client->webinar_minutes > 0 ? Plans::minutesLabel((int) $client->webinar_minutes) : '—' }}</td>
                                 <td class="px-3 py-3"><x-ui.badge :color="$client->isSuspended() ? 'red' : 'green'">{{ $client->isSuspended() ? 'On hold' : 'Active' }}</x-ui.badge></td>
                                 <td class="px-3 py-3 text-ink-600">{{ $client->created_at?->format('M j, Y') }}</td>
                                 <td class="px-6 py-3 text-ink-600">{{ $client->last_seen_at?->diffForHumans() ?? '—' }}</td>

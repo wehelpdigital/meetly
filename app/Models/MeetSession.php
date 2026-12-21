@@ -8,10 +8,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * One live run of a room: from the first person in to the last one out (or the plan's time cap).
  *
- *   engine     p2p, or livekit once the room ran on LiveKit at any point of this run, or watch once a
- *              webinar grew past 10 people (its audience watches the broadcast)
- *   endReason  host | empty | time | credits (the owner's credits ran out) | hours (v1, the same)
- *   graceAt    when the owner's credits reached 0 while they were being spent; the run ends 5 minutes later
+ *   engine     p2p, or watch once a webinar spent webinar time (its audience watches the broadcast)
+ *   endReason  host | empty | time | webinarTime (the owner's ran out) | credits, hours (before webinar time)
+ *   graceAt    when the owner's webinar time reached 0 while it was being spent; the run ends 5 minutes later
+ *
+ * What the run used (App\Services\Meet\MeetMeter):
+ *   countedSeconds  two or more people in, on a plan with a monthly limit: off the owner's free minutes
+ *   webinarSeconds  an audience bigger than the plan's size watched: off the owner's webinar time
+ *   chargedMinutes  the whole minutes of webinarSeconds already taken off their balance
+ *   meteredAt       up to when the two were counted; null while nothing is being counted
  *
  * A webinar's broadcast to its audience (App\Services\Meet\WebinarCast):
  *   castKey, castState (soon | live | paused | ended), castTake, castPeer, castStartedAt, castEndedAt, castPurgedAt
@@ -21,6 +26,7 @@ class MeetSession extends MeetModel
     protected $table = 'meet_sessions';
 
     protected $fillable = ['roomId', 'usersId', 'engine', 'startedAt', 'endsAt', 'endedAt', 'endReason', 'graceAt', 'peakPeople', 'attendeeSeconds',
+        'countedSeconds', 'webinarSeconds', 'chargedMinutes', 'meteredAt',
         'castKey', 'castState', 'castTake', 'castPeer', 'castStartedAt', 'castEndedAt', 'castPurgedAt'];
 
     protected function casts(): array
@@ -34,6 +40,10 @@ class MeetSession extends MeetModel
             'graceAt' => 'datetime',
             'peakPeople' => 'integer',
             'attendeeSeconds' => 'integer',
+            'countedSeconds' => 'integer',
+            'webinarSeconds' => 'integer',
+            'chargedMinutes' => 'integer',
+            'meteredAt' => 'datetime',
             'castTake' => 'integer',
             'castStartedAt' => 'datetime',
             'castEndedAt' => 'datetime',

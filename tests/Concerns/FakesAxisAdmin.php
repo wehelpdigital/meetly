@@ -98,11 +98,11 @@ trait FakesAxisAdmin
         return [
             'from' => $today, 'to' => $today, 'group' => 'day',
             'totals' => ['paidCount' => 2, 'paidAmount' => 1200, 'averageOrder' => 600, 'rejectedCount' => 1, 'rejectedAmount' => 200, 'refundedCount' => 0, 'refundedAmount' => 0],
-            'rows' => [['period' => $today, 'label' => now('Asia/Manila')->format('M j'), 'count' => 2, 'amount' => 1200, 'plans' => 200, 'credits' => 1000, 'gcash' => 200, 'paypal' => 1000]],
-            'byItem' => [['key' => 'credits', 'label' => 'Credits', 'count' => 1, 'amount' => 1000], ['key' => 'plan:starter', 'label' => 'Starter plan', 'count' => 1, 'amount' => 200]],
+            'rows' => [['period' => $today, 'label' => now('Asia/Manila')->format('M j'), 'count' => 2, 'amount' => 1200, 'plans' => 200, 'extras' => 1000, 'gcash' => 200, 'paypal' => 1000]],
+            'byItem' => [['key' => 'hours', 'label' => 'Webinar time', 'count' => 1, 'amount' => 1000], ['key' => 'plan:starter', 'label' => 'Starter plan', 'count' => 1, 'amount' => 200]],
             'byMethod' => [['key' => 'paypal', 'label' => 'PayPal', 'count' => 1, 'amount' => 1000], ['key' => 'gcash', 'label' => 'GCash', 'count' => 1, 'amount' => 200]],
             'lines' => [
-                ['date' => $today.' 10:00', 'status' => 'paid', 'itemType' => 'credits', 'title' => 'Meetly credits — 100', 'ref' => 'u_1', 'name' => '=HYPERLINK("http://x.test")',
+                ['date' => $today.' 10:00', 'status' => 'paid', 'itemType' => 'hours', 'title' => 'Meetly webinar time — 12 hours', 'ref' => 'u_1', 'name' => '=HYPERLINK("http://x.test")',
                     'email' => 'lia@example.ph', 'method' => 'PayPal', 'reference' => 'CAP1', 'amount' => 1000, 'currency' => 'PHP'],
                 ['date' => $today.' 09:00', 'status' => 'paid', 'itemType' => 'plan', 'title' => 'Meetly Starter — 1 month', 'ref' => 'u_2', 'name' => 'Ben Cruz',
                     'email' => 'ben@example.ph', 'method' => 'GCash', 'reference' => '1023 796 539709', 'amount' => 200, 'currency' => 'PHP'],

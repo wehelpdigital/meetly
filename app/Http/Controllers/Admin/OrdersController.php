@@ -16,7 +16,7 @@ use Illuminate\View\View;
  * Admin > Orders: DS AXIS's checkouts (DS AXIS is the source of truth), with
  * the GCash receipt (proxied through Meetly), the AI's reading, and approve /
  * reject / read again. Approving in DS AXIS sends payment.updated back to
- * Meetly as always, which starts the plan or adds the credits.
+ * Meetly as always, which starts the plan or adds what was bought.
  */
 class OrdersController extends Controller
 {
@@ -90,7 +90,7 @@ class OrdersController extends Controller
         $by = AdminActor::fromRequest($request);
 
         return $this->after($this->mother->approve($token, $data['note'] ?? null, $data['admin_note'] ?? null, $by), $by, 'order.approved', $token,
-            'Approved. The customer\'s plan or credits start in a moment.');
+            'Approved. What the customer bought starts in a moment.');
     }
 
     public function reject(Request $request, string $token): RedirectResponse

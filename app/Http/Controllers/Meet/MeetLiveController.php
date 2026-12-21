@@ -10,7 +10,6 @@ use App\Models\StreamDestination;
 use App\Models\StreamLicense;
 use App\Services\Meet\MeetRooms;
 use App\Services\Streaming\LiveStreams;
-use App\Support\PaidFeatures;
 use App\Support\SafeErrors;
 use App\Support\StreamPlatforms;
 use Illuminate\Http\JsonResponse;
@@ -20,8 +19,8 @@ use Illuminate\Validation\Rule;
 use Throwable;
 
 /**
- * Going live from the meeting room (the room's owner, signed in, on a paid
- * plan). The page (public/meet-app/js/meet-live.js) encodes the stage and
+ * Going live from the meeting room (the room's owner, signed in). The page
+ * (public/meet-app/js/meet-live.js) encodes the stage and
  * hands it to Meetly Streamer on the same computer, which sends it to the
  * platforms (App\Services\Streaming\LiveStreams).
  *
@@ -43,7 +42,6 @@ class MeetLiveController extends Controller
         $license = StreamLicense::where('user_id', $user->id)->first();
 
         return $this->ok([
-            'allowed' => PaidFeatures::allows($user, 'liveStream'),
             'app' => [
                 'connected' => (bool) $license?->isActivated(),
                 'ready' => (bool) $license?->isReady(),
@@ -80,8 +78,8 @@ class MeetLiveController extends Controller
             return $this->fail($v->errors()->first());
         }
         $user = $request->user();
-        if (! PaidFeatures::allows($user, 'liveStream')) {
-            return $this->fail('Going live on other platforms comes with the '.PaidFeatures::planName().' plan.', 403);
+        if ($user->isSuspended()) {
+            return $this->fail('Your account is on hold, so you can’t go live right now.', 403);
         }
         $room = MeetRoom::active()->forUser($user->id)->where('code', (string) $request->input('code'))->first();
         if (! $room) {

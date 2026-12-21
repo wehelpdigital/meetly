@@ -17,8 +17,8 @@ use Tests\TestCase;
 /**
  * Settings › Live streaming: the licence code of the Windows app, the
  * account's own Facebook app and Google project, the Pages and channels
- * connected through them, and stream keys. Paid plans only; everything
- * secret is encrypted and never shown again.
+ * connected through them, and stream keys, on every plan; everything secret
+ * is encrypted and never shown again.
  */
 class StreamingSettingsTest extends TestCase
 {
@@ -35,18 +35,16 @@ class StreamingSettingsTest extends TestCase
         return User::factory()->onPlan('starter')->create();
     }
 
-    public function test_a_free_account_sees_what_it_is_and_cannot_use_it(): void
+    public function test_a_free_account_can_set_it_up_but_one_on_hold_cannot(): void
     {
-        $free = User::factory()->create();
-        StreamApp::factory()->for($free)->create();
+        $key = ['platform' => 'custom', 'custom_name' => 'Twitch', 'custom_server' => 'rtmp://live.twitch.tv/app', 'custom_key' => 'k'];
 
-        $this->actingAs($free)->get(route('streaming.index'))->assertOk()->assertSee('data-streaming-locked', false)->assertDontSee('data-licence', false);
-        $this->get(route('streaming.connect', 'facebook'))->assertRedirect(route('streaming.index'))->assertSessionHas('error');
-        $this->post(route('streaming.keys.store'), ['platform' => 'custom', 'custom_name' => 'Twitch', 'custom_server' => 'rtmp://live.twitch.tv/app', 'custom_key' => 'k'])
-            ->assertRedirect(route('streaming.index'));
+        $this->actingAs(User::factory()->create())->get(route('streaming.index'))->assertOk()->assertSee('data-licence', false);
+        $this->post(route('streaming.keys.store'), $key)->assertSessionHasNoErrors();
+        $this->assertSame(1, StreamDestination::count());
 
-        $this->assertSame(0, StreamLicense::count());
-        $this->assertSame(0, StreamDestination::count());
+        $this->actingAs(User::factory()->suspended()->create())->post(route('streaming.keys.store'), $key)->assertRedirect(route('streaming.index'))->assertSessionHas('error');
+        $this->assertSame(1, StreamDestination::count());
     }
 
     public function test_a_guest_is_sent_to_sign_in(): void

@@ -10,7 +10,6 @@ use App\Services\Bookings\BookingMaker;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
 use App\Support\MeetTime;
-use App\Support\PaidFeatures;
 use App\Support\Plans;
 use App\Support\PublicUrl;
 use Closure;
@@ -22,7 +21,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Bookings (paid plans): the host's booking pages and the times people booked.
+ * Bookings: the host's booking pages and the times people booked.
  *
  *   index    the pages (copy the link, open, edit) and upcoming bookings in each page's time zone
  *   create   a new page / edit an existing one (title, link, length, the host's time zone, weekly
@@ -30,9 +29,6 @@ use Illuminate\View\View;
  *            thank-you link, webhook, on/off)
  *   store / update / destroy (soft: delete_status; booked meetings stay)
  *   cancel   the host cancels a booking (the booker is told)
- *
- * Free accounts see what booking pages do and an upgrade button; an account
- * whose plan ended keeps its pages, but they stop taking bookings.
  */
 class BookingPagesController extends Controller
 {
@@ -47,8 +43,6 @@ class BookingPagesController extends Controller
         $counts = $upcoming->countBy('bookingPageId');
 
         return view('bookings.index', [
-            'allowed' => PaidFeatures::allows($user, 'bookings'),
-            'planName' => PaidFeatures::planName(),
             'pages' => $pages,
             'counts' => $counts,
             'upcoming' => $upcoming->map(fn (Booking $b) => $this->row($b))->all(),
@@ -129,14 +123,8 @@ class BookingPagesController extends Controller
 
     private function blocked(User $user): ?RedirectResponse
     {
-        if ($user->isSuspended()) {
-            return redirect()->route('bookings.index')->with('error', 'Your account is on hold, so you can’t change booking pages right now.');
-        }
-        if (! PaidFeatures::allows($user, 'bookings')) {
-            return redirect()->route('bookings.index')->with('error', 'Booking pages come with the '.PaidFeatures::planName().' plan.');
-        }
-
-        return null;
+        return $user->isSuspended()
+            ? redirect()->route('bookings.index')->with('error', 'Your account is on hold, so you can’t change booking pages right now.') : null;
     }
 
     /**

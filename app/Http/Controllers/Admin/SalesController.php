@@ -12,7 +12,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Admin > Sales report: paid DS AXIS checkouts in a date range, by day or by
- * month, by item (plans, credits) and by method (GCash, PayPal), with
+ * month, by item (plans, webinar time, storage) and by method (GCash, PayPal), with
  * rejections; the same lines as CSV. DS AXIS computes it (GET /admin/sales).
  */
 class SalesController extends Controller

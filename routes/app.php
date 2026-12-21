@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\App\BillingController;
+use App\Http\Controllers\App\CloudSaveController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\PayController;
 use App\Http\Controllers\App\SettingsController;
 use App\Http\Controllers\App\StreamingController;
 use App\Http\Controllers\App\SupportController;
 use App\Http\Controllers\Media\MediaController;
+use App\Services\Cloud\CloudSave;
 use App\Support\StreamPlatforms;
 use Illuminate\Support\Facades\Route;
 
@@ -21,8 +23,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
     Route::post('/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
-    Route::post('/billing/storage', [BillingController::class, 'buyStorage'])->middleware('throttle:10,1')->name('billing.storage');
-    Route::put('/billing/storage/{boost}', [BillingController::class, 'storageRenewal'])->whereNumber('boost')->name('billing.storage.renewal');
 
     Route::middleware('noindex')->group(function () {
         Route::get('/pay/{token}', [PayController::class, 'show'])->name('pay.show');
@@ -53,6 +53,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::delete('/apps/{platform}', [StreamingController::class, 'destroyApp'])->name('apps.destroy');
             Route::get('/connect/{platform}', [StreamingController::class, 'connect'])->middleware('throttle:20,1')->name('connect');
             Route::get('/callback/{platform}', [StreamingController::class, 'callback'])->middleware('throttle:20,1')->name('callback');
+        });
+    });
+
+    // Recordings saved to the account's own Google Drive or Dropbox. cloud.callback is the redirect address an admin
+    // pastes into Google and Dropbox (/admin/cloud): never change it.
+    Route::prefix('settings/recordings')->name('cloud.')->group(function () {
+        Route::get('/', [CloudSaveController::class, 'index'])->name('index');
+        Route::put('/', [CloudSaveController::class, 'update'])->name('update');
+        Route::delete('/', [CloudSaveController::class, 'destroy'])->name('destroy');
+        Route::whereIn('provider', array_keys(CloudSave::PROVIDERS))->group(function () {
+            Route::get('/connect/{provider}', [CloudSaveController::class, 'connect'])->middleware('throttle:20,1')->name('connect');
+            Route::get('/callback/{provider}', [CloudSaveController::class, 'callback'])->middleware('throttle:20,1')->name('callback');
         });
     });
 

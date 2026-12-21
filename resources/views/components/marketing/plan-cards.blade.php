@@ -1,14 +1,27 @@
 @props(['plans', 'compact' => false])
 {{--
     The plans on sale (Plans::onSale(): Free and Starter; retired plans are
-    skipped), with a monthly/yearly switch (Alpine). Guests go to sign-up with
-    the plan pre-picked; signed-in users go to Billing.
+    skipped), with a monthly/yearly switch (Alpine). They differ only in people,
+    monthly minutes, the Meetly mark and storage: the features are listed on
+    both. Guests go to sign-up with the plan pre-picked; signed-in users go to
+    Billing.
 --}}
 @use('App\Support\Plans')
+@use('App\Support\WebinarTime')
 @php
     $plans = array_filter($plans, fn (array $p) => $p['key'] === 'free' || $p['active']);
-    $standardMax = (int) config('plans.standard_room_max', 10);
-    $creditPricing = \App\Support\Credits::pricing();
+    $webinar = WebinarTime::pricing();
+    $everyPlan = [
+        'Live Studio & recording to your computer',
+        'Go live on Facebook, YouTube, TikTok & more',
+        'Screen sharing, whiteboard & chat files',
+        'Your brand on join pages: logo & colours',
+        'Join forms, reminders, attendance export & webhooks',
+        'Booking pages that create meetings',
+    ];
+    if ($webinar['enabled']) {
+        $everyPlan[] = 'Webinars for up to ' . $webinar['maxPeople'] . ' people, with webinar time (' . WebinarTime::offer() . ')';
+    }
     $badges = ['starter' => 'Best value'];
     $maxMonthsFree = collect($plans)->filter(fn ($p) => $p['price'] > 0 && $p['yearlyPrice'] > 0)->map(fn ($p) => (int) round(12 - $p['yearlyPrice'] / $p['price']))->max() ?? 0;
 @endphp
@@ -32,26 +45,13 @@
                 $paid = $plan['price'] > 0;
                 $monthsFree = $paid && $plan['yearlyPrice'] > 0 ? (int) round(12 - $plan['yearlyPrice'] / $plan['price']) : 0;
                 $href = auth()->check() ? route('billing.index') : route('register', ['plan' => $key]);
-                $features = [];
-                $features[] = [true, 'Up to <strong>' . $plan['maxParticipants'] . ' people</strong> per meeting'];
-                $features[] = [true, 'Meetings up to ' . Plans::minutesLabel($plan['maxMeetingMinutes']) . ' long'];
-                if ($paid) {
-                    $features[] = [true, 'Unlimited meetings of up to ' . min($standardMax, $plan['maxParticipants']) . ' people'];
-                }
-                if ($paid) {
-                    $features[] = [true, '<strong>Webinars</strong> of up to ' . $creditPricing['maxWebinarPeople'] . ' people, with credits'];
-                }
-                $features[] = [true, 'Live Studio & recording to your computer'];
-                $features[] = [true, 'Whiteboard, screen sharing & file sharing'];
-                $features[] = [true, Plans::storageLabel($plan['storageMb']) . ' storage' . ($paid ? ', <strong>more with credits</strong>' : '')];
-                if ($paid) {
-                    $features[] = [true, '<strong>Your brand</strong> on join pages: logo & colours'];
-                    $features[] = [true, 'Join forms, reminders, attendance export & webhooks'];
-                    $features[] = [true, '<strong>Booking pages</strong> that create meetings'];
-                }
-                if (! $compact) {
-                    $features[] = [! $plan['watermark'], $plan['watermark'] ? 'Meetly watermark on recordings' : 'No watermark on recordings'];
-                }
+                $limits = [
+                    [true, '<strong>' . Plans::peopleLabel($plan['maxParticipants']) . '</strong>' . ($plan['maxParticipants'] <= 2 ? ': you and one guest' : ' in a meeting')],
+                    [true, $plan['monthlyMinutes'] > 0 ? Plans::monthlyLabel($plan['monthlyMinutes']) . ', counted only while you are both in' : '<strong>' . Plans::monthlyLabel($plan['monthlyMinutes']) . '</strong>'],
+                    [true, Plans::meetingLengthLabel($plan['maxMeetingMinutes']) . ' on a meeting'],
+                    [true, Plans::storageLabel($plan['storageMb']) . ' storage for your library'],
+                    [! $plan['watermark'], $plan['watermark'] ? 'Small Meetly mark on recordings & live streams' : 'No Meetly mark on recordings or live streams'],
+                ];
             @endphp
             <div @class([
                 'relative flex flex-col rounded-3xl p-6 sm:p-7',
@@ -97,14 +97,24 @@
                 </a>
 
                 <ul class="mt-6 space-y-3 text-sm {{ $featured ? 'text-ink-200' : 'text-ink-700' }}">
-                    @foreach ($features as [$yes, $label])
+                    @foreach ($limits as [$yes, $label])
                         <li class="flex gap-2.5">
                             @if ($yes)
                                 <x-lucide-check class="mt-0.5 size-4 shrink-0 {{ $featured ? 'text-emerald-400' : 'text-emerald-600' }}" />
                             @else
                                 <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-400" />
                             @endif
-                            <span class="{{ $yes ? '' : 'text-ink-400' }}">{!! $label !!}</span>
+                            <span class="{{ $yes ? '' : 'text-ink-500' }}">{!! $label !!}</span>
+                        </li>
+                    @endforeach
+                </ul>
+
+                <p class="mt-6 border-t pt-5 text-sm font-extrabold {{ $featured ? 'border-white/10 text-white' : 'border-ink-100 text-ink-900' }}">Every feature included</p>
+                <ul class="mt-3 space-y-3 text-sm {{ $featured ? 'text-ink-200' : 'text-ink-700' }}">
+                    @foreach ($everyPlan as $label)
+                        <li class="flex gap-2.5">
+                            <x-lucide-check class="mt-0.5 size-4 shrink-0 {{ $featured ? 'text-emerald-400' : 'text-emerald-600' }}" />
+                            <span>{{ $label }}</span>
                         </li>
                     @endforeach
                 </ul>

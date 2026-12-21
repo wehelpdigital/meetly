@@ -6,20 +6,17 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Extra library space bought with credits for a while (App\Services\Usage\StorageBoosts). */
+/** Extra library space bought for a while (App\Services\Usage\StorageBoosts). */
 class StorageBoost extends Model
 {
-    protected $fillable = ['user_id', 'pack', 'mb', 'minutes', 'starts_at', 'expires_at', 'auto_renew', 'renewed_at'];
+    protected $fillable = ['user_id', 'pack', 'mb', 'starts_at', 'expires_at', 'payment_token'];
 
     protected function casts(): array
     {
         return [
             'mb' => 'integer',
-            'minutes' => 'integer',
             'starts_at' => 'datetime',
             'expires_at' => 'datetime',
-            'auto_renew' => 'boolean',
-            'renewed_at' => 'datetime',
         ];
     }
 

@@ -8,7 +8,6 @@ use App\Models\LiveStream;
 use App\Models\StreamLicense;
 use App\Services\Streaming\LiveStreams;
 use App\Services\Streaming\StreamLicenses;
-use App\Support\PaidFeatures;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -150,15 +149,10 @@ class StreamerController extends Controller
             ?? $this->fail('This computer is no longer connected to Meetly. Type your licence code again.', 401);
     }
 
-    /** The plan ended or the account is on hold. */
+    /** The account is on hold. */
     private function notAllowed(StreamLicense $license): ?JsonResponse
     {
-        if ($license->user->isSuspended()) {
-            return $this->fail('Your Meetly account is on hold, so you can’t go live right now.', 403);
-        }
-
-        return PaidFeatures::allows($license->user, 'liveStream') ? null
-            : $this->fail('Going live on other platforms comes with the '.PaidFeatures::planName().' plan. Upgrade in Meetly, then try again.', 403);
+        return $license->user->isSuspended() ? $this->fail('Your Meetly account is on hold, so you can’t go live right now.', 403) : null;
     }
 
     /**

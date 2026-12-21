@@ -83,7 +83,6 @@ class MeetLiveTest extends TestCase
         StreamDestination::factory()->create(['name' => 'Someone else’s']);
 
         $answer = $this->actingAs($this->host)->getJson(route('meet.live.setup'))->assertOk()
-            ->assertJsonPath('data.allowed', true)
             ->assertJsonPath('data.app', ['connected' => true, 'ready' => true, 'port' => 47813, 'device' => 'STUDIO-PC'])
             ->assertJsonPath('data.destinations.*.name', ['Twitch', 'Bakery']);
 
@@ -207,7 +206,7 @@ class MeetLiveTest extends TestCase
         $this->assertSame(['rtmp://push.tiktok.example/stage', 'today'], [$target['server'], $target['key']]);
     }
 
-    public function test_it_needs_the_app_started_a_paid_plan_and_ones_own_room_and_places(): void
+    public function test_it_needs_the_app_started_ones_own_room_and_places_and_an_account_not_on_hold(): void
     {
         $mine = StreamDestination::factory()->for($this->host)->create();
         $theirs = StreamDestination::factory()->create();
@@ -217,7 +216,7 @@ class MeetLiveTest extends TestCase
         $this->goLive([$theirs])->assertConflict();
         $this->goLive([$mine], ['code' => $this->meetRoom(User::factory()->create())->code])->assertNotFound();
         $this->goLive([$mine], ['title' => ''])->assertUnprocessable();
-        $this->host->forceFill(['plan_ends_at' => now()->subDay()])->save();
+        $this->host->forceFill(['status' => 'suspended'])->save();
         $this->goLive([$mine])->assertForbidden();
 
         $this->assertSame(0, LiveStream::count());

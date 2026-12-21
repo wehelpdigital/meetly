@@ -17,21 +17,16 @@ use Illuminate\Support\Str;
  *                    (App\Services\Meet\WebinarCast), chat, react and raise a hand
  *           talk     a talk / podcast (like a meeting)
  *
- *   engine  the engine the room runs on NOW, decided by the server (MeetRooms::balanceEngine),
- *           never by the host: every live run starts on p2p (peer-to-peer, free, up to 10 people);
- *           a room that may use credits (settings.useCredits, a paid owner with credits) moves to
- *           livekit when the 11th person comes in, and back to p2p after 120 seconds with 10 or
- *           fewer (smallSince). Every person present spends credits while it is on livekit.
- *           A webinar always stays on p2p: only its stage is connected, the audience watches.
+ *   engine  always p2p: the people in a meeting, or on a webinar's stage, are connected to each other.
+ *           (A webinar's audience is on "watch": MeetRooms::engineFor.)
  *
- *   settings.useCredits  may grow past 10 people on credits (default on for webinars, off for meetings;
- *                        rooms made as v1 "large rooms" count as on)
- *   settings.maxPeople   the host's cap when useCredits is on (11–100; webinars up to 200); otherwise the plan decides
+ *   settings.maxPeople   webinars: how many people may come in, stage and audience (up to 200); more than the
+ *                        owner's plan holds needs webinar time
  *   settings.autoStage   webinars: raised hands come to the stage by themselves, in order, as seats free up
  *   settings.guestsDraw  guests may draw on the whiteboard (webinars: only people on the stage)
  *   settings.guestsFiles guests may share files in the chat (they count toward the owner's storage)
  *
- * Paid plans (App\Support\PaidFeatures) add a join form (joinForm: fields, phone, intro, redirect link),
+ * A room can have a join form (joinForm: fields, phone, intro, redirect link),
  * e-mail reminders before a scheduled meeting (reminders: offsets in minutes, host), a webhook when someone
  * registers or joins (webhookUrl + webhookSecret, last delivery in webhookLog) and bookings (bookingId: the
  * booking that made this room). The whiteboard's state is boardOn + boardOpId (the last drawing op).
@@ -42,20 +37,19 @@ class MeetRoom extends MeetModel
 
     public const MODES = ['meeting' => 'Meeting', 'webinar' => 'Webinar', 'talk' => 'Talk / podcast'];
 
-    public const ENGINES = ['p2p' => 'Peer-to-peer', 'livekit' => 'LiveKit', 'watch' => 'Webinar broadcast'];
+    public const ENGINES = ['p2p' => 'Direct', 'watch' => 'Webinar broadcast', 'livekit' => 'LiveKit (until Dec 2026)'];
 
     public const DEFAULT_SETTINGS = [
         'lobby' => false,         // guests wait until a host lets them in
         'guestsScreen' => true,   // guests may share their screen
         'guestsSfx' => false,     // guests may play sound effects for everyone
         'guestsChat' => true,
-        'maxPeople' => 10,        // the host's cap when useCredits is on (11–100, webinars 11–200)
+        'maxPeople' => 10,        // webinars: stage and audience (up to 200)
         'captions' => false,      // live captions were removed (2026-12-14); kept so stored settings stay valid
         'captionLang' => 'en-US',
         'autoClips' => false,     // retired (2026-12-14): nothing is transcribed or sent to AI unless the owner asks; kept so stored settings stay valid
         'publicSeries' => false,  // the room's public episode list
         'muteOnEntry' => false,   // guests join with their microphone off
-        'useCredits' => false,    // may grow past 10 people, paid with credits (webinars: on)
         'openFloor' => false,     // retired (2026-12-21): a webinar's stage holds 10 people; kept so stored settings stay valid
         'autoStage' => false,     // webinars: raised hands come to the stage by themselves as seats free up
         'guestsDraw' => true,     // guests may draw on the whiteboard
@@ -120,12 +114,6 @@ class MeetRoom extends MeetModel
         return $this->hasMany(MeetRegistration::class, 'roomId');
     }
 
-    /** Running on LiveKit right now (more than 10 people, or less than 120 seconds since there were). */
-    public function isLarge(): bool
-    {
-        return $this->engine === 'livekit';
-    }
-
     public function isWebinar(): bool
     {
         return $this->mode === 'webinar';
@@ -137,21 +125,13 @@ class MeetRoom extends MeetModel
     }
 
     /**
-     * The settings with every default filled in. A room saved before useCredits
-     * existed counts as using credits when it is a webinar or was made as a
-     * v1 "large room" (engine livekit).
+     * The settings with every default filled in.
      *
      * @return array<string, mixed>
      */
     public function settingsArray(): array
     {
-        $stored = (array) $this->settings;
-        $settings = array_merge(self::DEFAULT_SETTINGS, array_intersect_key($stored, self::DEFAULT_SETTINGS));
-        if (! array_key_exists('useCredits', $stored)) {
-            $settings['useCredits'] = $this->mode === 'webinar' || $this->engine === 'livekit';
-        }
-
-        return $settings;
+        return array_merge(self::DEFAULT_SETTINGS, array_intersect_key((array) $this->settings, self::DEFAULT_SETTINGS));
     }
 
     public function sceneArray(): ?array

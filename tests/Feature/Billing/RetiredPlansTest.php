@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 /**
- * Pro and Business are retired for good: rooms over 10 people use credits.
+ * Pro and Business are retired for good: a big audience needs webinar time.
  * Even when DS AXIS's saved settings still say they are on, Meetly never
  * shows, sells or hands them out.
  */
@@ -68,17 +68,14 @@ class RetiredPlansTest extends TestCase
 
         $this->actingAs($admin)
             ->post(route('admin.clients.plan', $client), ['plan' => 'business', 'ends_at' => now()->addMonth()->toDateString(), 'reason' => 'Big event'])
-            ->assertSessionHasErrors(['plan' => 'Choose Free or Starter. Rooms over 10 people use credits.'], null, 'plan');
+            ->assertSessionHasErrors(['plan' => 'Choose Free or Starter. Webinar time can be added to any plan.'], null, 'plan');
 
         $this->assertSame('free', $client->fresh()->planKey());
     }
 
-    public function test_starter_is_the_top_plan_so_more_storage_comes_from_packs(): void
+    public function test_starter_is_the_top_plan(): void
     {
         $this->assertTrue(Plans::hasUpgradeFrom('free'));
         $this->assertFalse(Plans::hasUpgradeFrom('starter'));
-
-        $this->actingAs(User::factory()->create())->get(route('billing.index'))->assertOk()->assertSee('More storage comes with');
-        $this->actingAs(User::factory()->onPlan('starter')->create())->get(route('billing.index'))->assertOk()->assertDontSee('More storage comes with')->assertSee('Add storage');
     }
 }

@@ -1,16 +1,8 @@
-{{-- A meeting card's badges (meet.index): mode, size with credits, live now, recordings, passcode, waiting room, join form, booked. --}}
+{{-- A meeting's or webinar's badges on its card: talk, size (webinars), live now, recordings, passcode, waiting room, join form, booked. --}}
 @if ($room['mode'] === 'webinar')
-    <x-ui.badge color="accent"><x-lucide-presentation class="size-3" /> Webinar</x-ui.badge>
+    <x-ui.badge color="accent" title="The stage and the audience together"><x-lucide-users-round class="size-3" /> Up to {{ $room['maxPeople'] }} people</x-ui.badge>
 @elseif ($room['mode'] === 'talk')
     <x-ui.badge color="gray"><x-lucide-mic class="size-3" /> Talk</x-ui.badge>
-@else
-    <x-ui.badge color="gray">Meeting</x-ui.badge>
-@endif
-@if ($room['useCredits'])
-    <x-ui.badge color="brand" title="Lets more than 10 people in, using credits"><x-lucide-users-round class="size-3" /> Up to {{ $room['maxPeople'] }} · credits</x-ui.badge>
-@endif
-@if ($room['outgrown'] ?? false)
-    <x-ui.badge color="amber" title="Meetings hold up to 10 people now. Edit it and choose Webinar to let up to 200 in."><x-lucide-users-round class="size-3" /> Holds 10 · make it a webinar for more</x-ui.badge>
 @endif
 @if ($room['live'] > 0)
     <x-ui.badge color="red"><span class="live-dot size-1.5"></span> Live · {{ $room['live'] }} in</x-ui.badge>

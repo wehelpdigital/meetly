@@ -4,6 +4,7 @@ namespace Tests\Feature\Marketing;
 
 use App\Models\User;
 use App\Support\Plans;
+use App\Support\WebinarTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -108,58 +109,123 @@ class MarketingPagesTest extends TestCase
         $this->assertSame($titles->count(), $titles->unique()->count());
     }
 
-    public function test_the_software_application_offers_match_the_plans_and_credits(): void
+    public function test_the_software_application_offers_match_the_plans_and_webinar_time(): void
     {
         $graph = $this->graph($this->get(route('pricing')));
         $app = collect($graph)->firstWhere('@type', 'SoftwareApplication');
 
         $this->assertNotNull($app);
         $offers = collect($app['offers']);
-        $prices = $offers->pluck('price')->filter()->map(fn ($price) => (float) $price)->all();
-        $this->assertContains((float) Plans::get('starter')['price'], $prices);
-        $this->assertSame('PHP', $app['offers'][0]['priceCurrency']);
-        $this->assertNull($offers->firstWhere('name', 'Meetly Pro'));
-        $this->assertNull($offers->firstWhere('name', 'Meetly Business'));
-
-        $credits = $offers->firstWhere('name', 'Meetly credits');
-        $this->assertNotNull($credits);
-        $unitPrices = collect($credits['priceSpecification'])->pluck('price')->map(fn ($price) => (float) $price)->all();
-        $this->assertSame([10.0, 9.0, 8.0], $unitPrices);
+        $this->assertSame(['Meetly Free', 'Meetly Starter', 'Meetly webinar time'], $offers->pluck('name')->all());
+        $this->assertSame([0.0, 199.0, 150.0], $offers->pluck('price')->map(fn ($price) => (float) $price)->all());
+        $this->assertSame(['PHP'], $offers->pluck('priceCurrency')->unique()->values()->all());
+        $this->assertStringContainsString('2 hours of webinars for up to 200 people', $offers->last()['description']);
     }
 
-    public function test_the_pricing_page_shows_free_starter_and_the_credits_calculator(): void
+    public function test_the_pricing_page_shows_free_starter_webinar_time_and_storage(): void
     {
         $response = $this->get(route('pricing'))->assertOk();
 
-        $response->assertSee(Plans::get('free')['name'])
-            ->assertSee(Plans::get('starter')['name'])
-            ->assertSee(Plans::money(Plans::get('starter')['price']))
-            ->assertSee('id="pricing-calc-people"', false)
-            ->assertSee('id="pricing-calc-hours"', false)
-            ->assertSee('id="credits"', false)
-            ->assertSee('1 credit = 10 viewers for 1 hour')
-            ->assertDontSee('1 credit = 1 person')
-            ->assertSee(Plans::money(10))
-            ->assertSee(Plans::money(9))
-            ->assertSee(Plans::money(8))
+        $response->assertSee('1-on-1 meetings')
+            ->assertSee('600 minutes a month')
+            ->assertSee('₱199')
+            ->assertSee('₱1,990')
+            ->assertSee('2 months free')
+            ->assertSee('Up to 10 people')
+            ->assertSee('Unlimited meetings')
+            ->assertSee('No time limit')
+            ->assertSee('id="webinar-time"', false)
+            ->assertSee('₱150 for 2 hours')
+            ->assertSee('id="storage"', false)
+            ->assertSeeInOrder(['5 GB more', '₱30', '20 GB more', '₱100', '50 GB more', '₱200'])
             ->assertSee('GCash')
-            ->assertSee('PayPal')
-            ->assertDontSee('Upgrade to Pro')
-            ->assertDontSee('hour pack')
-            ->assertDontSee('large-room hours');
+            ->assertSee('PayPal');
 
         // "BusinessApplication" is the schema.org category, not a plan.
         $this->assertDoesNotMatchRegularExpression('/\b(Pro|Business)\b(?!Application)/', strip_tags($response->getContent()));
     }
 
-    public function test_the_pricing_page_prices_a_webinar_by_its_viewers(): void
+    public function test_the_plans_differ_in_size_and_not_in_features(): void
     {
-        config(['plans.credits.viewersPerCredit' => 10, 'plans.credits.maxWebinarPeople' => 200]);
+        $response = $this->get(route('pricing'))->assertOk();
 
+        $features = [
+            'Live Studio & recording to your computer',
+            'Go live on Facebook, YouTube, TikTok & more',
+            'Your brand on join pages: logo & colours',
+            'Join forms, reminders, attendance export & webhooks',
+            'Booking pages that create meetings',
+            'Webinars for up to 200 people, with webinar time (₱150 for 2 hours)',
+        ];
+        foreach ($features as $feature) {
+            $this->assertSame(2, substr_count($response->getContent(), '<span>'.e($feature).'</span>'), $feature.' should be on both plan cards.');
+        }
+        $response->assertSee('Small Meetly mark on recordings & live streams', false)
+            ->assertSee('No Meetly mark on recordings or live streams')
+            ->assertDontSee('aria-label="Not included"', false);
+    }
+
+    public function test_the_calculator_prices_webinars_by_time_and_not_by_viewers(): void
+    {
         $this->get(route('pricing'))
             ->assertOk()
-            ->assertSee('200 people watching for an hour use 20 credits.')
-            ->assertSee('A webinar for 200');
+            ->assertSee('id="pricing-calc-hours"', false)
+            ->assertSee('id="pricing-calc-webinars"', false)
+            ->assertDontSee('id="pricing-calc-people"', false)
+            ->assertSee('the price is the same for 20 people or 200')
+            ->assertSee(route('register'), false);
+
+        // Two webinars of 90 minutes to start with: two packs, an hour left.
+        $html = $this->blade('<x-webinar-time.calculator :hours="1.5" :webinars="2" />');
+        $html->assertSeeInOrder(['₱300', '3 hours', '4 hours', '1 hour']);
+    }
+
+    public function test_the_webinar_time_price_follows_the_price_list(): void
+    {
+        config(['plans.webinar.price' => 180, 'plans.webinar.hours' => 3]);
+        $this->assertSame('₱180 for 3 hours', WebinarTime::offer());
+
+        foreach (['home', 'features', 'pricing', 'compare', 'use-cases', 'terms'] as $page) {
+            $this->get(route($page))->assertOk()->assertSee('₱180 for 3 hours')->assertDontSee('₱150 for 2 hours');
+        }
+    }
+
+    /** Credits became webinar time in December 2026: only the legal pages still say so, in one sentence each. */
+    #[DataProvider('pageRoutes')]
+    public function test_no_page_sells_credits_or_locks_features_to_a_paid_plan(string $routeName): void
+    {
+        $text = preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($this->get(route($routeName))->assertOk()->getContent())));
+
+        if (! in_array($routeName, ['terms', 'refunds'], true)) {
+            $this->assertDoesNotMatchRegularExpression('/\bcredits?\b(?! or debit card)/i', $text);
+        }
+        $this->assertDoesNotMatchRegularExpression('/LiveKit|paid plan unlocks|on a paid plan|every paid plan|up to 3 people|₱200 a month|₱200\/month/i', $text);
+    }
+
+    public function test_the_compare_page_is_honest_about_the_free_plan(): void
+    {
+        $this->get(route('compare'))
+            ->assertOk()
+            ->assertSee('1-on-1 meetings, 600 minutes a month')
+            ->assertSee('Basic: up to 100 participants, 40 min per meeting')
+            ->assertSee('let up to 100 people in')
+            ->assertSee('24 hours; a webinar up to 8 hours')
+            ->assertSee('<strong>Every plan</strong>: your logo and colours', false);
+    }
+
+    public function test_the_terms_explain_webinar_time_and_the_move_to_the_new_free_plan(): void
+    {
+        $this->get(route('terms'))
+            ->assertOk()
+            ->assertSee('Last updated: 21 December 2026')
+            ->assertSee('id="webinar-time"', false)
+            ->assertSee('1 credit = 8 minutes')
+            ->assertSee('Accounts made before December 22, 2026')
+            ->assertSee('until January 5, 2027');
+
+        $this->get(route('refunds'))
+            ->assertOk()
+            ->assertSee('Webinar time you have not used can be refunded if you ask within 7 days of buying it');
     }
 
     public function test_no_page_sells_meetings_of_more_than_ten_people(): void
@@ -188,11 +254,14 @@ class MarketingPagesTest extends TestCase
             ->assertOk()
             ->assertSee('id="webinars"', false)
             ->assertSee('Replace OBS')
-            ->assertSee(route('pricing').'#credits', false);
+            ->assertSee(route('pricing').'#webinar-time', false);
 
         $this->get(route('features'))
             ->assertOk()
             ->assertSee('id="webinars"', false)
+            ->assertSee('Meeting: everyone talks')
+            ->assertSee('Webinar: a few talk, many watch')
+            ->assertSee('id="streaming"', false)
             ->assertSee('A studio that replaces OBS')
             ->assertSee('Fun filters &amp; beauty', false);
 

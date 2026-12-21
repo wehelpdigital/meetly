@@ -8,6 +8,7 @@
         ['Orders', 'admin.orders.index', 'receipt', ['admin.orders.*']],
         ['Sales report', 'admin.sales', 'chart-column', ['admin.sales', 'admin.sales.*']],
         ['Support tickets', 'admin.tickets.index', 'life-buoy', ['admin.tickets.*']],
+        ['Cloud saving', 'admin.cloud.index', 'cloud-upload', ['admin.cloud.*']],
         ['Admins', 'admin.admins.index', 'shield-check', ['admin.admins.*']],
         ['Audit log', 'admin.audit', 'scroll-text', ['admin.audit']],
     ];

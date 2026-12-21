@@ -5,7 +5,9 @@
     renames or deletes the entry, and refreshes from recordings.data every 8
     seconds while the meeting is still being recorded or saved. One uploaded
     before recordings stayed on the computer can be downloaded while its file
-    is still in the library.
+    is still in the library. With a Google Drive or Dropbox connected, it shows
+    the copy there, or sends one: the host picks the file on their computer and
+    the browser sends it straight there (public/meet-app/js/meet-cloud.js).
 --}}
 <x-layouts.app :title="$rec->title ?: 'Recording'">
     <a href="{{ route('recordings.index') }}" class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 hover:text-ink-900"><x-lucide-arrow-left class="size-4" /> All recordings</a>
@@ -56,6 +58,38 @@
             </template>
         </div>
 
+        {{-- Its copy in the host's Google Drive or Dropbox --}}
+        <div class="mt-4 rounded-2xl p-4 text-sm ring-1 ring-ink-100" x-show="drive || rec.cloud || offered" x-cloak data-cloud-box>
+            <template x-if="sending">
+                <div>
+                    <p class="flex items-center gap-2"><x-lucide-loader-circle class="size-4 shrink-0 animate-spin" /><span>Sending to <span x-text="drive.name"></span>… <b x-text="Math.round(progress * 100) + '%'"></b> Keep this page open.</span></p>
+                    <div class="mt-2 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full bg-brand-500 transition-all" :style="'width:' + Math.max(2, Math.round(progress * 100)) + '%'"></div></div>
+                </div>
+            </template>
+            <template x-if="!sending && rec.cloud && rec.cloud.status === 'saved'">
+                <p class="flex items-start gap-2 text-emerald-800"><x-lucide-cloud-check class="mt-0.5 size-4 shrink-0" /><span><strong>Saved to <span x-text="rec.cloud.name"></span></strong><span x-show="rec.cloud.file"> as “<span x-text="rec.cloud.file"></span>”</span><span x-show="rec.cloud.savedAt">, <span x-text="rec.cloud.savedAt"></span></span>. <a x-show="rec.cloud.url" :href="rec.cloud.url" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">Open it</a></span></p>
+            </template>
+            <template x-if="!sending && rec.cloud && rec.cloud.status === 'uploading'">
+                <p class="flex items-start gap-2"><x-lucide-cloud-upload class="mt-0.5 size-4 shrink-0" /><span><strong>Being sent to <span x-text="rec.cloud.name"></span></strong> from the meeting’s tab. If that tab was closed before it finished, send it again here.</span></p>
+            </template>
+            <template x-if="!sending && rec.cloud && rec.cloud.status === 'failed'">
+                <p class="flex items-start gap-2 text-red-800"><x-lucide-cloud-alert class="mt-0.5 size-4 shrink-0" /><span><strong>Not saved to <span x-text="rec.cloud.name"></span>.</strong> <span x-text="rec.cloud.error || ''"></span></span></p>
+            </template>
+            <template x-if="!sending && !rec.cloud && drive">
+                <p class="flex items-start gap-2"><x-lucide-cloud-upload class="mt-0.5 size-4 shrink-0" /><span>Not in your <span x-text="drive.name"></span> yet.</span></p>
+            </template>
+            <template x-if="!drive && offered && !(rec.cloud && rec.cloud.status === 'saved')">
+                <p class="flex items-start gap-2"><x-lucide-cloud-upload class="mt-0.5 size-4 shrink-0" /><span>Keep your recordings in your Google Drive or Dropbox too. <a :href="settingsUrl" class="font-semibold text-brand-700 hover:underline">Connect one</a></span></p>
+            </template>
+            <template x-if="drive && !sending && !(rec.cloud && rec.cloud.status === 'saved')">
+                <div class="mt-3">
+                    <button type="button" class="btn btn-primary btn-sm" x-on:click="$refs.file.click()" data-cloud-send><x-lucide-cloud-upload class="size-4" /> <span x-text="(rec.cloud ? 'Send again to ' : 'Send to ') + drive.name"></span></button>
+                    <p class="mt-2 text-xs text-ink-500">You pick the video on this computer<span x-show="rec.cloud && rec.cloud.file">: “<span x-text="rec.cloud && rec.cloud.file"></span>”</span>, in the folder you chose when you recorded. It goes straight to your <span x-text="drive.name"></span>, not through Meetly.</p>
+                </div>
+            </template>
+            <input type="file" x-ref="file" class="sr-only" accept="video/mp4,video/webm,.mp4,.webm" x-on:change="send($event.target.files[0]); $event.target.value = ''" tabindex="-1" aria-hidden="true">
+        </div>
+
         <div class="mt-6 flex flex-wrap gap-2">
             <template x-if="rec.download">
                 <a :href="rec.download.url" class="btn btn-primary btn-sm"><x-lucide-download class="size-4" /> Download <span class="font-normal opacity-80" x-text="'(' + rec.download.size + ')'"></span></a>
@@ -69,17 +103,57 @@
     </section>
 
     <x-slot:scripts>
+        <script src="{{ asset('meet-app/js/meet-cloud.js') }}?v={{ filemtime(public_path('meet-app/js/meet-cloud.js')) }}"></script>
         <script>
-            /** The recording page: rename in place, delete, and a refresh every 8 s while it is still recording or saving. */
+            /**
+             * The recording page: rename in place, delete, send it to the connected Google Drive or Dropbox, and a
+             * refresh every 8 s while it is still recording, saving or being sent from the meeting's tab.
+             */
             window.recordingPage = function (config) {
                 return {
                     rec: config,
+                    drive: config.drive,
+                    offered: config.cloudOffered,
+                    settingsUrl: config.cloudSettingsUrl,
                     name: config.title,
                     renaming: false,
                     busy: false,
+                    sending: false,
+                    progress: 0,
                     timer: null,
                     start() {
+                        window.addEventListener('beforeunload', (e) => {
+                            if (!this.sending) return;
+                            e.preventDefault();
+                            e.returnValue = 'The recording is still being sent.';
+                        });
                         this.poll();
+                    },
+                    async send(file) {
+                        if (!file || this.sending) return;
+                        this.sending = true;
+                        this.progress = 0;
+                        try {
+                            this.rec.cloud = await window.MeetlyCloud.send(file, {
+                                url: this.rec.routes.cloud,
+                                api: (url, body) => window.Meetly.api('POST', url, body).then((r) => r.data),
+                                name: file.name,
+                                onProgress: (p) => (this.progress = p),
+                            });
+                            window.Meetly.toast('Saved to ' + this.drive.name);
+                        } catch (e) {
+                            window.Meetly.toast(e.message, 'error');
+                            this.refresh();
+                        }
+                        this.sending = false;
+                    },
+                    async refresh() {
+                        try {
+                            const res = await window.Meetly.api('GET', this.rec.routes.data);
+                            this.rec = Object.assign({}, res.data, { title: this.renaming ? this.rec.title : res.data.title });
+                        } catch (e) {
+                            /* the page still shows the last state */
+                        }
                     },
                     tone() {
                         return {
@@ -119,14 +193,10 @@
                     },
                     poll() {
                         clearTimeout(this.timer);
-                        if (this.rec.state !== 'recording' && this.rec.state !== 'saving') return;
+                        const elsewhere = this.rec.cloud && this.rec.cloud.status === 'uploading' && !this.sending;
+                        if (this.rec.state !== 'recording' && this.rec.state !== 'saving' && !elsewhere) return;
                         this.timer = setTimeout(async () => {
-                            try {
-                                const res = await window.Meetly.api('GET', this.rec.routes.data);
-                                this.rec = Object.assign({}, res.data, { title: this.renaming ? this.rec.title : res.data.title });
-                            } catch (e) {
-                                /* try again on the next round */
-                            }
+                            if (!this.sending) await this.refresh();
                             this.poll();
                         }, 8000);
                     },

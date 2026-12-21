@@ -31,10 +31,10 @@
                 <div class="mt-3 divide-y divide-ink-100" x-data="{ open: null }">
                     @foreach ([
                         ['People can\'t hear or see me', 'Allow camera and microphone for this site (the lock icon next to the address), then rejoin. On iPhone use Safari; on Android use Chrome.'],
-                        ['How do I record?', 'In a meeting, open Studio and press Record. The recording is saved to Recordings when you stop, ready to edit and share.'],
+                        ['How do I record?', 'In a meeting, open Studio and press Record. The recording is saved on your computer when you stop. Connect Google Drive or Dropbox under Settings, and it goes there by itself too.'],
                         ['My GCash payment is "being checked"', 'Our AI couldn\'t read everything on the receipt, so a person is checking. This usually takes a few hours (8am–10pm). Your plan starts automatically once confirmed.'],
-                        ['What are credits?', 'Webinars with more than 10 people use credits: 1 credit is 10 viewers for one hour. You can buy credits any time on the Billing page.'],
-                        ['How do I meet with more than 10 people?', 'Make it a webinar: up to 200 people can join, 10 at a time can talk, and anyone can raise a hand. Choose Webinar when you schedule it on the Meetings page.'],
+                        ['What is webinar time?', 'Webinars with more people than your plan holds use webinar time: '.\App\Support\WebinarTime::offer().', for up to 200 people, counted only while you are on air. What you don\'t use stays for your next webinar. Buy it any time on the Billing page.'],
+                        ['How do I meet with more than 10 people?', 'Make a webinar, on the Webinars page: up to 200 people can join, 10 at a time can talk, and anyone can raise a hand.'],
                     ] as $i => [$q, $a])
                         <div class="py-3">
                             <button type="button" class="flex w-full items-center justify-between gap-3 text-left text-sm font-semibold text-ink-900" x-on:click="open = open === {{ $i }} ? null : {{ $i }}" :aria-expanded="open === {{ $i }}">

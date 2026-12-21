@@ -26,7 +26,6 @@ class MeetSceneApiTest extends TestCase
         parent::setUp();
         Http::fake();
         MeetRooms::flush();
-        $this->withoutLiveKit();
     }
 
     /**

@@ -4,14 +4,13 @@ namespace App\Models;
 
 use App\Services\Meet\MeetJoinForms;
 use App\Support\MeetTime;
-use App\Support\PaidFeatures;
 use Database\Factories\BookingPageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A booking page (paid plans): one kind of meeting clients can book at
+ * A booking page: one kind of meeting clients can book at
  * /book/{slug}, in the host's brand. Times are offered from the host's weekly
  * availability in the host's time zone (timezone, Philippine time by default)
  * and shown to each visitor in their own; a booking makes a scheduled meeting
@@ -159,10 +158,10 @@ class BookingPage extends MeetModel
         return MeetTime::validZone($this->timezone) ?? MeetTime::HOME;
     }
 
-    /** Takes bookings: switched on, not deleted, and the owner's plan includes booking pages. */
+    /** Takes bookings: switched on, not deleted, and the owner's account is not on hold. */
     public function isOpen(): bool
     {
-        return $this->isActive && $this->delete_status === 'active' && PaidFeatures::allows($this->owner, 'bookings');
+        return $this->isActive && $this->delete_status === 'active' && $this->owner && ! $this->owner->isSuspended();
     }
 
     public function publicUrl(): string

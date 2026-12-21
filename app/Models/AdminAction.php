@@ -22,6 +22,7 @@ class AdminAction extends Model
         'email.verified' => 'Marked the e-mail verified',
         'plan.set' => 'Changed the plan',
         'credits.changed' => 'Changed credits',
+        'webinar-time.changed' => 'Changed webinar time',
         'status.suspended' => 'Suspended the account',
         'status.active' => 'Reactivated the account',
         'admin.granted' => 'Made an admin',
@@ -32,6 +33,8 @@ class AdminAction extends Model
         'order.rechecked' => 'Had a receipt read again',
         'ticket.replied' => 'Replied to a ticket',
         'ticket.updated' => 'Updated a ticket',
+        'cloud-app.saved' => 'Set up saving to Google Drive or Dropbox',
+        'cloud-app.removed' => 'Switched off saving to Google Drive or Dropbox',
     ];
 
     protected $fillable = ['admin_id', 'action', 'target_user_id', 'target_email', 'details', 'ip'];

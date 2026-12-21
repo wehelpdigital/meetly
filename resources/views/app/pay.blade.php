@@ -1,5 +1,6 @@
 @php
     use App\Support\Plans;
+    use App\Support\WebinarTime;
     $state = [
         'status' => $data['status'] ?? $payment->status,
         'data' => $data,
@@ -72,7 +73,7 @@
                             <h2 class="text-lg font-bold text-ink-900" x-text="status === 'rejected' ? 'We couldn\'t accept this payment' : (status === 'expired' ? 'This checkout has expired' : 'This checkout was cancelled')"></h2>
                             <p class="mt-1 text-sm text-ink-600" x-show="data.note" x-text="data.note"></p>
                             <p class="mt-1 text-sm text-ink-600">If you already sent money, <a href="{{ route('support.index') }}" class="font-semibold text-brand-700 hover:underline">message support</a> with your Ref No. and we'll sort it out.</p>
-                            <div class="mt-4"><x-ui.button :href="route('billing.index').($payment->item_type === 'credits' ? '#credits' : '#plans')" size="sm">Start a new checkout</x-ui.button></div>
+                            <div class="mt-4"><x-ui.button :href="route('billing.index').'#'.$payment->billingSection()" size="sm">Start a new checkout</x-ui.button></div>
                         </div>
                     </div>
                 </x-ui.card>
@@ -194,7 +195,7 @@
                         <div x-show="method === 'paypal'">
                             <x-ui.card>
                                 <h3 class="font-bold text-ink-900">Pay with PayPal</h3>
-                                <p class="mt-1 text-sm text-ink-600">You'll go to PayPal to pay {{ Plans::money($amount) }} with your PayPal balance or a card, then come straight back here. {{ $payment->item_type === 'credits' ? 'Your credits are added' : 'Your plan starts' }} the moment PayPal confirms.</p>
+                                <p class="mt-1 text-sm text-ink-600">You'll go to PayPal to pay {{ Plans::money($amount) }} with your PayPal balance or a card, then come straight back here. {{ ['hours' => 'Your webinar time is added', 'storage' => 'Your storage is added'][$payment->item_type] ?? 'Your plan starts' }} the moment PayPal confirms.</p>
                                 <p x-show="error" x-text="error" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700" role="alert"></p>
                                 <button type="button" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#FFC439] px-6 py-3.5 text-base font-bold text-[#003087] shadow-soft transition hover:brightness-95 disabled:opacity-60 sm:w-auto" x-on:click="paypal()" :disabled="busy">
                                     <x-lucide-loader-circle class="size-5 animate-spin" x-show="busy" />
@@ -215,16 +216,18 @@
                 @if ($payment->item_type === 'plan' && $payment->plan && Plans::exists($payment->plan))
                     @php $plan = Plans::get($payment->plan); @endphp
                     <ul class="mt-3 space-y-1.5 text-sm text-ink-600">
-                        <li class="flex gap-2"><x-lucide-users class="mt-0.5 size-4 text-brand-600" /> Up to {{ $plan['maxParticipants'] }} people per meeting</li>
+                        <li class="flex gap-2"><x-lucide-users class="mt-0.5 size-4 text-brand-600" /> {{ Plans::peopleLabel($plan['maxParticipants']) }} in a meeting, {{ lcfirst(Plans::monthlyLabel($plan['monthlyMinutes'])) }}</li>
                         <li class="flex gap-2"><x-lucide-calendar class="mt-0.5 size-4 text-brand-600" /> {{ $payment->months == 12 ? '12 months' : '1 month' }} of {{ $plan['name'] }}</li>
                     </ul>
-                @elseif ($payment->item_type === 'credits')
-                    <ul class="mt-3 space-y-1.5 text-sm text-ink-600">
-                        <li class="flex gap-2"><x-lucide-coins class="mt-0.5 size-4 text-brand-600" /> {{ \App\Support\Credits::label((int) $payment->credits) }} for webinars of more than {{ \App\Support\Credits::pricing()['freePeople'] }} people</li>
-                        <li class="flex gap-2"><x-lucide-calendar class="mt-0.5 size-4 text-brand-600" /> Valid {{ \App\Support\Credits::validityLabel() }} from today</li>
-                    </ul>
                 @elseif ($payment->item_type === 'hours')
-                    <p class="mt-2 text-sm text-ink-600">{{ $payment->hours }} large-room hours</p>
+                    <ul class="mt-3 space-y-1.5 text-sm text-ink-600">
+                        <li class="flex gap-2"><x-lucide-hourglass class="mt-0.5 size-4 text-brand-600" /> {{ Plans::minutesLabel($payment->hours * 60) }} of webinars with up to {{ WebinarTime::pricing()['maxPeople'] }} people</li>
+                        <li class="flex gap-2"><x-lucide-calendar class="mt-0.5 size-4 text-brand-600" /> Use it within {{ WebinarTime::validityLabel() }}, in one webinar or many</li>
+                    </ul>
+                @elseif ($payment->item_type === 'storage')
+                    <p class="mt-3 flex gap-2 text-sm text-ink-600"><x-lucide-hard-drive class="mt-0.5 size-4 text-brand-600" /> {{ Plans::storageLabel((int) $payment->storage_mb) }} more for your library, as soon as it is paid</p>
+                @elseif ($payment->item_type === 'credits')
+                    <p class="mt-3 flex gap-2 text-sm text-ink-600"><x-lucide-hourglass class="mt-0.5 size-4 text-brand-600" /> {{ $payment->credits }} credits, given as {{ Plans::minutesLabel($payment->credits * WebinarTime::MINUTES_PER_OLD_CREDIT) }} of webinar time</p>
                 @endif
                 <div class="mt-5 flex items-end justify-between border-t border-ink-100 pt-4">
                     <span class="text-sm font-semibold text-ink-600">Total</span>

@@ -1,5 +1,4 @@
 @php
-    use App\Support\Credits;
     use App\Support\Plans;
     $change = $stats['revenueLastMonth'] > 0 ? round(($stats['revenueThisMonth'] - $stats['revenueLastMonth']) * 100 / $stats['revenueLastMonth']) : null;
 @endphp
@@ -36,23 +35,15 @@
     </section>
 
     <section aria-labelledby="money-h" class="mt-8">
-        <h2 id="money-h" class="mb-3 text-sm font-bold tracking-wide text-ink-500 uppercase">Money &amp; credits</h2>
+        <h2 id="money-h" class="mb-3 text-sm font-bold tracking-wide text-ink-500 uppercase">Money &amp; webinar time</h2>
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <x-admin.stat label="Revenue this month" :value="Plans::money($stats['revenueThisMonth'])"
                 :hint="'Last month ' . Plans::money($stats['revenueLastMonth']) . ($change !== null ? ' · ' . ($change >= 0 ? '+' : '') . $change . '%' : '')"
                 :icon="$change !== null && $change < 0 ? 'trending-down' : 'trending-up'" tone="green" :href="route('admin.sales')" />
-            <x-admin.stat label="Credits sold this month" :value="Credits::label($stats['creditsSold'])" hint="From paid checkouts" icon="coins" tone="amber" />
-            <x-admin.stat label="Credits used this month" :value="Credits::label($stats['creditsUsed'])" hint="Webinar viewers: 10 of them for an hour is 1 credit" icon="activity" />
-            <x-admin.stat label="Credits outstanding" :value="Credits::label($stats['creditsOutstanding'])" hint="Sold or given, not used, not expired" icon="wallet" tone="ink" />
+            <x-admin.stat label="Webinar time sold this month" :value="Plans::minutesLabel($stats['minutesSold'])" hint="From paid checkouts" icon="hourglass" tone="amber" />
+            <x-admin.stat label="Webinar time used this month" :value="Plans::minutesLabel($stats['minutesUsed'])" hint="On air, with an audience inside Meetly" icon="activity" />
+            <x-admin.stat label="Webinar time not used yet" :value="Plans::minutesLabel($stats['minutesLeft'])" hint="Sold or given, still valid" icon="wallet" tone="ink" />
         </div>
-        @if ($stats['livekitOn'] || $stats['livekitMinutes'] > 0)
-        <div class="mt-4 grid gap-4 sm:grid-cols-2">
-            <x-admin.stat label="LiveKit minutes this month" :value="number_format($stats['livekitMinutes'])" hint="Person-minutes in meetings of more than 10. Webinars don't use LiveKit." icon="radio" tone="accent" />
-            <x-admin.stat label="Estimated LiveKit cost" :value="Plans::money($stats['livekitCost'])"
-                :hint="'$' . number_format(\App\Http\Controllers\Admin\DashboardController::LIVEKIT_MONTHLY_USD) . ' plan + $' . \App\Http\Controllers\Admin\DashboardController::LIVEKIT_USD_PER_MINUTE . ' a minute, at ₱' . number_format(\App\Http\Controllers\Admin\DashboardController::USD_TO_PHP) . ' to $1'"
-                icon="receipt" tone="ink" />
-        </div>
-        @endif
     </section>
 
     <div class="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">

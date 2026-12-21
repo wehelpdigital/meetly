@@ -1,113 +1,124 @@
-@use('App\Support\Credits')
+@use('App\Services\Meet\WebinarStage')
 @use('App\Support\Plans')
+@use('App\Support\WebinarTime')
 @php
     $free = $plans['free'];
     $starter = $plans['starter'];
-    $lowest = min(array_column($tiers, 'price'));
+    $offer = WebinarTime::offer();
+    $packMinutes = WebinarTime::packMinutes();
     $examples = collect([
-        ['users', 'A class of 50', 50, 120],
-        ['church', 'A service for 100', 100, 60],
-        ['presentation', 'A webinar for ' . $pricing['maxWebinarPeople'], $pricing['maxWebinarPeople'], 60],
-    ])->map(fn ($e) => [
-        'icon' => $e[0], 'label' => $e[1], 'people' => $e[2], 'minutes' => $e[3],
-        'credits' => Credits::estimate($e[2], $e[3], webinar: true),
-        'cost' => Credits::priceFor(Credits::estimate($e[2], $e[3], webinar: true)),
-    ]);
-    $webinarExample = Credits::estimate(200, 60, webinar: true);
+        ['presentation', 'One webinar', 1, 90],
+        ['users', 'A class every week for a month', 4, 60],
+        ['church', 'A long event', 1, 180],
+    ])->map(function (array $e) use ($packMinutes): array {
+        $minutes = $e[2] * $e[3];
+        $packs = WebinarTime::packsFor($minutes);
+        $left = $packs * $packMinutes - $minutes;
+
+        return [
+            'icon' => $e[0],
+            'label' => $e[1],
+            'length' => ($e[2] > 1 ? $e[2] . ' × ' : '') . Plans::minutesLabel($e[3]),
+            'cost' => WebinarTime::priceFor($packs),
+            'left' => $left > 0 ? Plans::minutesLabel($left) . ' left over' : 'nothing left over',
+        ];
+    });
     $check = '<svg class="mx-auto size-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-label="Included" role="img"><path d="M20 6 9 17l-5-5"/></svg>';
-    $dash = '<span class="text-ink-300" aria-label="Not included">—</span>';
     $rows = [
         'Price' => [
             ['Monthly', fn ($p) => $p['price'] > 0 ? Plans::money($p['price']) : 'Free'],
             ['Yearly', fn ($p) => $p['yearlyPrice'] > 0 ? Plans::money($p['yearlyPrice']) : 'Free'],
         ],
-        'Meetings & webinars' => [
-            ['People per meeting', fn ($p) => 'Up to ' . $p['maxParticipants']],
-            ['Longest meeting', fn ($p) => Plans::minutesLabel($p['maxMeetingMinutes'])],
-            ['Meetings of up to ' . $standardMax . ' people', fn ($p) => $p['price'] > 0 ? 'Unlimited' : 'Up to ' . $p['maxParticipants'] . ' people'],
-            ['Webinars (stage, raised hands, audience chat)', fn ($p) => $p['price'] > 0 ? $check : $dash],
-            ['Webinars of ' . ($standardMax + 1) . '–' . $pricing['maxWebinarPeople'] . ' people', fn ($p) => $p['price'] > 0 ? 'With credits, ' . $pricing['viewersPerCredit'] . ' viewers to one' : $dash],
+        'Meetings' => [
+            ['People in a meeting', fn ($p) => $p['maxParticipants'] <= 2 ? '1-on-1: you and one guest' : Plans::peopleLabel($p['maxParticipants'])],
+            ['Meetings a month', fn ($p) => $p['monthlyMinutes'] > 0 ? number_format($p['monthlyMinutes']) . ' minutes' : 'Unlimited'],
+            ['How long one meeting can be', fn ($p) => Plans::meetingLengthLabel($p['maxMeetingMinutes'])],
             ['Screen share, slides, chat, reactions, waiting room', fn ($p) => $check],
             ['Whiteboard and file sharing in the chat', fn ($p) => $check],
         ],
-        'Studio & recording' => [
+        'Webinars' => [
+            ['Webinars with a stage, raised hands and audience chat', fn ($p) => $check],
+            ['People with no webinar time', fn ($p) => 'Up to ' . $p['maxParticipants']],
+            ['People with webinar time', fn ($p) => 'Up to ' . $webinar['maxPeople']],
+            ['Longest webinar', fn ($p) => Plans::minutesLabel($webinar['maxSessionMinutes'])],
+        ],
+        'Studio, recording & live streaming' => [
             ['Live Studio: scenes, sources, layers, audio mixer', fn ($p) => $check],
             ['Recording in the browser, saved on your computer', fn ($p) => $check],
-            ['Meetly mark on recordings', fn ($p) => $p['watermark'] ? 'Yes' : 'No mark'],
-            ['Storage (Studio library and shared files)', fn ($p) => Plans::storageLabel($p['storageMb']) . ($p['price'] > 0 ? ', more with credits' : '')],
+            ['Live streaming to Facebook, YouTube, TikTok and more', fn ($p) => $check],
+            ['Meetly mark on recordings and live streams', fn ($p) => $p['watermark'] ? 'Small mark' : 'No mark'],
+            ['Storage (Studio library and shared files)', fn ($p) => Plans::storageLabel($p['storageMb'])],
         ],
         'Your brand, sign-ups & bookings' => [
-            ['Your logo and colours on join pages and e-mails', fn ($p) => $p['price'] > 0 ? $check : $dash],
-            ['Join forms with your own questions', fn ($p) => $p['price'] > 0 ? $check : $dash],
-            ['E-mail reminders and your thank-you link', fn ($p) => $p['price'] > 0 ? $check : $dash],
-            ['Who registered and joined, with CSV export', fn ($p) => $p['price'] > 0 ? $check : $dash],
-            ['Webhooks to Zapier, Make or your app', fn ($p) => $p['price'] > 0 ? $check : $dash],
-            ['Booking pages, in each visitor’s time zone', fn ($p) => $p['price'] > 0 ? $check : $dash],
+            ['Your logo and colours on join pages and e-mails', fn ($p) => $check],
+            ['Join forms with your own questions', fn ($p) => $check],
+            ['E-mail reminders and your thank-you link', fn ($p) => $check],
+            ['Who registered and joined, with CSV export', fn ($p) => $check],
+            ['Webhooks to Zapier, Make or your app', fn ($p) => $check],
+            ['Booking pages, in each visitor’s time zone', fn ($p) => $check],
         ],
     ];
 @endphp
 <x-layouts.marketing
-    title="Pricing: Free, {{ Plans::money($starter['price']) }}/Month Starter & Credits · Meetly"
-    description="Meetly in pesos: Free for {{ $free['maxParticipants'] }} people, {{ $starter['name'] }} {{ Plans::money($starter['price']) }}/month for {{ $starter['maxParticipants'] }}, and credits from {{ Plans::money($lowest) }} for webinars of up to {{ $pricing['maxWebinarPeople'] }}. GCash or PayPal."
+    title="Pricing: Free, or {{ Plans::money($starter['price']) }}/Month for {{ $starter['maxParticipants'] }} People · Meetly"
+    description="Meetly in pesos: Free for 1-on-1 calls, {{ $starter['name'] }} {{ Plans::money($starter['price']) }}/month for {{ $starter['maxParticipants'] }} people, webinars for {{ $webinar['maxPeople'] }} at {{ $offer }}. GCash or PayPal."
     :canonical="route('pricing')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Pricing" eyebrow="Pricing"
         title="Simple prices, <span class='text-gradient'>in pesos</span>"
-        lead="Start free. Get {{ $starter['name'] }} for {{ Plans::money($starter['price']) }} a month. Need more people? Run a webinar: add credits and pay only for what you use.">
+        lead="Start free, with every feature. Get {{ $starter['name'] }} for {{ Plans::money($starter['price']) }} a month when you meet with more people. Running a webinar? Buy webinar time only when you need it.">
         <x-slot:below>
             <div class="mt-12">
                 <x-marketing.plan-cards :plans="$plans" />
             </div>
-            <p class="mt-8 text-center text-sm text-ink-500">Prices in Philippine pesos (₱). Only the host needs a plan; guests join free. <a href="#credits" class="font-semibold text-brand-700 hover:underline">More than {{ $standardMax }} people? See webinars and credits ↓</a></p>
+            <p class="mt-8 text-center text-sm text-ink-500">Prices in Philippine pesos (₱). Only the host needs a plan; guests join free. <a href="#webinar-time" class="font-semibold text-brand-700 hover:underline">An audience of more than {{ $starter['maxParticipants'] }}? See webinar time ↓</a></p>
         </x-slot:below>
     </x-marketing.page-hero>
 
-    {{-- Credits explained + calculator --}}
-    <section id="credits" class="scroll-mt-20 py-16 sm:py-24" aria-labelledby="credits-title">
+    {{-- Webinar time explained + calculator --}}
+    <section id="webinar-time" class="scroll-mt-20 py-16 sm:py-24" aria-labelledby="webinar-time-title">
         <div class="container-page">
-            <x-marketing.section-heading eyebrow="Credits" id="credits-title"
-                title="Webinars for up to {{ $pricing['maxWebinarPeople'] }}: pay only for what you use"
-                lead="Up to {{ $standardMax }} people is included in {{ $starter['name'] }}. For more, make it a webinar: it uses credits while it runs, with no monthly webinar add-on." />
+            <x-marketing.section-heading eyebrow="Webinar time" id="webinar-time-title"
+                title="Webinars for up to {{ $webinar['maxPeople'] }} people: {{ $offer }}"
+                lead="Buy it on any plan, {{ $free['name'] }} too, and only when you need it. There is no monthly webinar fee." />
 
             <div class="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
-                <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
-                    <span class="grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"><x-lucide-users class="size-5" /></span>
-                    <h3 class="mt-4 font-extrabold text-ink-900">Up to {{ $standardMax }} people: free</h3>
-                    <p class="mt-2 text-sm leading-6 text-ink-600">Meetings and webinars of 2–{{ $standardMax }} people never use credits. Hold as many as you like on {{ $starter['name'] }}.</p>
-                </div>
                 <div class="rounded-3xl bg-ink-950 p-7 text-white shadow-lift">
-                    <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white"><x-lucide-coins class="size-5" /></span>
-                    <h3 class="mt-4 font-extrabold">1 credit = {{ $pricing['viewersPerCredit'] }} viewers for 1 hour</h3>
-                    <p class="mt-2 text-sm leading-6 text-ink-300">200 people watching for an hour use {{ $webinarExample }} credits. Up to {{ \App\Services\Meet\WebinarStage::SEATS }} people talk at a time, and the stage is free.</p>
+                    <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white"><x-lucide-users class="size-5" /></span>
+                    <h3 class="mt-4 font-extrabold">One price, any audience</h3>
+                    <p class="mt-2 text-sm leading-6 text-ink-300">You pay the same for 20 people or {{ $webinar['maxPeople'] }}. {{ WebinarStage::SEATS }} at a time are on the stage and can talk. The rest watch a few seconds behind, chat, react and raise a hand.</p>
+                </div>
+                <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
+                    <span class="grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"><x-lucide-hourglass class="size-5" /></span>
+                    <h3 class="mt-4 font-extrabold text-ink-900">What you don't use stays</h3>
+                    <p class="mt-2 text-sm leading-6 text-ink-600">Webinar time is a balance. A 90-minute webinar uses 90 minutes, and the rest waits for next time. It is valid for {{ WebinarTime::validityLabel() }}.</p>
                 </div>
                 <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
                     <span class="grid size-11 place-items-center rounded-2xl bg-accent-50 text-accent-600 ring-1 ring-accent-100"><x-lucide-timer class="size-5" /></span>
-                    <h3 class="mt-4 font-extrabold text-ink-900">Counted by the second</h3>
-                    <p class="mt-2 text-sm leading-6 text-ink-600">People who join late or leave early cost less. If the room drops back to {{ $standardMax }} or fewer, it stops using credits.</p>
+                    <h3 class="mt-4 font-extrabold text-ink-900">Counts only on air</h3>
+                    <p class="mt-2 text-sm leading-6 text-ink-600">Practise with your speakers for free. Time counts only while you are on air with more people than your plan holds.</p>
                 </div>
             </div>
 
-            <x-credits.calculator class="mx-auto mt-10 max-w-5xl" id-prefix="pricing-calc">
+            <x-webinar-time.calculator class="mx-auto mt-10 max-w-5xl" id-prefix="pricing-calc">
                 @guest
-                    <a href="{{ route('register', ['plan' => 'starter']) }}" class="btn btn-lg btn-primary mt-7 w-full">
-                        <span x-text="needsCredits ? 'Get {{ $starter['name'] }}, then add credits' : 'Start with {{ $starter['name'] }}'">Start with {{ $starter['name'] }}</span>
-                    </a>
+                    <a href="{{ route('register') }}" class="btn btn-lg btn-primary mt-7 w-full">Start free, buy it when you need it</a>
                 @else
-                    <a href="{{ route('billing.index') }}#credits" :href="needsCredits ? '{{ route('billing.index') }}?credits=' + buyable + '#credits' : '{{ route('billing.index') }}#plans'" class="btn btn-lg btn-primary mt-7 w-full">
-                        <span x-text="needsCredits ? 'Buy ' + label(buyable) : 'Go to billing'">Go to billing</span>
+                    <a href="{{ route('billing.index') }}#webinar-time" :href="'{{ route('billing.index') }}?packs=' + packs + '#webinar-time'" class="btn btn-lg btn-primary mt-7 w-full">
+                        <span x-text="'Buy ' + time(packs * pack)">Buy webinar time</span>
                     </a>
                 @endguest
-                <p class="mt-3 text-xs text-ink-400">Credits need a paid plan and last {{ Credits::validityLabel() }}.</p>
-            </x-credits.calculator>
+                <p class="mt-3 text-xs text-ink-400">Sold in packs of {{ Plans::minutesLabel($packMinutes) }}, on any plan. Valid for {{ WebinarTime::validityLabel() }}.</p>
+            </x-webinar-time.calculator>
 
             <div class="mx-auto mt-10 grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-3">
                 @foreach ($examples as $example)
                     <div class="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-soft ring-1 ring-ink-100">
                         <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $example['icon']" class="size-5" /></span>
                         <div>
-                            <p class="text-sm font-bold text-ink-900">{{ $example['label'] }}, {{ Plans::minutesLabel($example['minutes']) }}</p>
-                            <p class="text-sm text-ink-600">{{ Credits::label($example['credits']) }} · {{ Plans::money($example['cost']) }}</p>
+                            <p class="text-sm font-bold text-ink-900">{{ $example['label'] }}, {{ $example['length'] }}</p>
+                            <p class="text-sm text-ink-600"><strong class="text-ink-900">{{ Plans::money($example['cost']) }}</strong> · {{ $example['left'] }}</p>
                         </div>
                     </div>
                 @endforeach
@@ -115,47 +126,27 @@
         </div>
     </section>
 
-    {{-- Price per credit --}}
-    <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="tiers-title">
+    {{-- Meeting or webinar? --}}
+    <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="rooms-title">
         <div class="container-page">
-            <x-marketing.section-heading eyebrow="Price per credit" id="tiers-title"
-                title="Buy more, pay less per credit"
-                lead="Buy credits from Billing with GCash or PayPal, as many as you need, up to {{ number_format($pricing['max']) }} at a time." />
-            <div @class(['mx-auto mt-12 grid max-w-4xl grid-cols-1 gap-5', 'sm:grid-cols-2' => count($tiers) === 2, 'sm:grid-cols-3' => count($tiers) >= 3])>
-                @foreach ($tiers as $index => $tier)
-                    <div @class([
-                        'relative rounded-3xl p-7 text-center',
-                        'bg-ink-950 text-white shadow-lift' => $index === count($tiers) - 1,
-                        'bg-white shadow-soft ring-1 ring-ink-100' => $index !== count($tiers) - 1,
-                    ])>
-                        @if ($index === count($tiers) - 1 && count($tiers) > 1)
-                            <span class="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-accent-500 px-3 py-1 text-xs font-extrabold text-white">Best price</span>
-                        @endif
-                        <p class="text-sm font-bold {{ $index === count($tiers) - 1 ? 'text-ink-300' : 'text-ink-500' }}">{{ number_format($tier['from']) }}{{ $tier['to'] ? '–' . number_format($tier['to']) : '+' }} credits</p>
-                        <p class="mt-3 text-5xl font-extrabold tracking-tight">{{ Plans::money($tier['price']) }}</p>
-                        <p class="mt-1 text-sm {{ $index === count($tiers) - 1 ? 'text-ink-300' : 'text-ink-500' }}">per credit</p>
-                    </div>
-                @endforeach
-            </div>
-            <ul class="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-3 text-sm text-ink-700 sm:grid-cols-2">
-                <li class="flex gap-2.5"><x-lucide-circle-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Smallest purchase: {{ Credits::label($pricing['min']) }} ({{ Plans::money(Credits::priceFor($pricing['min'])) }})</li>
-                <li class="flex gap-2.5"><x-lucide-circle-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Credits last {{ Credits::validityLabel() }}; we use the ones that expire first</li>
-                <li class="flex gap-2.5"><x-lucide-circle-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> Unused credits can be refunded within 7 days of buying</li>
-                <li class="flex gap-2.5"><x-lucide-circle-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> For accounts with a paid plan ({{ $starter['name'] }})</li>
-            </ul>
+            <x-marketing.section-heading eyebrow="Meeting or webinar?" id="rooms-title"
+                title="Two kinds of rooms, each with its own page"
+                lead="Meetings are for talking together. Webinars are for speaking to an audience. You find them side by side in your Meetly menu." />
+            <x-marketing.meeting-or-webinar class="mx-auto mt-12 max-w-5xl" />
+            <p class="mx-auto mt-6 max-w-3xl text-center text-sm leading-6 text-ink-500">Streaming to Facebook, YouTube, TikTok and other platforms is included in both plans and needs no webinar time. It works through Meetly Streamer, our small app for Windows computers.</p>
         </div>
     </section>
 
-    {{-- How credits work --}}
+    {{-- How webinar time works --}}
     <section class="py-16 sm:py-24" aria-labelledby="how-title">
         <div class="container-page">
-            <x-marketing.section-heading eyebrow="How it works" id="how-title" title="How credits work" />
+            <x-marketing.section-heading eyebrow="How it works" id="how-title" title="Your first webinar, step by step" />
             <ol class="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
-                    ['badge-check', 'Get ' . $starter['name'], 'A paid plan unlocks webinars and credits. Meetings of up to ' . $standardMax . ' people stay free.'],
-                    ['wallet', 'Buy credits', 'Pay with GCash or PayPal from Billing. Use the calculator to pick how many.'],
-                    ['users-round', 'Let a room grow', 'Choose Webinar, let more than ' . $standardMax . ' people in and pick how many, up to ' . $pricing['maxWebinarPeople'] . '.'],
-                    ['gauge', 'Pay for real use', 'Credits are used only while more than ' . $standardMax . ' people are in. You see what is left during the webinar.'],
+                    ['calendar-plus', 'Schedule it', 'Open Webinars in your menu, pick a date and say how many people may come, up to ' . $webinar['maxPeople'] . '. You get one link to share.'],
+                    ['wallet', 'Buy webinar time', $offer . ', with GCash or PayPal. Any time before you start is fine, on any plan.'],
+                    ['mic', 'Practise for free', 'Get your speakers on the stage and set up the studio. Nothing counts until you go on air.'],
+                    ['radio', 'Go on air', 'You see the time you have left while you host. What you don’t use stays for your next webinar.'],
                 ] as $i => [$icon, $title, $text])
                     <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
                         <span class="relative grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow">
@@ -170,14 +161,35 @@
         </div>
     </section>
 
+    {{-- Extra storage --}}
+    @if ($storagePacks)
+        <section id="storage" class="scroll-mt-20 bg-ink-50/70 py-16 sm:py-24" aria-labelledby="storage-title">
+            <div class="container-page">
+                <x-marketing.section-heading eyebrow="Extra storage" id="storage-title"
+                    title="Need more room for your files?"
+                    lead="{{ $free['name'] }} comes with {{ Plans::storageLabel($free['storageMb']) }} and {{ $starter['name'] }} with {{ Plans::storageLabel($starter['storageMb']) }} for your pictures, videos, music, logos, slides and shared files. Add a pack on any plan when you need more." />
+                <div @class(['mx-auto mt-12 grid max-w-4xl grid-cols-1 gap-5', 'sm:grid-cols-2' => count($storagePacks) === 2, 'sm:grid-cols-3' => count($storagePacks) >= 3])>
+                    @foreach ($storagePacks as $pack)
+                        <div class="rounded-3xl bg-white p-7 text-center shadow-soft ring-1 ring-ink-100">
+                            <p class="text-sm font-bold text-ink-500">{{ $pack['label'] }} more</p>
+                            <p class="mt-3 text-4xl font-extrabold tracking-tight text-ink-900">{{ Plans::money($pack['price']) }}</p>
+                            <p class="mt-1 text-sm text-ink-500">for {{ $pack['days'] }} days</p>
+                        </div>
+                    @endforeach
+                </div>
+                <p class="mx-auto mt-6 max-w-3xl text-center text-sm leading-6 text-ink-500">Packs do not renew by themselves. When one ends, nothing is deleted; you just can't add new files until there is room again. Recordings never count: they are saved on your own computer.</p>
+            </div>
+        </section>
+    @endif
+
     {{-- Payments --}}
-    <section class="pb-16 sm:pb-24">
+    <section class="py-16 sm:py-24">
         <div class="container-page grid grid-cols-1 gap-5 lg:grid-cols-3">
             <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-7 text-white shadow-glow sm:p-8">
                 <div aria-hidden="true" class="absolute -right-10 -bottom-16 size-48 rounded-full bg-white/10 blur-2xl"></div>
                 <p class="relative text-xs font-bold tracking-wide text-brand-100 uppercase">No surprises</p>
                 <p class="relative mt-3 text-3xl font-extrabold tracking-tight">Nothing renews by itself</p>
-                <p class="relative mt-4 text-sm leading-6 text-brand-100">Pay for a month or a year, and buy credits when you need them. When a plan ends, your account goes back to Free. Unused credits stay until they expire.</p>
+                <p class="relative mt-4 text-sm leading-6 text-brand-100">Pay for a month or a year, and buy webinar time or storage when you need it. When a plan ends, your account goes back to {{ $free['name'] }}. Your webinar time stays until it expires.</p>
             </div>
             <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
                 <p class="text-2xl font-extrabold text-[#0b6cff]">GCash</p>
@@ -193,7 +205,8 @@
     {{-- Full comparison --}}
     <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="table-title">
         <div class="container-page">
-            <x-marketing.section-heading eyebrow="Compare plans" id="table-title" title="{{ $free['name'] }} and {{ $starter['name'] }}, side by side" />
+            <x-marketing.section-heading eyebrow="Compare plans" id="table-title" title="{{ $free['name'] }} and {{ $starter['name'] }}, side by side"
+                lead="Every feature is on both plans. They differ in people, minutes, the Meetly mark and storage." />
             <div class="mx-auto mt-12 max-w-4xl overflow-x-auto rounded-3xl bg-white shadow-soft ring-1 ring-ink-100">
                 <table class="w-full min-w-[32rem] text-sm">
                     <caption class="sr-only">Meetly plan comparison</caption>
@@ -225,7 +238,7 @@
                     @endforeach
                 </table>
             </div>
-            <p class="mt-4 text-center text-xs text-ink-500">Credits: {{ collect($tiers)->map(fn ($t) => Plans::money($t['price']) . ' each from ' . number_format($t['from']))->implode(', ') }}. 1 credit = {{ $pricing['viewersPerCredit'] }} viewers for 1 hour in a webinar of more than {{ $standardMax }} people.</p>
+            <p class="mt-4 text-center text-xs text-ink-500">Webinar time: {{ $offer }}, on either plan, for webinars with more people than the plan holds. Live streaming needs a Windows computer with Meetly Streamer.</p>
         </div>
     </section>
 

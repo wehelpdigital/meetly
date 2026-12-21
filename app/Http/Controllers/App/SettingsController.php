@@ -7,7 +7,6 @@ use App\Jobs\SyncClientToAxis;
 use App\Services\Account\AccountDeletion;
 use App\Services\Media\MediaStorage;
 use App\Support\JoinBrand;
-use App\Support\PaidFeatures;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,8 +15,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 /**
- * Profile, password, the brand (the Live Studio's in the meeting room and, on a paid plan, the join,
- * registration and booking pages': App\Support\JoinBrand), and deleting the account.
+ * Profile, password, the brand (the Live Studio's in the meeting room and the join, registration and booking pages': App\Support\JoinBrand), and deleting the account.
  */
 class SettingsController extends Controller
 {
@@ -26,7 +24,6 @@ class SettingsController extends Controller
         return view('app.settings', [
             'user' => $request->user(),
             'brand' => $request->user()->brandSettings(),
-            'brandingPaid' => PaidFeatures::allows($request->user(), 'branding'),
         ]);
     }
 

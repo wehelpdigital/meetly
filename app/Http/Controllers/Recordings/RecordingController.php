@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MeetClip;
 use App\Models\MeetMedia;
 use App\Models\MeetRecording;
+use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,9 @@ use Illuminate\View\View;
  *          where it is), search and sort in the page
  *   show   one recording: what it is and where, rename, delete; one uploaded
  *          before recordings stayed on the computer can still be downloaded
- *          while its file is in the library
+ *          while its file is in the library. With a Google Drive or Dropbox
+ *          connected, its copy there (or Send, picking the file on the
+ *          computer: RecordingCloudController)
  *
  * Every row is the signed-in user's own; anyone else's is a 404.
  */
@@ -30,9 +33,15 @@ class RecordingController extends Controller
 {
     use JsonEnvelope;
 
+    public function __construct(private CloudSave $cloud) {}
+
     public function index(Request $request): View
     {
-        return view('recordings.index', ['rows' => $this->rows($request->user()->id)]);
+        return view('recordings.index', [
+            'rows' => $this->rows($request->user()->id),
+            'drive' => $this->cloud->drive($request->user()),
+            'cloudOffered' => CloudSave::offered(),
+        ]);
     }
 
     /** JSON: the list's rows (the page refreshes them while a recording is still being made). */
@@ -46,7 +55,14 @@ class RecordingController extends Controller
         $rec = $this->own($request, $id);
         abort_unless($rec, 404);
 
-        return view('recordings.show', ['rec' => $rec, 'config' => $this->payload($rec)]);
+        $drive = $this->cloud->drive($request->user());
+
+        return view('recordings.show', ['rec' => $rec, 'config' => $this->payload($rec) + [
+            // where Send puts it (null: nothing connected), and where to connect one
+            'drive' => $drive ? ['provider' => $drive->provider, 'name' => $drive->label(), 'account' => $drive->account()] : null,
+            'cloudOffered' => CloudSave::offered(),
+            'cloudSettingsUrl' => route('cloud.index'),
+        ]]);
     }
 
     /** JSON: what the recording page shows (it refreshes while the recording is still being made). */
@@ -153,7 +169,7 @@ class RecordingController extends Controller
     /**
      * The list's rows, newest first.
      *
-     * @return list<array{id: int, title: string, status: string, error: ?string, date: string, ts: int, durationMs: int, duration: string, meeting: ?string, url: string}>
+     * @return list<array{id: int, title: string, status: string, error: ?string, date: string, ts: int, durationMs: int, duration: string, meeting: ?string, cloud: ?array<string, mixed>, url: string}>
      */
     private function rows(int $userId): array
     {
@@ -173,6 +189,7 @@ class RecordingController extends Controller
                     'durationMs' => $ms,
                     'duration' => $ms > 0 ? self::clock($ms / 1000) : '',
                     'meeting' => $r->room?->title,
+                    'cloud' => CloudSave::state($r),
                     'url' => route('recordings.show', ['id' => $r->id]),
                 ];
             })->values()->all();
@@ -191,7 +208,7 @@ class RecordingController extends Controller
     /**
      * What the recording page shows.
      *
-     * @return array{id: int, title: string, state: string, error: ?string, date: string, duration: string, width: ?int, height: ?int, room: ?array{title: string, url: ?string}, download: ?array{url: string, size: string}, routes: array{data: string, action: string, list: string}}
+     * @return array{id: int, title: string, state: string, error: ?string, date: string, duration: string, width: ?int, height: ?int, room: ?array{title: string, url: ?string}, download: ?array{url: string, size: string}, cloud: ?array<string, mixed>, routes: array{data: string, action: string, list: string, cloud: string}}
      */
     private function payload(MeetRecording $rec): array
     {
@@ -211,10 +228,12 @@ class RecordingController extends Controller
             'height' => $rec->height,
             'room' => $room ? ['title' => $room->title, 'url' => $room->delete_status === 'active' ? route('room', ['code' => $room->code]) : null] : null,
             'download' => $video ? ['url' => $video->downloadUrl(), 'size' => MediaStorage::humanBytes((int) $video->sizeBytes)] : null,
+            'cloud' => CloudSave::state($rec),
             'routes' => [
                 'data' => route('recordings.data', ['id' => $rec->id]),
                 'action' => route('recordings.action', ['id' => $rec->id]),
                 'list' => route('recordings.index'),
+                'cloud' => route('recordings.cloud', ['id' => $rec->id]),
             ],
         ];
     }

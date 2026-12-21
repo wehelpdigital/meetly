@@ -66,15 +66,15 @@ class BookingPagesTest extends TestCase
         $this->get(route('bookings.index'))->assertRedirect(route('login'));
     }
 
-    public function test_free_accounts_see_an_upgrade_and_cannot_make_pages(): void
+    public function test_a_free_account_makes_booking_pages_too(): void
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)->get(route('bookings.index'))->assertOk()->assertSee('Upgrade to Starter');
-        $this->get(route('bookings.create'))->assertRedirect(route('bookings.index'))->assertSessionHas('error', 'Booking pages come with the Starter plan.');
-        $this->post(route('bookings.store'), $this->form())->assertRedirect(route('bookings.index'));
+        $this->actingAs($user)->get(route('bookings.index'))->assertOk()->assertDontSee('Upgrade to Starter');
+        $this->get(route('bookings.create'))->assertOk();
+        $this->post(route('bookings.store'), $this->form())->assertSessionHasNoErrors();
 
-        $this->assertSame(0, BookingPage::count());
+        $this->assertSame($user->id, (int) BookingPage::sole()->usersId);
     }
 
     public function test_suspended_accounts_cannot_change_pages(): void
@@ -211,12 +211,12 @@ class BookingPagesTest extends TestCase
             ->assertSee('About the website.');
     }
 
-    public function test_a_lapsed_plan_keeps_the_pages_but_they_stop_taking_bookings(): void
+    public function test_an_account_on_hold_keeps_its_pages_but_they_stop_taking_bookings(): void
     {
-        $user = User::factory()->onPlan('starter')->create(['plan_ends_at' => now()->subDay()]);
+        $user = User::factory()->suspended()->create();
         $page = BookingPage::factory()->for($user, 'owner')->create(['title' => 'Discovery call']);
 
-        $this->actingAs($user)->get(route('bookings.index'))->assertOk()->assertSee('Discovery call')->assertSee('Upgrade to Starter');
+        $this->actingAs($user)->get(route('bookings.index'))->assertOk()->assertSee('Discovery call');
         $this->get(route('book.show', $page->slug))->assertNotFound();
     }
 }

@@ -1,17 +1,19 @@
 @use('App\Support\Plans')
+@use('App\Support\WebinarTime')
 @php
     $p = $plans;
-    $bigWebinar = (int) $pricing['maxWebinarPeople'];
-    $freeSize = (int) $pricing['freePeople'];
+    $bigWebinar = $webinar['maxPeople'];
+    $starterSize = $p['starter']['maxParticipants'];
+    $offer = WebinarTime::offer();
     $cases = [
         [
             'id' => 'teams',
             'icon' => 'briefcase',
             'eyebrow' => 'Teams & remote work',
             'title' => 'Stand-ups, client calls and all-hands that people actually catch up on',
-            'text' => 'Run your daily huddle in a standard room with no time worries, bring the whole company together in a webinar, and record the important ones so nobody has to ask "what did I miss?"',
-            'points' => ['Unlimited meetings of up to ' . config('plans.standard_room_max', 10) . ' people on every paid plan', 'Screen sharing with tab audio for demos', 'A shared whiteboard and files in the chat', 'Lower thirds with names and roles for client-facing calls'],
-            'plan' => $p['starter']['name'] . ' for small teams, plus credits for all-hands of up to ' . $bigWebinar,
+            'text' => 'Run your daily huddle with no time worries, bring the whole company together in a webinar, and record the important ones so nobody has to ask "what did I miss?"',
+            'points' => ['Unlimited meetings of up to ' . $starterSize . ' people on ' . $p['starter']['name'], 'Screen sharing with tab audio for demos', 'A shared whiteboard and files in the chat', 'Lower thirds with names and roles for client-facing calls'],
+            'plan' => $p['starter']['name'] . ' for small teams, plus webinar time for all-hands of up to ' . $bigWebinar,
             'img' => 'team-video-conference',
             'alt' => 'A team in a colourful office on a video call with a remote colleague',
         ],
@@ -22,7 +24,7 @@
             'title' => 'Zoom-style online classes, recorded for students who miss them',
             'text' => 'Teach live with your slides on screen, use the hot-seat timer for recitations and quizzes, show a "Be right back" card at break time, and record the lesson for students who could not join.',
             'points' => ['Hot-seat timer for recitation, quizzes and oral exams', 'Lobby so only your students get in', 'Present your slides, and let students expand them to full screen', 'Each lesson recorded as an MP4 on your computer, ready to send to absentees'],
-            'plan' => $p['starter']['name'] . ' for tutorials of up to ' . $p['starter']['maxParticipants'] . ', plus credits for full classes as webinars',
+            'plan' => $p['free']['name'] . ' for one-on-one tutoring, ' . $p['starter']['name'] . ' for groups of up to ' . $starterSize . ', plus webinar time for full classes',
             'img' => 'online-class-student',
             'alt' => 'A student writing notes while her teacher explains a lesson on the laptop screen',
         ],
@@ -32,8 +34,8 @@
             'eyebrow' => 'Coaches & consultants',
             'title' => 'Coaching sessions that look as professional as your advice',
             'text' => 'Show your name and credentials in a lower third, keep a timer running for structured sessions, and let clients book their next call from your own booking page.',
-            'points' => ['Free plan for quick 1:1 calls of up to ' . Plans::minutesLabel($p['free']['maxMeetingMinutes']), 'Branded lower thirds and your logo on the stage', 'A booking page where clients pick a time', 'Sessions recorded on your own computer, never uploaded'],
-            'plan' => $p['free']['name'] . ' to try, ' . $p['starter']['name'] . ' for longer sessions, booking pages and small groups',
+            'points' => [$p['free']['name'] . ' plan for 1-on-1 sessions: ' . Plans::monthlyLabel($p['free']['monthlyMinutes']) . ', no cut-off in the middle of a call', 'Branded lower thirds and your logo on the stage', 'A booking page where clients pick a time', 'Sessions recorded on your own computer, never uploaded'],
+            'plan' => $p['free']['name'] . ' for 1-on-1 sessions, booking page included; ' . $p['starter']['name'] . ' for a full calendar and small groups',
             'img' => 'coach-video-call-sofa',
             'alt' => 'A coach in a blazer talking with three clients on a laptop video call',
         ],
@@ -44,7 +46,7 @@
             'title' => 'Let clients book a call in their own time zone',
             'text' => 'Share your booking page instead of trading messages about schedules. A client in Sydney or New York picks a free slot in their own time; Meetly makes the meeting and puts it on your list in Philippine time, so nobody misses a call by an hour.',
             'points' => ['Booking pages with your weekly hours, breaks between calls and notice time', 'Times shown in each client’s zone and saved in yours', 'Your logo and colours on the booking and join pages', 'E-mail reminders for both of you, and a webhook to your CRM'],
-            'plan' => $p['starter']['name'] . ' for booking pages, branding and reminders',
+            'plan' => $p['free']['name'] . ' to start, with booking pages, branding and reminders; ' . $p['starter']['name'] . ' when the calls add up',
             'img' => 'freelancer-client-call',
             'alt' => 'A smiling freelancer taking notes on a tablet during a video call on her laptop',
         ],
@@ -65,8 +67,8 @@
             'eyebrow' => 'Churches & communities',
             'title' => 'Prayer meetings, Bible studies and org meetings that feel together',
             'text' => 'Bring your members together from anywhere, dress the stage for Simbang Gabi, Holy Week or a fiesta with an occasion pack, and record it for those who could not attend.',
-            'points' => ['Philippine occasion packs for the whole liturgical and civic year', 'Background music for worship and reflection', 'Webinars of up to ' . $bigWebinar . ' for congregations and alumni groups', 'Recordings saved on your computer for members abroad'],
-            'plan' => $p['starter']['name'] . ', plus credits for groups larger than ' . $freeSize,
+            'points' => ['Philippine occasion packs for the whole liturgical and civic year', 'Background music for worship and reflection', 'Webinars for up to ' . $bigWebinar . ' people, for congregations and alumni groups', 'Recordings saved on your computer for members abroad'],
+            'plan' => $p['starter']['name'] . ' for small groups, plus webinar time (' . $offer . ') for more than ' . $starterSize . ' people',
             'img' => 'musician-recording-session',
             'alt' => 'A woman playing an acoustic guitar while a camera records her',
         ],
@@ -76,8 +78,8 @@
             'eyebrow' => 'Online wakes & memorials',
             'title' => 'Online wakes and funerals, so family far away can say goodbye',
             'text' => 'Not everyone can fly home in time. Bring relatives abroad and in the provinces into the lamay, the funeral Mass and the pasiyam with one link, keep your loved one’s photo, name and dates on the stage, and keep the recording for those who could not watch live.',
-            'points' => ['Their photo, name and dates on the stage, with soft background music', 'Webinar mode keeps the room quiet: relatives raise a hand and the family brings each speaker up for a eulogy or a prayer', 'Up to ' . $bigWebinar . ' people watching, using credits only while more than ' . $freeSize . ' are in the room', 'A recording on your computer for relatives in other time zones'],
-            'plan' => $p['starter']['name'] . ', plus credits for wakes and Masses with more than ' . $freeSize . ' people',
+            'points' => ['Their photo, name and dates on the stage, with soft background music', 'Webinar mode keeps the room quiet: relatives raise a hand and the family brings each speaker up for a eulogy or a prayer', 'Up to ' . $bigWebinar . ' people for ' . $offer . ', the same price however many relatives join', 'A recording on your computer for relatives in other time zones'],
+            'plan' => 'Any plan, plus webinar time for the wake and the Mass. ' . $p['starter']['name'] . ' alone is enough for up to ' . $starterSize . ' people',
             'img' => 'online-memorial-flowers',
             'alt' => 'Lit candles, white flowers and a memorial wreath on an easel at a wake',
         ],
@@ -102,7 +104,7 @@
 
     <x-marketing.page-hero crumb="Use cases" eyebrow="Use cases"
         title="One meeting app, <span class='text-gradient'>many kinds of rooms</span>"
-        lead="From a {{ $p['free']['maxParticipants'] }}-person client call to a {{ $bigWebinar }}-person online Mass, here is how people use Meetly's meetings, studio and recordings.">
+        lead="From a 1-on-1 client call to an online Mass for {{ $bigWebinar }} people, here is how people use Meetly's meetings, studio and recordings.">
         <x-slot:below>
             <nav aria-label="Use cases" class="mx-auto mt-10 flex max-w-4xl flex-wrap justify-center gap-2">
                 @foreach ($cases as $case)
@@ -157,7 +159,7 @@
                 <a href="{{ route('pricing') }}" class="group rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 hover:ring-brand-200">
                     <x-lucide-calculator class="size-7 text-brand-600" />
                     <h2 class="mt-4 text-lg font-extrabold text-ink-900">Find your plan</h2>
-                    <p class="mt-1.5 text-sm leading-6 text-ink-600">Use the calculator to see what your meetings will cost.</p>
+                    <p class="mt-1.5 text-sm leading-6 text-ink-600">See what each plan holds, and work out what a webinar costs.</p>
                     <span class="mt-4 inline-flex items-center gap-1 text-sm font-bold text-brand-700">See pricing <x-lucide-arrow-right class="size-4 transition group-hover:translate-x-0.5" /></span>
                 </a>
             </div>

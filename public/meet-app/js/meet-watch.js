@@ -2,13 +2,13 @@
  * Meetly meeting room: watching a webinar (its audience: guests who are not
  * on the stage).
  *
- * The third engine next to meet-rtc and meet-livekit (Meet.engines.watch;
+ * The other engine next to meet-rtc (Meet.engines.watch;
  * meet-engine.js starts and stops it as the server says). Nobody is connected
  * to anybody: the page plays the broadcast the owner's page puts into the
  * storage (meet-cast.js), some seconds behind. feed.json, read about every
  * 2 seconds, names the newest pieces and brings the chat, who is on the stage
  * and the line for it; the server is asked only every half minute (presence,
- * credits), or at once when the feed says there is news for me.
+ * webinar time), or at once when the feed says there is news for me.
  *
  * The pieces go into the <video> through MediaSource; an iPhone, which has
  * none, plays the same pieces as HLS (list.m3u8). localStorage meet:hls = 1

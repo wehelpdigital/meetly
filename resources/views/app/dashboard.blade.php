@@ -6,8 +6,10 @@
     $plan = $summary['plan'];
 @endphp
 <x-layouts.app title="Dashboard" :heading="$greeting . ', ' . $user->firstName()" :subheading="now()->format('l, F j')">
+    <x-plan-notice :minutes="$summary['meeting']" />
+
     {{-- Quick actions --}}
-    <div class="grid gap-4 sm:grid-cols-3">
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <form method="POST" action="{{ route('meetings.instant') }}" class="contents">
             @csrf
             <button type="submit" class="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-500 via-brand-600 to-brand-800 p-6 text-left text-white shadow-glow transition hover:-translate-y-0.5">
@@ -20,8 +22,14 @@
         </form>
         <a href="{{ route('meetings.index', ['schedule' => 1]) }}" class="group relative rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100 transition hover:-translate-y-0.5 hover:shadow-lift">
             <span class="grid size-12 place-items-center rounded-2xl bg-accent-50 text-accent-600 ring-1 ring-accent-100"><x-lucide-calendar-plus class="size-6" /></span>
-            <span class="mt-5 block text-lg font-bold text-ink-900">Schedule</span>
-            <span class="mt-1 block text-sm text-ink-600">Plan a meeting and invite people</span>
+            <span class="mt-5 block text-lg font-bold text-ink-900">Schedule a meeting</span>
+            <span class="mt-1 block text-sm text-ink-600">{{ $plan['maxParticipants'] <= 2 ? '1-on-1: you and one guest' : 'For up to ' . $plan['maxParticipants'] . ' people who all talk' }}</span>
+            <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-ink-300 transition group-hover:text-ink-600" />
+        </a>
+        <a href="{{ route('webinars.index') }}" class="group relative rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100 transition hover:-translate-y-0.5 hover:shadow-lift">
+            <span class="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><x-lucide-presentation class="size-6" /></span>
+            <span class="mt-5 block text-lg font-bold text-ink-900">Webinars</span>
+            <span class="mt-1 block text-sm text-ink-600">For an audience of up to {{ \App\Support\WebinarTime::pricing()['maxPeople'] }} people</span>
             <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-ink-300 transition group-hover:text-ink-600" />
         </a>
         <form method="GET" action="{{ route('join') }}" class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
@@ -66,8 +74,8 @@
             {{-- Upcoming --}}
             <x-ui.card padding="p-0">
                 <div class="flex items-center justify-between px-5 pt-5 sm:px-6">
-                    <h2 class="text-base font-bold text-ink-900">Upcoming meetings</h2>
-                    <a href="{{ route('meetings.index') }}" class="text-sm font-semibold text-brand-700 hover:underline">All meetings</a>
+                    <h2 class="text-base font-bold text-ink-900">Coming up</h2>
+                    <span class="flex gap-4 text-sm font-semibold text-brand-700"><a href="{{ route('meetings.index') }}" class="hover:underline">Meetings</a> <a href="{{ route('webinars.index') }}" class="hover:underline">Webinars</a></span>
                 </div>
                 @forelse ($upcoming as $room)
                     <div class="flex items-center gap-4 border-b border-ink-100 px-5 py-4 last:border-0 sm:px-6">
@@ -79,7 +87,7 @@
                             <p class="truncate font-semibold text-ink-900">{{ $room->title }}</p>
                             <p class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-600">
                                 <span class="inline-flex items-center gap-1"><x-lucide-clock class="size-3.5" /> {{ $room->scheduledAt->format('g:i A') }}</span>
-                                @if ($room->isLarge())<x-ui.badge color="accent">Large room</x-ui.badge>@endif
+                                @if ($room->isWebinar())<x-ui.badge color="accent"><x-lucide-presentation class="size-3" /> Webinar</x-ui.badge>@endif
                             </p>
                         </div>
                         <div class="flex shrink-0 items-center gap-2">
@@ -141,7 +149,7 @@
             {{-- Recent meetings --}}
             @if ($recentSessions->isNotEmpty())
                 <x-ui.card padding="p-0">
-                    <h2 class="px-5 pt-5 text-base font-bold text-ink-900 sm:px-6">Recent meetings</h2>
+                    <h2 class="px-5 pt-5 text-base font-bold text-ink-900 sm:px-6">Recent meetings and webinars</h2>
                     <ul class="mt-2">
                         @foreach ($recentSessions as $session)
                             <li class="flex items-center justify-between gap-4 border-b border-ink-100 px-5 py-3 last:border-0 sm:px-6">
@@ -175,14 +183,16 @@
 
                 <dl class="mt-5 space-y-3 text-sm">
                     <div class="flex items-center justify-between"><dt class="flex items-center gap-2 text-ink-600"><x-lucide-users class="size-4" /> People per meeting</dt><dd class="font-bold text-ink-900">{{ $plan['maxParticipants'] }}</dd></div>
-                    <div class="flex items-center justify-between"><dt class="flex items-center gap-2 text-ink-600"><x-lucide-timer class="size-4" /> Meeting length</dt><dd class="font-bold text-ink-900">{{ Plans::minutesLabel($plan['maxMeetingMinutes']) }}</dd></div>
+                    <div class="flex items-center justify-between"><dt class="flex items-center gap-2 text-ink-600"><x-lucide-timer class="size-4" /> Each meeting</dt><dd class="font-bold text-ink-900">{{ Plans::meetingLengthLabel($plan['maxMeetingMinutes']) }}</dd></div>
+                    <div class="flex items-center justify-between"><dt class="flex items-center gap-2 text-ink-600"><x-lucide-hourglass class="size-4" /> Webinar time</dt><dd class="font-bold text-ink-900">{{ $summary['webinar']['left'] > 0 ? Plans::minutesLabel($summary['webinar']['left']) . ' left' : 'None' }}</dd></div>
                 </dl>
 
                 <div class="mt-5 space-y-4">
-                    @if ($summary['credits']['canBuy'] || $summary['credits']['left'] > 0)
+                    @if ($summary['meeting']['cap'] !== null)
                         <div>
-                            <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Credits</span><span class="text-ink-600">{{ number_format($summary['credits']['left'], 1) }} left</span></div>
-                            <p class="mt-1 text-xs text-ink-500">{{ \App\Support\Credits::label($summary['credits']['used']) }} used this month · for rooms over {{ \App\Support\Credits::pricing()['freePeople'] }} people</p>
+                            <div class="flex items-center justify-between text-sm"><span class="font-semibold text-ink-800">Minutes this month</span><span class="text-ink-600">{{ number_format($summary['meeting']['used']) }} / {{ number_format($summary['meeting']['cap']) }}</span></div>
+                            <div class="mt-1.5 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full {{ $summary['meeting']['percent'] > 90 ? 'bg-red-500' : 'bg-brand-500' }}" style="width: {{ max(2, $summary['meeting']['percent']) }}%"></div></div>
+                            <p class="mt-1 text-xs text-ink-500">New minutes on {{ $summary['periodEnd']->format('M j') }}.</p>
                         </div>
                     @endif
                     <div>
@@ -190,17 +200,14 @@
                         <div class="mt-1.5 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full {{ $summary['storage']['percent'] > 90 ? 'bg-red-500' : 'bg-brand-500' }}" style="width: {{ max(2, $summary['storage']['percent']) }}%"></div></div>
                     </div>
                 </div>
-                @if ($summary['credits']['canBuy'] || $summary['credits']['left'] > 0)
-                    <p class="mt-4 text-xs text-ink-500">Usage resets {{ $summary['periodEnd']->format('M j') }}.</p>
-                @endif
 
                 @if ($plan['key'] === 'free')
                     <x-ui.button :href="route('billing.index') . '#plans'" variant="primary" class="mt-5 w-full" icon="sparkles">
-                        Upgrade from {{ Plans::money(Plans::get('starter')['price']) }}/month
+                        Get {{ Plans::get('starter')['name'] }}: {{ Plans::money(Plans::get('starter')['price']) }}/month
                     </x-ui.button>
-                @elseif ($summary['credits']['canBuy'])
-                    <x-ui.button :href="route('billing.index') . '#credits'" variant="light" class="mt-5 w-full" icon="coins">
-                        Add credits for big webinars
+                @elseif ($summary['webinar']['enabled'])
+                    <x-ui.button :href="route('billing.index') . '#webinar-time'" variant="light" class="mt-5 w-full" icon="hourglass">
+                        Buy webinar time
                     </x-ui.button>
                 @endif
             </x-ui.card>

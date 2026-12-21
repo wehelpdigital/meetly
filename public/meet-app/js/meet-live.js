@@ -433,10 +433,6 @@
 
     /** The section's body (meet-ui.js puts it in the Studio). */
     function panel() {
-        if (!L.allowed) {
-            return '<div class="small text-secondary mb-2">Send this meeting live to your Facebook Page, YouTube channel, TikTok and more, all at once. It comes with the ' + esc(L.planName) + ' plan.</div>'
-                + '<a class="btn btn-sm btn-primary w-100" href="' + esc(C.upgradeUrl || L.settingsUrl) + '" target="_blank" rel="noopener"><i class="bx bx-rocket"></i> Upgrade to ' + esc(L.planName) + '</a>';
-        }
         if (Live.state === 'live' || Live.state === 'stopping') {
             return '<div class="mt-recstate"><span class="mt-recdot"></span> Live <b id="mtLiveElapsed">' + Meet.fmt(Live.elapsed()) + '</b></div>'
                 + '<div id="mtLiveTargets" class="mt-live-targets">' + Live.targets.map(targetRow).join('') + '</div>'
@@ -589,9 +585,9 @@
     });
     // opened: what can be used now; while the app is not ready (or nothing is added yet), looked at again every few seconds
     document.addEventListener('toggle', (e) => {
-        if (L && L.allowed && e.target.dataset && e.target.dataset.sec === 'live' && e.target.open && !Live.running()) setup();
+        if (L && e.target.dataset && e.target.dataset.sec === 'live' && e.target.open && !Live.running()) setup();
     }, true);
-    if (L && L.allowed) {
+    if (L) {
         setInterval(() => {
             if (!Live.running() && opened() && document.visibilityState === 'visible' && (!setupData || !setupData.app.ready || !setupData.destinations.length)) setup();
         }, 5000);

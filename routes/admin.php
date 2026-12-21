@@ -4,12 +4,14 @@ use App\Http\Controllers\Admin\AdminsController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\ClientActionsController;
 use App\Http\Controllers\Admin\ClientsController;
+use App\Http\Controllers\Admin\CloudAppsController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\OrdersController;
 use App\Http\Controllers\Admin\SalesController;
 use App\Http\Controllers\Admin\SubscriptionsController;
 use App\Http\Controllers\Admin\TicketsController;
 use App\Http\Controllers\Auth\SignInLinkController;
+use App\Services\Cloud\CloudSave;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,7 +32,7 @@ Route::middleware(['auth', 'admin', 'noindex'])->prefix('admin')->name('admin.')
         Route::post('/sign-in-link', 'signInLink')->middleware('throttle:10,1')->name('sign-in-link');
         Route::post('/verify-email', 'verifyEmail')->name('verify-email');
         Route::post('/plan', 'plan')->name('plan');
-        Route::post('/credits', 'credits')->name('credits');
+        Route::post('/webinar-time', 'webinarTime')->name('webinar-time');
         Route::post('/status', 'status')->name('status');
         Route::post('/admin', 'admin')->name('admin');
         Route::delete('/', 'destroy')->name('destroy');
@@ -55,6 +57,13 @@ Route::middleware(['auth', 'admin', 'noindex'])->prefix('admin')->name('admin.')
         Route::get('/', 'show')->name('show');
         Route::post('/reply', 'reply')->middleware('throttle:20,1')->name('reply');
         Route::post('/status', 'status')->name('status');
+    });
+
+    // Meetly's own Google project and Dropbox app, for recordings saved to customers' Drives
+    Route::get('/cloud', [CloudAppsController::class, 'index'])->name('cloud.index');
+    Route::whereIn('provider', array_keys(CloudSave::PROVIDERS))->group(function () {
+        Route::put('/cloud/{provider}', [CloudAppsController::class, 'update'])->name('cloud.update');
+        Route::delete('/cloud/{provider}', [CloudAppsController::class, 'destroy'])->name('cloud.destroy');
     });
 
     Route::get('/admins', [AdminsController::class, 'index'])->name('admins.index');

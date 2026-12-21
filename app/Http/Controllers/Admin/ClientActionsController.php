@@ -7,8 +7,8 @@ use App\Models\User;
 use App\Services\Admin\AccountActionException;
 use App\Services\Admin\AccountActions;
 use App\Services\Admin\AdminActor;
-use App\Support\Credits;
 use App\Support\Plans;
+use App\Support\WebinarTime;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,7 +56,7 @@ class ClientActionsController extends Controller
             'ends_at' => ['nullable', 'required_unless:plan,free', 'date', 'after:today'],
             'reason' => ['required', 'string', 'max:250'],
         ], [
-            'plan.in' => 'Choose Free or '.Plans::get('starter')['name'].'. Rooms over 10 people use credits.',
+            'plan.in' => 'Choose Free or '.Plans::get('starter')['name'].'. Webinar time can be added to any plan.',
             'ends_at.required_unless' => 'A paid plan needs an end date.',
             'ends_at.after' => 'The end date must be after today.',
         ]);
@@ -64,16 +64,19 @@ class ClientActionsController extends Controller
         return $this->run($request, $user, fn (AdminActor $by) => $this->actions->setPlan($user, $data['plan'], $data['ends_at'] ?? null, $data['reason'], $by));
     }
 
-    public function credits(Request $request, User $user): RedirectResponse
+    public function webinarTime(Request $request, User $user): RedirectResponse
     {
-        $data = $request->validateWithBag('credits', [
-            'credits' => ['required', 'integer', 'between:-100000,100000', 'not_in:0'],
+        $data = $request->validateWithBag('time', [
+            'hours' => ['required', 'numeric', 'between:-1000,1000', 'multiple_of:0.5', 'not_in:0'],
             'valid_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'reason' => ['required', 'string', 'max:250'],
-        ], ['credits.not_in' => 'Type how many credits to add, or a minus number to take off.']);
+        ], [
+            'hours.not_in' => 'Type how many hours to add, or a minus number to take off.',
+            'hours.multiple_of' => 'Use whole or half hours.',
+        ]);
 
-        return $this->run($request, $user, fn (AdminActor $by) => $this->actions->changeCredits(
-            $user, (int) $data['credits'], (int) ($data['valid_days'] ?? Credits::pricing()['validDays']), $data['reason'], $by));
+        return $this->run($request, $user, fn (AdminActor $by) => $this->actions->changeWebinarTime(
+            $user, (float) $data['hours'], (int) ($data['valid_days'] ?? WebinarTime::pricing()['validDays']), $data['reason'], $by));
     }
 
     public function status(Request $request, User $user): RedirectResponse

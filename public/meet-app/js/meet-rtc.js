@@ -19,9 +19,9 @@
  *                            reactions, instant scene changes)
  *   events: 'remote-streams' (peerId), 'peer-state' (peerId, state), 'dc' (msg, peerId)
  *
- * One of two engines (Meet.engines.p2p; meet-livekit.js is the other):
- * meet-engine.js makes it Meet.rtc and calls start() / stop() when the room
- * switches. Stopped, it keeps no connections and parks the offers that
+ * One of two engines (Meet.engines.p2p; a webinar's audience is on the other,
+ * meet-watch.js): meet-engine.js makes it Meet.rtc and calls start() / stop()
+ * when I switch. Stopped, it keeps no connections and parks the offers that
  * arrive (replayed on start). It only connects to people whose meta says
  * they are on this engine too (meta.eng, set by meet-engine; none: an older
  * page, taken as p2p), so nobody waits for an offer from someone who has

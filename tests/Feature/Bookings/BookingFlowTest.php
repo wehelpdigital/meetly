@@ -321,14 +321,13 @@ class BookingFlowTest extends TestCase
             && $request['booking']['cancelledBy'] === 'guest');
     }
 
-    public function test_a_page_without_a_paid_plan_or_switched_off_takes_no_bookings(): void
+    public function test_a_page_switched_off_or_of_an_account_on_hold_takes_no_bookings(): void
     {
-        $free = BookingPage::factory()->for(User::factory()->create(), 'owner')->create();
-        $lapsed = BookingPage::factory()->for(User::factory()->onPlan('starter')->create(['plan_ends_at' => now()->subDay()]), 'owner')->create();
+        $onHold = BookingPage::factory()->for(User::factory()->suspended()->create(), 'owner')->create();
         $paused = BookingPage::factory()->create(['isActive' => false]);
         $deleted = BookingPage::factory()->create(['delete_status' => 'deleted']);
 
-        foreach ([$free, $lapsed, $paused, $deleted] as $page) {
+        foreach ([$onHold, $paused, $deleted] as $page) {
             $this->get(route('book.show', $page->slug))->assertNotFound()->assertSee('isn’t taking bookings right now');
             $this->book($page)->assertNotFound();
         }

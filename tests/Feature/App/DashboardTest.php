@@ -42,6 +42,6 @@ class DashboardTest extends TestCase
         $user = User::factory()->create(['plan' => 'pro', 'plan_started_at' => now()->subMonths(2), 'plan_ends_at' => now()->subDay()]);
 
         $this->assertSame('free', $user->planKey());
-        $this->assertSame(3, $user->currentPlan()['maxParticipants']);
+        $this->assertSame(2, $user->currentPlan()['maxParticipants']);
     }
 }

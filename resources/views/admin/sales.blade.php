@@ -60,7 +60,7 @@
                 <div class="mt-3 overflow-x-auto">
                     <table class="w-full min-w-[640px] text-left text-sm">
                         <thead class="border-y border-ink-100 bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase">
-                            <tr><th class="px-6 py-2.5">{{ $range['group'] === 'month' ? 'Month' : 'Day' }}</th><th class="px-3 py-2.5 text-right">Orders</th><th class="px-3 py-2.5 text-right">Plans</th><th class="px-3 py-2.5 text-right">Credits</th><th class="px-3 py-2.5 text-right">GCash</th><th class="px-3 py-2.5 text-right">PayPal</th><th class="px-6 py-2.5 text-right">Total</th></tr>
+                            <tr><th class="px-6 py-2.5">{{ $range['group'] === 'month' ? 'Month' : 'Day' }}</th><th class="px-3 py-2.5 text-right">Orders</th><th class="px-3 py-2.5 text-right">Plans</th><th class="px-3 py-2.5 text-right">Webinar time &amp; storage</th><th class="px-3 py-2.5 text-right">GCash</th><th class="px-3 py-2.5 text-right">PayPal</th><th class="px-6 py-2.5 text-right">Total</th></tr>
                         </thead>
                         <tbody class="divide-y divide-ink-100">
                             @foreach ($rows as $row)
@@ -71,7 +71,7 @@
                                     </td>
                                     <td class="px-3 py-2.5 text-right text-ink-700">{{ number_format($row['count']) }}</td>
                                     <td class="px-3 py-2.5 text-right text-ink-700">{{ Plans::money($row['plans'] ?? 0) }}</td>
-                                    <td class="px-3 py-2.5 text-right text-ink-700">{{ Plans::money($row['credits'] ?? 0) }}</td>
+                                    <td class="px-3 py-2.5 text-right text-ink-700">{{ Plans::money($row['extras'] ?? 0) }}</td>
                                     <td class="px-3 py-2.5 text-right text-ink-700">{{ Plans::money($row['gcash'] ?? 0) }}</td>
                                     <td class="px-3 py-2.5 text-right text-ink-700">{{ Plans::money($row['paypal'] ?? 0) }}</td>
                                     <td class="px-6 py-2.5 text-right font-bold text-ink-900">{{ Plans::money($row['amount']) }}</td>
@@ -82,7 +82,7 @@
                             <tr>
                                 <td class="px-6 py-2.5">Total</td>
                                 <td class="px-3 py-2.5 text-right">{{ number_format($totals['paidCount'] ?? 0) }}</td>
-                                @foreach (['plans', 'credits', 'gcash', 'paypal'] as $column)
+                                @foreach (['plans', 'extras', 'gcash', 'paypal'] as $column)
                                     <td class="px-3 py-2.5 text-right">{{ Plans::money(collect($rows)->sum($column)) }}</td>
                                 @endforeach
                                 <td class="px-6 py-2.5 text-right">{{ Plans::money($totals['paidAmount'] ?? 0) }}</td>
@@ -92,6 +92,6 @@
                 </div>
             @endif
         </x-ui.card>
-        <p class="mt-3 text-xs text-ink-500">Sales count on the day a payment was confirmed (Philippine time). Hour packs (retired) are counted with credits.</p>
+        <p class="mt-3 text-xs text-ink-500">Sales count on the day a payment was confirmed (Philippine time). Credits (retired) are counted with webinar time and storage.</p>
     @endif
 </x-layouts.admin>

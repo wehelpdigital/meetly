@@ -5,8 +5,8 @@
  *
  *   mic       my microphone: what the others hear and the recording
  *   in:<id>   extra audio inputs (another mic, a mixer, an instrument): mixed
- *             with Web Audio into my outgoing voice (M.micTrack, which both
- *             meet-rtc and meet-livekit send) and into the recording
+ *             with Web Audio into my outgoing voice (M.micTrack, which
+ *             meet-rtc sends) and into the recording
  *   screen    the sound of shared screens and tabs (mine and others')
  *   music     the room's background music
  *   clips     the Studio's video clips (meet-scenes.js)
@@ -104,12 +104,11 @@
     function remotePeers() {
         return (Meet.rtc && Meet.rtc.peers) || new Map();
     }
-    /** The <audio> elements that play remote screens' sound for me (mesh: extraAudio; LiveKit: screens' audioEl). */
+    /** The <audio> elements that play remote screens' sound for me (meet-rtc's extraAudio). */
     function screenAudioEls() {
         const out = [];
         remotePeers().forEach((p) => {
             if (p.extraAudio) p.extraAudio.forEach((el) => out.push(el));
-            if (p.screens && p.screens.forEach) p.screens.forEach((sc) => sc && sc.audioEl && out.push(sc.audioEl));
         });
         return out;
     }

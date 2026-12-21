@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Extra large-room minutes (an hour pack, or a grant from DS AXIS), used after the plan's own minutes. */
+/** A lot of webinar time, in minutes: bought, or added by support (App\Services\Usage\WebinarMinutes). */
 class HourCredit extends Model
 {
     protected $fillable = ['user_id', 'minutes', 'used_minutes', 'expires_at', 'source', 'payment_token', 'note'];
