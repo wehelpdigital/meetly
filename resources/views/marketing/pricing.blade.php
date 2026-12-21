@@ -47,7 +47,7 @@
             ['Recording in the browser, saved on your computer', fn ($p) => $check],
             ['Video editor: cut, titles, music, filters, layers', fn ($p) => $check],
             ['Live streaming to Facebook, YouTube, TikTok and more', fn ($p) => $check],
-            ['Meetly mark on recordings and live streams', fn ($p) => $p['watermark'] ? 'Small mark' : 'No mark'],
+            ['Meetly mark on recordings, edited videos and live streams', fn ($p) => $p['watermark'] ? 'Small mark' : 'No mark'],
             ['Storage (Studio library and shared files)', fn ($p) => Plans::storageLabel($p['storageMb'])],
         ],
         'Your brand, sign-ups & bookings' => [

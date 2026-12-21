@@ -679,6 +679,7 @@
                     + '<h3>Where</h3><div class="ed-where">' + ic('folder') + '<span>' + (folder ? 'The folder “<b>' + esc(folder.name) + '</b>”' : 'Your <b>Downloads</b>') + '</span>' + (canFolder ? '<button type="button" class="ed-btn is-small" data-a="folder">' + (folder ? 'Another folder' : 'Choose a folder') + '</button>' : '') + '</div>'
                     + (C.drive ? '<label class="ed-check"><input type="checkbox" id="edCloud"' + (o.cloud ? ' checked' : '') + '> Put a copy in my ' + esc(C.drive.name) + ' too</label>' : '')
                     + '<p class="ed-hint">A new MP4 is made (about ' + Studio.bytes(bytes) + '); your original stays as it is. Keep this tab open until it is done.</p>'
+                    + (C.watermark ? '<p class="ed-hint" data-mark>' + ic('info') + '<span>On the ' + esc(C.plan) + ' plan, saved videos carry a small “Made with Meetly” mark.' + (C.routes.upgrade ? ' <a href="' + esc(C.routes.upgrade) + '" target="_blank" rel="noopener">Upgrade to remove it</a>.' : '') + '</span></p>' : '')
                     + '<div class="ed-acts"><button type="button" class="ed-btn" data-a="sound" title="An M4A with only the sound">' + ic('audio-lines') + 'Only the sound</button><span class="sp"></span><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-a="go" autofocus>' + ic('download') + 'Save video</button></div>';
             };
             const keepForm = () => {
@@ -702,7 +703,7 @@
                 box.innerHTML = '<h2>' + (kind === 'sound' ? 'Saving the sound' : 'Making your video') + '</h2><div class="ed-bar"><i></i></div><p id="edPct" role="status">Getting ready…</p><p class="ed-hint">Keep this tab open. You can work in other windows meanwhile.</p><div class="ed-acts"><button type="button" class="ed-btn" data-a="stop">Stop</button></div>';
                 const bar = box.querySelector('.ed-bar i'), pct = box.querySelector('#edPct');
                 const opts = {
-                    from: r.a, to: r.b, width: s.w, height: s.h, quality: o.quality, name: X.cleanName(o.name || fileName()), target, signal,
+                    from: r.a, to: r.b, width: s.w, height: s.h, quality: o.quality, name: X.cleanName(o.name || fileName()), target, signal, mark: !!C.watermark,
                     onProgress(x) {
                         const p = Math.round((x.p || 0) * 100);
                         bar.style.width = p + '%';

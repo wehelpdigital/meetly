@@ -131,9 +131,9 @@
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage for your library</span></li>
                         <li class="flex gap-2">
                             @if ($plan['watermark'])
-                                <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-300" /> <span class="text-ink-500">Recordings and live streams show a small Meetly mark</span>
+                                <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-300" /> <span class="text-ink-500">Recordings, edited videos and live streams show a small Meetly mark</span>
                             @else
-                                <x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>No Meetly mark on recordings and live streams</span>
+                                <x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>No Meetly mark on recordings, edited videos or live streams</span>
                             @endif
                         </li>
                     </ul>

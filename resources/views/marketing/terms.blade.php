@@ -28,7 +28,7 @@
 
         <h2 id="plans">Plans & payments</h2>
         <ul>
-            <li><strong>{{ $free['name'] }} plan.</strong> You can use the {{ $free['name'] }} plan for as long as you like, within its limits: {{ Plans::peopleLabel($free['maxParticipants']) }} and {{ Plans::monthlyLabel($free['monthlyMinutes']) }}. Minutes count only while you and your guest are both in. If they run out during a meeting, that meeting can still finish. Recordings and live streams made on {{ $free['name'] }} show a small Meetly mark.</li>
+            <li><strong>{{ $free['name'] }} plan.</strong> You can use the {{ $free['name'] }} plan for as long as you like, within its limits: {{ Plans::peopleLabel($free['maxParticipants']) }} and {{ Plans::monthlyLabel($free['monthlyMinutes']) }}. Minutes count only while you and your guest are both in. If they run out during a meeting, that meeting can still finish. Recordings, videos saved from the video editor and live streams made on {{ $free['name'] }} show a small Meetly mark.</li>
             <li><strong>{{ $starter['name'] }} plan.</strong> {{ $starter['name'] }} holds up to {{ $starter['maxParticipants'] }} people in a meeting, with no monthly limit and no Meetly mark. Every feature is on both plans.</li>
             <li><strong>Accounts made before December 22, 2026</strong> keep the earlier {{ $free['name'] }} plan limits (3 people in a meeting, no monthly limit) until January 5, 2027.</li>
             <li><strong>Length of a meeting.</strong> We set no time limit on a meeting, but a room that is left open closes after {{ Plans::minutesLabel($free['maxMeetingMinutes']) }}. A webinar can run for up to {{ Plans::minutesLabel($webinar['maxSessionMinutes']) }}.</li>

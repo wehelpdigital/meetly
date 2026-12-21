@@ -631,6 +631,8 @@
         // right at the end the last picture stays
         const at = Math.min(st.time, Math.max(0, E.length() - 0.001));
         R.renderFrame(ctx2d, E.before ? E.before(st.p) : st.p, at, view);
+        // a Free plan's saved videos carry it: it is seen before saving too
+        if (C.watermark) R.drawMeetlyMark(ctx2d, st.p.width, st.p.height);
         E.renderHandles();
     }
     E.drawNow = draw;

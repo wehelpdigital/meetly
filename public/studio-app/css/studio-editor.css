@@ -99,7 +99,8 @@ input[type=range]:disabled { opacity: .4; }
 
 .ed-hint { color: var(--faint); font-size: 12px; margin: 7px 0; }
 .ed-hint b { color: var(--soft); }
-.ed-hint .ic { display: inline-block; vertical-align: -3px; }
+.ed-hint .ic { display: inline-block; vertical-align: -3px; margin-right: 4px; }
+.ed-hint a { color: var(--soft); }
 .ed-warn, .ed-ok { display: flex; gap: 8px; align-items: flex-start; padding: 9px 11px; margin: 9px 0; border-radius: 9px; background: rgba(251, 191, 36, .12); color: #fde68a; }
 .ed-warn .ic, .ed-ok .ic { margin-top: 2px; }
 .ed-ok { background: rgba(52, 211, 153, .12); color: #a7f3d0; align-items: center; }

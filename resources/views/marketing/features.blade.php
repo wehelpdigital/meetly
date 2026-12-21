@@ -188,7 +188,7 @@
                     @endif
                     <li class="flex gap-3"><x-lucide-shield-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Written to your computer as it records: a crash or a closed tab costs seconds, not the meeting.</li>
                     <li class="flex gap-3"><x-lucide-list-video class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your Recordings page lists each one with its meeting, date and length, so you can tell which file is which.</li>
-                    <li class="flex gap-3"><x-lucide-scissors class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Edit it in the video editor, in your browser: cut and trim, add titles, music and logos, change the colours, stack layers. The finished MP4 is saved back on your computer.</li>
+                    <li class="flex gap-3"><x-lucide-scissors class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Edit it in the video editor, in your browser: cut and trim, add titles, music and logos, change the colours, stack layers. The finished MP4 is saved back on your computer; on {{ $free['name'] }} it carries the small Meetly mark too.</li>
                     <li class="flex gap-3"><x-lucide-badge-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Included in every plan. On {{ $free['name'] }} the video shows a small Meetly mark; on {{ $starter['name'] }} it does not.</li>
                 </ul>
             </div>

@@ -99,6 +99,20 @@ class VideoEditorTest extends TestCase
         $this->get(route('recordings.show', ['id' => $local->id]))->assertSee('Edit video');
     }
 
+    public function test_free_plan_videos_carry_the_meetly_mark_and_paid_ones_do_not(): void
+    {
+        $free = $this->actingAs(User::factory()->create())->get(route('editor'))->assertOk()->viewData('config');
+        $this->assertTrue($free['watermark']);
+        $this->assertSame('Free', $free['plan']);
+        $this->assertSame(route('billing.index').'#plans', $free['routes']['upgrade']);
+
+        foreach ([User::factory()->onPlan('starter')->create(), User::factory()->admin()->create()] as $user) {
+            $config = $this->actingAs($user)->get(route('editor'))->assertOk()->viewData('config');
+            $this->assertFalse($config['watermark'], $config['plan'].' videos carry no mark.');
+            $this->assertNull($config['routes']['upgrade']);
+        }
+    }
+
     public function test_a_connected_drive_is_named_but_its_keys_stay_on_the_server(): void
     {
         $drive = CloudDrive::factory()->create(['account_email' => 'host@example.test']);

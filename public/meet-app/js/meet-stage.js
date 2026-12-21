@@ -866,49 +866,9 @@
      */
     const marked = () => !!C.watermark && ((Meet.live && Meet.live.running()) || (Meet.recorder && ['starting', 'recording', 'paused'].includes(Meet.recorder.state)));
     function drawWatermark(g) {
-        if (!marked()) return;
-        const W = S.W, H = S.H;
-        const px = H * 0.024, m = H * 0.03;
-        const label = 'Made with Meetly';
-        g.save();
-        g.font = font(700, px, 'Plus Jakarta Sans');
-        const tw = g.measureText(label).width;
-        const ic = px * 1.35, pad = px * 0.55;
-        const bw = pad + ic + px * 0.5 + tw + pad * 1.2, bh = ic + pad * 1.1;
-        const x = W - m - bw, y = H - m - bh - (S.scene.banner ? H * 0.075 : 0);
-        g.globalAlpha = 0.88;
-        g.fillStyle = 'rgba(15,16,36,.72)';
-        rr(g, x, y, bw, bh, bh / 2);
-        g.fill();
-        // the mark: a violet squircle with an "m" and a coral dot
-        const ix = x + pad, iy = y + (bh - ic) / 2;
-        const gr = g.createLinearGradient(ix, iy, ix + ic, iy + ic);
-        gr.addColorStop(0, '#8B78FF');
-        gr.addColorStop(1, '#5B45F2');
-        g.fillStyle = gr;
-        rr(g, ix, iy, ic, ic, ic * 0.28);
-        g.fill();
-        g.strokeStyle = '#ffffff';
-        g.lineWidth = ic * 0.1;
-        g.lineCap = 'round';
-        g.beginPath();
-        g.moveTo(ix + ic * 0.26, iy + ic * 0.7);
-        g.lineTo(ix + ic * 0.26, iy + ic * 0.5);
-        g.arc(ix + ic * 0.38, iy + ic * 0.5, ic * 0.12, Math.PI, 0);
-        g.lineTo(ix + ic * 0.5, iy + ic * 0.7);
-        g.moveTo(ix + ic * 0.5, iy + ic * 0.5);
-        g.arc(ix + ic * 0.62, iy + ic * 0.5, ic * 0.12, Math.PI, 0);
-        g.lineTo(ix + ic * 0.74, iy + ic * 0.7);
-        g.stroke();
-        g.fillStyle = '#FF5C4D';
-        g.beginPath();
-        g.arc(ix + ic * 0.76, iy + ic * 0.24, ic * 0.1, 0, TAU);
-        g.fill();
-        g.fillStyle = '#ffffff';
-        g.textAlign = 'left';
-        g.textBaseline = 'middle';
-        g.fillText(label, ix + ic + px * 0.5, y + bh / 2 + px * 0.04);
-        g.restore();
+        if (!marked() || !R) return;
+        // above the banner when there is one
+        R.drawMeetlyMark(g, S.W, S.H, S.scene.banner ? S.H * 0.075 : 0);
     }
 
     function drawChatPin(g, t, P) {

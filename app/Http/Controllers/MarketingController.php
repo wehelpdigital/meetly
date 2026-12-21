@@ -290,7 +290,7 @@ class MarketingController extends Controller
         return [
             [
                 'q' => 'What is the difference between '.$free['name'].' and '.$starter['name'].'?',
-                'a' => 'Not the features: both plans have all of them. '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', and puts a small Meetly mark on your recordings and live streams. '.$starter['name'].' holds up to '.$starter['maxParticipants'].' people, has no monthly limit and no mark, and comes with '.Plans::storageLabel($starter['storageMb']).' of storage instead of '.Plans::storageLabel($free['storageMb']).'.',
+                'a' => 'Not the features: both plans have all of them. '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', and puts a small Meetly mark on your recordings, edited videos and live streams. '.$starter['name'].' holds up to '.$starter['maxParticipants'].' people, has no monthly limit and no mark, and comes with '.Plans::storageLabel($starter['storageMb']).' of storage instead of '.Plans::storageLabel($free['storageMb']).'.',
             ],
             [
                 'q' => 'How do the '.number_format($free['monthlyMinutes']).' free minutes work?',
@@ -362,6 +362,8 @@ class MarketingController extends Controller
     /** @return array<int, array{q: string, a: string}> */
     private function studioFaqs(): array
     {
+        $free = Plans::get('free');
+
         return [
             [
                 'q' => 'Can Meetly replace OBS?',
@@ -377,7 +379,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Can I edit my recordings?',
-                'a' => 'Yes, on every plan. Press Edit on a recording, or open the Video editor, to cut and trim, add titles, music, pictures and logos, blur part of the picture, change the colours and stack layers. It works in your browser on a computer, best in Chrome or Edge: the video opens from your computer and the finished MP4 is saved back there. Meetly does not upload it.',
+                'a' => 'Yes, on every plan. Press Edit on a recording, or open the Video editor, to cut and trim, add titles, music, pictures and logos, blur part of the picture, change the colours and stack layers. It works in your browser on a computer, best in Chrome or Edge: the video opens from your computer and the finished MP4 is saved back there. Meetly does not upload it. On '.$free['name'].', saved videos carry a small Meetly mark.',
             ],
             [
                 'q' => 'Can I add more microphones or cameras?',

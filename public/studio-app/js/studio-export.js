@@ -345,7 +345,7 @@
     /**
      * Makes the MP4. env: { theme(id), logo(theme), ready() (fonts, logos) }.
      * opts: { from, to (part of the edit, s), width, height, quality, name, target: { dir } | null,
-     *         onProgress({ p, label, left, speed }), signal }.
+     *         mark (the Meetly mark, Free plan), onProgress({ p, label, left, speed }), signal }.
      * Resolves with { file, name, handle, where, seconds, width, height }.
      */
     X.video = async function (project, env, opts) {
@@ -460,6 +460,7 @@
                 }
                 R.renderFrame(ctx, project, t, view);
                 if (sctx) sctx.drawImage(canvas, 0, 0, OW, OH);
+                if (opts.mark) R.drawMeetlyMark(sctx || ctx, OW, OH);
                 await feed(n / fps + 1);
                 await video.add(n / fps, 1 / fps);
                 if (sink.error()) throw sink.error();

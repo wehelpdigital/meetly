@@ -20,7 +20,8 @@ use Throwable;
  * The video editor (public/studio-app/js/studio-editor*.js), on every plan.
  * It opens videos from the person's computer, edits them in the browser and
  * writes the finished MP4 back to that computer: nothing is uploaded to
- * Meetly, and the edits themselves are kept in the browser.
+ * Meetly, and the edits themselves are kept in the browser. On a plan whose
+ * recordings carry the Meetly mark (Free), the saved videos carry it too.
  *
  *   show   the editor; with a recording's id it offers that recording first
  *   cloud  POST {step, upload}: a finished video goes from the browser to the
@@ -59,6 +60,8 @@ class VideoEditorController extends Controller
         }
         $brand = $user->brandSettings();
         $drive = $this->cloud->drive($user);
+        $plan = $user->currentPlan();
+        $marked = (bool) $plan['watermark'];
 
         return view('recordings.edit', [
             'config' => [
@@ -70,9 +73,13 @@ class VideoEditorController extends Controller
                 'recordings' => $recordings->map(fn (MeetRecording $r) => $this->row($r))->all(),
                 // where a finished video can go too (null: nothing connected)
                 'drive' => $drive ? ['provider' => $drive->provider, 'name' => $drive->label(), 'account' => $drive->account()] : null,
+                // the plan's videos carry the Meetly mark (Free), as its recordings and live videos do
+                'watermark' => $marked,
+                'plan' => (string) $plan['name'],
                 'routes' => [
                     'back' => route('recordings.index'),
                     'cloud' => route('editor.cloud'),
+                    'upgrade' => $marked ? route('billing.index').'#plans' : null,
                 ],
             ],
             'icons' => self::icons(),
