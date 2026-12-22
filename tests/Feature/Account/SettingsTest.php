@@ -32,6 +32,19 @@ class SettingsTest extends TestCase
             ->assertSee('Delete account');
     }
 
+    public function test_where_recordings_are_saved_is_a_tab_of_the_settings_page(): void
+    {
+        $this->actingAs(User::factory()->create())->get(route('settings.index'))
+            ->assertOk()
+            ->assertSee('id="recordings"', false)
+            ->assertSee('Save recordings to Google Drive or Dropbox')
+            ->assertSee('data-cloud-settings-panel', false);
+
+        $this->get(route('cloud.index'))->assertOk()
+            ->assertSee("tab: 'recordings'", false)
+            ->assertSee('Profile');
+    }
+
     public function test_the_brand_keeps_a_theme_a_page_style_and_the_join_pages_switch(): void
     {
         $user = User::factory()->create();

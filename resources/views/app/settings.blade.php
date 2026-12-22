@@ -2,13 +2,15 @@
     use App\Services\Media\MediaStorage;
     use App\Support\JoinBrand;
     $logoUrl = ! empty($brand['logoPath']) ? MediaStorage::assetUrl($brand['logoPath']) : null;
-    $tabs = ['profile' => ['Profile', 'user-round'], 'password' => ['Password', 'key-round'], 'brand' => ['Brand', 'palette'], 'delete' => ['Delete account', 'trash-2']];
+    $tabs = ['profile' => ['Profile', 'user-round'], 'password' => ['Password', 'key-round'], 'brand' => ['Brand', 'palette'], 'recordings' => ['Recordings', 'cloud-upload'], 'delete' => ['Delete account', 'trash-2']];
     $firstError = collect(array_keys($tabs))->first(fn ($bag) => $errors->getBag($bag)->any());
+    $tab = $tab ?? 'profile';
 @endphp
-<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, password and your brand: in the Live Studio and on your join and booking pages.">
+<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, password, your brand, and where your recordings are saved.">
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]"
-        x-data="{ tab: @js($firstError ?? 'profile') }"
-        x-init="if (['profile','password','brand','delete'].includes(location.hash.slice(1))) tab = location.hash.slice(1)">
+        x-data="{ tab: @js($firstError ?? $tab) }"
+        x-init="if (@js(array_keys($tabs)).includes(location.hash.slice(1))) tab = location.hash.slice(1)"
+        x-on:hashchange.window="if (@js(array_keys($tabs)).includes(location.hash.slice(1))) tab = location.hash.slice(1)">
         <nav class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0" aria-label="Settings sections">
             @foreach ($tabs as $key => [$label, $icon])
                 <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'"
@@ -16,12 +18,9 @@
                     :class="tab === '{{ $key }}' ? '{{ $key === 'delete' ? 'bg-red-50 text-red-700' : 'bg-white text-ink-900 shadow-soft ring-1 ring-ink-100' }}' : 'text-ink-600 hover:bg-white/70 hover:text-ink-900'">
                     <x-dynamic-component :component="'lucide-' . $icon" class="size-4" /> {{ $label }}
                 </a>
-                @if ($key === 'brand')
+                @if ($key === 'recordings')
                     <a href="{{ route('streaming.index') }}" class="flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-ink-600 transition hover:bg-white/70 hover:text-ink-900" data-streaming-link>
                         <x-lucide-radio class="size-4" /> Live streaming
-                    </a>
-                    <a href="{{ route('cloud.index') }}" class="flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-ink-600 transition hover:bg-white/70 hover:text-ink-900" data-cloud-link>
-                        <x-lucide-cloud-upload class="size-4" /> Recordings
                     </a>
                 @endif
             @endforeach
@@ -29,7 +28,7 @@
 
         <div>
             {{-- Profile --}}
-            <section id="profile" x-show="tab === 'profile'" class="scroll-mt-24">
+            <section id="profile" x-show="tab === 'profile'" @if ($tab !== 'profile' && ! $firstError) x-cloak @endif class="scroll-mt-24">
                 <x-ui.card>
                     <h2 class="text-lg font-bold text-ink-900">Profile</h2>
                     <p class="mt-1 text-sm text-ink-600">This is how you appear to people in your meetings.</p>
@@ -209,6 +208,15 @@
                         </div>
                     </form>
                 </x-ui.card>
+            </section>
+
+            {{-- Recordings: saved to Google Drive or Dropbox too --}}
+            <section id="recordings" x-show="tab === 'recordings'" x-cloak class="scroll-mt-24">
+                <div class="mb-4">
+                    <h2 class="text-lg font-bold text-ink-900">Save recordings to Google Drive or Dropbox</h2>
+                    <p class="mt-1 text-sm text-ink-600">Every recording is saved on your computer. Connect your Google Drive or Dropbox and a copy goes there too.</p>
+                </div>
+                @include('app.partials.cloud-save')
             </section>
 
             {{-- Delete account --}}

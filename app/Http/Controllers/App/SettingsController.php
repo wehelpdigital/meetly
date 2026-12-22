@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Jobs\SyncClientToAxis;
 use App\Services\Account\AccountDeletion;
+use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
 use App\Support\JoinBrand;
 use Illuminate\Http\RedirectResponse;
@@ -15,15 +16,25 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 /**
- * Profile, password, the brand (the Live Studio's in the meeting room and the join, registration and booking pages': App\Support\JoinBrand), and deleting the account.
+ * Profile, password, the brand (the Live Studio's in the meeting room and the join, registration and booking pages': App\Support\JoinBrand),
+ * where recordings are saved (Google Drive or Dropbox: CloudSaveController does the connecting), and deleting the account.
  */
 class SettingsController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, CloudSave $cloud): View
+    {
+        return $this->page($request, $cloud, 'profile');
+    }
+
+    /** The settings page with one of its tabs open (profile, password, brand, recordings, delete). */
+    public function page(Request $request, CloudSave $cloud, string $tab): View
     {
         return view('app.settings', [
             'user' => $request->user(),
             'brand' => $request->user()->brandSettings(),
+            'drive' => $cloud->drive($request->user()),
+            'apps' => CloudSave::apps(),
+            'tab' => $tab,
         ]);
     }
 

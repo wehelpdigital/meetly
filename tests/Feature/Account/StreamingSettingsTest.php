@@ -47,6 +47,14 @@ class StreamingSettingsTest extends TestCase
         $this->assertSame(1, StreamDestination::count());
     }
 
+    public function test_shopee_and_lazada_are_coming_soon(): void
+    {
+        $this->actingAs(User::factory()->create())->get(route('streaming.index'))->assertOk()
+            ->assertSee('data-soon="shopee"', false)
+            ->assertSee('data-soon="lazada"', false)
+            ->assertSee('Coming soon');
+    }
+
     public function test_a_guest_is_sent_to_sign_in(): void
     {
         $this->get(route('streaming.index'))->assertRedirect(route('login'));

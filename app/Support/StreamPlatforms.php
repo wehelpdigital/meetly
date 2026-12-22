@@ -20,6 +20,17 @@ final class StreamPlatforms
     /** The ones with their own app to connect. */
     public const WITH_ACCOUNTS = ['facebook', 'youtube'];
 
+    /**
+     * Shown as "coming soon": shopping platforms whose sellers go live in their own apps. A seller whose account
+     * gives them a stream key (an OBS or RTMP address) can already use it under "Another platform".
+     *
+     * @var array<string, array{name: string, colour: string}>
+     */
+    public const SOON = [
+        'shopee' => ['name' => 'Shopee Live', 'colour' => '#ee4d2d'],
+        'lazada' => ['name' => 'Lazada Live', 'colour' => '#0f146d'],
+    ];
+
     public static function name(string $platform): string
     {
         return self::ALL[$platform]['name'] ?? $platform;

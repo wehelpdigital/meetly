@@ -14,9 +14,9 @@ use Throwable;
 
 /**
  * Settings › Recordings: the Google Drive or Dropbox the account's recordings
- * are saved to, on every plan.
+ * are saved to, on every plan. It is a tab of the settings page.
  *
- *   index               the page: connected or not, and how it works
+ *   index               the settings page with that tab open: connected or not, and how it works
  *   connect / callback  the provider's sign-in (cloud.callback is the address an admin pastes into
  *                       Google and Dropbox: never change it)
  *   update              auto-save on or off
@@ -26,12 +26,9 @@ class CloudSaveController extends Controller
 {
     public function __construct(private CloudSave $cloud) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, SettingsController $settings): View
     {
-        return view('app.cloud-save', [
-            'drive' => $this->cloud->drive($request->user()),
-            'apps' => CloudSave::apps(),
-        ]);
+        return $settings->page($request, $this->cloud, 'recordings');
     }
 
     public function connect(Request $request, string $provider): RedirectResponse

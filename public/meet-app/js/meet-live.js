@@ -458,7 +458,8 @@
                 + (on && d.askKey ? '<div class="mt-live-key"><input class="form-control form-control-sm" data-live-server="' + d.id + '" value="' + esc(form.server[d.id] !== undefined ? form.server[d.id] : d.server || '') + '" placeholder="Server URL (rtmp://…)" aria-label="' + esc(d.name) + ' server URL" maxlength="500" autocomplete="off" spellcheck="false">'
                     + '<input class="form-control form-control-sm" type="password" data-live-key="' + d.id + '" value="' + esc(form.key[d.id] || '') + '" placeholder="Stream key" aria-label="' + esc(d.name) + ' stream key" maxlength="1000" autocomplete="new-password">'
                     + '<small class="text-secondary">From TikTok’s own LIVE page. It is new for every LIVE.</small></div>' : '');
-        }).join('') + '</div>';
+        }).join('') + '</div>'
+            + '<div class="mt-live-soon small text-secondary mt-1"><i class="bx bx-shopping-bag"></i> Shopee Live and Lazada Live: coming soon</div>';
         const accounts = chosen().some((d) => d.kind === 'account');
         h += '<label class="form-label small mt-2" for="mtLiveTitle">Title</label><input class="form-control form-control-sm" id="mtLiveTitle" data-live-field="title" maxlength="100" value="' + esc(form.title || Meet.room.title || '') + '">';
         if (accounts) {

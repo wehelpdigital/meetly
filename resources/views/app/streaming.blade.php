@@ -9,6 +9,7 @@
         'youtube' => ['YouTube', 'youtube'],
         'tiktok' => ['TikTok', 'music-2'],
         'custom' => ['Another platform', 'cable'],
+        'soon' => ['Shopee & Lazada', 'shopping-bag'],
     ];
     $opened = collect(array_keys($platforms))->first(fn ($p) => $errors->getBag($p)->any() || $errors->getBag($p.'_key')->any());
 @endphp
@@ -28,7 +29,9 @@
                     class="flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition"
                     :class="tab === '{{ $key }}' ? 'bg-white text-ink-900 shadow-soft ring-1 ring-ink-100' : 'text-ink-600 hover:bg-white/70 hover:text-ink-900'">
                     <x-dynamic-component :component="'lucide-'.$icon" class="size-4" /> {{ $label }}
-                    @if ($key === 'app' && $license->isActivated())
+                    @if ($key === 'soon')
+                        <span class="ml-auto rounded-full bg-amber-100 px-2 text-xs font-bold text-amber-800">Soon</span>
+                    @elseif ($key === 'app' && $license->isActivated())
                         <x-lucide-circle-check class="ml-auto size-4 text-emerald-600" aria-label="Connected" />
                     @elseif ($count)
                         <span class="ml-auto rounded-full bg-ink-100 px-2 text-xs font-bold text-ink-700">{{ $count }}</span>
@@ -86,7 +89,7 @@
                                 <h3 class="font-bold text-ink-900">Add where you go live</h3>
                                 <p class="mt-1 text-sm text-ink-600">Connect your Facebook Page or YouTube channel, or paste a stream key from any platform.</p>
                                 <div class="mt-3 flex flex-wrap gap-2">
-                                    @foreach (array_slice($sections, 1) as $key => [$label, $icon])
+                                    @foreach (array_diff_key($sections, ['app' => 1, 'soon' => 1]) as $key => [$label, $icon])
                                         <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" class="btn btn-light btn-sm"><x-dynamic-component :component="'lucide-'.$icon" class="size-4" /> {{ $label }}</a>
                                     @endforeach
                                 </div>
@@ -121,6 +124,26 @@
                     @include('app.partials.streaming-keys', ['platform' => $platform, 'keys' => $destinations->get($platform, collect())])
                 </section>
             @endforeach
+
+            {{-- Shopping platforms: coming soon --}}
+            <section x-show="tab === 'soon'" x-cloak class="space-y-6" data-section="soon">
+                <x-ui.card>
+                    <h2 class="text-lg font-bold text-ink-900">Shopee Live and Lazada Live: coming soon</h2>
+                    <p class="mt-1 max-w-2xl text-sm text-ink-600">We are working on going live on Shopee and Lazada straight from Meetly, with your products and their codes.</p>
+                    <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                        @foreach (\App\Support\StreamPlatforms::SOON as $key => $soon)
+                            <div class="flex items-center gap-3 rounded-2xl p-4 ring-1 ring-ink-200" data-soon="{{ $key }}">
+                                <span class="grid size-10 shrink-0 place-items-center rounded-xl text-white" style="background: {{ $soon['colour'] }}"><x-lucide-shopping-bag class="size-5" /></span>
+                                <div>
+                                    <p class="font-bold text-ink-900">{{ $soon['name'] }}</p>
+                                    <p class="text-xs font-semibold text-amber-700">Coming soon</p>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <p class="mt-5 text-sm text-ink-600">Already have a stream key? Some seller accounts get one for OBS (a server address and a key). You can use it today: add it under <a href="#custom" class="font-semibold text-brand-700 hover:underline">Another platform</a>.</p>
+                </x-ui.card>
+            </section>
         </div>
     </div>
 </x-layouts.app>
