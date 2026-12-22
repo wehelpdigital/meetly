@@ -7,6 +7,11 @@
     still being made or saved, the rows refresh from recordings.list every 8
     seconds. Edit opens the video editor (VideoEditorController), which works
     on the file on this computer.
+
+    In Chrome and Edge each recording's file is looked for on this computer
+    (public/meet-app/js/meet-rec-files.js): a card shows a picture of the
+    video when it is here, and a warning with Find it when it is not. Nothing
+    of it is uploaded or told to the server.
 --}}
 @php
     $config = ['rows' => $rows, 'list' => route('recordings.list')];
@@ -67,30 +72,49 @@
                     <button type="button" class="btn btn-ghost btn-sm mt-3" x-on:click="q = ''">Clear the search</button>
                 </div>
 
-                {{-- Grid --}}
-                <div x-show="view === 'grid'" class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                {{-- The browser asks before the page may look in the recordings' folder --}}
+                <div x-show="asking.length" x-cloak class="flex flex-col gap-3 rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-100 sm:flex-row sm:items-center" data-files-ask>
+                    <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-brand-700 ring-1 ring-brand-100"><x-lucide-folder-lock class="size-5" /></span>
+                    <p class="flex-1 text-sm text-ink-700"><strong class="text-ink-900">Show your recordings here.</strong> Your browser needs your OK before Meetly can look in “<span x-text="asking.length ? asking[0].name : ''"></span>” on this computer. Then each recording shows a picture, and a missing file is marked. Nothing is uploaded.</p>
+                    <button type="button" class="btn btn-primary btn-sm shrink-0" x-on:click="allowFiles()" data-files-allow><x-lucide-folder-open class="size-4" /> Allow</button>
+                </div>
+
+                {{-- Grid: a picture of each recording whose file is on this computer; a warning in its place when the file is not here --}}
+                <div x-show="view === 'grid'" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(14.5rem,1fr))]" data-rec-grid>
                     <template x-for="r in shown" :key="r.id">
-                        <div class="group relative flex">
-                            <a :href="r.url" class="card flex w-full flex-col overflow-hidden transition hover:shadow-lift focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none">
-                                <div class="relative grid aspect-video place-items-center overflow-hidden bg-gradient-to-br from-ink-800 to-brand-950 text-white/40">
-                                    <x-lucide-clapperboard class="size-10" />
-                                    <span x-show="r.duration" class="absolute right-2.5 bottom-2.5 rounded-md bg-ink-950/75 px-1.5 py-0.5 text-xs font-semibold text-white tabular-nums" x-text="r.duration"></span>
-                                    <span class="absolute top-2.5 left-2.5 badge" :class="statusClass(r.status)">
-                                        <span x-show="r.status === 'recording'" class="live-dot"></span>
-                                        <span x-show="r.status === 'saving'"><x-lucide-loader-circle class="size-3.5 animate-spin" /></span>
-                                        <span x-show="r.status === 'failed'"><x-lucide-circle-alert class="size-3.5" /></span>
-                                        <span x-show="r.status === 'local'"><x-lucide-hard-drive class="size-3.5" /></span>
-                                        <span x-text="statusLabel(r.status)"></span>
-                                    </span>
+                        <div class="card group relative flex flex-col overflow-hidden transition hover:shadow-lift has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-brand-500" :data-file="fileState(r)" data-rec-card>
+                            <div class="relative aspect-video overflow-hidden bg-gradient-to-br from-ink-800 to-brand-950">
+                                <template x-if="pic(r)">
+                                    <img :src="pic(r)" alt="" class="absolute inset-0 size-full object-cover transition duration-300 group-hover:scale-[1.03]" data-rec-picture>
+                                </template>
+                                <template x-if="lost(r)">
+                                    <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[repeating-linear-gradient(135deg,#fef3c7_0_12px,#fffbeb_12px_24px)] px-3 text-center" data-rec-missing>
+                                        <span class="grid size-10 place-items-center rounded-full bg-amber-400 text-amber-950 ring-4 ring-amber-200/70"><x-lucide-triangle-alert class="size-5" /></span>
+                                        <p class="text-sm font-bold text-amber-950" x-text="fileOf(r).known ? 'File not found' : 'Not on this computer'"></p>
+                                        <button type="button" class="btn btn-light btn-sm relative z-10 shadow-soft" x-on:click="findFile(r)" data-find-file><x-lucide-folder-search class="size-3.5" /> Find it</button>
+                                    </div>
+                                </template>
+                                <div x-show="!pic(r) && !lost(r)" class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-3 text-center text-white/40" :class="busy(r) && 'animate-pulse'">
+                                    <x-lucide-folder-lock x-show="fileState(r) === 'permission'" class="size-8" />
+                                    <x-lucide-clapperboard x-show="fileState(r) !== 'permission'" class="size-8" />
+                                    <p x-show="placeholder(r)" class="text-[11px] font-medium text-white/65" x-text="placeholder(r)"></p>
                                 </div>
-                                <div class="flex flex-1 flex-col p-4">
-                                    <h3 class="line-clamp-2 font-bold text-ink-900 group-hover:text-brand-700" x-text="r.title"></h3>
-                                    <p class="mt-1 truncate text-sm text-ink-500"><span x-text="r.meeting || 'Meeting'"></span> · <span x-text="r.date"></span></p>
-                                    <p x-show="r.status === 'local'" x-cloak class="mt-2 text-xs text-ink-500" :title="r.error || ''" x-text="localHint"></p>
-                                    <p x-show="r.cloud" x-cloak class="mt-1 text-xs font-semibold" :class="cloudClass(r.cloud)" :title="r.cloud && r.cloud.error || ''" x-text="cloudLabel(r.cloud)"></p>
-                                </div>
-                            </a>
-                            <a x-show="r.edit" :href="r.edit" class="btn btn-light btn-sm absolute top-2 right-2 hidden shadow-soft sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit</a>
+                                <span x-show="r.duration && !lost(r)" class="absolute right-2 bottom-2 rounded-md bg-ink-950/75 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums" x-text="r.duration"></span>
+                                <span x-show="!lost(r)" class="badge absolute top-2 left-2 shadow-sm" :class="badgeClass(r)">
+                                    <span x-show="r.status === 'recording'" class="live-dot"></span>
+                                    <span x-show="r.status === 'saving'"><x-lucide-loader-circle class="size-3.5 animate-spin" /></span>
+                                    <span x-show="r.status === 'failed'"><x-lucide-circle-alert class="size-3.5" /></span>
+                                    <span x-show="r.status === 'local'"><x-lucide-hard-drive class="size-3.5" /></span>
+                                    <span x-text="badgeLabel(r)"></span>
+                                </span>
+                            </div>
+                            <div class="flex flex-1 flex-col gap-0.5 p-3">
+                                <h3 class="line-clamp-2 text-sm leading-snug font-bold text-ink-900 group-hover:text-brand-700"><a :href="r.url" class="after:absolute after:inset-0 focus-visible:outline-none" x-text="r.title"></a></h3>
+                                <p class="truncate text-xs text-ink-500"><span x-text="r.meeting || 'Meeting'"></span> · <span x-text="r.date"></span></p>
+                                <p x-show="fileLine(r)" x-cloak class="mt-1 line-clamp-2 text-xs" :class="lost(r) ? 'font-medium text-amber-800' : 'text-ink-500'" :title="fileLine(r)" x-text="fileLine(r)" data-file-line></p>
+                                <p x-show="r.cloud" x-cloak class="text-xs font-semibold" :class="cloudClass(r.cloud)" :title="r.cloud && r.cloud.error || ''" x-text="cloudLabel(r.cloud)"></p>
+                            </div>
+                            <a x-show="r.edit" :href="r.edit" class="btn btn-light btn-sm absolute top-2 right-2 z-10 hidden shadow-soft sm:inline-flex" data-edit-video><x-lucide-scissors class="size-3.5" /> Edit</a>
                         </div>
                     </template>
                 </div>
@@ -98,24 +122,32 @@
                 {{-- List --}}
                 <div x-show="view === 'list'" x-cloak class="card divide-y divide-ink-100 overflow-hidden">
                     <template x-for="r in shown" :key="r.id">
-                        <div class="flex items-center transition hover:bg-ink-50">
+                        <div class="flex items-center gap-2 pr-3 transition hover:bg-ink-50 sm:pr-0" :data-file="fileState(r)">
                             <a :href="r.url" class="flex min-w-0 flex-1 items-center gap-4 p-3 sm:p-4">
-                                <div class="relative grid aspect-video w-28 shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-ink-800 to-brand-950 text-white/40 sm:w-36">
-                                    <x-lucide-clapperboard class="size-6" />
-                                    <span x-show="r.duration" class="absolute right-1.5 bottom-1.5 rounded bg-ink-950/75 px-1 text-[11px] font-semibold text-white tabular-nums" x-text="r.duration"></span>
+                                <div class="relative grid aspect-video w-24 shrink-0 place-items-center overflow-hidden rounded-lg bg-gradient-to-br from-ink-800 to-brand-950 text-white/40 sm:w-32" x-bind:class="busy(r) && 'animate-pulse'">
+                                    <template x-if="pic(r)">
+                                        <img :src="pic(r)" alt="" class="absolute inset-0 size-full object-cover">
+                                    </template>
+                                    <template x-if="lost(r)">
+                                        <div class="absolute inset-0 grid place-items-center bg-[repeating-linear-gradient(135deg,#fef3c7_0_8px,#fffbeb_8px_16px)] text-amber-600"><x-lucide-triangle-alert class="size-6" /></div>
+                                    </template>
+                                    <x-lucide-folder-lock x-show="!pic(r) && !lost(r) && fileState(r) === 'permission'" class="size-6" />
+                                    <x-lucide-clapperboard x-show="!pic(r) && !lost(r) && fileState(r) !== 'permission'" class="size-6" />
+                                    <span x-show="r.duration && !lost(r)" class="absolute right-1.5 bottom-1.5 rounded bg-ink-950/75 px-1 text-[11px] font-semibold text-white tabular-nums" x-text="r.duration"></span>
                                 </div>
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate font-bold text-ink-900" x-text="r.title"></p>
                                     <p class="truncate text-sm text-ink-500"><span x-text="r.meeting || 'Meeting'"></span> · <span x-text="r.date"></span></p>
-                                    <p x-show="r.status === 'local'" x-cloak class="truncate text-xs text-ink-500" :title="r.error || ''" x-text="localHint"></p>
+                                    <p x-show="fileLine(r)" x-cloak class="truncate text-xs" :class="lost(r) ? 'font-medium text-amber-800' : 'text-ink-500'" :title="fileLine(r)" x-text="fileLine(r)"></p>
                                     <div class="mt-1.5 flex flex-wrap gap-1.5">
-                                        <span class="badge" :class="statusClass(r.status)" x-text="statusLabel(r.status)"></span>
+                                        <span class="badge" :class="badgeClass(r)" x-text="badgeLabel(r)"></span>
                                         <span x-show="r.cloud" x-cloak class="badge bg-white ring-1 ring-ink-200" :class="cloudClass(r.cloud)" x-text="cloudLabel(r.cloud)"></span>
                                     </div>
                                 </div>
                             </a>
+                            <button type="button" x-show="lost(r)" x-cloak class="btn btn-light btn-sm shrink-0" x-on:click="findFile(r)" data-find-file><x-lucide-folder-search class="size-4" /> Find it</button>
                             <a x-show="r.edit" :href="r.edit" class="btn btn-light btn-sm hidden shrink-0 sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit</a>
-                            <x-lucide-chevron-right class="mx-4 hidden size-5 shrink-0 text-ink-300 sm:block" />
+                            <x-lucide-chevron-right class="mr-4 hidden size-5 shrink-0 text-ink-300 sm:block" />
                         </div>
                     </template>
                 </div>
@@ -124,21 +156,126 @@
     </div>
 
     <x-slot:scripts>
+        <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-rec-files.js') }}"></script>
         <script>
             /**
              * The recordings list: search (title, meeting, date), sort, grid / list
              * (remembered in this browser), and a refresh every 8 s while a
              * recording is still being made or saved.
+             *
+             * Each recording saved on a computer is looked for on this one
+             * (meet-rec-files.js; Chrome and Edge): found, it shows a picture
+             * of it; not found, a warning in its place and Find it; while the
+             * browser waits for the person's OK to look in the folder, a note
+             * with Allow. Looked for again when the page comes back into view.
              */
             window.recordingLibrary = function (config) {
+                const Files = window.MeetlyRecFiles;
                 return {
                     rows: config.rows || [],
                     q: '',
                     sort: 'new',
                     view: localStorage.getItem('meetly.recordings.view') === 'list' ? 'list' : 'grid',
                     timer: null,
+                    canLook: !!(Files && Files.supported),
+                    files: {}, // id → {state: checking | found | missing | permission, name, folder, known, thumb: url, '' (none) or null (being made)}
+                    asking: [],
+                    looking: false,
+                    lookAgain: false,
                     start() {
                         this.poll();
+                        this.checkFiles();
+                        document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && this.checkFiles(true));
+                    },
+                    fileOf(r) {
+                        return r.status === 'local' ? this.files[r.id] || null : null;
+                    },
+                    fileState(r) {
+                        if (r.status !== 'local') return '';
+                        if (!this.canLook) return 'unchecked';
+                        const f = this.fileOf(r);
+                        return f ? f.state : 'checking';
+                    },
+                    pic(r) {
+                        const f = this.fileOf(r);
+                        return f && f.state !== 'missing' && f.thumb ? f.thumb : '';
+                    },
+                    lost(r) {
+                        return this.fileState(r) === 'missing';
+                    },
+                    busy(r) {
+                        const s = this.fileState(r), f = this.fileOf(r);
+                        return s === 'checking' || (s === 'found' && f.thumb === null);
+                    },
+                    placeholder(r) {
+                        return { unchecked: 'Preview in Chrome or Edge, on a computer', checking: 'Looking for it…', permission: 'Waiting for your OK' }[this.fileState(r)] || '';
+                    },
+                    fileLine(r) {
+                        const s = this.fileState(r), f = this.fileOf(r);
+                        if (s === 'unchecked') return 'Saved on the computer that recorded it.';
+                        if (s === 'checking') return 'Looking for it on this computer…';
+                        if (s === 'found') return (f.folder ? f.folder + ' › ' : '') + f.name;
+                        if (s === 'permission') return 'Press Allow above to look for it on this computer.';
+                        if (s === 'missing') {
+                            if (f.known) return 'It was moved, renamed or deleted' + (f.folder ? ' from “' + f.folder + '”' : '') + '. Find it to show it again.';
+                            return (f.folder ? 'Not in “' + f.folder + '”. ' : '') + 'It may be on the computer that recorded it, or moved.';
+                        }
+                        return '';
+                    },
+                    /** Looks for the files of the recordings saved on a computer (again: all of them, else the ones not looked for yet), then makes their pictures, in the order they show. */
+                    async checkFiles(again) {
+                        if (!this.canLook) return;
+                        if (this.looking) {
+                            this.lookAgain = true;
+                            return;
+                        }
+                        const rows = this.rows.filter((r) => r.status === 'local' && (again || !this.files[r.id]));
+                        if (!rows.length) return;
+                        this.looking = true;
+                        try {
+                            for (const r of rows) if (!this.files[r.id]) this.files[r.id] = { state: 'checking', thumb: null };
+                            const got = await Files.lookAll(rows);
+                            for (const r of rows) {
+                                const g = got.get(r.id) || { state: 'missing', known: false };
+                                const old = this.files[r.id] || {};
+                                let thumb = null;
+                                if (g.state === 'found' && old.state === 'found' && old.size === g.size && old.modified === g.modified) thumb = old.thumb;
+                                else if (g.state === 'permission') thumb = old.thumb || (await Files.kept(r.id)) || '';
+                                this.files[r.id] = Object.assign({}, g, { thumb });
+                            }
+                            this.asking = await Files.asking();
+                            for (const r of this.shown.concat(this.rows)) {
+                                const f = this.files[r.id];
+                                if (!f || f.state !== 'found' || f.thumb !== null) continue;
+                                const url = await Files.picture(r).catch(() => null);
+                                if (this.files[r.id] === f) f.thumb = url || '';
+                            }
+                        } finally {
+                            this.looking = false;
+                            if (this.lookAgain) {
+                                this.lookAgain = false;
+                                this.checkFiles(true);
+                            }
+                        }
+                    },
+                    /** Allow: the browser asks the person, then everything is looked for again. */
+                    async allowFiles() {
+                        await Files.allow();
+                        this.checkFiles(true);
+                    },
+                    /** Find it: the person shows where the file is; it is kept for this recording (the editor opens it too). */
+                    async findFile(r) {
+                        try {
+                            const g = await Files.find(r);
+                            if (!g) return;
+                            this.files[r.id] = Object.assign({}, g, { thumb: null });
+                            this.asking = await Files.asking();
+                            window.Meetly.toast('Found: ' + g.name);
+                            const url = await Files.picture(r).catch(() => null);
+                            if (this.files[r.id] && this.files[r.id].state === 'found') this.files[r.id].thumb = url || '';
+                        } catch (e) {
+                            window.Meetly.toast(e.message, 'error');
+                        }
                     },
                     setView(v) {
                         this.view = v;
@@ -157,7 +294,6 @@
                         };
                         return list.sort(by[this.sort] || by.new);
                     },
-                    localHint: 'Saved on the computer that recorded it, in the folder chosen there.',
                     cloudLabel(c) {
                         if (!c) return '';
                         return { saved: 'In your ' + c.name, uploading: 'Being sent to ' + c.name, failed: 'Not in your ' + c.name + ' yet' }[c.status] || '';
@@ -165,16 +301,20 @@
                     cloudClass(c) {
                         return { saved: 'text-emerald-700', uploading: 'text-amber-700', failed: 'text-red-700' }[(c && c.status) || ''] || 'text-ink-500';
                     },
-                    statusLabel(s) {
-                        return { recording: 'Recording', saving: 'Saving', local: 'On your computer', failed: 'Failed', uploaded: 'Uploaded before' }[s] || s;
+                    badgeLabel(r) {
+                        const s = this.fileState(r);
+                        if (s === 'found') return 'On this computer';
+                        if (s === 'missing') return 'Not found';
+                        return { recording: 'Recording', saving: 'Saving', local: 'On your computer', failed: 'Failed', uploaded: 'Uploaded before' }[r.status] || r.status;
                     },
-                    statusClass(s) {
+                    badgeClass(r) {
+                        if (this.lost(r)) return 'bg-amber-100 text-amber-900';
                         return {
                             recording: 'bg-accent-500 text-white',
                             saving: 'bg-amber-100 text-amber-800',
-                            local: 'bg-ink-800 text-white',
+                            local: 'bg-ink-900/80 text-white backdrop-blur-sm',
                             failed: 'bg-red-600 text-white',
-                        }[s] || 'bg-ink-100 text-ink-700';
+                        }[r.status] || 'bg-ink-100 text-ink-700';
                     },
                     poll() {
                         clearTimeout(this.timer);
@@ -183,6 +323,7 @@
                             try {
                                 const res = await window.Meetly.api('GET', config.list);
                                 this.rows = res.data.rows;
+                                this.checkFiles();
                             } catch (e) {
                                 /* try again on the next round */
                             }

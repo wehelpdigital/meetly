@@ -85,6 +85,25 @@ class RecordingLibraryTest extends TestCase
             ->assertJsonPath('data.download', null);
     }
 
+    public function test_the_list_looks_for_each_recording_s_file_on_this_computer(): void
+    {
+        $user = User::factory()->create();
+        $startedAtMs = 1_798_000_000_000;
+        $this->makeRecording($user, ['title' => 'Coaching session', 'status' => 'local', 'mediaId' => null, 'startedAtMs' => $startedAtMs, 'durationMs' => 3_725_000]);
+
+        $this->actingAs($user)->get(route('recordings.index'))
+            ->assertOk()
+            ->assertSee('meet-app/js/meet-rec-files.js', false)
+            ->assertSee('Find it');
+
+        // the page finds the file by the name the recorder gave it (the title and the time it started) and by how long it is
+        $row = $this->actingAs($user)->getJson(route('recordings.list'))->assertOk()->json('data.rows.0');
+        $this->assertSame(
+            ['Coaching session', 'local', intdiv($startedAtMs, 1000), 3_725_000],
+            [$row['title'], $row['status'], $row['ts'], $row['durationMs']],
+        );
+    }
+
     public function test_one_uploaded_before_can_be_downloaded_while_its_file_is_there(): void
     {
         $user = User::factory()->create();
