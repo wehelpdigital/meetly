@@ -74,6 +74,7 @@
             <div class="mt-preview-box">
                 <canvas id="mtPreview" width="640" height="360"></canvas>
                 <div class="mt-preview-off" id="mtPreviewOff"><i class="bx bx-video-off"></i><span>Starting your camera…</span></div>
+                <div class="mt-prep" role="status" hidden><i class="bx bx-loader-alt bx-spin"></i><b></b></div>
                 <div class="mt-preview-bar">
                     <button type="button" class="mt-round" id="mtPreMic" title="Microphone" aria-label="Microphone on or off"><i class="bx bx-microphone"></i></button>
                     <button type="button" class="mt-round" id="mtPreCam" title="Camera" aria-label="Camera on or off"><i class="bx bx-video"></i></button>
@@ -156,6 +157,7 @@
         <div class="mt-stage-wrap" id="mtStageWrap">
             <div class="mt-stage-box" id="mtStageBox">
                 <canvas id="mtStage" aria-label="The meeting stage"></canvas>
+                <div class="mt-prep" id="mtPrep" role="status" hidden><i class="bx bx-loader-alt bx-spin"></i><b></b><span>The others see you as you are until it is on.</span></div>
                 <div class="mt-tilemenu dropdown-menu" id="mtTileMenu"></div>
                 <div class="mt-boardbar" id="mtBoardBar" role="toolbar" aria-label="Whiteboard" hidden></div>
             </div>

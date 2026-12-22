@@ -18,6 +18,13 @@
  * segmenter (loaded from a CDN only when someone picks a background), then
  * draws them over a blur of their room or a picture. The result is a canvas
  * stream, so the others and the recording see the same thing.
+ *
+ * A background, a face filter or skin smoothing is got ready before it shows:
+ * the model loads, then looks at the camera out of sight (its first look takes
+ * a second or two while the graphics card gets ready), and a picture background
+ * is painted. Meanwhile the others keep seeing the camera as it was, and this
+ * person sees "Getting … ready" over their own picture (M.preparing, the
+ * 'fx-prep' event). Only then does the effect switch on, without a stall.
  */
 (function () {
     'use strict';
@@ -219,7 +226,43 @@
     // Camera processing: background blur / replacement and touch-up
     // ------------------------------------------------------------------
 
-    let seg = null, segLoading = null;
+    let seg = null, segLoading = null, segTs = 0, segWarm = false, segWarming = null;
+    /** A time for the segmenter's next look: it wants them always rising. */
+    function segStamp() {
+        let ts = performance.now();
+        if (ts <= segTs) ts = segTs + 1;
+        segTs = ts;
+        return ts;
+    }
+    /** A frame for the page to show "Getting … ready" before the graphics card gets busy. */
+    const painted = () => new Promise((res) => requestAnimationFrame(() => setTimeout(res, 0)));
+    /**
+     * Loads the segmenter and has it look at the camera (a still, the size drawBase uses) twice:
+     * the first look is when the graphics card builds what it needs, a second or two.
+     */
+    function warmSegmenter(video) {
+        if (segWarm) return Promise.resolve(seg);
+        if (segWarming) return segWarming;
+        segWarming = (async () => {
+            await loadSegmenter();
+            await painted();
+            const vw = (video && video.videoWidth) || 640, vh = (video && video.videoHeight) || 360;
+            const c = document.createElement('canvas');
+            c.width = 320;
+            c.height = Math.max(2, Math.round((320 * vh) / vw));
+            const g = c.getContext('2d');
+            g.fillStyle = '#808080';
+            g.fillRect(0, 0, c.width, c.height);
+            try {
+                if (video && video.readyState >= 2) g.drawImage(video, 0, 0, c.width, c.height);
+            } catch (e) { /* the grey will do */ }
+            for (let i = 0; i < 2; i++) seg.segmentForVideo(c, segStamp(), () => null);
+            segWarm = true;
+            return seg;
+        })();
+        segWarming.catch(() => null).then(() => (segWarming = null));
+        return segWarming;
+    }
     function loadSegmenter() {
         if (seg) return Promise.resolve(seg);
         if (segLoading) return segLoading;
@@ -273,7 +316,6 @@
             this.img = null;
             this.ticker = null;
             this.track = null;
-            this.lastTs = 0;
             this.slow = 0;
         }
         setSource(track) {
@@ -296,18 +338,28 @@
             if (this.ticker) this.ticker.stop();
             this.ticker = null;
         }
+        /** Something new is drawn: how long frames take is measured afresh. */
+        fresh() {
+            this.avg = 0;
+            this.minGap = 0;
+            this.slow = 0;
+        }
         frame() {
             const v = this.video;
             if (!v.videoWidth || v.readyState < 2) return;
-            // pace to what this computer manages, leaving the page room to breathe
+            // pace to what this computer manages, leaving the page room to breathe. A tick a few ms
+            // early still draws: the ticker's 33 ms against a 33 ms gap skipped every other frame
             const t0 = performance.now();
-            if (t0 - (this.lastRun || 0) < (this.minGap || 0)) return;
+            if (t0 - (this.lastRun || 0) < (this.minGap || 0) - 8) return;
             this.lastRun = t0;
             try {
                 this.draw(v);
             } finally {
-                const cost = performance.now() - t0;
-                this.avg = this.avg ? this.avg * 0.85 + cost * 0.15 : cost;
+                // one slow frame (the graphics card busy, the tab in the background) counts as a little
+                // slow, not as the new normal: taken whole, a 1.6 s one held the camera at a frame a
+                // second or two for twenty seconds. Steady slowness still builds up within a few frames
+                const cost = Math.min(performance.now() - t0, 3 * Math.max(this.avg || 0, 33));
+                this.avg = this.avg ? this.avg * 0.85 + cost * 0.15 : Math.min(cost, 33); // the first frame of something new is often the slowest
                 this.minGap = Math.max(1000 / 30, this.avg * 2.2);
                 const heavy = this.avg > 110;
                 if (heavy && this.bg.mode !== 'none' && seg && ++this.slow > 20) {
@@ -388,9 +440,7 @@
                 if (this.bg.mode !== 'none' && !seg) loadSegmenter().catch(() => null);
                 return;
             }
-            let ts = performance.now();
-            if (ts <= this.lastTs) ts = this.lastTs + 1;
-            this.lastTs = ts;
+            const ts = segStamp();
             // the model looks at 256 px anyway: a small copy in means a small mask out (fast to read back),
             // and scaling the mask up gives the edges their softness
             const sw = 320, sh = Math.max(2, Math.round(320 * H / W));
@@ -668,67 +718,109 @@
         if (A.ctx && A.ctx.setSinkId) A.ctx.setSinkId(id || '').catch(() => null);
     };
 
-    /** bg: {mode: 'none'|'blur'|'blur-strong'|'image', key?: a Meet.BACKGROUNDS key, custom?: true, img?: image} */
+    // ------------------------------------------------------------------
+    // Getting an effect ready before it shows (see the top of this file)
+    // ------------------------------------------------------------------
+
+    const asks = { bg: 0, filter: 0, smooth: 0 }; // the latest pick of each kind: an older one still loading is dropped
+    const prepping = new Map();                   // kind → {ask, label}, while it gets ready
+    M.preparing = null;                           // {kind: 'bg'|'filter'|'smooth', label} of the latest, or null
+    function prepEmit() {
+        const last = Array.from(prepping.entries()).pop();
+        M.preparing = last ? { kind: last[0], label: last[1].label } : null;
+        Meet.emit('fx-prep', M.preparing);
+        Meet.emit('bg-loading', prepping.has('bg'));
+        Meet.emit('fx-loading', prepping.has('filter'));
+        Meet.emit('beauty-loading', prepping.has('smooth'));
+    }
+    function prepStart(kind, ask, label) {
+        prepping.delete(kind); // to the end: the latest is the one shown
+        prepping.set(kind, { ask, label });
+        prepEmit();
+    }
+    /** Done (or dropped): only the pick that started it, or any when ask is undefined, ends it. */
+    function prepEnd(kind, ask) {
+        const x = prepping.get(kind);
+        if (!x || (ask !== undefined && x.ask !== ask)) return;
+        prepping.delete(kind);
+        prepEmit();
+    }
+    const bgPrefs = (bg) => ({ mode: bg.mode, key: bg.key || null, custom: !!bg.img });
+
+    /**
+     * bg: {mode: 'none'|'blur'|'blur-strong'|'image', key?: a Meet.BACKGROUNDS key, custom?: true, img?: image}.
+     * Like setFilter and setSmooth it resolves true once it is on, false when a later pick came first.
+     */
     M.setBackground = async function (bg) {
         bg = bg || { mode: 'none' };
-        const p = M.proc;
-        if (bg.mode === 'image') {
-            if (bg.img) {
-                p.img = bg.img;
-            } else if (bg.key && Meet.paintBackground) {
-                p.img = Meet.paintBackground(bg.key, 1280, 720, Meet.brandColors ? Meet.brandColors() : {});
-            } else {
-                bg = { mode: 'none' };
+        const p = M.proc, ask = ++asks.bg;
+        M.prefs.bg = bgPrefs(bg);
+        M.savePrefs();
+        let img = null;
+        if (bg.mode !== 'none') {
+            const label = bg.mode === 'image' ? ((bg.key && Meet.BACKGROUNDS && Meet.BACKGROUNDS[bg.key] && Meet.BACKGROUNDS[bg.key].label) || 'your picture') : 'the blur';
+            prepStart('bg', ask, label);
+            try {
+                await warmSegmenter(p.video);
+                if (bg.mode === 'image') {
+                    if (bg.img) {
+                        img = bg.img;
+                    } else if (bg.key && Meet.paintBackground) {
+                        await painted();
+                        img = Meet.paintBackground(bg.key, 1280, 720, Meet.brandColors ? Meet.brandColors() : {});
+                    }
+                    if (!img) bg = { mode: 'none' };
+                }
+            } catch (e) {
+                if (ask === asks.bg) {
+                    M.prefs.bg = bgPrefs(p.bg); // what is on stays on
+                    M.savePrefs();
+                    Meet.emit('local-state');
+                }
+                throw new Error('Background effects could not start on this device (' + (e.message || 'the segmenter did not load') + ').');
+            } finally {
+                prepEnd('bg', ask);
             }
+            if (ask !== asks.bg) return false; // another one was picked meanwhile
+        } else {
+            prepEnd('bg');
         }
         const was = p.active();
         p.bg = bg;
-        M.prefs.bg = { mode: bg.mode, key: bg.key || null, custom: !!bg.img };
-        M.savePrefs();
-        if (bg.mode !== 'none') {
-            Meet.emit('bg-loading', true);
-            try {
-                await loadSegmenter();
-            } catch (e) {
-                p.bg = { mode: 'none' };
-                M.prefs.bg = { mode: 'none' };
-                Meet.emit('bg-loading', false);
-                syncAfterProc(was);
-                throw new Error('Background effects could not start on this device (' + (e.message || 'the segmenter did not load') + ').');
-            }
-            Meet.emit('bg-loading', false);
-        }
+        if (img) p.img = img;
+        p.fresh();
         syncAfterProc(was);
+        return true;
     };
-    /** A fun filter (a Meet.filters key) or null for none; face filters load the face model first. */
+    /** A fun filter (a Meet.filters key) or null for none; a face filter's model gets ready first. */
     M.setFilter = async function (key) {
         const FX = Meet.filters, p = M.proc;
-        const f = key && FX ? FX.get(key) : null;
-        const was = p.active();
-        p.filter = f;
+        const f = key && FX ? FX.get(key) : null, ask = ++asks.filter;
         M.prefs.filter = f ? f.key : '';
         M.savePrefs();
-        if (f && FX.needsFace(f) && !FX.ready()) {
-            Meet.emit('fx-loading', true);
-            syncAfterProc(was); // the camera keeps going while the model loads
+        if (f && FX.needsFace(f) && !FX.warmed()) {
+            prepStart('filter', ask, f.label);
             try {
-                await FX.load();
+                await FX.warm(p.video);
             } catch (e) {
-                if (p.filter === f) {
-                    const now = p.active();
-                    p.filter = null;
-                    M.prefs.filter = '';
+                if (ask === asks.filter) {
+                    M.prefs.filter = p.filter ? p.filter.key : ''; // what is on stays on
                     M.savePrefs();
-                    syncAfterProc(now);
+                    Meet.emit('local-state');
                 }
                 throw new Error('Face filters could not start on this device (' + (e.message || 'the face model did not load') + ').');
             } finally {
-                Meet.emit('fx-loading', false);
+                prepEnd('filter', ask);
             }
-            Meet.emit('local-state');
-            return;
+            if (ask !== asks.filter) return false; // another one was picked meanwhile
+        } else {
+            prepEnd('filter');
         }
+        const was = p.active();
+        p.filter = f;
+        p.fresh();
         syncAfterProc(was);
+        return true;
     };
     M.setLight = function (v) {
         const was = M.proc.active();
@@ -737,36 +829,44 @@
         M.savePrefs();
         syncAfterProc(was);
     };
-    /** Skin smoothing, 0..1 (meet-beauty.js). It follows the face, so the face model loads on first use. */
+    /** Skin smoothing, 0..1 (meet-beauty.js). It follows the face: the face model and the smoother get ready first. */
     M.setSmooth = async function (v) {
-        const p = M.proc, FX = Meet.filters;
-        const was = p.active();
-        const off = (before) => {
-            p.smooth = 0;
+        const p = M.proc, FX = Meet.filters, ask = ++asks.smooth;
+        const want = clamp(Number(v) || 0, 0, 1), on = want > 0.01;
+        M.prefs.smooth = want;
+        M.savePrefs();
+        if (on && !(FX && Meet.beauty && Meet.beauty.supported())) {
             M.prefs.smooth = 0;
             M.savePrefs();
-            syncAfterProc(before);
-        };
-        p.smooth = clamp(Number(v) || 0, 0, 1);
-        M.prefs.smooth = p.smooth;
-        M.savePrefs();
-        if (p.smooth > 0.01 && !(FX && Meet.beauty && Meet.beauty.supported())) {
-            off(was);
+            const was = p.active();
+            p.smooth = 0;
+            syncAfterProc(was);
             throw new Error('Skin smoothing needs WebGL 2, which this browser does not have.');
         }
-        syncAfterProc(was);
-        if (p.smooth <= 0.01 || FX.ready()) return;
-        Meet.emit('beauty-loading', true);
-        try {
-            await FX.load();
-        } catch (e) {
-            if (p.smooth <= 0.01) return;
-            off(p.active());
-            throw new Error('Skin smoothing could not start on this device (' + (e.message || 'the face model did not load') + ').');
-        } finally {
-            Meet.emit('beauty-loading', false);
+        if (on && (!FX.warmed() || !p.beauty || p.beauty.dead)) {
+            prepStart('smooth', ask, 'skin smoothing');
+            try {
+                await FX.warm(p.video);
+                if (!p.beauty || p.beauty.dead) p.beauty = Meet.beauty.create(); // its shader is built now, not on a live frame
+            } catch (e) {
+                if (ask === asks.smooth) {
+                    M.prefs.smooth = p.smooth; // what is on stays on
+                    M.savePrefs();
+                    Meet.emit('local-state');
+                }
+                throw new Error('Skin smoothing could not start on this device (' + (e.message || 'the face model did not load') + ').');
+            } finally {
+                prepEnd('smooth', ask);
+            }
+            if (ask !== asks.smooth) return false; // the slider moved on meanwhile
+        } else if (!on) {
+            prepEnd('smooth');
         }
-        Meet.emit('local-state');
+        const was = p.active(), started = on && p.smooth <= 0.01;
+        p.smooth = want;
+        if (started) p.fresh();
+        syncAfterProc(was);
+        return true;
     };
     function syncAfterProc(was) {
         const now = M.proc.active();

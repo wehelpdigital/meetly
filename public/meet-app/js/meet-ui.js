@@ -246,7 +246,10 @@
         const spec = JSON.parse(t.dataset.bg);
         const box = t.closest('.mt-bgpicker, #mtPreBgs, #mtMe');
         qsa('.mt-bgtile', box).forEach((x) => x.classList.toggle('active', x === t));
-        M.setBackground(spec).catch((err) => Meet.toast('error', err.message));
+        M.setBackground(spec).catch((err) => {
+            Meet.toast('error', err.message);
+            qsa('.mt-bgtile[data-bg]').forEach((x) => x.classList.toggle('active', sameBg(M.proc.bg, JSON.parse(x.dataset.bg))));
+        });
     });
     document.addEventListener('change', (e) => {
         const inp = e.target;
@@ -297,8 +300,8 @@
             x.classList.toggle('active', on);
             x.setAttribute('aria-pressed', on);
         });
-        M.setFilter(key || null).then(() => {
-            const f = key && Meet.filters.get(key);
+        M.setFilter(key || null).then((on) => {
+            const f = on && key && Meet.filters.get(key);
             if (f && f.hint) Meet.toast('info', f.hint);
         }).catch((err) => {
             Meet.toast('error', err.message);
@@ -309,6 +312,55 @@
         fxLoading = on;
         qsa('.mt-fxstatus').forEach((el) => (el.hidden = !on));
     });
+
+    // ------------------------------------------------------------------
+    // "Getting … ready" over my own picture while an effect gets ready
+    // (Meet.media.preparing, meet-media.js): the others keep seeing me as
+    // I was until it is on. Only on this screen: it is not drawn on the
+    // stage, so it is never in a recording or a live video.
+    // ------------------------------------------------------------------
+
+    let prepTimer = 0, prepAt = '';
+    const prepText = (x) => (x.kind === 'smooth' ? 'Getting skin smoothing ready…' : x.label === 'the blur' ? 'Getting the blur ready…' : 'Getting “' + x.label + '” ready…');
+    function prepShow() {
+        const x = M.preparing;
+        qsa('.mt-prep').forEach((el) => {
+            el.hidden = !x;
+            if (x) el.querySelector('b').textContent = prepText(x);
+        });
+        prepAt = '';
+        if (x) prepPlace();
+    }
+    Meet.on('fx-prep', (x) => {
+        clearTimeout(prepTimer);
+        // a quick one (the model ready, the picture painted before) shows no loader at all
+        if (!x || qsa('.mt-prep').some((el) => !el.hidden)) prepShow();
+        else prepTimer = setTimeout(prepShow, 180);
+    });
+    /** Over my picture on the stage; a small note at the top when I am not on it. */
+    function prepPlace() {
+        const el = $('mtPrep');
+        if (!el || el.hidden) return;
+        const S = Meet.stage, cv = S && S.canvas;
+        const h = cv && cv.clientWidth && (S.hitboxes || []).find((b) => b.key === Meet.me.peerId && b.kind === 'cam');
+        let at = 'float';
+        if (h) {
+            const k = cv.clientWidth / S.W, [x, y, w, hh] = h.rect.map((v) => Math.round(v * k));
+            at = [x, y, w, hh].join(',');
+            if (at !== prepAt) {
+                el.style.left = x + 'px';
+                el.style.top = y + 'px';
+                el.style.width = w + 'px';
+                el.style.height = hh + 'px';
+                el.classList.toggle('is-small', w < 240);
+            }
+        } else if (prepAt !== 'float') {
+            el.style.cssText = '';
+        }
+        el.classList.toggle('is-float', !h);
+        prepAt = at;
+    }
+    Meet.on('rendered', () => M.preparing && prepPlace());
 
     // ------------------------------------------------------------------
     // Joining

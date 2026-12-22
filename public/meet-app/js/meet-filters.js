@@ -7,6 +7,10 @@
  *   Meet.filters.needsFace(f)    true when it follows a face (a hat, glasses, ears...), so the face model loads
  *   Meet.filters.load()          loads MediaPipe's FaceLandmarker (the same tasks-vision bundle as the backgrounds)
  *   Meet.filters.ready()         true once it has loaded
+ *   Meet.filters.warm(video)     loads it and has it look at the camera twice, out of sight: the first look takes
+ *                                a second or two while the graphics card gets ready (meet-media.js does this before
+ *                                a face filter or skin smoothing shows, so the picture that is sent never stalls)
+ *   Meet.filters.warmed()        true once that is done
  *   Meet.filters.tracker()       finds and follows the faces on one camera: { update(video, W, H) → tracks, frame }
  *                                (the skin smoothing in meet-beauty.js and a fun filter share one)
  *   Meet.filters.runner()        a renderer for one camera: { draw(g, video, W, H, filter, src, tracker?), reset() }
@@ -3508,6 +3512,44 @@
         return facesLoading;
     }
 
+    /** A time for the next look: the model wants them always rising. */
+    function stamp() {
+        let ts = performance.now();
+        if (ts <= lastTs) ts = lastTs + 1;
+        lastTs = ts;
+        return ts;
+    }
+
+    let warmed = false, warming = null;
+    /**
+     * Loads the face model and has it look at the camera (a still of it, the size detect() uses)
+     * twice: the first look is when the graphics card builds what it needs, a second or two.
+     */
+    function warm(video) {
+        if (warmed) return Promise.resolve(faces);
+        if (warming) return warming;
+        warming = (async () => {
+            await load();
+            // a frame for the page to show "Getting … ready" before the graphics card is busy
+            await new Promise((res) => requestAnimationFrame(() => setTimeout(res, 0)));
+            const vw = (video && video.videoWidth) || 640, vh = (video && video.videoHeight) || 360;
+            const c = document.createElement('canvas');
+            c.width = Math.min(480, vw);
+            c.height = Math.max(2, Math.round((c.width * vh) / vw));
+            const g = c.getContext('2d');
+            g.fillStyle = '#808080';
+            g.fillRect(0, 0, c.width, c.height);
+            try {
+                if (video && video.readyState >= 2) g.drawImage(video, 0, 0, c.width, c.height);
+            } catch (e) { /* the grey will do */ }
+            for (let i = 0; i < 2; i++) faces.detectForVideo(c, stamp());
+            warmed = true;
+            return faces;
+        })();
+        warming.catch(() => null).then(() => (warming = null));
+        return warming;
+    }
+
     function track(R, list, W, H, now) {
         for (const tr of R.tracks) tr.hit = false;
         for (const lm of list) {
@@ -3601,9 +3643,7 @@
         if (R.tracks.length && R.n % R.every) return;
         const iw = Math.min(480, W), ih = Math.max(2, Math.round((iw * H) / W)), c = R.canvas('in', iw, ih);
         c.g.drawImage(video, 0, 0, iw, ih);
-        let ts = now;
-        if (ts <= lastTs) ts = lastTs + 1;
-        lastTs = ts;
+        const ts = stamp();
         const t0 = performance.now();
         let res = null;
         try {
@@ -3611,7 +3651,9 @@
         } catch (e) {
             res = null; // a lost GPU context or a bad frame: the props wait for the next one
         }
-        const cost = performance.now() - t0;
+        // one slow look (the graphics card busy elsewhere) counts as a little slow, not as the new normal:
+        // taken whole it had faces looked for every third frame for seconds after
+        const cost = Math.min(performance.now() - t0, 3 * Math.max(R.avg || 0, 15));
         R.avg = R.avg ? R.avg * 0.9 + cost * 0.1 : cost;
         // a slow computer looks for faces every other (or third) frame
         R.every = R.avg > 40 ? 3 : R.avg > 20 ? 2 : 1;
@@ -3999,6 +4041,8 @@
         needsFace: (f) => !!(f && f.face && f.face.length),
         load,
         ready: () => !!faces,
+        warm,
+        warmed: () => warmed,
         tracker,
         runner,
         thumb,
