@@ -229,6 +229,26 @@
     // Camera processing: background blur / replacement and touch-up
     // ------------------------------------------------------------------
 
+    // Safari (iPhones, iPads, Macs) draws no canvas filters. There a blur is a down-and-up scale, and the
+    // colour looks are mixed in with blend modes (Meet.filters.paintLook): close to the filters, not the same
+    const CAN_FILTER = (function () {
+        try {
+            const x = document.createElement('canvas').getContext('2d');
+            x.filter = 'blur(2px)';
+            return x.filter === 'blur(2px)';
+        } catch (e) {
+            return false;
+        }
+    })();
+    /** Draws src at x, y, w × h with a CSS filter look ('none': as it is), with or without canvas filters. */
+    function drawLook(g, src, x, y, w, h, look) {
+        const plain = !look || look === 'none';
+        if (CAN_FILTER) g.filter = plain ? 'none' : look;
+        g.drawImage(src, x, y, w, h);
+        if (CAN_FILTER) g.filter = 'none';
+        else if (!plain && Meet.filters && Meet.filters.paintLook) Meet.filters.paintLook(g, x, y, w, h, look);
+    }
+
     // seg: the segmenter, in a worker (segInWorker: a Meet.vision model) or in the page (MediaPipe's own)
     let seg = null, segInWorker = false, segLoading = null, segTs = 0, segWarm = false, segWarming = null;
     /** A time for the segmenter's next look: it wants them always rising. */
@@ -457,9 +477,7 @@
             const look = [touch, this.grade].filter(Boolean).join(' ') || 'none';
             const cam = this.smoothed(v, W, H);
             if (this.bg.mode === 'none' || !seg) {
-                g.filter = look;
-                g.drawImage(cam, 0, 0, W, H);
-                g.filter = 'none';
+                drawLook(g, cam, 0, 0, W, H, look);
                 if (this.bg.mode !== 'none' && !seg) loadSegmenter().catch(() => null);
                 return;
             }
@@ -487,13 +505,8 @@
                         if (d && d.mask && model === seg && this.bg.mode !== 'none') this.mask = { conf: d.mask, mw: d.w, mh: d.h };
                     }, () => (this.segBusy = false));
                 }
-                if (this.mask) {
-                    this.compose(cam, W, H, this.mask.conf, this.mask.mw, this.mask.mh, look);
-                } else {
-                    g.filter = look;
-                    g.drawImage(cam, 0, 0, W, H);
-                    g.filter = 'none';
-                }
+                if (this.mask) this.compose(cam, W, H, this.mask.conf, this.mask.mw, this.mask.mh, look);
+                else drawLook(g, cam, 0, 0, W, H, look);
                 return;
             }
             this.sg.drawImage(v, 0, 0, sw, sh);
@@ -508,11 +521,7 @@
             } catch (e) {
                 // a lost GPU context or a bad frame: show the plain camera this time
             }
-            if (!done) {
-                g.filter = look;
-                g.drawImage(cam, 0, 0, W, H);
-                g.filter = 'none';
-            }
+            if (!done) drawLook(g, cam, 0, 0, W, H, look);
         }
         compose(v, W, H, conf, mw, mh, look) {
             // the mask, smoothed over time (less shimmer at the edges) and sharpened a little
@@ -535,25 +544,61 @@
             g.save();
             if (this.bg.mode === 'image' && this.img) {
                 const iw = this.img.width, ih = this.img.height, s = Math.max(W / iw, H / ih);
-                g.filter = this.grade || 'none';
-                g.drawImage(this.img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
-            } else {
+                const x = Math.max(0, (W - iw * s) / 2), y = Math.max(0, (H - ih * s) / 2);
+                if (CAN_FILTER || !this.grade) drawLook(g, this.img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s, this.grade || 'none');
+                else {
+                    g.drawImage(this.img, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s);
+                    if (Meet.filters && Meet.filters.paintLook) Meet.filters.paintLook(g, x, y, Math.min(W, iw * s), Math.min(H, ih * s), this.grade);
+                }
+            } else if (CAN_FILTER) {
                 const px2 = Math.round(Math.max(W, H) / (this.bg.mode === 'blur-strong' ? 50 : 110));
                 g.filter = 'blur(' + px2 + 'px) ' + (look === 'none' ? '' : look);
                 g.drawImage(v, -px2 * 2, -px2 * 2, W + px2 * 4, H + px2 * 4);
+            } else {
+                g.imageSmoothingEnabled = true;
+                g.imageSmoothingQuality = 'high';
+                drawLook(g, this.blurred(v, W, H, this.bg.mode === 'blur-strong'), 0, 0, W, H, look);
             }
             g.restore();
             // the person, cut out by the mask
             pg.globalCompositeOperation = 'source-over';
-            pg.filter = look;
             pg.clearRect(0, 0, W, H);
-            pg.drawImage(v, 0, 0, W, H);
-            pg.filter = 'blur(' + Math.max(1, Math.round(W / 640)) + 'px)';
+            drawLook(pg, v, 0, 0, W, H, look);
+            if (CAN_FILTER) pg.filter = 'blur(' + Math.max(1, Math.round(W / 640)) + 'px)'; // softer edges (else the small mask scaled up is soft already)
             pg.globalCompositeOperation = 'destination-in';
+            pg.imageSmoothingEnabled = true;
             pg.drawImage(this.maskC, 0, 0, W, H);
-            pg.filter = 'none';
+            if (CAN_FILTER) pg.filter = 'none';
             pg.globalCompositeOperation = 'source-over';
             g.drawImage(this.person, 0, 0);
+        }
+        /**
+         * The camera blurred without canvas filters (Safari): scaled down to a few dozen pixels and back up,
+         * through a quarter-size step so it comes out soft rather than blocky. Cheap enough for a phone.
+         */
+        blurred(v, W, H, strong) {
+            if (!this.blurMid) {
+                this.blurMid = document.createElement('canvas');
+                this.blurSmall = document.createElement('canvas');
+            }
+            const mid = this.blurMid, small = this.blurSmall, k = strong ? 44 : 20;
+            const mw = Math.max(4, Math.round(W / 4)), mh = Math.max(4, Math.round(H / 4));
+            const sw = Math.max(2, Math.round(W / k)), sh = Math.max(2, Math.round(H / k));
+            if (mid.width !== mw || mid.height !== mh) {
+                mid.width = mw;
+                mid.height = mh;
+            }
+            if (small.width !== sw || small.height !== sh) {
+                small.width = sw;
+                small.height = sh;
+            }
+            const m = mid.getContext('2d'), sm = small.getContext('2d');
+            m.imageSmoothingQuality = sm.imageSmoothingQuality = 'high';
+            m.drawImage(v, 0, 0, mw, mh);
+            sm.drawImage(mid, 0, 0, sw, sh);
+            m.clearRect(0, 0, mw, mh);
+            m.drawImage(small, 0, 0, mw, mh);
+            return mid;
         }
     }
 

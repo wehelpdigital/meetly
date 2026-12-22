@@ -224,7 +224,7 @@ body.modal-open { overflow: hidden; }
 .mt-pre-code { margin-top: 18px; font-size: 12.5px; color: var(--mt-sub); }
 .mt-pre-code b { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; color: var(--mt-text); letter-spacing: .04em; }
 @media (max-width: 860px) {
-    .mt-pre-card { grid-template-columns: 1fr; gap: 20px; margin-bottom: 0; }
+    .mt-pre-card { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-bottom: 0; } /* minmax: a picker's long row of tabs never widens the page */
     .mt-pre-top { margin-bottom: 0; }
     .mt-round { width: 46px; height: 46px; font-size: 21px; }
 }

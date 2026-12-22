@@ -3719,6 +3719,51 @@
         if (++R.looks % 45 === 1) for (const tr of R.tracks) sampleSkin(tr, c, iw / W);
     }
 
+    // Safari draws no canvas filters: the colour looks are mixed in with blend modes there (paintLook)
+    const CAN_FILTER = (function () {
+        try {
+            const x = newCanvas().getContext('2d');
+            x.filter = 'blur(2px)';
+            return x.filter === 'blur(2px)';
+        } catch (e) {
+            return false;
+        }
+    })();
+
+    /**
+     * A CSS filter look (grayscale, sepia, saturate, brightness, contrast) mixed into an area of a canvas with
+     * blend modes, for browsers without canvas filters (Safari): close to the filter, not the same. A hue
+     * turn and more colour (saturate above 1) are left out.
+     */
+    function paintLook(g, x, y, w, h, css) {
+        const v = {};
+        String(css || '').replace(/([a-z-]+)\(\s*(-?[\d.]+)/g, (m, name, n) => {
+            v[name] = parseFloat(n);
+            return m;
+        });
+        const fill = (op, colour, alpha) => {
+            if (!(alpha > 0.004)) return;
+            g.globalCompositeOperation = op;
+            g.globalAlpha = Math.min(1, alpha);
+            g.fillStyle = colour;
+            g.fillRect(x, y, w, h);
+        };
+        g.save();
+        fill('saturation', '#808080', Math.max(v.grayscale || 0, v.sepia || 0, v.saturate !== undefined && v.saturate < 1 ? 1 - v.saturate : 0));
+        if (v.sepia) fill('color', 'rgb(112,66,20)', v.sepia * 0.75);
+        if (v.contrast > 1) {
+            // the picture over itself, overlaid: darks darker, lights lighter
+            g.globalCompositeOperation = 'overlay';
+            g.globalAlpha = Math.min(1, (v.contrast - 1) * 2.5);
+            g.drawImage(g.canvas, x, y, w, h, x, y, w, h);
+        } else if (v.contrast < 1) {
+            fill('source-over', '#808080', 1 - v.contrast);
+        }
+        if (v.brightness > 1) fill('screen', '#ffffff', (v.brightness - 1) * 1.2);
+        else if (v.brightness < 1) fill('source-over', '#000000', 1 - v.brightness);
+        g.restore();
+    }
+
     /** A canvas; in the tile worker one painted by the processor (on the graphics card it held up the page's frames). */
     function newCanvas() {
         if (typeof document !== 'undefined') return document.createElement('canvas');
@@ -4069,9 +4114,10 @@
         const open = (f && f.demoOpen) || 0, fr = FRAME[f ? f.cat : 'looks'] || FRAME.looks;
         g.save();
         g.clearRect(0, 0, w, h);
-        if (f && f.look && f.look.css) g.filter = f.look.css;
+        if (f && f.look && f.look.css && CAN_FILTER) g.filter = f.look.css;
         g.drawImage(scene(w, h, open, fr), 0, 0);
         g.restore();
+        if (f && f.look && f.look.css && !CAN_FILTER) paintLook(g, 0, 0, w, h, f.look.css);
         if (!f) return;
         const t = 1.4, R = { canvas: tileCanvas };
         if (f.look) post(g, c, w, h, f.look, t, R, h / 260);
@@ -4189,5 +4235,7 @@
         runner,
         thumb,
         thumbAsync,
+        paintLook,
+        canFilter: CAN_FILTER,
     };
 })();
