@@ -197,8 +197,6 @@ final class Orders
     /** A price as written ("₱1,299", "PHP 499.50") as a number, or null when it is not one. */
     public static function amountOf(?string $price): ?float
     {
-        $digits = preg_replace('/[^0-9.]/', '', str_replace(',', '', (string) $price));
-
-        return $digits !== '' && is_numeric($digits) ? (float) $digits : null;
+        return Product::amountOf($price);
     }
 }

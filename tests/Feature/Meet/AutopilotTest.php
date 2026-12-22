@@ -130,7 +130,7 @@ class AutopilotTest extends TestCase
     {
         $room = $this->recordedWebinar(startsIn: 0);
         $owner = User::findOrFail($room->usersId);
-        $shoes = Product::factory()->for($owner)->create(['name' => 'Cloud Runner Shoes', 'price' => '₱1,299', 'code' => 'SHOES1', 'stock' => 12]);
+        $shoes = Product::factory()->for($owner)->create(['name' => 'Cloud Runner Shoes', 'price' => '₱1,299', 'old_price' => '₱1,599', 'button_text' => 'Get it', 'code' => 'SHOES1', 'stock' => 12]);
         $gone = Product::factory()->for($owner)->create();
         $room->forceFill(['autopilot' => [
             ['id' => 'p1', 'k' => 'product', 'at' => 30, 'dur' => 45, 'pid' => $shoes->id, 'style' => 'card', 'look' => 'light', 'anim' => 'slide', 'pos' => 'br', 'size' => 'm', 'showStock' => 1, 'stockAnim' => 'pulse', 'sale' => '₱999'],
@@ -143,6 +143,7 @@ class AutopilotTest extends TestCase
         $cues = $this->feed($room)['cues'];
         $this->assertSame(['p1', 'b1'], array_column($cues, 'id'), 'a product deleted since is left out');
         $this->assertSame(['Cloud Runner Shoes', '₱1,299', 'SHOES1', 12, '₱999'], [$cues[0]['name'], $cues[0]['price'], $cues[0]['code'], $cues[0]['stock'], $cues[0]['sale']]);
+        $this->assertSame(['₱1,599', 1, 'Get it'], [$cues[0]['was'], $cues[0]['pct'], $cues[0]['btn']], 'the discount and the button words');
         $this->assertStringContainsString('/go/'.$shoes->token, $cues[0]['url']);
         $this->assertStringContainsString('r='.$room->code, $cues[0]['url']);
 

@@ -18,7 +18,9 @@ use Tests\TestCase;
  * Products shown in meetings, webinars and live videos (paid plans): kept per
  * account with one code each, their links counted with who clicked when
  * Meetly knows, and a code typed in the meeting's chat brings the product's
- * card (and an e-mail to someone who registered with one).
+ * card (and an e-mail to someone who registered with one). A product may show
+ * a discount (the price before it, struck through, and a "−20%" badge) and
+ * its button's words.
  */
 class ProductsTest extends TestCase
 {
@@ -217,6 +219,76 @@ class ProductsTest extends TestCase
         $shoes = Product::where('code', 'SHOES1')->sole();
         $this->actingAs($this->seller)->putJson(route('products.update', $shoes->id), ['name' => 'Running shoes', 'link' => $shoes->link, 'code' => 'SHOES1', 'stock' => ''])
             ->assertOk()->assertJsonPath('data.stock', null);
+    }
+
+    public function test_a_product_shows_a_discount_with_the_price_before_it_and_how_much_it_saves(): void
+    {
+        $this->add(['price' => '₱1,299', 'oldPrice' => ' ₱1,599 ', 'showPercent' => true])->assertOk()
+            ->assertJsonPath('data.price', '₱1,299')
+            ->assertJsonPath('data.oldPrice', '₱1,599')
+            ->assertJsonPath('data.showPercent', true)
+            ->assertJsonPath('data.off', 19);
+        $product = Product::sole();
+        $this->assertSame('₱1,599', $product->old_price);
+
+        $this->actingAs($this->seller)->putJson(route('products.update', $product->id), ['name' => 'Running shoes', 'link' => $product->link, 'price' => '₱1,299', 'oldPrice' => '₱1,599', 'showPercent' => false])
+            ->assertOk()->assertJsonPath('data.oldPrice', '₱1,599')->assertJsonPath('data.showPercent', false)->assertJsonPath('data.off', null);
+        $this->actingAs($this->seller)->putJson(route('products.update', $product->id), ['name' => 'Running shoes', 'link' => $product->link, 'price' => '₱1,299', 'oldPrice' => ''])
+            ->assertOk()->assertJsonPath('data.oldPrice', null)->assertJsonPath('data.off', null);
+        $this->assertNull($product->fresh()->old_price);
+    }
+
+    public function test_the_price_before_a_discount_must_be_higher_than_the_price(): void
+    {
+        $this->add(['price' => '₱1,299', 'oldPrice' => '₱999'])->assertStatus(422)->assertJsonPath('message', 'The price before the discount must be higher than the price now.');
+        $this->add(['price' => '₱1,299', 'oldPrice' => '₱1,299'])->assertStatus(422)->assertJsonPath('message', 'The price before the discount must be higher than the price now.');
+        $this->add(['price' => '', 'oldPrice' => '₱1,599'])->assertStatus(422)->assertJsonPath('message', 'Type the price now too: the one before the discount shows struck through next to it.');
+        $this->add(['price' => 'Ask us', 'oldPrice' => '₱1,599'])->assertStatus(422)->assertJsonPath('message', 'Write both prices as numbers (for example ₱1,599 and ₱1,299) to show a discount.');
+        $this->add(['price' => '₱1,299', 'oldPrice' => str_repeat('9', 41)])->assertStatus(422);
+        $this->assertSame(0, Product::count());
+
+        $product = Product::factory()->for($this->seller)->create(['price' => '₱1,299', 'old_price' => '₱1,599']);
+        $this->actingAs($this->seller)->putJson(route('products.update', $product->id), ['name' => $product->name, 'link' => $product->link, 'price' => '₱2,000', 'oldPrice' => '₱1,599'])
+            ->assertStatus(422);
+        $this->assertSame('₱1,299', $product->fresh()->price, 'A refused change keeps what was there.');
+    }
+
+    public function test_a_product_has_a_button_in_its_owners_words(): void
+    {
+        $this->add()->assertOk()->assertJsonPath('data.button', 'Buy now')->assertJsonPath('data.buttonText', null);
+        $product = Product::sole();
+
+        $this->actingAs($this->seller)->putJson(route('products.update', $product->id), ['name' => 'Running shoes', 'link' => $product->link, 'button' => '  Get   yours <b>now</b> '])
+            ->assertOk()->assertJsonPath('data.button', 'Get yours now')->assertJsonPath('data.buttonText', 'Get yours now');
+        $this->actingAs($this->seller)->putJson(route('products.update', $product->id), ['name' => 'Running shoes', 'link' => $product->link, 'button' => str_repeat('a', 25)])
+            ->assertStatus(422);
+        $this->actingAs($this->seller)->putJson(route('products.update', $product->id), ['name' => 'Running shoes', 'link' => $product->link])
+            ->assertOk()->assertJsonPath('data.button', 'Get yours now'); // a page that does not send it keeps it
+        $this->actingAs($this->seller)->putJson(route('products.update', $product->id), ['name' => 'Running shoes', 'link' => $product->link, 'button' => ''])
+            ->assertOk()->assertJsonPath('data.button', 'Buy now');
+        $this->assertNull($product->fresh()->button_text);
+    }
+
+    public function test_the_chat_card_and_the_email_show_the_discount_and_the_button(): void
+    {
+        Mail::fake();
+        $room = $this->meetRoom($this->seller);
+        Product::factory()->for($this->seller)->create(['code' => 'SHOES1', 'name' => 'Running shoes', 'price' => '₱800', 'old_price' => '₱1,000', 'button_text' => 'Get it']);
+        $registration = MeetRegistration::create(['roomId' => $room->id, 'token' => MeetRegistration::newToken(), 'name' => 'Carla', 'email' => 'carla@example.com']);
+        $guest = $this->joinAsGuest($room, 'Carla', ['registration' => $registration->token]);
+
+        $card = $this->postJson(route('meet-api.chat'), ['body' => 'SHOES1'], $this->peerHeaders($guest))->assertOk()
+            ->assertJsonPath('data.product.oldPrice', '₱1,000')
+            ->assertJsonPath('data.product.off', 20)
+            ->assertJsonPath('data.product.button', 'Get it')
+            ->json('data.product');
+        $this->assertStringContainsString('/go/', $card['url']);
+
+        Mail::assertSent(ProductLinkMail::class, function (ProductLinkMail $mail) {
+            $html = $mail->render();
+
+            return str_contains($html, '₱1,000') && str_contains($html, '−20%') && str_contains($html, 'Get it');
+        });
     }
 
     public function test_the_studio_changes_how_many_are_left_by_a_few_until_sold_out(): void

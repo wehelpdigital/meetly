@@ -50,7 +50,8 @@
         const stock = live && live.stock !== undefined ? live.stock : c.stock;
         const until = c.at + c.dur;
         const p = {
-            id: c.pid, name: c.name || '', price: c.price || '', desc: c.desc || '', code: c.code || '', img: c.img || '', url: c.url || '', short: c.short || '',
+            id: c.pid, name: c.name || '', price: c.price || '', was: c.was || '', pct: c.pct === 0 ? 0 : 1, btn: c.btn || '',
+            desc: c.desc || '', code: c.code || '', img: c.img || '', url: c.url || '', short: c.short || '',
             at: enter(c, vt), until, style: c.style, look: c.look, anim: c.anim, pos: c.pos, size: c.size,
             stock: stock === null || stock === undefined ? null : Number(stock), showStock: c.showStock ? 1 : 0, stockAnim: c.stockAnim,
         };

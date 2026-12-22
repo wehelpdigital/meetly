@@ -1,5 +1,5 @@
 {{-- Products to show in meetings, webinars and live videos (paid plans): add, change, delete, and how each is doing. --}}
-<x-layouts.app title="Products" heading="Products" subheading="Show what you sell in your meetings, webinars and live videos, with a link people can click.">
+<x-layouts.app title="Products" heading="Products" subheading="Show what you sell in your meetings, webinars and live videos, with a button people can click.">
     <div x-data="productsPage(@js(['products' => $products, 'paid' => $paid, 'urls' => ['store' => route('products.store'), 'one' => url('/products')]]))" class="space-y-6">
         @include('app.partials.selling-tabs', ['current' => 'products', 'newOrders' => $newOrders])
 
@@ -22,7 +22,7 @@
                     <h2 class="text-lg font-bold text-ink-900">How it works</h2>
                     <ol class="mt-2 space-y-1.5 text-sm text-ink-700">
                         <li><b class="text-ink-900">1.</b> Add a product: a picture, its name, price, a few words, the link where people buy it, and a short code (like <code class="rounded bg-ink-100 px-1">SHOES1</code>).</li>
-                        <li><b class="text-ink-900">2.</b> In a meeting, open <b>Studio › Sell</b> and press <b>Show</b> next to a product. It slides onto the screen. People in the meeting can click it; webinar viewers can too.</li>
+                        <li><b class="text-ink-900">2.</b> In a meeting, open <b>Studio › Sell</b> and press <b>Show</b> next to a product. It slides onto the screen with its button (<b>Buy now</b>, or your own words): people in the meeting click it, webinar viewers too. The link itself never shows.</li>
                         <li><b class="text-ink-900">3.</b> Anyone who types the code in the chat, or in a comment on your Facebook or YouTube live video, gets the link back by themselves.</li>
                         <li><b class="text-ink-900">4.</b> Everyone who typed a code lands on <a href="{{ route('products.orders') }}" class="font-semibold text-brand-700 hover:underline">Orders</a>: mark them paid and shipped, and download the list.</li>
                     </ol>
@@ -48,11 +48,16 @@
                         </div>
                         <div class="min-w-0 flex-1">
                             <h3 class="truncate text-base font-bold text-ink-900" x-text="p.name"></h3>
-                            <p class="text-sm font-bold text-brand-700" x-text="p.price || ''"></p>
+                            <p class="flex flex-wrap items-baseline gap-x-2 text-sm" data-price>
+                                <span class="font-bold" :class="p.oldPrice ? 'text-red-600' : 'text-brand-700'" x-text="p.price || ''"></span>
+                                <template x-if="p.price && p.oldPrice"><s class="text-ink-400" x-text="p.oldPrice"></s></template>
+                                <template x-if="p.price && p.oldPrice && p.off"><span class="rounded-md bg-yellow-300 px-1.5 text-xs font-black text-ink-900" x-text="'−' + p.off + '%'"></span></template>
+                            </p>
                             <p class="mt-1 line-clamp-2 text-sm text-ink-600" x-text="p.description || ''"></p>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 px-5 text-xs">
+                        <span class="inline-flex items-center gap-1 rounded-lg bg-ink-900 px-2 py-1 font-bold text-white" title="Its button: people click it, and never see the link"><x-lucide-shopping-bag class="size-3" /> <span x-text="p.button"></span></span>
                         <template x-if="p.code"><span class="rounded-lg bg-brand-50 px-2 py-1 font-mono font-bold text-brand-700 ring-1 ring-brand-100" x-text="'Code ' + p.code"></span></template>
                         <template x-if="p.stock !== null && p.stock !== undefined"><span class="rounded-lg px-2 py-1 font-bold ring-1" :class="p.stock === 0 ? 'bg-red-50 text-red-700 ring-red-100' : 'bg-emerald-50 text-emerald-700 ring-emerald-100'" x-text="p.stock === 0 ? 'Sold out' : p.stock + ' left'" data-stock></span></template>
                         <span class="rounded-lg bg-ink-50 px-2 py-1 font-semibold text-ink-700 ring-1 ring-ink-100" x-text="p.clicks + (p.clicks === 1 ? ' click' : ' clicks') + (p.people ? ' · ' + p.people + (p.people === 1 ? ' person' : ' people') : '')"></span>
@@ -69,7 +74,7 @@
         </div>
 
         <x-ui.modal name="product" title="Product" max-width="max-w-xl">
-            <form class="space-y-4" x-on:submit.prevent="save()">
+            <form class="space-y-4" x-on:submit.prevent="save()" x-on:input="error = ''">
                 <div class="flex items-center gap-4">
                     <div class="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-ink-50 ring-1 ring-ink-100">
                         <template x-if="form.preview"><img :src="form.preview" alt="" class="size-full object-cover"></template>
@@ -93,11 +98,30 @@
                         <input id="productPrice" class="field" x-model="form.price" maxlength="40" placeholder="e.g. ₱1,299">
                     </div>
                     <div>
+                        <label class="field-label" for="productOldPrice">Before the discount <span class="font-normal text-ink-500">(optional)</span></label>
+                        <input id="productOldPrice" class="field" x-model="form.oldPrice" maxlength="40" placeholder="e.g. ₱1,599">
+                    </div>
+                </div>
+                <div class="-mt-2 space-y-1" x-show="form.oldPrice">
+                    <label class="flex items-center gap-2 text-sm text-ink-700"><input type="checkbox" class="rounded border-ink-300" x-model="form.showPercent"> Show how much it saves <span class="rounded-md bg-yellow-300 px-1.5 text-xs font-black text-ink-900" x-show="off()" x-text="'−' + off() + '%'"></span></label>
+                    <p class="text-xs" :class="discountNote().bad ? 'text-red-600' : 'text-ink-500'" x-text="discountNote().text"></p>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="field-label" for="productButton">Its button says</label>
+                        <input id="productButton" class="field" x-model="form.button" maxlength="{{ \App\Models\Product::MAX_BUTTON }}" placeholder="{{ \App\Models\Product::DEFAULT_BUTTON }}">
+                        <div class="mt-1.5 flex flex-wrap gap-1.5">
+                            @foreach (['Buy now', 'Get it', 'Order now', 'Shop now', 'Sign up'] as $words)
+                                <button type="button" class="rounded-lg px-2 py-0.5 text-xs font-semibold ring-1" :class="(form.button || '{{ \App\Models\Product::DEFAULT_BUTTON }}') === @js($words) ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-ink-700 ring-ink-200 hover:bg-ink-50'" x-on:click="form.button = @js($words)">{{ $words }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div>
                         <label class="field-label" for="productCode">Code <span class="font-normal text-ink-500">(optional)</span></label>
                         <input id="productCode" class="field font-mono uppercase" x-model="form.code" maxlength="20" placeholder="e.g. SHOES1" autocomplete="off" spellcheck="false">
                     </div>
                 </div>
-                <p class="-mt-2 text-xs text-ink-500">When someone types the code in the chat or a Facebook or YouTube comment, they get the link. One code per product: letters and numbers, no spaces.</p>
+                <p class="-mt-2 text-xs text-ink-500">People in your meetings and webinars click the button. On a Facebook or YouTube live video nobody can click, so the screen shows the code: whoever types it in the chat or a comment gets the link. One code per product: letters and numbers, no spaces.</p>
                 <div>
                     <label class="field-label" for="productStock">How many are left <span class="font-normal text-ink-500">(optional)</span></label>
                     <input id="productStock" type="number" min="0" max="1000000" step="1" inputmode="numeric" class="field sm:w-48" x-model="form.stock" placeholder="Not counted">
@@ -110,6 +134,7 @@
                 <div>
                     <label class="field-label" for="productLink">Link to buy it</label>
                     <input id="productLink" type="url" class="field" x-model="form.link" maxlength="1000" required placeholder="https://shopee.ph/your-product">
+                    <p class="field-hint">Nobody sees it on the screen: the button opens it, and every click is counted.</p>
                 </div>
                 <p class="text-sm text-red-600" x-show="error" x-text="error" role="alert"></p>
                 <div class="flex justify-end gap-2">
@@ -132,9 +157,27 @@
                 this.editing = p ? p.id : null;
                 this.error = '';
                 this.form = p
-                    ? { name: p.name, price: p.price || '', description: p.description || '', link: p.link, code: p.code || '', stock: p.stock === null || p.stock === undefined ? '' : String(p.stock), preview: p.image, image: null, removeImage: false }
-                    : { name: '', price: '', description: '', link: '', code: '', stock: '', preview: null, image: null, removeImage: false };
+                    ? { name: p.name, price: p.price || '', oldPrice: p.oldPrice || '', showPercent: p.showPercent !== false, description: p.description || '', link: p.link, button: p.buttonText || '', code: p.code || '', stock: p.stock === null || p.stock === undefined ? '' : String(p.stock), preview: p.image, image: null, removeImage: false }
+                    : { name: '', price: '', oldPrice: '', showPercent: true, description: '', link: '', button: '', code: '', stock: '', preview: null, image: null, removeImage: false };
                 this.$dispatch('open-modal', 'product');
+            },
+            /** A price as written ("₱1,299") as a number, or null (the way the server reads it). */
+            amount(text) {
+                const d = String(text || '').replace(/,/g, '').replace(/[^0-9.]/g, '');
+                return d !== '' && !isNaN(Number(d)) ? Number(d) : null;
+            },
+            /** How much the discount saves, in percent (0: none, or the badge is off). */
+            off() {
+                const now = this.amount(this.form.price), was = this.amount(this.form.oldPrice);
+                return this.form.showPercent && now !== null && was !== null && was > now ? Math.max(1, Math.round((was - now) / was * 100)) : 0;
+            },
+            /** What the discount fields say, as they are typed. */
+            discountNote() {
+                const now = this.amount(this.form.price), was = this.amount(this.form.oldPrice);
+                if (!String(this.form.price || '').trim()) return { bad: true, text: 'Type the price now too.' };
+                if (now === null || was === null) return { bad: true, text: 'Write both prices as numbers, like ₱1,599 and ₱1,299.' };
+                if (was <= now) return { bad: true, text: 'The price before the discount must be higher than the price now.' };
+                return { bad: false, text: 'The screen shows ' + this.form.price + ' with ' + this.form.oldPrice + ' struck through.' };
             },
             /** The picture made small in the browser (800 px at most), sent with the rest. */
             async pick(e) {
@@ -173,7 +216,10 @@
                 this.error = '';
                 try {
                     const stock = String(this.form.stock === null || this.form.stock === undefined ? '' : this.form.stock).trim();
-                    const body = { name: this.form.name, price: this.form.price, description: this.form.description, link: this.form.link, code: this.form.code, stock: stock === '' ? null : Number(stock), image: this.form.image, removeImage: this.form.removeImage };
+                    const body = {
+                        name: this.form.name, price: this.form.price, oldPrice: this.form.oldPrice, showPercent: !!this.form.showPercent, description: this.form.description,
+                        link: this.form.link, button: this.form.button, code: this.form.code, stock: stock === '' ? null : Number(stock), image: this.form.image, removeImage: this.form.removeImage,
+                    };
                     const data = this.editing
                         ? await this.send('PUT', initial.urls.one + '/' + this.editing, body)
                         : await this.send('POST', initial.urls.store, body);

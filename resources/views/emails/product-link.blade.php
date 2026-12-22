@@ -13,14 +13,17 @@ You asked for this during **{{ $title }}**. Here it is:
 @endif
 
 <x-mail::panel>
-**{{ $name }}**@if ($price) · {{ $price }}@endif
+**{{ $name }}**@if ($price) · **{{ $price }}**@endif
+@if ($price && $oldPrice)
+ <s style="color:#8a8fb0;">{{ $oldPrice }}</s>@if ($off) <span style="display:inline-block;padding:1px 7px;border-radius:9px;background:#fde047;color:#0f1024;font-weight:700;">−{{ $off }}%</span>@endif
+@endif
 @if ($description)
 <br>{{ $description }}
 @endif
 </x-mail::panel>
 
 <x-mail::button :url="$url">
-Get it here
+{{ $button }}
 </x-mail::button>
 
 Thanks,<br>

@@ -17,8 +17,9 @@ use Throwable;
 /**
  * Selling in a meeting, webinar or live video (paid plans). A host shows a
  * product on the stage (meet-products.js): everyone in the meeting can click
- * it, a webinar's audience gets a clickable spot over the video, and a live
- * video on Facebook or YouTube shows its code and short link.
+ * its button, a webinar's audience gets a clickable spot over the video, and
+ * a live video on Facebook or YouTube shows its code (the link itself is never
+ * written on the screen: people click the button, or type the code).
  *
  * Someone who types a product's code (in the meeting's chat, or in a comment
  * on Facebook or YouTube: App\Services\Streaming\LiveComments) gets its link
@@ -73,7 +74,7 @@ final class Products
      * Someone typed a code in the meeting's chat: the card their page shows (with the link), an e-mail when they
      * registered with one, and the request kept for the reports.
      *
-     * @return array{id: int, name: string, price: ?string, description: ?string, image: ?string, url: string, code: string}|null
+     * @return array{id: int, name: string, price: ?string, oldPrice: ?string, off: ?int, description: ?string, image: ?string, url: string, button: string, code: string}|null
      */
     public function answerChat(MeetRoom $room, MeetParticipant $p, string $body): ?array
     {
@@ -111,13 +112,18 @@ final class Products
             }
         }
 
+        $client = $product->toClient();
+
         return [
             'id' => (int) $product->id,
             'name' => (string) $product->name,
             'price' => $product->price,
+            'oldPrice' => $product->old_price,
+            'off' => $client['off'],
             'description' => $product->description,
-            'image' => $product->toClient()['image'],
+            'image' => $client['image'],
             'url' => $product->goUrl(['s' => 'popup', 'r' => $room->code, 'p' => $p->peerId]),
+            'button' => $client['button'],
             'code' => (string) $product->code,
         ];
     }
