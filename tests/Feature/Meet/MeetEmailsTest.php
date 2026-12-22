@@ -117,7 +117,8 @@ class MeetEmailsTest extends TestCase
             $html = $mail->render();
             $this->assertSame('You’re in, Ana!', $mail->envelope()->subject, 'unknown fields are left out');
             $this->assertMatchesRegularExpression('#<h1[^>]*>Welcome Ana</h1>#', $html);
-            $this->assertMatchesRegularExpression('#Thanks for joining <strong[^>]*>Sales webinar</strong> on Fri, Dec \d+, 2026 at 8:00 AM \(New York time\)\.<br>Your company: Acme &amp; Co#', $html);
+            $day = $registration->room->scheduledAt->copy()->timezone('America/New_York')->format('D, M j, Y'); // 9 PM in Manila is 8 AM in New York
+            $this->assertMatchesRegularExpression('#Thanks for joining <strong[^>]*>Sales webinar</strong> on '.preg_quote($day, '#').' at 8:00 AM \(New York time\)\.<br>Your company: Acme &amp; Co#', $html);
             $this->assertMatchesRegularExpression('#<a href="'.preg_quote(e($registration->joinUrl()), '#').'" class="button button-primary"[^>]*>Join the webinar</a>#', $html);
             $this->assertMatchesRegularExpression('#<li[^>]*>Bring questions</li>#', $html);
             $this->assertStringContainsString('/r/'.$registration->token.'/ics', $html);
