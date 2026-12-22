@@ -1,6 +1,6 @@
-{{-- The toast stack: Meetly.toast(message, type) from JS (type: success | error | warning | info); session('success'|'error'|'status') from PHP. --}}
+{{-- The toast stack: Meetly.toast(message, type) from JS (type: success | error | warning | info); session('success'|'error'|'warning'|'status') from PHP. --}}
 <div x-data="toasts" x-on:toast.window="push($event.detail)"
-    x-init="@if (session('success')) push({ message: @js(session('success')) }); @endif @if (session('status')) push({ message: @js(session('status')) }); @endif @if (session('error')) push({ message: @js(session('error')), type: 'error' }); @endif"
+    x-init="@if (session('success')) push({ message: @js(session('success')) }); @endif @if (session('status')) push({ message: @js(session('status')) }); @endif @if (session('error')) push({ message: @js(session('error')), type: 'error' }); @endif @if (session('warning')) push({ message: @js(session('warning')), type: 'warning' }); @endif"
     class="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-6" aria-live="polite">
     <template x-for="t in items" :key="t.id">
         <div x-transition.opacity.duration.200ms

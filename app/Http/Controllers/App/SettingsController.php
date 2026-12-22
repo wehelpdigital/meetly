@@ -5,6 +5,8 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Jobs\SyncClientToAxis;
 use App\Services\Account\AccountDeletion;
+use App\Services\Account\GoogleSignIn;
+use App\Services\Account\TwoFactor;
 use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
 use App\Support\JoinBrand;
@@ -16,7 +18,8 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 /**
- * Profile, password, the brand (the Live Studio's in the meeting room and the join, registration and booking pages': App\Support\JoinBrand),
+ * Profile, password, security (two-step sign-in and Google: SecurityController makes the changes), the brand
+ * (the Live Studio's in the meeting room and the join, registration and booking pages': App\Support\JoinBrand),
  * where recordings are saved (Google Drive or Dropbox: CloudSaveController does the connecting), and deleting the account.
  */
 class SettingsController extends Controller
@@ -26,7 +29,7 @@ class SettingsController extends Controller
         return $this->page($request, $cloud, 'profile');
     }
 
-    /** The settings page with one of its tabs open (profile, password, brand, recordings, delete). */
+    /** The settings page with one of its tabs open (profile, password, security, brand, recordings, delete). */
     public function page(Request $request, CloudSave $cloud, string $tab): View
     {
         return view('app.settings', [
@@ -35,7 +38,39 @@ class SettingsController extends Controller
             'drive' => $cloud->drive($request->user()),
             'apps' => CloudSave::apps(),
             'tab' => $tab,
+            'security' => $this->security($request),
         ]);
+    }
+
+    /**
+     * What Settings › Security shows. A new authenticator key waits in the session until its code is typed.
+     *
+     * @return array{appOn: bool, emailOn: bool, emailAvailable: bool, emailWaiting: bool, recoveryLeft: int, secret: ?string, qr: ?string, googleOn: bool, googleLinked: bool}
+     */
+    private function security(Request $request): array
+    {
+        $user = $request->user();
+        $appOn = $user->two_factor_confirmed_at !== null;
+        $secret = null;
+        if (! $appOn) {
+            $secret = (string) $request->session()->get(SecurityController::SETUP_SECRET, '');
+            if ($secret === '') {
+                $secret = TwoFactor::newSecret();
+                $request->session()->put(SecurityController::SETUP_SECRET, $secret);
+            }
+        }
+
+        return [
+            'appOn' => $appOn,
+            'emailOn' => $user->two_factor_email_at !== null,
+            'emailAvailable' => TwoFactor::emailAvailable(),
+            'emailWaiting' => TwoFactor::emailCodeWaiting($user, 'setup'),
+            'recoveryLeft' => TwoFactor::recoveryCodesLeft($user),
+            'secret' => $secret,
+            'qr' => $secret ? TwoFactor::qrSvg($user, $secret) : null,
+            'googleOn' => GoogleSignIn::available(),
+            'googleLinked' => $user->google_id !== null,
+        ];
     }
 
     public function profile(Request $request): RedirectResponse
@@ -76,14 +111,15 @@ class SettingsController extends Controller
 
     public function password(Request $request): RedirectResponse
     {
-        $data = $request->validateWithBag('password', [
-            'current_password' => ['required', 'current_password'],
+        $first = (bool) $request->user()->password_unset; // made with Google: no password to type yet
+        $data = $request->validateWithBag('password', array_filter([
+            'current_password' => $first ? null : ['required', 'current_password'],
             'password' => ['required', 'confirmed', Password::min(8)],
-        ], ['current_password.current_password' => 'That is not your current password.']);
+        ]), ['current_password.current_password' => 'That is not your current password.']);
 
-        $request->user()->forceFill(['password' => $data['password']])->save();
+        $request->user()->forceFill(['password' => $data['password'], 'password_unset' => false])->save();
 
-        return redirect()->to(route('settings.index').'#password')->with('success', 'Password changed.');
+        return redirect()->to(route('settings.index').'#password')->with('success', $first ? 'Password set. You can sign in with Google or with your e-mail and password.' : 'Password changed.');
     }
 
     public function brand(Request $request): RedirectResponse
@@ -130,10 +166,10 @@ class SettingsController extends Controller
 
     public function destroy(Request $request, AccountDeletion $deletion): RedirectResponse
     {
-        $request->validateWithBag('delete', [
-            'password' => ['required', 'current_password'],
+        $request->validateWithBag('delete', array_filter([
+            'password' => $request->user()->password_unset ? null : ['required', 'current_password'],
             'confirm' => ['required', 'in:DELETE'],
-        ], [
+        ]), [
             'password.current_password' => 'That is not your password.',
             'confirm.in' => 'Type DELETE in capitals to confirm.',
         ]);

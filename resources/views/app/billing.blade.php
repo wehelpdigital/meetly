@@ -345,6 +345,8 @@
                                     <td class="px-6 py-3 text-right">
                                         @if ($payment->isOpen())
                                             <a href="{{ route('pay.show', $payment->token) }}" class="font-semibold text-brand-700 hover:underline">Open</a>
+                                        @elseif ($payment->status === 'paid')
+                                            <a href="{{ route('billing.receipt', $payment->token) }}" class="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline" target="_blank" rel="noopener" data-receipt-link><x-lucide-receipt class="size-4" /> Receipt</a>
                                         @endif
                                     </td>
                                 </tr>

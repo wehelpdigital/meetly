@@ -21,9 +21,13 @@ use Illuminate\Notifications\Notifiable;
  * and lifts the plan's limits for meetings of up to 10 people (hasNoLimits): an admin works
  * with Plans::unlimited() whatever plan they hold, while planKey() stays their real plan for
  * billing and DS AXIS. Bigger webinars use webinar time, as on any plan.
+ *
+ * Signing in: a password, or Google (google_id; an account made with Google has password_unset until the
+ * person chooses one). Two-step sign-in (App\Services\Account\TwoFactor) asks for a code after either:
+ * from an authenticator app (two_factor_confirmed_at) or by e-mail (two_factor_email_at), or a recovery code.
  */
 #[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'last_seen_at', 'axis_synced_at'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -45,6 +49,12 @@ class User extends Authenticatable implements MustVerifyEmail
             'axis_synced_at' => 'datetime',
             'brand' => 'array',
             'is_admin' => 'boolean',
+            'password_unset' => 'boolean',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_email_at' => 'datetime',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_last_step' => 'integer',
         ];
     }
 
@@ -142,6 +152,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public function avatarUrl(): ?string
     {
         return MediaStorage::assetUrl($this->avatar_path);
+    }
+
+    /** Two-step sign-in is on (an authenticator app, codes by e-mail, or both). */
+    public function hasTwoFactor(): bool
+    {
+        return $this->two_factor_confirmed_at !== null || $this->two_factor_email_at !== null;
     }
 
     public function firstName(): string

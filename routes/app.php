@@ -5,6 +5,8 @@ use App\Http\Controllers\App\CloudSaveController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\PayController;
 use App\Http\Controllers\App\ProductsController;
+use App\Http\Controllers\App\ReceiptController;
+use App\Http\Controllers\App\SecurityController;
 use App\Http\Controllers\App\SettingsController;
 use App\Http\Controllers\App\StreamingController;
 use App\Http\Controllers\App\SupportController;
@@ -24,6 +26,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
     Route::post('/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
+    // A paid payment's receipt, to print or save as PDF (the payer's own, or any for an admin).
+    Route::get('/billing/receipts/{token}', [ReceiptController::class, 'show'])->where('token', '[A-Za-z0-9]{20,64}')->middleware('noindex')->name('billing.receipt');
 
     Route::middleware('noindex')->group(function () {
         Route::get('/pay/{token}', [PayController::class, 'show'])->name('pay.show');
@@ -39,6 +43,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/settings/password', [SettingsController::class, 'password'])->name('settings.password');
     Route::put('/settings/brand', [SettingsController::class, 'brand'])->name('settings.brand');
     Route::delete('/settings/account', [SettingsController::class, 'destroy'])->name('settings.destroy');
+
+    // Settings › Security: two-step sign-in (an authenticator app, codes by e-mail, recovery codes) and Google sign-in.
+    Route::prefix('settings/security')->name('security.')->controller(SecurityController::class)->group(function () {
+        Route::put('/app', 'confirmApp')->middleware('throttle:10,1')->name('app.confirm');
+        Route::delete('/app', 'destroyApp')->middleware('throttle:10,1')->name('app.destroy');
+        Route::post('/email/code', 'sendEmailCode')->middleware('throttle:6,1')->name('email.code');
+        Route::put('/email', 'confirmEmail')->middleware('throttle:10,1')->name('email.confirm');
+        Route::delete('/email', 'destroyEmail')->middleware('throttle:10,1')->name('email.destroy');
+        Route::post('/recovery-codes', 'recoveryCodes')->middleware('throttle:6,1')->name('recovery');
+        Route::delete('/google', 'unlinkGoogle')->middleware('throttle:10,1')->name('google.destroy');
+    });
 
     // Live streaming (paid plans): Meetly Streamer's licence code, the account's own Facebook app and Google
     // project, the Pages and channels connected through them, and stream keys. streaming.callback is the redirect

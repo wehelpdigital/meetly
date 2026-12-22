@@ -2,11 +2,16 @@
     use App\Services\Media\MediaStorage;
     use App\Support\JoinBrand;
     $logoUrl = ! empty($brand['logoPath']) ? MediaStorage::assetUrl($brand['logoPath']) : null;
-    $tabs = ['profile' => ['Profile', 'user-round'], 'password' => ['Password', 'key-round'], 'brand' => ['Brand', 'palette'], 'recordings' => ['Recordings', 'cloud-upload'], 'delete' => ['Delete account', 'trash-2']];
+    $tabs = ['profile' => ['Profile', 'user-round'], 'password' => ['Password', 'key-round'], 'security' => ['Security', 'shield-check'], 'brand' => ['Brand', 'palette'], 'recordings' => ['Recordings', 'cloud-upload'], 'delete' => ['Delete account', 'trash-2']];
     $firstError = collect(array_keys($tabs))->first(fn ($bag) => $errors->getBag($bag)->any());
+    // Settings › Security's forms have bags of their own (SecurityController); new recovery codes show there too.
+    $securityBags = ['app', 'email', 'emailCode', 'recovery', 'google', 'off-app', 'off-email'];
+    if (! $firstError && (session('recoveryCodes') || collect($securityBags)->contains(fn ($bag) => $errors->getBag($bag)->any()))) {
+        $firstError = 'security';
+    }
     $tab = $tab ?? 'profile';
 @endphp
-<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, password, your brand, and where your recordings are saved.">
+<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, password and sign-in security, your brand, and where your recordings are saved.">
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]"
         x-data="{ tab: @js($firstError ?? $tab) }"
         x-init="if (@js(array_keys($tabs)).includes(location.hash.slice(1))) tab = location.hash.slice(1)"
@@ -64,17 +69,27 @@
             {{-- Password --}}
             <section id="password" x-show="tab === 'password'" x-cloak class="scroll-mt-24">
                 <x-ui.card>
-                    <h2 class="text-lg font-bold text-ink-900">Change password</h2>
-                    <p class="mt-1 text-sm text-ink-600">Use at least 8 characters. A short sentence is easy to remember and hard to guess.</p>
+                    @if ($user->password_unset)
+                        <h2 class="text-lg font-bold text-ink-900">Choose a password</h2>
+                        <p class="mt-1 text-sm text-ink-600">You signed up with Google. Choose a password too, so you can also sign in with your e-mail. Use at least 8 characters.</p>
+                    @else
+                        <h2 class="text-lg font-bold text-ink-900">Change password</h2>
+                        <p class="mt-1 text-sm text-ink-600">Use at least 8 characters. A short sentence is easy to remember and hard to guess.</p>
+                    @endif
                     <form method="POST" action="{{ route('settings.password') }}" class="mt-6 max-w-md space-y-5">
                         @csrf @method('PUT')
-                        <x-ui.input name="current_password" type="password" label="Current password" bag="password" required autocomplete="current-password" />
+                        @unless ($user->password_unset)
+                            <x-ui.input name="current_password" type="password" label="Current password" bag="password" required autocomplete="current-password" />
+                        @endunless
                         <x-ui.input name="password" type="password" label="New password" bag="password" required autocomplete="new-password" minlength="8" />
                         <x-ui.input name="password_confirmation" type="password" label="Type the new password again" bag="password" required autocomplete="new-password" />
-                        <x-ui.button type="submit" icon="key-round">Change password</x-ui.button>
+                        <x-ui.button type="submit" icon="key-round">{{ $user->password_unset ? 'Save password' : 'Change password' }}</x-ui.button>
                     </form>
                 </x-ui.card>
             </section>
+
+            {{-- Security: two-step sign-in and Google --}}
+            @include('app.partials.settings-security')
 
             {{-- Studio brand --}}
             <section id="brand" x-show="tab === 'brand'" x-cloak class="scroll-mt-24">
@@ -226,7 +241,9 @@
                     <p class="mt-1 text-sm text-ink-600">This removes your meetings, recordings and files and signs you out. It can't be undone. Paid time left on your plan is not refunded.</p>
                     <form method="POST" action="{{ route('settings.destroy') }}" class="mt-6 max-w-md space-y-5">
                         @csrf @method('DELETE')
-                        <x-ui.input name="password" type="password" id="delete-password" label="Your password" bag="delete" required autocomplete="current-password" />
+                        @unless ($user->password_unset)
+                            <x-ui.input name="password" type="password" id="delete-password" label="Your password" bag="delete" required autocomplete="current-password" />
+                        @endunless
                         <x-ui.input name="confirm" label="Type DELETE to confirm" bag="delete" required autocomplete="off" />
                         <x-ui.button type="submit" variant="danger" icon="trash-2">Delete my account</x-ui.button>
                     </form>

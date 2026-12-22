@@ -8,7 +8,11 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('login') }}" class="mt-8 space-y-5" x-data="{ show: false, busy: false }" x-on:submit="busy = true">
+    @if ($google ?? false)
+        <div class="mt-8">@include('auth.partials.google')</div>
+    @endif
+
+    <form method="POST" action="{{ route('login') }}" @class(['space-y-5', 'mt-8' => ! ($google ?? false)]) x-data="{ show: false, busy: false }" x-on:submit="busy = true">
         @csrf
         <x-ui.input name="email" type="email" label="E-mail" autocomplete="email" required autofocus placeholder="you@example.com" />
         <div>

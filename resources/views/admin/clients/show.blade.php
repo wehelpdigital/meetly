@@ -188,6 +188,11 @@
                             <button type="submit" class="btn btn-light w-full justify-start"><x-lucide-link class="size-4" /> E-mail a one-time sign-in link</button>
                         </form>
                         <button type="button" class="btn btn-light w-full justify-start" x-on:click="$dispatch('open-modal', 'set-password')" @disabled($isMe)><x-lucide-lock-keyhole class="size-4" /> Set a new password</button>
+                        @if ($client->hasTwoFactor())
+                            <form method="POST" action="{{ route('admin.clients.two-factor-off', $client) }}" data-confirm="Turn off two-step sign-in?" data-confirm-body="Only do this when you are sure it is {{ $client->firstName() }} asking, for example from the e-mail on the account. Their password alone will sign them in." data-confirm-ok="Turn it off">@csrf
+                                <button type="submit" class="btn btn-light w-full justify-start"><x-lucide-shield-off class="size-4" /> Turn off two-step sign-in</button>
+                            </form>
+                        @endif
                         @unless ($client->hasVerifiedEmail())
                             <form method="POST" action="{{ route('admin.clients.verify-email', $client) }}">@csrf
                                 <button type="submit" class="btn btn-light w-full justify-start"><x-lucide-mail-check class="size-4" /> Mark the e-mail verified</button>

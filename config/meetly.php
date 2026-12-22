@@ -40,6 +40,14 @@ return [
 
     'support_email' => env('SUPPORT_EMAIL', 'support@meetly.ph'),
 
+    // Who sells Meetly, as customers' receipts show it (/billing/receipts/{token}); the note under the total.
+    'seller' => [
+        'name' => env('MEETLY_SELLER_NAME', 'Dragon Scale Web Company'),
+        'address' => env('MEETLY_SELLER_ADDRESS', 'Philippines'),
+        'tin' => env('MEETLY_SELLER_TIN'),
+        'note' => env('MEETLY_RECEIPT_NOTE', 'This receipt confirms your payment to Meetly. It is not a BIR official receipt.'),
+    ],
+
     // Ask new accounts to confirm their e-mail before using the app. Leave off until mail is set up
     // (MAIL_MAILER): with it off, new accounts count as verified straight away.
     'verify_email' => (bool) env('MEETLY_VERIFY_EMAIL', false),
