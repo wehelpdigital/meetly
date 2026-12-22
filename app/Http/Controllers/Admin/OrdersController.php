@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Payment;
 use App\Models\User;
 use App\Services\Admin\AdminActor;
 use App\Services\Admin\AdminAudit;
@@ -64,6 +65,8 @@ class OrdersController extends Controller
             'customer' => $payment ? User::findByAxisRef((string) ($payment['ref'] ?? '')) : null,
             'axisMessage' => $answer['ok'] ? null : $answer['message'],
             'statuses' => self::STATUSES,
+            // Meetly's copy of it is paid: the receipt the customer sees (/billing/receipts/{token})
+            'hasReceipt' => Payment::query()->where('token', $token)->where('status', 'paid')->exists(),
         ]);
     }
 

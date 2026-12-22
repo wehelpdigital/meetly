@@ -20,7 +20,8 @@ use Illuminate\View\View;
  *
  *   index    both providers: the steps, the address to paste, the details saved, how many accounts use it
  *   update   the Client ID / App key and secret (a new app disconnects the accounts of the old one)
- *   destroy  switches a provider off: its connections go too
+ *   destroy  switches a provider off: its connections go too (and Google sign-in with it)
+ *   signIn   the Google project also signs people in ("Sign in with Google"), once its second address is added
  */
 class CloudAppsController extends Controller
 {
@@ -74,6 +75,21 @@ class CloudAppsController extends Controller
         $this->audit->record(AdminActor::fromRequest($request), 'cloud-app.removed', null, ['provider' => $provider, 'disconnected' => $dropped]);
 
         return $this->back($provider)->with('success', 'Saving to '.CloudSave::name($provider).' is switched off'.($dropped ? ' and '.$dropped.' '.($dropped === 1 ? 'account was' : 'accounts were').' disconnected' : '').'.');
+    }
+
+    public function signIn(Request $request): RedirectResponse
+    {
+        $app = CloudApp::for('google');
+        if (! $app) {
+            return $this->back('google')->with('error', 'Set up the Google project first.');
+        }
+        $on = $request->boolean('sign_in');
+        $app->forceFill(['sign_in' => $on])->save();
+        $this->audit->record(AdminActor::fromRequest($request), 'cloud-app.sign-in', null, ['on' => $on]);
+
+        return redirect()->to(route('admin.cloud.index').'#google-sign-in')->with('success', $on
+            ? 'Sign in with Google is on: the log-in and sign-up pages show it.'
+            : 'Sign in with Google is off. People who used it can still use their e-mail and password, or reset it.');
     }
 
     private function back(string $provider): RedirectResponse

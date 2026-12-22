@@ -19,7 +19,12 @@
                 <h1 class="text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">{{ $payment['title'] ?? 'Order' }}</h1>
                 <p class="mt-1 text-sm text-ink-600">{{ Plans::money($payment['amount'] ?? 0) }} · {{ ['gcash' => 'GCash', 'paypal' => 'PayPal'][$payment['method'] ?? ''] ?? 'No payment yet' }} · <span class="font-mono text-xs break-all">{{ $token }}</span></p>
             </div>
-            <x-ui.badge :color="$colors[$payment['status'] ?? ''] ?? 'gray'" class="self-start text-sm sm:self-auto">{{ $statuses[$payment['status'] ?? ''] ?? ucfirst((string) ($payment['status'] ?? '')) }}</x-ui.badge>
+            <div class="flex items-center gap-3 self-start sm:self-auto">
+                @if ($hasReceipt ?? false)
+                    <a href="{{ route('billing.receipt', $token) }}" target="_blank" rel="noopener" class="btn btn-light btn-sm" data-customer-receipt><x-lucide-receipt class="size-4" /> Customer's receipt</a>
+                @endif
+                <x-ui.badge :color="$colors[$payment['status'] ?? ''] ?? 'gray'" class="text-sm">{{ $statuses[$payment['status'] ?? ''] ?? ucfirst((string) ($payment['status'] ?? '')) }}</x-ui.badge>
+            </div>
         </div>
 
         <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">

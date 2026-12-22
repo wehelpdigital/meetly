@@ -49,6 +49,11 @@ class ClientActionsController extends Controller
         return $this->run($request, $user, fn (AdminActor $by) => $this->actions->verifyEmail($user, $by));
     }
 
+    public function twoFactorOff(Request $request, User $user): RedirectResponse
+    {
+        return $this->run($request, $user, fn (AdminActor $by) => $this->actions->disableTwoFactor($user, $by));
+    }
+
     public function plan(Request $request, User $user): RedirectResponse
     {
         $data = $request->validateWithBag('plan', [

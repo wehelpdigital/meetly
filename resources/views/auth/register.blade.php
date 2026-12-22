@@ -8,7 +8,11 @@
         @endif
     </p>
 
-    <form method="POST" action="{{ route('register') }}" class="mt-8 space-y-5" x-data="{ show: false, busy: false }" x-on:submit="busy = true">
+    @if ($google ?? false)
+        <div class="mt-8">@include('auth.partials.google', ['label' => 'Sign up with Google', 'or' => 'sign up with your e-mail'])</div>
+    @endif
+
+    <form method="POST" action="{{ route('register') }}" @class(['space-y-5', 'mt-8' => ! ($google ?? false)]) x-data="{ show: false, busy: false }" x-on:submit="busy = true">
         @csrf
         <x-ui.input name="name" label="Your name" autocomplete="name" required autofocus placeholder="Juan Dela Cruz" />
         <x-ui.input name="email" type="email" label="Work or personal e-mail" autocomplete="email" required placeholder="you@example.com" />

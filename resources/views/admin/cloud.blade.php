@@ -98,5 +98,41 @@
                 </div>
             </x-ui.card>
         @endforeach
+
+        @php $google = $apps['google'] ?? null; @endphp
+        <x-ui.card id="google-sign-in" class="scroll-mt-24" data-google-sign-in-admin>
+            <h2 class="flex items-center gap-2 text-lg font-bold text-ink-900">Sign in with Google
+                @if ($google?->sign_in)
+                    <x-ui.badge color="green">On</x-ui.badge>
+                @else
+                    <x-ui.badge color="gray">Off</x-ui.badge>
+                @endif
+            </h2>
+            <p class="mt-1 text-sm text-ink-600">The same Google project can let people sign up and log in with their Google account, in one click. Google only shares their name and e-mail.</p>
+            @if (! $google)
+                <p class="mt-4 text-sm text-ink-600">Set up Google Drive above first: this uses the same project and keys.</p>
+            @else
+                <ol class="mt-5 space-y-5 text-sm leading-6 text-ink-700">
+                    <li class="flex gap-4"><span class="step">1</span><div class="min-w-0 flex-1">
+                        <b class="text-ink-900">Add a second address.</b> Open {{ $link('https://console.cloud.google.com/auth/clients', 'Clients') }}, open the Meetly client, and under <b>Authorized redirect URIs</b> press <b>Add URI</b> and paste this address, then <b>Save</b>:
+                        @include('app.partials.streaming-copy', ['text' => \App\Services\Account\GoogleSignIn::redirectUri(), 'done' => 'Address copied'])
+                        <span class="mt-2 block">No new permission is needed: name and e-mail are Google's basic ones.</span>
+                    </div></li>
+                    <li class="flex gap-4"><span class="step">2</span><div class="min-w-0 flex-1">
+                        <b class="text-ink-900">Switch it on.</b>
+                        <form method="POST" action="{{ route('admin.cloud.sign-in') }}" class="mt-3 flex flex-wrap items-center gap-3">
+                            @csrf @method('PUT')
+                            <input type="hidden" name="sign_in" value="{{ $google->sign_in ? 0 : 1 }}">
+                            @if ($google->sign_in)
+                                <button type="submit" class="btn btn-light"><x-lucide-power class="size-4" /> Switch off</button>
+                            @else
+                                <x-ui.button type="submit" icon="log-in">Switch on Sign in with Google</x-ui.button>
+                            @endif
+                        </form>
+                        <p class="mt-2 text-ink-600">Then try it in a private window: log in page › <b>Continue with Google</b>.</p>
+                    </div></li>
+                </ol>
+            @endif
+        </x-ui.card>
     </div>
 </x-layouts.admin>

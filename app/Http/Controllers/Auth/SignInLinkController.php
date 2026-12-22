@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\Account\SignIn;
 use App\Services\Admin\AccountActions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,7 +12,9 @@ use Illuminate\Support\Facades\Auth;
 /**
  * Opens a one-time sign-in link support e-mailed (AccountActions::sendSignInLink):
  * the URL is signed and expires after 30 minutes, and its nonce works once.
- * Whoever was signed in on this browser is signed out first.
+ * Whoever was signed in on this browser is signed out first. With two-step
+ * sign-in on, the code is asked for too (an admin can turn it off for someone
+ * who lost their phone and their recovery codes).
  */
 class SignInLinkController extends Controller
 {
@@ -27,12 +30,12 @@ class SignInLinkController extends Controller
             $request->session()->invalidate();
         }
 
-        Auth::login($account);
-        $request->session()->regenerate();
         if (! $account->hasVerifiedEmail()) {
             $account->markEmailAsVerified();
         }
 
-        return redirect()->route('dashboard')->with('success', 'Welcome back, '.$account->firstName().'! You can set a new password in Settings.');
+        $response = SignIn::complete($request, $account, false, 'link', route('dashboard'));
+
+        return Auth::check() ? $response->with('success', 'Welcome back, '.$account->firstName().'! You can set a new password in Settings.') : $response;
     }
 }

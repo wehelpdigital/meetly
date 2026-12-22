@@ -35,6 +35,7 @@ Route::middleware(['auth', 'admin', 'noindex'])->prefix('admin')->name('admin.')
         Route::post('/webinar-time', 'webinarTime')->name('webinar-time');
         Route::post('/status', 'status')->name('status');
         Route::post('/admin', 'admin')->name('admin');
+        Route::post('/two-factor-off', 'twoFactorOff')->name('two-factor-off');
         Route::delete('/', 'destroy')->name('destroy');
     });
 
@@ -61,6 +62,8 @@ Route::middleware(['auth', 'admin', 'noindex'])->prefix('admin')->name('admin.')
 
     // Meetly's own Google project and Dropbox app, for recordings saved to customers' Drives
     Route::get('/cloud', [CloudAppsController::class, 'index'])->name('cloud.index');
+    // The same Google project also signs people in ("Sign in with Google" on the log-in and sign-up pages).
+    Route::put('/cloud/google/sign-in', [CloudAppsController::class, 'signIn'])->name('cloud.sign-in');
     Route::whereIn('provider', array_keys(CloudSave::PROVIDERS))->group(function () {
         Route::put('/cloud/{provider}', [CloudAppsController::class, 'update'])->name('cloud.update');
         Route::delete('/cloud/{provider}', [CloudAppsController::class, 'destroy'])->name('cloud.destroy');

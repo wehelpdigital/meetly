@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Jobs\SyncClientToAxis;
 use App\Models\User;
+use App\Services\Account\GoogleSignIn;
 use App\Support\Plans;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
-/** Sign up. Everyone starts on Free; ?plan=pro takes them to checkout afterwards. */
+/** Sign up (or with Google: GoogleSignInController). Everyone starts on Free; ?plan=pro takes them to checkout afterwards. */
 class RegisterController extends Controller
 {
     public function create(Request $request): View
@@ -24,7 +25,7 @@ class RegisterController extends Controller
             $request->session()->put('signup.plan', $plan);
         }
 
-        return view('auth.register', ['plan' => $onSale ? Plans::get($plan) : null]);
+        return view('auth.register', ['plan' => $onSale ? Plans::get($plan) : null, 'google' => GoogleSignIn::available()]);
     }
 
     public function store(Request $request): RedirectResponse

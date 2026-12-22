@@ -7,6 +7,7 @@ use App\Mail\PasswordChangedMail;
 use App\Mail\SignInLinkMail;
 use App\Models\User;
 use App\Services\Account\AccountDeletion;
+use App\Services\Account\TwoFactor;
 use App\Services\Billing\Subscriptions;
 use App\Services\Mother\MotherAdmin;
 use App\Support\Plans;
@@ -29,6 +30,7 @@ use Illuminate\Support\Str;
  *   setPassword            a new password; optionally tells the customer it changed
  *   sendSignInLink         a one-time, 30-minute signed sign-in link by e-mail
  *   verifyEmail            marks the e-mail verified
+ *   disableTwoFactor       turns two-step sign-in off, for someone who lost their phone and recovery codes
  *   setPlan / changeWebinarTime / setStatus   plan, webinar time, suspension (synced to DS AXIS)
  *   setAdmin               make / revoke admin (never yourself, never the last admin)
  *   delete                 the account (type its e-mail; never yourself, never the last admin)
@@ -120,6 +122,19 @@ class AccountActions
         $this->audit->record($by, 'email.verified', $target);
 
         return $target->email.' is now verified.';
+    }
+
+    public function disableTwoFactor(User $target, AdminActor $by): string
+    {
+        $this->guardDeleted($target);
+        if (! $target->hasTwoFactor()) {
+            return 'Two-step sign-in was already off for '.$target->email.'.';
+        }
+
+        TwoFactor::disable($target);
+        $this->audit->record($by, 'two-factor.off', $target);
+
+        return 'Two-step sign-in is off for '.$target->email.'. Their password alone signs them in now; they can turn it on again in Settings › Security.';
     }
 
     /** A plan by hand: free ends a paid plan now; a paid plan runs to $endsAt (a date, end of that day). */
