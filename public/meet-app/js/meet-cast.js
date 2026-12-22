@@ -358,6 +358,8 @@
             product: Meet.products && Meet.products.feed ? Meet.products.feed() : null,
             // link buttons on the stage (meet-links.js): clickable spots over the video
             links: Meet.links && Meet.links.feed ? Meet.links.feed() : null,
+            // decks on the stage (meet-decks.js): the audience can expand them, on the slide the video shows
+            decks: Meet.decks && Meet.decks.feed ? Meet.decks.feed() : null,
             // the poll everyone answers (meet-polls.js): the audience's card to vote, and its results
             poll: Meet.polls ? Meet.polls.feed() : null,
         };

@@ -622,6 +622,9 @@ button.mt-prod-main:hover b { text-decoration: underline; }
 .mt-product-spot { position: absolute; z-index: 4; border-radius: 12px; cursor: pointer; outline: 2px solid transparent; transition: outline-color .2s, background .2s; }
 .mt-product-spot:hover, .mt-product-spot:focus-visible { outline-color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .06); }
 .mt-product-spot span { position: absolute; right: 8px; top: -14px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 14px; background: #ff5c4d; color: #fff; font-size: 12px; font-weight: 800; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+.mt-deck-spot { position: absolute; z-index: 5; transform: translateX(-100%); display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border: 0; border-radius: 16px; background: rgba(15, 17, 26, .72); color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); backdrop-filter: blur(6px); }
+.mt-deck-spot:hover, .mt-deck-spot:focus-visible { background: rgba(108, 76, 241, .92); outline: none; }
+.mt-deck-spot .bx { font-size: 16px; }
 
 /* ---------- Comments (meet-comments.js) ---------- */
 .mt-pane-comments { display: flex; flex-direction: column; padding: 0; }

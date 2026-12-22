@@ -128,8 +128,9 @@
     // Changing slides
     // ------------------------------------------------------------------
 
-    /** The deck source with this id, in any scene. */
+    /** The deck source with this id, in any scene (a webinar's audience: the one in the broadcast's feed). */
     function itemOf(id) {
+        if (watching()) return watched.get(id) || null;
         for (const s of SC.list(S.scene)) for (const it of s.items || []) if (it.id === id && it.t === 'deck') return it;
         return null;
     }
@@ -290,6 +291,88 @@
     // The expanded view (meet-expand.js): key 'deck:<item id>'
     // ------------------------------------------------------------------
 
+    // ------------------------------------------------------------------
+    // A webinar's audience watches the broadcast video, not the stage: the
+    // host's page puts the decks on air in feed.json (DK.feed, meet-cast.js),
+    // each with its last slide changes, and the audience gets an Expand button
+    // over each deck that opens it big on their own screen, on the slide the
+    // video shows (as late as the video is).
+    // ------------------------------------------------------------------
+
+    const pageLog = new Map(); // deck id -> [[slide, Meet.now()], ...] (the last few changes)
+    /** The decks on the live scene, for the audience's feed: [{id, src, dn, tr, np, rect, pages}]. */
+    DK.feed = function () {
+        const live = SC.has(S.scene) ? SC.live(S.scene) : null;
+        const items = ((live && live.items) || []).filter((it) => it.t === 'deck' && !it.hide && it.src);
+        const out = [];
+        for (const it of items) {
+            const deck = D.fromLink(it.src);
+            const pg = pageOf(it, deck);
+            let log = pageLog.get(it.id);
+            if (!log) pageLog.set(it.id, (log = []));
+            if (!log.length || log[log.length - 1][0] !== pg) log.push([pg, Meet.now()]);
+            if (log.length > 8) log.splice(0, log.length - 8);
+            const W = S.W || 1280, H = S.H || 720;
+            const box = [(Number(it.x) || 0) * W, (Number(it.y) || 0) * H, (Number(it.w) || 1) * W, (Number(it.h) || 1) * H];
+            const r = deck ? inside(deck, box) : box;
+            out.push({ id: it.id, src: it.src, dn: it.dn || (deck && deck.name) || 'Deck', tr: it.tr || '', np: Number(it.np) || (deck && count(deck)) || 0,
+                rect: [round(r[0] / W), round(r[1] / H), round(r[2] / W), round(r[3] / H)], pages: log.slice() });
+        }
+        return out.length ? out : null;
+    };
+
+    const watching = () => !!(Meet.watch && Meet.watch.active);
+    const watched = new Map(); // deck id -> {id, t, src, dn, tr, np, pg} as the video shows it now
+    const deckSpots = new Map();
+    function watchDecks() {
+        const W = Meet.watch;
+        const box = $('mtWatch');
+        const list = watching() && W.feed && Array.isArray(W.feed.decks) ? W.feed.decks : [];
+        const video = box && box.querySelector('video');
+        const keep = new Set();
+        if (list.length && video && video.videoWidth) {
+            let behind = 4;
+            try {
+                if (video.buffered.length) behind = clamp(video.buffered.end(video.buffered.length - 1) - video.currentTime + 2.5, 2, 30);
+            } catch (e) { /* not known yet */ }
+            const now = Meet.now() - behind * 1000;
+            const vb = video.getBoundingClientRect(), bb = box.getBoundingClientRect();
+            const k = Math.min(vb.width / video.videoWidth, vb.height / video.videoHeight);
+            const w = video.videoWidth * k, h = video.videoHeight * k;
+            const x0 = vb.left - bb.left + (vb.width - w) / 2, y0 = vb.top - bb.top + (vb.height - h) / 2;
+            for (const f of list) {
+                if (!f || !f.id || typeof f.src !== 'string' || f.src.indexOf('/deck/') !== 0 || !Array.isArray(f.rect)) continue;
+                const pages = Array.isArray(f.pages) ? f.pages : [];
+                if (pages.length && now < pages[0][1]) continue; // not in the video yet
+                let pg = pages.length ? pages[0][0] : 1;
+                for (const [n, at] of pages) if (at <= now) pg = n;
+                keep.add(f.id);
+                watched.set(f.id, { id: f.id, t: 'deck', src: f.src, dn: f.dn, tr: f.tr, np: f.np, pg });
+                let b = deckSpots.get(f.id);
+                if (!b) {
+                    b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'mt-deck-spot';
+                    b.dataset.deck = f.id;
+                    b.innerHTML = '<i class="bx bx-expand"></i><span>Expand</span>';
+                    b.addEventListener('click', () => Meet.expand && Meet.expand.open('deck:' + f.id));
+                    box.appendChild(b);
+                    deckSpots.set(f.id, b);
+                }
+                const [rx, ry, rw, rh] = f.rect;
+                Object.assign(b.style, { left: x0 + (rx + rw) * w - 8 + 'px', top: y0 + ry * h + 8 + 'px' });
+                b.title = 'Expand ' + (f.dn || 'the deck') + ' (only you see it)';
+                b.hidden = false;
+            }
+        }
+        for (const [id, b] of deckSpots) {
+            if (keep.has(id)) continue;
+            b.hidden = true;
+            watched.delete(id);
+        }
+    }
+    if (C.webinar) setInterval(watchDecks, 400);
+
     DK.view = function (key, opts) {
         key = String(key || '');
         if (key.indexOf('deck:') !== 0) return null;
@@ -301,7 +384,7 @@
             alive: () => {
                 const it = itemOf(id);
                 if (!it) return false;
-                if (anyScene || !SC.has(S.scene)) return true;
+                if (anyScene || watching() || !SC.has(S.scene)) return true;
                 const live = SC.live(S.scene);
                 return !it.hide && !!live && (live.items || []).some((x) => x.id === id);
             },
