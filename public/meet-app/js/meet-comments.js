@@ -198,6 +198,7 @@
         const m = O.motion(c.anim || 'rise', pos, enter, leave);
         g.globalAlpha = m.alpha;
         g.translate(at.x + wPx / 2 + m.dx * wPx, at.y + hPx / 2 + m.dy * hPx);
+        if (m.rot) g.rotate(m.rot);
         g.scale(k * m.sx, k * m.sy);
         g.translate(-L.w / 2, -(L.h + extra) / 2);
         drawBody(g, c, L, O.palette(c.look), local);

@@ -33,6 +33,8 @@ use Throwable;
  *             itself (read straight from the storage, with range requests), when it starts (ms,
  *             the server's clock), how long it is (seconds), until when the address works (ms)
  *             and a picture of it
+ *   cues      the auto-pilot's products, calls to action, comments and banners at set moments of the video
+ *             (Autopilot::forPages): the pages show each one at its moment, the same for everyone
  *   onscreen  {epochMs, product, comment} or null: the product card and the live video comment the
  *             hosts put on the screen (the stage's scene.product / scene.comment, times in seconds of
  *             the stage's clock from epochMs). A live webinar's pictures have them drawn in already;
@@ -78,7 +80,7 @@ final class RecordedWebinars
     private const GONE_AFTER = 60;
 
     /** What of scene.product and scene.comment the audience's pages draw (meet-products.js, meet-comments.js). */
-    private const PRODUCT_KEYS = ['id', 'name', 'price', 'desc', 'code', 'img', 'url', 'short', 'at', 'until', 'out', 'style', 'look', 'anim', 'pos', 'size'];
+    private const PRODUCT_KEYS = ['id', 'name', 'price', 'desc', 'code', 'img', 'url', 'short', 'at', 'until', 'out', 'style', 'look', 'anim', 'pos', 'size', 'stock', 'showStock', 'stockAnim', 'sale', 'box'];
 
     private const COMMENT_KEYS = ['key', 'src', 'name', 'body', 'pic', 'at', 'until', 'out', 'style', 'look', 'anim', 'pos', 'size'];
 
@@ -189,7 +191,7 @@ final class RecordedWebinars
      * is and its picture. The owner's page also gets the video's address (through this app, so their stage can
      * draw it, and record it or send it live from their computer). The audience gets its address from the feed.
      *
-     * @return array{startAt: int, duration: int, poster: ?string, name?: string, url?: string, mediaId?: int}
+     * @return array{startAt: int, duration: int, poster: ?string, cues: list<array<string, mixed>>, name?: string, url?: string, mediaId?: int}
      */
     public static function forPage(MeetRoom $room, bool $owner): array
     {
@@ -198,6 +200,7 @@ final class RecordedWebinars
             'startAt' => (int) self::startsAt($room)->getTimestampMs(),
             'duration' => (int) $room->videoSeconds,
             'poster' => $media ? MediaStorage::assetUrl($media->thumbPath) : null,
+            'cues' => Autopilot::forPages($room),
         ];
         if ($owner && $media) {
             $out += ['name' => $media->name, 'url' => $media->publicUrl(self::READ_HOURS), 'mediaId' => (int) $media->id];
@@ -262,6 +265,14 @@ final class RecordedWebinars
     public static function chatted(MeetRoom $room, MeetSession $s): void
     {
         self::soon($room, $s);
+    }
+
+    /** The auto-pilot's cues changed (the owner saved them): a run on now gets them in its feed within a few seconds. */
+    public static function cuesChanged(MeetRoom $room): void
+    {
+        if (self::isRecorded($room) && ($s = MeetSessions::current($room)) && $s->castKey) {
+            self::soon($room, $s);
+        }
     }
 
     /** The hosts showed or hid a product or a comment (the stage was saved): the audience sees it within a few seconds. */
@@ -435,6 +446,7 @@ final class RecordedWebinars
             'wake' => [],
             'chat' => self::recentChat($room, $s),
             'onscreen' => self::onScreen($room),
+            'cues' => Autopilot::forPages($room),
             'recording' => MeetRecording::where('roomId', $room->id)->where('status', 'recording')->where('delete_status', 'active')->exists(),
             'live' => LiveStreams::onAir((int) $room->id),
             'room' => ['title' => $room->title, 'locked' => $room->lockedAt !== null, 'settings' => MeetRooms::state($room)['settings']],
@@ -460,7 +472,8 @@ final class RecordedWebinars
             if (! is_array($item) || empty($item[$needs])) {
                 return null;
             }
-            $end = (float) ($item['out'] ?? 0) ?: (float) ($item['until'] ?? 0);
+            $ends = array_filter([(float) ($item['out'] ?? 0), (float) ($item['until'] ?? 0), ($item['sale']['after'] ?? null) === 'hide' ? (float) ($item['sale']['until'] ?? 0) : 0.0]);
+            $end = $ends ? min($ends) : 0.0;
 
             return $end > 0 && $t > $end + self::GONE_AFTER ? null : array_intersect_key($item, array_flip($keys));
         };

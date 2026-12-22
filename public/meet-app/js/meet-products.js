@@ -17,8 +17,16 @@
  * The room's stage JSON (meet-stage.js) gains:
  *
  *   product: {id, name, price, desc, code, img, url, short, at (stage time it came in), out (it went out),
- *             until (it goes by itself), style: card|banner|tag, look, anim, pos, size}   one at a time
- *   productLook: {style, look, anim, pos, size, dur}                                         the host's choices for the next one
+ *             until (it goes by itself), style: card|banner|tag, look, anim, pos, size,
+ *             stock (how many are left, null: not counted), showStock: 0|1, stockAnim (O.BADGE_ANIMS),
+ *             sale: {price, until (stage time), after: normal|hide} a limited-time price with its countdown,
+ *             box: [x, y, w, h] the live scene's Product box when it came (a pre-recorded webinar's audience)}   one at a time
+ *   productLook: {style, look, anim, pos, size, dur, showStock, stockAnim}                   the host's choices for the next one
+ *
+ * A scene may hold a Product box (Studio › Add a source › Product): the product shows in it, as big as it
+ * allows, wherever the host dragged it; without one it takes its spot (pos). Its stock is the account's
+ * (/products): the Studio's − and + buttons change it, and orders marked paid take from it (the owner's page
+ * looks again every 15 seconds while a counted product is on the screen).
  */
 (function () {
     'use strict';
@@ -35,49 +43,84 @@
     const P = Meet.products = { list: [], paid: false, loaded: false, max: 100 };
     const STYLES = [['card', 'Card'], ['banner', 'Banner across the bottom'], ['tag', 'Small tag']];
     const DURS = [[0, 'Until I hide it'], [10, '10 seconds'], [15, '15 seconds'], [20, '20 seconds'], [30, '30 seconds'], [60, '1 minute']];
-    const DEFAULT_LOOK = { style: 'card', look: 'light', anim: 'slide', pos: 'br', size: 'm', dur: 0 };
+    const DEFAULT_LOOK = { style: 'card', look: 'light', anim: 'slide', pos: 'br', size: 'm', dur: 0, showStock: 1, stockAnim: 'pulse' };
+    const STOCK_SHOW = [[1, 'Show how many are left'], [0, 'Don’t show it']];
+    const SALE_MINS = [[1, '1 minute'], [2, '2 minutes'], [5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [20, '20 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '1 hour'], [120, '2 hours']];
+    const SALE_AFTER = [['normal', 'Back to the normal price'], ['hide', 'Take the card off']];
 
     const lookOf = () => Object.assign({}, DEFAULT_LOOK, S.scene.productLook || {});
     const shown = () => {
         const p = S.scene.product;
-        return p && p.id && !p.out && !(p.until && Meet.stageT() > p.until) ? p : null;
+        const end = p && p.id ? endOf(p) : 0;
+        return p && p.id && !(end && Meet.stageT() > end) ? p : null;
     };
 
     // ------------------------------------------------------------------
     // Drawing (design pixels: a 720-high stage, scaled)
     // ------------------------------------------------------------------
 
-    function layout(g, p, k) {
+    /** The limited-time price at stage time t: {price, left (seconds), was (the normal price)}, or null. */
+    function saleAt(p, t) {
+        const s = p && p.sale;
+        if (!s || !s.price) return null;
+        const left = (Number(s.until) || 0) - t;
+        return left > 0 ? { price: String(s.price), left, was: p.price ? String(p.price) : '' } : null;
+    }
+    P.saleAt = saleAt;
+    /** When it leaves the screen by itself (0: it stays): its own time, or the end of a price that takes it off. */
+    function endOf(p) {
+        const ends = [Number(p.out) || 0, Number(p.until) || 0, p.sale && p.sale.after === 'hide' ? Number(p.sale.until) || 0 : 0].filter((v) => v > 0);
+        return ends.length ? Math.min.apply(null, ends) : 0;
+    }
+    P.endOf = endOf;
+    /** 09:58, or 1:02:03 for an hour and more. */
+    function clock(sec) {
+        sec = Math.max(0, Math.ceil(sec));
+        const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+        return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0');
+    }
+    const counted = (p) => p.stock !== null && p.stock !== undefined && p.stock !== '' && isFinite(Number(p.stock));
+    const soldOut = (p) => counted(p) && Number(p.stock) <= 0;
+    const stockText = (n) => (n <= 3 ? 'Only ' + n + ' left!' : n + ' left');
+    const SALE_RED = '#e11d48';
+
+    function layout(g, p, k, t) {
         const style = p.style || 'card';
         const hasImg = !!p.img;
+        const sale = saleAt(p, t);
         if (style === 'banner') {
             const w = Math.min(S.W * 0.86 / k, 1040), h = 108;
-            return { style, w, h, img: hasImg ? { x: 14, y: 14, d: 80 } : null, tx: hasImg ? 110 : 28 };
+            return { style, w, h, sale, img: hasImg ? { x: 14, y: 14, d: 80 } : null, tx: hasImg ? 110 : 28 };
         }
         if (style === 'tag') {
             g.font = S.font(800, 22);
             const nameW = Math.min(300, g.measureText(String(p.name || '')).width);
             g.font = S.font(800, 18);
-            const priceW = p.price ? g.measureText(String(p.price)).width + 26 : 0;
-            const w = (hasImg ? 92 : 24) + Math.max(nameW, priceW + (p.code ? 120 : 0)) + 28;
-            return { style, w: Math.max(220, w), h: 92, img: hasImg ? { x: 12, y: 12, d: 68 } : null, tx: hasImg ? 92 : 24 };
+            const priceW = (sale ? g.measureText(sale.price).width : p.price ? g.measureText(String(p.price)).width : 0) + (sale || p.price ? 26 : 0);
+            const w = (hasImg ? 92 : 24) + Math.max(nameW, priceW + (p.code ? 120 : 0), sale ? 210 : 0) + 28;
+            const h = sale ? 128 : 92;
+            return { style, w: Math.max(220, w), h, sale, img: hasImg ? { x: 12, y: Math.round((h - 68) / 2), d: 68 } : null, tx: hasImg ? 92 : 24 };
         }
         // a card: its words in rows (name, price, a few words, the code, the link), as tall as they need
         const w = 540, tx = hasImg ? 196 : 26, maxW = w - tx - 20;
         g.font = S.font(800, 27);
         const lines = O.wrap(g, p.name, maxW, 2);
         const rows = [];
-        let y = 16;
+        let y = counted(p) && !soldOut(p) && p.showStock !== 0 ? 22 : 16; // room for the "5 left" badge on the corner
         lines.forEach((text) => {
             rows.push({ kind: 'name', text, y: y + 30 });
             y += 32;
         });
         y += 6;
-        if (p.price) {
+        if (sale || p.price) {
             rows.push({ kind: 'price', y });
             y += 42;
         }
-        if (p.desc) {
+        if (sale) {
+            rows.push({ kind: 'count', y });
+            y += 38;
+        }
+        if (p.desc && !sale) {
             g.font = S.font(500, 17);
             rows.push({ kind: 'desc', text: O.fit(g, p.desc, maxW), y: y + 14 });
             y += 28;
@@ -91,7 +134,7 @@
             y += 24;
         }
         const h = Math.max(hasImg ? 196 : 120, y + 14);
-        return { style: 'card', w, h, rows, img: hasImg ? { x: 16, y: Math.round((h - 164) / 2), d: 164 } : null, tx };
+        return { style: 'card', w, h, sale, rows, img: hasImg ? { x: 16, y: Math.round((h - 164) / 2), d: 164 } : null, tx };
     }
 
     function linkIcon(g, x, y, s, colour) {
@@ -112,9 +155,66 @@
         g.stroke();
         g.restore();
     }
+    function clockIcon(g, cx, cy, r, colour, t) {
+        g.save();
+        g.strokeStyle = colour;
+        g.lineWidth = Math.max(1.5, r * 0.22);
+        g.lineCap = 'round';
+        g.beginPath();
+        g.arc(cx, cy, r, 0, Math.PI * 2);
+        g.moveTo(cx, cy);
+        const a = (t % 60) / 60 * Math.PI * 2 - Math.PI / 2; // the hand goes round once a minute
+        g.lineTo(cx + Math.cos(a) * r * 0.7, cy + Math.sin(a) * r * 0.7);
+        g.moveTo(cx, cy);
+        g.lineTo(cx, cy - r * 0.5);
+        g.stroke();
+        g.restore();
+    }
+    /** The normal price, struck through, at (x, y) (its middle): returns its width. */
+    function struck(g, x, y, text, colour, px) {
+        g.font = S.font(700, px);
+        g.fillStyle = colour;
+        g.textAlign = 'left';
+        g.textBaseline = 'middle';
+        g.fillText(text, x, y);
+        const w = g.measureText(text).width;
+        g.strokeStyle = colour;
+        g.lineWidth = Math.max(1.5, px * 0.1);
+        g.beginPath();
+        g.moveTo(x - 2, y + 1);
+        g.lineTo(x + w + 2, y - 1);
+        g.stroke();
+        return w;
+    }
+    /** The sale price and the normal one struck through: returns how wide both are. */
+    function salePrice(g, x, y, h, L, p, Pal) {
+        if (!L.sale) return p.price ? O.pill(g, x, y, h, String(p.price), Pal.pill, Pal.onPill, S.font(800, h * 0.58)) : 0;
+        let w = O.pill(g, x, y, h, L.sale.price, SALE_RED, '#ffffff', S.font(800, h * 0.58));
+        if (L.sale.was) w += 10 + struck(g, x + w + 10, y + h / 2, L.sale.was, Pal.sub, h * 0.48);
+        return w;
+    }
+    /** "Ends in 09:58" with a clock: red and blinking in its last 10 seconds. */
+    function countdown(g, x, y, h, L, Pal, t, maxW) {
+        const left = L.sale.left;
+        const last = left <= 10;
+        const blink = last && Math.floor(t * 2) % 2 === 0;
+        const text = 'Ends in ' + clock(left);
+        g.font = S.font(800, h * 0.52);
+        const w = Math.min(maxW || 1e4, g.measureText(text).width + h * 1.5);
+        S.rr(g, x, y, w, h, h / 2);
+        g.fillStyle = last ? (blink ? SALE_RED : '#9f1239') : Pal.soft;
+        g.fill();
+        const ink = last ? '#ffffff' : SALE_RED;
+        clockIcon(g, x + h * 0.55, y + h / 2, h * 0.26, ink, t);
+        g.fillStyle = ink;
+        g.textAlign = 'left';
+        g.textBaseline = 'middle';
+        g.fillText(O.fit(g, text, w - h * 1.1), x + h * 0.98, y + h / 2 + 1);
+        return w;
+    }
 
     /** One product's card at (0, 0) in design pixels. */
-    function drawBody(g, p, L, Pal, local) {
+    function drawBody(g, p, L, Pal, local, t) {
         O.panel(g, L.w, L.h, L.style === 'tag' ? 18 : 22, Pal);
         O.sheen(g, L.w, L.h, local);
         if (L.img) {
@@ -137,8 +237,9 @@
             g.fillStyle = Pal.ink;
             g.fillText(O.fit(g, p.name, maxW), tx, 40);
             let x = tx;
-            if (p.price) x += O.pill(g, x, 52, 28, String(p.price), Pal.pill, Pal.onPill, S.font(800, 17)) + 8;
-            if (p.code) O.pill(g, x, 52, 28, 'Comment ' + p.code, Pal.soft, Pal.ink, S.font(700, 15));
+            if (L.sale || p.price) x += salePrice(g, x, 52, 28, L, p, Pal) + 8;
+            if (p.code && x + 100 < right) O.pill(g, x, 52, 28, 'Comment ' + p.code, Pal.soft, Pal.ink, S.font(700, 15));
+            if (L.sale) countdown(g, tx, 88, 28, L, Pal, t, maxW);
             return;
         }
         if (L.style === 'banner') {
@@ -147,27 +248,34 @@
             const nameMax = maxW * 0.58;
             const name = O.fit(g, p.name, nameMax);
             g.fillText(name, tx, 48);
-            let x = tx + g.measureText(name).width + 14;
-            if (p.price) O.pill(g, Math.min(x, tx + nameMax + 14), 24, 34, String(p.price), Pal.pill, Pal.onPill, S.font(800, 20));
-            g.font = S.font(500, 18);
-            g.fillStyle = Pal.sub;
-            g.fillText(O.fit(g, p.desc || '', maxW * 0.62), tx, 82);
+            const x = tx + g.measureText(name).width + 14;
+            if (L.sale || p.price) salePrice(g, Math.min(x, tx + nameMax + 14), 24, 34, L, p, Pal);
+            if (L.sale) {
+                countdown(g, tx, 62, 30, L, Pal, t, maxW * 0.6);
+            } else {
+                g.font = S.font(500, 18);
+                g.fillStyle = Pal.sub;
+                g.textAlign = 'left';
+                g.textBaseline = 'alphabetic';
+                g.fillText(O.fit(g, p.desc || '', maxW * 0.62), tx, 82);
+            }
             // the code and the link on the right
             g.textAlign = 'right';
             if (p.code) {
                 g.font = S.font(800, 22);
-                const t = 'Comment ' + p.code;
-                const w = g.measureText(t).width + 30;
+                const tt = 'Comment ' + p.code;
+                const w = g.measureText(tt).width + 30;
                 S.rr(g, right - w, 18, w, 38, 19);
                 g.fillStyle = Pal.tag;
                 g.fill();
                 g.fillStyle = Pal.onTag;
                 g.textBaseline = 'middle';
-                g.fillText(t, right - 15, 38);
+                g.fillText(tt, right - 15, 38);
                 g.textBaseline = 'alphabetic';
             }
             g.font = S.font(700, 16);
             g.fillStyle = Pal.sub;
+            g.textAlign = 'right';
             g.fillText(O.fit(g, p.short || '', maxW * 0.36), right - 22, 86);
             linkIcon(g, right - 16, 72, 16, Pal.sub);
             return;
@@ -181,7 +289,9 @@
                 g.fillStyle = Pal.ink;
                 g.fillText(r.text, tx, r.y);
             } else if (r.kind === 'price') {
-                O.pill(g, tx, r.y, 34, String(p.price), Pal.pill, Pal.onPill, S.font(800, 20));
+                salePrice(g, tx, r.y, 34, L, p, Pal);
+            } else if (r.kind === 'count') {
+                countdown(g, tx, r.y, 30, L, Pal, t, maxW);
             } else if (r.kind === 'desc') {
                 g.font = S.font(500, 17);
                 g.fillStyle = Pal.sub;
@@ -199,39 +309,190 @@
         }
     }
 
+    // --- how many are left: a badge on the corner, then "Sold out" across the card, in the animation picked
+
+    const stockSeen = new Map(); // product id -> {n, at: stage time this browser saw it change}
+    function stockLocal(p, t) {
+        const n = soldOut(p) ? 0 : Number(p.stock);
+        let s = stockSeen.get(p.id);
+        if (!s || s.n !== n) {
+            s = { n, at: s ? t : Math.max(t, (Number(p.at) || 0) + 0.65) };
+            stockSeen.set(p.id, s);
+            if (stockSeen.size > 40) stockSeen.delete(stockSeen.keys().next().value);
+        }
+        return t - Math.max(s.at, (Number(p.at) || 0) + 0.65);
+    }
+    function drawStock(g, p, L, Pal, t) {
+        if (!counted(p) || p.showStock === 0) return;
+        const local = stockLocal(p, t);
+        if (local < 0) return;
+        const m = O.badgeMotion(p.stockAnim || 'pulse', local);
+        if (soldOut(p)) {
+            // the card goes quiet, and a stamp across it
+            g.save();
+            S.rr(g, 0, 0, L.w, L.h, L.style === 'tag' ? 18 : 22);
+            g.fillStyle = Pal.ink === '#ffffff' ? 'rgba(10,12,30,0.55)' : 'rgba(255,255,255,0.62)';
+            g.globalAlpha *= clamp(local / 0.3, 0, 1);
+            g.fill();
+            g.restore();
+            const fs = Math.min(L.h * 0.34, L.w * 0.13, 64);
+            g.save();
+            g.font = S.font(900, fs);
+            const tw = g.measureText('SOLD OUT').width, bw = tw + fs * 0.9, bh = fs * 1.35;
+            g.globalAlpha *= m.alpha;
+            g.translate(L.w / 2 + m.dx * bw, L.h / 2 + m.dy * bh);
+            g.rotate(-0.2 + m.rot);
+            g.scale(m.sx, m.sy);
+            if (m.hue) g.filter = 'hue-rotate(' + Math.round(m.hue) + 'deg)';
+            if (m.glow) {
+                g.shadowColor = 'rgba(225,29,72,' + (0.4 + 0.5 * m.glow).toFixed(2) + ')';
+                g.shadowBlur = 10 + 24 * m.glow;
+            }
+            S.rr(g, -bw / 2, -bh / 2, bw, bh, bh * 0.18);
+            g.fillStyle = 'rgba(255,255,255,0.92)';
+            g.fill();
+            g.shadowBlur = 0;
+            g.lineWidth = Math.max(3, fs * 0.09);
+            g.strokeStyle = SALE_RED;
+            g.stroke();
+            g.fillStyle = SALE_RED;
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.fillText('SOLD OUT', 0, fs * 0.05);
+            g.restore();
+            return;
+        }
+        const n = Number(p.stock);
+        const text = stockText(n);
+        const h = L.style === 'banner' ? 30 : 32;
+        g.save();
+        g.font = S.font(800, h * 0.56);
+        const w = g.measureText(text).width + h * 0.95;
+        // on the top right corner, half over the edge
+        const cx = L.w - w / 2 - (L.style === 'banner' ? 230 : 14), cy = L.style === 'banner' ? -h * 0.15 : -h * 0.22;
+        g.globalAlpha *= m.alpha;
+        g.translate(cx + m.dx * w, cy + m.dy * h);
+        g.rotate(m.rot);
+        g.scale(m.sx, m.sy);
+        if (m.hue) g.filter = 'hue-rotate(' + Math.round(m.hue) + 'deg)';
+        g.shadowColor = m.glow ? 'rgba(245,158,11,' + (0.45 + 0.5 * m.glow).toFixed(2) + ')' : 'rgba(0,0,0,.28)';
+        g.shadowBlur = m.glow ? 12 + 22 * m.glow : 10;
+        g.shadowOffsetY = m.glow ? 0 : 3;
+        S.rr(g, -w / 2, -h / 2, w, h, h / 2);
+        g.fillStyle = n <= 3 ? SALE_RED : '#f59e0b';
+        g.fill();
+        g.shadowBlur = 0;
+        g.shadowOffsetY = 0;
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(text, 0, 1);
+        g.restore();
+    }
+
+    // --- where it shows: a Product box the host put in the live scene (dragged in the Studio), else its spot
+
+    /** The live scene's Product box, [x, y, w, h] fractions of the stage, or null. */
+    function liveSlot() {
+        const SC = Meet.scenes;
+        if (!SC || !SC.has || !SC.has(S.scene)) return null;
+        const live = SC.live();
+        const it = live && (live.items || []).find((x) => x && x.t === 'product' && !x.hide);
+        return it ? [it.x, it.y, it.w, it.h] : null;
+    }
+    P.liveSlot = liveSlot;
+    /** The spot a box stands for, for the way it comes in (from the nearer side). */
+    function posOfBox(b) {
+        const cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2;
+        return (cy < 0.5 ? 't' : 'b') + (cx < 0.4 ? 'l' : cx > 0.6 ? 'r' : 'c');
+    }
+
+    /**
+     * Paints product p at stage time t: in its box (opts.box, stage pixels [x, y, w, h]) or its spot; opts.still:
+     * no coming in or going out (the Studio's preview of a scene). Says where it is: {x, y, w, h, done} or null.
+     */
+    function paint(g, p, t, opts) {
+        opts = opts || {};
+        const end = endOf(p);
+        if (!opts.still) {
+            if (!(t >= (Number(p.at) || 0) - 0.05)) return null;
+            if (end && t > end + 0.6) return null;
+        }
+        const unit = S.H / 720;
+        let k = unit * (O.SCALE[p.size] || 1);
+        const slotBox = opts.box || null;
+        let L = layout(g, p, slotBox ? unit : k, t);
+        let pos = O.POS.some(([v]) => v === p.pos) ? p.pos : 'br';
+        let at;
+        if (slotBox) {
+            // as big as its box allows, in the middle of it
+            k = clamp(Math.min(slotBox[2] / L.w, slotBox[3] / L.h), 0.15 * unit, 4 * unit);
+            L = layout(g, p, k, t);
+            k = clamp(Math.min(slotBox[2] / L.w, slotBox[3] / L.h), 0.15 * unit, 4 * unit);
+            at = { x: slotBox[0] + (slotBox[2] - L.w * k) / 2, y: slotBox[1] + (slotBox[3] - L.h * k) / 2 };
+            pos = posOfBox([slotBox[0] / S.W, slotBox[1] / S.H, slotBox[2] / S.W, slotBox[3] / S.H]);
+        }
+        const wPx = L.w * k, hPx = L.h * k;
+        if (!at) at = O.place(L.style === 'banner' ? (pos.charAt(0) === 't' ? 'tc' : pos === 'c' ? 'c' : 'bc') : pos, wPx, hPx, unit);
+        const local = opts.still ? 2 : t - (Number(p.at) || 0);
+        const enter = opts.still ? 1 : clamp(local / 0.65, 0, 1), leave = !opts.still && end ? clamp((t - end) / 0.5, 0, 1) : 0;
+        const m = O.motion(p.anim || 'slide', pos, enter, leave);
+        g.save();
+        g.globalAlpha *= m.alpha;
+        g.translate(at.x + wPx / 2 + m.dx * wPx, at.y + hPx / 2 + m.dy * hPx);
+        if (m.rot) g.rotate(m.rot);
+        g.scale(k * m.sx, k * m.sy);
+        g.translate(-L.w / 2, -L.h / 2);
+        const Pal = O.palette(p.look);
+        drawBody(g, p, L, Pal, local, t);
+        drawStock(g, p, L, Pal, t);
+        g.restore();
+        return { x: at.x, y: at.y, w: wPx, h: hPx, done: enter >= 1 && !leave };
+    }
+    P.paint = paint;
+
     let lastBox = null;
     S.drawProduct = function (g, t) {
         const p = S.scene.product;
         S.productHit = null;
-        if (!p || !p.id || !(t >= (Number(p.at) || 0) - 0.05)) return;
-        const end = p.out ? Number(p.out) : p.until ? Number(p.until) : 0;
-        if (end && t > end + 0.6) return;
-        const unit = S.H / 720, k = unit * (O.SCALE[p.size] || 1);
+        if (!p || !p.id) return;
         g.save();
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.filter = 'none';
-        const L = layout(g, p, k);
-        const pos = O.POS.some(([v]) => v === p.pos) ? p.pos : 'br';
-        const wPx = L.w * k, hPx = L.h * k;
-        const at = O.place(L.style === 'banner' ? (pos.charAt(0) === 't' ? 'tc' : pos === 'c' ? 'c' : 'bc') : pos, wPx, hPx, unit);
-        const local = t - (Number(p.at) || 0);
-        const enter = clamp(local / 0.65, 0, 1), leave = end ? clamp((t - end) / 0.5, 0, 1) : 0;
-        const m = O.motion(p.anim || 'slide', pos, enter, leave);
-        g.globalAlpha = m.alpha;
-        g.translate(at.x + wPx / 2 + m.dx * wPx, at.y + hPx / 2 + m.dy * hPx);
-        g.scale(k * m.sx, k * m.sy);
-        g.translate(-L.w / 2, -L.h / 2);
-        drawBody(g, p, L, O.palette(p.look), local);
+        const slot = liveSlot() || (Array.isArray(p.box) && p.box.length === 4 ? p.box.map(Number) : null);
+        const r = paint(g, p, t, slot ? { box: [slot[0] * S.W, slot[1] * S.H, slot[2] * S.W, slot[3] * S.H] } : null);
         g.restore();
-        if (enter >= 1 && !leave) {
-            S.productHit = { x: at.x, y: at.y, w: wPx, h: hPx, url: p.url, id: p.id };
-            const box = [at.x / S.W, at.y / S.H, wPx / S.W, hPx / S.H].map((v) => Math.round(v * 1000) / 1000);
+        if (r && r.done) {
+            S.productHit = { x: r.x, y: r.y, w: r.w, h: r.h, url: p.url, id: p.id };
+            const box = [r.x / S.W, r.y / S.H, r.w / S.W, r.h / S.H].map((v) => Math.round(v * 1000) / 1000);
             if (!lastBox || box.join() !== lastBox.join()) {
                 lastBox = box;
                 Meet.emit('product-box'); // a webinar's audience gets the new place (meet-cast.js)
             }
         }
     };
+
+    // --- the Studio: a Product box in a scene marks where the product shows (dragged and sized like any source)
+
+    const SCN = Meet.scenes;
+    if (SCN && SCN.register) {
+        SCN.register('product', {
+            label: 'Product',
+            icon: 'bx-shopping-bag',
+            add: true,
+            waiting: 'the product you show appears here',
+            defaults: () => ({ x: 0.6, y: 0.56, w: 0.37, h: 0.36 }),
+            draw(g, it, box, ctx) {
+                const p = shown();
+                if (!p) {
+                    ctx.f.missing.add(it.id);
+                    return;
+                }
+                // the live stage draws it on top of everything (S.drawProduct); a scene's preview shows it here
+                if (ctx.f.preview) paint(g, p, ctx.t, { box, still: true });
+            },
+        });
+    }
 
     // ------------------------------------------------------------------
     // Clicking it: everyone in the meeting (the stage is drawn in every browser)
@@ -285,7 +546,7 @@
         const p = S.scene.product;
         if (!p || !p.id || !lastBox) return null;
         const t = Meet.stageT(), toMs = (s) => Math.round(Meet.now() - (t - s) * 1000);
-        const end = p.out || p.until || 0;
+        const end = endOf(p);
         return { id: p.id, url: p.url, name: p.name, rect: lastBox, from: toMs(Number(p.at) + 0.65), to: end ? toMs(Number(end)) : null };
     };
     let spot = null;
@@ -371,20 +632,81 @@
         render(true);
     }
 
-    function show(id) {
+    const r2 = (v) => Math.round(v * 100) / 100;
+    /** A limited-time price from the sale form: {price, until, after}, or null when it has no price. */
+    function saleFrom(f, t) {
+        const price = String((f && f.price) || '').trim().slice(0, 40);
+        if (!price) return null;
+        const mins = clamp(Number(f.mins) || 10, 1, 24 * 60);
+        return { price, until: r2(t + 0.15 + mins * 60), after: f.after === 'hide' ? 'hide' : 'normal' };
+    }
+    /** On the screen, in the look picked; sale: the row's limited-time price form (optional). */
+    function show(id, saleForm) {
         const p = P.list.find((x) => x.id === Number(id));
         if (!p || !Meet.editScene) return;
         const look = lookOf();
+        const slot = liveSlot();
         Meet.editScene((sc) => {
             const t = Meet.stageT();
             sc.product = {
                 id: p.id, name: String(p.name).slice(0, 120), price: p.price ? String(p.price).slice(0, 40) : '', desc: p.description ? String(p.description).slice(0, 300) : '',
                 code: p.code || '', img: p.image || '', url: p.url, short: p.short || '',
-                at: Math.round((t + 0.15) * 100) / 100, until: look.dur ? Math.round((t + 0.15 + look.dur) * 100) / 100 : 0,
+                at: r2(t + 0.15), until: look.dur ? r2(t + 0.15 + look.dur) : 0,
                 style: look.style, look: look.look, anim: look.anim, pos: look.pos, size: look.size,
+                stock: p.stock === null || p.stock === undefined ? null : Number(p.stock), showStock: Number(look.showStock) ? 1 : 0, stockAnim: look.stockAnim,
             };
+            const sale = saleFrom(saleForm, t);
+            if (sale) sc.product.sale = sale;
+            if (slot) sc.product.box = slot.map((v) => Math.round(v * 1000) / 1000);
         });
     }
+    /** A limited-time price for the one on the screen now (or the end of it: f null). */
+    function setSale(f) {
+        Meet.editScene((sc) => {
+            if (!sc.product || sc.product.out) return;
+            const sale = f ? saleFrom(f, Meet.stageT()) : null;
+            if (sale) sc.product.sale = sale;
+            else delete sc.product.sale;
+        });
+    }
+    /** How many are left, set on the account (the Studio's − and +): the card on the screen follows at once. */
+    async function changeStock(id, change) {
+        const p = P.list.find((x) => x.id === Number(id));
+        if (!p || !cfg || stockBusy) return;
+        stockBusy = true;
+        try {
+            const d = (await Studio.api('PUT', cfg.one + '/' + p.id + '/stock', { change })).data;
+            Object.assign(p, d);
+            followStock([d]);
+            if (d.stock === 0) Meet.toast('info', p.name + ' is sold out.');
+        } catch (e) {
+            Meet.toast('error', e.message);
+        } finally {
+            stockBusy = false;
+            render(true);
+        }
+    }
+    let stockBusy = false;
+    /** The account's stock, as now: the product on the screen shows the new count. */
+    function followStock(list) {
+        const on = S.scene.product;
+        if (!on || on.out || !Meet.isHost()) return;
+        const fresh = list.find((x) => x.id === on.id);
+        if (!fresh) return;
+        const n = fresh.stock === null || fresh.stock === undefined ? null : Number(fresh.stock);
+        if (n !== (on.stock === undefined ? null : on.stock)) Meet.editScene((sc) => sc.product && sc.product.id === fresh.id && (sc.product.stock = n));
+    }
+    // while a counted product is on the screen, the owner's page looks at the stock again (orders marked paid take from it)
+    setInterval(async () => {
+        const on = shown();
+        if (!cfg || !P.loaded || !on || on.stock === null || on.stock === undefined || !Meet.isHost() || document.hidden || stockBusy) return;
+        try {
+            const d = (await Studio.api('GET', cfg.list)).data;
+            P.list = d.products || P.list;
+            followStock(P.list);
+            render(false);
+        } catch (e) { /* the next look */ }
+    }, 15000);
     function hide() {
         if (!S.scene.product) return;
         Meet.editScene((sc) => {
@@ -392,10 +714,11 @@
         });
     }
     function setLook(key, value) {
+        const v = key === 'dur' || key === 'showStock' ? Number(value) || 0 : String(value);
         Meet.editScene((sc) => {
-            sc.productLook = Object.assign({}, DEFAULT_LOOK, sc.productLook || {}, { [key]: key === 'dur' ? Number(value) || 0 : String(value) });
+            sc.productLook = Object.assign({}, DEFAULT_LOOK, sc.productLook || {}, { [key]: v });
             // the one on screen takes the new look at once
-            if (sc.product && !sc.product.out && key !== 'dur') sc.product[key] = String(value);
+            if (sc.product && !sc.product.out && key !== 'dur') sc.product[key] = v;
         });
     }
 
@@ -486,13 +809,58 @@
             + '<button type="button" class="btn btn-sm btn-outline-light" data-prod="cancel">Cancel</button>'
             + (e.id ? '<button type="button" class="btn btn-sm btn-outline-danger" data-prod-del="' + e.id + '" title="Delete it"><i class="bx bx-trash"></i></button>' : '') + '</div></div>';
     }
-    function row(p, on) {
-        return '<div class="mt-prod' + (on ? ' is-on' : '') + '">'
+    let saleOpen = null; // the product whose limited-time price form is open
+    const saleForm = { price: '', mins: 10, after: 'normal' };
+    function row(p, on, where) {
+        const isCounted = p.stock !== null && p.stock !== undefined;
+        const live = on ? shown() : null;
+        const sale = live ? saleAt(live, Meet.stageT()) : null;
+        const joined = Meet.me.status === 'in';
+        let h = '<div class="mt-prod' + (on ? ' is-on' : '') + '">'
             + (p.image ? '<img src="' + esc(p.image) + '" alt="">' : '<span class="mt-prod-noimg"><i class="bx bx-shopping-bag"></i></span>')
-            + '<button type="button" class="mt-prod-main" data-prod-edit="' + p.id + '" title="Change it"><b>' + esc(p.name) + '</b><small>' + esc([p.price, p.code ? 'Code ' + p.code : '', p.clicks ? p.clicks + (p.clicks === 1 ? ' click' : ' clicks') : ''].filter(Boolean).join(' · ')) + '</small></button>'
+            + '<button type="button" class="mt-prod-main" data-prod-edit="' + p.id + '" title="Change it"><b>' + esc(p.name) + '</b><small>' + esc([p.price, p.code ? 'Code ' + p.code : '', isCounted ? (Number(p.stock) === 0 ? 'Sold out' : p.stock + ' left') : '', p.clicks ? p.clicks + (p.clicks === 1 ? ' click' : ' clicks') : ''].filter(Boolean).join(' · ')) + '</small></button>'
             + (on ? '<button type="button" class="btn btn-sm btn-danger" data-prod="hide"><i class="bx bx-hide"></i> Hide</button>'
-                : '<button type="button" class="btn btn-sm btn-primary" data-prod-show="' + p.id + '"' + (Meet.me.status === 'in' ? '' : ' disabled title="Join first"') + '><i class="bx bx-show"></i> Show</button>') + '</div>';
+                : '<button type="button" class="btn btn-sm btn-primary" data-prod-show="' + p.id + '"' + (joined ? '' : ' disabled title="Join first"') + '><i class="bx bx-show"></i> Show</button>') + '</div>';
+        if (where === 'lobby') return h;
+        // under the row: how many are left (− and +), and a limited-time price
+        h += '<div class="mt-prod-tools">';
+        if (isCounted) {
+            h += '<span class="mt-prod-stock' + (Number(p.stock) === 0 ? ' is-out' : '') + '" data-prod-left="' + p.id + '">' + (Number(p.stock) === 0 ? 'Sold out' : esc(p.stock) + ' left') + '</span>'
+                + '<button type="button" class="mt-icon-btn" data-prod-stock="-1" data-id="' + p.id + '" title="One sold: one less left"' + (Number(p.stock) === 0 || stockBusy ? ' disabled' : '') + '><i class="bx bx-minus"></i></button>'
+                + '<button type="button" class="mt-icon-btn" data-prod-stock="1" data-id="' + p.id + '" title="One more in stock"' + (stockBusy ? ' disabled' : '') + '><i class="bx bx-plus"></i></button>';
+        }
+        h += '<span class="mt-prod-gap"></span>';
+        if (sale) {
+            h += '<span class="mt-prod-sale-on"><i class="bx bx-time-five"></i> ' + esc(sale.price) + ' · <b data-prod-count="' + p.id + '">' + clock(sale.left) + '</b></span>'
+                + '<button type="button" class="btn btn-sm btn-outline-light" data-prod="endsale" title="Back to the normal price now">End it</button>';
+        } else {
+            h += '<button type="button" class="btn btn-sm btn-outline-light" data-prod-sale="' + p.id + '"' + (saleOpen === p.id ? ' aria-expanded="true"' : '') + '><i class="bx bx-time-five"></i> Limited-time price</button>';
+        }
+        h += '</div>';
+        if (saleOpen === p.id && !sale) {
+            h += '<div class="mt-prod-sale">'
+                + '<div class="row g-2"><div class="col-6"><label class="form-label small" for="mtSalePrice' + p.id + '">Sale price</label><input class="form-control form-control-sm" id="mtSalePrice' + p.id + '" data-prod-sale-f="price" maxlength="40" placeholder="e.g. ₱499" value="' + esc(saleForm.price) + '"></div>'
+                + '<div class="col-6"><label class="form-label small" for="mtSaleMins' + p.id + '">For</label><select class="form-select form-select-sm" id="mtSaleMins' + p.id + '" data-prod-sale-f="mins">' + O.opts(SALE_MINS, saleForm.mins) + '</select></div>'
+                + '<div class="col-12"><label class="form-label small" for="mtSaleAfter' + p.id + '">When the time is up</label><select class="form-select form-select-sm" id="mtSaleAfter' + p.id + '" data-prod-sale-f="after">' + O.opts(SALE_AFTER, saleForm.after) + '</select></div></div>'
+                + '<div class="small text-secondary mt-1">The card shows this price, the normal one struck out, and a countdown everyone sees.</div>'
+                + '<div class="d-flex gap-1 mt-2"><button type="button" class="btn btn-sm btn-primary flex-fill" data-prod-sale-go="' + p.id + '"' + (joined ? '' : ' disabled title="Join first"') + '><i class="bx bx-time-five"></i> ' + (on ? 'Start the price' : 'Show with this price') + '</button>'
+                + '<button type="button" class="btn btn-sm btn-outline-light" data-prod="salecancel">Cancel</button></div></div>';
+        }
+        return h;
     }
+    // the countdowns in the list go down every second (the panel is drawn again only when something changes)
+    setInterval(() => {
+        const els = document.querySelectorAll('[data-prod-count]');
+        if (!els.length) return;
+        const live = shown();
+        let over = false;
+        for (const el of els) {
+            const sale = live && live.id === Number(el.dataset.prodCount) ? saleAt(live, Meet.stageT()) : null;
+            if (sale) el.textContent = clock(sale.left);
+            else over = true;
+        }
+        if (over) render(true); // the price ended: its row says so
+    }, 1000);
     /** The body (inside: the Studio's section; lobby: the box before joining). */
     function panel(where) {
         if (!cfg) {
@@ -509,14 +877,17 @@
         let h = where === 'lobby'
             ? '<div class="small text-secondary mb-2">Optional: get them ready now, then show one during the meeting from <b>Studio › Products</b>.</div>'
             : '<div class="small text-secondary mb-2">Show one on the screen: everyone sees it, it is in the recording and the live video, and people here can click it.</div>';
-        h += '<div class="mt-prod-list">' + (P.list.length ? P.list.map((p) => row(p, on && on.id === p.id)).join('') : '<div class="small text-secondary">No products yet.</div>') + '</div>'
+        h += '<div class="mt-prod-list">' + (P.list.length ? P.list.map((p) => '<div class="mt-prod-item">' + row(p, on && on.id === p.id, where) + '</div>').join('') : '<div class="small text-secondary">No products yet.</div>') + '</div>'
             + '<div class="d-flex gap-1 mt-2"><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-prod="add"' + (P.list.length >= P.max ? ' disabled' : '') + '><i class="bx bx-plus"></i> Add a product</button>'
+            + (cfg.orders ? '<a class="btn btn-sm btn-outline-light" href="' + esc(cfg.orders) + '" target="_blank" rel="noopener" title="Everyone who typed a code: mark them paid and shipped"><i class="bx bx-receipt"></i> Orders</a>' : '')
             + '<a class="btn btn-sm btn-outline-light" href="' + esc(cfg.page) + '" target="_blank" rel="noopener" title="All your products, with their clicks"><i class="bx bx-list-ul"></i></a></div>';
         if (where !== 'lobby') {
             h += '<details class="mt-prod-looks mt-2"' + (lookOpen ? ' open' : '') + '><summary class="small">How it looks: ' + esc((STYLES.find(([v]) => v === look.style) || STYLES[0])[1]) + ', ' + esc((O.ANIMS.find(([v]) => v === look.anim) || O.ANIMS[0])[1].toLowerCase()) + '</summary><div class="row g-2 mt-1">'
                 + sel('style', 'Style', STYLES, look.style) + sel('look', 'Colours', O.LOOKS, look.look)
                 + sel('anim', 'Comes in', O.ANIMS, look.anim) + sel('pos', 'Where', O.POS, look.pos)
-                + sel('size', 'Size', O.SIZES, look.size) + sel('dur', 'Stays', DURS, look.dur) + '</div></details>';
+                + sel('size', 'Size', O.SIZES, look.size) + sel('dur', 'Stays', DURS, look.dur)
+                + sel('showStock', 'How many are left', STOCK_SHOW, look.showStock) + sel('stockAnim', 'Its animation', O.BADGE_ANIMS, look.stockAnim) + '</div>'
+                + '<div class="small text-secondary mt-2"><i class="bx bx-move"></i> To put it anywhere, add a <b>Product</b> box to a scene (Scenes › Add a source › Product) and drag it.</div></details>';
         }
         return h;
     }
@@ -577,10 +948,33 @@
     }
 
     document.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-prod], [data-prod-show], [data-prod-edit], [data-prod-del]');
+        const b = e.target.closest('[data-prod], [data-prod-show], [data-prod-edit], [data-prod-del], [data-prod-stock], [data-prod-sale], [data-prod-sale-go]');
         if (!b) return;
         const d = b.dataset;
-        if (d.prodShow) show(d.prodShow);
+        if (d.prodStock) changeStock(d.id, Number(d.prodStock));
+        else if (d.prodSale) {
+            saleOpen = saleOpen === Number(d.prodSale) ? null : Number(d.prodSale);
+            render(true);
+            setTimeout(() => {
+                const el = document.getElementById('mtSalePrice' + d.prodSale);
+                if (el) el.focus();
+            }, 30);
+        } else if (d.prodSaleGo) {
+            if (!String(saleForm.price || '').trim()) {
+                Meet.toast('info', 'Type the sale price first.');
+                return;
+            }
+            const on = shown();
+            if (on && on.id === Number(d.prodSaleGo)) setSale(saleForm);
+            else show(d.prodSaleGo, saleForm);
+            saleOpen = null;
+            render(true);
+        } else if (d.prod === 'endsale') {
+            setSale(null);
+        } else if (d.prod === 'salecancel') {
+            saleOpen = null;
+            render(true);
+        } else if (d.prodShow) show(d.prodShow);
         else if (d.prodEdit) edit(d.prodEdit);
         else if (d.prodDel) remove(d.prodDel);
         else if (d.prod === 'hide') hide();
@@ -599,6 +993,8 @@
     document.addEventListener('input', (e) => {
         const k = e.target.dataset && e.target.dataset.prodF;
         if (k && editing) editing[k] = e.target.value;
+        const f = e.target.dataset && e.target.dataset.prodSaleF;
+        if (f) saleForm[f] = f === 'mins' ? Number(e.target.value) || 10 : e.target.value;
     });
     document.addEventListener('change', async (e) => {
         const d = e.target.dataset || {};

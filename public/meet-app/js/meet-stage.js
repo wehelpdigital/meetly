@@ -1329,6 +1329,7 @@
         if (S.drawCallouts) S.drawCallouts(g, t);
         if (S.drawProduct) S.drawProduct(g, t);
         if (S.drawComment) S.drawComment(g, t);
+        if (S.drawCues) S.drawCues(g, t); // a pre-recorded webinar's auto-pilot (meet-autopilot.js)
         drawLogo(g);
         drawReactions(g, now);
         g.restore();
