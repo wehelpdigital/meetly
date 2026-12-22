@@ -12,7 +12,7 @@
     $v = fn (string $path) => \App\Services\Media\MediaStorage::versioned($path);
     $scripts = [
         'deck-app/js/deck-render.js', 'deck-app/js/deck-library.js', 'meet-app/js/meet-emoji.js',
-        'deck-app/js/deck-editor.js', 'deck-app/js/deck-editor-ui.js',
+        'deck-app/js/deck-editor.js', 'deck-app/js/deck-editor-panels.js', 'deck-app/js/deck-editor-ui.js',
     ];
 @endphp
 <!DOCTYPE html>

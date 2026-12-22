@@ -57,6 +57,8 @@ class DecksController extends Controller
         'smile', 'sparkles', 'square', 'sticky-note', 'strikethrough', 'table', 'text-align-center', 'text-align-end', 'text-align-start', 'trash-2',
         'triangle-alert', 'type', 'underline', 'undo-2', 'upload', 'wand-sparkles', 'x', 'zoom-in', 'zoom-out', 'arrow-down', 'arrow-up', 'grip-vertical',
         'panel-left', 'keyboard', 'spline', 'star', 'magnet', 'ruler',
+        'flip-horizontal-2', 'flip-vertical-2', 'align-horizontal-distribute-center', 'align-vertical-distribute-center', 'timer', 'arrow-right',
+        'film', 'sticker', 'ellipsis', 'minimize-2', 'circle-help', 'heading', 'refresh-cw', 'gallery-horizontal-end',
     ];
 
     public function __construct(private UsageMeter $usage) {}
