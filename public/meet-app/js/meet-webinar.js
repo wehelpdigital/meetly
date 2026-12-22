@@ -332,7 +332,7 @@
     Meet.on('signal', (s) => {
         const d = s.kind === 'event' && s.data;
         if (!d) return;
-        if (d.type === 'react' && Array.isArray(d.list)) {
+        if (d.type === 'react' && Array.isArray(d.list) && (Meet.room.settings || {}).guestsReact !== false) {
             const name = String(d.name || '').slice(0, 80);
             d.list.slice(0, 12).forEach((e, i) => setTimeout(() => Meet.stage.react(Meet.emoji ? Meet.emoji.clip(String(e)) : Array.from(String(e)).slice(0, 10).join(''), name), i * 180));
         } else if (d.type === 'quiet' && !Meet.isHost()) {

@@ -41,6 +41,9 @@ abstract class OwnedRoomsController extends Controller
     /** What one is called: "Meeting". */
     protected const NOUN = '';
 
+    /** What guests may do, switched in the form's "More guest controls" (MeetRoom::DEFAULT_SETTINGS). */
+    private const GUEST_CONTROLS = ['guestsUnmute', 'guestsCamera', 'guestsHand', 'guestsReact', 'guestsRename', 'guestsPrivate'];
+
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
@@ -161,6 +164,12 @@ abstract class OwnedRoomsController extends Controller
             'lobby' => 'nullable|boolean',
             'muteOnEntry' => 'nullable|boolean',
             'guestsScreen' => 'nullable|boolean',
+            'guestsUnmute' => 'nullable|boolean',
+            'guestsCamera' => 'nullable|boolean',
+            'guestsHand' => 'nullable|boolean',
+            'guestsReact' => 'nullable|boolean',
+            'guestsRename' => 'nullable|boolean',
+            'guestsPrivate' => 'nullable|boolean',
         ], $messages + [
             'title.required' => 'Give the '.$noun.' a name.',
             'title.max' => 'The name can be 150 characters at most.',
@@ -181,7 +190,7 @@ abstract class OwnedRoomsController extends Controller
             'lobby' => $request->boolean('lobby'),
             'muteOnEntry' => $request->boolean('muteOnEntry'),
             'guestsScreen' => $request->boolean('guestsScreen'),
-        ], $room ? $room->settingsArray() : []);
+        ] + $this->guestControls($request), $room ? $room->settingsArray() : []);
 
         // the page's own fields come first: they may decide the length too (a pre-recorded webinar's video)
         return $this->kind($request, $settings) + [
@@ -191,6 +200,24 @@ abstract class OwnedRoomsController extends Controller
             'scheduledAt' => $scheduledAt,
             'durationMinutes' => $request->filled('duration') ? (int) $request->input('duration') : ($scheduledAt ? 60 : null),
         ];
+    }
+
+    /**
+     * The form's "More guest controls" (each sends 0 or 1): what guests may do. One the form did not send keeps
+     * what the room has (a new room: on).
+     *
+     * @return array<string, bool>
+     */
+    private function guestControls(Request $request): array
+    {
+        $out = [];
+        foreach (self::GUEST_CONTROLS as $key) {
+            if ($request->has($key)) {
+                $out[$key] = $request->boolean($key);
+            }
+        }
+
+        return $out;
     }
 
     private function orBack(RoomValidator $v, ?MeetRoom $room): void
@@ -245,6 +272,12 @@ abstract class OwnedRoomsController extends Controller
                 'lobby' => (bool) $settings['lobby'],
                 'muteOnEntry' => (bool) $settings['muteOnEntry'],
                 'guestsScreen' => (bool) $settings['guestsScreen'],
+                'guestsUnmute' => (bool) $settings['guestsUnmute'],
+                'guestsCamera' => (bool) $settings['guestsCamera'],
+                'guestsHand' => (bool) $settings['guestsHand'],
+                'guestsReact' => (bool) $settings['guestsReact'],
+                'guestsRename' => (bool) $settings['guestsRename'],
+                'guestsPrivate' => (bool) $settings['guestsPrivate'],
                 'booked' => $r->bookingId !== null,
                 'action' => route(static::AREA.'.update', $r->id),
             ],

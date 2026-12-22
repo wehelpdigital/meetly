@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Media\MediaStorage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -13,6 +14,9 @@ use Illuminate\Support\Str;
  * file, downloaded through a signed link that lasts a day) or social (a
  * comment under the room's live video, source: facebook | youtube, shown in
  * the chat when the host chose so: App\Services\Streaming\LiveComments).
+ *
+ * A private message (toPeerId) reaches only its sender and that one person:
+ * not the other hosts, not the webinar's feed, never the stage.
  */
 class MeetMessage extends MeetModel
 {
@@ -21,11 +25,28 @@ class MeetMessage extends MeetModel
     /** How long a shared file's download link works (hours); every poll hands out a fresh one. */
     public const FILE_LINK_HOURS = 24;
 
-    protected $fillable = ['roomId', 'participantId', 'peerId', 'name', 'body', 'kind', 'mediaId', 'uid', 'source', 'delete_status'];
+    protected $fillable = ['roomId', 'participantId', 'peerId', 'toPeerId', 'toName', 'name', 'body', 'kind', 'mediaId', 'uid', 'source', 'delete_status'];
 
     protected function casts(): array
     {
         return ['roomId' => 'integer', 'participantId' => 'integer', 'mediaId' => 'integer'];
+    }
+
+    /** The messages $peerId may read: everyone's, and the private ones they sent or got. */
+    public function scopeVisibleTo(Builder $query, string $peerId): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNull('toPeerId')->orWhere('toPeerId', $peerId)->orWhere('peerId', $peerId));
+    }
+
+    /** The messages for everyone (no private ones). */
+    public function scopeForEveryone(Builder $query): Builder
+    {
+        return $query->whereNull('toPeerId');
+    }
+
+    public function isPrivate(): bool
+    {
+        return $this->toPeerId !== null;
     }
 
     public function media(): BelongsTo
@@ -49,6 +70,10 @@ class MeetMessage extends MeetModel
         }
         if ($this->kind === 'social') {
             $out['source'] = $this->source;
+        }
+        if ($this->isPrivate()) {
+            $out['to'] = $this->toPeerId;
+            $out['toName'] = $this->toName;
         }
 
         return $out;

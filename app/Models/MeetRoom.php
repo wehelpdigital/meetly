@@ -62,6 +62,12 @@ class MeetRoom extends MeetModel
         'autoStage' => false,     // webinars: raised hands come to the stage by themselves as seats free up
         'guestsDraw' => true,     // guests may draw on the whiteboard
         'guestsFiles' => true,    // guests may share files in the chat
+        'guestsUnmute' => true,   // guests may turn their microphone on (off: theirs goes off and stays off)
+        'guestsCamera' => true,   // guests may turn their camera on (off: theirs goes off and stays off)
+        'guestsReact' => true,    // guests may send reactions
+        'guestsHand' => true,     // guests may raise their hand
+        'guestsRename' => true,   // guests may change their own name
+        'guestsPrivate' => true,  // guests may write privately to other guests (to the hosts they always may; not in webinars)
     ];
 
     protected $fillable = [

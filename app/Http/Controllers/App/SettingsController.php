@@ -7,6 +7,7 @@ use App\Jobs\SyncClientToAxis;
 use App\Services\Account\AccountDeletion;
 use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
+use App\Support\BannedWords;
 use App\Support\JoinBrand;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,8 @@ use Illuminate\View\View;
 
 /**
  * Profile, password, the brand (the Live Studio's in the meeting room and the join, registration and booking pages': App\Support\JoinBrand),
- * where recordings are saved (Google Drive or Dropbox: CloudSaveController does the connecting), and deleting the account.
+ * where recordings are saved (Google Drive or Dropbox: CloudSaveController does the connecting), the banned words of every
+ * room's chat (App\Support\BannedWords), and deleting the account.
  */
 class SettingsController extends Controller
 {
@@ -26,7 +28,7 @@ class SettingsController extends Controller
         return $this->page($request, $cloud, 'profile');
     }
 
-    /** The settings page with one of its tabs open (profile, password, brand, recordings, delete). */
+    /** The settings page with one of its tabs open (profile, password, brand, chat, recordings, delete). */
     public function page(Request $request, CloudSave $cloud, string $tab): View
     {
         return view('app.settings', [
@@ -34,6 +36,8 @@ class SettingsController extends Controller
             'brand' => $request->user()->brandSettings(),
             'drive' => $cloud->drive($request->user()),
             'apps' => CloudSave::apps(),
+            'bannedWords' => BannedWords::forUser($request->user()),
+            'bannedStarter' => $request->user()->chat_banned_words === null,
             'tab' => $tab,
         ]);
     }
@@ -126,6 +130,34 @@ class SettingsController extends Controller
         $user->forceFill(['brand' => $brand])->save();
 
         return redirect()->to(route('settings.index').'#brand')->with('success', 'Brand saved. Your next meeting and your guest pages use it.');
+    }
+
+    /**
+     * The banned words of every room's chat and live comments: the owner's own list (empty: none), or back to
+     * Meetly's starter list.
+     */
+    public function chat(Request $request): RedirectResponse
+    {
+        $data = $request->validateWithBag('chat', [
+            'banned_words' => ['nullable', 'string', 'max:20000'],
+            'reset' => ['nullable', 'boolean'],
+        ], ['banned_words.max' => 'That is too long: keep it to '.BannedWords::MAX.' words or phrases.']);
+        $user = $request->user();
+        $back = redirect()->to(route('settings.index').'#chat');
+
+        if ($request->boolean('reset')) {
+            $user->forceFill(['chat_banned_words' => null])->save();
+
+            return $back->with('success', 'Back to Meetly’s starter list of banned words.');
+        }
+
+        $typed = array_filter(array_map('trim', preg_split('/[\r\n,]+/u', (string) ($data['banned_words'] ?? '')) ?: []));
+        $words = BannedWords::parse($data['banned_words'] ?? '');
+        $user->forceFill(['chat_banned_words' => $words])->save();
+        $left = count(array_unique(array_map('mb_strtolower', $typed))) - count($words);
+
+        return $back->with('success', ($words ? 'Banned words saved ('.count($words).').' : 'No banned words now: the chat shows everything.')
+            .($left > 0 ? ' '.$left.' left out: longer than '.BannedWords::LENGTH.' letters, or over '.BannedWords::MAX.' in all.' : ''));
     }
 
     public function destroy(Request $request, AccountDeletion $deletion): RedirectResponse

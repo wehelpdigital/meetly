@@ -43,9 +43,9 @@
     // ------------------------------------------------------------------
 
     let bannedKey = '', bannedRe = null;
-    /** Has $text a banned word ($list, or the room's)? */
+    /** Has $text a banned word ($list, or the room's and its owner's: Settings > Chat)? */
     function banned(text, list) {
-        list = list || social().banned || [];
+        list = (C.bannedWords || []).concat(list || social().banned || []);
         const key = list.join('\n');
         if (key !== bannedKey) {
             bannedKey = key;
@@ -277,7 +277,7 @@
     });
 
     Meet.on('chat', (m) => {
-        if (!m || m.kind === 'system' || m.kind === 'file' || m.kind === 'social' || !m.body) return;
+        if (!m || m.to || m.kind === 'system' || m.kind === 'file' || m.kind === 'social' || !m.body) return; // private messages never go on the screen
         const key = 'm' + (m.uid || m.id);
         const mine = m.peerId && m.peerId === Meet.me.peerId;
         const c = { key, source: 'meetly', name: m.name || 'Someone', body: String(m.body), at: m.at || Meet.now(), mine };
@@ -417,9 +417,9 @@
             + sel('anim', 'Comes in', O.ANIMS, so.anim) + sel('pos', 'Where', O.POS, so.pos)
             + sel('size', 'Size', O.SIZES, so.size) + sel('dur', 'Stays', DURS, so.dur) + '</div>'
             + '<label class="form-check form-switch mt-3"><input class="form-check-input" type="checkbox" data-cm-set="toChat"' + (so.toChat ? ' checked' : '') + '><span class="form-check-label small">Put Facebook and YouTube comments in this meeting’s chat, so everyone here can read them</span></label>'
-            + '<label class="form-label small mt-3" for="mtCmBanned">Banned words <span class="text-secondary">(never on the screen or in the chat)</span></label>'
+            + '<label class="form-label small mt-3" for="mtCmBanned">Banned words for this room <span class="text-secondary">(never on the screen; covered in the chat)</span></label>'
             + '<textarea class="form-control form-control-sm" id="mtCmBanned" data-cm-banned="1" rows="2" maxlength="6000" placeholder="One per line, or with commas">' + esc((so.banned || []).join(', ')) + '</textarea>'
-            + '<div class="small text-secondary mt-1">Whole words, whatever their capitals. A comment with one stays here, faded, and never shows.</div>';
+            + '<div class="small text-secondary mt-1">Whole words, whatever their capitals. A comment with one stays here, faded, and never shows. Your account’s list (Settings › Chat) counts too.</div>';
     }
 
     function headHtml() {

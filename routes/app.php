@@ -38,6 +38,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/settings/profile', [SettingsController::class, 'profile'])->name('settings.profile');
     Route::put('/settings/password', [SettingsController::class, 'password'])->name('settings.password');
     Route::put('/settings/brand', [SettingsController::class, 'brand'])->name('settings.brand');
+    Route::put('/settings/chat', [SettingsController::class, 'chat'])->name('settings.chat');
     Route::delete('/settings/account', [SettingsController::class, 'destroy'])->name('settings.destroy');
 
     // Live streaming (paid plans): Meetly Streamer's licence code, the account's own Facebook app and Google

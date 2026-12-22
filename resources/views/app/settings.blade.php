@@ -1,12 +1,13 @@
 @php
     use App\Services\Media\MediaStorage;
+    use App\Support\BannedWords;
     use App\Support\JoinBrand;
     $logoUrl = ! empty($brand['logoPath']) ? MediaStorage::assetUrl($brand['logoPath']) : null;
-    $tabs = ['profile' => ['Profile', 'user-round'], 'password' => ['Password', 'key-round'], 'brand' => ['Brand', 'palette'], 'recordings' => ['Recordings', 'cloud-upload'], 'delete' => ['Delete account', 'trash-2']];
+    $tabs = ['profile' => ['Profile', 'user-round'], 'password' => ['Password', 'key-round'], 'brand' => ['Brand', 'palette'], 'chat' => ['Chat', 'message-square-warning'], 'recordings' => ['Recordings', 'cloud-upload'], 'delete' => ['Delete account', 'trash-2']];
     $firstError = collect(array_keys($tabs))->first(fn ($bag) => $errors->getBag($bag)->any());
     $tab = $tab ?? 'profile';
 @endphp
-<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, password, your brand, and where your recordings are saved.">
+<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, password, your brand, the chat's banned words, and where your recordings are saved.">
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]"
         x-data="{ tab: @js($firstError ?? $tab) }"
         x-init="if (@js(array_keys($tabs)).includes(location.hash.slice(1))) tab = location.hash.slice(1)"
@@ -205,6 +206,41 @@
                                 <p class="mt-1 text-xs text-white/60">Thanks for joining!</p>
                             </div>
                             <p class="mt-2 text-xs text-ink-500">Everyone sees it when they leave or you end the meeting.</p>
+                        </div>
+                    </form>
+                </x-ui.card>
+            </section>
+
+            {{-- Chat: the banned words of every meeting's and webinar's chat --}}
+            <section id="chat" x-show="tab === 'chat'" x-cloak class="scroll-mt-24">
+                <x-ui.card>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-lg font-bold text-ink-900">Banned words</h2>
+                        @if ($bannedStarter)
+                            <span class="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">Meetly’s starter list</span>
+                        @endif
+                    </div>
+                    <p class="mt-1 text-sm text-ink-600">In all your meetings and webinars these words are covered in the chat (<span class="font-mono">****</span>), and Facebook or YouTube comments with them stay off the screen and out of the chat.</p>
+                    @if ($bannedStarter)
+                        <p class="mt-2 text-sm text-ink-600">We filled it in for you: swear words and insults in English and Filipino, and the usual money-scam phrases. Change it any way you like.</p>
+                    @endif
+                    @php $bannedError = $errors->getBag('chat')->first('banned_words'); @endphp
+                    <form method="POST" action="{{ route('settings.chat') }}" class="mt-6 space-y-4">
+                        @csrf @method('PUT')
+                        <div>
+                            <label for="banned_words" class="field-label">Words and phrases <span class="font-normal text-ink-500">(one per line, or with commas)</span></label>
+                            <textarea id="banned_words" name="banned_words" rows="10" class="field font-mono text-sm{{ $bannedError ? ' ring-red-400' : '' }}" spellcheck="false" @if ($bannedError) aria-invalid="true" aria-describedby="banned_words-error" @endif>{{ old('banned_words', implode("\n", $bannedWords)) }}</textarea>
+                            @if ($bannedError)
+                                <p id="banned_words-error" class="field-error">{{ $bannedError }}</p>
+                            @else
+                                <p class="field-hint">Whole words only: “ass” doesn’t cover “class”. Capitals don’t matter. Up to {{ BannedWords::MAX }}, {{ BannedWords::LENGTH }} letters each. A meeting can add its own in the room, under Comments › Banned words.</p>
+                            @endif
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <x-ui.button type="submit" icon="check">Save banned words</x-ui.button>
+                            @unless ($bannedStarter)
+                                <x-ui.button type="submit" variant="ghost" icon="rotate-ccw" name="reset" value="1" formnovalidate>Reset to the starter list</x-ui.button>
+                            @endunless
                         </div>
                     </form>
                 </x-ui.card>

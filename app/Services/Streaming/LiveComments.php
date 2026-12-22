@@ -12,6 +12,7 @@ use App\Models\StreamDestination;
 use App\Models\User;
 use App\Services\Meet\MeetRooms;
 use App\Services\Selling\Products;
+use App\Support\BannedWords;
 use App\Support\SafeErrors;
 use App\Support\StreamPlatforms;
 use Illuminate\Support\Carbon;
@@ -31,7 +32,8 @@ use Throwable;
  *
  * The room's stage keeps the host's choices (scene.social, meet-comments.js):
  *   toChat  show the comments in the meeting's chat
- *   banned  words that keep a comment off the screen and out of the chat (it stays in the host's list, greyed)
+ *   banned  words that keep a comment off the screen and out of the chat (it stays in the host's list, greyed);
+ *           the owner's own list (Settings > Chat, App\Support\BannedWords) counts too
  *
  * A comment that is a product's code (App\Services\Selling\Products) gets the
  * product's link back: a private message on Facebook where the app may send
@@ -60,7 +62,7 @@ final class LiveComments
     }
 
     /**
-     * The host's choices from the room's stage.
+     * The host's choices from the room's stage; the banned words are the room's and its owner's (Settings > Chat).
      *
      * @return array{toChat: bool, banned: list<string>}
      */
@@ -76,20 +78,15 @@ final class LiveComments
             }
         }
 
+        $banned = array_merge(BannedWords::forUser($room?->owner), $banned);
+
         return ['toChat' => (bool) ($social['toChat'] ?? false), 'banned' => array_values(array_unique($banned))];
     }
 
     /** Has $text one of the banned words (or phrases), as a whole word, whatever its capitals? */
     public static function hasBanned(string $text, array $banned): bool
     {
-        $text = mb_strtolower($text);
-        foreach ($banned as $word) {
-            if (preg_match('/(?<![\p{L}\p{N}])'.preg_quote($word, '/').'(?![\p{L}\p{N}])/u', $text)) {
-                return true;
-            }
-        }
-
-        return false;
+        return BannedWords::has($text, $banned);
     }
 
     /** Reads each platform whose turn it is, while the live video is on. */

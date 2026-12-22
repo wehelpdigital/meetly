@@ -412,7 +412,7 @@
         feed.changed = true;
     }
     Meet.on('chat', (m, from) => {
-        if (from !== 'server' || news.chat.some((x) => x.id === m.id)) return;
+        if (from !== 'server' || m.to || news.chat.some((x) => x.id === m.id)) return; // a private message never goes to the audience's feed
         news.chat.push(m);
         if (news.chat.length > 40) news.chat.shift();
         mark();

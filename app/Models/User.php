@@ -22,7 +22,7 @@ use Illuminate\Notifications\Notifiable;
  * with Plans::unlimited() whatever plan they hold, while planKey() stays their real plan for
  * billing and DS AXIS. Bigger webinars use webinar time, as on any plan.
  */
-#[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'last_seen_at', 'axis_synced_at'])]
+#[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'chat_banned_words', 'last_seen_at', 'axis_synced_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -44,6 +44,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_seen_at' => 'datetime',
             'axis_synced_at' => 'datetime',
             'brand' => 'array',
+            'chat_banned_words' => 'array',
             'is_admin' => 'boolean',
         ];
     }

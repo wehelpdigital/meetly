@@ -11,6 +11,7 @@ use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetThemes;
 use App\Services\Meet\RecordedWebinars;
 use App\Services\Meet\WebinarStage;
+use App\Support\BannedWords;
 use App\Support\JoinBrand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -126,6 +127,8 @@ class MeetRoomController extends Controller
             'themes' => $themes,
             'fonts' => MeetThemes::FONTS,
             'settings' => array_merge($room->settingsArray(), ['maxPeople' => MeetRooms::maxPeople($room)]),
+            // the owner's banned words (Settings > Chat): every page covers them in the chat, the server does too
+            'bannedWords' => BannedWords::forUser($owner),
             'plan' => ['key' => $plan['key'], 'name' => $plan['name'], 'maxMeetingMinutes' => (int) $plan['maxMeetingMinutes']],
             'watermark' => MeetRooms::carriesMark($room),
             'segmenter' => [

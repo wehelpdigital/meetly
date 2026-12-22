@@ -23,6 +23,7 @@ use App\Services\Meet\WebinarCast;
 use App\Services\Meet\WebinarStage;
 use App\Services\Selling\Products;
 use App\Services\Streaming\LiveStreams;
+use App\Support\BannedWords;
 use App\Support\Plans;
 use App\Support\SafeErrors;
 use Illuminate\Http\JsonResponse;
@@ -57,6 +58,12 @@ use Throwable;
  * (WebinarStage) the audience raises / lowers a hand, answers an invite
  * (accept / decline) or steps back; hosts and co-hosts bring people up, send
  * them back and lower hands. Who may publish is checked here.
+ *
+ * Chat: a message may be private (to: a peerId), for its sender and that one
+ * person only; guests write privately to the hosts, and to other guests in a
+ * meeting while settings.guestsPrivate is on. The owner's banned words and the
+ * room's own are covered ("****", App\Support\BannedWords). What guests may
+ * do (settings.guestsHand, guestsReact, guestsRename) is checked here too.
  */
 class MeetApiController extends Controller
 {
@@ -250,6 +257,9 @@ class MeetApiController extends Controller
 
         $touch = ['lastSeenAt' => $now];
         $meta = $request->input('meta');
+        if (is_array($meta) && ! empty($meta['hand']) && ! $p->isHost() && ! $room->settingsArray()['guestsHand']) {
+            $meta['hand'] = false; // the host turned raised hands off
+        }
         if (is_array($meta)) {
             $json = json_encode($meta, JSON_UNESCAPED_UNICODE);
             if ($json === false || strlen($json) > self::META_MAX) {
@@ -361,7 +371,7 @@ class MeetApiController extends Controller
             'participants' => $participants,
             'waiting' => $waiting,
             'signals' => $signals,
-            'chat' => $this->newMessages($room, max(0, (int) $request->input('chat', 0))),
+            'chat' => $this->newMessages($room, $p, max(0, (int) $request->input('chat', 0))),
             'scene' => $scene,
             'sceneVersion' => (int) $room->sceneVersion,
             'room' => MeetRooms::state($room, $p),
@@ -397,7 +407,7 @@ class MeetApiController extends Controller
             'status' => 'in',
             'role' => $p->role,
             'epochMs' => (int) $room->epochMs,
-            'chat' => $this->newMessages($room, max(0, (int) $request->input('chat', 0))),
+            'chat' => $this->newMessages($room, $p, max(0, (int) $request->input('chat', 0))),
             'room' => MeetRooms::state($room, $p),
             'limit' => $limit,
             'stage' => $this->stageOf($room, $p),
@@ -430,13 +440,14 @@ class MeetApiController extends Controller
     }
 
     /**
-     * The chat after message $after; on the first poll (0) the last 50 of this session (files with their library row).
+     * The chat after message $after that $p may read (everyone's, and their own private ones); on the first
+     * poll (0) the last 50 of this session (files with their library row).
      *
      * @return list<array<string, mixed>>
      */
-    private function newMessages(MeetRoom $room, int $after): array
+    private function newMessages(MeetRoom $room, MeetParticipant $p, int $after): array
     {
-        $messages = MeetMessage::active()->with('media')->where('roomId', $room->id);
+        $messages = MeetMessage::active()->with('media')->where('roomId', $room->id)->visibleTo((string) $p->peerId);
         if ($after > 0) {
             $messages = $messages->where('id', '>', $after)->orderBy('id')->limit(100)->get();
         } else {
@@ -478,6 +489,9 @@ class MeetApiController extends Controller
             $data = self::field($s, 'data');
             if ($kind === 'event' && ! $p->isHost() && in_array(self::field($data, 'type'), self::HOST_EVENTS, true)) {
                 return $this->fail('Only a host can send that.', 403);
+            }
+            if ($kind === 'event' && ! $p->isHost() && self::field($data, 'type') === 'react' && ! $room->settingsArray()['guestsReact']) {
+                return $this->fail('The host turned off reactions.', 403);
             }
             $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             if ($json === false || strlen($json) > self::SIGNAL_MAX) {
@@ -534,22 +548,61 @@ class MeetApiController extends Controller
                 return $this->ok(['message' => $same->toClient()]);
             }
         }
+        // a private message: only its sender and this person get it
+        $to = null;
+        if ($request->filled('to')) {
+            $to = $this->privateTo($room, $p, $request->input('to'));
+            if ($to instanceof JsonResponse) {
+                return $to;
+            }
+        }
+        // the owner's banned words (Settings > Chat) and the room's own are covered: "****"
+        $body = BannedWords::mask($body, BannedWords::forRoom($room));
         $m = MeetMessage::create([
             'roomId' => $room->id,
             'participantId' => $p->id,
             'peerId' => $p->peerId,
+            'toPeerId' => $to?->peerId,
+            'toName' => $to?->name,
             'name' => $p->name,
             'body' => $body,
             'kind' => 'chat',
             'uid' => $uid !== '' ? $uid : null,
             'delete_status' => 'active',
         ]);
+        if ($to) {
+            return $this->ok(['message' => $m->toClient()]); // private: no feed, no product link
+        }
         $this->passChatOn($room);
 
         // a product's code (paid plans): the sender's page shows its card with the link
         $product = app(Products::class)->answerChat($room, $p, $body);
 
         return $this->ok(['message' => $m->toClient()] + ($product ? ['product' => $product] : []));
+    }
+
+    /**
+     * Who a private message from $p goes to: someone in the room now. Guests write to the hosts; to another
+     * guest only in a meeting, and while the host allows it (settings.guestsPrivate).
+     */
+    private function privateTo(MeetRoom $room, MeetParticipant $p, mixed $peerId): MeetParticipant|JsonResponse
+    {
+        $to = is_string($peerId) && strlen($peerId) <= 36 && $peerId !== $p->peerId
+            ? MeetParticipant::inRoom($room->id)->present()->where('peerId', $peerId)->first()
+            : null;
+        if (! $to) {
+            return $this->fail('That person is not here any more, so the message was not sent.', 404);
+        }
+        if (! $p->isHost() && ! $to->isHost()) {
+            if ($room->isWebinar()) {
+                return $this->fail('In a webinar you can write privately to the hosts only.', 403);
+            }
+            if (! $room->settingsArray()['guestsPrivate']) {
+                return $this->fail('The host turned off private messages between guests. You can still write to the hosts.', 403);
+            }
+        }
+
+        return $to;
     }
 
     /** A pre-recorded webinar has no host page to pass the chat on to its audience: the server writes their feed. */
@@ -789,6 +842,9 @@ class MeetApiController extends Controller
 
         switch ($action) {
             case 'hand':
+                if (! $p->isHost() && ! $room->settingsArray()['guestsHand']) {
+                    return $this->fail('The host turned off raised hands.', 403);
+                }
                 if (MeetRooms::canPublish($room, $p)) {
                     return $this->fail('You can already talk: no need to raise your hand.', 409);
                 }
@@ -888,6 +944,9 @@ class MeetApiController extends Controller
         }
         if (! in_array($p->status, ['in', 'waiting'], true)) {
             return $this->fail('You are not in this meeting.', 403);
+        }
+        if (! $p->isHost() && ! $room->settingsArray()['guestsRename'] && MeetRooms::clean($request->input('name'), 80) !== $p->name) {
+            return $this->fail('The host turned off name changes for guests.', 403);
         }
         $failed = $this->rename($room, $p, $request, $p);
 
