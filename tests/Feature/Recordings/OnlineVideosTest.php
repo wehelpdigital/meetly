@@ -211,7 +211,7 @@ class OnlineVideosTest extends TestCase
     {
         $owner = User::factory()->create();
 
-        $online = $this->actingAs($owner)->get(route('editor'))->assertOk()->viewData('config')['online'];
+        $online = $this->actingAs($owner)->get(route('editor', ['frame' => 1]))->assertOk()->viewData('config')['online'];
 
         $this->assertSame(route('videos.store'), $online['store']);
         $this->assertSame(route('media.upload.start'), $online['routes']['uploadStart']);

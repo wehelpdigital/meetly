@@ -47,7 +47,7 @@ class VideoEditorYouTubeTest extends TestCase
         $this->channel(['name' => 'Somebody else’s channel']);
         StreamDestination::factory()->facebookPage()->create(['user_id' => $user->id, 'name' => 'Lia’s Page']);
 
-        $response = $this->actingAs($user)->get(route('editor'))->assertOk();
+        $response = $this->actingAs($user)->get(route('editor', ['frame' => 1]))->assertOk();
         $config = $response->viewData('config');
 
         $this->assertSame(['Another channel', 'Coach Lia'], array_column($config['youtube'], 'name'));
@@ -58,7 +58,7 @@ class VideoEditorYouTubeTest extends TestCase
         $response->assertDontSee($channel->access_token, false)->assertDontSee($channel->refresh_token, false);
 
         CloudApp::factory()->create();
-        $this->assertSame(route('cloud.index'), $this->get(route('editor'))->viewData('config')['routes']['connectCloud']);
+        $this->assertSame(route('cloud.index'), $this->get(route('editor', ['frame' => 1]))->viewData('config')['routes']['connectCloud']);
     }
 
     public function test_a_free_plan_video_goes_to_the_chosen_channel_and_is_checked_there(): void

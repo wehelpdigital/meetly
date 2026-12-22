@@ -1,4 +1,4 @@
-{{-- Shared <head> bits: charset, viewport, CSRF, icons, fonts and the Vite bundle. --}}
+{{-- Shared <head> bits: charset, viewport, CSRF, icons, fonts, the Vite bundle, and the window every dropdown opens (meet-choices.js). --}}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -9,3 +9,4 @@
 <link rel="manifest" href="{{ asset('site.webmanifest') }}">
 @fonts
 @vite(['resources/css/app.css', 'resources/js/app.js'])
+<script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-choices.js') }}" defer></script>

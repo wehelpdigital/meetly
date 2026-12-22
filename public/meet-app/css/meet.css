@@ -175,6 +175,20 @@ h1, h2, h3, h4, h5, h6, p { margin-top: 0; }
 .dropdown-item:hover, .dropdown-item:focus-visible { background: rgba(255, 255, 255, .08); color: #fff; }
 .dropdown-item.text-danger { color: #ff8a7e !important; }
 .dropdown-header { margin: 0; padding: 6px 10px 4px; font-size: 12px; font-weight: 700; color: var(--mt-sub); }
+/* every menu opens as a window of its choices: in the middle over the dimmed room, a sheet from the bottom on a
+   phone; in the top layer (a popover), titled with its button's name (meet-core.js) */
+.dropdown-menu.is-sheet { position: fixed !important; inset: 0 !important; z-index: 85; width: min(420px, calc(100vw - 32px)); min-width: 0; max-width: none; height: fit-content; max-height: min(600px, calc(100dvh - 32px)); margin: auto !important; padding: 10px; overflow-y: auto; overscroll-behavior: contain; border-radius: 20px; transform: none; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .8); animation: mt-sheet-in .16s ease-out; }
+.dropdown-menu.is-sheet:not(.show) { display: none; }
+.dropdown-menu.is-sheet::backdrop { background: rgba(3, 4, 12, .6); }
+.dropdown-menu.is-sheet[data-sheet-title]::before { content: attr(data-sheet-title); display: block; padding: 8px 10px 10px; font-size: 16px; font-weight: 800; color: var(--mt-text); }
+.dropdown-menu.is-sheet > .dropdown-header { padding: 8px 10px 10px; font-size: 16px; font-weight: 800; color: var(--mt-text); }
+.dropdown-menu.is-sheet .dropdown-item { min-height: 46px; padding: 10px 12px; font-size: 15px; white-space: normal; }
+@media (max-width: 640px) {
+    .dropdown-menu.is-sheet { top: auto !important; width: 100%; max-height: 85dvh; margin: auto 0 0 !important; border-radius: 22px 22px 0 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); animation-name: mt-sheet-up; }
+}
+@keyframes mt-sheet-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes mt-sheet-up { from { transform: translateY(40%); } }
+@media (prefers-reduced-motion: reduce) { .dropdown-menu.is-sheet { animation: none; } }
 
 /* the dialog */
 .modal { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }

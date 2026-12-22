@@ -32,6 +32,7 @@
     <link rel="stylesheet" href="{{ $v('meet-app/vendor/boxicons/boxicons.min.css') }}">
     <link rel="stylesheet" href="{{ $v('meet-app/css/meet-emoji.css') }}">
     <link rel="stylesheet" href="{{ $v('deck-app/css/deck-editor.css') }}">
+    <script src="{{ $v('meet-app/js/meet-choices.js') }}" defer></script>{{-- every dropdown opens a window of its choices --}}
 </head>
 <body class="dk-body">
     <div id="dk"><p class="dk-boot">Opening the deck…</p></div>

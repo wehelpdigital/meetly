@@ -91,16 +91,18 @@
             </div>
             @if ($valid->isNotEmpty())
                 @if ($certificates['days']->count() > 1)
-                    <div x-data="{ open: false }" class="relative" x-on:click.outside="open = false">
-                        <button type="button" class="btn btn-light btn-sm" x-on:click="open = !open"><x-lucide-calendar-days class="size-3.5" /> Print one day</button>
-                        <div x-show="open" x-cloak class="absolute right-0 z-10 mt-1 w-56 rounded-xl bg-white p-1.5 shadow-lift ring-1 ring-ink-100">
+                    {{-- the days to choose from open as a window, like every menu --}}
+                    <button type="button" class="btn btn-light btn-sm" x-on:click="$dispatch('open-modal', 'print-one-day')" aria-haspopup="dialog"><x-lucide-calendar-days class="size-3.5" /> Print one day</button>
+                    <x-ui.modal name="print-one-day" title="Print one day" max-width="sm:max-w-sm">
+                        <p class="-mt-2 mb-3 text-sm text-ink-600">The certificates given on the day you pick open in a new tab, ready to print.</p>
+                        <div class="grid gap-0.5">
                             @foreach ($certificates['days'] as $day => $count)
-                                <a href="{{ route('meetings.certificates.print', ['room' => $room->id, 'date' => $day]) }}" target="_blank" rel="noopener" class="flex justify-between rounded-lg px-3 py-2 text-sm text-ink-700 hover:bg-ink-50">
-                                    <span>{{ \Illuminate\Support\Carbon::parse($day)->format('D, M j, Y') }}</span><span class="text-ink-500">{{ $count }}</span>
+                                <a href="{{ route('meetings.certificates.print', ['room' => $room->id, 'date' => $day]) }}" target="_blank" rel="noopener" x-on:click="$dispatch('close-modal', 'print-one-day')" class="flex min-h-12 items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-[15px] font-semibold text-ink-700 hover:bg-ink-50">
+                                    <span>{{ \Illuminate\Support\Carbon::parse($day)->format('D, M j, Y') }}</span><span class="text-sm font-medium text-ink-500">{{ $count }} {{ \Illuminate\Support\Str::plural('certificate', $count) }}</span>
                                 </a>
                             @endforeach
                         </div>
-                    </div>
+                    </x-ui.modal>
                 @endif
                 <x-ui.button size="sm" icon="printer" :href="route('meetings.certificates.print', $room->id)" target="_blank" rel="noopener" data-print-all>Print all</x-ui.button>
             @endif

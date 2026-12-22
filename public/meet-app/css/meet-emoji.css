@@ -13,6 +13,11 @@
     animation: mtEmoIn .14s ease-out;
 }
 .mt-emoji[hidden] { display: none; }
+/* a window in the middle of the dimmed page, a sheet from the bottom on a phone (meet-emoji.js place()); shown as a
+   popover, whose own placing (inset, margin, padding) is put back here */
+.mt-emoji { right: auto; bottom: auto; margin: 0; padding: 0; }
+.mt-emoji::backdrop { background: rgba(3, 4, 12, .6); }
+.mt-emoji.is-sheet { max-width: none; border-radius: 22px 22px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
 @keyframes mtEmoIn { from { opacity: 0; transform: translateY(4px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) { .mt-emoji { animation: none; } }
 

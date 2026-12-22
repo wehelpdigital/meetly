@@ -45,7 +45,7 @@ class VideoEditorFacebookTest extends TestCase
         $this->page(['name' => 'Another Page'], $page->user);
         $this->page(['name' => 'Somebody else’s Page']);
 
-        $response = $this->actingAs($page->user)->get(route('editor'))->assertOk();
+        $response = $this->actingAs($page->user)->get(route('editor', ['frame' => 1]))->assertOk();
         $config = $response->viewData('config');
 
         $this->assertSame(['Another Page', 'Lia Bakes'], array_column($config['facebook'], 'name'));

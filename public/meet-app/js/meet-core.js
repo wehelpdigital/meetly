@@ -475,8 +475,15 @@
     // bootstrap.Dropdown/Modal.getOrCreateInstance(el).toggle|show|hide(),
     // [data-bs-toggle="dropdown"] (data-bs-auto-close="outside" keeps it open
     // while clicking inside), [data-bs-dismiss="modal"], Esc and outside
-    // clicks. A menu is placed with position: fixed next to its button, so a
-    // scrolling side panel never clips it, and it stays on the screen.
+    // clicks.
+    //
+    // A menu never hangs off its button: it opens as a window of its choices
+    // in the middle of the screen over the dimmed room, a sheet from the bottom
+    // on a phone (.is-sheet in meet.css), titled with its button's name. It is
+    // shown in the page's top layer (a popover), so no panel, stacking or full
+    // screen hides it, while staying where it is in the page for the clicks the
+    // room listens to. Meet.sheet(menu, on) does the same for a menu the room
+    // opens itself (a picture's menu on the stage).
     // ------------------------------------------------------------------
 
     const openMenus = new Set();
@@ -484,27 +491,35 @@
         const box = btn.closest('.dropdown, .dropup, .btn-group') || btn.parentElement;
         return box ? box.querySelector(':scope > .dropdown-menu') : null;
     }
-    function placeMenu(btn, menu) {
-        const r = btn.getBoundingClientRect();
-        menu.style.position = 'fixed';
-        menu.style.right = 'auto';
-        menu.style.bottom = 'auto';
-        menu.classList.add('show');
-        const mw = menu.offsetWidth, mh = menu.offsetHeight;
-        const vw = window.innerWidth, vh = window.innerHeight;
-        const wantsUp = !!btn.closest('.dropup');
-        const up = wantsUp ? r.top - mh - 6 > 8 || r.bottom + mh + 6 > vh - 8 : r.bottom + mh + 6 > vh - 8 && r.top - mh - 6 > 8;
-        let top = up ? r.top - mh - 6 : r.bottom + 6;
-        let left = menu.classList.contains('dropdown-menu-end') ? r.right - mw : r.left;
-        left = Meet.clamp(left, 8, Math.max(8, vw - mw - 8));
-        top = Meet.clamp(top, 8, Math.max(8, vh - mh - 8));
-        // important: .dropdown-menu-end's "left: auto !important" would otherwise push a right-aligned menu off the screen
-        menu.style.setProperty('left', Math.round(left) + 'px', 'important');
-        menu.style.setProperty('top', Math.round(top) + 'px', 'important');
+    function sheet(menu, on, btn) {
+        if (!menu) return;
+        const top = typeof menu.showPopover === 'function';
+        if (on) {
+            const name = btn ? (btn.getAttribute('aria-label') || btn.getAttribute('title') || '').trim() : '';
+            if (name && !menu.querySelector(':scope > .dropdown-header')) menu.setAttribute('data-sheet-title', name);
+            else menu.removeAttribute('data-sheet-title');
+            ['position', 'left', 'top', 'right', 'bottom'].forEach((p) => menu.style.removeProperty(p));
+            menu.classList.add('is-sheet', 'show');
+            if (top) {
+                if (!menu.hasAttribute('popover')) menu.setAttribute('popover', 'manual');
+                if (!menu.matches(':popover-open')) menu.showPopover();
+            }
+        } else {
+            menu.classList.remove('show');
+            if (top && menu.matches(':popover-open')) menu.hidePopover();
+        }
     }
+    Meet.sheet = sheet;
+    /** A click on the dimmed room around an open menu (its backdrop counts as the menu itself). */
+    function besideSheet(menu, e) {
+        if (e.target !== menu || !menu.classList.contains('is-sheet')) return false;
+        const r = menu.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    }
+    Meet.besideSheet = besideSheet;
     function closeMenu(menu) {
         if (!menu) return;
-        menu.classList.remove('show');
+        sheet(menu, false);
         openMenus.delete(menu);
         const box = menu.parentElement;
         if (box) {
@@ -520,7 +535,7 @@
                     const menu = menuOf(btn);
                     if (!menu) return;
                     for (const m of Array.from(openMenus)) if (m !== menu) closeMenu(m);
-                    placeMenu(btn, menu);
+                    sheet(menu, true, btn);
                     openMenus.add(menu);
                     btn.setAttribute('aria-expanded', 'true');
                     if (menu.parentElement) menu.parentElement.classList.add('show');
@@ -590,6 +605,10 @@
             const box = menu.parentElement;
             const btn = box && box.querySelector('[data-bs-toggle="dropdown"]');
             const outsideOnly = btn && btn.getAttribute('data-bs-auto-close') === 'outside';
+            if (besideSheet(menu, e)) {
+                closeMenu(menu);
+                continue;
+            }
             if (menu.contains(t)) {
                 if (!outsideOnly && t.closest('.dropdown-item, button, a')) closeMenu(menu);
                 continue;
@@ -603,7 +622,6 @@
         for (const menu of Array.from(openMenus)) closeMenu(menu);
         document.querySelectorAll('.modal.show').forEach((m) => Modal.getOrCreateInstance(m).hide());
     });
-    window.addEventListener('resize', () => Array.from(openMenus).forEach(closeMenu));
 
     /**
      * The room's own dialog instead of the browser's confirm(), prompt() and

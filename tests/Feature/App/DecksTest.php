@@ -179,11 +179,25 @@ class DecksTest extends TestCase
         $owner = User::factory()->create();
         $deck = Deck::factory()->for($owner)->mobile()->create(['name' => 'Reel deck']);
 
-        $this->actingAs($owner)->get(route('decks.edit', $deck->id))
+        $this->actingAs($owner)->get(route('decks.edit', [$deck->id, 'frame' => 1]))
             ->assertOk()->assertSee('Reel deck')->assertSee('window.DECK_EDITOR', false)->assertSee('deck-editor.js');
 
         $json = $this->actingAs($owner)->getJson(route('decks.show', $deck->id))->assertOk()->json('data');
         $this->assertSame([1080, 1920, 'Mobile', 2], [$json['deck']['width'], $json['deck']['height'], $json['deck']['size'], count($json['doc']['slides'])]);
+    }
+
+    public function test_the_editor_opens_inside_the_apps_page_and_presenting_carries_into_it(): void
+    {
+        $owner = User::factory()->create();
+        $deck = Deck::factory()->for($owner)->create(['name' => 'Launch deck']);
+
+        $this->actingAs($owner)->get(route('decks.edit', [$deck->id, 'present' => 1]))->assertOk()
+            ->assertViewIs('app.editor-frame')
+            ->assertSee('Launch deck')
+            ->assertSee('New meeting')
+            ->assertSee('src="'.e(route('decks.edit', [$deck->id, 'present' => 1, 'frame' => 1])).'"', false)
+            ->assertDontSee('window.DECK_EDITOR', false)
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
     }
 
     public function test_a_save_is_refused_when_another_window_saved_first(): void
@@ -312,7 +326,7 @@ class DecksTest extends TestCase
     public function test_every_font_the_deck_editor_offers_also_shows_on_the_stage(): void
     {
         $owner = User::factory()->create();
-        $fonts = $this->actingAs($owner)->get(route('decks.edit', Deck::factory()->for($owner)->create()->id))->assertOk()->viewData('config')['fonts'];
+        $fonts = $this->actingAs($owner)->get(route('decks.edit', [Deck::factory()->for($owner)->create()->id, 'frame' => 1]))->assertOk()->viewData('config')['fonts'];
         preg_match('/D\.FONTS = \(window\.MEETLY_DECK_FONTS \|\| \[(.*?)\]\)/s', (string) file_get_contents(public_path('deck-app/js/deck-render.js')), $found);
         $drawn = array_map(fn (string $font) => trim($font, " '\n\r"), explode(',', $found[1] ?? ''));
 
@@ -339,7 +353,7 @@ class DecksTest extends TestCase
         $this->assertArrayNotHasKey('decks', json_decode($g[1], true, 512, JSON_THROW_ON_ERROR));
 
         $this->app['auth']->forgetGuards();
-        $editor = $this->actingAs($owner)->get(route('editor'))->assertOk()
+        $editor = $this->actingAs($owner)->get(route('editor', ['frame' => 1]))->assertOk()
             ->assertSee('deck-app/js/deck-render.js', false)
             ->assertSee('studio-app/js/studio-decks.js', false)
             ->assertSee('studio-app/css/studio-decks.css', false);

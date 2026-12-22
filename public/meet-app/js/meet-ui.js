@@ -1822,7 +1822,7 @@
         if (!Meet.isHost()) return;
         const hit = S.hit(e.clientX, e.clientY);
         if (!hit) {
-            menu.classList.remove('show');
+            Meet.sheet(menu, false);
             return;
         }
         const isCam = hit.kind === 'cam';
@@ -1838,13 +1838,15 @@
         if (hit.free && S.canCircle(hit) && Meet.arrange) items.push(['circle', hit.circle ? 'Make it a rectangle' : 'Make it a circle', hit.circle ? 'bx-rectangle' : 'bx-circle']);
         menu.innerHTML = '<h6 class="dropdown-header">' + esc(hit.name || '') + '</h6>' + items.map(([a, l, i]) => '<button class="dropdown-item" type="button" data-person="' + a + '" data-peer="' + esc(hit.key) + '"><i class="bx ' + i + ' me-2"></i>' + esc(l) + '</button>').join('')
             + (Meet.expand && Meet.expand.can(hit) ? '<button class="dropdown-item" type="button" data-expand="' + esc(hit.key) + '"><i class="bx bx-expand me-2"></i>Expand (only you)</button>' : '');
-        const box = $('mtStageBox').getBoundingClientRect();
-        menu.style.left = Math.min(box.width - 200, e.clientX - box.left) + 'px';
-        menu.style.top = Math.min(box.height - 160, e.clientY - box.top) + 'px';
-        menu.classList.add('show');
+        Meet.sheet(menu, true);
         e.stopPropagation();
     });
-    document.addEventListener('click', () => $('mtTileMenu').classList.remove('show'));
+    // a choice, or a click on the dimmed room around it, closes it
+    document.addEventListener('click', (e) => {
+        const menu = $('mtTileMenu');
+        if (menu.contains(e.target) && !Meet.besideSheet(menu, e) && !e.target.closest('button')) return;
+        Meet.sheet(menu, false);
+    });
 
     // ------------------------------------------------------------------
     // Me: background, look, devices

@@ -80,12 +80,16 @@
         if (text) el.innerHTML = '<div>' + ic('loader-circle', 'spin') + '<p>' + esc(text) + '</p></div>';
     }
 
-    let menuEl = null;
+    // A clip's menu (a right click on the timeline): a window of its choices in the middle over the dimmed
+    // editor, like every menu in Meetly, never a list hanging where the click was. A click beside it, its X or
+    // Esc closes it.
+    let menuEl = null, menuBack = null;
     const closeMenu = () => {
         if (menuEl) menuEl.remove();
-        menuEl = null;
+        if (menuBack) menuBack.remove();
+        menuEl = menuBack = null;
     };
-    ui.menu = function (x, y) {
+    ui.menu = function () {
         closeMenu();
         const f = E.selected();
         if (!f) return;
@@ -102,20 +106,25 @@
             !many && item.type === 'video' && track.type === 'main' ? ['snowflake', 'Freeze this moment (3 s)', '', () => E.freeze(3)] : 0,
             !many && item.mediaId ? ['replace', 'Use another file here', '', () => ui.replace(item)] : 0, null, ['trash-2', 'Delete', 'Del', () => E.remove()],
         ].filter((x) => x !== 0);
+        menuBack = document.createElement('div');
+        menuBack.className = 'ed-menuback';
         menuEl = document.createElement('div');
         menuEl.className = 'ed-menu';
-        menuEl.setAttribute('role', 'menu');
-        menuEl.innerHTML = list.map((i, n) => (i ? '<button type="button" role="menuitem" data-n="' + n + '">' + ic(i[0]) + '<span>' + esc(i[1]) + '</span><kbd>' + esc(i[2]) + '</kbd></button>' : '<hr>')).join('');
-        document.body.appendChild(menuEl);
-        const r = menuEl.getBoundingClientRect();
-        menuEl.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 8)) + 'px';
-        menuEl.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 8)) + 'px';
+        menuEl.setAttribute('role', 'dialog');
+        menuEl.setAttribute('aria-modal', 'true');
+        menuEl.setAttribute('aria-label', many ? 'The picked clips' : 'This clip');
+        menuEl.innerHTML = '<div class="ed-menuhead"><h2>' + (many ? 'The picked clips' : 'This clip') + '</h2><button type="button" class="ed-t" data-close aria-label="Close (Esc)" title="Close (Esc)">' + ic('x') + '</button></div>'
+            + '<div class="ed-menubody" role="menu">' + list.map((i, n) => (i ? '<button type="button" role="menuitem" data-n="' + n + '">' + ic(i[0]) + '<span>' + esc(i[1]) + '</span><kbd>' + esc(i[2]) + '</kbd></button>' : '<hr>')).join('') + '</div>';
+        document.body.append(menuBack, menuEl);
         menuEl.onclick = (e) => {
+            if (e.target.closest('[data-close]')) return closeMenu();
             const b = e.target.closest('[data-n]');
             if (!b) return;
             closeMenu();
             list[Number(b.getAttribute('data-n'))][3]();
         };
+        const first = menuEl.querySelector('[data-n]');
+        if (first) first.focus({ preventScroll: true });
     };
     document.addEventListener('pointerdown', (e) => menuEl && !menuEl.contains(e.target) && closeMenu(), true);
 

@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="{{ $fontsUrl }}">
     <link rel="stylesheet" href="{{ $v('studio-app/css/studio-editor.css') }}">
     <link rel="stylesheet" href="{{ $v('studio-app/css/studio-decks.css') }}">
+    <script src="{{ $v('meet-app/js/meet-choices.js') }}" defer></script>{{-- every dropdown opens a window of its choices --}}
 </head>
 <body class="ed-body">
     <div id="ed"><p class="ed-boot">Opening the video editor…</p></div>

@@ -4,7 +4,7 @@
  * from Unicode's emoji-test.txt) loads the first time the picker opens; emojis this device cannot draw yet (newer
  * than its emoji font, or country flags on Windows) are left out.
  *
- *   Meet.emoji.open(anchorEl, onPick, {title, keepOpen, returnFocus, align})  opens it next to anchorEl
+ *   Meet.emoji.open(anchorEl, onPick, {title, keepOpen, returnFocus})  opens it (a window in the middle of the screen)
  *   Meet.emoji.toggle(anchorEl, onPick, opts)   the same, or closes it when it is open from anchorEl
  *   Meet.emoji.close()
  *   Meet.emoji.only(text, max)   true when the text is nothing but 1..max emojis (the chat shows those bigger)
@@ -503,7 +503,10 @@
         close(true);
     }
     function onOutside(e) {
-        if (!st.open || el.contains(e.target)) return;
+        // the dimmed page around it counts as the picker itself (its backdrop): there, by where it is
+        const r = el.getBoundingClientRect();
+        const beside = e.target === el && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+        if (!st.open || (el.contains(e.target) && !beside)) return;
         const hitAnchor = st.anchor && st.anchor.contains(e.target);
         st.justClosed = hitAnchor ? { anchor: st.anchor, at: performance.now() } : null;
         close(false);
@@ -514,14 +517,19 @@
         placing = requestAnimationFrame(() => st.open && place());
     }
 
-    /** Size and position: beside the anchor (above it when there is room), on the screen, phone-wide on phones. */
+    /**
+     * Size and position: a window in the middle of the screen over the dimmed page, a sheet from the bottom on a
+     * phone (above its keyboard), never a box hanging off its button. It is shown in the page's top layer (a
+     * popover), so a menu it was opened from, a panel or full screen never covers it.
+     */
     function place() {
         const a = st.anchor;
         if (!a || !a.isConnected) return close(false);
-        const r = a.getBoundingClientRect();
         const vv = window.visualViewport;
         const vw = window.innerWidth, vh = vv ? Math.min(window.innerHeight, vv.height + vv.offsetTop) : window.innerHeight;
-        const w = Math.min(360, vw - 16);
+        const phone = vw <= 640;
+        const w = phone ? vw : Math.min(400, vw - 32);
+        el.classList.toggle('is-sheet', phone);
         el.style.width = w + 'px';
         const cols = Math.max(5, Math.floor((ui.list.clientWidth - 12) / CELL_W));
         el.style.setProperty('--emo-cols', cols);
@@ -529,17 +537,10 @@
             st.cols = cols;
             if (DB) sizeGrids();
         }
-        const want = 430, gap = 6;
-        const above = r.top - gap - 8, below = vh - r.bottom - gap - 8;
-        const up = above >= Math.min(want, 320) || above >= below;
-        const h = Math.min(vh - 16, Math.max(240, Math.min(want, up ? above : below)));
+        const h = phone ? Math.min(Math.round(vh * 0.7), 460) : Math.min(470, vh - 32);
         el.style.height = h + 'px';
-        let top = up ? r.top - gap - h : r.bottom + gap;
-        let left = st.opts.align === 'center' ? r.left + r.width / 2 - w / 2 : st.opts.align === 'end' ? r.right - w : r.left;
-        top = Math.min(Math.max(8, top), Math.max(8, vh - h - 8));
-        left = Math.min(Math.max(8, left), Math.max(8, vw - w - 8));
-        el.style.left = Math.round(left) + 'px';
-        el.style.top = Math.round(top) + 'px';
+        el.style.left = (phone ? 0 : Math.round((vw - w) / 2)) + 'px';
+        el.style.top = (phone ? vh - h : Math.round((vh - h) / 2)) + 'px';
     }
 
     function show() {
@@ -567,6 +568,10 @@
         st.onPick = onPick;
         st.opts = opts || {};
         el.hidden = false;
+        if (typeof el.showPopover === 'function') {
+            if (!el.hasAttribute('popover')) el.setAttribute('popover', 'manual');
+            if (!el.matches(':popover-open')) el.showPopover();
+        }
         toggleTones(false);
         idlePreview();
         if (anchor) anchor.setAttribute('aria-expanded', 'true');
@@ -584,6 +589,7 @@
     function close(returnFocus) {
         if (!st.open) return;
         st.open = false;
+        if (typeof el.hidePopover === 'function' && el.matches(':popover-open')) el.hidePopover();
         el.hidden = true;
         window.removeEventListener('keydown', onWindowKey, true);
         document.removeEventListener('pointerdown', onOutside, true);

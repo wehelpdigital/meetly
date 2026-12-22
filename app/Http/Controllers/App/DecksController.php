@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Http\Controllers\Concerns\EditorFrame;
 use App\Http\Controllers\Concerns\JsonEnvelope;
 use App\Http\Controllers\Controller;
 use App\Models\Deck;
@@ -15,6 +16,7 @@ use App\Services\Usage\UsageMeter;
 use App\Support\SafeErrors;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -28,7 +30,7 @@ use Throwable;
  *   index      GET    /decks                  the Decks page: a card for each deck, a new one in a chosen size
  *   list       GET    /decks/list             JSON, for the meeting's Studio and the video editor: every deck with its first slide
  *   store      POST   /decks                  {name?, size: desktop|mobile|square|portrait|classic|custom, width?, height?, doc?}
- *   edit       GET    /decks/{id}/edit        the deck editor (public/deck-app/js), a full window of its own
+ *   edit       GET    /decks/{id}/edit        the deck editor (public/deck-app/js) in the app's page; ?frame=1 is the editor itself
  *   show       GET    /decks/{id}             JSON: the deck and its slides (the video editor and the Studio open it like this)
  *   update     PUT    /decks/{id}             {name?} and/or {doc, version}: a save from the editor, refused (409) when
  *                                             another window saved since (the version it started from is no longer the deck's)
@@ -40,7 +42,7 @@ use Throwable;
  */
 class DecksController extends Controller
 {
-    use JsonEnvelope;
+    use EditorFrame, JsonEnvelope;
 
     private const IMAGE_MIMES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
 
@@ -124,12 +126,17 @@ class DecksController extends Controller
         return $this->ok($deck->toClient(true), 'Deck made.');
     }
 
-    public function edit(Request $request, int $deck): View
+    public function edit(Request $request, int $deck): Response
     {
-        $user = $request->user();
         $row = $this->own($request, $deck);
         abort_unless($row !== null, 404);
 
+        return $this->editorPage($request, $row->name.' · Decks', fn (): View => $this->editor($request->user(), $row));
+    }
+
+    /** The editor's own page (decks/edit), for the frame the app's page shows it in. */
+    private function editor(User $user, Deck $row): View
+    {
         return view('decks.edit', [
             'fontsUrl' => MeetThemes::fontsUrl(MeetThemes::EDITOR_FONTS),
             'icons' => $this->uiIcons(),

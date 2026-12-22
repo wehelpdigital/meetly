@@ -780,7 +780,7 @@
             e.preventDefault();
             const id = clip.getAttribute('data-item');
             if (st.sel !== id && !st.also.has(id)) E.select(id);
-            ui.menu(e.clientX, e.clientY);
+            ui.menu();
         });
 
         tl.addEventListener('wheel', (e) => {

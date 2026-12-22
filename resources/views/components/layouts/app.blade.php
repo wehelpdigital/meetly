@@ -1,5 +1,7 @@
-@props(['title' => 'Dashboard', 'heading' => null, 'subheading' => null, 'area' => null])
+@props(['title' => 'Dashboard', 'heading' => null, 'subheading' => null, 'area' => null, 'fill' => false])
 {{-- area: the menu item a page belongs to when its route name doesn't say so (a webinar's own page is meetings.show) --}}
+{{-- fill: the page is one thing filling the space beside the menu and under the top bar, with no padding and no
+     page scroll (app/editor-frame: an editor) --}}
 @php
     $user = auth()->user();
     $plan = $user->currentPlan();
@@ -68,7 +70,7 @@
             </div>
         </aside>
 
-        <div class="lg:pl-64">
+        <div @class(['lg:pl-64', 'flex h-dvh flex-col' => $fill])>
             {{-- Top bar --}}
             <header class="sticky top-0 z-20 border-b border-ink-100 bg-white/85 backdrop-blur-xl">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -78,45 +80,24 @@
                     </div>
                     <div class="flex items-center gap-2">
                         <a href="{{ route('join') }}" class="btn btn-ghost hidden sm:inline-flex"><x-lucide-log-in class="size-4" /> Join</a>
-                        <div class="relative" x-data="{ open: false }" x-on:click.outside="open = false" x-on:keydown.escape="open = false">
-                            <button type="button" class="flex items-center gap-2 rounded-full p-0.5 pr-2 hover:bg-ink-100" x-on:click="open = !open" :aria-expanded="open" aria-haspopup="menu" aria-label="Account menu">
-                                @if ($user->avatarUrl())
-                                    <img src="{{ $user->avatarUrl() }}" alt="" class="size-9 rounded-full object-cover">
-                                @else
-                                    <span class="grid size-9 place-items-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">{{ $initials }}</span>
-                                @endif
-                                <x-lucide-chevron-down class="hidden size-4 text-ink-500 sm:block" />
-                            </button>
-                            <div x-show="open" x-cloak x-transition.origin.top.right role="menu"
-                                class="absolute right-0 mt-2 w-64 rounded-2xl bg-white p-2 shadow-lift ring-1 ring-ink-100">
-                                <div class="px-3 py-2">
-                                    <p class="truncate text-sm font-bold text-ink-900">{{ $user->name }}</p>
-                                    <p class="truncate text-xs text-ink-500">{{ $user->email }}</p>
-                                </div>
-                                <div class="my-1 border-t border-ink-100"></div>
-                                <a href="{{ route('settings.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-user class="size-4" /> Profile & settings</a>
-                                <a href="{{ route('bookings.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 lg:hidden" role="menuitem"><x-lucide-calendar-check class="size-4" /> Bookings</a>
-                                <a href="{{ route('posts.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 lg:hidden" role="menuitem"><x-lucide-calendar-days class="size-4" /> Post calendar</a>
-                                <a href="{{ route('decks.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 lg:hidden" role="menuitem"><x-lucide-gallery-horizontal-end class="size-4" /> Decks</a>
-                                <a href="{{ route('certificates.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 lg:hidden" role="menuitem"><x-lucide-award class="size-4" /> Certificates</a>
-                                <a href="{{ route('billing.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-credit-card class="size-4" /> Plan & billing</a>
-                                <a href="{{ route('support.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-life-buoy class="size-4" /> Help & support</a>
-                                @if ($user->isAdmin())
-                                    <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-shield-check class="size-4" /> Admin</a>
-                                @endif
-                                <a href="{{ route('home') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-globe class="size-4" /> Meetly website</a>
-                                <div class="my-1 border-t border-ink-100"></div>
-                                <form method="POST" action="{{ route('logout') }}">
-                                    @csrf
-                                    <button type="submit" class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50" role="menuitem"><x-lucide-log-out class="size-4" /> Log out</button>
-                                </form>
-                            </div>
-                        </div>
+                        {{-- the account's menu opens as a window (account-menu, at the end of the page: the blurred top bar would hold it in) --}}
+                        <button type="button" class="flex items-center gap-2 rounded-full p-0.5 pr-2 hover:bg-ink-100" x-on:click="$dispatch('open-modal', 'account-menu')" aria-haspopup="dialog" aria-label="Account menu">
+                            @if ($user->avatarUrl())
+                                <img src="{{ $user->avatarUrl() }}" alt="" class="size-9 rounded-full object-cover">
+                            @else
+                                <span class="grid size-9 place-items-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">{{ $initials }}</span>
+                            @endif
+                            <x-lucide-chevron-down class="hidden size-4 text-ink-500 sm:block" />
+                        </button>
                     </div>
                 </div>
             </header>
 
-            <main class="px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
+            {{-- with fill, room for the phone's bottom bar (65.5px tall: the page ends just under its top edge, never a gap) --}}
+            <main @class([
+                'px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12' => ! $fill,
+                'flex min-h-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0' => $fill,
+            ])>
                 @if ($heading || isset($actions))
                     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between lg:mb-8">
                         <div class="min-w-0">
@@ -156,6 +137,38 @@
             </div>
         </nav>
     </div>
+    {{-- the account's menu: a window of its choices (a sheet from the bottom on a phone), opened by the picture in the top bar --}}
+    @php($accountLink = 'flex min-h-12 items-center gap-3 rounded-2xl px-3 py-2.5 text-[15px] font-semibold text-ink-700 hover:bg-ink-50')
+    <x-ui.modal name="account-menu" title="Your account" max-width="sm:max-w-sm">
+        <div class="-mt-2 mb-3 flex items-center gap-3 rounded-2xl bg-ink-50 p-3">
+            @if ($user->avatarUrl())
+                <img src="{{ $user->avatarUrl() }}" alt="" class="size-10 rounded-full object-cover">
+            @else
+                <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">{{ $initials }}</span>
+            @endif
+            <div class="min-w-0">
+                <p class="truncate text-sm font-bold text-ink-900">{{ $user->name }}</p>
+                <p class="truncate text-xs text-ink-500">{{ $user->email }}</p>
+            </div>
+        </div>
+        <nav class="grid gap-0.5" aria-label="Account">
+            <a href="{{ route('settings.index') }}" class="{{ $accountLink }}"><x-lucide-user class="size-5 text-ink-400" /> Profile & settings</a>
+            <a href="{{ route('bookings.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-calendar-check class="size-5 text-ink-400" /> Bookings</a>
+            <a href="{{ route('posts.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-calendar-days class="size-5 text-ink-400" /> Post calendar</a>
+            <a href="{{ route('decks.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-gallery-horizontal-end class="size-5 text-ink-400" /> Decks</a>
+            <a href="{{ route('certificates.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-award class="size-5 text-ink-400" /> Certificates</a>
+            <a href="{{ route('billing.index') }}" class="{{ $accountLink }}"><x-lucide-credit-card class="size-5 text-ink-400" /> Plan & billing</a>
+            <a href="{{ route('support.index') }}" class="{{ $accountLink }}"><x-lucide-life-buoy class="size-5 text-ink-400" /> Help & support</a>
+            @if ($user->isAdmin())
+                <a href="{{ route('admin.dashboard') }}" class="{{ $accountLink }}"><x-lucide-shield-check class="size-5 text-ink-400" /> Admin</a>
+            @endif
+            <a href="{{ route('home') }}" class="{{ $accountLink }}"><x-lucide-globe class="size-5 text-ink-400" /> Meetly website</a>
+        </nav>
+        <form method="POST" action="{{ route('logout') }}" class="mt-2 border-t border-ink-100 pt-2">
+            @csrf
+            <button type="submit" class="flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-[15px] font-semibold text-red-600 hover:bg-red-50"><x-lucide-log-out class="size-5" /> Log out</button>
+        </form>
+    </x-ui.modal>
     <x-ui.toasts />
     <x-ui.confirm />
     {{ $scripts ?? '' }}

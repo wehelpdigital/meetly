@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Recordings;
 
+use App\Http\Controllers\Concerns\EditorFrame;
 use App\Http\Controllers\Concerns\JsonEnvelope;
 use App\Http\Controllers\Concerns\PageOrigin;
 use App\Http\Controllers\Controller;
 use App\Models\MeetRecording;
+use App\Models\User;
 use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
 use App\Services\Meet\MeetThemes;
@@ -14,8 +16,10 @@ use App\Services\Streaming\SocialPosts;
 use App\Services\Streaming\YouTubeUploads;
 use App\Services\Usage\UsageMeter;
 use App\Support\SafeErrors;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Throwable;
@@ -46,7 +50,7 @@ use Throwable;
  */
 class VideoEditorController extends Controller
 {
-    use JsonEnvelope, PageOrigin;
+    use EditorFrame, JsonEnvelope, PageOrigin;
 
     /** The Lucide icons the editor's scripts draw (ic('...') and their icon lists). */
     public const ICONS = [
@@ -63,17 +67,28 @@ class VideoEditorController extends Controller
 
     public function __construct(private CloudSave $cloud, private YouTubeUploads $youtube, private FacebookUploads $facebook, private SocialPosts $posts) {}
 
-    public function show(Request $request, UsageMeter $usage, ?int $id = null): View
+    public function show(Request $request, UsageMeter $usage, ?int $id = null): Response
     {
         $user = $request->user();
         $onComputer = MeetRecording::active()->forUser($user->id)->where('status', 'local');
-        $recordings = (clone $onComputer)->orderByDesc('id')->limit(24)->get();
         $chosen = null;
         if ($id !== null) {
             // only a recording saved on the computer has a file there to open
             $chosen = (clone $onComputer)->whereKey($id)->first();
             abort_unless($chosen, 404);
         }
+
+        return $this->editorPage($request, 'Video editor', fn (): View => $this->editor($user, $usage, $onComputer, $chosen));
+    }
+
+    /**
+     * The editor's own page (recordings/edit), for the frame the app's page shows it in.
+     *
+     * @param  Builder<MeetRecording>  $onComputer
+     */
+    private function editor(User $user, UsageMeter $usage, Builder $onComputer, ?MeetRecording $chosen): View
+    {
+        $recordings = (clone $onComputer)->orderByDesc('id')->limit(24)->get();
         $brand = $user->brandSettings();
         $drive = $this->cloud->drive($user);
         $plan = $user->currentPlan();

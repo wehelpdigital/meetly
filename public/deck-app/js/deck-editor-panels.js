@@ -8,7 +8,7 @@
  *   layers(box)      the "Layers" tab: what is on the slide, top first; show, hide, lock, order
  *   library(kind)    the ready-made slides: 200 layouts and 200 templates, by kind, with a search
  *   icons(onPick)    every Lucide icon, with a search
- *   shapes(anchor, onPick), help(), dialog(title, body), popover(anchor, body)
+ *   shapes(anchor, onPick), help(), dialog(title, body), popover(anchor, body, title)
  */
 (function () {
     'use strict';
@@ -681,24 +681,32 @@
     };
     E.panels.isOpen = () => !!openDialog || !!openPop;
 
+    /**
+     * A menu or a picker (the slide's menu, Add words, Shapes…): never a box hanging off its button, but a window
+     * of its choices in the middle over the dimmed editor, a sheet from the bottom on a phone. Esc, its X or a
+     * click beside it closes it.
+     */
     let openPop = null;
-    E.panels.popover = function (anchor, body) {
+    E.panels.popover = function (anchor, body, title) {
         if (openPop) openPop.close();
-        const pop = h('div.dk-pop', { role: 'dialog' }, body);
-        document.body.append(pop);
-        const r = anchor.getBoundingClientRect();
-        const pw = pop.offsetWidth, ph = pop.offsetHeight;
-        pop.style.left = clamp(r.left, 8, window.innerWidth - pw - 8) + 'px';
-        pop.style.top = (r.bottom + ph + 8 < window.innerHeight ? r.bottom + 6 : Math.max(8, r.top - ph - 6)) + 'px';
-        const away = (e) => { if (!pop.contains(e.target) && !anchor.contains(e.target)) close(); };
+        const back = h('div.dk-popback');
+        const pop = h('div.dk-pop', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Choose' },
+            h('header.dk-pophead', null, h('h2', { text: title || 'Choose' }), tool('x', '', () => close(), 'Close (Esc)')),
+            h('div.dk-popbody', null, body));
+        document.body.append(back, pop);
+        const before = document.activeElement;
+        const away = (e) => { if (!pop.contains(e.target)) close(); };
         const keys = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
         setTimeout(() => document.addEventListener('mousedown', away), 0);
         document.addEventListener('keydown', keys, true);
+        setTimeout(() => { const first = pop.querySelector('.dk-popbody button:not(:disabled), .dk-popbody input'); if (first && openPop === api) first.focus({ preventScroll: true }); }, 0);
         function close() {
             pop.remove();
+            back.remove();
             document.removeEventListener('mousedown', away);
             document.removeEventListener('keydown', keys, true);
             if (openPop === api) openPop = null;
+            if (before && before.isConnected && before.focus && before !== document.body) before.focus({ preventScroll: true });
         }
         const api = { close, pop };
         openPop = api;
@@ -709,7 +717,7 @@
         const grid = h('div.dk-shapes');
         let pop = null;
         Object.keys(D.SHAPES).filter((key) => !D.SHAPES[key].hidden).forEach((key) => grid.append(h('button', { type: 'button', title: D.SHAPES[key].label, 'aria-label': D.SHAPES[key].label, on: { click: () => { pop.close(); onPick(key); } } }, shapeThumb(key, 34))));
-        pop = E.panels.popover(anchor, h('div', null, h('p.dk-poptitle', { text: 'Shapes' }), grid));
+        pop = E.panels.popover(anchor, grid, 'Shapes');
     };
 
     // ---------- the ready-made slides ----------

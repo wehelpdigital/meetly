@@ -234,13 +234,13 @@
             menuItem('arrow-up', 'Move it up', () => E.moveSlide(i, i - 1)),
             menuItem('arrow-down', 'Move it down', () => E.moveSlide(i, i + 1)),
             menuItem('presentation', 'Present from here', () => present(i)),
-            menuItem('trash-2', 'Delete it', () => E.delSlide(i), 'is-red')));
+            menuItem('trash-2', 'Delete it', () => E.delSlide(i), 'is-red')), 'Slide ' + (i + 1));
         function menuItem(icon, label, fn, cls) {
             return h('button' + (cls ? '.' + cls : ''), { type: 'button', on: { click: () => { pop.close(); fn(); } } }, ic(icon), h('span', { text: label }));
         }
     }
-    function menu(anchor, items) {
-        const pop = P.popover(anchor, h('div.dk-menu', null, items.map(([icon, label, fn, hint]) => h('button', { type: 'button', on: { click: () => { pop.close(); fn(); } } }, ic(icon), h('span', null, label, hint ? h('small', { text: hint }) : null)))));
+    function menu(anchor, items, title) {
+        const pop = P.popover(anchor, h('div.dk-menu', null, items.map(([icon, label, fn, hint]) => h('button', { type: 'button', on: { click: () => { pop.close(); fn(); } } }, ic(icon), h('span', null, label, hint ? h('small', { text: hint }) : null)))), title);
         return pop;
     }
     function newSlideMenu(anchor) {
@@ -249,7 +249,7 @@
             ['copy-plus', 'Copy of this slide', () => E.dupSlide()],
             ['layout-template', 'A layout', () => P.library('layouts'), '200, in this slide’s colours'],
             ['sparkles', 'A template', () => P.library('templates'), '200, each with its own look'],
-        ]);
+        ], 'Add a slide');
     }
 
     // ------------------------------------------------------------------
@@ -282,13 +282,13 @@
             ['heading', 'Title', () => addText('title')], ['type', 'Heading', () => addText('head')], ['type', 'Words', () => addText('body')],
             ['type', 'Small words', () => addText('small')], ['list', 'List with dots', () => addText('bullets')], ['list-ordered', 'Numbered list', () => addText('numbers')],
             ['sticky-note', 'Quote', () => addText('quote')], ['sticker', 'Label', () => addText('label'), 'Words on a coloured box'],
-        ]);
+        ], 'Add words');
     }
     function pictureMenu(anchor) {
         const items = [['upload', 'From your computer', () => pickFiles({}), 'JPG, PNG, WebP or GIF']];
         if (E.cfg.brand && E.cfg.brand.logo) items.push(['badge-check', 'Your logo', () => E.addPicture({ src: E.cfg.brand.logo, width: 600, height: 600 }), 'From Settings › Branding']);
         items.push(['square', 'A place for a picture', () => E.add({ t: 'img', w: R(W * 0.4), h: R(H * 0.4), fit: 'cover', rad: R(24 * k()) }), 'Fill it in later']);
-        menu(anchor, items);
+        menu(anchor, items, 'Add a picture');
     }
     function addShape(key) {
         const s = R(Math.min(W, H) * 0.3);
@@ -301,7 +301,7 @@
         menu(anchor, [
             ['minus', 'Line', () => line({})], ['arrow-right', 'Arrow', () => line({ a2: 'arrow' })], ['arrow-right', 'Arrow, both ends', () => line({ a1: 'arrow', a2: 'arrow' })],
             ['arrow-right', 'Pointer', () => line({ a2: 'tri' })], ['minus', 'Dashed line', () => line({ dash: 'dash' })], ['ellipsis', 'Dotted line', () => line({ dash: 'dot', sw: R(10 * k()) })],
-        ]);
+        ], 'Add a line');
     }
     function emojiPick(anchor) {
         if (!(window.Meet && Meet.emoji)) return toast('The emojis did not load. Reload the page.', 'warn');
@@ -819,7 +819,7 @@
             ['clipboard-paste', 'Paste', () => E.paste(), 'Ctrl+V'], ['type', 'Add words here', () => addText('body')], ['paintbrush', 'Background', () => setTab('slide')],
             ['layout-template', 'Change the layout', () => P.library('layouts', true)],
         ];
-        menu(anchor, items);
+        menu(anchor, items, el ? 'The picked item' : 'This slide');
         setTimeout(() => anchor.remove(), 0);
     });
 
@@ -1057,6 +1057,7 @@
             tool('x', 'Stop', () => stop(), 'Stop presenting (Esc)'));
         const box = h('div.dk-show', { role: 'dialog', 'aria-label': 'Presenting ' + E.deck.name, tabIndex: -1 }, h('div.dk-showstage', null, cv), panel, bar);
         document.body.append(box);
+        whole(true);
         box.focus();
         fullscreen(true);
 
@@ -1154,6 +1155,7 @@
             document.removeEventListener('fullscreenchange', onFs);
             if (document.fullscreenElement) document.exitFullscreen().catch(() => null);
             box.remove();
+            whole(false);
             present.on = false;
             E.go(i);
             stage.focus({ preventScroll: true });
@@ -1163,6 +1165,11 @@
         loop();
     }
     present.on = false;
+
+    /** In the app's page (app/editor-frame) the editor is in a frame: presenting covers that whole page. */
+    function whole(on) {
+        if (window.parent !== window) window.parent.postMessage({ meetlyEditor: 'presenting', on }, location.origin);
+    }
 
     // ------------------------------------------------------------------
     // Start
@@ -1184,7 +1191,9 @@
         if (el.t === 'img' && el.src) D.preload(el.src);
     }));
     if (/[?&]present=1/.test(location.search)) {
-        history.replaceState(null, '', location.pathname);
+        const here = new URL(location.href);
+        here.searchParams.delete('present');
+        history.replaceState(null, '', here.pathname + here.search);
         setTimeout(() => present(0), 50);
     }
     window.DeckEditorUi = { present, draw, layout, view, startText, setTab };

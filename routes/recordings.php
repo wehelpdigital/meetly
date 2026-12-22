@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Route;
  *   recordings.action  POST /recordings/{id}/action  rename | delete
  *   recordings.cloud   POST /recordings/{id}/cloud   the browser sends it to the host's Google Drive or Dropbox (step)
  *
- * The video editor: works on videos on the person's own computer, in the browser.
+ * The video editor: works on videos on the person's own computer, in the browser. Both addresses show it in
+ * the app's page (side menu, top bar); ?frame=1 is the editor itself, for that page's frame.
  *
  *   recordings.edit    GET  /recordings/{id}/edit    the editor, for one recording (its file is opened on the computer)
  *   editor             GET  /editor                  the editor, for any video

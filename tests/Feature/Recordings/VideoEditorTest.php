@@ -48,7 +48,7 @@ class VideoEditorTest extends TestCase
         $this->makeRecording($user, ['title' => 'Deleted one', 'status' => 'local', 'mediaId' => null, 'delete_status' => 'deleted']);
         $this->makeRecording(User::factory()->create(), ['title' => 'Somebody else’s call', 'status' => 'local', 'mediaId' => null]);
 
-        $response = $this->actingAs($user)->get(route('editor'))
+        $response = $this->actingAs($user)->get(route('editor', ['frame' => 1]))
             ->assertOk()
             ->assertSee('studio-app/js/studio-editor-ui.js', false)
             ->assertSee('studio-app/css/studio-editor.css', false);
@@ -63,12 +63,35 @@ class VideoEditorTest extends TestCase
         $this->assertContains('Pacifico', $config['fonts']);
     }
 
+    public function test_the_editor_opens_inside_the_apps_page_with_its_side_menu(): void
+    {
+        $user = User::factory()->create();
+        $rec = $this->makeRecording($user, ['status' => 'local', 'mediaId' => null]);
+        $pages = [
+            route('editor') => route('editor', ['frame' => 1]),
+            route('recordings.edit', ['id' => $rec->id]) => route('recordings.edit', ['id' => $rec->id, 'frame' => 1]),
+        ];
+
+        foreach ($pages as $page => $editor) {
+            $this->actingAs($user)->get($page)->assertOk()
+                ->assertViewIs('app.editor-frame')
+                ->assertSee('New meeting')
+                ->assertSee('src="'.e($editor).'"', false)
+                ->assertDontSee('window.STUDIO_EDITOR', false)
+                ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+            $this->get($editor)->assertOk()
+                ->assertViewIs('recordings.edit')
+                ->assertSee('window.STUDIO_EDITOR', false)
+                ->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        }
+    }
+
     public function test_a_recordings_own_editor_offers_that_recording_first(): void
     {
         $user = User::factory()->create();
         $rec = $this->makeRecording($user, ['title' => 'Coaching session', 'status' => 'local', 'mediaId' => null]);
 
-        $chosen = $this->actingAs($user)->get(route('recordings.edit', ['id' => $rec->id]))->assertOk()->viewData('config')['recording'];
+        $chosen = $this->actingAs($user)->get(route('recordings.edit', ['id' => $rec->id, 'frame' => 1]))->assertOk()->viewData('config')['recording'];
 
         $this->assertSame([$rec->id, 'Coaching session', '2:00'], [$chosen['id'], $chosen['title'], $chosen['duration']]);
     }
@@ -101,13 +124,13 @@ class VideoEditorTest extends TestCase
 
     public function test_free_plan_videos_carry_the_meetly_mark_and_paid_ones_do_not(): void
     {
-        $free = $this->actingAs(User::factory()->create())->get(route('editor'))->assertOk()->viewData('config');
+        $free = $this->actingAs(User::factory()->create())->get(route('editor', ['frame' => 1]))->assertOk()->viewData('config');
         $this->assertTrue($free['watermark']);
         $this->assertSame('Free', $free['plan']);
         $this->assertSame(route('billing.index').'#plans', $free['routes']['upgrade']);
 
         foreach ([User::factory()->onPlan('starter')->create(), User::factory()->admin()->create()] as $user) {
-            $config = $this->actingAs($user)->get(route('editor'))->assertOk()->viewData('config');
+            $config = $this->actingAs($user)->get(route('editor', ['frame' => 1]))->assertOk()->viewData('config');
             $this->assertFalse($config['watermark'], $config['plan'].' videos carry no mark.');
             $this->assertNull($config['routes']['upgrade']);
         }
@@ -117,7 +140,7 @@ class VideoEditorTest extends TestCase
     {
         $drive = CloudDrive::factory()->create(['account_email' => 'host@example.test']);
 
-        $response = $this->actingAs($drive->user)->get(route('editor'))->assertOk();
+        $response = $this->actingAs($drive->user)->get(route('editor', ['frame' => 1]))->assertOk();
 
         $this->assertSame(['provider' => 'google', 'name' => 'Google Drive', 'account' => 'host@example.test'], $response->viewData('config')['drive']);
         $response->assertDontSee($drive->access_token, false)->assertDontSee($drive->refresh_token, false);
@@ -125,7 +148,7 @@ class VideoEditorTest extends TestCase
 
     public function test_every_icon_the_editor_draws_comes_with_the_page(): void
     {
-        $icons = $this->actingAs(User::factory()->create())->get(route('editor'))->assertOk()->viewData('icons');
+        $icons = $this->actingAs(User::factory()->create())->get(route('editor', ['frame' => 1]))->assertOk()->viewData('icons');
 
         $this->assertSame(VideoEditorController::ICONS, array_keys($icons));
         foreach ($icons as $name => $shapes) {
@@ -141,7 +164,7 @@ class VideoEditorTest extends TestCase
 
     public function test_the_editor_loads_every_font_it_offers(): void
     {
-        $url = $this->actingAs(User::factory()->create())->get(route('editor'))->assertOk()->viewData('fontsUrl');
+        $url = $this->actingAs(User::factory()->create())->get(route('editor', ['frame' => 1]))->assertOk()->viewData('fontsUrl');
 
         foreach (MeetThemes::EDITOR_FONTS as $font) {
             $this->assertStringContainsString(str_replace(' ', '-', strtolower($font)), $url, "{$font} is loaded.");

@@ -39,6 +39,7 @@
     <link href="{{ $v('meet-app/css/meet-polls.css') }}" rel="stylesheet">
     <meta name="meet-emoji-data" content="{{ $v('meet-app/js/meet-emoji-data.js') }}">{{-- the emoji picker's data, loaded on its first open --}}
     <meta name="meet-phone-server" content="{{ $v('meet-app/vendor/scrcpy/scrcpy-server-v5.1.jar') }}">{{-- sent to an Android phone to share its screen --}}
+    <script src="{{ $v('meet-app/js/meet-choices.js') }}" defer></script>{{-- every dropdown opens a window of its choices --}}
     @if ($jb)
     <style>
         body.mt-body.mt-branded { background: radial-gradient(1100px 680px at 85% -15%, color-mix(in srgb, {{ $jb['primary'] }} 42%, transparent) 0%, transparent 60%), radial-gradient(800px 500px at -10% 110%, color-mix(in srgb, {{ $jb['accent'] }} 18%, transparent) 0%, transparent 60%), var(--mt-bg); }
