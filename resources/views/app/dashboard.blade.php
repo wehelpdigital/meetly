@@ -121,25 +121,26 @@
                     </div>
                 @else
                     {{-- each recording saved on a computer: its picture when its file is on this one, a warning when it is not --}}
-                    <div x-data="recentRecordings(@js($recordingFiles))" x-init="start()">
+                    {{-- small cards, as many across as fit: two rows of 2 (4), of 3 (6) or of 4 (8) --}}
+                    <div x-data="recentRecordings(@js($recordingFiles))" x-init="start()" class="@container">
                         <div x-show="asking.length" x-cloak class="mt-4 flex items-center gap-3 rounded-xl bg-brand-50 px-3 py-2 text-sm text-ink-700 ring-1 ring-brand-100" data-files-ask>
                             <x-lucide-folder-lock class="size-4 shrink-0 text-brand-700" />
                             <p class="flex-1">Your browser needs your OK before Meetly can show your recordings from “<span x-text="asking.length ? asking[0].name : ''"></span>”.</p>
                             <button type="button" class="btn btn-primary btn-sm shrink-0" x-on:click="allow()" data-files-allow><x-lucide-folder-open class="size-4" /> Allow</button>
                         </div>
-                        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                        <div class="mt-4 grid grid-cols-2 gap-3 @min-[36rem]:grid-cols-3 @min-[56rem]:grid-cols-4" data-rec-grid>
                             @foreach ($recordings as $rec)
                                 @php($local = $rec->status === 'local')
-                                <div class="group relative overflow-hidden rounded-2xl ring-1 ring-ink-100 transition hover:shadow-lift has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-brand-500" data-rec-card="{{ $rec->id }}" @if ($local) :data-file="state({{ $rec->id }})" @endif>
+                                <div class="group relative overflow-hidden rounded-xl ring-1 ring-ink-100 transition hover:shadow-lift has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-brand-500 @max-[36rem]:nth-[n+5]:hidden @max-[56rem]:nth-[n+7]:hidden" data-rec-card="{{ $rec->id }}" @if ($local) :data-file="state({{ $rec->id }})" @endif>
                                     <div class="relative aspect-video overflow-hidden bg-ink-900">
                                         @if ($local)
                                             <template x-if="pic({{ $rec->id }})">
                                                 <img :src="pic({{ $rec->id }})" alt="" class="absolute inset-0 size-full object-cover transition duration-300 group-hover:scale-[1.03]" data-rec-picture>
                                             </template>
                                             <template x-if="lost({{ $rec->id }})">
-                                                <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[repeating-linear-gradient(135deg,#fef3c7_0_12px,#fffbeb_12px_24px)] px-3 text-center" data-rec-missing>
-                                                    <span class="grid size-10 place-items-center rounded-full bg-amber-400 text-amber-950 ring-4 ring-amber-200/70"><x-lucide-triangle-alert class="size-5" /></span>
-                                                    <p class="text-sm font-bold text-amber-950" x-text="files[{{ $rec->id }}].known ? 'File not found' : 'Not on this computer'"></p>
+                                                <div class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-[repeating-linear-gradient(135deg,#fef3c7_0_10px,#fffbeb_10px_20px)] px-2 text-center" data-rec-missing>
+                                                    <span class="grid size-8 place-items-center rounded-full bg-amber-400 text-amber-950 ring-4 ring-amber-200/70 @max-[30rem]:hidden"><x-lucide-triangle-alert class="size-4" /></span>
+                                                    <p class="text-xs font-bold text-amber-950" x-text="files[{{ $rec->id }}].known ? 'File not found' : 'Not on this computer'"></p>
                                                     <button type="button" class="btn btn-light btn-sm relative z-10 shadow-soft" x-on:click="findFile({{ $rec->id }})" data-find-file><x-lucide-folder-search class="size-3.5" /> Find it</button>
                                                 </div>
                                             </template>
@@ -152,19 +153,16 @@
                                         @else
                                             <div class="grid size-full place-items-center text-ink-400"><x-lucide-clapperboard class="size-8" /></div>
                                         @endif
-                                        <span @if ($local) x-show="!lost({{ $rec->id }})" @endif class="absolute right-2 bottom-2 rounded-md bg-ink-950/80 px-1.5 py-0.5 text-xs font-semibold text-white">{{ $rec->durationLabel() }}</span>
+                                        <span @if ($local) x-show="!lost({{ $rec->id }})" @endif class="absolute right-1.5 bottom-1.5 rounded-md bg-ink-950/80 px-1.5 py-0.5 text-xs font-semibold text-white">{{ $rec->durationLabel() }}</span>
                                         @if ($local)
-                                            <span x-show="!lost({{ $rec->id }})" class="badge absolute top-2 left-2 bg-ink-900/80 text-white backdrop-blur-sm"><x-lucide-hard-drive class="size-3.5" /> <span x-text="state({{ $rec->id }}) === 'found' ? 'On this computer' : 'On your computer'">On your computer</span></span>
+                                            <span x-show="!lost({{ $rec->id }})" class="badge absolute top-1.5 left-1.5 bg-ink-900/80 text-white backdrop-blur-sm" :title="state({{ $rec->id }}) === 'found' ? 'On this computer' : 'On your computer'"><x-lucide-hard-drive class="size-3.5" /> <span class="@max-[30rem]:sr-only" x-text="state({{ $rec->id }}) === 'found' ? 'On this computer' : 'On your computer'">On your computer</span></span>
                                         @elseif ($rec->status !== 'ready')
-                                            <span class="absolute top-2 left-2"><x-ui.badge color="amber">{{ ucfirst($rec->status) }}</x-ui.badge></span>
+                                            <span class="absolute top-1.5 left-1.5"><x-ui.badge color="amber">{{ ucfirst($rec->status) }}</x-ui.badge></span>
                                         @endif
                                     </div>
-                                    <div class="p-3">
-                                        <p class="truncate text-sm font-semibold text-ink-900 group-hover:text-brand-700"><a href="{{ route('recordings.show', $rec->id) }}" class="after:absolute after:inset-0 focus-visible:outline-none">{{ $rec->title }}</a></p>
-                                        <p class="text-xs text-ink-500">{{ $rec->created_at->format('M j, Y · g:i A') }}</p>
-                                        @if ($local)
-                                            <p x-show="lost({{ $rec->id }})" x-cloak class="mt-0.5 truncate text-xs font-medium text-amber-800">Its file is not on this computer.</p>
-                                        @endif
+                                    <div class="px-2.5 py-2">
+                                        <p class="truncate text-sm font-semibold text-ink-900 group-hover:text-brand-700"><a href="{{ route('recordings.show', $rec->id) }}" title="{{ $rec->title }}" class="after:absolute after:inset-0 focus-visible:outline-none">{{ $rec->title }}</a></p>
+                                        <p class="truncate text-xs text-ink-500">{{ $rec->created_at->format('M j, Y · g:i A') }}</p>
                                     </div>
                                 </div>
                             @endforeach

@@ -57,6 +57,24 @@ class DashboardTest extends TestCase
             ]);
     }
 
+    public function test_the_eight_latest_recordings_are_listed(): void
+    {
+        Http::fake();
+        $user = User::factory()->create();
+        $today = now();
+        $recordings = collect(range(1, 9))->map(function (int $n) use ($user, $today) {
+            $this->travelTo($today->copy()->subDays(10 - $n));
+
+            return $this->makeRecording($user, ['title' => 'Call '.$n, 'status' => 'local', 'mediaId' => null]);
+        });
+        $this->travelBack();
+
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Call 9')
+            ->assertViewHas('recordingFiles', fn (array $rows) => array_column($rows, 'id') === $recordings->reverse()->take(8)->pluck('id')->all());
+    }
+
     public function test_an_expired_paid_plan_falls_back_to_free(): void
     {
         $user = User::factory()->create(['plan' => 'pro', 'plan_started_at' => now()->subMonths(2), 'plan_ends_at' => now()->subDay()]);

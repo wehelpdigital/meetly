@@ -44,7 +44,7 @@ class DashboardController extends Controller
         $recordings = MeetRecording::active()->forUser($user->id)
             ->with('media:id,thumbPath,status')
             ->latest()
-            ->limit(4)
+            ->limit(8) // the page shows 4, 6 or 8 of them, as many as fit in two rows
             ->get();
 
         // what the browser finds each file by: its title, when it started and how long it is
