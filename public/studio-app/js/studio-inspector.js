@@ -52,7 +52,7 @@
 
     function tabsOf(item, track) {
         const m = E.media(item), t = {};
-        const own = { video: 'Clip', image: 'Photo', text: 'Text', sticker: 'Sticker', shape: 'Shape', blur: 'Area', frame: 'Frame', fx: 'Layer', audio: 'Sound', sfx: 'Sound' }[item.type];
+        const own = { video: 'Clip', image: 'Photo', text: 'Text', sticker: 'Sticker', shape: 'Shape', blur: 'Area', frame: 'Frame', deck: 'Deck', fx: 'Layer', audio: 'Sound', sfx: 'Sound' }[item.type];
         t.main = own;
         if (isPic(item) || item.type === 'fx') t.colour = 'Colour';
         if (!['audio', 'sfx', 'fx', 'frame'].includes(item.type)) t.move = 'Move';
@@ -479,6 +479,9 @@
         E.zoomHere(item, by, 2.5);
         P.playFor(st.time - 0.2, 4.2);
     }
+
+    /** For kinds of layers that bring their own settings (studio-decks.js): what each kind has, and the field makers. */
+    I.extend = { OWN, SPECIAL, ACTS, parts: { group, slide, pick, check, num, color, act, hint, place, timing, layer } };
 
     I.init = function (el) {
         box = el;

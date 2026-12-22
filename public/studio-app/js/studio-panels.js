@@ -20,7 +20,7 @@
     const seconds = (v) => Number(v).toFixed(2).replace(/0$/, '') + ' s';
 
     P.TABS = {
-        media: ['Media', 'folder-open'], text: ['Text', 'type'], elements: ['Elements', 'sticker'], filters: ['Filters', 'palette'],
+        media: ['Media', 'folder-open'], text: ['Text', 'type'], elements: ['Elements', 'sticker'], decks: ['Decks', 'gallery-horizontal-end'], filters: ['Filters', 'palette'],
         effects: ['Effects', 'sparkles'], transitions: ['Transitions', 'blend'], sound: ['Sound', 'music'], frame: ['Frame', 'proportions'],
     };
     const subs = { text: 'styles', elements: 'stickers', filters: 'all', effects: 'effects', sound: 'music' };
@@ -906,6 +906,7 @@
         if (k === 'letters') return letters(v[0], v[1]);
         if (k === 'sticker') return E.addSticker(v);
         if (k === 'shape') return E.addShape(v);
+        if (k === 'deck') return E.addDeck(v);
         if (k === 'area') return E.addArea(v);
         if (k === 'frame') return E.addFrame(v);
         if (k === 'sfx') return E.addSfx(v);
@@ -991,7 +992,9 @@
     // Showing
     // ------------------------------------------------------------------
 
-    const DRAW = { media, text, elements, filters, effects, transitions, sound, frame };
+    // Decks: the account's decks made in Meetly, drawn by studio-decks.js
+    const decks = () => (R.decks ? R.decks.panel(box) : (box.innerHTML = ''));
+    const DRAW = { media, text, elements, decks, filters, effects, transitions, sound, frame };
     P.show = function (tab, sub) {
         if (P.tab !== tab) stopBeat();
         P.tab = tab;

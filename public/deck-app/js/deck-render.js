@@ -588,9 +588,12 @@
         let p = pics.get(src);
         if (p) return p;
         p = { el: null, w: 0, h: 0, ok: false, err: false };
+        // settles once the picture (a GIF: all its frames) is in, or could not be
+        p.ready = new Promise((res) => (p.settle = res));
         pics.set(src, p);
         if (!sameSite(src)) {
             p.err = true;
+            p.settle();
             return p;
         }
         const img = new Image();
@@ -601,11 +604,13 @@
             p.h = img.naturalHeight || 1;
             p.ok = true;
             changed();
-            if (/\.gif(\?|$)/i.test(src) || /gif/i.test(src.split('.').pop() || '')) gifFrames(src, p);
+            if (/\.gif(\?|$)/i.test(src) || /gif/i.test(src.split('.').pop() || '')) gifFrames(src, p).finally(p.settle);
+            else p.settle();
         };
         img.onerror = () => {
             p.err = true;
             changed();
+            p.settle();
         };
         img.src = src;
         return p;
@@ -872,15 +877,18 @@
 
     const FONT_URL = 'https://fonts.bunny.net/css?family=';
     const linked = new Set(), asked = new Set();
+    const fontWaits = new Set(); // one per font asked for: settles once it is in (or never comes: see whenReady)
     /** Makes sure a font is there to draw with (it is fetched once, then the deck is drawn again). */
     function ensureFont(family, weight, italic) {
         if (!family || !document.fonts) return;
         const spec = (italic ? 'italic ' : '') + (weight || 400) + ' 40px "' + family + '"';
         if (asked.has(spec)) return;
         asked.add(spec);
+        let done = null;
+        fontWaits.add(new Promise((res) => (done = res)));
         const go = () => document.fonts.load(spec).then((list) => {
             if (list && list.length) changed();
-        }).catch(() => null);
+        }).catch(() => null).finally(done);
         let declared = false;
         try {
             document.fonts.forEach((f) => {
@@ -890,18 +898,24 @@
         if (declared) {
             try {
                 if (!document.fonts.check(spec)) go();
-            } catch (e) { /* drawn with the next font */ }
+                else done();
+            } catch (e) {
+                done(); // drawn with the next font
+            }
             return;
         }
-        if (!D.FONTS.includes(family)) return;
+        if (!D.FONTS.includes(family)) return done();
         // not on this page yet: its Bunny Fonts stylesheet comes in, then the deck is drawn again
         let link = document.querySelector('link[data-deck-font="' + family + '"]');
         if (link) {
             if (link.dataset.ready) go();
-            else link.addEventListener('load', go, { once: true });
+            else {
+                link.addEventListener('load', go, { once: true });
+                link.addEventListener('error', done, { once: true });
+            }
             return;
         }
-        if (linked.has(family)) return;
+        if (linked.has(family)) return done();
         linked.add(family);
         link = document.createElement('link');
         link.rel = 'stylesheet';
@@ -911,6 +925,7 @@
             link.dataset.ready = '1';
             go();
         }, { once: true });
+        link.addEventListener('error', done, { once: true });
         document.head.appendChild(link);
     }
     D.ensureFont = ensureFont;
@@ -1951,6 +1966,29 @@
     D.linkError = (url) => {
         const d = decks.get(url);
         return d && d.err ? d.err : null;
+    };
+    /**
+     * The deck at a play link with its pictures and fonts in, for a finished video: resolves with the deck,
+     * or rejects when it did not load. Pictures and fonts that take longer than `ms` are given up on.
+     */
+    D.whenReady = async function (url, ms) {
+        D.fromLink(url);
+        const d = decks.get(url);
+        if (!d) throw new Error('This deck is not on this site.');
+        await d.p;
+        if (!d.deck) throw d.err || new Error('The deck did not load.');
+        // every slide drawn once, small, so each picture and font it uses is asked for
+        const c = document.createElement('canvas');
+        c.width = 32;
+        c.height = 18;
+        const g = c.getContext('2d');
+        for (let i = 0; i < D.count(d.deck); i++) D.drawSlide(g, d.deck, i, [0, 0, 32, 18], { time: 0 });
+        const waits = [...Array.from(pics.values()).map((p) => p.ready), ...fontWaits];
+        let timer = 0;
+        await Promise.race([Promise.all(waits), new Promise((res) => (timer = setTimeout(res, ms || 20000)))]);
+        clearTimeout(timer);
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        return d.deck;
     };
     setInterval(() => {
         const t = performance.now();

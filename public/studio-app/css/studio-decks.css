@@ -1,0 +1,16 @@
+/* Meetly video editor: decks made in Meetly as layers (studio-decks.js). */
+
+.ed-dk-wait .ic { display: inline-block; vertical-align: -3px; }
+.ed-dk-tile canvas { aspect-ratio: auto; object-fit: contain; max-height: 150px; margin: 0 auto; }
+.ed-dk-tile[hidden] { display: none; }
+.ed-dk-empty { display: grid; justify-items: center; gap: 8px; padding: 22px 10px; margin: 8px 0; border: 1px dashed var(--line); border-radius: 10px; color: var(--soft); text-align: center; }
+.ed-dk-empty .ic { width: 28px; height: 28px; color: var(--brand); }
+.ed-dk-more .ed-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+
+.ed-dk-slides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 2px; max-height: 280px; overflow-y: auto; padding: 2px; }
+.ed-dk-slide { position: relative; display: block; min-width: 0; border-radius: 7px; opacity: .42; box-shadow: inset 0 0 0 1px var(--line); transition: opacity .15s, box-shadow .15s; }
+.ed-dk-slide canvas { display: block; width: 100%; height: auto; border-radius: 6px; background: #23264a; }
+.ed-dk-slide b { position: absolute; left: 4px; top: 4px; min-width: 18px; padding: 1px 5px; border-radius: 6px; font-size: 10.5px; line-height: 16px; text-align: center; background: rgba(12, 13, 28, .78); color: #fff; }
+.ed-dk-slide:hover { opacity: .8; }
+.ed-dk-slide.is-on { opacity: 1; box-shadow: 0 0 0 2px var(--brand); }
+.ed-field span small { font-weight: 500; }

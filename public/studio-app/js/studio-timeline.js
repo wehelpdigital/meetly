@@ -32,7 +32,7 @@
     E.ic = (name, cls) => '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ((window.STUDIO_ICONS || {})[name] || '') + '</svg>';
     const ic = E.ic;
 
-    const ICONS = E.KIND_ICONS = { text: 'type', sticker: 'sticker', shape: 'shapes', fx: 'sparkles', filter: 'palette', frame: 'frame', pic: 'image', blur: 'scan-eye', main: 'clapperboard', audio: 'music' };
+    const ICONS = E.KIND_ICONS = { text: 'type', sticker: 'sticker', shape: 'shapes', fx: 'sparkles', filter: 'palette', frame: 'frame', deck: 'gallery-horizontal-end', pic: 'image', blur: 'scan-eye', main: 'clapperboard', audio: 'music' };
     const heightOf = (t) => (t.type === 'main' ? 68 : t.type === 'audio' ? 44 : t.kind === 'pic' ? 46 : 32);
 
     /** What an item is called. */
@@ -43,6 +43,7 @@
         case 'sticker': return item.sticker && item.sticker.key === 'emoji' ? (item.sticker.char || item.sticker.emoji || item.sticker.text || 'Emoji') : ((R.STICKERS[(item.sticker || {}).key] || {}).label || 'Sticker');
         case 'shape': return (R.SHAPES[(item.shape || {}).key] || {}).label || 'Shape';
         case 'blur': return (R.layers.KINDS[(item.blur || {}).kind] || {}).label || 'Blur';
+        case 'deck': return (item.deck && item.deck.name) || 'Deck';
         case 'frame': return ((R.FRAMES || {})[(item.frame || {}).key] || {}).label || 'Frame';
         case 'sfx': return (Studio.SFX[item.sfx] || {}).label || 'Sound';
         case 'fx': {
