@@ -130,7 +130,11 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 3px sol
 .dk-th { position: relative; display: flex; gap: 6px; align-items: flex-start; padding: 6px 4px; border-radius: 10px; cursor: pointer; }
 .dk-th:hover { background: rgba(255, 255, 255, .03); }
 .dk-thn { width: 18px; flex: none; text-align: right; color: var(--faint); font-size: 11px; font-weight: 700; padding-top: 2px; }
-.dk-thpic { position: relative; display: block; line-height: 0; border-radius: 7px; overflow: hidden; outline: 2px solid transparent; outline-offset: 1px; box-shadow: 0 3px 10px rgba(0, 0, 0, .4); background: #fff; }
+.dk-thpic { position: relative; display: block; flex: 1 1 auto; min-width: 0; line-height: 0; border-radius: 7px; overflow: hidden; outline: 2px solid transparent; outline-offset: 1px; box-shadow: 0 3px 10px rgba(0, 0, 0, .4); background: #fff; }
+/* the slide pictures fit the list: as wide as it is (a wide deck), or 120px high (a tall one) */
+.dk-thpic canvas { display: block; width: 100%; height: auto; }
+.dk-list.is-tall .dk-thpic { flex: none; }
+.dk-list.is-tall .dk-thpic canvas { width: auto; height: 120px; }
 .dk-th.is-on .dk-thpic { outline-color: var(--brand-2); }
 .dk-th.is-on .dk-thn { color: var(--text); }
 .dk-th.is-drop::before { content: ''; position: absolute; left: 26px; right: 4px; top: -2px; height: 3px; border-radius: 3px; background: var(--brand-2); }
@@ -144,6 +148,8 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 3px sol
 
 .dk-center { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .dk-tools { display: flex; align-items: center; gap: 2px; height: 46px; flex: none; padding: 0 8px; border-bottom: 1px solid var(--line); background: #101225; overflow-x: auto; scrollbar-width: none; }
+/* a narrow window scrolls the bar sideways: the buttons keep their size, so their names never run into each other */
+.dk-tools > * { flex: none; white-space: nowrap; }
 .dk-tools .dk-t { flex-direction: column; gap: 1px; height: 42px; padding: 2px 8px; font-size: 11px; }
 .dk-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: radial-gradient(circle at 50% 40%, #1a1d3a, #0a0b18 75%); outline: none; touch-action: none; }
 .dk-stage.is-drop { box-shadow: inset 0 0 0 3px var(--brand-2); }
@@ -238,11 +244,13 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 3px sol
 .dk-chips button:hover { color: #fff; }
 .dk-chips button.is-on { background: var(--brand); color: #fff; }
 .dk-lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 14px; margin-top: 10px; }
+.dk-lib.is-even { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.dk-lib.is-tall { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
 .dk-libcard { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 6px; border-radius: 12px; border: 1px solid transparent; }
 .dk-libcard:hover { background: var(--raise); border-color: var(--line); }
-.dk-libpic { display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #0a0b18; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
-.dk-libpic.is-tall { aspect-ratio: 3 / 4; }
-.dk-libpic canvas { max-width: 100%; max-height: 100%; }
+/* a card in the deck's shape (--dk-ar, set by deck-editor-panels.js); the slide inside it whole */
+.dk-libpic { display: grid; place-items: center; aspect-ratio: var(--dk-ar, 16 / 9); border-radius: 8px; overflow: hidden; background: #0a0b18; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); container-type: size; }
+.dk-libpic canvas { display: block; aspect-ratio: var(--dk-pic, 16 / 9); width: min(100cqw, calc(100cqh * var(--dk-pic, 1.7778))); height: auto; }
 .dk-libname { font-size: 12px; color: var(--soft); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dk-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; margin-top: 8px; }
 .dk-icons button { aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px; background: var(--raise); color: #fff; }
@@ -291,8 +299,14 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 3px sol
     .dk-main { flex-direction: column; }
     .dk-slides { width: auto; height: 120px; border-right: 0; border-bottom: 1px solid var(--line); }
     .dk-list { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; }
+    .dk-th { flex: none; }
+    .dk-thpic { flex: none; }
+    .dk-thpic canvas, .dk-list.is-tall .dk-thpic canvas { width: auto; height: 84px; }
     .dk-slideshead, .dk-slidesfoot { display: none; }
     .dk-side { width: auto; height: 40vh; border-left: 0; border-top: 1px solid var(--line); }
-    .dk-name { width: 36vw; }
+    .dk-name { width: auto; min-width: 0; flex: 1 1 auto; }
+    .dk-top { padding: 0 6px; gap: 2px; }
+    .dk-hide-xs, .dk-back span, .dk-status > span, .dk-top .dk-btn.is-main span { display: none !important; }
+    .dk-status { flex: none; margin-left: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

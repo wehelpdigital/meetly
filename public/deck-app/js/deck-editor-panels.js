@@ -488,14 +488,15 @@
     // The "Slide" tab
     // ------------------------------------------------------------------
 
-    /** A small picture of a background (deck-sized drawing, made small). */
-    function bgThumb(bg, w, hh) {
+    /** A small picture of a background: the middle of the slide-sized drawing at its true proportions, in a 16:10 swatch. */
+    function bgThumb(bg, w) {
         const W = E.deck.w, H = E.deck.h;
-        const ar = W / H;
-        const cw = w || 66, ch = hh || R(cw / Math.max(0.56, Math.min(1.8, ar)));
-        const c = h('canvas', { width: cw * 2, height: ch * 2, style: { width: cw + 'px', height: ch + 'px' } });
+        const cw = (w || 64) * 2, ch = R(cw * 10 / 16);
+        const c = h('canvas', { width: cw, height: ch });
         const g = c.getContext('2d');
-        g.scale((cw * 2) / W, (ch * 2) / H);
+        const k = Math.max(cw / W, ch / H);
+        g.translate((cw - W * k) / 2, (ch - H * k) / 2);
+        g.scale(k, k);
         try {
             D.drawBackground(g, bg, W, H, { time: 2 });
         } catch (e) {
@@ -719,7 +720,11 @@
     E.panels.library = function (kind, replace) {
         const all = libraryLists();
         let tab = kind === 'templates' ? 'templates' : 'layouts', cat = '', q = '', swap = !!replace;
-        const grid = h('div.dk-lib');
+        const shape = E.deck.w / E.deck.h;
+        // the cards take the deck's shape (a very wide or very tall one shows whole inside a framed card)
+        const grid = h('div.dk-lib' + (shape < 0.8 ? '.is-tall' : shape <= 1.25 ? '.is-even' : ''));
+        grid.style.setProperty('--dk-ar', String(Math.max(9 / 16, Math.min(21 / 9, shape))));
+        grid.style.setProperty('--dk-pic', String(shape));
         const count = h('span.dk-count');
         const cats = h('div.dk-chips');
         const search = h('input.dk-in', { type: 'search', placeholder: 'Find: title, quote, team, chart…', on: { input: () => { q = search.value.trim().toLowerCase(); fill(); } } });
@@ -744,12 +749,12 @@
             grid.textContent = '';
             const items = all[tab].filter((x) => (!cat || x.cat === cat) && (!q || (x.name + ' ' + x.cat).toLowerCase().indexOf(q) >= 0));
             count.textContent = items.length + (items.length === 1 ? ' slide' : ' slides');
-            const tw = 220, th = R(tw * E.deck.h / E.deck.w);
-            const big = E.deck.h > E.deck.w;
+            // drawn at about twice the card's size on screen, in the deck's own shape
+            const k = 440 / Math.max(E.deck.w, E.deck.h);
             items.forEach((item) => {
-                const c = h('canvas', { width: big ? R(th * 2 * E.deck.w / E.deck.h) : tw * 2, height: big ? th * 2 : th * 2 });
+                const c = h('canvas', { width: Math.max(2, R(E.deck.w * k)), height: Math.max(2, R(E.deck.h * k)) });
                 const card = h('button.dk-libcard', { type: 'button', title: item.name, on: { click: () => { dlg.close(); if (tab === 'layouts') E.useLayout(item, swap); else E.useTemplate(item, swap); } } },
-                    h('span.dk-libpic' + (big ? '.is-tall' : ''), null, c), h('span.dk-libname', { text: item.name }));
+                    h('span.dk-libpic', null, c), h('span.dk-libname', { text: item.name }));
                 c.dkDraw = () => {
                     const slide = tab === 'layouts' ? { bg, els: item.make(look) } : item.make();
                     const deck = { w: E.deck.w, h: E.deck.h, doc: { slides: [slide] } };

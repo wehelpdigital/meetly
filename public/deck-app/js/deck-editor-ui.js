@@ -37,9 +37,11 @@
     const undoBtn = tool('undo-2', '', () => E.undo(), 'Undo (Ctrl+Z)');
     const redoBtn = tool('redo-2', '', () => E.redo(), 'Redo (Ctrl+Y)');
     const status = h('span.dk-status', { role: 'status', 'aria-live': 'polite' });
-    const zoomOut = tool('zoom-out', '', () => zoomBy(1 / 1.25), 'Smaller');
-    const zoomIn = tool('zoom-in', '', () => zoomBy(1.25), 'Bigger');
-    const zoomLabel = h('button.dk-zoom', { type: 'button', title: 'Fit the slide in the window', on: { click: () => { view.z = 1; view.px = view.py = 0; layout(); } } }, '100%');
+    // a phone's narrow bar keeps the name, undo, redo, the save state and Present (deck-editor.css .dk-hide-xs)
+    const hideXs = (el) => (el.classList.add('dk-hide-xs'), el);
+    const zoomOut = hideXs(tool('zoom-out', '', () => zoomBy(1 / 1.25), 'Smaller'));
+    const zoomIn = hideXs(tool('zoom-in', '', () => zoomBy(1.25), 'Bigger'));
+    const zoomLabel = h('button.dk-zoom.dk-hide-xs', { type: 'button', title: 'Fit the slide in the window', on: { click: () => { view.z = 1; view.px = view.py = 0; layout(); } } }, '100%');
     const sizeLabel = (() => {
         const known = { '1920x1080': 'Desktop', '1080x1920': 'Mobile', '1080x1080': 'Square', '1080x1350': 'Portrait', '1440x1080': 'Classic' }[W + 'x' + H];
         return h('span.dk-size', { title: W + ' × ' + H + ' pixels' }, ic(H > W ? 'smartphone' : 'monitor'), (known || 'Custom') + ' · ' + W + ' × ' + H);
@@ -47,13 +49,13 @@
     const top = h('header.dk-top', null,
         h('a.dk-back', { href: E.cfg.routes.back, title: 'Back to your decks' }, ic('arrow-left'), h('span', { text: 'Decks' })),
         nameInput, h('span.dk-sep'), undoBtn, redoBtn, status, h('span.sp'),
-        sizeLabel, h('span.dk-sep'), zoomOut, zoomLabel, zoomIn, h('span.dk-sep'),
-        tool('circle-help', '', () => P.help(), 'Keyboard shortcuts (?)'),
+        sizeLabel, h('span.dk-sep.dk-hide-xs'), zoomOut, zoomLabel, zoomIn, h('span.dk-sep.dk-hide-xs'),
+        hideXs(tool('circle-help', '', () => P.help(), 'Keyboard shortcuts (?)')),
         btn('play', 'Play this slide', () => preview(), 'dk-hide-sm', 'See this slide come in, with its animations'),
         btn('presentation', 'Present', () => present(E.cur), 'is-main', 'Show it full screen (F5)'));
 
     // ---------- the slides on the left ----------
-    const slideList = h('ol.dk-list', { 'aria-label': 'Slides' });
+    const slideList = h('ol.dk-list' + (H > W ? '.is-tall' : ''), { 'aria-label': 'Slides' });
     const slideCount = h('span.dk-count');
     const left = h('aside.dk-slides', null,
         h('div.dk-slideshead', null, h('b', { text: 'Slides' }), slideCount, h('span.sp'), tool('plus', '', (e) => newSlideMenu(e.currentTarget), 'Add a slide (Ctrl+M)')),
@@ -170,7 +172,8 @@
         thumbs.length = 0;
         slideCount.textContent = E.slides().length;
         E.slides().forEach((s, i) => {
-            const c = h('canvas', { style: { width: TW + 'px', height: TH + 'px' } });
+            // its size on screen comes from the list's width (deck-editor.css .dk-thpic): it never spills over the list
+            const c = h('canvas', { width: TW * 2, height: TH * 2 });
             thumbs.push(c);
             const li = h('li.dk-th' + (i === E.cur ? '.is-on' : ''), {
                 draggable: 'true', 'aria-current': i === E.cur ? 'true' : null, title: 'Slide ' + (i + 1),

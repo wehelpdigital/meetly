@@ -2,7 +2,7 @@
 <div x-data="confirmDialog" x-cloak
     x-on:confirm-dialog.window="show($event.detail)"
     x-on:keydown.escape.window="open && finish(false)"
-    x-show="open" class="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6"
+    x-show="open" class="fixed inset-0 z-[70] m-0 flex items-end justify-center p-0 sm:items-center sm:p-6"
     role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-body">
     <div x-show="open" x-transition.opacity class="absolute inset-0 bg-ink-950/60 backdrop-blur-sm" x-on:click="finish(false)"></div>
     <div x-show="open" x-trap.noscroll="open"

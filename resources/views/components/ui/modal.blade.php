@@ -1,10 +1,11 @@
 @props(['name', 'title' => null, 'maxWidth' => 'max-w-lg'])
-{{-- Open with: $dispatch('open-modal', '{{ $name }}'); close with $dispatch('close-modal', '{{ $name }}') or Esc. --}}
+{{-- Open with: $dispatch('open-modal', '{{ $name }}'); close with $dispatch('close-modal', '{{ $name }}') or Esc.
+     m-0: a modal often sits inside a space-y-* list, whose bottom margin would leave a strip of the page uncovered. --}}
 <div x-data="{ open: false }" x-cloak
     x-on:open-modal.window="if ($event.detail === '{{ $name }}') open = true"
     x-on:close-modal.window="if ($event.detail === '{{ $name }}') open = false"
     x-on:keydown.escape.window="open = false"
-    x-show="open" class="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true"
+    x-show="open" class="fixed inset-0 z-50 m-0 flex items-end justify-center p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true"
     @if ($title) aria-label="{{ $title }}" @endif>
     <div x-show="open" x-transition.opacity class="absolute inset-0 bg-ink-950/60 backdrop-blur-sm" x-on:click="open = false"></div>
     <div x-show="open" x-trap.noscroll="open"

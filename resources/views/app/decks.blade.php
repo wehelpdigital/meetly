@@ -58,8 +58,10 @@
             <template x-for="d in shown()" :key="d.id">
                 <article class="group flex flex-col overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 transition hover:-translate-y-0.5 hover:shadow-lift" data-deck>
                     <a :href="d.editUrl" class="relative block bg-ink-900/90" :aria-label="'Open ' + d.name">
-                        <div class="grid aspect-video place-items-center overflow-hidden bg-[radial-gradient(circle_at_30%_20%,#2a2d55,#12142a)] p-3">
-                            <canvas class="max-h-full max-w-full rounded-lg shadow-lg ring-1 ring-white/10" :style="thumbStyle(d)" x-effect="draw($el, d)" data-thumb></canvas>
+                        <div class="aspect-video overflow-hidden bg-[radial-gradient(circle_at_30%_20%,#2a2d55,#12142a)] p-3">
+                            <div class="grid size-full place-items-center [container-type:size]">
+                                <canvas class="block rounded-lg shadow-lg ring-1 ring-white/10" :style="fitStyle(d.width, d.height)" x-effect="draw($el, d)" data-thumb></canvas>
+                            </div>
                         </div>
                         <span class="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur">
                             <template x-if="d.height > d.width"><x-lucide-smartphone class="size-3" /></template>
@@ -121,21 +123,25 @@
                 </div>
                 <div>
                     <p class="field-label">Start with</p>
-                    <div class="grid max-h-[46vh] grid-cols-3 gap-3 overflow-y-auto p-0.5 sm:grid-cols-4 md:grid-cols-5">
-                        <button type="button" class="flex flex-col gap-1.5 rounded-2xl p-1.5 text-left transition" :class="form.theme === '' ? 'bg-brand-50 ring-2 ring-brand-500' : 'hover:bg-ink-50'" x-on:click="form.theme = ''" data-theme="">
-                            <span class="grid aspect-video w-full place-items-center rounded-xl border border-ink-200 bg-white"><x-lucide-file-plus class="size-6 text-ink-300" /></span>
-                            <span class="px-0.5 text-xs font-semibold text-ink-800">Blank</span>
-                        </button>
-                        <template x-for="t in themes" :key="t.key">
-                            <button type="button" class="flex flex-col gap-1.5 rounded-2xl p-1.5 text-left transition" :class="form.theme === t.key ? 'bg-brand-50 ring-2 ring-brand-500' : 'hover:bg-ink-50'" x-on:click="form.theme = t.key" :data-theme="t.key">
-                                <span class="grid aspect-video w-full place-items-center overflow-hidden rounded-xl bg-ink-100">
-                                    <canvas class="max-h-full max-w-full" x-effect="drawStarter($el, t.key, form.size, form.width, form.height, open)"></canvas>
-                                </span>
-                                <span class="truncate px-0.5 text-xs font-semibold text-ink-800" x-text="t.name"></span>
+                    <div class="relative">
+                        <div class="grid max-h-[46vh] content-start gap-3 overflow-y-auto p-1" :class="lookCols()" x-on:scroll.passive="atEnd = $el.scrollTop + $el.clientHeight >= $el.scrollHeight - 4" x-effect="void open; void form.size; void form.width; void form.height; setTimeout(() => atEnd = $el.scrollHeight > 0 && $el.scrollTop + $el.clientHeight >= $el.scrollHeight - 4, 80)" data-looks>
+                            <button type="button" class="flex min-w-0 flex-col gap-1.5 rounded-2xl p-1.5 text-left transition" :class="form.theme === '' ? 'bg-brand-50 ring-2 ring-brand-500' : 'hover:bg-ink-50'" x-on:click="form.theme = ''" data-theme="">
+                                <span class="grid w-full place-items-center rounded-xl border border-ink-200 bg-white" :style="frameStyle()"><x-lucide-file-plus class="size-6 text-ink-300" /></span>
+                                <span class="px-0.5 text-xs font-semibold text-ink-800">Blank</span>
                             </button>
-                        </template>
+                            <template x-for="t in themes" :key="t.key">
+                                <button type="button" class="flex min-w-0 flex-col gap-1.5 rounded-2xl p-1.5 text-left transition" :class="form.theme === t.key ? 'bg-brand-50 ring-2 ring-brand-500' : 'hover:bg-ink-50'" x-on:click="form.theme = t.key" :data-theme="t.key">
+                                    <span class="grid w-full place-items-center overflow-hidden rounded-xl bg-ink-100 ring-1 ring-ink-200/70 [container-type:size]" :style="frameStyle()">
+                                        <canvas class="block" :style="fitStyle(...sizeOf())" x-effect="drawStarter($el, t.key, form.size, form.width, form.height, open)"></canvas>
+                                    </span>
+                                    <span class="truncate px-0.5 text-xs font-semibold text-ink-800" x-text="t.name"></span>
+                                </button>
+                            </template>
+                        </div>
+                        {{-- more looks below: a soft edge instead of a hard cut --}}
+                        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-10 rounded-b-xl bg-gradient-to-t from-white to-white/0 transition-opacity" :class="atEnd ? 'opacity-0' : 'opacity-100'" aria-hidden="true"></div>
                     </div>
-                    <p class="mt-2 text-xs text-ink-500">A look gives you 4 slides to start: a title, a list, a picture and a thank-you. You can add 400 more ready-made slides inside the deck.</p>
+                    <p class="mt-2 text-xs text-ink-500"><span x-text="(themes.length + 1) + ' to pick from; scroll for more.'" x-show="!atEnd"></span> A look gives you 4 slides to start: a title, a list, a picture and a thank-you. You can add 400 more ready-made slides inside the deck.</p>
                 </div>
                 <p class="text-sm text-red-600" x-show="error" x-text="error" role="alert"></p>
                 <div class="flex justify-end gap-2">
@@ -171,6 +177,7 @@
             find: '',
             form: { name: '', size: 'desktop', width: 1920, height: 1080, theme: 'brand' },
             open: 0,
+            atEnd: false,
             renaming: { id: null, name: '' },
             busy: false,
             error: '',
@@ -187,8 +194,23 @@
                 const k = box / Math.max(w, h);
                 return 'width:' + Math.round(w * k) + 'px;height:' + Math.round(h * k) + 'px';
             },
-            thumbStyle(d) {
-                return d.height > d.width ? 'height:100%;width:auto' : 'width:100%;height:auto';
+            /** A slide picture as big as its frame allows, in its own shape (the frame is a size container). */
+            fitStyle(w, h) {
+                const ar = (Number(w) || 16) / (Number(h) || 9);
+                return 'aspect-ratio:' + ar + ';width:min(100cqw, calc(100cqh * ' + ar.toFixed(4) + '));height:auto;max-width:100%';
+            },
+            /** The New deck window's frames take the deck's shape (a very wide or very tall own size is shown whole inside). */
+            frameStyle() {
+                const [w, h] = this.sizeOf();
+                return 'aspect-ratio:' + Math.max(9 / 16, Math.min(21 / 9, w / h)).toFixed(4);
+            },
+            /** Fewer, wider columns for wide decks; more for tall ones, so the pictures stay a readable size. */
+            lookCols() {
+                const [w, h] = this.sizeOf();
+                const ar = w / h;
+                if (ar >= 1.25) return 'grid-cols-2 sm:grid-cols-4 md:grid-cols-5';
+                if (ar > 0.8) return 'grid-cols-3 sm:grid-cols-5 md:grid-cols-6';
+                return 'grid-cols-3 sm:grid-cols-6 md:grid-cols-7';
             },
             draw(canvas, d) {
                 void this.tick;
@@ -208,9 +230,7 @@
                 if (!window.MeetlyDeck || !open) return;
                 const [W, H] = this.sizeOf();
                 const doc = MeetlyDeck.library.starter(key, W, H);
-                MeetlyDeck.thumb({ w: W, h: H, doc: { slides: [doc.slides[0]] } }, 0, 200, canvas);
-                canvas.style.width = W >= H ? '100%' : 'auto';
-                canvas.style.height = W >= H ? 'auto' : '100%';
+                MeetlyDeck.thumb({ w: W, h: H, doc: { slides: [doc.slides[0]] } }, 0, 260, canvas);
             },
             start(size) {
                 this.error = '';

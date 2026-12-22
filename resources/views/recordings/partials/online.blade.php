@@ -40,7 +40,7 @@
 
     {{-- Play --}}
     <template x-if="playing">
-        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8" role="dialog" aria-modal="true" :aria-label="playing.name" x-on:keydown.escape.window="playing = null">
+        <div class="fixed inset-0 z-50 m-0 flex items-center justify-center p-4 sm:p-8" role="dialog" aria-modal="true" :aria-label="playing.name" x-on:keydown.escape.window="playing = null">
             <div class="absolute inset-0 bg-ink-950/80 backdrop-blur-sm" x-on:click="playing = null"></div>
             <div class="relative w-full max-w-4xl">
                 <div class="mb-2 flex items-center justify-between gap-4 text-white">
@@ -54,7 +54,7 @@
 
     {{-- Embed --}}
     <template x-if="embedding">
-        <div class="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Embed" x-on:keydown.escape.window="embedding = null">
+        <div class="fixed inset-0 z-50 m-0 flex items-end justify-center p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Embed" x-on:keydown.escape.window="embedding = null">
             <div class="absolute inset-0 bg-ink-950/60 backdrop-blur-sm" x-on:click="embedding = null"></div>
             <div class="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-6 shadow-lift sm:rounded-3xl">
                 <div class="mb-4 flex items-start justify-between gap-4">
