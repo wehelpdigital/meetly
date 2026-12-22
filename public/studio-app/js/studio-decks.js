@@ -280,7 +280,7 @@
                 + (fits ? H.act('dk-time', 'move-horizontal', 'Make its time fit its slides', 'is-wide', 'Its bar ends as its last slide does') : '')
                 + H.pick('Between slides', 'deck.tr', trs, '') + (d.tr && d.tr !== 'none' ? H.slide('Takes', 'deck.trd', 0.2, 2, 0.05, 0.7, 's') : ''))
                 + H.group('Look', H.slide('Round corners', 'deck.rad', 0, 1, 0.01, 0, 'pct') + H.check('Shadow', 'shadow')
-                    + H.act('dk-fit', 'proportions', 'Box the shape of the deck', 'is-wide', 'After stretching it: the box fits the slides again') + H.act('dk-full', 'maximize', 'As big as the video', 'is-wide'))
+                    + H.act('dk-fit', 'proportions', 'Fit the box to the slides', 'is-wide', 'After stretching it: the box hugs the slides again') + H.act('dk-full', 'maximize', 'As big as the video', 'is-wide'))
                 + H.group('Its slides', H.act('dk-latest', 'refresh-cw', 'Get the latest changes', 'is-wide', 'Changed the deck? Its slides here become the new ones') + (d.did && editUrl(d.did) ? H.act('dk-edit', 'pencil', 'Change the slides', 'is-wide', 'Opens the deck in a new tab') : ''))
                 + H.place(item) + H.timing(item) + H.layer(item, track);
         };

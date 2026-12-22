@@ -14,6 +14,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\Meet\MakesMeetings;
 use Tests\TestCase;
 
 /**
@@ -26,7 +27,7 @@ use Tests\TestCase;
  */
 class DecksTest extends TestCase
 {
-    use RefreshDatabase;
+    use MakesMeetings, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -291,6 +292,33 @@ class DecksTest extends TestCase
         foreach (['heart', 'star', 'rocket'] as $name) {
             $this->assertTrue(DeckDocument::plainSvg($icons[$name]), $name);
         }
+    }
+
+    public function test_the_meeting_room_and_the_video_editor_offer_the_decks_on_the_free_plan(): void
+    {
+        $owner = User::factory()->create();
+        $room = $this->meetRoom($owner);
+
+        $html = $this->actingAs($owner)->get(route('room', $room->code))->assertOk()
+            ->assertSee('deck-app/js/deck-render.js', false)
+            ->assertSee('meet-app/js/meet-decks.js', false)
+            ->getContent();
+        $this->assertSame(1, preg_match('#<script>window\.MEET = (.+?);</script>#s', $html, $m));
+        $config = json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(['list' => route('decks.list'), 'page' => route('decks.index')], $config['decks']);
+
+        $this->app['auth']->forgetGuards();
+        $guestHtml = $this->actingAs(User::factory()->create())->get(route('room', $room->code))->assertOk()->getContent();
+        $this->assertSame(1, preg_match('#<script>window\.MEET = (.+?);</script>#s', $guestHtml, $g));
+        $this->assertArrayNotHasKey('decks', json_decode($g[1], true, 512, JSON_THROW_ON_ERROR));
+
+        $this->app['auth']->forgetGuards();
+        $editor = $this->actingAs($owner)->get(route('editor'))->assertOk()
+            ->assertSee('deck-app/js/deck-render.js', false)
+            ->assertSee('studio-app/js/studio-decks.js', false)
+            ->assertSee('studio-app/css/studio-decks.css', false);
+        $this->assertSame(['list' => route('decks.list'), 'page' => route('decks.index')], $editor->viewData('config')['decks']);
+        $this->assertArrayHasKey('gallery-horizontal-end', $editor->viewData('icons'));
     }
 
     public function test_deleting_the_account_deletes_its_decks(): void
