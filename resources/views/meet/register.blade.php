@@ -38,7 +38,7 @@
                 </p>
             @endif
 
-            <form method="POST" action="{{ route('room.register.store', $room->code) }}" class="mt-6 space-y-4" novalidate>
+            <form method="POST" action="{{ ! empty($embed) ? route('room.embed.register', $room->code) : route('room.register.store', $room->code) }}" class="mt-6 space-y-4" novalidate>
                 @csrf
                 <input type="hidden" name="tz" value="">
                 <div class="absolute -left-[9999px]" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>

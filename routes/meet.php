@@ -31,6 +31,8 @@ use Illuminate\Support\Facades\Route;
  *
  *   room.register     GET|POST /m/{code}/register   a meeting's join form, then the room or "registered"
  *   room.registered   GET  /m/{code}/r/{token}      "You're registered": personal link, add to calendar (+ /ics)
+ *   room.embed        GET|POST /embed/m/{code}(/register)   the same on another website, in a frame (no session or
+ *                                                       cookies there; the POST has no CSRF token to check)
  *
  * The room's owner (the host) records in the browser, saved only on their computer:
  * meet-rec.begin|update keep the recording's row (nothing is uploaded).
@@ -46,6 +48,8 @@ Route::middleware('noindex')->where(['code' => '[A-Za-z0-9\-]{6,20}', 'token' =>
     Route::post('/m/{code}/register', [MeetRegistrationController::class, 'store'])->middleware('throttle:10,1')->name('room.register.store');
     Route::get('/m/{code}/r/{token}', [MeetRegistrationController::class, 'done'])->name('room.registered');
     Route::get('/m/{code}/r/{token}/ics', [MeetRegistrationController::class, 'ics'])->name('room.registered.ics');
+    Route::get('/embed/m/{code}', [MeetRegistrationController::class, 'embed'])->name('room.embed');
+    Route::post('/embed/m/{code}/register', [MeetRegistrationController::class, 'embedStore'])->middleware('throttle:10,1')->name('room.embed.register');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

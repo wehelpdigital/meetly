@@ -46,7 +46,12 @@
     const dec = new TextDecoder();
     ADB.CMD = CMD;
 
-    ADB.supported = () => !!(root.navigator && root.navigator.usb && root.isSecureContext !== false);
+    // inside a frame on another website (the host's "Put it on your website") USB is not allowed: no phone by cable there
+    const usbAllowed = () => {
+        const policy = root.document && (root.document.permissionsPolicy || root.document.featurePolicy);
+        return !policy || typeof policy.allowsFeature !== 'function' || policy.allowsFeature('usb');
+    };
+    ADB.supported = () => !!(root.navigator && root.navigator.usb && root.isSecureContext !== false && usbAllowed());
 
     function concat(...parts) {
         let n = 0;

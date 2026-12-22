@@ -24,6 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => EnsureUserIsAdmin::class,
         ]);
         $middleware->web(append: [TouchLastSeen::class]);
+        // a meeting's join form inside a frame on another website gets no session cookie, so no CSRF token to check
+        $middleware->validateCsrfTokens(except: ['embed/m/*/register']);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })

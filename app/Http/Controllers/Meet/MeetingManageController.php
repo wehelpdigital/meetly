@@ -11,6 +11,7 @@ use App\Models\MeetRoom;
 use App\Models\MeetSession;
 use App\Services\Meet\MeetEmails;
 use App\Services\Meet\MeetJoinForms;
+use App\Services\Meet\MeetReport;
 use App\Services\Meet\MeetWebhooks;
 use App\Support\MeetTime;
 use App\Support\Plans;
@@ -72,6 +73,7 @@ class MeetingManageController extends Controller
             'webhookLog' => (array) $model->webhookLog,
             'webhookSecret' => (string) $model->webhookSecret,
             'files' => $this->sharedFiles($model)->limit(200)->get(),
+            'report' => MeetReport::for($model),
         ]);
     }
 

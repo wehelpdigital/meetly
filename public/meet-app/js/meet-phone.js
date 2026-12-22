@@ -430,7 +430,7 @@
             Meet.emit('phone', null);
         }
     });
-    if (navigator.usb && navigator.usb.addEventListener) {
+    if (navigator.usb && navigator.usb.addEventListener && Meet.adb && Meet.adb.supported()) {
         navigator.usb.addEventListener('disconnect', (e) => {
             if (PH.mirror && e.device === PH.mirror.device) PH.mirror.fail(fail('The phone was unplugged.', 'unplugged'));
         });

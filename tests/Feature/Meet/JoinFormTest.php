@@ -147,6 +147,37 @@ class JoinFormTest extends TestCase
             ->assertRedirect('https://example.com/thanks');
     }
 
+    public function test_on_another_website_the_form_shows_its_mistakes_without_a_session_then_the_room(): void
+    {
+        $room = $this->formRoom(User::factory()->onPlan('starter')->create());
+
+        $this->get(route('room.embed', $room->code))->assertOk()->assertSee(route('room.embed.register', $room->code), false);
+        $this->post(route('room.embed.register', $room->code), ['name' => 'Ana', 'email' => 'not-an-email'])
+            ->assertStatus(422)->assertSee('Please check the form below.')->assertSee('value="Ana"', false);
+        $this->assertSame(0, MeetRegistration::count());
+
+        $response = $this->post(route('room.embed.register', $room->code), ['name' => 'Ana', 'email' => 'ana@example.com', 'answers' => ['company' => 'Acme']]);
+
+        $registration = MeetRegistration::sole();
+        $response->assertRedirect(route('room', ['code' => $room->code, 'r' => $registration->token, 'embed' => 1]));
+    }
+
+    public function test_on_another_website_a_meeting_days_away_says_you_are_registered(): void
+    {
+        $room = $this->formRoom(User::factory()->onPlan('starter')->create(), ['scheduledAt' => now()->addDays(3)]);
+
+        $this->post(route('room.embed.register', $room->code), ['name' => 'Ana', 'email' => 'ana@example.com', 'answers' => ['company' => 'Acme']])
+            ->assertRedirect(route('room.registered', ['code' => $room->code, 'token' => MeetRegistration::sole()->token, 'embed' => 1]));
+        Mail::assertSent(MeetRegisteredMail::class, 1);
+    }
+
+    public function test_on_another_website_a_room_without_a_form_opens_straight_away(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+
+        $this->get(route('room.embed', $room->code))->assertRedirect(route('room', ['code' => $room->code, 'embed' => 1]));
+    }
+
     public function test_the_live_api_needs_a_registration_and_ties_the_visit_to_it(): void
     {
         $room = $this->formRoom(User::factory()->onPlan('starter')->create());

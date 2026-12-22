@@ -15,6 +15,7 @@ use App\Support\Plans;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\ViewErrorBag;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -31,6 +32,13 @@ use function Illuminate\Support\defer;
  *   done   GET  /m/{code}/r/{token}          "You're registered": when (in their time zone), their personal link,
  *                                            add to calendar
  *   ics    GET  /m/{code}/r/{token}/ics      the meeting as a calendar file
+ *
+ * On another website, in a frame (the host's "Embed on your website"):
+ *
+ *   embed        GET  /embed/m/{code}            the join form, or straight to the room (/m/{code}?embed=1)
+ *   embedStore   POST /embed/m/{code}/register   the same as store, without this site's session or cookies (a frame on
+ *                                                another site gets none): mistakes show on the form at once, then the
+ *                                                room with the personal link (?r=), or "You're registered"
  *
  * A scheduled meeting's registrant gets a confirmation e-mail (sent after the
  * response) and, when the host set them, reminders (meet:reminders). The
@@ -77,7 +85,74 @@ class MeetRegistrationController extends Controller
         $form = MeetJoinForms::config($room);
         [$messages, $attributes] = MeetJoinForms::messages($form);
         $data = Validator::make($request->all(), MeetJoinForms::rules($form), $messages, $attributes)->validate();
+        [$registration, $isNew] = $this->keep($request, $room, $form, $data);
 
+        $cookie = cookie(self::cookieName($room), $registration->token, self::COOKIE_DAYS * 24 * 60);
+        if (MeetJoinForms::goesStraightIn($room)) {
+            return redirect()->route('room', ['code' => $room->code, 'r' => $registration->token])->withCookie($cookie);
+        }
+        if ($form['redirectUrl']) {
+            return redirect()->away($form['redirectUrl'])->withCookie($cookie);
+        }
+
+        return redirect()->route('room.registered', ['code' => $room->code, 'token' => $registration->token])
+            ->with('success', $isNew ? 'You’re registered.' : 'Your details are updated.')
+            ->withCookie($cookie);
+    }
+
+    public function embed(Request $request, string $code): Response
+    {
+        [$room, $missing] = $this->room($code);
+        if (! $room) {
+            return $missing;
+        }
+        if (! MeetJoinForms::active($room)) {
+            return redirect()->route('room', ['code' => $room->code, 'embed' => 1]);
+        }
+
+        return response()->view('meet.register', $this->pageData($room) + ['form' => MeetJoinForms::config($room), 'already' => null, 'embed' => true])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    public function embedStore(Request $request, string $code): Response
+    {
+        [$room, $missing] = $this->room($code);
+        if (! $room) {
+            return $missing;
+        }
+        if (! MeetJoinForms::active($room) || filled($request->input('website'))) {
+            return redirect()->route('room.embed', $room->code);
+        }
+
+        $form = MeetJoinForms::config($room);
+        [$messages, $attributes] = MeetJoinForms::messages($form);
+        $validator = Validator::make($request->all(), MeetJoinForms::rules($form), $messages, $attributes);
+        if ($validator->fails()) {
+            // no session to carry them to the next page: the form again, with its mistakes and what they typed
+            $request->session()->flashInput($request->except(['_token', 'website']));
+
+            return response()->view('meet.register', $this->pageData($room) + [
+                'form' => $form, 'already' => null, 'embed' => true,
+                'errors' => (new ViewErrorBag)->put('default', $validator->errors()),
+            ], 422)->header('Cache-Control', 'no-store, private');
+        }
+        [$registration] = $this->keep($request, $room, $form, $validator->validated());
+
+        return MeetJoinForms::goesStraightIn($room)
+            ? redirect()->route('room', ['code' => $room->code, 'r' => $registration->token, 'embed' => 1])
+            : redirect()->route('room.registered', ['code' => $room->code, 'token' => $registration->token, 'embed' => 1]);
+    }
+
+    /**
+     * Keeps a filled-in join form: one registration per e-mail (filling it in again updates it); a new one
+     * goes to the webhook and, for a scheduled meeting, gets its confirmation e-mail.
+     *
+     * @param  array<string, mixed>  $form
+     * @param  array<string, mixed>  $data
+     * @return array{0: MeetRegistration, 1: bool} the registration, and whether it is new
+     */
+    private function keep(Request $request, MeetRoom $room, array $form, array $data): array
+    {
         $email = mb_strtolower(trim($data['email']));
         $fields = [
             'name' => MeetRooms::clean($data['name'], 80),
@@ -104,17 +179,7 @@ class MeetRegistrationController extends Controller
             }
         }
 
-        $cookie = cookie(self::cookieName($room), $registration->token, self::COOKIE_DAYS * 24 * 60);
-        if (MeetJoinForms::goesStraightIn($room)) {
-            return redirect()->route('room', ['code' => $room->code, 'r' => $registration->token])->withCookie($cookie);
-        }
-        if ($form['redirectUrl']) {
-            return redirect()->away($form['redirectUrl'])->withCookie($cookie);
-        }
-
-        return redirect()->route('room.registered', ['code' => $room->code, 'token' => $registration->token])
-            ->with('success', $isNew ? 'You’re registered.' : 'Your details are updated.')
-            ->withCookie($cookie);
+        return [$registration, $isNew];
     }
 
     public function done(Request $request, string $code, string $token): Response

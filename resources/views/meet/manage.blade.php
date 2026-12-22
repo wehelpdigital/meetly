@@ -8,12 +8,13 @@
     use App\Services\Media\MediaStorage;
     $area = $room->isWebinar() ? 'webinars' : 'meetings';
     $what = $room->isWebinar() ? 'webinar' : 'meeting';
-    $tabs = ['people' => ['People', 'users-round'], 'form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
+    $tabs = ['report' => ['Report', 'chart-column'], 'people' => ['People', 'users-round'], 'form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
+    $embedCode = '<iframe src="' . route('room.embed', $room->code) . '" title="' . e($room->title) . '" width="100%" height="720" style="border:0;border-radius:12px;max-width:1280px" allow="autoplay; fullscreen; camera; microphone; display-capture; clipboard-write" allowfullscreen></iframe>';
     $scheduled = $room->scheduledAt !== null;
     $formErrors = $errors->getBag('form');
     $emailErrors = $errors->getBag('emails');
     $hookErrors = $errors->getBag('webhook');
-    $firstTab = $formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : 'people'));
+    $firstTab = $formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : ($report['ran'] ? 'report' : 'people')));
     $oldForm = $formErrors->any() ? [
         'enabled' => (bool) old('enabled'),
         'intro' => (string) old('intro', ''),
@@ -57,7 +58,7 @@
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[230px_minmax(0,1fr)]"
         x-data="{ tab: @js($firstTab) }"
-        x-init="if (['people','form','emails','webhook','files'].includes(location.hash.slice(1))) tab = location.hash.slice(1)">
+        x-init="if (['report','people','form','emails','share','webhook','files'].includes(location.hash.slice(1))) tab = location.hash.slice(1)">
         <nav class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0" aria-label="Meeting sections">
             @foreach ($tabs as $key => [$label, $icon])
                 <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" data-tab="{{ $key }}"
@@ -69,8 +70,141 @@
         </nav>
 
         <div class="min-w-0">
+            {{-- Report: how it went (App\Services\Meet\MeetReport) --}}
+            @php($rp = $report['people'])
+            @php($re = $report['engagement'])
+            <section id="report" x-show="tab === 'report'" x-cloak class="scroll-mt-24 space-y-6">
+                @if (! $report['ran'])
+                    <x-ui.card>
+                        <div class="flex items-start gap-3">
+                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><x-lucide-chart-column class="size-5" /></span>
+                            <div>
+                                <h2 class="text-base font-bold text-ink-900">The report fills in once the {{ $what }} runs</h2>
+                                <p class="mt-1 text-sm text-ink-600">How many came and watched at once, for how long, the chat, raised hands, product clicks and your live videos on Facebook and YouTube.@if ($rp['registered']) {{ number_format($rp['registered']) }} {{ $rp['registered'] === 1 ? 'person has' : 'people have' }} registered so far.@endif</p>
+                            </div>
+                        </div>
+                    </x-ui.card>
+                @else
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        @foreach ([
+                            ['Came in', number_format($rp['visits']), $rp['registered'] ? number_format($rp['came']) . ' of ' . number_format($rp['registered']) . ' registered' . ($rp['rate'] !== null ? ' (' . $rp['rate'] . '%)' : '') : 'Guests, not counting hosts', 'users-round'],
+                            ['At the same time', number_format($rp['peak']), 'The most at once', 'eye'],
+                            ['Watched', number_format($rp['minutes']) . ' min', 'About ' . number_format($rp['averageMinutes']) . ' min each', 'clock'],
+                            ['Took part', number_format($re['interacted']), 'Chatted, raised a hand or clicked', 'hand'],
+                        ] as [$label, $value, $sub, $icon])
+                            <x-ui.card padding="p-4">
+                                <p class="flex items-center gap-1.5 text-xs font-semibold text-ink-500"><x-dynamic-component :component="'lucide-' . $icon" class="size-3.5" /> {{ $label }}</p>
+                                <p class="mt-1 text-2xl font-extrabold text-ink-900 tabular-nums">{{ $value }}</p>
+                                <p class="mt-0.5 text-xs text-ink-500">{{ $sub }}</p>
+                            </x-ui.card>
+                        @endforeach
+                    </div>
+
+                    <x-ui.card>
+                        <h2 class="text-base font-bold text-ink-900">What people did</h2>
+                        <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+                            @foreach ([
+                                ['Chat messages', $re['chat'], $re['chatters'] ? 'From ' . number_format($re['chatters']) . ' ' . ($re['chatters'] === 1 ? 'person' : 'people') : null],
+                                ['Raised hands', $re['hands'], null],
+                                ['Files shared', $re['files'], null],
+                                ['Live video comments', $re['social'], 'Facebook, YouTube'],
+                                ['Product clicks', $re['clicks'], null],
+                                ['Asked for a product by its code', $re['codes'], null],
+                            ] as [$label, $value, $sub])
+                                <div>
+                                    <dt class="text-xs font-semibold text-ink-500">{{ $label }}</dt>
+                                    <dd class="mt-0.5 text-xl font-extrabold text-ink-900 tabular-nums">{{ number_format($value) }}</dd>
+                                    @if ($sub)<dd class="text-xs text-ink-500">{{ $sub }}</dd>@endif
+                                </div>
+                            @endforeach
+                        </dl>
+                    </x-ui.card>
+
+                    @if ($report['streams'])
+                        <x-ui.card padding="p-0">
+                            <div class="border-b border-ink-100 px-5 py-4">
+                                <h2 class="text-base font-bold text-ink-900">Live videos</h2>
+                                <p class="text-sm text-ink-600">Where it went live, the most viewers at once on each, and their comments.</p>
+                            </div>
+                            <div class="divide-y divide-ink-100">
+                                @foreach ($report['streams'] as $s)
+                                    <div class="px-5 py-4">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <p class="font-semibold text-ink-900">{{ $s['title'] ?: 'Live video' }}</p>
+                                            <p class="text-xs text-ink-500">{{ $s['started'] }} · {{ number_format($s['minutes']) }} min @if ($s['status'] === 'live')<x-ui.badge color="red">Live now</x-ui.badge>@endif</p>
+                                        </div>
+                                        <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                                            @foreach ($s['places'] as $place)
+                                                <div class="flex items-center justify-between gap-3 rounded-xl bg-ink-50 px-3.5 py-2.5 text-sm">
+                                                    <span class="min-w-0 truncate"><span class="font-semibold text-ink-900">{{ $place['name'] }}</span> <span class="text-ink-500">· {{ $place['platform'] }}</span></span>
+                                                    <span class="shrink-0 text-ink-700 tabular-nums"><b>{{ number_format($place['peak']) }}</b> at most · <b>{{ number_format($place['comments']) }}</b> comments</span>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                        @if ($s['codes'])<p class="mt-2 text-xs text-ink-500">{{ number_format($s['codes']) }} {{ $s['codes'] === 1 ? 'comment' : 'comments' }} asked for a product by its code.</p>@endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </x-ui.card>
+                    @endif
+
+                    @if ($report['products'])
+                        <x-ui.card padding="p-0">
+                            <div class="border-b border-ink-100 px-5 py-4">
+                                <h2 class="text-base font-bold text-ink-900">Products</h2>
+                                <p class="text-sm text-ink-600">Clicks on the products you showed, and who clicked or typed the code when Meetly knows them (from the join form or the meeting).</p>
+                            </div>
+                            <div class="divide-y divide-ink-100">
+                                @php($sourceNames = ['stage' => 'in the meeting', 'watch' => 'webinar video', 'popup' => 'chat answer', 'email' => 'e-mail', 'chat' => 'chat', 'youtube' => 'YouTube', 'facebook' => 'Facebook', 'page' => 'page', 'link' => 'shared link'])
+                                @foreach ($report['products'] as $prod)
+                                    <div class="px-5 py-4" x-data="{ open: false }">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <p class="font-semibold text-ink-900">{{ $prod['name'] }} @if ($prod['code'])<span class="ml-1 rounded-md bg-ink-50 px-1.5 py-0.5 font-mono text-xs text-ink-600">{{ $prod['code'] }}</span>@endif</p>
+                                            <p class="text-sm text-ink-700 tabular-nums"><b>{{ number_format($prod['clicks']) }}</b> {{ $prod['clicks'] === 1 ? 'click' : 'clicks' }} · <b>{{ number_format($prod['people']) }}</b> {{ $prod['people'] === 1 ? 'person' : 'people' }} · <b>{{ number_format($prod['codes']) }}</b> by code</p>
+                                        </div>
+                                        @if ($prod['sources'])
+                                            <p class="mt-1 text-xs text-ink-500">From: {{ collect($prod['sources'])->map(fn ($n, $src) => ($sourceNames[$src] ?? $src) . ' ' . $n)->join(', ') }}</p>
+                                        @endif
+                                        @if ($prod['clickers'])
+                                            <button type="button" class="mt-2 text-xs font-semibold text-brand-700 hover:underline" x-on:click="open = !open" x-text="open ? 'Hide who' : 'Who ({{ count($prod['clickers']) }})'">Who</button>
+                                            <ul class="mt-2 space-y-1 text-sm" x-show="open" x-cloak>
+                                                @foreach ($prod['clickers'] as $who)
+                                                    <li class="flex flex-wrap justify-between gap-2"><span><span class="font-semibold text-ink-900">{{ $who['name'] }}</span>@if ($who['email'] && $who['email'] !== $who['name']) <span class="text-ink-500">{{ $who['email'] }}</span>@endif</span><span class="text-xs text-ink-500">{{ $who['source'] }} · {{ $who['at'] }}</span></li>
+                                                @endforeach
+                                            </ul>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        </x-ui.card>
+                    @endif
+
+                    <x-ui.card padding="p-0">
+                        <div class="border-b border-ink-100 px-5 py-4">
+                            <h2 class="text-base font-bold text-ink-900">Each time it ran</h2>
+                            <p class="text-sm text-ink-600">Philippine time. Guests only, not counting hosts.</p>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-ink-50 text-xs font-semibold text-ink-500"><tr><th class="px-5 py-2.5">Started</th><th class="px-3 py-2.5 text-right">Minutes</th><th class="px-3 py-2.5 text-right">Most at once</th><th class="px-3 py-2.5 text-right">Came in</th></tr></thead>
+                                <tbody class="divide-y divide-ink-100">
+                                    @foreach ($report['sessions'] as $run)
+                                        <tr>
+                                            <td class="px-5 py-3 whitespace-nowrap text-ink-800">{{ $run['started'] }} @if ($run['running'])<x-ui.badge color="green">On now</x-ui.badge>@endif</td>
+                                            <td class="px-3 py-3 text-right tabular-nums text-ink-700">{{ number_format($run['minutes']) }}</td>
+                                            <td class="px-3 py-3 text-right tabular-nums text-ink-700">{{ number_format($run['peak']) }}</td>
+                                            <td class="px-3 py-3 text-right tabular-nums font-semibold text-ink-900">{{ number_format($run['people']) }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </x-ui.card>
+                @endif
+            </section>
+
             {{-- People --}}
-            <section id="people" x-show="tab === 'people'" class="scroll-mt-24 space-y-6">
+            <section id="people" x-show="tab === 'people'" x-cloak class="scroll-mt-24 space-y-6">
                 <div class="grid grid-cols-3 gap-3">
                     <x-ui.card padding="p-4"><p class="text-xs font-semibold text-ink-500">Registered</p><p class="mt-1 text-2xl font-extrabold text-ink-900">{{ number_format($registeredCount) }}</p></x-ui.card>
                     <x-ui.card padding="p-4"><p class="text-xs font-semibold text-ink-500">Registered and came</p><p class="mt-1 text-2xl font-extrabold text-ink-900">{{ number_format($joinedCount) }}</p></x-ui.card>
@@ -491,6 +625,33 @@
                         <iframe class="mt-3 h-[60vh] w-full rounded-xl bg-white ring-1 ring-ink-200" :srcdoc="previewHtml" sandbox="allow-popups allow-popups-to-escape-sandbox" title="E-mail preview"></iframe>
                     </x-ui.modal>
                 </form>
+            </section>
+
+            {{-- Share & embed: the invite link, and the meeting on the host's own website --}}
+            <section id="share" x-show="tab === 'share'" x-cloak class="scroll-mt-24 space-y-6">
+                <x-ui.card>
+                    <h2 class="text-base font-bold text-ink-900">Invite link</h2>
+                    <p class="mt-1 text-sm text-ink-600">Send it to anyone. @if ($form['enabled'])They fill in your join form first.@endif</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <input class="field min-w-0 flex-1 font-mono text-sm" readonly value="{{ $room->joinUrl() }}" aria-label="Invite link" x-on:focus="$el.select()">
+                        <button type="button" class="btn btn-light" x-on:click="Meetly.copy(@js($room->joinUrl()), 'Invite link copied')"><x-lucide-copy class="size-4" /> Copy</button>
+                    </div>
+                </x-ui.card>
+                <x-ui.card>
+                    <div class="flex items-start gap-3">
+                        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><x-lucide-code-xml class="size-5" /></span>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="text-base font-bold text-ink-900">Put it on your website</h2>
+                            <p class="mt-1 text-sm text-ink-600">Paste this code where you want the {{ $what }} on your page. Visitors {{ $form['enabled'] ? 'register with your join form, then ' : '' }}{{ $room->isWebinar() ? 'watch and chat' : 'join and chat' }} right there, without leaving your site.</p>
+                        </div>
+                    </div>
+                    <textarea class="field mt-4 font-mono text-xs leading-relaxed" rows="4" readonly aria-label="Code to put on your website" x-on:focus="$el.select()">{{ $embedCode }}</textarea>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <button type="button" class="btn btn-primary" x-on:click="Meetly.copy(@js($embedCode), 'Code copied')"><x-lucide-copy class="size-4" /> Copy the code</button>
+                        <a href="{{ route('room.embed', $room->code) }}" target="_blank" rel="noopener" class="btn btn-light"><x-lucide-external-link class="size-4" /> See what visitors see</a>
+                    </div>
+                    <p class="mt-3 text-xs text-ink-500">Works on WordPress, Wix, Squarespace, Shopify and any page that takes HTML (look for “Embed” or “Custom HTML”). @if (! $room->isWebinar())People joining a meeting from your page are asked for their camera and microphone there.@endif</p>
+                </x-ui.card>
             </section>
 
             {{-- Webhook --}}
