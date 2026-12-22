@@ -10,6 +10,8 @@ use App\Models\MeetRoom;
 use App\Models\User;
 use App\Services\Bookings\BookingMaker;
 use App\Services\Meet\MeetRooms;
+use App\Services\Streaming\LivesAhead;
+use App\Services\Streaming\LiveStreams;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -27,6 +29,9 @@ use Illuminate\Validation\Validator as RoomValidator;
  *            guests on entry, guests may share their screen, and the page's own fields)
  *   update   the same form for an existing one
  *   destroy  delete (soft: delete_status); its link stops working, its recordings stay
+ *
+ * A dated one can have its live video made ahead on the owner's Facebook Pages and YouTube channels
+ * (LivesAhead, paid plans): kept in step with its time and name when it is saved, removed when it is deleted.
  *
  * Suspended accounts cannot create or host.
  */
@@ -56,9 +61,9 @@ abstract class OwnedRoomsController extends Controller
             'delete_status' => 'active',
         ]);
 
-        return redirect()->route(static::AREA.'.index')
+        return $this->livesAhead($request, $room, redirect()->route(static::AREA.'.index')
             ->with('success', static::NOUN.($room->scheduledAt ? ' scheduled' : ' created').'. Copy its link and send it to your guests.')
-            ->with('created', $room->code);
+            ->with('created', $room->code));
     }
 
     public function update(Request $request, int $room): RedirectResponse
@@ -74,7 +79,7 @@ abstract class OwnedRoomsController extends Controller
         }
         $model->forceFill($fields)->save();
 
-        return redirect()->route(static::AREA.'.index')->with('success', static::NOUN.' saved.');
+        return $this->livesAhead($request, $model, redirect()->route(static::AREA.'.index')->with('success', static::NOUN.' saved.'));
     }
 
     public function destroy(Request $request, int $room): RedirectResponse
@@ -87,6 +92,7 @@ abstract class OwnedRoomsController extends Controller
         if ($model->status === 'live' && MeetRooms::presentCount((int) $model->id) > 0) {
             MeetRooms::end($model, 'host');
         }
+        app(LivesAhead::class)->remove($model);
         $model->forceFill(['delete_status' => 'deleted'])->save();
 
         return redirect()->route(static::AREA.'.index')->with('success', '“'.$model->title.'” deleted. Its link no longer works; its recordings stay under Recordings.');
@@ -130,12 +136,28 @@ abstract class OwnedRoomsController extends Controller
         $ids = $rooms->pluck('id')->all();
         $present = $ids ? MeetParticipant::whereIn('roomId', $ids)->present()->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
         $recordings = $ids ? MeetRecording::active()->whereIn('roomId', $ids)->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
-        $cards = $rooms->toBase()->map(fn (MeetRoom $r) => $this->card($r, (int) ($present[$r->id] ?? 0), (int) ($recordings[$r->id] ?? 0)));
+        $lives = LivesAhead::chosen($ids);
+        $cards = $rooms->toBase()->map(fn (MeetRoom $r) => $this->card($r, (int) ($present[$r->id] ?? 0), (int) ($recordings[$r->id] ?? 0)))
+            ->map(fn (array $c) => array_replace_recursive($c, ['form' => $lives[$c['id']] ?? ['lives' => [], 'livePrivacy' => 'public']]));
 
         return [
             'upcoming' => $cards->filter(fn ($c) => $c['upcoming'])->sortBy('scheduledTs')->values(),
             'recent' => $cards->reject(fn ($c) => $c['upcoming'])->sortByDesc(fn ($c) => [$c['live'] > 0 ? 1 : 0, $c['activeTs']])->values()->take(40),
         ];
+    }
+
+    /**
+     * The room's live videos made ahead, as the form chose them (only when the form showed that part).
+     */
+    private function livesAhead(Request $request, MeetRoom $room, RedirectResponse $to): RedirectResponse
+    {
+        if (! $request->boolean('livesForm')) {
+            return $to;
+        }
+        $chosen = array_values(array_unique(array_filter(array_map('intval', array_filter((array) $request->input('lives', []), 'is_scalar')))));
+        $problems = app(LivesAhead::class)->sync($room->refresh(), $request->user(), array_slice($chosen, 0, LiveStreams::MAX_TARGETS), (string) $request->input('livePrivacy', 'public'));
+
+        return $problems ? $to->with('error', implode(' ', $problems)) : $to;
     }
 
     private function own(Request $request, int $id): MeetRoom

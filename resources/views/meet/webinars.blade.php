@@ -156,6 +156,8 @@
                     <span class="text-sm"><span class="font-semibold text-ink-900">Let raised hands up by themselves</span><span class="block text-ink-600">Whoever raises a hand gets the next free seat on the stage, in order. Off: you let each one up. You can change this in the room.</span></span>
                 </label>
 
+                @include('meet.partials.room-form-lives')
+
                 @include('meet.partials.room-form-options')
             </form>
         </x-ui.modal>

@@ -4,6 +4,7 @@ namespace App\Services\Streaming;
 
 use App\Models\LiveStream;
 use App\Models\MeetRoom;
+use App\Models\SocialPost;
 use App\Models\StreamApp;
 use App\Models\StreamDestination;
 use App\Models\StreamLicense;
@@ -26,6 +27,7 @@ use Throwable;
  *   finish  the live video is ended on each platform (the app, the page or meet:prune, whoever is first)
  *
  * A platform that can't be started is marked failed with its reason; the others go on.
+ * A Page or channel with a live made ahead for this meeting (LivesAhead) goes live on that one.
  */
 final class LiveStreams
 {
@@ -40,7 +42,7 @@ final class LiveStreams
 
     private const TARGET_STATUSES = ['connecting', 'live', 'retrying', 'failed', 'ended'];
 
-    public function __construct(private FacebookLive $facebook, private YouTubeLive $youtube) {}
+    public function __construct(private FacebookLive $facebook, private YouTubeLive $youtube, private LivesAhead $ahead) {}
 
     public function platform(string $platform): LivePlatform
     {
@@ -148,6 +150,9 @@ final class LiveStreams
             if (! empty($target['broadcastId'])) {
                 $this->end($stream, $target);
             }
+            if (! empty($target['aheadId'])) {
+                SocialPost::whereKey($target['aheadId'])->where('status', 'live')->update(['status' => 'published', 'updated_at' => now()]);
+            }
             unset($targets[$i]['server'], $targets[$i]['key']);
             if ($target['status'] !== 'failed') {
                 $targets[$i]['status'] = 'ended';
@@ -222,7 +227,8 @@ final class LiveStreams
                 $app = StreamApp::where('user_id', $destination->user_id)->where('platform', $destination->platform)->first()
                     ?? throw new RuntimeException('Connect '.StreamPlatforms::name($destination->platform).' again in Settings › Live streaming.');
 
-                return array_merge($target, $this->platform($destination->platform)->start($destination, $app, $stream, $forKids));
+                return $this->fromAhead($stream, $destination, $app, $target)
+                    ?? array_merge($target, $this->platform($destination->platform)->start($destination, $app, $stream, $forKids));
             }
             if ($fresh !== null) {
                 $destination->forceFill(['server_url' => $fresh['server'], 'stream_key' => $fresh['key']])->save();
@@ -239,6 +245,31 @@ final class LiveStreams
         }
 
         return $target;
+    }
+
+    /**
+     * Going live on the video made ahead for this meeting, when there is one that still works.
+     *
+     * @param  array<string, mixed>  $target
+     * @return array<string, mixed>|null
+     */
+    private function fromAhead(LiveStream $stream, StreamDestination $destination, StreamApp $app, array $target): ?array
+    {
+        $ahead = $this->ahead->claim($stream, $destination);
+        if (! $ahead) {
+            return null;
+        }
+        try {
+            $made = $this->ahead->platform($destination->platform)->startScheduled($destination, $app, $stream, (string) $ahead->external_id);
+            $ahead->forceFill(['status' => 'live', 'error' => null])->save();
+
+            return array_merge($target, $made, ['aheadId' => (int) $ahead->id]);
+        } catch (Throwable $e) {
+            // a new live video instead
+            $ahead->forceFill(['status' => 'failed', 'error' => mb_substr(SafeErrors::say($e, 'The live video made ahead could not be used.'), 0, 500)])->save();
+
+            return null;
+        }
     }
 
     /** @param  array<string, mixed>  $target */

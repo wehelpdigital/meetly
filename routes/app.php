@@ -4,6 +4,7 @@ use App\Http\Controllers\App\BillingController;
 use App\Http\Controllers\App\CloudSaveController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\PayController;
+use App\Http\Controllers\App\PostCalendarController;
 use App\Http\Controllers\App\ProductsController;
 use App\Http\Controllers\App\ReceiptController;
 use App\Http\Controllers\App\SecurityController;
@@ -90,6 +91,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/products', [ProductsController::class, 'store'])->middleware('throttle:60,1')->name('products.store');
     Route::put('/products/{product}', [ProductsController::class, 'update'])->whereNumber('product')->middleware('throttle:60,1')->name('products.update');
     Route::delete('/products/{product}', [ProductsController::class, 'destroy'])->whereNumber('product')->name('products.destroy');
+
+    // The post calendar: videos posted or scheduled on the account's Facebook Pages and YouTube channels from the video
+    // editor, and live videos made ahead for meetings. refresh asks the platforms how they are doing (JSON).
+    Route::get('/posts', [PostCalendarController::class, 'index'])->name('posts.index');
+    Route::post('/posts/refresh', [PostCalendarController::class, 'refresh'])->middleware('throttle:20,1')->name('posts.refresh');
+    Route::put('/posts/{post}', [PostCalendarController::class, 'update'])->whereNumber('post')->middleware('throttle:30,1')->name('posts.update');
+    Route::delete('/posts/{post}', [PostCalendarController::class, 'destroy'])->whereNumber('post')->middleware('throttle:30,1')->name('posts.destroy');
 
     Route::get('/support', [SupportController::class, 'index'])->name('support.index');
     Route::post('/support', [SupportController::class, 'store'])->middleware('throttle:5,1')->name('support.store');

@@ -629,6 +629,7 @@
 
             {{-- Share & embed: the invite link, and the meeting on the host's own website --}}
             <section id="share" x-show="tab === 'share'" x-cloak class="scroll-mt-24 space-y-6">
+                @include('meet.partials.lives-ahead-card')
                 <x-ui.card>
                     <h2 class="text-base font-bold text-ink-900">Invite link</h2>
                     <p class="mt-1 text-sm text-ink-600">Send it to anyone. @if ($form['enabled'])They fill in your join form first.@endif</p>

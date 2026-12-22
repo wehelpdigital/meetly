@@ -382,7 +382,7 @@
     // Studio › Go live
     // ------------------------------------------------------------------
 
-    let setupData = null, loading = null, loadError = null;
+    let setupData = null, loading = null, loadError = null, aheadPicked = false;
     const form = (function () {
         const base = { on: {}, title: '', description: '', privacy: 'public', forKids: false, quality: '720', server: {}, key: {} };
         try {
@@ -401,9 +401,16 @@
     /** What the account can use now (asked when the section opens, and before starting). */
     function setup() {
         if (!loading) {
-            loading = Studio.api('GET', L.url).then((r) => {
+            loading = Studio.api('GET', L.url + (C.code ? '?code=' + encodeURIComponent(C.code) : '')).then((r) => {
                 setupData = r.data;
                 loadError = null;
+                // a live video scheduled ahead for this meeting: chosen once, so it goes live there
+                if (!aheadPicked) {
+                    aheadPicked = true;
+                    (setupData.destinations || []).forEach((d) => {
+                        if (d.ahead) form.on[d.id] = 1;
+                    });
+                }
             }).catch((e) => {
                 loadError = e.message;
             }).finally(() => {
@@ -461,7 +468,7 @@
         h += '<div class="mt-live-list">' + list.map((d) => {
             const on = !!form.on[d.id];
             return '<label class="mt-live-place"><input type="checkbox" class="form-check-input" data-live-on="' + d.id + '"' + (on ? ' checked' : '') + '><i class="bx ' + (ICONS[d.platform] || ICONS.custom) + '"></i><span><b>' + esc(d.name) + '</b><small' + (d.error ? ' class="text-warning"' : '') + '>'
-                + esc(d.error || (d.askKey ? 'Paste today’s key' : d.kind === 'key' ? d.platformName + ' · stream key' : d.platformName)) + '</small></span></label>'
+                + esc(d.error || (d.askKey ? 'Paste today’s key' : d.kind === 'key' ? d.platformName + ' · stream key' : d.ahead ? d.platformName + ' · scheduled ahead' : d.platformName)) + '</small></span></label>'
                 + (on && d.askKey ? '<div class="mt-live-key"><input class="form-control form-control-sm" data-live-server="' + d.id + '" value="' + esc(form.server[d.id] !== undefined ? form.server[d.id] : d.server || '') + '" placeholder="Server URL (rtmp://…)" aria-label="' + esc(d.name) + ' server URL" maxlength="500" autocomplete="off" spellcheck="false">'
                     + '<input class="form-control form-control-sm" type="password" data-live-key="' + d.id + '" value="' + esc(form.key[d.id] || '') + '" placeholder="Stream key" aria-label="' + esc(d.name) + ' stream key" maxlength="1000" autocomplete="new-password">'
                     + '<small class="text-secondary">From TikTok’s own LIVE page. It is new for every LIVE.</small></div>' : '');

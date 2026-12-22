@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\JsonEnvelope;
 use App\Http\Controllers\Controller;
 use App\Models\LiveStream;
 use App\Models\MeetRoom;
+use App\Models\SocialPost;
 use App\Models\StreamDestination;
 use App\Models\StreamLicense;
 use App\Services\Meet\MeetRooms;
@@ -24,7 +25,8 @@ use Throwable;
  * hands it to Meetly Streamer on the same computer, which sends it to the
  * platforms (App\Services\Streaming\LiveStreams).
  *
- *   setup   GET   /meet/live                is the app ready, and where can this account go live
+ *   setup   GET   /meet/live?code=          is the app ready, and where can this account go live (ahead: the link of
+ *                                           the room's live video made ahead there, which going live uses)
  *   begin   POST  /meet/live                {code, title, description?, privacy?, forKids?, destinations: [ids],
  *                                           keys?: {id: {server, key}}} → {stream, ticket, port}
  *   show    GET   /meet/live/{stream}       how each platform is doing
@@ -42,6 +44,8 @@ class MeetLiveController extends Controller
     {
         $user = $request->user();
         $license = StreamLicense::where('user_id', $user->id)->first();
+        $room = $request->filled('code') ? MeetRoom::active()->forUser($user->id)->where('code', (string) $request->query('code'))->first() : null;
+        $ahead = $room ? SocialPost::where('room_id', $room->id)->where('kind', 'live')->where('status', 'scheduled')->pluck('url', 'destination_id') : collect();
 
         return $this->ok([
             'paid' => $user->isPaying(),
@@ -52,7 +56,7 @@ class MeetLiveController extends Controller
                 'device' => $license?->device_name,
             ],
             'destinations' => StreamDestination::where('user_id', $user->id)->orderBy('platform')->orderBy('name')->get()
-                ->map->toClient()->all(),
+                ->map(fn (StreamDestination $d) => $d->toClient() + ['ahead' => $ahead[$d->id] ?? null])->all(),
             'max' => LiveStreams::MAX_TARGETS,
         ]);
     }

@@ -10,8 +10,10 @@ use Illuminate\Support\Facades\Schedule;
  *   meet:prune             meetings: old signals, people who left without saying, stale sessions, expired uploads,
  *                          recordings stuck saving / uploading for hours (marked not uploaded)
  *   meet:reminders         e-mail reminders before scheduled meetings (join forms and bookings)
+ *   meet:lives-ahead       live videos scheduled on Facebook for meetings more than a week away, made once they are that close
  */
 Schedule::command('meetly:sync')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('meetly:sync --clients')->dailyAt('03:15')->withoutOverlapping()->onOneServer();
 Schedule::command('meet:prune')->everyMinute()->withoutOverlapping()->onOneServer();
 Schedule::command('meet:reminders')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer();
+Schedule::command('meet:lives-ahead')->hourly()->withoutOverlapping(30)->onOneServer();

@@ -9,6 +9,8 @@ use App\Models\MeetRecording;
 use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
 use App\Services\Meet\MeetThemes;
+use App\Services\Streaming\FacebookUploads;
+use App\Services\Streaming\SocialPosts;
 use App\Services\Streaming\YouTubeUploads;
 use App\Services\Usage\UsageMeter;
 use App\Support\SafeErrors;
@@ -33,8 +35,14 @@ use Throwable;
  *            RecordingCloudController (start, token, done, failed)
  *   youtube  POST {step, upload}: the same to one of their YouTube channels
  *            (YouTubeUploads): start {channel, title, description, privacy,
- *            forKids, bytes}, done {fileId: the video's id}, failed; and
- *            channels (no upload), the channels connected by now
+ *            forKids, bytes, publishAt?}, done {fileId: the video's id}, failed; and
+ *            channels (no upload), the channels connected by now; thumbnail
+ *            {post} with the picture as the body, once it is up
+ *   facebook POST {step, upload}: the same to one of their Facebook Pages
+ *            (FacebookUploads), the file passing through Meetly in pieces:
+ *            start {page, title, description, publishAt?, bytes}, piece
+ *            {start} with the bytes as the body, done, failed; pages; thumbnail
+ * Both keep what they posted in the post calendar (PostCalendarController).
  */
 class VideoEditorController extends Controller
 {
@@ -47,13 +55,13 @@ class VideoEditorController extends Controller
         'circle-question-mark', 'clapperboard', 'clipboard', 'cloud-check', 'cloud-upload', 'copy', 'copy-plus', 'crop', 'crosshair', 'diamond', 'dices', 'download',
         'eye', 'eye-off', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'fold-horizontal', 'folder', 'folder-open', 'folder-search', 'frame', 'globe', 'grid-3x3',
         'image', 'import', 'info', 'italic', 'layers', 'link', 'loader-circle', 'lock', 'lock-open', 'magnet', 'maximize', 'mic', 'monitor',
-        'move-horizontal', 'music', 'paint-roller', 'paintbrush', 'palette', 'party-popper', 'pause', 'pipette', 'play', 'plus', 'proportions', 'redo-2',
-        'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scissors', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'smartphone',
+        'move-horizontal', 'music', 'calendar-clock', 'facebook', 'paint-roller', 'paintbrush', 'palette', 'party-popper', 'pause', 'pipette', 'play', 'plus', 'proportions', 'redo-2',
+        'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scissors', 'send', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'smartphone',
         'snowflake', 'sparkles', 'spotlight', 'square', 'square-plus', 'square-split-horizontal', 'sticker', 'text-align-center', 'text-align-end',
         'text-align-start', 'trash-2', 'triangle-alert', 'type', 'undo-2', 'unlink', 'unplug', 'volume-2', 'volume-x', 'x', 'youtube', 'zoom-in', 'zoom-out',
     ];
 
-    public function __construct(private CloudSave $cloud, private YouTubeUploads $youtube) {}
+    public function __construct(private CloudSave $cloud, private YouTubeUploads $youtube, private FacebookUploads $facebook, private SocialPosts $posts) {}
 
     public function show(Request $request, UsageMeter $usage, ?int $id = null): View
     {
@@ -83,6 +91,8 @@ class VideoEditorController extends Controller
                 'drive' => $drive ? ['provider' => $drive->provider, 'name' => $drive->label(), 'account' => $drive->account()] : null,
                 // the YouTube channels it can be uploaded to (connected in Settings › Live streaming)
                 'youtube' => $this->youtube->channels($user),
+                // and the Facebook Pages it can be posted on (connected there too)
+                'facebook' => $this->facebook->pages($user),
                 // Also put it online (meet-online.js): where it is uploaded, and the room left for it
                 'online' => RecordingController::putOnline($user, $usage) + ['list' => route('recordings.index').'#online'],
                 // the plan's videos carry the Meetly mark (Free), as its recordings and live videos do
@@ -92,9 +102,12 @@ class VideoEditorController extends Controller
                     'back' => route('recordings.index'),
                     'cloud' => route('editor.cloud'),
                     'youtube' => route('editor.youtube'),
+                    'facebook' => route('editor.facebook'),
+                    'posts' => route('posts.index'),
                     // where Google Drive or Dropbox is connected (null: Meetly has neither set up), and YouTube
                     'connectCloud' => CloudSave::offered() ? route('cloud.index') : null,
                     'connectYouTube' => route('streaming.index').'#youtube',
+                    'connectFacebook' => route('streaming.index').'#facebook',
                     'upgrade' => $marked ? route('billing.index').'#plans' : null,
                 ],
             ],
@@ -149,8 +162,8 @@ class VideoEditorController extends Controller
             return $this->fail('Your account is on hold, so videos can’t be sent right now.', 403);
         }
         $v = Validator::make($request->all(), [
-            'step' => 'required|in:channels,start,done,failed',
-            'upload' => 'required_unless:step,channels|nullable|alpha_dash:ascii|max:60',
+            'step' => 'required|in:channels,start,done,failed,thumbnail',
+            'upload' => 'required_if:step,start,done,failed|nullable|alpha_dash:ascii|max:60',
             'channel' => 'required_if:step,start|integer',
             'bytes' => 'required_if:step,start|integer|min:1|max:'.YouTubeUploads::MAX_BYTES,
             'title' => 'required_if:step,start|nullable|string|max:100',
@@ -158,6 +171,8 @@ class VideoEditorController extends Controller
             'privacy' => 'required_if:step,start|nullable|in:'.implode(',', YouTubeUploads::PRIVACY),
             'forKids' => 'nullable|boolean',
             'fileId' => 'required_if:step,done|nullable|string|max:200',
+            'publishAt' => 'nullable|string|max:40',
+            'post' => 'required_if:step,thumbnail|nullable|integer',
         ], [
             'channel.required_if' => 'Choose the YouTube channel.',
             'bytes.required_if' => 'How big is the file?',
@@ -178,14 +193,74 @@ class VideoEditorController extends Controller
                     'description' => (string) $request->input('description', ''),
                     'privacy' => (string) $request->input('privacy'),
                     'forKids' => $request->boolean('forKids'),
+                    'publishAt' => SocialPosts::publishAt($request->input('publishAt'), 'youtube'),
                 ], (int) $request->input('bytes'), $this->origin($request))),
                 'done' => $this->ok(['cloud' => $this->youtube->done($user, $upload, (string) $request->input('fileId'))], 'It’s on YouTube.'),
+                'thumbnail' => $this->thumbnail($request),
                 // the page tells the person itself; nothing is kept about it
                 default => $this->ok(),
             };
         } catch (Throwable $e) {
             return $this->fail(SafeErrors::say($e, 'Uploading to YouTube did not work. Try again in a moment.'));
         }
+    }
+
+    public function facebook(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if ($user->isSuspended()) {
+            return $this->fail('Your account is on hold, so videos can’t be sent right now.', 403);
+        }
+        $v = Validator::make($request->all(), [
+            'step' => 'required|in:pages,start,piece,done,failed,thumbnail',
+            'upload' => 'required_if:step,start,piece,done,failed|nullable|alpha_dash:ascii|max:60',
+            'page' => 'required_if:step,start|integer',
+            'bytes' => 'required_if:step,start|integer|min:1|max:'.FacebookUploads::MAX_BYTES,
+            'title' => 'required_if:step,start|nullable|string|max:150',
+            'description' => 'nullable|string|max:5000',
+            'publishAt' => 'nullable|string|max:40',
+            'start' => 'required_if:step,piece|nullable|integer|min:0',
+            'post' => 'required_if:step,thumbnail|nullable|integer',
+        ], [
+            'page.required_if' => 'Choose the Facebook Page.',
+            'bytes.required_if' => 'How big is the file?',
+            'title.required_if' => 'Give the video a title.',
+        ]);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        $upload = (string) $request->input('upload');
+
+        try {
+            return match ((string) $request->input('step')) {
+                'pages' => $this->ok($this->facebook->pages($user)),
+                'start' => $this->ok($this->facebook->start($user, (int) $request->input('page'), $upload, [
+                    'title' => (string) $request->input('title'),
+                    'description' => (string) $request->input('description', ''),
+                    'publishAt' => SocialPosts::publishAt($request->input('publishAt'), 'facebook'),
+                ], (int) $request->input('bytes'))),
+                'piece' => $this->ok($this->facebook->piece($user, $upload, (int) $request->input('start'), (string) $request->getContent())),
+                'done' => $this->posted($this->facebook->done($user, $upload)),
+                'thumbnail' => $this->thumbnail($request),
+                default => $this->ok($this->facebook->failed($user, $upload)),
+            };
+        } catch (Throwable $e) {
+            return $this->fail(SafeErrors::say($e, 'Posting to Facebook did not work. Try again in a moment.'));
+        }
+    }
+
+    /** @param  array{publishAt: ?string}  $video */
+    private function posted(array $video): JsonResponse
+    {
+        return $this->ok(['cloud' => $video], $video['publishAt'] ? 'It goes up on Facebook on '.$video['publishAt'].'.' : 'It’s on your Facebook Page.');
+    }
+
+    /** The picture (the request's body) for a video already up. */
+    private function thumbnail(Request $request): JsonResponse
+    {
+        $this->posts->thumbnail($request->user(), (int) $request->input('post'), (string) $request->getContent());
+
+        return $this->ok(null, 'The thumbnail is on.');
     }
 
     /** @return array{id: int, title: string, date: string, duration: string} */

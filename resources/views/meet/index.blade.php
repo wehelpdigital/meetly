@@ -125,6 +125,8 @@
                     <p class="field-hint">{{ $people <= 2 ? 'On '.$plan['name'].' it is you and one guest.' : 'Up to '.$people.' people.' }} More people coming? <a href="{{ route('webinars.index', ['schedule' => 1]) }}" class="font-semibold text-brand-700 hover:underline">Make a webinar</a></p>
                 </fieldset>
 
+                @include('meet.partials.room-form-lives')
+
                 @include('meet.partials.room-form-options')
             </form>
         </x-ui.modal>

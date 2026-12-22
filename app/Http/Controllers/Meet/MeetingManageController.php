@@ -13,6 +13,7 @@ use App\Services\Meet\MeetEmails;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetReport;
 use App\Services\Meet\MeetWebhooks;
+use App\Services\Streaming\LivesAhead;
 use App\Support\MeetTime;
 use App\Support\Plans;
 use App\Support\PublicUrl;
@@ -74,6 +75,8 @@ class MeetingManageController extends Controller
             'webhookSecret' => (string) $model->webhookSecret,
             'files' => $this->sharedFiles($model)->limit(200)->get(),
             'report' => MeetReport::for($model),
+            // its live videos made ahead on Facebook and YouTube, with their links to share
+            'livesAhead' => LivesAhead::forRoom($model),
         ]);
     }
 
