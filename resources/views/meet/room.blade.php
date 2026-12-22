@@ -288,7 +288,9 @@
 @foreach (['studio-core', 'studio-render', 'studio-fx', 'studio-stickers', 'studio-decor', 'studio-calendar', 'studio-occasions'] as $file)
 <script src="{{ $v('studio-app/js/' . $file . '.js') }}"></script>
 @endforeach
-@foreach (array_merge(['meet-core', 'meet-vision', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-onscreen', 'meet-products', 'meet-comments', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-cloud', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'], $webinar ? ['meet-cast', 'meet-watch', 'meet-replay'] : []) as $file)
+{{-- decks made in Meetly: their slides are drawn on the stage by deck-render.js (meet-decks.js) --}}
+<script src="{{ $v('deck-app/js/deck-render.js') }}"></script>
+@foreach (array_merge(['meet-core', 'meet-vision', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-onscreen', 'meet-products', 'meet-comments', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-cloud', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-decks', 'meet-expand', 'meet-adb', 'meet-phone'], $webinar ? ['meet-cast', 'meet-watch', 'meet-replay'] : []) as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

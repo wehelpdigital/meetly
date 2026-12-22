@@ -1887,7 +1887,8 @@
         if (isAdmin && Studio.routes && Studio.routes.library) {
             media += '<button class="btn btn-sm btn-outline-light" type="button" data-media="library"><i class="bx bx-images"></i> From library</button>'
                 + '<label class="btn btn-sm btn-outline-light mb-0"><i class="bx bx-upload"></i> Upload<input type="file" id="mtMediaUpload" accept="image/*,video/*" hidden></label>'
-                + '<button class="btn btn-sm btn-outline-light" type="button" data-slides-present="look"><i class="bx bx-slideshow"></i> Slides</button>';
+                + '<button class="btn btn-sm btn-outline-light" type="button" data-slides-present="look"><i class="bx bx-slideshow"></i> Slides</button>'
+                + (Meet.C.decks && Meet.C.decks.list ? '<button class="btn btn-sm btn-outline-light" type="button" data-deck-present="look"><i class="bx bx-carousel"></i> Deck</button>' : '');
         }
         media += '</div><div id="mtMediaResults" class="mt-results"></div><div id="mtMediaList" class="mt-2"></div>';
 

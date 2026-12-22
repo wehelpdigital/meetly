@@ -612,6 +612,7 @@
                 + '<button class="btn btn-outline-light" type="submit">Open</button></form>'
                 + '<div class="mt-sl-hint">The deck must be shared as “Anyone with the link”.</div>' : '')
             + '<div class="mt-sl-status" role="status" aria-live="polite"></div>'
+            + (C.decks && C.decks.list ? '<button type="button" class="btn btn-sm btn-outline-light w-100 mt-2" data-deck-present="air"><i class="bx bx-carousel"></i> Show a deck made in Meetly</button>' : '')
             + '<div class="mt-sl-sub">From your library</div><div class="mt-sl-lib mt-results"></div>'
             + '</div></div></div>';
         document.body.appendChild(modal);
