@@ -132,6 +132,21 @@ class DecksTest extends TestCase
         $this->assertLessThanOrEqual(1e6, $slide['els'][4]['fs']);
     }
 
+    public function test_a_facet_keeps_its_corners_and_only_the_renderer_knows_the_shape(): void
+    {
+        $owner = User::factory()->create();
+        $corners = [[0, 0], [1, 0.4], [0.2, 1]];
+        $doc = ['v' => 1, 'slides' => [['id' => 'x', 'els' => [
+            ['id' => 'a', 't' => 'shape', 'sh' => 'poly', 'x' => 0, 'y' => 0, 'w' => 300, 'h' => 200, 'pts' => $corners, 'c' => '#ffe066', 'c2' => '#e2a400', 'gang' => 135, 'lock' => 1],
+        ]]]];
+
+        $this->actingAs($owner)->postJson(route('decks.store'), ['size' => 'desktop', 'doc' => $doc])->assertOk();
+
+        $this->assertSame($corners, Deck::sole()->doc['slides'][0]['els'][0]['pts']);
+        $renderer = (string) file_get_contents(public_path('deck-app/js/deck-render.js'));
+        $this->assertStringContainsString("poly: { label: 'Facet', hidden: true,", $renderer, 'The renderer draws a facet from its corners, and the pickers leave it out.');
+    }
+
     public function test_an_account_keeps_at_most_the_most_decks(): void
     {
         $owner = User::factory()->create();

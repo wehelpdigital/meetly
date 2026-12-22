@@ -289,7 +289,7 @@
                     btn('upload', el.src ? 'Replace it' : 'Choose a picture', () => E.emit('pick-picture', { el }), 'is-main'),
                     E.cfg.brand && E.cfg.brand.logo ? btn('badge-check', 'Your logo', () => E.fillPicture(el, { src: E.cfg.brand.logo }), null, 'Put your logo here') : null),
                 row('Fit', seg([['cover', 'Fill the box'], ['contain', 'Whole picture'], ['fill', 'Stretch']], el.fit || 'cover', (v) => set('fit', v))),
-                row('Shape', select([['', 'Rectangle']].concat(Object.keys(D.SHAPES).filter((k) => k !== 'rect').map((k) => [k, D.SHAPES[k].label])), el.mask || '', (v) => set('mask', v || undefined))),
+                row('Shape', select([['', 'Rectangle']].concat(Object.keys(D.SHAPES).filter((k) => k !== 'rect' && !D.SHAPES[k].hidden).map((k) => [k, D.SHAPES[k].label])), el.mask || '', (v) => set('mask', v || undefined))),
                 range('Round corners', el.rad || 0, 0, R(Math.min(el.w, el.h) / 2), 1, (v) => set('rad', v || undefined), px),
                 row('Border', colour(el.bc || null, (c) => set('bc', c || undefined), true)),
                 el.bc ? range('Border width', el.bw || R(6 * u()), 0, R(40 * u()) || 40, 1, (v) => set('bw', v), px) : null),
@@ -312,7 +312,7 @@
     function shapePanel(el) {
         return h('div', null,
             sec('Shape',
-                h('button.dk-btn.is-wide', { type: 'button', on: { click: (e) => E.panels.shapes(e.currentTarget, (key) => { set('sh', key); E.emit('select'); }) } }, shapeThumb(el.sh || 'rect', 28), h('span', { text: ((D.SHAPES[el.sh] || D.SHAPES.rect).label) + ' · change it' })),
+                h('button.dk-btn.is-wide', { type: 'button', on: { click: (e) => E.panels.shapes(e.currentTarget, (key) => { set('sh', key); E.emit('select'); }) } }, shapeThumb(el.sh || 'rect', 28, null, el), h('span', { text: ((D.SHAPES[el.sh] || D.SHAPES.rect).label) + ' · change it' })),
                 row('Fill', colour(el.c === 'none' ? null : el.c || '#6e5bff', (c) => set('c', c || 'none'), true)),
                 check('Two-colour fade', !!el.c2, (on) => { set('c2', on ? (el.c2 || '#ff5c4d') : undefined); E.emit('select'); }),
                 el.c2 ? row('Fades to', colour(el.c2, (c) => set('c2', c))) : null,
@@ -323,12 +323,12 @@
                 range('Width', el.sw || 0, 0, R(60 * u()) || 60, 1, (v) => set('sw', v || undefined), px),
                 row('Style', seg([['', 'Solid'], ['dash', 'Dashes'], ['dot', 'Dots']], el.dash || '', (v) => set('dash', v || undefined)))));
     }
-    function shapeThumb(key, size, col) {
+    function shapeThumb(key, size, col, el) {
         const c = h('canvas.dk-shape', { width: size * 2, height: size * 2, style: { width: size + 'px', height: size + 'px' } });
         const g = c.getContext('2d');
         g.scale(2, 2);
         g.translate(size * 0.1, size * 0.1);
-        D.shapePath(g, key, size * 0.8, size * 0.8, { rad: size * 0.1 });
+        D.shapePath(g, key, size * 0.8, size * 0.8, { rad: size * 0.1, pts: el && el.pts });
         g.fillStyle = col || '#8b78ff';
         g.fill((D.SHAPES[key] || {}).eo ? 'evenodd' : 'nonzero');
         return c;
@@ -708,7 +708,7 @@
     E.panels.shapes = function (anchor, onPick) {
         const grid = h('div.dk-shapes');
         let pop = null;
-        Object.keys(D.SHAPES).forEach((key) => grid.append(h('button', { type: 'button', title: D.SHAPES[key].label, 'aria-label': D.SHAPES[key].label, on: { click: () => { pop.close(); onPick(key); } } }, shapeThumb(key, 34))));
+        Object.keys(D.SHAPES).filter((key) => !D.SHAPES[key].hidden).forEach((key) => grid.append(h('button', { type: 'button', title: D.SHAPES[key].label, 'aria-label': D.SHAPES[key].label, on: { click: () => { pop.close(); onPick(key); } } }, shapeThumb(key, 34))));
         pop = E.panels.popover(anchor, h('div', null, h('p.dk-poptitle', { text: 'Shapes' }), grid));
     };
 

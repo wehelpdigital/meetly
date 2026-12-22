@@ -19,7 +19,8 @@
  *            st + sw (outline)
  *     img    src (this site's /media/asset?p=...), gif: 1, fit: cover|contain|fill, rad, mask (a SHAPES key),
  *            bc + bw (border), flt: a FILTERS key; no src: a picture's place (drawn only while editing)
- *     shape  sh (a SHAPES key), c (fill), c2 + gang (gradient), st + sw (outline), dash, rad (corners of a rectangle)
+ *     shape  sh (a SHAPES key), c (fill), c2 + gang (gradient), st + sw (outline), dash, rad (corners of a rectangle),
+ *            pts (a 'poly' facet's corners: [[x, y], ...], 0 to 1 of the box)
  *     line   from the box's left middle to its right middle, turned by r: c, sw, dash, a1 + a2 (ends: arrow|tri|dot|bar)
  *     emoji  ch
  *     icon   name, svg (its Lucide drawing), c, sw (line width)
@@ -118,6 +119,11 @@
     function poly(p, pts, w, h) {
         pts.forEach((q, i) => (i ? p.lineTo(q[0] * w, q[1] * h) : p.moveTo(q[0] * w, q[1] * h)));
         p.closePath();
+    }
+    /** A facet's corners (at least three, each 0 to 1 of its box); a triangle when they are missing. */
+    function facetPoints(el) {
+        const pts = el && Array.isArray(el.pts) ? el.pts.filter((q) => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])).slice(0, 24) : [];
+        return pts.length >= 3 ? pts : [[0.5, 0], [1, 1], [0, 1]];
     }
     function regular(n, rot) {
         const out = [];
@@ -281,6 +287,8 @@
         blob1: { label: 'Blob', path: (p, w, h) => blob(p, w, h, 1) },
         blob2: { label: 'Blob 2', path: (p, w, h) => blob(p, w, h, 2.4) },
         blob3: { label: 'Blob 3', path: (p, w, h) => blob(p, w, h, 4.2) },
+        // any polygon, for decks made with facets (templates): not offered in the shape pickers
+        poly: { label: 'Facet', hidden: true, path: (p, w, h, el) => poly(p, facetPoints(el), w, h) },
     };
     /** The outline of a shape key in a box at (0, 0), as a new path on g. */
     D.shapePath = function (g, key, w, h, el) {
