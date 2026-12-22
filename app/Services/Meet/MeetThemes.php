@@ -26,7 +26,7 @@ final class MeetThemes
     /** More fonts for texts in the video editor, after FONTS. */
     public const EDITOR_FONTS = [
         'Roboto', 'Open Sans', 'Oswald', 'Raleway', 'Space Grotesk', 'Anton', 'Archivo Black', 'Abril Fatface', 'Righteous', 'Bangers', 'Luckiest Guy',
-        'Lobster', 'Pacifico', 'Caveat', 'Dancing Script', 'Permanent Marker', 'Press Start 2P', 'Courier Prime',
+        'Lobster', 'Pacifico', 'Caveat', 'Dancing Script', 'Permanent Marker', 'Press Start 2P', 'Courier Prime', 'Instrument Sans', 'Nunito Sans', 'Nunito',
     ];
 
     /** @return array<int, array> */

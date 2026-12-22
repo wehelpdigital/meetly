@@ -72,7 +72,7 @@
 
     D.FONTS = (window.MEETLY_DECK_FONTS || ['Plus Jakarta Sans', 'Inter', 'Poppins', 'Montserrat', 'Playfair Display', 'Bebas Neue', 'Fredoka', 'Lilita One',
         'Roboto', 'Open Sans', 'Oswald', 'Raleway', 'Space Grotesk', 'Anton', 'Archivo Black', 'Abril Fatface', 'Righteous', 'Bangers', 'Luckiest Guy',
-        'Lobster', 'Pacifico', 'Caveat', 'Dancing Script', 'Permanent Marker', 'Press Start 2P', 'Courier Prime']).slice();
+        'Lobster', 'Pacifico', 'Caveat', 'Dancing Script', 'Permanent Marker', 'Press Start 2P', 'Courier Prime', 'Instrument Sans', 'Nunito Sans', 'Nunito']).slice();
 
     /** How an element comes in. */
     D.ENTER = {

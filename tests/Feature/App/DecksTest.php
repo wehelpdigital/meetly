@@ -294,6 +294,17 @@ class DecksTest extends TestCase
         }
     }
 
+    public function test_every_font_the_deck_editor_offers_also_shows_on_the_stage(): void
+    {
+        $owner = User::factory()->create();
+        $fonts = $this->actingAs($owner)->get(route('decks.edit', Deck::factory()->for($owner)->create()->id))->assertOk()->viewData('config')['fonts'];
+        preg_match('/D\.FONTS = \(window\.MEETLY_DECK_FONTS \|\| \[(.*?)\]\)/s', (string) file_get_contents(public_path('deck-app/js/deck-render.js')), $found);
+        $drawn = array_map(fn (string $font) => trim($font, " '\n\r"), explode(',', $found[1] ?? ''));
+
+        $this->assertContains('Instrument Sans', $fonts);
+        $this->assertSame([], array_values(array_diff($fonts, $drawn)), 'The room and the player draw only the fonts in deck-render.js.');
+    }
+
     public function test_the_meeting_room_and_the_video_editor_offer_the_decks_on_the_free_plan(): void
     {
         $owner = User::factory()->create();
