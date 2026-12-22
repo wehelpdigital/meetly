@@ -19,10 +19,13 @@
  * draws them over a blur of their room or a picture. The result is a canvas
  * stream, so the others and the recording see the same thing.
  *
+ * The models run in a worker (meet-vision.js) when the browser can, so they
+ * never freeze the page; else in the page, as before.
+ *
  * A background, a face filter or skin smoothing is got ready before it shows:
  * the model loads, then looks at the camera out of sight (its first look takes
  * a second or two while the graphics card gets ready), and a picture background
- * is painted. Meanwhile the others keep seeing the camera as it was, and this
+ * is painted (in a worker too: meet-backgrounds.js). Meanwhile the others keep seeing the camera as it was, and this
  * person sees "Getting … ready" over their own picture (M.preparing, the
  * 'fx-prep' event). Only then does the effect switch on, without a stall.
  */
@@ -226,7 +229,8 @@
     // Camera processing: background blur / replacement and touch-up
     // ------------------------------------------------------------------
 
-    let seg = null, segLoading = null, segTs = 0, segWarm = false, segWarming = null;
+    // seg: the segmenter, in a worker (segInWorker: a Meet.vision model) or in the page (MediaPipe's own)
+    let seg = null, segInWorker = false, segLoading = null, segTs = 0, segWarm = false, segWarming = null;
     /** A time for the segmenter's next look: it wants them always rising. */
     function segStamp() {
         let ts = performance.now();
@@ -245,6 +249,7 @@
         if (segWarming) return segWarming;
         segWarming = (async () => {
             await loadSegmenter();
+            if (segWarm) return seg; // the worker warmed it as it loaded
             await painted();
             const vw = (video && video.videoWidth) || 640, vh = (video && video.videoHeight) || 360;
             const c = document.createElement('canvas');
@@ -264,6 +269,10 @@
         return segWarming;
     }
     function loadSegmenter() {
+        if (seg && seg.dead) {
+            seg = null; // its worker stopped (a lost graphics card): a new one
+            segInWorker = segWarm = false;
+        }
         if (seg) return Promise.resolve(seg);
         if (segLoading) return segLoading;
         const cfg = C.segmenter || {};
@@ -271,6 +280,17 @@
         const bundle = cfg.bundle || wasm.replace(/\/wasm\/?$/, '/vision_bundle.mjs');
         const model = cfg.model || 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
         segLoading = (async () => {
+            if (Meet.vision && Meet.vision.supported()) {
+                try {
+                    const m = await Meet.vision.open('seg', { bundle, wasm, model, w: 320, h: 180 });
+                    seg = m;
+                    segInWorker = true;
+                    segWarm = true;
+                    return seg;
+                } catch (e) {
+                    console.warn('Meet: the background model could not run in a worker, so it runs in the page', e);
+                }
+            }
             const vision = await import(bundle);
             const files = await vision.FilesetResolver.forVisionTasks(wasm);
             const make = (delegate) => vision.ImageSegmenter.createFromOptions(files, {
@@ -317,6 +337,8 @@
             this.ticker = null;
             this.track = null;
             this.slow = 0;
+            this.mask = null;     // the latest mask from the worker: {conf, mw, mh}
+            this.segBusy = false; // a frame is with the worker
         }
         setSource(track) {
             this.video.srcObject = track ? new MediaStream([track]) : null;
@@ -343,6 +365,7 @@
             this.avg = 0;
             this.minGap = 0;
             this.slow = 0;
+            this.mask = null;
         }
         frame() {
             const v = this.video;
@@ -447,6 +470,31 @@
             if (this.segIn.width !== sw || this.segIn.height !== sh) {
                 this.segIn.width = sw;
                 this.segIn.height = sh;
+            }
+            if (segInWorker) {
+                // the worker looks at a copy of this frame while the last mask it sent cuts this one out
+                // (a frame behind; the mask smoothing evens that out)
+                if (seg.dead) {
+                    seg = null; // a lost graphics card: loaded again (in the worker, so without a freeze)
+                    segInWorker = segWarm = false;
+                    this.mask = null;
+                } else if (!this.segBusy) {
+                    this.sg.drawImage(v, 0, 0, sw, sh);
+                    this.segBusy = true;
+                    const model = seg;
+                    createImageBitmap(this.segIn).then((frame) => model.look(frame, ts)).then((d) => {
+                        this.segBusy = false;
+                        if (d && d.mask && model === seg && this.bg.mode !== 'none') this.mask = { conf: d.mask, mw: d.w, mh: d.h };
+                    }, () => (this.segBusy = false));
+                }
+                if (this.mask) {
+                    this.compose(cam, W, H, this.mask.conf, this.mask.mw, this.mask.mh, look);
+                } else {
+                    g.filter = look;
+                    g.drawImage(cam, 0, 0, W, H);
+                    g.filter = 'none';
+                }
+                return;
             }
             this.sg.drawImage(v, 0, 0, sw, sh);
             let done = false;
@@ -765,6 +813,8 @@
                 if (bg.mode === 'image') {
                     if (bg.img) {
                         img = bg.img;
+                    } else if (bg.key && Meet.paintBackgroundAsync) {
+                        img = await Meet.paintBackgroundAsync(bg.key, 1280, 720, Meet.brandColors ? Meet.brandColors() : {}); // in a worker: the page does not wait
                     } else if (bg.key && Meet.paintBackground) {
                         await painted();
                         img = Meet.paintBackground(bg.key, 1280, 720, Meet.brandColors ? Meet.brandColors() : {});

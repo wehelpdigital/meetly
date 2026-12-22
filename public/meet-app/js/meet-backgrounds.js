@@ -7,6 +7,12 @@
  *   Meet.paintBackground(key, w, h, o)       the finished background as a canvas (softly out of
  *                                            focus, like a real room behind a person); cached
  *   Meet.paintBackgroundThumb(key, w, h, o)  a small picker tile (160×90 or so)
+ *   Meet.paintBackgroundAsync(key, w, h, o)  the same as paintBackground, painted in a worker
+ *                                            when the browser can (a Promise of an ImageBitmap,
+ *                                            cached): a scene takes about 0.2 s to paint, and
+ *                                            in the page that held up everything else
+ *   Meet.paintBackgroundThumbAsync(...)      the same for a picker tile (a pickerful painted in
+ *                                            the page held it up for half a second)
  *
  * Drawn behind a person whose real background is cut out. o = { primary: '#hex',
  * accent: '#hex', name: 'Company name', logo: HTMLImageElement|null } — the brand
@@ -17,12 +23,14 @@
  * network, no licence. draw() paints the scene sharp; paintBackground() adds the
  * depth of field (per-layer blur plus a final soft focus) and a whisper of grain.
  *
- * Classic script (no build step).
+ * Classic script (no build step). The painting worker loads this same file
+ * (window is the worker there, and canvases are OffscreenCanvases).
  */
 (function () {
     'use strict';
 
     const Meet = window.Meet = window.Meet || {};
+    const SELF_URL = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
 
     const W = 1280, H = 720, TAU = Math.PI * 2;
     const DEFAULTS = { primary: '#1f4fd1', accent: '#f5a524' };
@@ -111,9 +119,18 @@
     // ---- canvas ----
 
     function makeCanvas(w, h) {
+        w = Math.max(1, Math.round(w));
+        h = Math.max(1, Math.round(h));
+        if (typeof document === 'undefined') {
+            // in the painting worker: painted by the processor. On the graphics card its drawing and
+            // read-backs (the grain) held up the browser's one GPU thread, and with it the page's frames
+            const c = new OffscreenCanvas(w, h), get = c.getContext.bind(c);
+            c.getContext = (type, opts) => get(type, Object.assign({ willReadFrequently: true }, opts));
+            return c;
+        }
         const c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(w));
-        c.height = Math.max(1, Math.round(h));
+        c.width = w;
+        c.height = h;
         return c;
     }
 
@@ -2082,4 +2099,102 @@
         t.drawImage(big, 0, 0, w, h);
         return remember(thumbCache, id, tile, 64);
     };
+
+    // ---- painted in a worker ----
+
+    /** The worker's side: it loaded this file, so it paints with the same code. */
+    if (typeof document === 'undefined' && typeof self !== 'undefined' && self.MEET_PAINTER) {
+        const logos = new Map(); // logo id → ImageBitmap, sent once
+        self.onmessage = async (e) => {
+            const d = e.data;
+            try {
+                if (d.logo) logos.set(d.logoId, d.logo);
+                const o = Object.assign({}, d.o, { logo: d.logoId ? logos.get(d.logoId) || null : null });
+                const c = d.thumb ? Meet.paintBackgroundThumb(d.key, d.w, d.h, o) : Meet.paintBackground(d.key, d.w, d.h, o);
+                const bm = c ? await createImageBitmap(c) : null;
+                self.postMessage({ id: d.id, bm }, bm ? [bm] : []);
+            } catch (err) {
+                self.postMessage({ id: d.id, bm: null, error: String((err && err.message) || err) });
+            }
+        };
+        return;
+    }
+
+    let painter = null, painterDead = false, painted = 0;
+    const waiting = new Map(), asyncCache = new Map(), asyncThumbs = new Map(), sentLogos = new Map(); // sentLogos: logo element → id
+    function startPainter() {
+        if (painter || painterDead) return painter;
+        try {
+            if (!SELF_URL || typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') throw new Error('no worker');
+            const src = 'self.window = self; self.MEET_PAINTER = 1; importScripts(' + JSON.stringify(SELF_URL) + ');';
+            painter = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+            painter.onmessage = (e) => {
+                const res = waiting.get(e.data.id);
+                waiting.delete(e.data.id);
+                if (res) res(e.data.bm || null);
+            };
+            painter.onerror = (e) => {
+                e.preventDefault();
+                painterDead = true; // from now on in the page
+                painter.terminate();
+                painter = null;
+                for (const res of waiting.values()) res(null);
+                waiting.clear();
+            };
+        } catch (e) {
+            painterDead = true;
+            painter = null;
+        }
+        return painter;
+    }
+
+    /** No worker: the page paints them one a frame, so a picker full of tiles never holds it up. */
+    let pageQueue = Promise.resolve();
+    function inPage(fn) {
+        const run = pageQueue.then(() => new Promise((res) => requestAnimationFrame(() => res(fn()))));
+        pageQueue = run.catch(() => null);
+        return run;
+    }
+
+    function paintAsync(key, w, h, o, thumb) {
+        if (!known(key)) return Promise.resolve(null);
+        const cache = thumb ? asyncThumbs : asyncCache, id = cacheKey(key, w, h, o);
+        if (cache.has(id)) return cache.get(id);
+        const job = (async () => {
+            const opt = options(o), worker = startPainter();
+            let bm = null;
+            if (worker) {
+                const msg = { id: ++painted, key, w, h, thumb: !!thumb, o: { primary: opt.primary, accent: opt.accentGiven ? opt.accent : null, name: opt.name } };
+                const give = [];
+                if (opt.logo) {
+                    let lid = sentLogos.get(opt.logo);
+                    if (!lid) {
+                        try {
+                            msg.logo = await createImageBitmap(opt.logo);
+                            lid = sentLogos.size + 1;
+                            sentLogos.set(opt.logo, lid);
+                            give.push(msg.logo);
+                        } catch (e) {
+                            lid = 0; // a logo it cannot copy (cross-origin): the scene is painted in the page
+                        }
+                    }
+                    msg.logoId = lid;
+                }
+                if (!opt.logo || msg.logoId) {
+                    bm = await new Promise((res) => {
+                        waiting.set(msg.id, res);
+                        worker.postMessage(msg, give);
+                    });
+                }
+            }
+            return bm || inPage(() => (thumb ? Meet.paintBackgroundThumb(key, w, h, o) : Meet.paintBackground(key, w, h, o)));
+        })();
+        remember(cache, id, job, thumb ? 64 : 8);
+        job.then((out) => out || cache.delete(id), () => cache.delete(id));
+        return job;
+    }
+    /** paintBackground, in the worker when it can be (an ImageBitmap); in the page (a frame at a time) when not. */
+    Meet.paintBackgroundAsync = (key, w, h, o) => paintAsync(key, w, h, o, false);
+    /** paintBackgroundThumb, the same way. */
+    Meet.paintBackgroundThumbAsync = (key, w, h, o) => paintAsync(key, w, h, o, true);
 })();

@@ -230,6 +230,11 @@
         box.innerHTML = '<div class="mt-bggrid">' + html + '</div><div class="mt-bgstatus" hidden><i class="bx bx-loader-alt bx-spin"></i> Starting the background effect…</div>';
         const colors = Meet.brandColors();
         qsa('canvas[data-thumb]', box).forEach((c) => {
+            if (Meet.paintBackgroundThumbAsync) {
+                // painted in a worker: a pickerful painted here froze the page for half a second
+                Meet.paintBackgroundThumbAsync(c.dataset.thumb, 160, 90, colors).then((th) => th && c.isConnected && c.getContext('2d').drawImage(th, 0, 0, 160, 90)).catch(() => null);
+                return;
+            }
             try {
                 const th = Meet.paintBackgroundThumb ? Meet.paintBackgroundThumb(c.dataset.thumb, 160, 90, colors) : Meet.paintBackground(c.dataset.thumb, 160, 90, colors);
                 c.getContext('2d').drawImage(th, 0, 0, 160, 90);
@@ -280,6 +285,10 @@
         box.innerHTML = '<div class="mt-fxcats" aria-label="Filter groups">' + tabs + '</div><div class="mt-bggrid mt-fxgrid">' + html + '</div>'
             + '<div class="mt-bgstatus mt-fxstatus"' + (fxLoading ? '' : ' hidden') + '><i class="bx bx-loader-alt bx-spin"></i> Starting face tracking…</div>';
         qsa('canvas[data-fxthumb]', box).forEach((c) => {
+            if (FX.thumbAsync) {
+                FX.thumbAsync(c.dataset.fxthumb, c.width, c.height).then((th) => th && c.isConnected && c.getContext('2d').drawImage(th, 0, 0)).catch(() => null);
+                return;
+            }
             try {
                 FX.thumb(c, c.dataset.fxthumb);
             } catch (e) { /* no thumbnail */ }

@@ -11,10 +11,17 @@
  *                                a second or two while the graphics card gets ready (meet-media.js does this before
  *                                a face filter or skin smoothing shows, so the picture that is sent never stalls)
  *   Meet.filters.warmed()        true once that is done
+ *
+ * The face model runs in a worker (meet-vision.js) when the browser can: it never freezes the page, and the
+ * faces come back a frame later (the tracking carries the props on at the speed the face moves). Else it runs
+ * in the page, as before.
  *   Meet.filters.tracker()       finds and follows the faces on one camera: { update(video, W, H) → tracks, frame }
  *                                (the skin smoothing in meet-beauty.js and a fun filter share one)
  *   Meet.filters.runner()        a renderer for one camera: { draw(g, video, W, H, filter, src, tracker?), reset() }
  *   Meet.filters.thumb(c, key)   paints a picker tile: the filter on a drawn face
+ *   Meet.filters.thumbAsync(key, w, h)  the same, painted in a worker when the browser can (a Promise of an
+ *                                ImageBitmap, kept): the first time, a tabful took a third of a second in
+ *                                the page and froze it
  *
  * Everything is drawn in code: no image files, no licences. A face prop is drawn
  * in the face's own frame (origin between the eyes, x along the eyes, y down the
@@ -28,6 +35,7 @@
     'use strict';
 
     const Meet = window.Meet = window.Meet || {};
+    const SELF_URL = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : '';
     const TAU = Math.PI * 2;
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
     const lerp = (a, b, k) => a + (b - a) * k;
@@ -3484,8 +3492,13 @@
         };
     }
 
-    let faces = null, facesLoading = null, lastTs = 0;
+    // faces: the face model, in a worker (facesInWorker: a Meet.vision model) or in the page (MediaPipe's own)
+    let faces = null, facesInWorker = false, facesLoading = null, lastTs = 0;
     function load() {
+        if (faces && faces.dead) {
+            faces = null; // its worker stopped (a lost graphics card): a new one
+            facesInWorker = warmed = false;
+        }
         if (faces) return Promise.resolve(faces);
         if (facesLoading) return facesLoading;
         const C = Meet.C || window.MEET || {};
@@ -3494,6 +3507,16 @@
         const bundle = cfg.bundle || wasm.replace(/\/wasm\/?$/, '/vision_bundle.mjs');
         const model = cfg.model || 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
         facesLoading = (async () => {
+            if (Meet.vision && Meet.vision.supported()) {
+                try {
+                    faces = await Meet.vision.open('faces', { bundle, wasm, model, w: 480, h: 270 });
+                    facesInWorker = true;
+                    warmed = true; // it looked twice in the worker as it loaded
+                    return faces;
+                } catch (e) {
+                    console.warn('Meet: the face model could not run in a worker, so it runs in the page', e);
+                }
+            }
             const vision = await import(bundle);
             const files = await vision.FilesetResolver.forVisionTasks(wasm);
             const make = (delegate) => vision.FaceLandmarker.createFromOptions(files, {
@@ -3530,6 +3553,7 @@
         if (warming) return warming;
         warming = (async () => {
             await load();
+            if (warmed) return faces; // the worker warmed it as it loaded
             // a frame for the page to show "Getting … ready" before the graphics card is busy
             await new Promise((res) => requestAnimationFrame(() => setTimeout(res, 0)));
             const vw = (video && video.videoWidth) || 640, vh = (video && video.videoHeight) || 360;
@@ -3550,13 +3574,14 @@
         return warming;
     }
 
+    /** list: each face's landmarks, flat (x0, y0, x1, y1, ... as 0..1 of the frame). */
     function track(R, list, W, H, now) {
         for (const tr of R.tracks) tr.hit = false;
         for (const lm of list) {
-            if (!lm || lm.length < 468) continue;
-            const n = lm.length, nx = lm[1].x * W, ny = lm[1].y * H;
+            if (!lm || lm.length < 468 * 2) continue;
+            const n = lm.length / 2, nx = lm[2] * W, ny = lm[3] * H;
             if (!Number.isFinite(nx) || !Number.isFinite(ny)) continue;
-            const ed = Math.hypot((lm[33].x - lm[263].x) * W, (lm[33].y - lm[263].y) * H) || 1;
+            const ed = Math.hypot((lm[66] - lm[526]) * W, (lm[67] - lm[527]) * H) || 1;
             let best = null, bd = Infinity;
             for (const tr of R.tracks) {
                 if (tr.hit) continue;
@@ -3582,8 +3607,8 @@
             const speed = Math.hypot(best.nx - nx, best.ny - ny) / ed / gap;
             const m = best.fresh ? 1 : Math.min(0.95, 1 - Math.exp(-gap * (12 + 4 * speed + 6 * speed * speed))), p = best.pts;
             for (let i = 0; i < n && i * 2 + 1 < p.length; i++) {
-                p[i * 2] += (lm[i].x * W - p[i * 2]) * m;
-                p[i * 2 + 1] += (lm[i].y * H - p[i * 2 + 1]) * m;
+                p[i * 2] += (lm[i * 2] * W - p[i * 2]) * m;
+                p[i * 2 + 1] += (lm[i * 2 + 1] * H - p[i * 2 + 1]) * m;
             }
             const F = frameFrom(p), was = best.F;
             if (was && !best.fresh && gap < 0.4) {
@@ -3638,8 +3663,40 @@
         } catch (e) { /* keep the last one */ }
     }
 
+    /** Flat landmarks (see track) from MediaPipe's own result. */
+    const flat = (res) => ((res && res.faceLandmarks) || []).map((lm) => {
+        const f = new Float32Array(lm.length * 2);
+        for (let i = 0; i < lm.length; i++) {
+            f[i * 2] = lm[i].x;
+            f[i * 2 + 1] = lm[i].y;
+        }
+        return f;
+    });
+
     function detect(R, video, W, H, now) {
         R.n++;
+        if (facesInWorker) {
+            // the worker looks at a copy of this frame; the faces come back a frame later and are
+            // tracked then (at the time the frame was taken). One look at a time: a slow computer
+            // simply looks less often
+            if (R.busy) return;
+            if (faces.dead) {
+                load().catch(() => null); // a lost graphics card: loaded again (in the worker, so without a freeze)
+                return;
+            }
+            const iw = Math.min(480, W), ih = Math.max(2, Math.round((iw * H) / W)), c = R.canvas('in', iw, ih);
+            c.g.drawImage(video, 0, 0, iw, ih);
+            R.busy = true;
+            const model = faces, ts = stamp();
+            createImageBitmap(c.c).then((frame) => model.look(frame, ts)).then((d) => {
+                R.busy = false;
+                if (!d || !d.faces) return;
+                track(R, d.faces, W, H, now);
+                // the copy is still that frame: nothing draws into it while a look is out
+                if (++R.looks % 45 === 1) for (const tr of R.tracks) sampleSkin(tr, c, iw / W);
+            }, () => (R.busy = false));
+            return;
+        }
         if (R.tracks.length && R.n % R.every) return;
         const iw = Math.min(480, W), ih = Math.max(2, Math.round((iw * H) / W)), c = R.canvas('in', iw, ih);
         c.g.drawImage(video, 0, 0, iw, ih);
@@ -3657,9 +3714,17 @@
         R.avg = R.avg ? R.avg * 0.9 + cost * 0.1 : cost;
         // a slow computer looks for faces every other (or third) frame
         R.every = R.avg > 40 ? 3 : R.avg > 20 ? 2 : 1;
-        track(R, (res && res.faceLandmarks) || [], W, H, now);
+        track(R, flat(res), W, H, now);
         // counted in looks, not frames: counted in frames it fell on a skipped frame and a slow computer never sampled
         if (++R.looks % 45 === 1) for (const tr of R.tracks) sampleSkin(tr, c, iw / W);
+    }
+
+    /** A canvas; in the tile worker one painted by the processor (on the graphics card it held up the page's frames). */
+    function newCanvas() {
+        if (typeof document !== 'undefined') return document.createElement('canvas');
+        const c = new OffscreenCanvas(1, 1), get = c.getContext.bind(c);
+        c.getContext = (type, opts) => get(type, Object.assign({ willReadFrequently: true }, opts));
+        return c;
     }
 
     function canvasCache() {
@@ -3667,7 +3732,7 @@
         return (name, w, h) => {
             let c = cv[name];
             if (!c) {
-                const el = document.createElement('canvas');
+                const el = newCanvas();
                 c = cv[name] = { c: el, g: el.getContext('2d') };
             }
             if (c.c.width !== w || c.c.height !== h) {
@@ -3982,7 +4047,7 @@
     function scene(w, h, open, fr) {
         const key = w + 'x' + h + ':' + open + ':' + fr.join();
         if (scenes[key]) return scenes[key];
-        const c = document.createElement('canvas');
+        const c = newCanvas();
         c.width = w;
         c.height = h;
         const g = c.getContext('2d');
@@ -4034,6 +4099,83 @@
         }
     }
 
+    // ---- picker tiles painted in a worker ----
+
+    let painter = null, painterDead = false, painted = 0, pageQueue = Promise.resolve();
+    const waiting = new Map(), tiles = new Map(); // tiles: key@w×h → Promise of the finished tile
+    function startPainter() {
+        if (painter || painterDead) return painter;
+        try {
+            if (!SELF_URL || typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') throw new Error('no worker');
+            const src = 'self.window = self; self.MEET_FX_PAINTER = 1; importScripts(' + JSON.stringify(SELF_URL) + ');';
+            painter = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+            painter.onmessage = (e) => {
+                const res = waiting.get(e.data.id);
+                waiting.delete(e.data.id);
+                if (res) res(e.data.bm || null);
+            };
+            painter.onerror = (e) => {
+                e.preventDefault();
+                painterDead = true; // from now on in the page
+                painter.terminate();
+                painter = null;
+                for (const res of waiting.values()) res(null);
+                waiting.clear();
+            };
+        } catch (e) {
+            painterDead = true;
+            painter = null;
+        }
+        return painter;
+    }
+    /** In the page: one tile a frame, so a tabful never holds it up for long. */
+    function inPage(key, w, h) {
+        const run = pageQueue.then(() => new Promise((res) => requestAnimationFrame(() => {
+            const c = newCanvas();
+            c.width = w;
+            c.height = h;
+            thumb(c, key);
+            res(c);
+        })));
+        pageQueue = run.catch(() => null);
+        return run;
+    }
+    function thumbAsync(key, w, h) {
+        w = Math.round(w) || 120;
+        h = Math.round(h) || 90;
+        const id = (key || '') + '@' + w + 'x' + h;
+        if (tiles.has(id)) return tiles.get(id);
+        const job = (async () => {
+            const worker = startPainter();
+            const bm = worker ? await new Promise((res) => {
+                const msg = { id: ++painted, key, w, h };
+                waiting.set(msg.id, res);
+                worker.postMessage(msg);
+            }) : null;
+            return bm || inPage(key, w, h);
+        })();
+        tiles.set(id, job);
+        job.then((out) => out || tiles.delete(id), () => tiles.delete(id));
+        return job;
+    }
+
+    /** The worker's side: it loaded this file, so it paints with the same code. */
+    if (typeof document === 'undefined' && typeof self !== 'undefined' && self.MEET_FX_PAINTER) {
+        self.onmessage = async (e) => {
+            const d = e.data;
+            try {
+                const c = newCanvas();
+                c.width = d.w;
+                c.height = d.h;
+                thumb(c, d.key);
+                const bm = await createImageBitmap(c);
+                self.postMessage({ id: d.id, bm }, [bm]);
+            } catch (err) {
+                self.postMessage({ id: d.id, bm: null, error: String((err && err.message) || err) });
+            }
+        };
+    }
+
     Meet.filters = {
         list: FILTERS,
         cats: CATS,
@@ -4046,5 +4188,6 @@
         tracker,
         runner,
         thumb,
+        thumbAsync,
     };
 })();
