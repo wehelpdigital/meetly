@@ -327,7 +327,7 @@
             h += '<div class="mt-pl-live' + (live.status === 'open' ? ' is-open' : '') + '">'
                 + '<div class="mt-pl-head"><span class="mt-pl-kind">' + (live.quiz ? 'Quiz' : 'Poll') + '</span><span class="mt-pl-time" data-pl-time>' + esc(timeText(live)) + '</span></div>'
                 + '<p class="mt-pl-q">' + esc(live.question) + '</p>' + bars(live, true)
-                + '<div class="mt-pl-meta">' + live.voters + ' ' + (live.voters === 1 ? 'answer' : 'answers') + (live.answers ? '' : ' · <button type="button" class="mt-linkbtn" data-pl="who" data-id="' + live.id + '">Who answered what</button>') + '</div>'
+                + '<div class="mt-pl-meta">' + live.voters + ' ' + (live.voters === 1 ? 'answer' : 'answers') + (live.answers && showAnswers ? '' : ' · <button type="button" class="mt-linkbtn" data-pl="who" data-id="' + live.id + '">Who answered what</button>') + '</div>'
                 + (live.answers && showAnswers ? '<div class="mt-pl-who">' + (live.answers.length ? live.answers.map((a) => '<div><b>' + esc(a.name) + '</b> ' + esc(a.choices.map((n) => LETTERS[n]).join(', ')) + (live.quiz ? (a.correct ? ' <i class="bx bx-check text-success"></i>' : ' <i class="bx bx-x text-danger"></i>') : '') + '</div>').join('') : '<div class="text-secondary">Nobody yet.</div>') + '</div>' : '')
                 + '<label class="form-check form-switch mt-pl-sw"><input class="form-check-input" type="checkbox" data-pl="scr" data-id="' + live.id + '"' + (scr ? ' checked' : '') + '><span class="form-check-label">On the screen (in the recording and live video)</span></label>'
                 + '<label class="form-check form-switch mt-pl-sw"><input class="form-check-input" type="checkbox" data-pl="res" data-id="' + live.id + '"' + (res ? ' checked' : '') + '><span class="form-check-label">Show the results to everyone</span></label>'
@@ -568,7 +568,7 @@
             let note = '';
             if (p.ok && answered && answered.length) note = sameSet(answered, p.ok) ? '🎉 You got it right!' : 'Not this time. The right answer is ' + p.ok.map((i) => LETTERS[i]).join(', ') + '.';
             else if (p.ok) note = 'The right answer is ' + p.ok.map((i) => LETTERS[i]).join(', ') + '.';
-            else if (answered && open) note = 'Thanks! Your answer is in.' + (p.res ? '' : ' The host can share the results.');
+            else if (answered && open) note = 'Thanks! Your answer is in.' + (p.res || Meet.isHost() ? '' : ' The host can share the results.');
             else if (answered) note = 'Thanks for answering.' + (p.res ? ' ' + total + ' ' + (total === 1 ? 'answer' : 'answers') + '.' : '');
             else note = 'This poll has closed.';
             body += '<p class="mt-pc-note">' + esc(note) + '</p>';
