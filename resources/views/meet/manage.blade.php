@@ -1,7 +1,7 @@
 {{-- One meeting (/meetings/{room}, MeetingManageController@show): People (who registered, who came in, CSV exports),
      the join form builder (questions of every type, headings and text, phone, intro, thank-you link, a live preview),
      the e-mails (confirmation, reminders at preset or custom times, after the meeting: each in the host's own words with
-     merge fields, a preview and a test to themself), the webhook and the files shared in its chat. --}}
+     merge fields, a preview and a test to themself), certificates of attendance, the webhook and the files shared in its chat. --}}
 @php
     use App\Services\Meet\MeetEmails;
     use App\Services\Meet\MeetJoinForms;
@@ -10,13 +10,14 @@
     $what = $room->isWebinar() ? 'webinar' : 'meeting';
     $tabs = ['report' => ['Report', 'chart-column'], 'people' => ['People', 'users-round']]
         + ($repeat ? ['dates' => ['Dates', 'repeat']] : [])
-        + ['form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
+        + ['form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'certificates' => ['Certificates', 'award'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
     $embedCode = '<iframe src="' . route('room.embed', $room->code) . '" title="' . e($room->title) . '" width="100%" height="720" style="border:0;border-radius:12px;max-width:1280px" allow="autoplay; fullscreen; camera; microphone; display-capture; clipboard-write" allowfullscreen></iframe>';
     $scheduled = $room->scheduledAt !== null;
     $formErrors = $errors->getBag('form');
     $emailErrors = $errors->getBag('emails');
     $hookErrors = $errors->getBag('webhook');
-    $firstTab = $formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : ($report['ran'] ? 'report' : 'people')));
+    $certTab = $errors->getBag('certificates')->any() || $errors->getBag('certificate')->any();
+    $firstTab = $formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : ($certTab ? 'certificates' : ($report['ran'] ? 'report' : 'people'))));
     $oldForm = $formErrors->any() ? [
         'enabled' => (bool) old('enabled'),
         'intro' => (string) old('intro', ''),
@@ -225,7 +226,8 @@
                                         @if ($date['next'])<x-ui.badge color="brand" class="ml-1.5 no-underline">Next</x-ui.badge>@endif
                                         @if ($date['skipped'])<span class="ml-1.5 text-xs font-semibold text-ink-500 no-underline">Skipped</span>@endif
                                     </span>
-                                    <form method="POST" action="{{ route('meetings.dates', $room->id) }}" class="shrink-0">
+                                    <form method="POST" action="{{ route('meetings.dates', $room->id) }}" class="shrink-0"
+                                        @unless ($date['skipped']) data-confirm="Skip {{ $date['at']->copy()->timezone('Asia/Manila')->format('D, M j') }}?" data-confirm-body="No reminders go for it, and the {{ $what }} moves on to the date after." data-confirm-ok="Skip it" data-confirm-tone="primary" @endunless>
                                         @csrf
                                         @method('PUT')
                                         <input type="hidden" name="date" value="{{ $date['date'] }}">
@@ -233,7 +235,7 @@
                                         @if ($date['skipped'])
                                             <button type="submit" class="btn btn-light btn-sm"><x-lucide-undo-2 class="size-3.5" /> Bring back</button>
                                         @else
-                                            <button type="submit" class="btn btn-ghost btn-sm" data-confirm="Skip {{ $date['at']->copy()->timezone('Asia/Manila')->format('D, M j') }}?" data-confirm-body="No reminders go for it, and the {{ $what }} moves on to the date after." data-confirm-ok="Skip it" data-confirm-tone="primary"><x-lucide-calendar-x class="size-3.5" /> Skip</button>
+                                            <button type="submit" class="btn btn-ghost btn-sm"><x-lucide-calendar-x class="size-3.5" /> Skip</button>
                                         @endif
                                     </form>
                                 </li>
@@ -665,6 +667,9 @@
                     </x-ui.modal>
                 </form>
             </section>
+
+            {{-- Certificates of attendance --}}
+            @include('meet.partials.manage-certificates')
 
             {{-- Share & embed: the invite link, and the meeting on the host's own website --}}
             <section id="share" x-show="tab === 'share'" x-cloak class="scroll-mt-24 space-y-6">

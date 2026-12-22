@@ -35,7 +35,7 @@ use Throwable;
  * One meeting's or webinar's own page (/meetings/{room}, the owner's):
  *
  *   show                 People (who registered and who came in, by session), the join form, the e-mails, the webhook,
- *                        and a repeating one's dates to come
+ *                        a repeating one's dates to come, and its certificates of attendance (MeetCertificatesController)
  *   skipDate             leaves one date of a repeating one out (or brings it back)
  *   saveForm             the join form (on/off, intro, phone, questions and blocks), the thank-you link
  *                        (and reminder times, when sent: the booking-era form did)
@@ -82,6 +82,7 @@ class MeetingManageController extends Controller
             'webhookSecret' => (string) $model->webhookSecret,
             'files' => $this->sharedFiles($model)->limit(200)->get(),
             'report' => MeetReport::for($model),
+            'certificates' => MeetCertificatesController::forPage($model),
         ]);
     }
 

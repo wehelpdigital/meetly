@@ -39,6 +39,8 @@ use Illuminate\Support\Str;
  * A room with a date can repeat (repeatRule: every day, weekday, week, 2 weeks or month, App\Services\Meet\MeetRepeats):
  * the link stays the same and scheduledAt moves on to the next date once one has passed (meet:repeats); previousAt
  * is the date before it, for the e-mails after the meeting.
+ *
+ * certificates: who gets a certificate of attendance once a session ends (App\Services\Certificates\Certificates).
  */
 class MeetRoom extends MeetModel
 {
@@ -73,7 +75,7 @@ class MeetRoom extends MeetModel
         'scene', 'sceneVersion', 'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt', 'durationMinutes',
         'seriesToken', 'lastActiveAt', 'delete_status', 'joinForm', 'reminders', 'remindersSent', 'emails', 'webhookUrl',
         'webhookSecret', 'webhookLog', 'bookingId', 'boardOn', 'boardOpId', 'webinarKind', 'videoMediaId', 'videoSeconds',
-        'repeatRule', 'previousAt',
+        'repeatRule', 'previousAt', 'certificates',
     ];
 
     protected $hidden = ['passcode', 'webhookSecret'];
@@ -104,6 +106,7 @@ class MeetRoom extends MeetModel
             'videoSeconds' => 'integer',
             'repeatRule' => 'array',
             'previousAt' => 'datetime',
+            'certificates' => 'array',
         ];
     }
 

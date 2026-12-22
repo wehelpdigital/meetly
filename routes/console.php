@@ -11,9 +11,11 @@ use Illuminate\Support\Facades\Schedule;
  *                          recordings stuck saving / uploading for hours (marked not uploaded)
  *   meet:repeats           repeating meetings and webinars: on to the next date once one has passed (before the reminders)
  *   meet:reminders         e-mail reminders before scheduled meetings (join forms and bookings)
+ *   meet:certificates      certificates of attendance for the sessions that just ended
  */
 Schedule::command('meetly:sync')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('meetly:sync --clients')->dailyAt('03:15')->withoutOverlapping()->onOneServer();
 Schedule::command('meet:prune')->everyMinute()->withoutOverlapping()->onOneServer();
 Schedule::command('meet:repeats')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer();
 Schedule::command('meet:reminders')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer();
+Schedule::command('meet:certificates')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer();

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Meet\MeetCertificatesController;
 use App\Http\Controllers\Meet\MeetCommentsController;
 use App\Http\Controllers\Meet\MeetingManageController;
 use App\Http\Controllers\Meet\MeetingsController;
@@ -28,6 +29,8 @@ use Illuminate\Support\Facades\Route;
  *   meetings.show     GET  /meetings/{room}  one meeting or webinar: people (registered, came in) + CSV, join form, e-mails and reminders,
  *                                           webhook, shared files (meetings.emails.preview|test: an e-mail filled in with made-up answers),
  *                                           a repeating one's dates (meetings.dates: skip one, or bring it back)
+ *                                           and its certificates of attendance (meetings.certificates.*: who gets one, give one by
+ *                                           hand or for a past session, print them all, send again, take one back)
  *   webinars.*        GET|POST /webinars, PUT|DELETE /webinars/{room}: the same for the owner's webinars
  *
  *   room.register     GET|POST /m/{code}/register   a meeting's join form, then the room or "registered"
@@ -78,6 +81,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/meetings/{room}/attendance.csv', [MeetingManageController::class, 'exportAttendance'])->name('meetings.export.attendance');
         Route::delete('/meetings/{room}/registrations/{registration}', [MeetingManageController::class, 'cancelRegistration'])->name('meetings.registrations.cancel');
         Route::delete('/meetings/{room}/files/{media}', [MeetingManageController::class, 'deleteFile'])->name('meetings.files.destroy');
+        Route::put('/meetings/{room}/certificates', [MeetCertificatesController::class, 'save'])->name('meetings.certificates');
+        Route::post('/meetings/{room}/certificates', [MeetCertificatesController::class, 'give'])->middleware('throttle:60,1')->name('meetings.certificates.give');
+        Route::post('/meetings/{room}/certificates/session', [MeetCertificatesController::class, 'session'])->middleware('throttle:20,1')->name('meetings.certificates.session');
+        Route::get('/meetings/{room}/certificates/print', [MeetCertificatesController::class, 'print'])->middleware('noindex')->name('meetings.certificates.print');
+        Route::post('/meetings/{room}/certificates/{certificate}/send', [MeetCertificatesController::class, 'send'])->whereNumber('certificate')->middleware('throttle:30,1')->name('meetings.certificates.send');
+        Route::delete('/meetings/{room}/certificates/{certificate}', [MeetCertificatesController::class, 'revoke'])->whereNumber('certificate')->name('meetings.certificates.revoke');
     });
 });
 
