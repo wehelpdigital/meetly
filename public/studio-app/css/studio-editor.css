@@ -489,3 +489,11 @@ input[type=range]:disabled { opacity: .4; }
     *, *::before, *::after { transition: none !important; }
     .ed-dot { animation: none; }
 }
+/* Upload to YouTube / Post to Facebook: when it goes up (now or later) and its thumbnail */
+.ed-when { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+.ed-when .ed-check { margin: 2px 0; }
+.ed-row .ed-when input[type=radio] { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; box-shadow: none; background: none; accent-color: var(--brand); }
+.ed-row .ed-when input[type=datetime-local] { flex: 1 1 100%; color-scheme: dark; }
+.ed-tube .ed-row input[type=file] { height: auto; padding: 6px 8px; font-size: 12px; cursor: pointer; }
+.ed-tube.is-fb h3 .ic { color: #5aa2ff; }
+.ed-tube [hidden] { display: none !important; }

@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Route;
  *   editor             GET  /editor                  the editor, for any video
  *   editor.cloud       POST /editor/cloud            the browser sends a finished video to the person's Google Drive or Dropbox (step)
  *   editor.youtube     POST /editor/youtube          the same to one of their YouTube channels (step)
+ *   editor.facebook    POST /editor/facebook         the same to one of their Facebook Pages (step; the pieces pass through Meetly)
  *
  * Videos put online (a recording or an edited video uploaded into the library, counted toward the storage):
  *
@@ -46,6 +47,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/editor', [VideoEditorController::class, 'show'])->name('editor');
     Route::post('/editor/cloud', [VideoEditorController::class, 'cloud'])->middleware('throttle:60,1')->name('editor.cloud');
     Route::post('/editor/youtube', [VideoEditorController::class, 'youtube'])->middleware('throttle:60,1')->name('editor.youtube');
+    Route::post('/editor/facebook', [VideoEditorController::class, 'facebook'])->middleware('throttle:600,1')->name('editor.facebook');
     Route::post('/videos', [OnlineVideoController::class, 'store'])->name('videos.store');
     Route::delete('/videos/{id}', [OnlineVideoController::class, 'destroy'])->whereNumber('id')->name('videos.destroy');
 });

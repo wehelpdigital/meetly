@@ -26,9 +26,12 @@ use RuntimeException;
  *   reply    liveChat/messages.insert: YouTube has no private messages, so it goes in the live chat
  *   upload   videos.insert, resumable (a video from the video editor): the session is opened here for the
  *            page's origin and the browser sends the pieces itself (meet-cloud.js); uploaded() checks the
- *            video is on this channel
+ *            video is on this channel; publishAt keeps it private until that time; thumbnails.set gives it its picture
+ *   ahead    liveBroadcasts.insert for a meeting's time (upcoming: followers can set a reminder), moved with the
+ *            meeting (liveBroadcasts.update) and deleted with it; going live binds a fresh stream to it (startScheduled)
+ *   states   videos.list for many at once: the post calendar's statuses
  */
-final class YouTubeLive implements LivePlatform, ReadsComments
+final class YouTubeLive implements LivePlatform, ReadsComments, SchedulesLives
 {
     /** Never read the live chat more often than this (seconds): each read uses some of the project's daily allowance. */
     public const CHAT_EVERY = 10;
@@ -38,6 +41,11 @@ final class YouTubeLive implements LivePlatform, ReadsComments
     private const API = 'https://www.googleapis.com/youtube/v3/';
 
     private const UPLOAD = 'https://www.googleapis.com/upload/youtube/v3/videos';
+
+    private const THUMBNAIL = 'https://www.googleapis.com/upload/youtube/v3/thumbnails/set';
+
+    /** YouTube takes a thumbnail of up to 2 MB. */
+    public const THUMBNAIL_BYTES = 2 * 1024 * 1024;
 
     public function connectUrl(StreamApp $app, string $redirect, string $state): string
     {
@@ -102,18 +110,7 @@ final class YouTubeLive implements LivePlatform, ReadsComments
         ]);
 
         try {
-            $source = $this->call($token, 'POST', 'liveStreams', ['part' => 'snippet,cdn,contentDetails'], [
-                'snippet' => ['title' => $title],
-                'cdn' => ['ingestionType' => 'rtmp', 'resolution' => 'variable', 'frameRate' => 'variable'],
-                'contentDetails' => ['isReusable' => false],
-            ]);
-            $this->call($token, 'POST', 'liveBroadcasts/bind', ['part' => 'id', 'id' => $broadcast, 'streamId' => (string) $source->json('id')]);
-            $ingestion = (array) $source->json('cdn.ingestionInfo');
-            $server = (string) (($ingestion['rtmpsIngestionAddress'] ?? null) ?: ($ingestion['ingestionAddress'] ?? ''));
-            $key = (string) ($ingestion['streamName'] ?? '');
-            if ($server === '' || $key === '') {
-                throw new RuntimeException('YouTube made the live video but did not say where to send it. Try again.');
-            }
+            [$server, $key] = $this->bindStream($token, $broadcast, $title);
         } catch (RuntimeException $e) {
             $this->quietly(fn () => $this->call($token, 'DELETE', 'liveBroadcasts', ['id' => $broadcast]));
 
@@ -123,10 +120,51 @@ final class YouTubeLive implements LivePlatform, ReadsComments
         return ['server' => $server, 'key' => $key, 'broadcastId' => $broadcast, 'watchUrl' => 'https://www.youtube.com/watch?v='.rawurlencode($broadcast)];
     }
 
+    public function scheduleLive(StreamDestination $destination, StreamApp $app, array $live): array
+    {
+        $token = $this->accessToken($destination, $app);
+        $id = $this->broadcast($token, [
+            'snippet' => $this->liveSnippet($live),
+            'status' => ['privacyStatus' => $live['privacy'], 'selfDeclaredMadeForKids' => false],
+            'contentDetails' => ['enableAutoStart' => true, 'enableAutoStop' => true, 'monitorStream' => ['enableMonitorStream' => false]],
+        ]);
+
+        return ['id' => $id, 'url' => 'https://www.youtube.com/watch?v='.rawurlencode($id)];
+    }
+
+    public function moveLive(StreamDestination $destination, StreamApp $app, string $broadcastId, array $live): void
+    {
+        $this->call($this->accessToken($destination, $app), 'PUT', 'liveBroadcasts', ['part' => 'snippet'], [
+            'id' => $broadcastId,
+            'snippet' => $this->liveSnippet($live),
+        ]);
+    }
+
+    public function removeLive(StreamDestination $destination, StreamApp $app, string $broadcastId): void
+    {
+        $response = $this->request($this->accessToken($destination, $app), 'DELETE', 'liveBroadcasts', ['id' => $broadcastId]);
+        if ($response->status() !== 404) {
+            $this->checked($response); // already gone is fine
+        }
+    }
+
+    public function startScheduled(StreamDestination $destination, StreamApp $app, LiveStream $stream, string $broadcastId): array
+    {
+        $token = $this->accessToken($destination, $app);
+        $status = $this->call($token, 'GET', 'liveBroadcasts', ['part' => 'status', 'id' => $broadcastId])->json('items.0.status.lifeCycleStatus');
+        if (! in_array($status, ['created', 'ready'], true)) {
+            throw new RuntimeException('The live video made ahead on YouTube can’t be used any more.');
+        }
+        [$server, $key] = $this->bindStream($token, $broadcastId, mb_substr(trim(str_replace(['<', '>'], '', (string) $stream->title)), 0, 100) ?: 'Live');
+
+        return ['server' => $server, 'key' => $key, 'broadcastId' => $broadcastId, 'watchUrl' => 'https://www.youtube.com/watch?v='.rawurlencode($broadcastId)];
+    }
+
     /**
      * Opens the upload of a video to the channel, for the browser at $origin to send.
+     * With publishAt it stays private until then, when YouTube makes it public.
      *
-     * @param  array{title: string, description: string, privacy: string, forKids: bool}  $video
+     * @param  array{title: string, description: string, privacy: string, forKids: bool, publishAt?: ?\DateTimeInterface}  $video
      * @return string the upload session's address
      */
     public function openUpload(StreamDestination $destination, StreamApp $app, array $video, string $mime, int $bytes, string $origin): string
@@ -140,7 +178,7 @@ final class YouTubeLive implements LivePlatform, ReadsComments
                     'description' => mb_strcut(str_replace(['<', '>'], '', $video['description']), 0, 4900),
                     'categoryId' => '22', // People & Blogs, YouTube's own default
                 ],
-                'status' => ['privacyStatus' => $video['privacy'], 'selfDeclaredMadeForKids' => $video['forKids'], 'embeddable' => true],
+                'status' => $this->videoStatus($video['privacy'], $video['forKids'], $video['publishAt'] ?? null),
             ]));
         $url = (string) $this->checked($response)->header('Location');
         if (! str_starts_with($url, self::UPLOAD.'?')) {
@@ -179,6 +217,62 @@ final class YouTubeLive implements LivePlatform, ReadsComments
             'url' => 'https://www.youtube.com/watch?v='.rawurlencode($videoId),
             'studioUrl' => 'https://studio.youtube.com/video/'.rawurlencode($videoId).'/edit',
         ];
+    }
+
+    /** The video's own picture (JPG or PNG, 2 MB at most); YouTube allows it only on verified channels. */
+    public function setThumbnail(StreamDestination $destination, StreamApp $app, string $videoId, string $bytes, string $mime): void
+    {
+        $token = $this->accessToken($destination, $app);
+        $response = $this->ask(fn () => $this->http()->timeout(30)->withToken($token)
+            ->withBody($bytes, $mime)
+            ->post(self::THUMBNAIL.'?'.http_build_query(['videoId' => $videoId, 'uploadType' => 'media'])));
+        $reason = (string) $response->json('error.errors.0.reason');
+        if ($response->status() === 403 && $reason !== 'insufficientPermissions' && $reason !== 'quotaExceeded') {
+            throw new RuntimeException('YouTube lets a channel use its own thumbnail once its phone number is verified (youtube.com/verify). The video is up: add the picture later in YouTube Studio.');
+        }
+        if (in_array($reason, ['invalidImage', 'mediaBodyRequired'], true)) {
+            throw new RuntimeException('YouTube could not use that picture. Choose a JPG or PNG of at least 640 × 360.');
+        }
+        $this->checked($response);
+    }
+
+    /**
+     * Where these videos are at, in one call (up to 50).
+     *
+     * @param  list<string>  $videoIds
+     * @return array<string, array{status: string, privacy: ?string, publishAt: ?int, error: ?string}> by id; a missing id is deleted
+     */
+    public function videoStates(StreamDestination $destination, StreamApp $app, array $videoIds): array
+    {
+        $items = (array) $this->call($this->accessToken($destination, $app), 'GET', 'videos', ['part' => 'status', 'id' => implode(',', array_slice($videoIds, 0, 50))])->json('items');
+        $out = array_fill_keys($videoIds, ['status' => 'deleted', 'privacy' => null, 'publishAt' => null, 'error' => null]);
+        foreach ($items as $item) {
+            $status = (array) ($item['status'] ?? []);
+            $at = isset($status['publishAt']) ? (strtotime((string) $status['publishAt']) ?: null) : null;
+            $upload = (string) ($status['uploadStatus'] ?? '');
+            $out[(string) ($item['id'] ?? '')] = [
+                'status' => match (true) {
+                    in_array($upload, ['failed', 'rejected', 'deleted'], true) => 'failed',
+                    $at !== null && $at > now()->getTimestamp() => 'scheduled',
+                    $upload === 'processed' => 'published',
+                    default => 'processing',
+                },
+                'privacy' => isset($status['privacyStatus']) ? (string) $status['privacyStatus'] : null,
+                'publishAt' => $at,
+                'error' => in_array($upload, ['failed', 'rejected', 'deleted'], true) ? 'YouTube did not keep the video ('.($status['rejectionReason'] ?? $status['failureReason'] ?? $upload).').' : null,
+            ];
+        }
+
+        return array_intersect_key($out, array_flip($videoIds));
+    }
+
+    /** Moves the time a private video goes public; without one it simply stays private. */
+    public function reschedule(StreamDestination $destination, StreamApp $app, string $videoId, ?\DateTimeInterface $at, bool $forKids): void
+    {
+        $this->call($this->accessToken($destination, $app), 'PUT', 'videos', ['part' => 'status'], [
+            'id' => $videoId,
+            'status' => $this->videoStatus('private', $forKids, $at),
+        ]);
     }
 
     public function stop(StreamDestination $destination, StreamApp $app, string $broadcastId): void
@@ -254,6 +348,53 @@ final class YouTubeLive implements LivePlatform, ReadsComments
         ]);
 
         return 'reply';
+    }
+
+    /**
+     * A fresh stream (its server and key) bound to the broadcast.
+     *
+     * @return array{0: string, 1: string} server, key
+     */
+    private function bindStream(string $token, string $broadcast, string $title): array
+    {
+        $source = $this->call($token, 'POST', 'liveStreams', ['part' => 'snippet,cdn,contentDetails'], [
+            'snippet' => ['title' => $title],
+            'cdn' => ['ingestionType' => 'rtmp', 'resolution' => 'variable', 'frameRate' => 'variable'],
+            'contentDetails' => ['isReusable' => false],
+        ]);
+        $this->call($token, 'POST', 'liveBroadcasts/bind', ['part' => 'id', 'id' => $broadcast, 'streamId' => (string) $source->json('id')]);
+        $ingestion = (array) $source->json('cdn.ingestionInfo');
+        $server = (string) (($ingestion['rtmpsIngestionAddress'] ?? null) ?: ($ingestion['ingestionAddress'] ?? ''));
+        $key = (string) ($ingestion['streamName'] ?? '');
+        if ($server === '' || $key === '') {
+            throw new RuntimeException('YouTube made the live video but did not say where to send it. Try again.');
+        }
+
+        return [$server, $key];
+    }
+
+    /**
+     * @param  array{title: string, description: string, startsAt: \DateTimeInterface}  $live
+     * @return array<string, string>
+     */
+    private function liveSnippet(array $live): array
+    {
+        return [
+            'title' => mb_substr(trim(str_replace(['<', '>'], '', $live['title'])), 0, 100) ?: 'Live',
+            'description' => mb_strcut(str_replace(['<', '>'], '', $live['description']), 0, 4900),
+            'scheduledStartTime' => gmdate('Y-m-d\TH:i:s\Z', $live['startsAt']->getTimestamp()),
+        ];
+    }
+
+    /** @return array<string, mixed> a video's status: with $publishAt private until then */
+    private function videoStatus(string $privacy, bool $forKids, ?\DateTimeInterface $publishAt): array
+    {
+        return array_filter([
+            'privacyStatus' => $publishAt ? 'private' : $privacy,
+            'publishAt' => $publishAt ? gmdate('Y-m-d\TH:i:s\Z', $publishAt->getTimestamp()) : null,
+            'selfDeclaredMadeForKids' => $forKids,
+            'embeddable' => true,
+        ], fn ($v) => $v !== null);
     }
 
     /**

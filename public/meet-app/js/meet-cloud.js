@@ -12,6 +12,11 @@
  * same resumable upload as Google Drive: its start says kind google, where
  * YouTube, and the finished answer is the video, whose id is sent as fileId.
  *
+ * A Facebook Page (VideoEditorController::facebook) says kind relay: the
+ * Page's token stays on the server, so each piece goes to Meetly
+ * (opts.piece({start}, blob) → {start, end}: the bytes Facebook wants next),
+ * which passes it straight on to Facebook and keeps none of it.
+ *
  * Google: a resumable upload the server opened for this page's address;
  * 16 MB pieces (PUT, Content-Range), 308 = send more (Range says how much
  * arrived), 200/201 = the file. After a dropped connection it asks how much
@@ -178,6 +183,41 @@
     }
 
     // ------------------------------------------------------------------
+    // Through Meetly (a Facebook Page)
+    // ------------------------------------------------------------------
+
+    async function toMeetly(file, start, piece, sent) {
+        if (typeof piece !== 'function') throw new Error('This page can’t send the video there.');
+        const total = file.size, most = start.piece || 4 * 1024 * 1024;
+        let at = Number(start.start) || 0, want = Number(start.end) || 0, tries = 0, stuck = 0;
+        while (at < total) {
+            const end = Math.min(total, at + most, want > at ? want : total);
+            let next;
+            try {
+                next = await piece({ start: at }, file.slice(at, end));
+            } catch (e) {
+                // Meetly's own "no" (a 4xx) is the answer; a dropped connection or a busy moment is tried again
+                if (e.status && e.status < 500 && e.status !== 429) throw Object.assign(e, { fromMeetly: true });
+                if (tries >= WAITS.length) throw new Error('Facebook could not be reached for a while. Check the internet connection.');
+                await sleep(WAITS[tries++]);
+                continue;
+            }
+            tries = 0;
+            const from = Number(next && next.start);
+            if (!Number.isFinite(from) || (from <= at && from < total)) {
+                if (++stuck > 3) throw new Error('Facebook stopped taking the video. Try again in a moment.');
+            } else {
+                stuck = 0;
+            }
+            if (Number.isFinite(from) && from >= 0) at = from;
+            want = Number(next && next.end) || 0;
+            sent(Math.min(at, total));
+        }
+        sent(total);
+        return {};
+    }
+
+    // ------------------------------------------------------------------
 
     const Cloud = window.MeetlyCloud = {};
 
@@ -197,6 +237,8 @@
                     if (start.kind === 'google') {
                         const f = await toGoogle(file, start, sent);
                         reported = { fileId: f.id };
+                    } else if (start.kind === 'relay') {
+                        reported = await toMeetly(file, start, opts.piece, sent);
                     } else {
                         const f = await toDropbox(file, start, () => api({ step: 'token' }).then((t) => t.token), sent);
                         reported = { id: f.id, path: f.path_display || f.path_lower, size: f.size };

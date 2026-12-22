@@ -2,9 +2,11 @@
 
 namespace App\Services\Streaming;
 
+use App\Models\SocialPost;
 use App\Models\StreamApp;
 use App\Models\StreamDestination;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
@@ -17,7 +19,8 @@ use RuntimeException;
  *
  *   channels   the connected channels a video can go to
  *   start      opens the upload on one channel; it is remembered (in the cache) until it arrives
- *   done       the video YouTube made, checked on that channel, with its links
+ *   done       the video YouTube made, checked on that channel, with its links; kept in the post calendar
+ *              (with publishAt it stays private until YouTube makes it public at that time)
  */
 final class YouTubeUploads
 {
@@ -42,7 +45,7 @@ final class YouTubeUploads
     }
 
     /**
-     * @param  array{title: string, description: string, privacy: string, forKids: bool}  $video
+     * @param  array{title: string, description: string, privacy: string, forKids: bool, publishAt: ?\DateTimeInterface}  $video
      * @return array{kind: string, url: string, where: string, name: string} what meet-cloud.js needs to send the file
      */
     public function start(User $user, int $channelId, string $upload, array $video, int $bytes, string $origin): array
@@ -52,12 +55,17 @@ final class YouTubeUploads
             throw new RuntimeException('That file can’t go to YouTube: it is empty or bigger than 256 GB.');
         }
         $url = $this->youtube->openUpload($channel, $app, $video, 'video/*', $bytes, $origin);
-        Cache::put(self::key($user, $upload), ['channel' => $channel->id, 'bytes' => $bytes], now()->addDays(2));
+        Cache::put(self::key($user, $upload), [
+            'channel' => $channel->id,
+            'bytes' => $bytes,
+            'forKids' => $video['forKids'],
+            'publishAt' => $video['publishAt']?->getTimestamp(),
+        ], now()->addDays(2));
 
         return ['kind' => 'google', 'url' => $url, 'where' => 'YouTube', 'name' => (string) $channel->name];
     }
 
-    /** @return array{id: string, title: string, privacy: string, url: string, studioUrl: string, channel: string} */
+    /** @return array{id: string, title: string, privacy: string, url: string, studioUrl: string, channel: string, post: int, publishAt: ?string} */
     public function done(User $user, string $upload, string $videoId): array
     {
         $sent = Cache::get(self::key($user, $upload));
@@ -67,8 +75,24 @@ final class YouTubeUploads
         [$channel, $app] = $this->channel($user, (int) $sent['channel']);
         $video = $this->youtube->uploaded($channel, $app, $videoId);
         Cache::forget(self::key($user, $upload));
+        $at = ! empty($sent['publishAt']) ? Carbon::createFromTimestamp($sent['publishAt'], config('app.timezone')) : null;
+        $post = SocialPost::create([
+            'user_id' => $user->id,
+            'destination_id' => $channel->id,
+            'platform' => 'youtube',
+            'kind' => 'video',
+            'where_name' => (string) $channel->name,
+            'title' => mb_substr($video['title'] ?: 'Video', 0, 150),
+            'external_id' => $video['id'],
+            'url' => $video['url'],
+            'status' => $at ? 'scheduled' : 'processing',
+            'publish_at' => $at ?? now(),
+            'privacy' => $video['privacy'] ?: null,
+            'meta' => ['forKids' => (bool) ($sent['forKids'] ?? false)],
+            'checked_at' => now(),
+        ]);
 
-        return $video + ['channel' => (string) $channel->name];
+        return $video + ['channel' => (string) $channel->name, 'post' => $post->id, 'publishAt' => $at ? $post->toCalendar()['whenLabel'] : null];
     }
 
     /** @return array{0: StreamDestination, 1: StreamApp} */

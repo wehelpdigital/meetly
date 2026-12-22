@@ -3,10 +3,12 @@
 namespace App\Providers;
 
 use App\Mail\Transport\ResendApiTransport;
+use App\Services\Streaming\LivesAhead;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -30,5 +32,8 @@ class AppServiceProvider extends ServiceProvider
 
         // E-mail through Resend's API without its package: MAIL_MAILER=resend and RESEND_API_KEY turn it on.
         Mail::extend('resend', fn (array $config) => new ResendApiTransport((string) ($config['key'] ?? config('services.resend.key'))));
+
+        // The meeting and webinar forms' live videos made ahead on Facebook and YouTube: the account's Pages and channels.
+        View::composer('meet.partials.room-form-lives', fn ($view) => $view->with(LivesAhead::formData(auth()->user())));
     }
 }

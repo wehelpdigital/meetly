@@ -12,7 +12,7 @@
         <div>
             <h2 class="text-lg font-bold text-ink-900">{{ $facebook ? 'Your Facebook Pages' : 'Your YouTube channels' }}</h2>
             <p class="mt-1 max-w-2xl text-sm text-ink-600">{{ $facebook
-                ? 'Meetly starts the live video on your Page with the title you type, through a Facebook app that is your own. You set it up once, in about 15 minutes.'
+                ? 'Meetly starts the live video on your Page with the title you type, through a Facebook app that is your own. You set it up once, in about 15 minutes. A connected Page also takes the videos you make in the Video editor (Post to Facebook), on every plan.'
                 : 'Meetly starts the live video on your channel with the title you type, through a Google project that is your own. You set it up once, in about 15 minutes. A connected channel also takes the videos you make in the Video editor (Upload to YouTube), on every plan.' }}</p>
         </div>
         @if ($app)
@@ -44,10 +44,10 @@
                 </li>
             @endforeach
         </ul>
-        @if ($facebook && $accounts->contains(fn ($account) => $account->updated_at?->lt(\Illuminate\Support\Carbon::parse('2026-12-23'))))
+        @if ($facebook && $accounts->contains(fn ($account) => $account->updated_at?->lt(\Illuminate\Support\Carbon::parse('2026-12-24'))))
             <p class="mt-3 flex items-start gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-ink-700 ring-1 ring-brand-100" data-reconnect-comments>
                 <x-lucide-message-square-text class="mt-0.5 size-4 shrink-0 text-brand-600" />
-                <span><b class="text-ink-900">New: comments in your meeting.</b> To read and answer your live videos’ comments, add the two new permissions in step 4 below, then press <b>Connect more Pages</b> once and allow everything Facebook asks.</span>
+                <span><b class="text-ink-900">New: comments in your meeting, and posting videos from the Video editor.</b> Add the new permissions in step 4 below (<code class="font-mono text-xs">pages_read_user_content</code>, <code class="font-mono text-xs">pages_manage_engagement</code> and <code class="font-mono text-xs">publish_video</code>), then press <b>Connect more Pages</b> once and allow everything Facebook asks.</span>
             </p>
         @endif
     @endif
