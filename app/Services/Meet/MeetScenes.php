@@ -35,7 +35,7 @@ final class MeetScenes
 
     /** The source types a scene can hold. */
     public const ITEM_TYPES = [
-        'people', 'cam', 'screen', 'cam2', 'img', 'video', 'text', 'color', 'lower', 'timer', 'banner', 'card', 'slides', 'phone',
+        'people', 'cam', 'screen', 'cam2', 'img', 'video', 'text', 'color', 'lower', 'timer', 'banner', 'card', 'slides', 'phone', 'link',
     ];
 
     /**

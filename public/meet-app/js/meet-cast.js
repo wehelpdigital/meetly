@@ -356,6 +356,8 @@
             room: { title: Meet.room.title, locked: !!Meet.room.locked, settings: Meet.room.settings || {} },
             // the product on screen: where the audience can click it, and when (meet-products.js)
             product: Meet.products && Meet.products.feed ? Meet.products.feed() : null,
+            // link buttons on the stage (meet-links.js): clickable spots over the video
+            links: Meet.links && Meet.links.feed ? Meet.links.feed() : null,
         };
     }
     /** The chat's last lines, about 12 KB of them at most. */

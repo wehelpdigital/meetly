@@ -65,3 +65,20 @@ body.mt-board-draw #mtStage { touch-action: none; }
 .mt-file-gone { opacity: .6; font-style: italic; }
 .mt-file-img { display: block; margin-top: 6px; max-width: 100%; max-height: 180px; border-radius: 10px; object-fit: contain; background: rgba(0, 0, 0, .25); }
 .mt-chat.mt-drop { outline: 2px dashed var(--mt-accent); outline-offset: -8px; border-radius: 14px; }
+
+/* ---- Drawing on the stage while presenting (meet-ink.js) ---- */
+.mt-inkbar { top: auto; bottom: 10px; max-width: calc(100% - 20px); }
+.mt-ink-pad { position: absolute; inset: 0; z-index: 20; touch-action: none; cursor: crosshair; }
+.mt-ink-pad[hidden] { display: none; }
+.mt-ink-pad[data-tool="dot"] { cursor: none; }
+.mt-ink-pad[data-tool="text"] { cursor: text; }
+.mt-ink-pad[data-tool="sticker"] { cursor: copy; }
+.mt-ink-stickers { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; width: 100%; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, .1); }
+.mt-ink-st { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; font-size: 19px; line-height: 1; cursor: pointer; }
+.mt-ink-st:hover { background: rgba(255, 255, 255, .1); }
+.mt-ink-st.mt-sel { background: var(--mt-accent-2); }
+.mt-ink-type { position: absolute; z-index: 22; min-width: 160px; max-width: 60%; padding: 4px 8px; border: 2px dashed rgba(255, 255, 255, .8); border-radius: 8px; background: rgba(15, 16, 36, .55); font: 800 18px "Plus Jakarta Sans", "Segoe UI", sans-serif; outline: none; }
+@media (max-width: 720px) {
+    .mt-inkbar { bottom: 6px; }
+    .mt-ink-st { width: 26px; height: 26px; font-size: 16px; }
+}

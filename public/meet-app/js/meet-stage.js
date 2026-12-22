@@ -1602,6 +1602,7 @@
         if (S.drawComment) S.drawComment(g, t);
         drawLogo(g);
         drawReactions(g, now);
+        if (S.drawInk) S.drawInk(g); // pointing and drawing while presenting (meet-ink.js), on top of everything
         g.restore();
         // after the restore: whatever the scene left set (a clip, a filter, a blend) is gone
         drawWatermark(g);
