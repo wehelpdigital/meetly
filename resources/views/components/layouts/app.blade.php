@@ -10,6 +10,7 @@
         ['Bookings', 'bookings.index', 'calendar-check', 'bookings.*'],
         ['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'],
         ['Video editor', 'editor', 'scissors', 'editor'],
+        ['Decks', 'decks.index', 'gallery-horizontal-end', 'decks.*'],
         ['Products', 'products.index', 'shopping-bag', 'products.*'],
         ['Billing', 'billing.index', 'credit-card', 'billing.*'],
         ['Settings', 'settings.index', 'settings', 'settings.*|streaming.*|cloud.*'],
