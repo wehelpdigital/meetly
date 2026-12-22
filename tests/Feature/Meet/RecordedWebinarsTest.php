@@ -297,6 +297,38 @@ class RecordedWebinarsTest extends TestCase
     }
 
     // ------------------------------------------------------------------
+    public function test_the_audience_gets_the_product_and_the_comment_the_hosts_put_on_the_screen(): void
+    {
+        $room = $this->recordedWebinar(startsIn: 0, seconds: 600);
+        $host = $this->joinAsHost($room);
+        $ana = $this->joinAsGuest($room, 'Ana');
+        $this->assertNull($this->feed($room)['onscreen']);
+
+        $epoch = (int) $room->fresh()->epochMs;
+        $stageNow = fn (): float => (now()->getTimestampMs() - $epoch) / 1000;
+        $product = ['id' => 7, 'name' => 'Cloud Runner Shoes', 'price' => '₱1,299', 'code' => 'SHOES1', 'url' => 'https://meetly.test/go/abc', 'style' => 'card', 'notes' => 'not for the audience'];
+        $comment = ['key' => 'y1', 'src' => 'youtube', 'name' => 'Ana Santos', 'body' => 'Hello from Cebu!', 'style' => 'bubble'];
+        $stage = fn (array $more): TestResponse => $this->postJson(route('meet-api.scene'), ['scene' => ['layout' => 'grid'] + $more], $this->peerHeaders($host))->assertOk();
+
+        // shown: the next write of the feed has them, as the stage has them
+        $this->travel(5)->seconds();
+        $shownAt = $stageNow();
+        $stage(['product' => $product + ['at' => $shownAt], 'comment' => $comment + ['at' => $shownAt, 'until' => $shownAt + 12]]);
+        $on = $this->feed($room)['onscreen'];
+        $this->assertSame($epoch, $on['epochMs']);
+        $this->assertSame(['Cloud Runner Shoes', 'SHOES1', 'https://meetly.test/go/abc'], [$on['product']['name'], $on['product']['code'], $on['product']['url']]);
+        $this->assertArrayNotHasKey('notes', $on['product']);
+        $this->assertSame(['Hello from Cebu!', 'youtube'], [$on['comment']['body'], $on['comment']['src']]);
+
+        // taken off: still in the feed while it leaves, then left out
+        $this->travel(5)->seconds();
+        $stage(['product' => $product + ['at' => $shownAt, 'out' => $stageNow()], 'comment' => $comment + ['at' => $shownAt, 'until' => $shownAt + 12]]);
+        $this->assertNotNull($this->feed($room)['onscreen']['product']);
+        $this->travel(70)->seconds();
+        $this->chat($ana, 'Where can I buy it?');
+        $this->assertNull($this->feed($room)['onscreen']);
+    }
+
     // The people on the stage
     // ------------------------------------------------------------------
 

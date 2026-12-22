@@ -2,15 +2,19 @@
 
 namespace Tests\Feature\App;
 
+use App\Models\LiveStream;
+use App\Models\StreamDestination;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\Meet\MakesMeetings;
 use Tests\Feature\Recordings\MakesRecordings;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
+    use MakesMeetings;
     use MakesRecordings;
     use RefreshDatabase;
 
@@ -37,6 +41,40 @@ class DashboardTest extends TestCase
         $user = User::factory()->suspended()->create();
 
         $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee('on hold', false);
+    }
+
+    public function test_a_meeting_live_on_youtube_shows_its_comments_here(): void
+    {
+        Http::fake();
+        $user = User::factory()->onPlan('starter')->create();
+        $selling = $this->meetRoom($user, ['title' => 'Shoe sale', 'status' => 'live']);
+        $team = $this->meetRoom($user, ['title' => 'Team sync', 'status' => 'live']);
+        $channel = StreamDestination::factory()->for($user)->youtubeChannel()->create(['name' => 'My channel']);
+        LiveStream::factory()->for($user)->to($channel)->create(['room_id' => $selling->id]);
+
+        // only the one on YouTube reads its comments here and opens them in a window
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Live on YouTube')
+            ->assertSee('Read the comments')
+            ->assertSee(route('meet.comments.window', $selling->code), false)
+            ->assertDontSee(route('meet.comments.window', $team->code), false)
+            ->assertViewHas('onAir', fn ($onAir) => $onAir->keys()->all() === [$selling->id]);
+    }
+
+    public function test_a_pre_recorded_webinar_that_has_played_is_no_longer_coming_up(): void
+    {
+        Http::fake();
+        $user = User::factory()->onPlan('starter')->create();
+        $video = $this->makeMedia($user, ['name' => 'Launch talk.mp4', 'durationMs' => 600_000]);
+        $recorded = ['mode' => 'webinar', 'webinarKind' => 'recorded', 'videoMediaId' => $video->id, 'videoSeconds' => 600];
+        $this->meetRoom($user, ['title' => 'Played an hour ago', 'scheduledAt' => now()->subHour()] + $recorded);
+        $this->meetRoom($user, ['title' => 'Playing tonight', 'scheduledAt' => now()->addHours(3)] + $recorded);
+
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Playing tonight')
+            ->assertDontSee('Played an hour ago');
     }
 
     public function test_recent_recordings_are_looked_for_on_this_computer(): void

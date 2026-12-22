@@ -33,12 +33,16 @@ use Throwable;
  *             itself (read straight from the storage, with range requests), when it starts (ms,
  *             the server's clock), how long it is (seconds), until when the address works (ms)
  *             and a picture of it
+ *   onscreen  {epochMs, product, comment} or null: the product card and the live video comment the
+ *             hosts put on the screen (the stage's scene.product / scene.comment, times in seconds of
+ *             the stage's clock from epochMs). A live webinar's pictures have them drawn in already;
+ *             here the audience's pages draw them over the video (meet-watch.js)
  *
  * The feed (live/{castKey}/feed.json) is written when a run opens, when what
  * is on changes (soon → live → ended: looked at on every poll), after each
- * chat line (at once, then at most every 2 seconds: the storage takes about
- * one write a second per file) and when people come or go (at most every 10
- * seconds). A change that has to wait is noted on the run (castDueAt) and
+ * chat line and after the hosts show or hide a product or a comment (at once,
+ * then at most every 2 seconds: the storage takes about one write a second per
+ * file) and when people come or go (at most every 10 seconds). A change that has to wait is noted on the run (castDueAt) and
  * written by the next request that comes along.
  *
  * Webinar time is spent exactly as in a live webinar: while the video plays
@@ -69,6 +73,14 @@ final class RecordedWebinars
     private const CHAT_LINES = 30;
 
     private const CHAT_BYTES = 12000;
+
+    /** A product or a comment taken off the screen longer ago than this (seconds) is left out of the feed. */
+    private const GONE_AFTER = 60;
+
+    /** What of scene.product and scene.comment the audience's pages draw (meet-products.js, meet-comments.js). */
+    private const PRODUCT_KEYS = ['id', 'name', 'price', 'desc', 'code', 'img', 'url', 'short', 'at', 'until', 'out', 'style', 'look', 'anim', 'pos', 'size'];
+
+    private const COMMENT_KEYS = ['key', 'src', 'name', 'body', 'pic', 'at', 'until', 'out', 'style', 'look', 'anim', 'pos', 'size'];
 
     /** Is this a webinar that plays a video by itself, with everything it needs to? */
     public static function isRecorded(MeetRoom $room): bool
@@ -249,6 +261,18 @@ final class RecordedWebinars
      */
     public static function chatted(MeetRoom $room, MeetSession $s): void
     {
+        self::soon($room, $s);
+    }
+
+    /** The hosts showed or hid a product or a comment (the stage was saved): the audience sees it within a few seconds. */
+    public static function staged(MeetRoom $room, MeetSession $s): void
+    {
+        self::soon($room, $s);
+    }
+
+    /** Something the audience reads changed: written at once, or as soon as the storage takes the next write. */
+    private static function soon(MeetRoom $room, MeetSession $s): void
+    {
         if (! $s->castKey) {
             self::open($room, $s);
 
@@ -410,10 +434,40 @@ final class RecordedWebinars
             'hands' => array_map(fn (array $q) => [$q['peerId'], $q['stage'] === 'audience' ? 'hand' : $q['stage']], WebinarStage::queue((int) $room->id)),
             'wake' => [],
             'chat' => self::recentChat($room, $s),
+            'onscreen' => self::onScreen($room),
             'recording' => MeetRecording::where('roomId', $room->id)->where('status', 'recording')->where('delete_status', 'active')->exists(),
             'live' => LiveStreams::onAir((int) $room->id),
             'room' => ['title' => $room->title, 'locked' => $room->lockedAt !== null, 'settings' => MeetRooms::state($room)['settings']],
         ];
+    }
+
+    /**
+     * The product and the comment on the screen now, or just taken off (they leave with their animation), as
+     * the stage has them; null when there is neither.
+     *
+     * @return array{epochMs: int, product: ?array<string, mixed>, comment: ?array<string, mixed>}|null
+     */
+    public static function onScreen(MeetRoom $room): ?array
+    {
+        $fresh = MeetRoom::whereKey($room->id)->first(['id', 'scene', 'epochMs']);
+        $scene = $fresh && is_string($fresh->scene) ? json_decode($fresh->scene, true) : null;
+        $epochMs = (int) ($fresh?->epochMs ?? 0);
+        if (! is_array($scene) || $epochMs <= 0) {
+            return null;
+        }
+        $t = (MeetRooms::nowMs() - $epochMs) / 1000;
+        $pick = function (mixed $item, array $keys, string $needs) use ($t): ?array {
+            if (! is_array($item) || empty($item[$needs])) {
+                return null;
+            }
+            $end = (float) ($item['out'] ?? 0) ?: (float) ($item['until'] ?? 0);
+
+            return $end > 0 && $t > $end + self::GONE_AFTER ? null : array_intersect_key($item, array_flip($keys));
+        };
+        $product = $pick($scene['product'] ?? null, self::PRODUCT_KEYS, 'id');
+        $comment = $pick($scene['comment'] ?? null, self::COMMENT_KEYS, 'body');
+
+        return $product || $comment ? ['epochMs' => $epochMs, 'product' => $product, 'comment' => $comment] : null;
     }
 
     /**

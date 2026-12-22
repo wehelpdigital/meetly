@@ -42,6 +42,9 @@ body.mt-watching #mtStage { display: none; }
 .mt-watch { position: absolute; inset: 0; background: #05060f; }
 .mt-watch[hidden] { display: none; }
 .mt-watch video, .mt-watch .mt-watch-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* a pre-recorded webinar: the product and the comment on the screen, over the picture (meet-watch.js Over) */
+.mt-watch-over { position: absolute; z-index: 1; pointer-events: none; }
+.mt-watch-over[hidden] { display: none; }
 .mt-watch-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 20px; text-align: center; background: radial-gradient(closest-side, rgba(46, 38, 110, .72), rgba(9, 10, 26, .8)); }
 .mt-watch-screen[hidden] { display: none; }
 .mt-watch-screen i { font-size: 40px; color: #9d90ff; }

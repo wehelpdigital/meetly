@@ -595,6 +595,10 @@ class MeetApiController extends Controller
 
             return $next;
         });
+        // a pre-recorded webinar's audience reads the product and the comment on the screen from its feed
+        if (RecordedWebinars::isRecorded($room) && ($session = MeetSessions::current($room))) {
+            RecordedWebinars::staged($room, $session);
+        }
 
         return $this->ok(['sceneVersion' => $version]);
     }

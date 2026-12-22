@@ -16,7 +16,10 @@
  *
  * A pre-recorded webinar has no pieces: its feed (written by the server,
  * RecordedWebinars) names the video file itself, which plays from the storage
- * at the moment the clock says, the same for everyone (Replay).
+ * at the moment the clock says, the same for everyone (Replay). The product
+ * and the comment the hosts put on the screen come in its feed too (onscreen),
+ * and are drawn here over the video, as the stage draws them (Over), with the
+ * product clickable.
  *
  *   Meet.watch.active        am I watching now
  *   Meet.playOut(done)       (meet-core) the webinar ended at the server: true = wait, done() comes
@@ -522,6 +525,7 @@
     function close() {
         if (player) player.stop();
         player = coming = null;
+        overlay(null);
         if (video) {
             video.removeAttribute('src');
             video.load();
@@ -644,6 +648,10 @@
         V.feed = f;
         Meet.told({ audience: { count: f.count }, participants: f.people, recording: !!f.recording, live: f.live, room: f.room });
         for (const m of f.chat || []) Meet.emit('chat', m, 'feed');
+        if (f.recorded) {
+            hookOver();
+            overlay(f.onscreen);
+        }
         const w = (f.wake || []).filter((x) => x[0] === Meet.me.peerId && x[1] > woken).pop();
         if (w) {
             woken = w[1];
@@ -730,6 +738,106 @@
         setTimeout(() => el.remove(), 3400);
         return undefined;
     };
+
+    // ------------------------------------------------------------------
+    // A pre-recorded webinar: the product and the comment the hosts show, drawn over the video (a live
+    // webinar's pictures have them already: the stage draws them before it is sent)
+    // ------------------------------------------------------------------
+
+    const Over = { canvas: null, g: null, on: null, hit: null, raf: 0, first: new Map() };
+    function overlay(on) {
+        Over.on = on && (on.product || on.comment) && on.epochMs ? on : null;
+        if (Over.on && !Over.raf && S.drawProduct) Over.raf = requestAnimationFrame(paintOver);
+    }
+    /** One that came while I was not here yet (or late in the feed): its entrance plays now, not seconds ago. */
+    function late(item, id, t) {
+        if (!item) return null;
+        const key = id + ':' + item.at;
+        if (!Over.first.has(key)) Over.first.set(key, Math.max(Number(item.at) || 0, t > (Number(item.at) || 0) + 0.7 ? t : 0));
+        return Object.assign({}, item, { at: Over.first.get(key) });
+    }
+    function gone(item, t) {
+        if (!item) return true;
+        const end = Number(item.out) || Number(item.until) || 0;
+        return !!end && t > end + 0.7;
+    }
+    function paintOver() {
+        Over.raf = 0;
+        const on = Over.on;
+        const t = on ? (Meet.now() - on.epochMs) / 1000 : 0;
+        if (!V.active || !ui || !on || !video || !video.videoWidth || (gone(on.product, t) && gone(on.comment, t))) {
+            if (Over.canvas) Over.canvas.hidden = true;
+            Over.hit = null;
+            // nothing to draw now: looked at again in a while (the feed or the clock may bring something)
+            if (V.active && on) Over.raf = requestAnimationFrame(() => setTimeout(paintOver, 500));
+            return;
+        }
+        if (!Over.canvas) {
+            Over.canvas = document.createElement('canvas');
+            Over.canvas.className = 'mt-watch-over';
+            Over.canvas.setAttribute('aria-hidden', 'true');
+            Over.g = Over.canvas.getContext('2d');
+            video.after(Over.canvas);
+        }
+        if (Over.canvas.width !== S.W || Over.canvas.height !== S.H) {
+            Over.canvas.width = S.W;
+            Over.canvas.height = S.H;
+        }
+        // where the picture is inside the player (it keeps its shape: bars around it)
+        const vb = video.getBoundingClientRect(), bb = ui.getBoundingClientRect();
+        const k = Math.min(vb.width / video.videoWidth, vb.height / video.videoHeight);
+        const w = video.videoWidth * k, h = video.videoHeight * k;
+        Object.assign(Over.canvas.style, { left: (vb.left - bb.left + (vb.width - w) / 2) + 'px', top: (vb.top - bb.top + (vb.height - h) / 2) + 'px', width: w + 'px', height: h + 'px' });
+        Over.canvas.hidden = false;
+        const g = Over.g, keep = S.scene, hitBefore = S.productHit;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, S.W, S.H);
+        S.scene = Object.assign({}, keep, { product: late(on.product, on.product && on.product.id, t), comment: late(on.comment, on.comment && on.comment.key, t) });
+        try {
+            S.drawProduct(g, t);
+            Over.hit = S.productHit;
+            if (S.drawComment) S.drawComment(g, t);
+        } catch (e) {
+            Over.hit = null;
+        } finally {
+            S.scene = keep;
+            S.productHit = hitBefore;
+        }
+        Over.raf = requestAnimationFrame(paintOver);
+    }
+    /** The product under the pointer, in the stage's pixels, or null. */
+    function overHit(e) {
+        const h = Over.hit;
+        if (!h || !Over.canvas || Over.canvas.hidden) return null;
+        const b = Over.canvas.getBoundingClientRect();
+        const x = (e.clientX - b.left) / b.width * S.W, y = (e.clientY - b.top) / b.height * S.H;
+        return x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h ? h : null;
+    }
+    function openProduct(h) {
+        let url = h.url;
+        try {
+            const u = new URL(h.url, location.href);
+            u.searchParams.set('s', 'watch');
+            u.searchParams.set('r', C.code);
+            if (Meet.me && Meet.me.peerId) u.searchParams.set('p', Meet.me.peerId);
+            url = u.toString();
+        } catch (e) { /* as it is */ }
+        window.open(url, '_blank', 'noopener');
+    }
+    function hookOver() {
+        if (!ui || ui.dataset.over) return;
+        ui.dataset.over = '1';
+        ui.addEventListener('click', (e) => {
+            const h = overHit(e);
+            if (!h || !h.url) return;
+            e.preventDefault();
+            e.stopPropagation();
+            openProduct(h);
+        }, true);
+        ui.addEventListener('pointermove', (e) => {
+            ui.style.cursor = overHit(e) ? 'pointer' : '';
+        });
+    }
 
     // ------------------------------------------------------------------
     // The engine

@@ -45,12 +45,38 @@
     @if ($live->isNotEmpty())
         <div class="mt-6 space-y-3">
             @foreach ($live as $room)
-                <div class="flex flex-col gap-3 rounded-2xl bg-ink-900 p-4 text-white sm:flex-row sm:items-center sm:justify-between">
-                    <div class="flex items-center gap-3">
-                        <span class="live-dot"></span>
-                        <p class="font-semibold"><span class="text-white/70">Live now:</span> {{ $room->title }}</p>
+                @php($air = $onAir[$room->id] ?? null)
+                <div class="rounded-2xl bg-ink-900 p-4 text-white" @if ($air) x-data="liveComments(@js(route('meet.comments', $room->code)))" x-init="start()" @endif>
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="flex items-center gap-3">
+                            <span class="live-dot"></span>
+                            <p class="font-semibold"><span class="text-white/70">Live now:</span> {{ $room->title }}</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            @if ($air)
+                                <a href="{{ route('meet.comments.window', $room->code) }}" target="meetly-comments-{{ $room->code }}" class="btn btn-light btn-sm"
+                                    x-on:click.prevent="window.open($el.href, $el.target, 'popup,width=520,height=820')"><x-lucide-messages-square class="size-4" /> Read the comments</a>
+                            @endif
+                            <a href="{{ route('room', $room->code) }}" class="btn btn-accent btn-sm">Go back in <x-lucide-arrow-right class="size-4" /></a>
+                        </div>
                     </div>
-                    <a href="{{ route('room', $room->code) }}" class="btn btn-accent btn-sm">Go back in <x-lucide-arrow-right class="size-4" /></a>
+                    @if ($air)
+                        <div class="mt-3 border-t border-white/10 pt-3" aria-live="polite">
+                            <p class="text-xs text-white/60">
+                                Live on {{ implode(', ', $air['on']) ?: 'other platforms' }}<span x-show="count" x-cloak> · <span x-text="count === 1 ? '1 comment' : count + ' comments'"></span></span><span x-show="watching" x-cloak> · <span x-text="watching + ' watching'"></span></span>
+                            </p>
+                            <ul class="mt-2 space-y-1.5" x-show="latest.length" x-cloak>
+                                <template x-for="c in latest" :key="c.id">
+                                    <li class="flex min-w-0 gap-2 text-sm">
+                                        <span class="shrink-0 rounded bg-white/10 px-1.5 text-[11px] leading-5 font-bold text-white/80" x-text="c.platform === 'youtube' ? 'YouTube' : c.platform === 'facebook' ? 'Facebook' : c.platform"></span>
+                                        <span class="shrink-0 font-semibold" x-text="c.name"></span>
+                                        <span class="min-w-0 truncate text-white/80" x-text="c.body"></span>
+                                    </li>
+                                </template>
+                            </ul>
+                            <p class="mt-1 text-sm text-white/60" x-show="!latest.length">No comments yet. They show here as they come.</p>
+                        </div>
+                    @endif
                 </div>
             @endforeach
         </div>
@@ -249,6 +275,35 @@
     <x-slot:scripts>
         <script src="{{ MediaStorage::versioned('meet-app/js/meet-rec-files.js') }}"></script>
         <script>
+            /**
+             * A meeting live on Facebook or YouTube: its newest comments (not the ones with a banned word),
+             * asked for every 8 seconds while the tab is open, as the meeting's Comments tab does.
+             */
+            window.liveComments = function (url) {
+                return {
+                    latest: [],
+                    count: 0,
+                    watching: 0,
+                    after: 0,
+                    start() {
+                        this.read();
+                        setInterval(() => document.visibilityState === 'visible' && this.read(), 8000);
+                    },
+                    async read() {
+                        try {
+                            const r = await fetch(url + '?after=' + this.after, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                            const d = (await r.json()).data;
+                            if (!d) return;
+                            const fresh = d.comments || [];
+                            if (fresh.length) this.after = fresh[fresh.length - 1].id;
+                            this.count += fresh.length;
+                            this.latest = this.latest.concat(fresh.filter((c) => !c.hidden)).slice(-4);
+                            this.watching = (d.viewers || []).reduce((n, v) => n + (v.now || 0), 0);
+                        } catch (e) { /* asked again in a while */ }
+                    },
+                };
+            };
+
             /**
              * The dashboard's recent recordings: each one saved on a computer is
              * looked for on this one (meet-rec-files.js; Chrome and Edge). Found:
