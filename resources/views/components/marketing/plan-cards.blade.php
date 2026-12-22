@@ -1,10 +1,11 @@
 @props(['plans', 'compact' => false])
 {{--
     The plans on sale (Plans::onSale(): Free and Starter; retired plans are
-    skipped), with a monthly/yearly switch (Alpine). They differ only in people,
-    monthly minutes, the Meetly mark and storage: the features are listed on
-    both. Guests go to sign-up with the plan pre-picked; signed-in users go to
-    Billing.
+    skipped), with a monthly/yearly switch (Alpine). They differ in people,
+    monthly minutes, the Meetly mark, storage, and what only paid plans have
+    (live streaming, products on screen, pre-recorded webinars); the rest is
+    listed on both. Guests go to sign-up with the plan pre-picked; signed-in
+    users go to Billing.
 --}}
 @use('App\Support\Plans')
 @use('App\Support\WebinarTime')
@@ -13,7 +14,7 @@
     $webinar = WebinarTime::pricing();
     $everyPlan = [
         'Live Studio & recording to your computer',
-        'Go live on Facebook, YouTube, TikTok & more',
+        'Video editor, and videos online with a link',
         'Screen sharing, whiteboard & chat files',
         'Your brand on join pages: logo & colours',
         'Join forms, reminders, attendance export & webhooks',
@@ -50,7 +51,10 @@
                     [true, $plan['monthlyMinutes'] > 0 ? Plans::monthlyLabel($plan['monthlyMinutes']) . ', counted only while you are both in' : '<strong>' . Plans::monthlyLabel($plan['monthlyMinutes']) . '</strong>'],
                     [true, Plans::meetingLengthLabel($plan['maxMeetingMinutes']) . ' on a meeting'],
                     [true, Plans::storageLabel($plan['storageMb']) . ' storage for your library'],
-                    [! $plan['watermark'], $plan['watermark'] ? 'Small Meetly mark on meetings, recordings & live streams' : 'No Meetly mark on meetings, recordings or live streams'],
+                    [! $plan['watermark'], $plan['watermark'] ? 'Small Meetly mark on meetings, recordings & edited videos' : 'No Meetly mark on meetings, recordings or live streams'],
+                    [$paid, $paid ? 'Go live on Facebook, YouTube, TikTok & more, with their comments on screen' : 'No live streaming to Facebook, YouTube or TikTok'],
+                    [$paid, $paid ? 'Products on screen with links & comment codes' : 'No products on screen'],
+                    [$paid, $paid ? 'Pre-recorded webinars that play by themselves' : 'No pre-recorded webinars'],
                 ];
             @endphp
             <div @class([
@@ -109,7 +113,7 @@
                     @endforeach
                 </ul>
 
-                <p class="mt-6 border-t pt-5 text-sm font-extrabold {{ $featured ? 'border-white/10 text-white' : 'border-ink-100 text-ink-900' }}">Every feature included</p>
+                <p class="mt-6 border-t pt-5 text-sm font-extrabold {{ $featured ? 'border-white/10 text-white' : 'border-ink-100 text-ink-900' }}">On every plan</p>
                 <ul class="mt-3 space-y-3 text-sm {{ $featured ? 'text-ink-200' : 'text-ink-700' }}">
                     @foreach ($everyPlan as $label)
                         <li class="flex gap-2.5">

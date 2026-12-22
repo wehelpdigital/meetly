@@ -123,15 +123,16 @@
                             Plans::peopleLabel($plan['maxParticipants']),
                             Plans::monthlyLabel($plan['monthlyMinutes']),
                             Plans::meetingLengthLabel($plan['maxMeetingMinutes']) . ' per meeting',
-                            'Every feature: the Live Studio, recording, live streaming, join forms, booking pages, your brand',
+                            'The Live Studio, recording, the video editor, join forms, booking pages, your brand',
                             'Webinars for up to ' . $pricing['maxPeople'] . ' people with webinar time',
+                            ...($plan['price'] > 0 ? ['Live streaming to Facebook, YouTube, TikTok and more, products on screen, and pre-recorded webinars'] : []),
                         ] as $line)
                             <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ $line }}</span></li>
                         @endforeach
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage for your library</span></li>
                         <li class="flex gap-2">
                             @if ($plan['watermark'])
-                                <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-300" /> <span class="text-ink-500">Meetings, recordings, edited videos and live streams show a small Meetly mark (webinars on webinar time don’t)</span>
+                                <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-300" /> <span class="text-ink-500">Meetings, recordings and edited videos show a small Meetly mark (webinars on webinar time don’t)</span>
                             @else
                                 <x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>No Meetly mark on meetings, recordings, edited videos or live streams</span>
                             @endif

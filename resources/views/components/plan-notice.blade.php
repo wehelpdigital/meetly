@@ -14,7 +14,7 @@
     <div {{ $attributes->class($box) }} data-plan-change>
         <p class="flex items-start gap-3">
             <x-lucide-calendar-clock class="mt-0.5 size-5 shrink-0" />
-            <span><strong>The {{ $free['name'] }} plan changes on {{ $changesOn->format('F j, Y') }}:</strong> {{ Plans::peopleLabel($free['maxParticipants']) }}, {{ Plans::monthlyLabel($free['monthlyMinutes']) }}, with every feature included. Until then your meetings stay as they are. To meet with more people, get {{ $starter['name'] }}: {{ Plans::money($starter['price']) }} a month, up to {{ $starter['maxParticipants'] }} people, unlimited.</span>
+            <span><strong>The {{ $free['name'] }} plan changes on {{ $changesOn->format('F j, Y') }}:</strong> {{ Plans::peopleLabel($free['maxParticipants']) }}, {{ Plans::monthlyLabel($free['monthlyMinutes']) }}, with the studio, recording and webinars included. Until then your meetings stay as they are. To meet with more people, get {{ $starter['name'] }}: {{ Plans::money($starter['price']) }} a month, up to {{ $starter['maxParticipants'] }} people, unlimited.</span>
         </p>
         <a href="{{ route('billing.index') }}#plans" class="btn btn-primary btn-sm shrink-0"><x-lucide-rocket class="size-3.5" /> See {{ $starter['name'] }}</a>
     </div>

@@ -16,7 +16,9 @@ use Illuminate\View\View;
  * company/legal pages. Prices and limits always come from the live plan
  * catalogue (Plans::onSale(): Free and Starter), the webinar time prices
  * (WebinarTime) and the storage packs (StorageBoosts), so a change in DS AXIS
- * shows up here without a deploy. Every feature is on both plans. Pro and
+ * shows up here without a deploy. Both plans have nearly every feature;
+ * live streaming, products on screen and pre-recorded webinars are on
+ * Starter only (User::isPaying()). Pro and
  * Business are retired and never shown.
  */
 class MarketingController extends Controller
@@ -155,7 +157,7 @@ class MarketingController extends Controller
             $offers[] = [
                 '@type' => 'Offer',
                 'name' => 'Meetly '.$plan['name'],
-                'description' => Plans::peopleLabel($plan['maxParticipants']).', '.lcfirst(Plans::monthlyLabel($plan['monthlyMinutes'])).', every feature'.($plan['price'] > 0 ? ', paid by the month or the year' : ', free forever'),
+                'description' => Plans::peopleLabel($plan['maxParticipants']).', '.lcfirst(Plans::monthlyLabel($plan['monthlyMinutes'])).($plan['price'] > 0 ? ', every feature, live streaming included, paid by the month or the year' : ', the studio, recording and webinars, free forever'),
                 'price' => number_format($plan['price'], 2, '.', ''),
                 'priceCurrency' => 'PHP',
                 'url' => route('pricing'),
@@ -190,7 +192,10 @@ class MarketingController extends Controller
                 'HD video meetings in the browser',
                 'Webinars with a stage, raised hands and audience chat',
                 'Webinars for up to '.$webinar['maxPeople'].' people on any plan, with webinar time bought only when you need it',
-                'Live streaming to Facebook, YouTube, TikTok and other platforms',
+                'Live streaming to Facebook, YouTube, TikTok and other platforms, with their comments in the meeting and on screen',
+                'Products on screen with a price and a link, and codes viewers type in the comments to get the link',
+                'Pre-recorded webinars that play a video by themselves at a set time',
+                'Join forms, webinars and videos you can put on your own website',
                 'Live Studio: scenes with cut and fade transitions, cameras, screens, images, logos, text and video clips placed freely, layers, an audio mixer, a branding kit and scene templates',
                 'Lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
                 'Screen sharing, slides, whiteboard, chat, file sharing, reactions and a waiting room',
@@ -245,11 +250,11 @@ class MarketingController extends Controller
         return [
             [
                 'q' => 'Is Meetly a good Zoom alternative in the Philippines?',
-                'a' => 'Yes. Meetly gives you Zoom-style video meetings and webinars in your browser, with prices in pesos and payment by GCash or PayPal. Every plan has every feature, the Live Studio and browser recording included. Zoom still offers things Meetly does not, such as bigger meetings, very large webinars and phone dial-in. Our compare page lists both sides.',
+                'a' => 'Yes. Meetly gives you Zoom-style video meetings and webinars in your browser, with prices in pesos and payment by GCash or PayPal. Every plan has the Live Studio, browser recording and webinars; live streaming comes with '.$starter['name'].'. Zoom still offers things Meetly does not, such as bigger meetings, very large webinars and phone dial-in. Our compare page lists both sides.',
             ],
             [
                 'q' => 'Is Meetly free?',
-                'a' => 'Yes. The '.$free['name'].' plan is for 1-on-1 meetings, you and one guest, with '.Plans::monthlyLabel($free['monthlyMinutes']).', no time limit on a meeting and every feature included. No card needed. '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people.',
+                'a' => 'Yes. The '.$free['name'].' plan is for 1-on-1 meetings, you and one guest, with '.Plans::monthlyLabel($free['monthlyMinutes']).', no time limit on a meeting, and the studio, recording and webinars included. No card needed. '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people.',
             ],
             [
                 'q' => 'Do my guests need an account or an app?',
@@ -275,7 +280,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Can I stream to Facebook, YouTube or TikTok?',
-                'a' => 'Yes. You can send a meeting or a webinar live to Facebook, YouTube, TikTok and other platforms on both plans, and it needs no webinar time. You need a Windows computer with our small app, Meetly Streamer. On '.$free['name'].', the stream shows a small Meetly mark.',
+                'a' => 'Yes, on '.$starter['name'].'. You can send a meeting or a webinar live to Facebook, YouTube, TikTok and other platforms, and it needs no webinar time. You need a Windows computer with our small app, Meetly Streamer. Facebook and YouTube comments come into the meeting, where you can read them and put them on screen.',
             ],
         ];
     }
@@ -290,7 +295,7 @@ class MarketingController extends Controller
         return [
             [
                 'q' => 'What is the difference between '.$free['name'].' and '.$starter['name'].'?',
-                'a' => 'Not the features: both plans have all of them. '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', and puts a small Meetly mark on your meetings, recordings, edited videos and live streams. '.$starter['name'].' holds up to '.$starter['maxParticipants'].' people, has no monthly limit and no mark, and comes with '.Plans::storageLabel($starter['storageMb']).' of storage instead of '.Plans::storageLabel($free['storageMb']).'.',
+                'a' => $free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', and puts a small Meetly mark on your meetings, recordings and edited videos. '.$starter['name'].' holds up to '.$starter['maxParticipants'].' people, has no monthly limit and no mark, and comes with '.Plans::storageLabel($starter['storageMb']).' of storage instead of '.Plans::storageLabel($free['storageMb']).'. Only '.$starter['name'].' has live streaming to Facebook, YouTube and TikTok, products on screen and pre-recorded webinars.',
             ],
             [
                 'q' => 'How do the '.number_format($free['monthlyMinutes']).' free minutes work?',
@@ -326,7 +331,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Do I need webinar time to stream to Facebook or YouTube?',
-                'a' => 'No. Live streaming to Facebook, YouTube, TikTok and other platforms is included in both plans. You need a Windows computer with our small app, Meetly Streamer.',
+                'a' => 'No. Live streaming to Facebook, YouTube, TikTok and other platforms comes with '.$starter['name'].' and uses no webinar time. You need a Windows computer with our small app, Meetly Streamer.',
             ],
             [
                 'q' => 'How much storage do I get?',
@@ -387,7 +392,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Is the Live Studio included on the Free plan?',
-                'a' => 'Yes. The Live Studio and recording come with every plan, including Free. On Free, the meeting, its recordings and its live streams show a small Meetly mark.',
+                'a' => 'Yes. The Live Studio and recording come with every plan, including Free. On Free, the meeting and its recordings show a small Meetly mark.',
             ],
             [
                 'q' => 'What happens if my browser crashes while recording?',
@@ -415,7 +420,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Is the free plan better than Zoom\'s?',
-                'a' => 'It depends on how you meet. Zoom\'s free plan holds up to 100 people, but each meeting stops after 40 minutes. Meetly '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', with no cut-off in the middle of a call and every feature included. If you need free calls for a group, Zoom, Google Meet or Teams is the better choice.',
+                'a' => 'It depends on how you meet. Zoom\'s free plan holds up to 100 people, but each meeting stops after 40 minutes. Meetly '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', with no cut-off in the middle of a call, and the studio and recording included. If you need free calls for a group, Zoom, Google Meet or Teams is the better choice.',
             ],
             [
                 'q' => 'Do I pay a monthly fee for webinars?',

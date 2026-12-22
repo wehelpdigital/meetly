@@ -24,6 +24,7 @@
         ];
     });
     $check = '<svg class="mx-auto size-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-label="Included" role="img"><path d="M20 6 9 17l-5-5"/></svg>';
+    $paidOnly = fn (array $p) => $p['price'] > 0 ? $check : '<span class="text-ink-400" role="img" aria-label="Not included">—</span>';
     $rows = [
         'Price' => [
             ['Monthly', fn ($p) => $p['price'] > 0 ? Plans::money($p['price']) : 'Free'],
@@ -41,12 +42,16 @@
             ['People with no webinar time', fn ($p) => 'Up to ' . $p['maxParticipants']],
             ['People with webinar time', fn ($p) => 'Up to ' . $webinar['maxPeople']],
             ['Longest webinar', fn ($p) => Plans::minutesLabel($webinar['maxSessionMinutes'])],
+            ['Pre-recorded webinars: your video plays by itself at the set time', $paidOnly],
         ],
         'Studio, recording & live streaming' => [
             ['Live Studio: scenes, sources, layers, audio mixer', fn ($p) => $check],
             ['Recording in the browser, saved on your computer', fn ($p) => $check],
             ['Video editor: cut, titles, music, filters, layers', fn ($p) => $check],
-            ['Live streaming to Facebook, YouTube, TikTok and more', fn ($p) => $check],
+            ['Videos online: a link and an embed code for your recordings', fn ($p) => $check],
+            ['Live streaming to Facebook, YouTube, TikTok and more', $paidOnly],
+            ['Live video comments on screen, with banned words kept off', $paidOnly],
+            ['Products on screen with a link, and codes people type in the chat', $paidOnly],
             ['Meetly mark on meetings, recordings, edited videos and live streams', fn ($p) => $p['watermark'] ? 'Small mark' : 'No mark'],
             ['Storage (Studio library and shared files)', fn ($p) => Plans::storageLabel($p['storageMb'])],
         ],
@@ -68,7 +73,7 @@
 
     <x-marketing.page-hero crumb="Pricing" eyebrow="Pricing"
         title="Simple prices, <span class='text-gradient'>in pesos</span>"
-        lead="Start free, with every feature. Get {{ $starter['name'] }} for {{ Plans::money($starter['price']) }} a month when you meet with more people. Running a webinar? Buy webinar time only when you need it.">
+        lead="Start free, with meetings, webinars, the studio and recording. Get {{ $starter['name'] }} for {{ Plans::money($starter['price']) }} a month when you meet with more people. Running a webinar? Buy webinar time only when you need it.">
         <x-slot:below>
             <div class="mt-12">
                 <x-marketing.plan-cards :plans="$plans" />
@@ -207,7 +212,7 @@
     <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="table-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Compare plans" id="table-title" title="{{ $free['name'] }} and {{ $starter['name'] }}, side by side"
-                lead="Every feature is on both plans. They differ in people, minutes, the Meetly mark and storage." />
+                lead="Most features are on both plans. They differ in people, minutes, the Meetly mark and storage, and {{ $starter['name'] }} adds live streaming, products on screen and pre-recorded webinars." />
             <div class="mx-auto mt-12 max-w-4xl overflow-x-auto rounded-3xl bg-white shadow-soft ring-1 ring-ink-100">
                 <table class="w-full min-w-[32rem] text-sm">
                     <caption class="sr-only">Meetly plan comparison</caption>

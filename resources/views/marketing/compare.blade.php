@@ -11,7 +11,7 @@
     $rows = [
         [
             'label' => 'Free plan',
-            'meetly' => $onFree . ', no cut-off in the middle of a call. <strong>Every feature included</strong>; a small Meetly mark on meetings, recordings and live streams',
+            'meetly' => $onFree . ', no cut-off in the middle of a call. <strong>Studio, recording, webinars, join forms and booking pages included</strong>; a small Meetly mark on meetings and recordings. Live streaming comes with ' . $starter['name'] . ' (' . Plans::money($starter['price']) . '/month)',
             'zoom' => 'Basic: up to 100 participants, 40 min per meeting',
             'meet' => 'Up to 100 participants; 60 min when 3+ people join (1:1 calls up to 24 h)',
             'teams' => 'Teams (free): up to 100 participants for 60 min; for personal use',
@@ -204,7 +204,7 @@
                     ['coins', 'Priced in pesos', Plans::money($starter['price']) . ' a month for unlimited meetings of up to ' . $starter['maxParticipants'] . ' people, and ' . $offer . ' of webinars for up to ' . $maxWebinar . '.'],
                     ['wallet', 'GCash & PayPal', 'Pay for a month or a year. Nothing renews by itself, so there are no surprise charges.'],
                     ['wand-sparkles', 'A studio built in', 'Scenes, layers and an audio mixer live, so you can drop OBS. Record the show as everyone sees it, straight to your computer.'],
-                    ['calendar-check', 'Every feature on every plan', 'Your logo on join pages, sign-up forms with reminders, attendance export, webhooks and booking pages, on ' . $free['name'] . ' too.'],
+                    ['calendar-check', 'Sign-ups on every plan', 'Your logo on join pages, sign-up forms with reminders, attendance export, webhooks and booking pages, on ' . $free['name'] . ' too.'],
                 ] as [$icon, $title, $text])
                     <div class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
                         <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white shadow-glow"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>

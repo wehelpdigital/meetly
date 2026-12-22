@@ -57,7 +57,7 @@
                     ['Company', 'Dragon Scale Web Company'],
                     ['Based in', 'The Philippines'],
                     ['Product', 'Meetly, video meetings with a live studio'],
-                    ['Plans', collect($plans)->pluck('name')->implode(' and ') . ', every feature on both'],
+                    ['Plans', collect($plans)->pluck('name')->implode(' and ') . '; live streaming, products and pre-recorded webinars on the paid one'],
                     ['Payments', 'GCash and PayPal, in Philippine pesos'],
                     ['Works on', 'Phones, tablets and computers, in the browser'],
                 ] as [$term, $value])

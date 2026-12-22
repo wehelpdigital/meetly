@@ -117,7 +117,7 @@ class StreamingSettingsTest extends TestCase
         $this->assertStringStartsWith('https://www.facebook.com/v27.0/dialog/oauth?', $target);
         $this->assertSame('123456789012345', $query['client_id']);
         $this->assertSame(route('streaming.callback', 'facebook'), $query['redirect_uri']);
-        $this->assertSame('pages_show_list,pages_read_engagement,pages_manage_posts', $query['scope']);
+        $this->assertSame('pages_show_list,pages_read_engagement,pages_manage_posts,pages_read_user_content,pages_manage_engagement', $query['scope']);
         $this->assertSame(session('streaming.state.facebook'), $query['state']);
         $this->assertStringNotContainsString('top-secret-value', $target);
     }

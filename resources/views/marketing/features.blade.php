@@ -15,7 +15,7 @@
 
     <x-marketing.page-hero crumb="Features" eyebrow="Features"
         title="Meet, present and record <span class='text-gradient'>in one place</span>"
-        lead="Meetly covers the whole meeting: the invite and the join form, the live call, the studio effects and the recording you keep on your own computer. Every feature on this page is on every plan, {{ $free['name'] }} included.">
+        lead="Meetly covers the whole meeting: the invite and the join form, the live call, the studio effects and the recording you keep on your own computer. Nearly all of it is on every plan, {{ $free['name'] }} included; live streaming, products on screen and pre-recorded webinars come with {{ $starter['name'] }}.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Start free <x-lucide-arrow-right class="size-5" /></a>
         <a href="{{ route('studio') }}" class="btn btn-lg btn-light"><x-lucide-wand-sparkles class="size-5 text-brand-600" /> See the Live Studio</a>
         <x-slot:below>
@@ -100,6 +100,8 @@
                     ['video-off', 'A calm audience', 'The audience opens the link, types a name and watches, a few seconds behind the stage. Nobody talks over the speakers.'],
                     ['hand', 'Raise a hand', 'Let people up to talk yourself, or let the line move by itself: the next hand gets the next free seat.'],
                     ['message-square', 'Chat & reactions', 'Questions and reactions from everyone, live on the stage if you like.'],
+                    ['film', 'Pre-recorded, if you like', 'On ' . $starter['name'] . ', pick a video and a time: it plays by itself for everyone, with the chat open. People who come late join in the middle.'],
+                    ['code-xml', 'On your own website', 'Put the webinar, with its join form, on your website with a few lines of code.'],
                 ] as [$icon, $title, $text])
                     <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
                         <span class="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
@@ -126,9 +128,10 @@
                     <p class="mt-3 leading-7 text-ink-600">Send your meeting or webinar, studio effects and all, to Facebook, YouTube, TikTok and other platforms. Your followers watch where they already are.</p>
                 </div>
                 <ul class="space-y-3 text-ink-700">
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Included in both plans, and it needs no webinar time</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Comes with {{ $starter['name'] }}, and it needs no webinar time</li>
                     <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Runs through Meetly Streamer, a small app for your Windows computer</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> On {{ $free['name'] }} the stream shows a small Meetly mark; on {{ $starter['name'] }} it does not</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Facebook and YouTube comments come into the meeting: read them as they arrive, put one on screen, keep banned words off</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Show a product with its price and a link people can click; anyone who comments its code gets the link</li>
                 </ul>
             </div>
         </div>

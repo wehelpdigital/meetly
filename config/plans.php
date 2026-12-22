@@ -7,14 +7,15 @@
  *
  * What is on sale (since 22 Dec 2026):
  *
- *   Free          PHP 0: 1-on-1 meetings, 600 minutes a month, no limit per meeting, every feature.
+ *   Free          PHP 0: 1-on-1 meetings, 600 minutes a month, no limit per meeting, the studio and recording.
  *   Starter       PHP 199 a month / PHP 1,990 a year: meetings of up to 10 people, no monthly limit.
  *   Webinar time  PHP 150 for 2 hours: up to 200 people watch a webinar inside Meetly. Anyone can buy it,
  *                 on Free too. It is a balance, kept as minutes in hour_credits and spent by the minute
  *                 while an audience bigger than the plan's own size watches (MeetMeter).
  *   Storage       more room for logos, slides, pictures and shared files, per 30 days.
  *
- * Every feature is in every plan; recordings and live streams made on Free carry a small Meetly mark.
+ * Live streaming, products on screen and pre-recorded webinars are for paid plans (User::isPaying());
+ * the rest is in every plan. Meetings, recordings and edited videos made on Free carry a small Meetly mark.
  *
  * Pro and Business are retired (`active => false`): never shown or sold, but
  * the keys stay so anyone who still holds one keeps it until it ends. Credits

@@ -145,13 +145,13 @@ class MarketingPagesTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\b(Pro|Business)\b(?!Application)/', strip_tags($response->getContent()));
     }
 
-    public function test_the_plans_differ_in_size_and_not_in_features(): void
+    public function test_both_plans_share_the_studio_and_only_the_paid_one_goes_live(): void
     {
         $response = $this->get(route('pricing'))->assertOk();
 
         $features = [
             'Live Studio & recording to your computer',
-            'Go live on Facebook, YouTube, TikTok & more',
+            'Video editor, and videos online with a link',
             'Your brand on join pages: logo & colours',
             'Join forms, reminders, attendance export & webhooks',
             'Booking pages that create meetings',
@@ -160,9 +160,15 @@ class MarketingPagesTest extends TestCase
         foreach ($features as $feature) {
             $this->assertSame(2, substr_count($response->getContent(), '<span>'.e($feature).'</span>'), $feature.' should be on both plan cards.');
         }
-        $response->assertSee('Small Meetly mark on meetings, recordings & live streams', false)
+        $response->assertSee('Small Meetly mark on meetings, recordings & edited videos', false)
             ->assertSee('No Meetly mark on meetings, recordings or live streams')
-            ->assertDontSee('aria-label="Not included"', false);
+            ->assertSee('Go live on Facebook, YouTube, TikTok & more, with their comments on screen', false)
+            ->assertSee('No live streaming to Facebook, YouTube or TikTok')
+            ->assertSee('Products on screen with links & comment codes', false)
+            ->assertSee('Pre-recorded webinars that play by themselves');
+
+        // the table: pre-recorded webinars, live streaming, its comments and products are missing from Free only
+        $this->assertSame(4, substr_count($response->getContent(), 'aria-label="Not included"'));
     }
 
     public function test_the_calculator_prices_webinars_by_time_and_not_by_viewers(): void

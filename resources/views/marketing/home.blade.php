@@ -32,7 +32,7 @@
                 </h1>
                 <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-pretty text-ink-600 sm:text-xl">
                     Meetly is the video meeting app made for the Philippines. Host HD calls and webinars with a live studio, and record the show straight to your computer.
-                    Free for 1-on-1 calls with every feature included, {{ Plans::money($starter['price']) }}/month for up to {{ $starter['maxParticipants'] }} people.
+                    Free for 1-on-1 calls with the studio and recording included, {{ Plans::money($starter['price']) }}/month for up to {{ $starter['maxParticipants'] }} people.
                 </p>
                 <div class="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
                     @auth
@@ -86,7 +86,7 @@
                     <div aria-hidden="true" class="absolute -top-20 -right-16 size-56 rounded-full bg-accent-500/30 blur-3xl"></div>
                     <span class="relative grid size-12 place-items-center rounded-2xl bg-accent-500 text-white"><x-lucide-coins class="size-6" /></span>
                     <h3 class="relative mt-6 text-2xl font-extrabold tracking-tight">Cheaper</h3>
-                    <p class="relative mt-3 leading-7 text-ink-300">Free for 1-on-1 meetings, {{ lcfirst(Plans::monthlyLabel($free['monthlyMinutes'])) }}. {{ Plans::money($starter['price']) }} a month (about {{ $perDay }} a day) for unlimited meetings of up to {{ $starter['maxParticipants'] }} people. Every feature is on both. Only the host needs a plan; guests join free. Pay with GCash or PayPal, and nothing renews by itself.</p>
+                    <p class="relative mt-3 leading-7 text-ink-300">Free for 1-on-1 meetings, {{ lcfirst(Plans::monthlyLabel($free['monthlyMinutes'])) }}. {{ Plans::money($starter['price']) }} a month (about {{ $perDay }} a day) for unlimited meetings of up to {{ $starter['maxParticipants'] }} people. The studio, recording and webinars are on both; live streaming comes with {{ $starter['name'] }}. Only the host needs a plan; guests join free. Pay with GCash or PayPal, and nothing renews by itself.</p>
                     <a href="{{ route('pricing') }}" class="relative mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-accent-300 hover:gap-2.5">See all plans <x-lucide-arrow-right class="size-4" /></a>
                 </article>
                 <article class="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
@@ -308,7 +308,7 @@
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Pricing" id="pricing-title"
                 title="Simple prices, in pesos"
-                lead="Start free, with every feature. Get {{ $starter['name'] }} when you meet with more than one person. Pay for a month or a year with GCash or PayPal. No auto-renewal, no surprises." />
+                lead="Start free, with the studio, recording and webinars. Get {{ $starter['name'] }} when you meet with more than one person or want to go live. Pay for a month or a year with GCash or PayPal. No auto-renewal, no surprises." />
             <x-marketing.plan-cards :plans="$plans" compact class="mt-14" />
             <div class="mx-auto mt-6 flex max-w-4xl flex-col items-start gap-4 rounded-3xl bg-ink-950 p-6 text-white shadow-lift sm:flex-row sm:items-center sm:justify-between sm:p-7">
                 <div class="flex items-start gap-4">
