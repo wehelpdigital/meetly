@@ -90,12 +90,15 @@
         const f = E.selected();
         if (!f) return;
         const { item, track } = f, many = st.also.size > 0, pic = item.type === 'video' || item.type === 'image', m = E.media(item);
+        const next = track.type === 'main' ? track.items[track.items.indexOf(item) + 1] : null;
         const list = [
             ['scissors', 'Cut here', 'S', () => E.split()], ['copy', 'Copy', 'Ctrl C', () => E.copy()], ['clipboard', 'Paste', 'Ctrl V', () => E.paste()], ['copy-plus', 'Duplicate', 'Ctrl D', () => E.duplicate()], null,
             !many && item.type !== 'sfx' && item.type !== 'audio' ? ['paintbrush', 'Copy its look', '', () => E.copyStyle()] : 0, E.canPasteStyle() ? ['paint-roller', 'Paste the look', '', () => E.pasteStyle()] : 0,
             !many && pic && track.type === 'main' ? ['layers', 'Put it on top of the video', '', () => E.toLayer()] : 0, !many && pic && track.type === 'overlay' ? ['clapperboard', 'Make it part of the main video', '', () => E.toMain()] : 0,
             !many && track.type === 'overlay' && E.layerMoves(item, track).up ? ['bring-to-front', 'Bring forward', '', () => E.layerStep(-1)] : 0, !many && track.type === 'overlay' && E.layerMoves(item, track).down ? ['send-to-back', 'Send back', '', () => E.layerStep(1)] : 0,
-            !many && item.type === 'video' && m && m.hasAudio && !item.muted ? ['audio-lines', 'Put its sound on its own row', '', () => E.detach()] : 0,
+            E.picked().some((x) => E.canDetach(x.item)) ? ['unplug', 'Detach audio', '', () => E.detach()] : 0,
+            !many && E.detachedOf(item).clips.length && (item.type === 'audio' || E.detachedOf(item).sounds.length) ? ['link', 'Attach audio again', '', () => E.attach()] : 0,
+            !many && next && next.start > R.end(item) + 0.01 ? ['fold-horizontal', 'Close the gap after it', '', () => E.closeGap(R.end(item))] : 0,
             !many && item.type === 'video' && track.type === 'main' ? ['snowflake', 'Freeze this moment (3 s)', '', () => E.freeze(3)] : 0,
             !many && item.mediaId ? ['replace', 'Use another file here', '', () => ui.replace(item)] : 0, null, ['trash-2', 'Delete', 'Del', () => E.remove()],
         ].filter((x) => x !== 0);
@@ -135,9 +138,9 @@
             + '<aside class="ed-ins" id="edIns" aria-label="Settings"></aside></div>'
             + '<div class="ed-split" id="edSplitBar" role="separator" aria-orientation="horizontal" title="Drag: more room for the timeline"></div>'
             + '<div class="ed-bottom" id="edBottom"><div class="ed-tools" id="edTools">' + btn('edCut', 'scissors', 'Cut', 'Cut at the playhead (S)') + btn('edDel', 'trash-2', 'Delete', 'Delete what is selected (Del)') + btn('edDup', 'copy-plus', 'Copy', 'Duplicate (Ctrl D)')
-            + btn('edTrimL', 'arrow-left-to-line', '', 'Cut off everything before the playhead (Q)') + btn('edTrimR', 'arrow-right-to-line', '', 'Cut off everything after the playhead (W)') + '<i class="bar"></i>'
+            + btn('edTrimL', 'arrow-left-to-line', '', 'Cut off everything before the playhead (Q)') + btn('edTrimR', 'arrow-right-to-line', '', 'Cut off everything after the playhead (W)') + btn('edDetach', 'unplug', 'Detach audio', 'Put the sound of the selected video clip on a row of its own, to move, cut or delete it apart from the picture') + '<i class="bar"></i>'
             + btn('edMark', 'brackets', 'Mark a part', 'Mark a part of the video to cut out, keep, mute or save (I and O, or drag with Shift)') + btn('edSilence', 'audio-waveform', 'Cut silences', 'Find the quiet pauses and cut them out') + btn('edFlag', 'flag', '', 'Put a marker here (M)')
-            + '<span class="sp"></span>' + btn('edLink', 'link', '', 'Layers and sounds move along when the video is cut') + btn('edMagnet', 'magnet', '', 'Stick to edges (hold Alt: not)') + '<i class="bar"></i>' + btn('edZoomOut', 'zoom-out', '', 'See more (−)') + '<input type="range" id="edZoom" min="0" max="1000" value="300" aria-label="Zoom of the timeline">' + btn('edZoomIn', 'zoom-in', '', 'See closer (+)') + btn('edFitTl', 'move-horizontal', 'All', 'The whole video in view (Shift Z)') + '</div>'
+            + '<span class="sp"></span>' + btn('edGaps', 'fold-horizontal', 'Close gaps', 'On: when a part of the video is deleted or cut out, the clips after it move up. Off: they stay where they are and a gap is left') + btn('edLink', 'link', '', 'Layers and sounds move along when the video is cut') + btn('edMagnet', 'magnet', '', 'Stick to edges (hold Alt: not)') + '<i class="bar"></i>' + btn('edZoomOut', 'zoom-out', '', 'See more (−)') + '<input type="range" id="edZoom" min="0" max="1000" value="300" aria-label="Zoom of the timeline">' + btn('edZoomIn', 'zoom-in', '', 'See closer (+)') + btn('edFitTl', 'move-horizontal', 'All', 'The whole video in view (Shift Z)') + '</div>'
             + '<div class="ed-rangebar" id="edRange" hidden></div><div class="ed-tl" id="edTl"></div></div>'
             + '<div class="ed-start" id="edStart"></div><div class="ed-wait" id="edWait" hidden></div><div class="ed-drop" id="edDrop" hidden><div>' + ic('import') + '<p>Drop it here</p></div></div><div class="ed-toasts" id="edToasts" role="status" aria-live="polite"></div>';
 
@@ -160,6 +163,12 @@
         click('edDup', () => (E.picked().length ? E.duplicate() : ui.toast('info', 'Click something on the timeline first.')));
         click('edTrimL', () => E.trimHere(-1));
         click('edTrimR', () => E.trimHere(1));
+        click('edDetach', () => (attachable() ? E.attach() : E.detach()));
+        click('edGaps', () => {
+            const on = !E.closing();
+            E.setCloseGaps(on);
+            ui.toast('info', on ? 'Close gaps: when you delete or cut out a part, the clips after it move up.' : 'Gaps stay: when you delete or cut out a part, the clips after it keep their places. Click a gap to close it.');
+        });
         click('edMark', () => {
             if (st.range) return E.setRange(null);
             if (!(E.length() > 0)) return;
@@ -229,7 +238,7 @@
     let shown = '';
     ui.transport = function (all) {
         $('edTime').textContent = Studio.time(st.time, true) + ' / ' + Studio.time(E.length(), true);
-        const key = [st.playing, st.snap, st.p && st.p.link].join();
+        const key = [st.playing, st.snap, st.p && st.p.link, st.p && st.p.closeGaps].join();
         if (key === shown && !all) return;
         shown = key;
         $('edPlay').innerHTML = ic(st.playing ? 'pause' : 'play');
@@ -238,6 +247,8 @@
         $('edMagnet').classList.toggle('is-on', st.snap);
         $('edLink').classList.toggle('is-on', !!st.p && st.p.link !== false);
         $('edLink').innerHTML = ic(st.p && st.p.link === false ? 'unlink' : 'link');
+        $('edGaps').classList.toggle('is-on', E.closing());
+        $('edGaps').setAttribute('aria-pressed', String(E.closing()));
         if (!st.playing) P.sync();
     };
     ui.top = function () {
@@ -247,8 +258,20 @@
         ['edExport', 'edCut', 'edMark', 'edSilence', 'edPlay', 'edSnapPic', 'edFlag'].forEach((id) => ($(id).disabled = !has));
         const some = E.picked().length > 0;
         $('edDel').disabled = $('edDup').disabled = !some;
+        // Detach audio, or Attach audio for a clip whose sound was detached (or that sound)
+        const back = attachable(), d = $('edDetach');
+        d.disabled = !back && !E.picked().some((f) => E.canDetach(f.item));
+        d.innerHTML = ic(back ? 'link' : 'unplug') + '<span>' + (back ? 'Attach audio' : 'Detach audio') + '</span>';
+        d.title = back ? 'Put the sound back into its video clip' : 'Put the sound of the selected video clip on a row of its own, to move, cut or delete it apart from the picture';
         P.sync();
     };
+    /** Is what is selected a clip whose sound was detached, or that sound (with its clip still there)? */
+    function attachable() {
+        const f = E.selected();
+        if (!f || E.picked().some((x) => E.canDetach(x.item))) return false;
+        const d = E.detachedOf(f.item);
+        return d.clips.length > 0 && (f.item.type === 'audio' || d.sounds.length > 0);
+    }
     ui.media = () => P.tab === 'media' && P.draw();
     ui.saved = function (state, e) {
         const el = $('edSaved');
@@ -267,7 +290,7 @@
                 if (!k || !q) return;
                 if (k === 'cut') {
                     const n = E.cutOut([[q.a, q.b]]);
-                    ui.toast('success', Studio.time(n, true) + ' cut out. Ctrl Z brings it back.');
+                    ui.toast('success', Studio.time(n, true) + ' cut out' + (E.closing() ? '' : ', and a gap is left (Close gaps is off)') + '. Ctrl Z brings it back.');
                 } else if (k === 'keep') E.keepOnly(q.a, q.b);
                 else if (k === 'mute') E.muteRange(q.a, q.b);
                 else if (k === 'save') exporting(true);
@@ -614,7 +637,7 @@
             look();
         }).then((found) => {
             if (!found) return;
-            const gone = E.cutOut(found);
+            const gone = E.cutOut(found, { close: true });
             ui.toast('success', found.length + (found.length === 1 ? ' pause' : ' pauses') + ' cut out: the video is ' + Studio.time(gone) + ' shorter. Ctrl Z brings them back.');
         });
     };

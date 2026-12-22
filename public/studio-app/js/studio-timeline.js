@@ -9,6 +9,10 @@
  * wide as the part of it that is seen, so a two-hour recording cut into
  * hundreds of pieces stays quick.
  *
+ * With Close gaps on (the default) main clips change places when dragged and
+ * close up when one goes; with it off they move freely in time, and a gap
+ * between them shows a button that closes it (E.closeGap).
+ *
  *   E.renderTimeline(what)   everything, or with 'shots' | 'peaks' | 'files' only the clips' pictures
  *   E.setZoom(z, anchor)     pixels per second; E.fitTimeline(): the whole video in view
  */
@@ -122,10 +126,17 @@
             });
             if (!track.items.length && track === main) html = '<div class="tl-empty">' + ic('film') + ' Drop videos and photos here. They play one after another.</div>';
             if (track === main) {
+                // a gap (Close gaps off): a button that closes it
+                for (let i = 0; i < track.items.length; i++) {
+                    const from = i ? R.end(track.items[i - 1]) : 0, to = track.items[i].start, x = X(from), w = X(to - from);
+                    if (to - from < 0.01 || x > filled.b || x + w < filled.a) continue;
+                    html += '<button type="button" class="tl-gap" data-gap="' + from + '" style="left:' + x + 'px;width:' + w + 'px" title="A gap of ' + esc(Studio.time(to - from, true)) + ': close it">' + (w > 22 ? ic('fold-horizontal') : '') + '</button>';
+                }
                 // on every cut: the transition there, or a small plus for one
                 for (let i = 1; i < track.items.length; i++) {
                     const item = track.items[i], x = X(item.start);
                     if (x < filled.a || x > filled.b) continue;
+                    if (item.start - R.end(track.items[i - 1]) > 0.01) continue;
                     if (X(R.len(item)) < 26 || X(R.len(track.items[i - 1])) < 26) continue;
                     const on = item.trans && item.trans.type && item.trans.type !== 'none' && R.TRANSITIONS[item.trans.type];
                     html += '<button type="button" class="tl-cut' + (on ? ' on' : '') + '" data-cut="' + item.id + '" style="left:' + x + 'px" title="' + (on ? 'Transition: ' + esc(on.label) : 'Add a transition here') + '">' + ic(on ? 'blend' : 'plus') + '</button>';
@@ -480,8 +491,10 @@
         const o = { start: item.start, in: item.in, out: item.out }, t0 = timeAt(e), len0 = R.len(item);
         const except = new Set([item.id]);
         const others = track.items.filter((i) => i !== item);
-        const next = track.type === 'main' ? Infinity : Math.min(Infinity, ...others.filter((i) => i.start >= R.end(item) - 0.01).map((i) => i.start));
-        const prev = track.type === 'main' ? -Infinity : Math.max(0, ...others.filter((i) => R.end(i) <= item.start + 0.01).map((i) => R.end(i)));
+        // main clips close up (Close gaps); otherwise a clip's edges stop at its neighbours
+        const packed = track.type === 'main' && E.closing();
+        const next = packed ? Infinity : Math.min(Infinity, ...others.filter((i) => i.start >= R.end(item) - 0.01).map((i) => i.start));
+        const prev = packed ? -Infinity : Math.max(0, ...others.filter((i) => R.end(i) <= item.start + 0.01).map((i) => R.end(i)));
         let going = false;
         const was = st.time;
         gesture(e, (ev) => {
@@ -513,7 +526,7 @@
                     item.in = 0;
                     item.out = o.out - d;
                 }
-                if (track.type !== 'main') item.start = o.start + d;
+                if (!packed) item.start = o.start + d;
                 else {
                     // its picture as it will be at the new start
                     item.start = o.start;
@@ -530,7 +543,7 @@
             showSnap(null);
             tip(null);
             if (!going) return;
-            if (track.type !== 'main' || side === 'right') st.time = was;
+            if (!packed || side === 'right') st.time = was;
             E.commit();
         });
     }
@@ -539,6 +552,8 @@
         const { item } = found;
         let track = found.track;
         const t0 = timeAt(e), o = item.start, main = E.main(), isPic = item.type === 'video' || item.type === 'image';
+        // main clips change places (Close gaps), or move in time (gaps kept)
+        const swap = track.type === 'main' && E.closing();
         const group = E.picked().filter((f) => f.track.type !== 'main' && !f.track.locked && f.item !== item).map((f) => ({ item: f.item, start: f.item.start }));
         const except = new Set([item.id, ...group.map((g) => g.item.id)]);
         const lowest = -Math.min(o, ...group.map((g) => g.start));
@@ -562,7 +577,7 @@
             }
             markRow(target);
             start = Math.max(0, o + Math.max(dt, lowest));
-            if (track.type === 'main') {
+            if (swap) {
                 // main clips change places; the line shows where it goes
                 if (!target) {
                     const list = main.items.filter((i) => i !== item), t = timeAt(ev);
@@ -581,7 +596,7 @@
             if (el) {
                 el.classList.add('is-drag');
                 const y = target === 'top' ? RULER - homeTop - 12 : target ? rowOf(target).offsetTop - homeTop : 0;
-                el.style.transform = 'translate(' + X(track.type === 'main' ? dt : shift) + 'px,' + y + 'px)';
+                el.style.transform = 'translate(' + X(swap ? dt : shift) + 'px,' + y + 'px)';
             }
             for (const g of group) {
                 const ge = inner.querySelector('.tl-clip[data-item="' + g.item.id + '"]');
@@ -604,10 +619,18 @@
                     const to = target === 'top' ? newTop('pic') : target;
                     E.lift(item, snap(Math.max(0, start), except, last).t, to);
                     ui.toast('info', 'It lies on top of the video now. Move and resize it on the picture.');
-                } else {
+                } else if (swap) {
                     main.items.splice(main.items.indexOf(item), 1);
                     let at = main.items.findIndex((i) => drop < i.start + R.len(i) / 2);
                     if (at < 0) at = main.items.length;
+                    main.items.splice(at, 0, item);
+                } else {
+                    // where it was let go; one it lands on goes along after it
+                    main.items.splice(main.items.indexOf(item), 1);
+                    const mid = start + R.len(item) / 2;
+                    let at = main.items.findIndex((i) => mid < i.start + R.len(i) / 2);
+                    if (at < 0) at = main.items.length;
+                    item.start = start;
                     main.items.splice(at, 0, item);
                 }
                 return E.commit();
@@ -719,6 +742,8 @@
         });
 
         tl.addEventListener('click', (e) => {
+            const gap = e.target.closest('[data-gap]');
+            if (gap) return E.closeGap(Number(gap.getAttribute('data-gap')));
             const cutBtn = e.target.closest('[data-cut]');
             if (cutBtn) {
                 E.select(cutBtn.getAttribute('data-cut'));

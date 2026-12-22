@@ -12,8 +12,11 @@
  *     tracks: [{ id, type: 'main'|'overlay'|'audio', kind, name, muted, hidden, locked, items }] }
  *   tracks[0] is on top. The main track's clips play one after another; layers and sounds sit at a time.
  *   link: when the main video is cut, what is on top of it moves along with the moment it belongs to.
+ *   closeGaps: false: the main clips keep their places when one goes or gets shorter (a gap shows the background
+ *     until it is closed: E.closeGap); unset: they close up, one right after the other.
  * Items add: root (parts cut from one clip share it), whole (lasts as long as the video), role ('music' |
- *   'voice'), pitch, voice, duck (studio-sound.js).
+ *   'voice'), pitch, voice, duck (studio-sound.js). A clip whose sound was taken onto a row of its own (E.detach) is
+ *   muted and says detached; that sound says from (the clip's root or id), and E.attach puts it back.
  * Effects and filters are layers on the timeline (type 'fx'; a filter layer has a look or lut and no effects, and
  *   lies on the Filters rows). One made for a clip carries on (the clip's root or id) and changes only that clip
  *   (studio-fx.js); it goes when the clip goes, and comes along when the clip is copied.
@@ -95,14 +98,34 @@
         return end > 0 ? end : sound;
     };
 
+    /** Do the main clips close up when one goes or gets shorter (the default), or keep their places? */
+    const closing = E.closing = () => !st.p || st.p.closeGaps !== false;
+
+    /**
+     * The main clips one after another. With gaps kept, each keeps its place
+     * unless the one before reaches into it (then it is pushed along); a
+     * transition is only where two clips meet.
+     */
     function pack() {
+        const list = E.main().items, close = closing();
         let t = 0;
-        for (const item of E.main().items) {
-            item.start = t;
+        for (const item of list) {
+            if (close || !(item.start > t + 0.01)) item.start = t;
+            else delete item.trans;
             t = R.end(item);
         }
-        const first = E.main().items[0];
-        if (first) delete first.trans;
+        if (list[0]) delete list[0].trans;
+    }
+
+    /**
+     * Where a clip put into the main video at place i starts: right after the
+     * one before it. With gaps kept, at `at` when that is in the gap there (in
+     * the next clip: where that one starts; it is pushed along).
+     */
+    function slot(i, at) {
+        const list = E.main().items, lo = i > 0 ? R.end(list[i - 1]) : 0;
+        if (closing() || at === undefined || !(at > lo)) return lo;
+        return i < list.length ? Math.min(at, list[i].start) : at;
     }
 
     /** Things that last as long as the video (music, a frame, an effect on everything) end with it. */
@@ -125,12 +148,16 @@
     const rootOf = (item) => item.root || item.id;
     const sameMain = (a, b) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.in === b[i].in && x.out === b[i].out && (x.speed || 1) === (b[i].speed || 1));
 
-    /** Where the moment T of the old main clips is among the new ones. */
-    function moved(old, now, T) {
+    /**
+     * Where the moment T of the old main clips is among the new ones. With
+     * gaps kept (free), a moment that is in no clip any more, in a gap or after
+     * the end stays where it is.
+     */
+    function moved(old, now, T, free) {
         const last = old[old.length - 1];
         if (!last || !now.length) return T;
         const end = R.end(now[now.length - 1]);
-        if (T >= R.end(last) - 1e-6) return Math.max(0, T - R.end(last) + end);
+        if (T >= R.end(last) - 1e-6) return free ? T : Math.max(0, T - R.end(last) + end);
         const i = old.findIndex((x) => T >= x.start - 1e-6 && T < R.end(x) - 1e-6);
         if (i < 0) return T;
         const a = old[i], speed = a.speed || 1;
@@ -142,10 +169,12 @@
             const family = now.filter((x) => rootOf(x) === rootOf(a) && x.mediaId === a.mediaId);
             const b = family.filter((x) => s >= x.in - 1e-6 && s < x.out - 1e-6).sort((x) => (x.id === a.id ? -1 : 1))[0];
             if (b) return b.start + (s - b.in) / (b.speed || 1);
+            if (free) return T;
             // that moment was cut out: to where the video goes on after it
             const next = family.filter((x) => x.in >= s).sort((x, y) => x.in - y.in)[0];
             if (next) return next.start;
         }
+        if (free) return T;
         for (let k = i + 1; k < old.length; k++) {
             const b = now.find((x) => x.id === old[k].id);
             if (b) return b.start;
@@ -157,17 +186,18 @@
     function follow(before) {
         if (st.p.link === false) return;
         const old = (before.tracks.find((t) => t.type === 'main') || { items: [] }).items, now = E.main().items;
-        if (sameMain(old, now)) return;
+        if (sameMain(old, now) && old.every((x, i) => x.start === now[i].start)) return;
+        const free = !closing() && before.closeGaps === false;
         const was = new Map();
         before.tracks.forEach((t) => t.items.forEach((i) => was.set(i.id, i.start)));
         for (const track of st.p.tracks) {
             if (track.type === 'main') continue;
             for (const item of track.items) {
                 if (item.whole || item.role === 'music' || was.get(item.id) !== item.start) continue;
-                item.start = moved(old, now, item.start);
+                item.start = moved(old, now, item.start, free);
             }
         }
-        for (const mark of st.p.markers || []) mark.t = moved(old, now, mark.t);
+        for (const mark of st.p.markers || []) mark.t = moved(old, now, mark.t, free);
     }
 
     // ------------------------------------------------------------------
@@ -493,7 +523,7 @@
         p.style = want;
     }
 
-    const goesOn = (a, b) => !!a && !!b && a.type === 'video' && b.type === 'video' && a.mediaId === b.mediaId && Math.abs(a.out - b.in) < 0.02 && (a.speed || 1) === (b.speed || 1);
+    const goesOn = (a, b) => !!a && !!b && a.type === 'video' && b.type === 'video' && a.mediaId === b.mediaId && Math.abs(a.out - b.in) < 0.02 && (a.speed || 1) === (b.speed || 1) && Math.abs(R.end(a) - b.start) < 0.02;
 
     /**
      * Players for the clips on the screen now and those coming next; the rest
@@ -1320,7 +1350,9 @@
             E.change(() => {
                 if (first && m.kind === 'video' && !st.sized) E.sizeLike(m);
                 if (first) item.fit = Math.abs((m.width || 16) / (m.height || 9) - st.p.width / st.p.height) > 0.02 ? 'blur' : 'cover';
-                main.items.splice(opts.index !== undefined ? opts.index : opts.time !== undefined ? E.indexAt(opts.time) : main.items.length, 0, item);
+                const i = opts.index !== undefined ? opts.index : opts.time !== undefined ? E.indexAt(opts.time) : main.items.length;
+                item.start = slot(i, opts.time);
+                main.items.splice(i, 0, item);
                 st.sel = item.id;
                 st.also.clear();
             });
@@ -1584,7 +1616,7 @@
             f = item ? { item, track: E.main() } : null;
         }
         if (!f || f.track.locked) return;
-        const at = f.track.type === 'main' && side < 0 ? f.item.start : null;
+        const at = f.track.type === 'main' && side < 0 && closing() ? f.item.start : null;
         E.change(() => {
             const n = side < 0 ? part(f.item, t, R.end(f.item)) : part(f.item, f.item.start, t);
             Object.keys(f.item).forEach((k) => delete f.item[k]);
@@ -1593,9 +1625,13 @@
         if (at !== null) E.seek(at);
     };
 
-    /** Takes a stretch of time out of everything (inside a change): the layers over it go or get shorter too. */
-    function takeOut(a, b) {
-        const gap = b - a, link = st.p.link !== false;
+    /**
+     * Takes a stretch of time out of everything (inside a change): the layers
+     * over it go or get shorter too. close: what comes after moves up; else it
+     * stays where it is and a gap is left.
+     */
+    function takeOut(a, b, close) {
+        const gap = close ? b - a : 0, to = close ? a : b, link = st.p.link !== false;
         for (const track of st.p.tracks) {
             const main = track.type === 'main';
             if (!main && !link) continue;
@@ -1613,35 +1649,46 @@
                     if (item.type === 'video' || item.type === 'audio') {
                         const one = part(item, s, a), two = part(item, b, e);
                         two.id = Studio.uid();
-                        two.start = a;
+                        two.start = to;
                         one.root = two.root = rootOf(item);
                         out.push(one, two);
-                    } else {
+                    } else if (close) {
                         item.out -= gap;
                         out.push(item);
+                    } else {
+                        // over the whole stretch: its part before it, and the part after it
+                        const one = part(item, s, a), two = part(item, b, e);
+                        two.id = Studio.uid();
+                        if (item.type === 'image') one.root = two.root = rootOf(item);
+                        out.push(one, two);
                     }
                 } else if (s < a) {
                     out.push(a - s >= 0.04 ? part(item, s, a) : null);
                 } else if (e > b) {
                     const n = part(item, b, e);
-                    n.start = a;
+                    n.start = to;
                     if (e - b >= 0.04) out.push(n);
                 }
             }
             track.items = out.filter(Boolean);
         }
-        for (const m of st.p.markers || []) if (m.t > a) m.t = Math.max(a, m.t - gap);
+        if (close) for (const m of st.p.markers || []) if (m.t > a) m.t = Math.max(a, m.t - gap);
     }
 
-    /** Cuts parts of the video out ([[a, b], ...], times of the edit). */
-    E.cutOut = function (ranges) {
+    /**
+     * Cuts parts of the video out ([[a, b], ...], times of the edit). opts.close:
+     * what comes after moves up (else as Close gaps is set: with gaps kept, they
+     * stay where they are).
+     */
+    E.cutOut = function (ranges, opts) {
+        const close = opts && opts.close !== undefined ? !!opts.close : closing();
         const list = ranges.filter((r) => r[1] - r[0] > 0.02).sort((x, y) => y[0] - x[0]);
         if (!list.length) return 0;
         const gone = list.reduce((n, r) => n + r[1] - r[0], 0);
-        const at = list.reduce((t, [a, b]) => (t > b ? t - (b - a) : t > a ? a : t), st.time);
+        const at = close ? list.reduce((t, [a, b]) => (t > b ? t - (b - a) : t > a ? a : t), st.time) : st.time;
         E.change(() => {
             list.forEach(([a, b]) => {
-                takeOut(a, b);
+                takeOut(a, b, close);
                 pack();
             });
             st.range = null;
@@ -1649,9 +1696,9 @@
         E.seek(at);
         return gone;
     };
-    /** Keeps only the marked part. */
+    /** Keeps only the marked part (it moves to the start). */
     E.keepOnly = function (a, b) {
-        E.cutOut([[b, E.length() + 1], [0, a]].filter((r) => r[1] - r[0] > 0.02));
+        E.cutOut([[b, E.length() + 1], [0, a]].filter((r) => r[1] - r[0] > 0.02), { close: true });
         E.seek(0);
     };
     /** Silence between two times: the clips are cut there and that part muted. */
@@ -1747,8 +1794,11 @@
         const mains = list.filter((x) => x.main);
         if (mains.length) {
             const i = E.indexAt(at);
+            let t = slot(i, at);
             E.main().items.splice(i, 0, ...mains.map((x) => {
                 const n = fresh(x.item);
+                n.start = t;
+                t += R.len(n);
                 made.push(n);
                 pairs.push([x.item, n]);
                 return n;
@@ -1845,7 +1895,9 @@
         ['box', 'radius', 'shadow', 'border', 'opacity', 'mask', 'blend', 'cutout', 'keys', 'enter', 'exit', 'sound', 'whole'].forEach((k) => delete item[k]);
         const m = E.media(item);
         Object.assign(item, { fit: m && m.width && Math.abs(m.width / m.height - st.p.width / st.p.height) > 0.02 ? 'blur' : 'cover', zoom: 1, panX: 0.5, panY: 0.5 });
-        E.main().items.splice(E.indexAt(time === undefined ? item.start : time), 0, item);
+        const at = time === undefined ? item.start : time, i = E.indexAt(at);
+        item.start = slot(i, at);
+        E.main().items.splice(i, 0, item);
     };
     E.toLayer = function () {
         const f = E.selected();
@@ -1860,17 +1912,92 @@
         E.change(() => E.lower(f.item, f.track));
     };
 
-    /** The clip's sound on a track of its own, under it. */
+    /** Can this clip's sound be taken off it? (a video with sound that plays it) */
+    E.canDetach = (item) => {
+        const m = item && item.type === 'video' && !item.muted ? E.media(item) : null;
+        return !!m && !!m.hasAudio;
+    };
+    /** The clips its sound was taken from, and the sound taken off a clip (any part of either): { clips, sounds }. */
+    E.detachedOf = function (item) {
+        const ref = item && (item.type === 'audio' ? item.from : item.detached ? rootOf(item) : null);
+        const out = { clips: [], sounds: [] };
+        if (!ref) return out;
+        for (const t of st.p.tracks) {
+            for (const i of t.items) {
+                if (i.type === 'video' && i.detached && rootOf(i) === ref) out.clips.push(i);
+                else if (i.type === 'audio' && i.from === ref) out.sounds.push(i);
+            }
+        }
+        return out;
+    };
+
+    /**
+     * Detach audio: the sound of the selected video clips on a row of its own,
+     * under them, to move, cut, change or delete apart from the picture. The
+     * clips go quiet (E.attach puts it back).
+     */
     E.detach = function () {
-        const f = E.selected(), m = f && E.media(f.item);
-        if (!f || f.item.type !== 'video' || !m || !m.hasAudio) return;
+        let list = E.picked().filter((f) => E.canDetach(f.item));
+        if (!list.length) {
+            const f = E.selected();
+            if (f && E.detachedOf(f.item).sounds.length) return toast('info', 'Its sound is on a row of its own already. Attach it again to put it back.');
+            return toast('info', 'Select a video clip with sound first.');
+        }
         E.change(() => {
-            const n = { id: Studio.uid(), type: 'audio', mediaId: f.item.mediaId, role: 'voice', start: f.item.start, in: f.item.in, out: f.item.out, speed: f.item.speed || 1, volume: f.item.volume === undefined ? 1 : f.item.volume };
-            ['fadeIn', 'fadeOut', 'voice', 'pitch'].forEach((k) => f.item[k] && (n[k] = f.item[k]));
-            f.item.muted = true;
-            trackFor(n).items.push(n);
-            st.sel = n.id;
-            st.also.clear();
+            const made = [];
+            for (const f of list) {
+                const v = f.item;
+                const n = { id: Studio.uid(), type: 'audio', mediaId: v.mediaId, role: 'voice', from: rootOf(v), start: v.start, in: v.in, out: v.out, speed: v.speed || 1, volume: v.volume === undefined ? 1 : v.volume };
+                ['fadeIn', 'fadeOut', 'voice', 'pitch'].forEach((k) => v[k] && (n[k] = v[k]));
+                v.muted = true;
+                v.detached = true;
+                trackFor(n).items.push(n);
+                made.push(n);
+            }
+            st.sel = made[0].id;
+            st.also = new Set(made.slice(1).map((i) => i.id));
+        });
+        toast('success', list.length > 1 ? 'Their sound is on a row of its own now.' : 'Its sound is on a row of its own now: move it, cut it or delete it apart from the picture.');
+    };
+
+    /** Attach audio: the sound taken off a clip goes back into it (where the clip is), and the clip plays it again. */
+    E.attach = function (item) {
+        const f = item ? { item } : E.selected();
+        const { clips, sounds } = E.detachedOf(f && f.item);
+        if (!clips.length) return toast('info', sounds.length ? 'The video this sound was taken from is not on the timeline any more.' : 'Select a video clip whose sound was detached, or that sound.');
+        E.change(() => {
+            const volume = sounds.length ? sounds[0].volume : undefined;
+            for (const s of sounds) {
+                const at = E.find(s.id);
+                if (at && !at.track.locked) at.track.items.splice(at.track.items.indexOf(s), 1);
+            }
+            for (const c of clips) {
+                delete c.muted;
+                delete c.detached;
+                if (volume !== undefined) c.volume = volume;
+            }
+            st.sel = clips[0].id;
+            st.also = new Set(clips.slice(1).map((i) => i.id));
+        });
+        toast('success', 'The sound is back in the video.');
+    };
+
+    /** Closes the gap in the main video at t (or the next one after t): the clips after it move up; with link on, what is over them too. */
+    E.closeGap = function (t) {
+        const list = E.main().items, i = list.findIndex((x) => x.start > t - 1e-6);
+        if (i < 0) return;
+        const d = list[i].start - (i > 0 ? R.end(list[i - 1]) : 0);
+        if (d < 0.01) return;
+        E.change(() => {
+            for (let k = i; k < list.length; k++) list[k].start -= d;
+        });
+    };
+
+    /** Close gaps on (the clips close up, now and from now on) or off (they keep their places). */
+    E.setCloseGaps = function (on) {
+        E.change(() => {
+            if (on) delete st.p.closeGaps;
+            else st.p.closeGaps = false;
         });
     };
 

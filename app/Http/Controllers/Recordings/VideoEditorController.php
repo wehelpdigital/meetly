@@ -37,12 +37,12 @@ class VideoEditorController extends Controller
         'arrow-left', 'arrow-left-to-line', 'arrow-right-to-line', 'audio-lines', 'audio-waveform', 'badge-check', 'bell', 'blend', 'bold', 'brackets',
         'bring-to-front', 'camera', 'captions', 'case-upper', 'check', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
         'circle-question-mark', 'clapperboard', 'clipboard', 'cloud-check', 'cloud-upload', 'copy', 'copy-plus', 'crop', 'crosshair', 'diamond', 'dices', 'download',
-        'eye', 'eye-off', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'folder', 'folder-open', 'folder-search', 'frame', 'grid-3x3',
+        'eye', 'eye-off', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'fold-horizontal', 'folder', 'folder-open', 'folder-search', 'frame', 'grid-3x3',
         'image', 'import', 'info', 'italic', 'layers', 'link', 'loader-circle', 'lock', 'lock-open', 'magnet', 'maximize', 'mic', 'monitor',
         'move-horizontal', 'music', 'paint-roller', 'paintbrush', 'palette', 'party-popper', 'pause', 'pipette', 'play', 'plus', 'proportions', 'redo-2',
         'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scissors', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'smartphone',
         'snowflake', 'sparkles', 'spotlight', 'square', 'square-plus', 'square-split-horizontal', 'sticker', 'text-align-center', 'text-align-end',
-        'text-align-start', 'trash-2', 'triangle-alert', 'type', 'undo-2', 'unlink', 'volume-2', 'volume-x', 'x', 'zoom-in', 'zoom-out',
+        'text-align-start', 'trash-2', 'triangle-alert', 'type', 'undo-2', 'unlink', 'unplug', 'volume-2', 'volume-x', 'x', 'zoom-in', 'zoom-out',
     ];
 
     public function __construct(private CloudSave $cloud) {}

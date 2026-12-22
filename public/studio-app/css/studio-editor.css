@@ -357,6 +357,11 @@ input[type=range]:disabled { opacity: .4; }
 .tl-cut:hover, .tl-cut.on { opacity: 1; }
 .tl-cut.on { background: var(--brand); color: #fff; }
 .is-dragging .tl-cut { display: none; }
+/* a gap in the main video (Close gaps off): click to close it */
+.tl-gap { position: absolute; top: 5px; bottom: 5px; z-index: 2; display: grid; place-items: center; min-width: 4px; border: 1px dashed rgba(255, 255, 255, .22); border-radius: 7px; background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .06) 0 6px, transparent 6px 12px); color: var(--faint); cursor: pointer; }
+.tl-gap .ic { width: 15px; height: 15px; }
+.tl-gap:hover { border-color: var(--brand); color: #fff; background-color: rgba(108, 92, 255, .16); }
+.is-dragging .tl-gap { pointer-events: none; }
 .tl-empty { position: sticky; left: calc(var(--head) + 12px); display: inline-flex; align-items: center; gap: 7px; height: 100%; padding: 0 14px; color: var(--faint); pointer-events: none; }
 .tl-range { position: absolute; top: 0; bottom: 0; z-index: 4; background: rgba(251, 191, 36, .16); box-shadow: inset 2px 0 var(--amber), inset -2px 0 var(--amber); pointer-events: none; }
 .tl-range i { position: sticky; top: 0; float: left; width: 12px; height: 28px; background: var(--amber); pointer-events: auto; cursor: ew-resize; border-radius: 4px 0 0 4px; margin-left: -10px; z-index: 6; }

@@ -206,7 +206,10 @@
         return group('Loudness', slide('Volume', 'volume', 0, 2, 0.01, 1, 'pct') + check('Mute', 'muted') + (item.type !== 'sfx' ? slide('Fades in', 'fadeIn', 0, 10, 0.1, 0, 's') + slide('Fades out', 'fadeOut', 0, 10, 0.1, 0, 's') : ''))
             + (audio ? group('Music and voice', slide('Softer while people talk', 'duck', 0, 1, 0.01, 0, 'pct') + pick('This is', 'role', { music: 'Music', voice: 'A voice', sound: 'A sound' }, 'sound') + (short ? act('repeat', 'repeat', 'Repeat until the end', 'is-wide') : '')) : '')
             + (item.type !== 'sfx' ? group('Style', pick('Sounds like', 'voice', names(A.STYLES), 'none') + (A.STYLES[item.voice] && A.STYLES[item.voice].hint ? hint(A.STYLES[item.voice].hint + '.') : '')) : '')
-            + (item.type === 'video' ? group('Do more', act('detach', 'audio-lines', 'Put the sound on its own row', 'is-wide') + act('silences', 'audio-waveform', 'Cut out silences', 'is-wide') + act('samesound', 'copy', 'The same sound on all clips', 'is-wide')) : '');
+            + (audio && item.from && E.detachedOf(item).clips.length ? group('Detached audio', hint('This is the sound of a video clip, on a row of its own: move it, cut it or delete it apart from the picture.') + act('attach', 'link', 'Attach it to its video again', 'is-wide')) : '')
+            + (item.type === 'video' ? group('Do more', (E.canDetach(item) ? act('detach', 'unplug', 'Detach audio', 'is-wide') + hint('Its sound goes on a row of its own, to move, cut or delete apart from the picture.')
+                : item.detached && E.detachedOf(item).sounds.length ? hint('Its sound is on a row of its own.') + act('attach', 'link', 'Attach audio again', 'is-wide') : '')
+                + act('silences', 'audio-waveform', 'Cut out silences', 'is-wide') + act('samesound', 'copy', 'The same sound on all clips', 'is-wide')) : '');
     }
 
     // ------------------------------------------------------------------
@@ -396,7 +399,7 @@
 
     const ACTS = {
         dup: () => E.duplicate(), del: () => E.remove(), left: () => E.turn(-90), right: () => E.turn(90), up: () => E.layerStep(-1), down: () => E.layerStep(1), 'to-layer': () => E.toLayer(), 'to-main': () => E.toMain(),
-        freeze: () => E.freeze(3), silences: () => ui.silences(), detach: () => E.detach(), filters: () => P.show('filters'), effects: () => P.show('effects'),
+        freeze: () => E.freeze(3), silences: () => ui.silences(), detach: () => E.detach(), attach: () => E.attach(), filters: () => P.show('filters'), effects: () => P.show('effects'),
         fxall: (i) => E.change(() => delete i.on),
         fxclip: (i) => {
             const c = E.clipUnder(i);
