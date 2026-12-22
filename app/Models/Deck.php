@@ -72,10 +72,13 @@ class Deck extends Model
         return $this->width.' × '.$this->height;
     }
 
-    /** The link the meeting room's guests read the deck with (its version keeps browsers from an old copy). */
+    /**
+     * The link the meeting room's guests read the deck with (its version keeps browsers from an old copy).
+     * Without the site's address: the stage draws only this site's own, whatever address the room was opened at.
+     */
     public function playUrl(): string
     {
-        return route('decks.play', ['token' => $this->play_token, 'v' => $this->version]);
+        return route('decks.play', ['token' => $this->play_token, 'v' => $this->version], false);
     }
 
     /**
