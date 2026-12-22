@@ -85,7 +85,7 @@
     // ------------------------------------------------------------------
 
     let loaded = false, loading = null, driving = null, resultsAt = 0, closing = 0, focus = null;
-    const blank = () => ({ id: null, question: '', options: ['', ''], multi: false, quiz: false, correct: [], seconds: 0 });
+    const blank = () => ({ id: null, question: '', options: ['', ''], multi: false, quiz: false, hosts: !!prefs.hosts, correct: [], seconds: 0 });
     let form = null, showAnswers = false;
 
     async function call(action, extra) {
@@ -124,6 +124,7 @@
             const o = { id: p.id, q: p.question, o: p.options, st: p.status === 'open' ? 'open' : 'closed', n: p.voters || 0 };
             if (p.multi) o.m = 1;
             if (p.quiz) o.z = 1;
+            if (p.hostsAnswer) o.h = 1; // the hosts get the card too
             if (p.status === 'open' && p.endsAt) o.ends = p.endsAt;
             const res = look.res !== undefined ? look.res : prev ? !!prev.res : false;
             if (res) {
@@ -229,7 +230,11 @@
         if (keep.length < 2) return Meet.toast('warning', 'Give at least two answers to choose from.');
         if (f.quiz && !f.correct.some((i) => options[i])) return Meet.toast('warning', 'Pick the right answer for the quiz.');
         try {
-            const d = await call('save', { poll: { id: f.id, question: f.question, options, multi: f.multi, quiz: f.quiz, correct: f.correct, seconds: f.seconds } });
+            const d = await call('save', { poll: { id: f.id, question: f.question, options, multi: f.multi, quiz: f.quiz, hosts: f.hosts, correct: f.correct, seconds: f.seconds } });
+            if (!f.id) {
+                prefs.hosts = !!f.hosts; // the next new poll starts the same way
+                savePrefs();
+            }
             form = null;
             if (andLaunch) await launch(d.poll.id);
             else renderPanel();
@@ -322,7 +327,7 @@
             h += '<div class="mt-pl-live' + (live.status === 'open' ? ' is-open' : '') + '">'
                 + '<div class="mt-pl-head"><span class="mt-pl-kind">' + (live.quiz ? 'Quiz' : 'Poll') + '</span><span class="mt-pl-time" data-pl-time>' + esc(timeText(live)) + '</span></div>'
                 + '<p class="mt-pl-q">' + esc(live.question) + '</p>' + bars(live, true)
-                + '<div class="mt-pl-meta">' + live.voters + ' ' + (live.voters === 1 ? 'answer' : 'answers') + (live.answers ? '' : ' · <button type="button" class="mt-linkbtn" data-pl="who" data-id="' + live.id + '">Who answered what</button>') + '</div>'
+                + '<div class="mt-pl-meta">' + live.voters + ' ' + (live.voters === 1 ? 'answer' : 'answers') + (live.answers && showAnswers ? '' : ' · <button type="button" class="mt-linkbtn" data-pl="who" data-id="' + live.id + '">Who answered what</button>') + '</div>'
                 + (live.answers && showAnswers ? '<div class="mt-pl-who">' + (live.answers.length ? live.answers.map((a) => '<div><b>' + esc(a.name) + '</b> ' + esc(a.choices.map((n) => LETTERS[n]).join(', ')) + (live.quiz ? (a.correct ? ' <i class="bx bx-check text-success"></i>' : ' <i class="bx bx-x text-danger"></i>') : '') + '</div>').join('') : '<div class="text-secondary">Nobody yet.</div>') + '</div>' : '')
                 + '<label class="form-check form-switch mt-pl-sw"><input class="form-check-input" type="checkbox" data-pl="scr" data-id="' + live.id + '"' + (scr ? ' checked' : '') + '><span class="form-check-label">On the screen (in the recording and live video)</span></label>'
                 + '<label class="form-check form-switch mt-pl-sw"><input class="form-check-input" type="checkbox" data-pl="res" data-id="' + live.id + '"' + (res ? ' checked' : '') + '><span class="form-check-label">Show the results to everyone</span></label>'
@@ -367,6 +372,7 @@
             + (f.options.length < MAX_OPTIONS ? '<button type="button" class="mt-linkbtn mt-pl-add" data-pl="add-opt"><i class="bx bx-plus"></i> Add an answer</button>' : '')
             + '<label class="form-check mt-2"><input class="form-check-input" type="checkbox" data-pl-f="multi"' + (f.multi ? ' checked' : '') + '><span class="form-check-label">People can pick more than one</span></label>'
             + '<label class="form-check"><input class="form-check-input" type="checkbox" data-pl-f="quiz"' + (f.quiz ? ' checked' : '') + '><span class="form-check-label">It’s a quiz (has a right answer)</span></label>'
+            + '<label class="form-check"><input class="form-check-input" type="checkbox" data-pl-f="hosts"' + (f.hosts ? ' checked' : '') + '><span class="form-check-label">Hosts can answer too <span class="mt-hint">· you and your co-hosts, once each</span></span></label>'
             + '<label class="form-label small mt-2" for="mtPlTime">Time to answer</label><select class="form-select form-select-sm" id="mtPlTime" data-pl-f="seconds">' + LIMITS.map(([s, l]) => '<option value="' + s + '"' + (s === f.seconds ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>'
             + '<div class="mt-pl-acts mt-2"><button type="button" class="btn btn-sm btn-primary" data-pl="save-launch"><i class="bx bx-play"></i>Save and launch</button><button type="button" class="btn btn-sm btn-outline-light" data-pl="save">Save for later</button><button type="button" class="btn btn-sm btn-link" data-pl="cancel">Cancel</button></div>'
             + '</div>';
@@ -385,7 +391,7 @@
             case 'edit': {
                 const p = PL.list.find((x) => x.id === id);
                 if (!p) return;
-                form = { id: p.id, question: p.question, options: p.options.slice(), multi: p.multi, quiz: p.quiz, correct: (p.correct || []).slice(), seconds: p.seconds || 0 };
+                form = { id: p.id, question: p.question, options: p.options.slice(), multi: p.multi, quiz: p.quiz, hosts: !!p.hostsAnswer, correct: (p.correct || []).slice(), seconds: p.seconds || 0 };
                 renderPanel();
                 break;
             }
@@ -468,6 +474,8 @@
             form[k] = t.checked;
             if (k === 'multi' && !t.checked) form.correct = form.correct.slice(0, 1);
             renderPanel();
+        } else if (k === 'hosts') {
+            form.hosts = t.checked;
         } else if (k === 'right') {
             const i = Number(t.dataset.i);
             if (!form.multi) form.correct = t.checked ? [i] : [];
@@ -511,7 +519,8 @@
     function renderCard(force) {
         const p = shared();
         const el = cardEl();
-        if (!p || !inRoom() || Meet.isHost() || p.gone) {
+        // the hosts see it only for a poll they answer too (never the leaderboard: theirs is the Studio panel)
+        if (!p || !inRoom() || (Meet.isHost() && (!p.h || p.board)) || p.gone) {
             el.hidden = true;
             if (!p) picked = [];
             return;
@@ -559,7 +568,7 @@
             let note = '';
             if (p.ok && answered && answered.length) note = sameSet(answered, p.ok) ? '🎉 You got it right!' : 'Not this time. The right answer is ' + p.ok.map((i) => LETTERS[i]).join(', ') + '.';
             else if (p.ok) note = 'The right answer is ' + p.ok.map((i) => LETTERS[i]).join(', ') + '.';
-            else if (answered && open) note = 'Thanks! Your answer is in.' + (p.res ? '' : ' The host can share the results.');
+            else if (answered && open) note = 'Thanks! Your answer is in.' + (p.res || Meet.isHost() ? '' : ' The host can share the results.');
             else if (answered) note = 'Thanks for answering.' + (p.res ? ' ' + total + ' ' + (total === 1 ? 'answer' : 'answers') + '.' : '');
             else note = 'This poll has closed.';
             body += '<p class="mt-pc-note">' + esc(note) + '</p>';

@@ -7,7 +7,7 @@
     $statusLabel = ['new' => 'Not answered yet', 'answered' => 'Answered', 'dismissed' => 'Dismissed'];
     $oldPoll = $pollErrors->any() ? [
         'id' => old('id'), 'question' => (string) old('question', ''), 'optionsText' => (string) old('options', ''), 'multi' => (bool) old('multi'),
-        'quiz' => (bool) old('quiz'), 'correct' => array_map('intval', (array) old('correct', [])), 'seconds' => (int) old('seconds', 0),
+        'quiz' => (bool) old('quiz'), 'hosts' => (bool) old('hosts'), 'correct' => array_map('intval', (array) old('correct', [])), 'seconds' => (int) old('seconds', 0),
     ] : null;
 @endphp
 <section id="polls" x-show="tab === 'polls'" x-cloak class="scroll-mt-24 space-y-6">
@@ -43,6 +43,7 @@
                 <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                     <label class="flex items-center gap-2"><input type="checkbox" name="multi" value="1" class="rounded border-ink-300" x-model="draft.multi"> People can pick more than one</label>
                     <label class="flex items-center gap-2"><input type="checkbox" name="quiz" value="1" class="rounded border-ink-300" x-model="draft.quiz"> It’s a quiz (has a right answer)</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" name="hosts" value="1" class="rounded border-ink-300" x-model="draft.hosts"> Hosts can answer too <span class="text-ink-500">(you and your co-hosts answer like everyone, once each)</span></label>
                 </div>
                 <div x-show="draft.quiz" x-cloak>
                     <p class="text-sm font-semibold text-ink-800">The right answer<span x-show="draft.multi">s</span></p>
@@ -79,7 +80,7 @@
                             <div class="min-w-0 flex-1">
                                 <p class="text-sm font-semibold text-ink-900">{{ $poll['question'] }}</p>
                                 <p class="mt-1 text-xs text-ink-500">
-                                    {{ $poll['quiz'] ? 'Quiz' : 'Poll' }} · {{ count($poll['options']) }} answers{{ $poll['multi'] ? ' · more than one allowed' : '' }} · {{ $limitLabel((int) $poll['seconds']) }}
+                                    {{ $poll['quiz'] ? 'Quiz' : 'Poll' }} · {{ count($poll['options']) }} answers{{ $poll['multi'] ? ' · more than one allowed' : '' }}{{ $poll['hostsAnswer'] ? ' · hosts answer too' : '' }} · {{ $limitLabel((int) $poll['seconds']) }}
                                 </p>
                                 <p class="mt-1 text-xs text-ink-600">
                                     @foreach ($poll['options'] as $i => $option)
@@ -176,7 +177,7 @@
             storeUrl,
             updateBase,
             open: !!old,
-            draft: old || { id: null, question: '', optionsText: '', multi: false, quiz: false, correct: [], seconds: 0 },
+            draft: old || { id: null, question: '', optionsText: '', multi: false, quiz: false, hosts: false, correct: [], seconds: 0 },
             lines() {
                 return this.draft.optionsText.split(/\r?\n/).map((text, i) => ({ text: text.trim(), i })).filter((row) => row.text !== '');
             },
@@ -185,12 +186,12 @@
                 else this.draft.correct = on ? Array.from(new Set(this.draft.correct.concat(i))) : this.draft.correct.filter((n) => n !== i);
             },
             startNew() {
-                this.draft = { id: null, question: '', optionsText: '', multi: false, quiz: false, correct: [], seconds: 0 };
+                this.draft = { id: null, question: '', optionsText: '', multi: false, quiz: false, hosts: false, correct: [], seconds: 0 };
                 this.open = true;
                 this.$nextTick(() => document.getElementById('pl-question').focus());
             },
             edit(poll) {
-                this.draft = { id: poll.id, question: poll.question, optionsText: poll.options.join('\n'), multi: poll.multi, quiz: poll.quiz, correct: (poll.correct || []).slice(), seconds: poll.seconds || 0 };
+                this.draft = { id: poll.id, question: poll.question, optionsText: poll.options.join('\n'), multi: poll.multi, quiz: poll.quiz, hosts: !!poll.hostsAnswer, correct: (poll.correct || []).slice(), seconds: poll.seconds || 0 };
                 this.open = true;
                 this.$nextTick(() => document.getElementById('pl-question').focus());
             },

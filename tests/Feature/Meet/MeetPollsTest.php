@@ -14,7 +14,8 @@ use Tests\TestCase;
 /**
  * Polls and quizzes in the room (/api/meet/v1/polls and /vote): hosts save,
  * launch, close and reveal them; guests can't; everyone in the room answers
- * once; answers are checked against the poll; a time limit stops answers;
+ * once (the hosts only when the poll lets them); answers are checked against
+ * the poll; a time limit stops answers;
  * a quiz marks each answer and counts a leaderboard; one room never sees or
  * answers another room's polls.
  */
@@ -105,6 +106,57 @@ class MeetPollsTest extends TestCase
             ->assertJsonPath('data.poll.counts', [0, 2, 0])
             ->assertJsonPath('data.poll.voters', 2)
             ->assertJsonCount(2, 'data.poll.answers');
+    }
+
+    public function test_the_hosts_answer_only_a_poll_that_lets_them(): void
+    {
+        $room = $this->meetRoom(User::factory()->onPlan('starter')->create());
+        $host = $this->joinAsHost($room);
+        $cora = $this->joinAsGuest($room, 'Cora');
+        $this->hostAction($host, ['action' => 'cohost', 'peerId' => $cora['peerId']])->assertOk();
+        $ana = $this->joinAsGuest($room, 'Ana');
+        $poll = MeetPoll::factory()->forRoom($room)->open()->create();
+
+        $this->vote($host, $poll->id, [0])->assertForbidden()->assertJsonPath('message', 'The hosts don’t answer this one: only the guests do.');
+        $this->vote($cora, $poll->id, [0])->assertForbidden();
+        $this->vote($ana, $poll->id, [0])->assertOk();
+        $this->assertSame(['Ana'], MeetPollVote::where('pollId', $poll->id)->pluck('name')->all());
+    }
+
+    public function test_a_poll_the_hosts_answer_too_takes_one_answer_from_each_and_counts_them(): void
+    {
+        $room = $this->meetRoom(User::factory()->onPlan('starter')->create());
+        $host = $this->joinAsHost($room);
+        $cora = $this->joinAsGuest($room, 'Cora');
+        $this->hostAction($host, ['action' => 'cohost', 'peerId' => $cora['peerId']])->assertOk();
+        $ana = $this->joinAsGuest($room, 'Ana');
+        $id = $this->polls($host, ['action' => 'save', 'poll' => ['question' => 'Red planet?', 'options' => ['Venus', 'Mars'], 'quiz' => true, 'correct' => [1], 'hosts' => true]])
+            ->assertOk()->assertJsonPath('data.poll.hostsAnswer', true)->json('data.poll.id');
+        $this->polls($host, ['action' => 'launch', 'id' => $id])->assertOk()->assertJsonPath('data.poll.hostsAnswer', true);
+
+        $this->vote($host, $id, [1])->assertOk()->assertJsonPath('data.choices', [1]);
+        $this->vote($host, $id, [0])->assertStatus(409)->assertJsonPath('message', 'You already answered this one.');
+        $this->vote($cora, $id, [1])->assertOk();
+        $this->vote($ana, $id, [0])->assertOk();
+
+        $this->polls($host, ['action' => 'results', 'id' => $id])->assertOk()
+            ->assertJsonPath('data.poll.counts', [1, 2])
+            ->assertJsonPath('data.poll.voters', 3)
+            ->assertJsonPath('data.poll.answers.0', ['name' => 'Host', 'choices' => [1], 'correct' => true]);
+        $board = $this->polls($host, ['action' => 'board'])->assertOk()->json('data.rows');
+        $this->assertSame(['Host' => 1, 'Cora' => 1, 'Ana' => 0], array_column($board, 'right', 'name'));
+    }
+
+    public function test_a_poll_keeps_the_hosts_out_unless_asked(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+
+        $this->polls($host, ['action' => 'save', 'poll' => ['question' => 'Lunch?', 'options' => ['A', 'B']]])->assertOk()->assertJsonPath('data.poll.hostsAnswer', false);
+        $first = MeetPoll::sole();
+        $first->forceFill(['hostsAnswer' => true, 'status' => 'closed', 'openedAt' => now()->subMinute()])->save();
+        $again = $this->polls($host, ['action' => 'launch', 'id' => $first->id])->assertOk()->json('data.poll');
+        $this->assertTrue($again['hostsAnswer'], 'Asked again, it still lets the hosts answer.');
     }
 
     public function test_an_answer_must_fit_the_poll(): void

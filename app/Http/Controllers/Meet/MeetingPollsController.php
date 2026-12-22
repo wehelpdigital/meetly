@@ -136,6 +136,7 @@ class MeetingPollsController extends Controller
             'options' => $request->input('options'),
             'multi' => $request->boolean('multi'),
             'quiz' => $request->boolean('quiz'),
+            'hosts' => $request->boolean('hosts'),
             'correct' => $request->input('correct', []),
             'seconds' => (int) $request->input('seconds', 0),
         ]);

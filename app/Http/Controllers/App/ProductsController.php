@@ -22,7 +22,9 @@ use Illuminate\View\View;
  *
  *   index    GET    /products                 the page: add, change, delete; clicks and codes so far
  *   list     GET    /products/list            {paid, products: [...]} for the meeting's Studio and lobby
- *   store    POST   /products                 {name, price?, description?, link, code?, stock? (blank: not counted), image? (data: URL)}
+ *   store    POST   /products                 {name, price?, oldPrice? (before a discount: higher than price), showPercent? (the "−20%"
+ *                                             badge), description?, link, button? (its words; blank: "Buy now"), code?,
+ *                                             stock? (blank: not counted), image? (data: URL)}
  *   update   PUT    /products/{id}            the same, plus removeImage
  *   stock    PUT    /products/{id}/stock      {stock} or {change: -1 | +1 ...}: the Studio's quick "sold one" (null stock: not counted)
  *   destroy  DELETE /products/{id}            its code is freed; its clicks stay in the reports
@@ -153,8 +155,11 @@ class ProductsController extends Controller
         $v = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:120'],
             'price' => ['nullable', 'string', 'max:40'],
+            'oldPrice' => ['nullable', 'string', 'max:40'],
+            'showPercent' => ['nullable', 'boolean'],
             'description' => ['nullable', 'string', 'max:300'],
             'link' => ['required', 'string', 'max:1000', 'url:http,https'],
+            'button' => ['nullable', 'string', 'max:'.Product::MAX_BUTTON],
             'code' => ['nullable', 'string', 'max:21'],
             'stock' => ['nullable', 'integer', 'min:0', 'max:'.Product::MAX_STOCK],
             'image' => ['nullable', 'string', 'max:'.(int) ceil(self::IMAGE_BYTES * 4 / 3 + 100)],
@@ -163,6 +168,8 @@ class ProductsController extends Controller
             'name.required' => 'Give the product a name.',
             'link.required' => 'Paste the link where people buy it.',
             'link.url' => 'The link starts with https:// (copy it from your shop).',
+            'oldPrice.max' => 'The price before the discount is 40 characters at most.',
+            'button.max' => 'The button takes '.Product::MAX_BUTTON.' characters at most (for example Buy now).',
             'image.max' => 'That picture is too big.',
             'stock.*' => 'How many are left is a whole number from 0 to '.number_format(Product::MAX_STOCK).'. Leave it empty not to count them.',
         ]);
@@ -180,6 +187,17 @@ class ProductsController extends Controller
                 return $this->fail('Another of your products uses the code '.$code.'. Each product has its own.');
             }
         }
+        $price = trim(strip_tags((string) $request->input('price'))) ?: null;
+        $oldPrice = $request->exists('oldPrice') ? (trim(strip_tags((string) $request->input('oldPrice'))) ?: null) : $product->old_price;
+        if ($oldPrice !== null) {
+            $problem = $this->discountProblem($price, $oldPrice);
+            if ($problem !== null && $request->exists('oldPrice')) {
+                return $this->fail($problem);
+            }
+            if ($problem !== null) {
+                $oldPrice = null; // a page that does not know about discounts changed the price past it
+            }
+        }
         $image = null;
         if (is_string($request->input('image')) && $request->input('image') !== '') {
             $image = MediaStorage::putDataUrl((int) $product->user_id, $request->input('image'), 'products', self::IMAGE_BYTES);
@@ -191,11 +209,19 @@ class ProductsController extends Controller
         $old = $product->image_path;
         $product->fill([
             'name' => trim(strip_tags((string) $request->input('name'))),
-            'price' => trim(strip_tags((string) $request->input('price'))) ?: null,
+            'price' => $price,
+            'old_price' => $oldPrice,
             'description' => trim(strip_tags((string) $request->input('description'))) ?: null,
             'link' => trim((string) $request->input('link')),
             'code' => $code,
         ]);
+        if ($request->exists('showPercent')) {
+            $product->show_percent = $request->boolean('showPercent');
+        }
+        if ($request->exists('button')) {
+            $button = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $request->input('button'))));
+            $product->button_text = $button !== '' && $button !== Product::DEFAULT_BUTTON ? $button : null;
+        }
         if ($request->exists('stock')) {
             $product->stock = $request->input('stock') === null || $request->input('stock') === '' ? null : (int) $request->input('stock');
         }
@@ -210,6 +236,24 @@ class ProductsController extends Controller
         }
 
         return $this->ok($this->withCounts([$product])[0], 'Saved.');
+    }
+
+    /** Why $oldPrice cannot be the price before the discount to $price, or null when it can. */
+    private function discountProblem(?string $price, string $oldPrice): ?string
+    {
+        if ($price === null) {
+            return 'Type the price now too: the one before the discount shows struck through next to it.';
+        }
+        $now = Product::amountOf($price);
+        $was = Product::amountOf($oldPrice);
+        if ($now === null || $was === null) {
+            return 'Write both prices as numbers (for example ₱1,599 and ₱1,299) to show a discount.';
+        }
+        if ($was <= $now) {
+            return 'The price before the discount must be higher than the price now.';
+        }
+
+        return null;
     }
 
     /** @return list<array<string, mixed>> */

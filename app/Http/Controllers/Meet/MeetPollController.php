@@ -18,14 +18,15 @@ use Illuminate\Http\Request;
  *
  *   polls  hosts and co-hosts. action =
  *            list     the room's polls (drafts first) and the one open now
- *            save     {poll: {id?, question, options, multi, quiz, correct, seconds}} a new draft, or a draft changed
+ *            save     {poll: {id?, question, options, multi, quiz, hosts, correct, seconds}} a new draft, or a draft changed
  *            delete   {id}
  *            launch   {id} everyone can answer now (a poll that already ran runs again as a copy)
  *            close    {id} no more answers
  *            reveal   {id} a quiz's right answer, for everyone (it closes first)
  *            results  {id} how it stands, with who answered what
  *            board    the quizzes' leaderboard of this run of the room
- *   vote   anyone in the room, the webinar's audience too: {pollId, choices: [option numbers]}, once per poll
+ *   vote   anyone in the room, the webinar’s audience too: {pollId, choices: [option numbers]}, once per poll;
+ *          the hosts and co-hosts only when the poll lets them (hostsAnswer)
  */
 class MeetPollController extends Controller
 {

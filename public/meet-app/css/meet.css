@@ -616,12 +616,17 @@ button.mt-prod-main:hover b { text-decoration: underline; }
 .mt-offer-txt b { font-size: 15px; line-height: 1.25; }
 .mt-offer-txt p { margin: 2px 0 0; font-size: 12.5px; color: #5f6590; }
 .mt-offer-price { font-size: 13px; font-weight: 800; color: #ff5c4d; }
+.mt-offer-price s { margin-left: 3px; font-weight: 600; color: #8a8fb0; }
+.mt-offer-off { display: inline-block; margin-left: 3px; padding: 0 6px; border-radius: 8px; background: #fde047; color: #0f1024; font-size: 11.5px; font-style: normal; font-weight: 900; }
 .mt-offer-txt .btn { margin-top: 7px; }
 .mt-offer-x { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: #f1f2f8; color: #5f6590; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; }
 /* a webinar's audience: the product in the video can be clicked */
 .mt-product-spot { position: absolute; z-index: 4; border-radius: 12px; cursor: pointer; outline: 2px solid transparent; transition: outline-color .2s, background .2s; }
 .mt-product-spot:hover, .mt-product-spot:focus-visible { outline-color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .06); }
-.mt-product-spot span { position: absolute; right: 8px; top: -14px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 14px; background: #ff5c4d; color: #fff; font-size: 12px; font-weight: 800; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+/* its button: the words the owner chose ("Buy now"), never the link itself */
+.mt-product-spot span { position: absolute; right: 8px; top: -16px; display: inline-flex; align-items: center; gap: 5px; max-width: calc(100% - 16px); padding: 5px 12px; border-radius: 16px; background: #ff5c4d; color: #fff; font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); transition: transform .15s; }
+.mt-product-spot span b { overflow: hidden; text-overflow: ellipsis; font-weight: 800; }
+.mt-product-spot:hover span, .mt-product-spot:focus-visible span { transform: scale(1.06); }
 .mt-deck-spot { position: absolute; z-index: 5; transform: translateX(-100%); display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border: 0; border-radius: 16px; background: rgba(15, 17, 26, .72); color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); backdrop-filter: blur(6px); }
 .mt-deck-spot:hover, .mt-deck-spot:focus-visible { background: rgba(108, 76, 241, .92); outline: none; }
 .mt-deck-spot .bx { font-size: 16px; }

@@ -20,10 +20,10 @@ use Illuminate\Support\Collection;
  *        banner   text, mode: bar|ticker
  *
  * The audience's pages get every cue in the feed once (RecordedWebinars::feed: `cues`, products filled in with
- * their picture, price, link and stock) and show each at its moment of the video, the same for everyone; a
- * person who comes in late sees whatever is on at that time. The owner's own page draws them on its stage too,
- * so Record and Go live take them in (meet-autopilot.js). Clicks go through /go/{token} and codes typed in the
- * chat are answered, as in a live webinar.
+ * their picture, price (and the one before a discount), button words, link and stock) and show each at its
+ * moment of the video, the same for everyone; a person who comes in late sees whatever is on at that time.
+ * The owner's own page draws them on its stage too, so Record and Go live take them in (meet-autopilot.js).
+ * Clicks go through /go/{token} and codes typed in the chat are answered, as in a live webinar.
  */
 final class Autopilot
 {
@@ -128,6 +128,9 @@ final class Autopilot
             $out[] = $cue + [
                 'name' => mb_substr((string) $p->name, 0, 120),
                 'price' => $p->price ? mb_substr((string) $p->price, 0, 40) : '',
+                'was' => $p->old_price ? mb_substr((string) $p->old_price, 0, 40) : '',
+                'pct' => $p->show_percent !== false ? 1 : 0,
+                'btn' => $p->buttonText(),
                 'desc' => $p->description ? mb_substr((string) $p->description, 0, 300) : '',
                 'code' => (string) ($p->code ?? ''),
                 'img' => $client['image'] ?? '',
