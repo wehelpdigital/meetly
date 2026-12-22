@@ -356,6 +356,8 @@
             room: { title: Meet.room.title, locked: !!Meet.room.locked, settings: Meet.room.settings || {} },
             // the product on screen: where the audience can click it, and when (meet-products.js)
             product: Meet.products && Meet.products.feed ? Meet.products.feed() : null,
+            // the poll everyone answers (meet-polls.js): the audience's card to vote, and its results
+            poll: Meet.polls ? Meet.polls.feed() : null,
         };
     }
     /** The chat's last lines, about 12 KB of them at most. */
@@ -422,6 +424,7 @@
     Meet.on('people', (now, was) => (places(now) !== places(was) ? mark() : (feed.minor = true)));
     Meet.on('room', (now, was) => facts(now) !== facts(was) && mark());
     Meet.on('rec-state', mark);
+    Meet.on('poll-changed', mark);
     Meet.on('on-air', mark);
     Meet.on('product-shown', mark);
     Meet.on('product-box', mark);

@@ -1600,6 +1600,8 @@
         if (S.drawCallouts) S.drawCallouts(g, t);
         if (S.drawProduct) S.drawProduct(g, t);
         if (S.drawComment) S.drawComment(g, t);
+        if (S.drawPoll && !(placed && placed.poll)) S.drawPoll(g, t); // polls and questions (meet-polls.js) unless a scene places them
+        if (S.drawQuestion && !(placed && placed.qa)) S.drawQuestion(g, t);
         drawLogo(g);
         drawReactions(g, now);
         g.restore();

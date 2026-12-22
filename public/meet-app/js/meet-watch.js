@@ -660,6 +660,7 @@
         myPlace(f);
         follow(f);
         screen();
+        Meet.emit('watch-feed', f); // the poll to answer (meet-polls.js)
     }
 
     /** The line for the stage, as the feed has it, differs from what I know about myself: ask the server. */

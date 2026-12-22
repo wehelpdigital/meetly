@@ -428,7 +428,7 @@
     S.placed = function () {
         if (!SC.has(S.scene)) return null;
         const live = SC.live();
-        const out = { banner: false, timer: false, card: false };
+        const out = { banner: false, timer: false, card: false, poll: false, qa: false };
         for (const it of (live && live.items) || []) if (!it.hide && out[it.t] === false) out[it.t] = true;
         return out;
     };

@@ -62,6 +62,7 @@ class MeetRoom extends MeetModel
         'autoStage' => false,     // webinars: raised hands come to the stage by themselves as seats free up
         'guestsDraw' => true,     // guests may draw on the whiteboard
         'guestsFiles' => true,    // guests may share files in the chat
+        'guestsAsk' => true,      // guests may send the hosts questions (Q&A)
     ];
 
     protected $fillable = [

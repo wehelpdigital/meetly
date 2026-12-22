@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Meet\MeetCommentsController;
 use App\Http\Controllers\Meet\MeetingManageController;
+use App\Http\Controllers\Meet\MeetingPollsController;
 use App\Http\Controllers\Meet\MeetingsController;
 use App\Http\Controllers\Meet\MeetLiveController;
 use App\Http\Controllers\Meet\MeetRecordController;
@@ -26,7 +27,8 @@ use Illuminate\Support\Facades\Route;
  *   meetings.update   PUT  /meetings/{room}  edit it
  *   meetings.destroy  DELETE /meetings/{room} delete it (its link stops working)
  *   meetings.show     GET  /meetings/{room}  one meeting or webinar: people (registered, came in) + CSV, join form, e-mails and reminders,
- *                                           webhook, shared files (meetings.emails.preview|test: an e-mail filled in with made-up answers)
+ *                                           webhook, shared files (meetings.emails.preview|test: an e-mail filled in with made-up answers),
+ *                                           polls & Q&A (meetings.polls.*: drafts; meetings.export.polls|questions: CSV)
  *   webinars.*        GET|POST /webinars, PUT|DELETE /webinars/{room}: the same for the owner's webinars
  *
  *   room.register     GET|POST /m/{code}/register   a meeting's join form, then the room or "registered"
@@ -76,6 +78,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/meetings/{room}/attendance.csv', [MeetingManageController::class, 'exportAttendance'])->name('meetings.export.attendance');
         Route::delete('/meetings/{room}/registrations/{registration}', [MeetingManageController::class, 'cancelRegistration'])->name('meetings.registrations.cancel');
         Route::delete('/meetings/{room}/files/{media}', [MeetingManageController::class, 'deleteFile'])->name('meetings.files.destroy');
+        Route::post('/meetings/{room}/polls', [MeetingPollsController::class, 'store'])->name('meetings.polls.store');
+        Route::put('/meetings/{room}/polls/{poll}', [MeetingPollsController::class, 'update'])->whereNumber('poll')->name('meetings.polls.update');
+        Route::delete('/meetings/{room}/polls/{poll}', [MeetingPollsController::class, 'destroy'])->whereNumber('poll')->name('meetings.polls.destroy');
+        Route::get('/meetings/{room}/polls.csv', [MeetingPollsController::class, 'exportPolls'])->name('meetings.export.polls');
+        Route::get('/meetings/{room}/questions.csv', [MeetingPollsController::class, 'exportQuestions'])->name('meetings.export.questions');
     });
 });
 
