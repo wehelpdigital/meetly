@@ -686,3 +686,25 @@ button.mt-prod-main:hover b { text-decoration: underline; }
 .mt-chroma-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); vertical-align: -1px; }
 .mt-chroma-dot.is-now { width: 18px; height: 18px; margin-left: auto; }
 .mt-chroma .mt-chip { gap: 5px; }
+
+/* private messages: To Everyone / one person; a private message has a lock, a purple edge and Reply */
+.mt-chat-to { display: flex; align-items: center; gap: 6px; padding: 8px 10px 0; font-size: 12px; color: var(--mt-sub); }
+.mt-chat-to[hidden] { display: none; }
+.mt-chat-to label { font-weight: 700; }
+.mt-chat-to .form-select { width: auto; min-width: 0; flex: 1; max-width: 240px; padding-top: 3px; padding-bottom: 3px; font-size: 12.5px; }
+.mt-chat-to.is-private { color: #d8b4fe; }
+.mt-chat-to.is-private .form-select { border-color: #a855f7; }
+.mt-chat-form.is-private .form-control { border-color: #a855f7; box-shadow: 0 0 0 1px rgba(168, 85, 247, .35); }
+.mt-msg.mt-msg-private { background: rgba(168, 85, 247, .16); border-left: 3px solid #a855f7; }
+.mt-msg.mt-msg-private.mt-mine { background: rgba(168, 85, 247, .26); }
+.mt-msg-privtag { margin: 1px 0 2px; }
+.mt-msg-priv { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: #d8b4fe; }
+.mt-msg-priv i { font-size: 12px; }
+.mt-reply { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; border: 0; background: rgba(168, 85, 247, .22); color: #ead5ff; border-radius: 999px; padding: 1px 8px 1px 6px; font-size: 11px; font-weight: 700; }
+.mt-reply:hover { background: rgba(168, 85, 247, .4); color: #fff; }
+.mt-count.is-private, .mt-dot.is-private { background: #a855f7; }
+/* what the host turned off for guests: greyed, still says why when pressed */
+.mt-btn.mt-blocked { opacity: .42; filter: grayscale(1); cursor: not-allowed; }
+/* the host's room switches, in groups */
+.mt-set-group + .mt-set-group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--mt-line); }
+.mt-set-title { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mt-sub); margin-bottom: 6px; }

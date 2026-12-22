@@ -44,6 +44,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/settings/profile', [SettingsController::class, 'profile'])->name('settings.profile');
     Route::put('/settings/password', [SettingsController::class, 'password'])->name('settings.password');
     Route::put('/settings/brand', [SettingsController::class, 'brand'])->name('settings.brand');
+    Route::put('/settings/chat', [SettingsController::class, 'chat'])->name('settings.chat');
     Route::delete('/settings/account', [SettingsController::class, 'destroy'])->name('settings.destroy');
 
     // Settings › Security: two-step sign-in (an authenticator app, codes by e-mail, recovery codes) and Google sign-in.

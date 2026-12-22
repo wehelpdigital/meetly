@@ -132,10 +132,37 @@
         $('mtPreLook').classList.toggle('mt-on', M.proc.smooth > 0.01 || M.proc.light > 0.01);
         $('mtShare').classList.toggle('mt-on', M.screens.some((s) => s.kind === 'screen'));
         $('mtHand').classList.toggle('mt-on', !!Meet.meta().hand);
+        // what the host turned off for guests: the button stays, greyed, and says why when pressed
+        [['mtMic', 'guestsUnmute', 'Microphone (M)'], ['mtCam', 'guestsCamera', 'Camera (V)'], ['mtHand', 'guestsHand', 'Raise hand (H)'], ['mtReactBtn', 'guestsReact', 'Reactions']].forEach(([id, key, title]) => {
+            const b = $(id);
+            if (!b) return;
+            const no = !Meet.may(key);
+            b.classList.toggle('mt-blocked', no);
+            b.setAttribute('aria-disabled', no ? 'true' : 'false');
+            b.title = no ? Meet.notAllowed[key] : title;
+        });
     }
     Meet.on('local-state', refreshLocalButtons);
+    /** The host turned something off for guests: my mic, camera and hand follow (and I am told why). */
+    function applyGuestLimits() {
+        if (Meet.isHost() || Meet.me.status !== 'in') return;
+        if (!Meet.may('guestsUnmute') && M.micOn) {
+            M.setMic(false).then(refreshLocalButtons).catch(() => null);
+            Meet.toast('info', Meet.notAllowed.guestsUnmute);
+        }
+        if (!Meet.may('guestsCamera') && M.camOn) {
+            M.setCam(false).then(refreshLocalButtons).catch(() => null);
+            Meet.toast('info', Meet.notAllowed.guestsCamera);
+        }
+        if (!Meet.may('guestsHand') && Meet.meta().hand) Meet.setMeta({ hand: false });
+        refreshLocalButtons();
+    }
 
     async function toggleMic() {
+        if (!M.micOn && !Meet.may('guestsUnmute')) {
+            Meet.toast('info', Meet.notAllowed.guestsUnmute);
+            return;
+        }
         try {
             await M.setMic(!M.micOn);
         } catch (e) {
@@ -144,6 +171,10 @@
         refreshLocalButtons();
     }
     async function toggleCam() {
+        if (!M.camOn && !Meet.may('guestsCamera')) {
+            Meet.toast('info', Meet.notAllowed.guestsCamera);
+            return;
+        }
         try {
             await M.setCam(!M.camOn);
         } catch (e) {
@@ -473,6 +504,7 @@
         Meet.me = Object.assign(Meet.me, { peerId: d.peerId, secret: d.secret, role: d.role, status: d.status, name, headline });
         Meet.save();
         if (d.room) Meet.room = Object.assign({}, Meet.room, d.room);
+        applyGuestLimits();
         if (d.ice) Meet.rtc.setIce(d.ice);
         Meet.seed(d);
         Meet.emit('joined', d); // meet-engine (the room's connection now), meet-webinar (my place)
@@ -612,6 +644,8 @@
         if (JSON.stringify(room.settings) !== JSON.stringify(was.settings)) {
             renderPeople();
             renderSfxMenu();
+            applyGuestLimits();
+            fillChatTo();
         }
     });
     Meet.on('offline', () => show('mtNetBadge', true));
@@ -705,6 +739,10 @@
     };
     $('mtHand').onclick = () => setHand(!Meet.meta().hand);
     function setHand(on) {
+        if (on && !Meet.may('guestsHand')) {
+            Meet.toast('info', Meet.notAllowed.guestsHand);
+            return;
+        }
         if (Meet.webinarHand && Meet.webinarHand(on)) return; // a webinar's audience: the host's list of hands
         Meet.setMeta({ hand: on });
         refreshLocalButtons();
@@ -858,7 +896,7 @@
     Meet.on('dc', (msg, from) => {
         if (!msg || !msg.t) return;
         const fromHost = roleOf(from) === 'host' || roleOf(from) === 'cohost';
-        if (msg.t === 'chat' && msg.m) addChat(msg.m);
+        if (msg.t === 'chat' && msg.m && !msg.m.to) addChat(msg.m); // private messages come from the server only
         else if (msg.t === 'sfx' && (fromHost || (Meet.room.settings || {}).guestsSfx)) {
             if (msg.yt && Meet.yt) {
                 Meet.yt.sfx({ yt: msg.yt, s: msg.s, e: msg.e, title: msg.title });
@@ -867,7 +905,7 @@
                 playSfxLocal(msg.key || (msg.url ? { url: msg.url } : null), msg.name);
             }
         }
-        else if (msg.t === 'react' && msg.e) S.react(Meet.emoji ? Meet.emoji.clip(msg.e) : Array.from(String(msg.e)).slice(0, 10).join(''), msg.name); // one emoji, a long sequence kept whole
+        else if (msg.t === 'react' && msg.e && (fromHost || (Meet.room.settings || {}).guestsReact !== false)) S.react(Meet.emoji ? Meet.emoji.clip(msg.e) : Array.from(String(msg.e)).slice(0, 10).join(''), msg.name); // one emoji, a long sequence kept whole
         else if (msg.t === 'scene' && fromHost && msg.scene && msg.v > Meet.sceneVersion()) {
             Meet.bumpSceneVersion(msg.v);
             S.apply(msg.scene);
@@ -897,44 +935,148 @@
     // ------------------------------------------------------------------
 
     const chatSeen = new Set();
-    let unread = 0;
+    let unread = 0, unreadPrivate = 0;
     function linkify(text) {
         return esc(text).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)"'])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
     }
+
+    // banned words (the owner's, Settings > Chat, and this room's own, Comments > Banned words): covered
+    // with asterisks in the chat; the server covers them too, this page does it for what comes straight in
+    let bannedKey = null, bannedRe = null;
+    function bannedPattern() {
+        const so = (S.scene && S.scene.social) || {};
+        const words = (C.bannedWords || []).concat(Array.isArray(so.banned) ? so.banned : []).map((w) => String(w).toLowerCase().trim()).filter(Boolean);
+        const key = words.join('\n');
+        if (key === bannedKey) return bannedRe;
+        bannedKey = key;
+        const parts = Array.from(new Set(words)).sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'));
+        try {
+            bannedRe = parts.length ? new RegExp('(?<![\\p{L}\\p{N}])(?:' + parts.join('|') + ')(?![\\p{L}\\p{N}])', 'giu') : null;
+        } catch (e) {
+            bannedRe = parts.length ? new RegExp('\\b(?:' + parts.join('|') + ')\\b', 'gi') : null; // an older browser
+        }
+        return bannedRe;
+    }
+    /** $text with the banned words covered: "****". */
+    Meet.maskBanned = function (text) {
+        const re = bannedPattern();
+        return re ? String(text).replace(re, (w) => '*'.repeat(Math.max(3, Array.from(w).length))) : String(text);
+    };
+
+    // private messages: who I may write to privately, and who wrote to me (a webinar's audience is not in
+    // Meet.people, so the people I wrote with privately are kept here)
+    const contacts = new Map(); // peerId -> {name, host}
+    const hostRole = (p) => !!p && (p.role === 'host' || p.role === 'cohost');
+    function mayWriteTo(peerId, host) {
+        if (Meet.isHost() || host) return true;
+        return !Meet.webinar && Meet.may('guestsPrivate');
+    }
+    function fillChatTo() {
+        const sel = $('mtChatTo'), row = $('mtChatToRow');
+        if (!sel || !row) return;
+        const cur = sel.value;
+        const list = new Map();
+        Meet.people.forEach((p) => {
+            if (p.peerId !== Meet.me.peerId && p.name && mayWriteTo(p.peerId, hostRole(p))) list.set(p.peerId, { name: p.name, host: hostRole(p) });
+        });
+        contacts.forEach((c, id) => {
+            if (!list.has(id) && id !== Meet.me.peerId && mayWriteTo(id, c.host)) list.set(id, c);
+        });
+        const sorted = Array.from(list.entries()).sort((a, b) => (b[1].host - a[1].host) || a[1].name.localeCompare(b[1].name));
+        sel.innerHTML = '<option value="">Everyone</option>' + sorted.map(([id, c]) => '<option value="' + esc(id) + '">' + esc(c.name) + (c.host ? ' (host)' : '') + '</option>').join('');
+        sel.value = cur && list.has(cur) ? cur : '';
+        if (cur && !list.has(cur) && Meet.me.status === 'in') Meet.toast('info', 'Your private chat ended: that person left, or the host turned private messages off.');
+        row.hidden = !sorted.length;
+        chatToChanged();
+    }
+    function chatToChanged() {
+        const sel = $('mtChatTo');
+        const to = sel ? sel.value : '';
+        const name = to && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.replace(/ \(host\)$/, '') : '';
+        $('mtChatForm').classList.toggle('is-private', !!to);
+        $('mtChatToRow').classList.toggle('is-private', !!to);
+        $('mtChatInput').placeholder = to ? 'Private to ' + name : 'Message everyone';
+    }
+    if ($('mtChatTo')) $('mtChatTo').addEventListener('change', () => {
+        chatToChanged();
+        $('mtChatInput').focus();
+    });
+    let peopleTo = '';
+    Meet.on('people', (people) => {
+        const sig = Array.from(people.values(), (p) => p.peerId + p.name + p.role).join('|');
+        if (sig === peopleTo) return;
+        peopleTo = sig;
+        fillChatTo();
+    });
+    Meet.on('role', fillChatTo);
+    Meet.on('joined', () => setTimeout(fillChatTo, 0));
+    /** Write privately to someone (Reply on a private message, or a person's menu). */
+    Meet.chatTo = function (peerId, name) {
+        if (!peerId || peerId === Meet.me.peerId) return;
+        const p = Meet.people.get(peerId);
+        if (!contacts.has(peerId)) contacts.set(peerId, { name: name || (p && p.name) || 'Someone', host: hostRole(p) });
+        fillChatTo();
+        $('mtChatTo').value = peerId;
+        chatToChanged();
+        openSide('chat');
+    };
+
     function addChat(m) {
         const key = m.uid || ('id' + m.id);
         if (chatSeen.has(key)) return;
+        const mine = m.peerId === Meet.me.peerId;
+        const priv = !!m.to;
+        if (priv && !mine && m.to !== Meet.me.peerId) return; // not mine to read (the server never sends it: belt and braces)
         chatSeen.add(key);
         const list = $('mtChatList');
         const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
-        const mine = m.peerId === Meet.me.peerId;
         const el = document.createElement('div');
         if (m.kind === 'system') {
             el.className = 'mt-msg-sys';
             el.textContent = m.body;
         } else {
-            el.className = 'mt-msg' + (mine ? ' mt-mine' : '');
+            el.className = 'mt-msg' + (mine ? ' mt-mine' : '') + (priv ? ' mt-msg-private' : '');
             const time = m.at ? new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
             const file = m.kind === 'file';
+            const body = m.kind === 'chat' ? Meet.maskBanned(m.body) : m.body;
             // a comment from the live video on Facebook or YouTube (the host let them into the chat)
             const from = m.kind === 'social' ? ({ youtube: ['bxl-youtube', 'YouTube'], facebook: ['bxl-facebook-circle', 'Facebook'] })[m.source] || ['bx-broadcast', 'the live video'] : null;
             if (from) el.className += ' mt-msg-social mt-from-' + esc(m.source || 'live');
+            if (priv) {
+                const other = mine ? m.to : m.peerId, p = Meet.people.get(other);
+                // in a webinar only hosts write privately to the audience
+                const host = hostRole(p) || (contacts.get(other) || {}).host === true || (!mine && !!Meet.webinar && !Meet.isHost());
+                contacts.set(other, { name: mine ? (m.toName || (p && p.name) || 'Someone') : m.name, host });
+            }
+            const privTag = priv ? '<span class="mt-msg-priv"><i class="bx bx-lock-alt"></i>' + (mine ? 'Private to ' + esc(m.toName || (contacts.get(m.to) || {}).name || 'them') : 'Private to you') + '</span>' : '';
             el.innerHTML = '<div class="mt-msg-head">' + (from ? '<i class="bx ' + from[0] + '" title="On ' + from[1] + '"></i>' : '') + '<strong>' + esc(mine ? 'You' : m.name) + '</strong><span>' + esc(time) + '</span>'
-                + (Meet.isHost() && !file ? '<button type="button" class="mt-pin" title="Show this message on the stage" data-pin=\'' + esc(JSON.stringify({ name: m.name, body: m.body })) + '\'><i class="bx bx-pin"></i></button>' : '')
-                + '</div>' + (file ? fileCard(m) : '<div class="mt-msg-body' + (Meet.emoji && Meet.emoji.only(m.body, 3) ? ' mt-msg-big' : '') + '">' + linkify(m.body) + '</div>');
+                + (Meet.isHost() && !file && !priv ? '<button type="button" class="mt-pin" title="Show this message on the stage" data-pin=\'' + esc(JSON.stringify({ name: m.name, body })) + '\'><i class="bx bx-pin"></i></button>' : '')
+                + (priv && !mine ? '<button type="button" class="mt-reply" data-chat-reply="' + esc(m.peerId) + '" data-name="' + esc(m.name) + '" title="Reply privately"><i class="bx bx-reply"></i>Reply</button>' : '')
+                + '</div>' + (priv ? '<div class="mt-msg-privtag">' + privTag + '</div>' : '') + (file ? fileCard(m) : '<div class="mt-msg-body' + (Meet.emoji && Meet.emoji.only(body, 3) ? ' mt-msg-big' : '') + '">' + linkify(body) + '</div>');
         }
         list.appendChild(el);
         if (atBottom || mine) list.scrollTop = list.scrollHeight;
+        if (priv) fillChatTo();
         if (sideTab !== 'chat' && m.kind !== 'system' && !mine) {
             unread++;
+            if (priv) unreadPrivate++;
             updateUnread();
         }
     }
     function updateUnread() {
+        if (!unread) unreadPrivate = 0;
         $('mtChatCount').textContent = unread > 9 ? '9+' : unread;
         show('mtChatCount', unread > 0);
         show('mtChatDot', unread > 0);
+        // a private message waiting: the count and the dot turn purple, with a lock
+        $('mtChatCount').classList.toggle('is-private', unreadPrivate > 0);
+        $('mtChatDot').classList.toggle('is-private', unreadPrivate > 0);
+        $('mtChatBtn').title = unreadPrivate > 0 ? 'Chat: a private message for you' : 'Chat';
     }
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-chat-reply]');
+        if (b) Meet.chatTo(b.dataset.chatReply, b.dataset.name);
+    });
     Meet.on('chat', (m) => addChat(m));
 
     // ------------------------------------------------------------------
@@ -1078,8 +1220,31 @@
             Meet.toast('info', 'The host turned the chat off for guests.');
             return;
         }
+        const sel = $('mtChatTo');
+        const to = sel && sel.value ? sel.value : null;
+        if (to && !Meet.people.has(to) && !contacts.has(to)) {
+            Meet.toast('info', 'That person has left: pick someone else, or Everyone.');
+            return;
+        }
         $('mtChatInput').value = '';
-        const m = { uid: Meet.uid('c'), peerId: Meet.me.peerId, name: Meet.me.name, body: body.slice(0, 2000), kind: 'chat', at: Meet.now() };
+        const m = { uid: Meet.uid('c'), peerId: Meet.me.peerId, name: Meet.me.name, body: Meet.maskBanned(body.slice(0, 2000)), kind: 'chat', at: Meet.now() };
+        if (to) {
+            // private: only through the server, which hands it to that one person (never over the data channels)
+            const c = contacts.get(to), p = Meet.people.get(to);
+            Object.assign(m, { to, toName: (p && p.name) || (c && c.name) || '' });
+            addChat(m);
+            Meet.api('chat', { body: m.body, uid: m.uid, to })
+                .then(() => {
+                    Meet.pollSoon();
+                    // a webinar's audience hears from the feed that there is news for them
+                    if (Meet.webinar && Meet.isHost() && !Meet.people.has(to) && Meet.cast) {
+                        if (Meet.cast.mine()) Meet.cast.wake(to);
+                        else Meet.rtc.broadcast({ t: 'wake', peerId: to });
+                    }
+                })
+                .catch((err) => Meet.toast('error', 'Not sent: ' + err.message));
+            return;
+        }
         addChat(m);
         Meet.rtc.broadcast({ t: 'chat', m });
         Meet.api('chat', { body: m.body, uid: m.uid })
@@ -1181,9 +1346,20 @@
             + '<button type="button" class="mt-react-more" data-react-more><i class="bx bx-smile"></i>More emojis</button>';
     }
     function sendReaction(em) {
+        if (!Meet.may('guestsReact')) {
+            Meet.toast('info', Meet.notAllowed.guestsReact);
+            return;
+        }
         S.react(em, Meet.me.name);
         Meet.rtc.broadcast({ t: 'react', e: em, name: Meet.me.name });
     }
+    // reactions turned off: the menu does not open, the button says why
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('#mtReactBtn') || Meet.may('guestsReact')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        Meet.toast('info', Meet.notAllowed.guestsReact);
+    }, true);
     document.addEventListener('click', (e) => {
         if (e.target.closest('[data-react-more]') && Meet.emoji) {
             // any emoji as a reaction: the full picker (meet-emoji.js) opens over the React button
@@ -1352,8 +1528,9 @@
 
     function personActions(p, self) {
         if (!Meet.isHost()) {
-            // anyone can fix their own name
-            return self ? '<button class="mt-icon-btn" type="button" data-person="rename" data-peer="' + esc(p.peerId) + '" title="Change your name"><i class="bx bx-edit-alt"></i></button>' : '';
+            // anyone can fix their own name (unless the host turned that off); write privately to a host, or to a guest when allowed
+            if (self) return Meet.may('guestsRename') ? '<button class="mt-icon-btn" type="button" data-person="rename" data-peer="' + esc(p.peerId) + '" title="Change your name"><i class="bx bx-edit-alt"></i></button>' : '';
+            return mayWriteTo(p.peerId, hostRole(p)) ? '<button class="mt-icon-btn" type="button" data-person="private" data-peer="' + esc(p.peerId) + '" title="Write privately to ' + esc(p.name) + '"><i class="bx bx-message-rounded-dots"></i></button>' : '';
         }
         const sc = S.scene;
         const key = p.peerId;
@@ -1366,6 +1543,7 @@
             ['lower', lower ? 'Hide name on screen' : 'Show name on screen', 'bx-id-card'],
         ];
         if (!self) {
+            items.unshift(['private', 'Write privately', 'bx-message-rounded-dots']);
             if (!p.watching) items.push(['mute', 'Mute', 'bx-microphone-off']);
             if (C.isOwner || Meet.me.role === 'host') items.push([p.role === 'cohost' ? 'uncohost' : 'cohost', p.role === 'cohost' ? 'Remove co-host' : 'Make co-host', 'bx-crown']);
             items.push(['remove', 'Remove from the ' + (Meet.webinar ? 'webinar' : 'meeting'), 'bx-user-x']);
@@ -1398,10 +1576,17 @@
         if (Meet.isHost()) {
             const st = Meet.room.settings || {};
             const sw = (key, label) => '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSet_' + key + '" data-setting="' + key + '"' + (st[key] ? ' checked' : '') + '><label class="form-check-label" for="mtSet_' + key + '">' + label + '</label></div>';
+            // what guests may do, in groups: Joining · Talking & video · Chat · Sharing
+            const group = (title, items) => '<div class="mt-set-group"><div class="mt-set-title">' + title + '</div>' + items + '</div>';
+            const onStage = Meet.webinar ? ' on the stage' : '';
             html += '<div class="mt-sec-title mt-2">Room</div><div class="mt-settings">'
-                + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSetLock" data-lock="1"' + (Meet.room.locked ? ' checked' : '') + '><label class="form-check-label" for="mtSetLock">Lock the ' + (Meet.webinar ? 'webinar' : 'meeting') + ' (nobody new can join)</label></div>'
-                + sw('lobby', 'Guests wait until a host lets them in') + sw('guestsScreen', 'Guests can share their screen') + sw('guestsSfx', 'Guests can play sound effects')
-                + sw('guestsChat', 'Guests can chat') + sw('guestsFiles', 'Guests can share files in the chat') + sw('guestsDraw', 'Guests can draw on the whiteboard') + '</div>';
+                + group('Joining', '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSetLock" data-lock="1"' + (Meet.room.locked ? ' checked' : '') + '><label class="form-check-label" for="mtSetLock">Lock the ' + (Meet.webinar ? 'webinar' : 'meeting') + ' (nobody new can join)</label></div>'
+                    + sw('lobby', 'Guests wait until a host lets them in') + (Meet.webinar ? '' : sw('muteOnEntry', 'Guests join with their microphone off')) + sw('guestsRename', 'Guests can change their name'))
+                + group('Talking & video', sw('guestsUnmute', 'Guests' + onStage + ' can turn their microphone on') + sw('guestsCamera', 'Guests' + onStage + ' can turn their camera on')
+                    + sw('guestsHand', 'Guests can raise their hand') + sw('guestsReact', 'Guests can send reactions') + sw('guestsSfx', 'Guests can play sound effects'))
+                + group('Chat', sw('guestsChat', 'Guests can chat') + (Meet.webinar ? '' : sw('guestsPrivate', 'Guests can write privately to each other')) + sw('guestsFiles', 'Guests can share files in the chat'))
+                + group('Sharing', sw('guestsScreen', 'Guests' + onStage + ' can share their screen') + sw('guestsDraw', 'Guests can draw on the whiteboard'))
+                + '</div>';
         }
         box.innerHTML = html;
         $('mtWaitBadge').textContent = Meet.waiting.length;
@@ -1511,6 +1696,10 @@
             openRename(key);
             return;
         }
+        if (action === 'private') {
+            Meet.chatTo(key, Meet.personName ? Meet.personName(key) : '');
+            return;
+        }
         if (action === 'circle') {
             const hit = S.hitboxes.slice().reverse().find((h) => h.key === key);
             if (hit && Meet.arrange) Meet.arrange.circle(hit, !hit.circle);
@@ -1564,6 +1753,10 @@
     function openRename(peerId) {
         const self = peerId === Meet.me.peerId;
         if (!self && !Meet.isHost()) return;
+        if (self && !Meet.may('guestsRename')) {
+            Meet.toast('info', Meet.notAllowed.guestsRename);
+            return;
+        }
         const p = self ? { name: Meet.me.name, headline: Meet.me.headline } : Meet.people.get(peerId);
         if (!p) {
             Meet.toast('info', 'That person has left the meeting.');

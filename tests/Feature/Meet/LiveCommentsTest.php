@@ -142,6 +142,27 @@ class LiveCommentsTest extends TestCase
         $this->comments()->assertOk()->assertJsonPath('data.comments.*.hidden', [false, true, true, true]);
     }
 
+    public function test_meetlys_starter_list_hides_comments_until_the_owner_changes_it(): void
+    {
+        $this->hostChooses(['toChat' => true]);
+        $this->liveOn($this->youtube());
+        $this->fakeYouTubeChat([['m1', 'Ana', 'Hello everyone'], ['m2', 'Troll', 'putangina mo'], ['m3', 'Bot', 'Free bitcoin here']]);
+
+        $this->comments()->assertOk()->assertJsonPath('data.comments.*.hidden', [false, true, true]);
+        $this->assertSame(['Hello everyone'], MeetMessage::where('kind', 'social')->pluck('body')->all());
+    }
+
+    public function test_the_owners_own_banned_words_and_the_rooms_count_together(): void
+    {
+        $this->host->forceFill(['chat_banned_words' => ['hello']])->save();
+        $this->hostChooses(['toChat' => true, 'banned' => ['bitcoin']]);
+        $this->liveOn($this->youtube());
+        $this->fakeYouTubeChat([['m1', 'Ana', 'Hello everyone'], ['m2', 'Troll', 'putangina mo'], ['m3', 'Bot', 'Free bitcoin here']]);
+
+        $this->comments()->assertOk()->assertJsonPath('data.comments.*.hidden', [true, false, true]);
+        $this->assertSame(['putangina mo'], MeetMessage::where('kind', 'social')->pluck('body')->all());
+    }
+
     public function test_comments_stay_out_of_the_chat_unless_the_host_wants_them_there(): void
     {
         $this->liveOn($this->youtube());

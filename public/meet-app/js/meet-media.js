@@ -756,6 +756,7 @@
         syncCamStream();
     };
     M.setMic = async function (on) {
+        if (on && Meet.may && !Meet.may('guestsUnmute')) throw new Error(Meet.notAllowed.guestsUnmute);
         if (on && !M.micRaw) {
             M.micOn = true;
             try {
@@ -804,6 +805,7 @@
         return stream;
     };
     M.setCam = async function (on) {
+        if (on && Meet.may && !Meet.may('guestsCamera')) throw new Error(Meet.notAllowed.guestsCamera);
         if (on) {
             try {
                 await M.openCam();

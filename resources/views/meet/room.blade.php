@@ -173,6 +173,11 @@
                 <div class="mt-pane" data-pane="chat">
                     <div class="mt-chat" id="mtChatList" aria-live="polite"></div>
                     <div class="mt-upload" id="mtUpload" role="status" hidden></div>
+                    <div class="mt-chat-to" id="mtChatToRow" hidden>
+                        <i class="bx bx-lock-alt" aria-hidden="true"></i>
+                        <label for="mtChatTo">To</label>
+                        <select class="form-select form-select-sm" id="mtChatTo"><option value="">Everyone</option></select>
+                    </div>
                     <form class="mt-chat-form" id="mtChatForm">
                         <label class="btn btn-outline-light mt-attach" id="mtAttach" title="Share a file (up to 25 MB)" aria-label="Share a file"><i class="bx bx-paperclip"></i><input type="file" id="mtFileInput" class="mt-visually-hidden" tabindex="-1"></label>
                         <button type="button" class="btn btn-outline-light mt-emoji-btn" id="mtEmojiBtn" title="Emoji" aria-label="Add an emoji" aria-haspopup="dialog" aria-expanded="false"><i class="bx bx-smile"></i></button>

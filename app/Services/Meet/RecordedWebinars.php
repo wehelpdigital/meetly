@@ -497,13 +497,13 @@ final class RecordedWebinars
     }
 
     /**
-     * The chat of this run: its last lines, about 12 KB at most.
+     * The chat of this run (not the private messages): its last lines, about 12 KB at most.
      *
      * @return list<array<string, mixed>>
      */
     private static function recentChat(MeetRoom $room, MeetSession $s): array
     {
-        $lines = MeetMessage::active()->with('media')->where('roomId', $room->id)
+        $lines = MeetMessage::active()->forEveryone()->with('media')->where('roomId', $room->id)
             ->where('created_at', '>=', $s->startedAt->copy()->subSecond())
             ->orderByDesc('id')->limit(self::CHAT_LINES)->get();
         $out = [];

@@ -244,6 +244,27 @@ class RecordedWebinarsTest extends TestCase
         $this->assertSame('live', $this->liveRun($room)->castState);
     }
 
+    public function test_a_private_message_to_the_hosts_stays_out_of_the_feed(): void
+    {
+        $room = $this->recordedWebinar(startsIn: 60, seconds: 600);
+        $host = $this->joinAsHost($room);
+        $ana = $this->joinAsGuest($room, 'Ana');
+        $this->travel(5)->seconds();
+
+        $this->postJson(route('meet-api.chat'), ['body' => 'My order number is 1234', 'to' => $host['peerId']], $this->peerHeaders($ana))
+            ->assertOk();
+        $this->travel(3)->seconds();
+        $this->chat($ana, 'Hello from Cebu!');
+        $this->travel(3)->seconds();
+        $this->poll($ana)->assertOk();
+
+        // the whole audience reads the feed: the line for everyone is in it, the private one is not
+        $bodies = array_column($this->feed($room)['chat'], 'body');
+        $this->assertContains('Hello from Cebu!', $bodies);
+        $this->assertNotContains('My order number is 1234', $bodies);
+        $this->assertStringNotContainsString('1234', (string) json_encode($this->feed($room)));
+    }
+
     public function test_it_ends_with_its_video_and_nobody_new_comes_in(): void
     {
         $room = $this->recordedWebinar(startsIn: 60, seconds: 600);

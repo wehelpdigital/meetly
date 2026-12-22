@@ -26,7 +26,7 @@ use Illuminate\Notifications\Notifiable;
  * person chooses one). Two-step sign-in (App\Services\Account\TwoFactor) asks for a code after either:
  * from an authenticator app (two_factor_confirmed_at) or by e-mail (two_factor_email_at), or a recovery code.
  */
-#[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'last_seen_at', 'axis_synced_at'])]
+#[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'chat_banned_words', 'last_seen_at', 'axis_synced_at'])]
 #[Hidden(['password', 'remember_token', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -48,6 +48,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'last_seen_at' => 'datetime',
             'axis_synced_at' => 'datetime',
             'brand' => 'array',
+            'chat_banned_words' => 'array',
             'is_admin' => 'boolean',
             'password_unset' => 'boolean',
             'two_factor_secret' => 'encrypted',

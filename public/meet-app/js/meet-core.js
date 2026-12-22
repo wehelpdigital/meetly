@@ -207,6 +207,21 @@
     };
 
     Meet.isHost = () => Meet.me.role === 'host' || Meet.me.role === 'cohost';
+    /**
+     * May I do this now (settings.guestsUnmute, guestsCamera, guestsHand, guestsReact, guestsRename,
+     * guestsPrivate...)? Hosts and co-hosts always; a guest unless the host turned it off. Before I am in
+     * (the preview), anything goes.
+     */
+    Meet.may = (key) => Meet.isHost() || Meet.me.status !== 'in' || (Meet.room.settings || {})[key] !== false;
+    /** Why a guest may not, in a few words. */
+    Meet.notAllowed = {
+        guestsUnmute: 'The host turned microphones off for guests.',
+        guestsCamera: 'The host turned cameras off for guests.',
+        guestsHand: 'The host turned off raised hands.',
+        guestsReact: 'The host turned off reactions.',
+        guestsRename: 'The host turned off name changes for guests.',
+        guestsPrivate: 'The host turned off private messages between guests. You can still write to the hosts.',
+    };
 
     Meet.api = async function (name, body, method) {
         const url = (C.api || {})[name];

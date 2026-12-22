@@ -21,6 +21,33 @@
         <input type="checkbox" name="guestsScreen" value="1" class="checkbox mt-0.5" x-model="form.guestsScreen">
         <span class="text-sm"><span class="font-semibold text-ink-900">Guests {{ $noun === 'webinar' ? 'on the stage ' : '' }}may share their screen</span></span>
     </label>
+
+    {{-- what guests may do: also switched on and off in the room (People > Room) --}}
+    @php
+        $onStage = $noun === 'webinar' ? ' on the stage' : '';
+        $guestControls = array_filter([
+            'guestsUnmute' => ['Guests'.$onStage.' may turn their microphone on', 'Off: only hosts talk. Microphones that are on go off.'],
+            'guestsCamera' => ['Guests'.$onStage.' may turn their camera on', 'Off: cameras that are on go off.'],
+            'guestsHand' => ['Guests may raise their hand', null],
+            'guestsReact' => ['Guests may send reactions', 'The emojis that float over the stage.'],
+            'guestsRename' => ['Guests may change their name', null],
+            'guestsPrivate' => $noun === 'webinar' ? null : ['Guests may write privately to each other', 'They can always write privately to you and your co-hosts.'],
+        ]);
+    @endphp
+    <details class="group border-t border-ink-100 pt-3">
+        <summary class="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-ink-900">
+            <x-lucide-chevron-right class="size-4 text-ink-500 transition group-open:rotate-90" /> More guest controls
+        </summary>
+        <div class="mt-3 space-y-3">
+            @foreach ($guestControls as $key => [$label, $hint])
+                <label class="flex items-start gap-3">
+                    <input type="hidden" name="{{ $key }}" value="0">
+                    <input type="checkbox" name="{{ $key }}" value="1" class="checkbox mt-0.5" x-model="form.{{ $key }}">
+                    <span class="text-sm"><span class="font-semibold text-ink-900">{{ $label }}</span>@if ($hint)<span class="block text-ink-600">{{ $hint }}</span>@endif</span>
+                </label>
+            @endforeach
+        </div>
+    </details>
 </div>
 
 <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
