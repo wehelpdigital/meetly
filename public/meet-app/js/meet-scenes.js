@@ -1023,7 +1023,7 @@
             if (from || !live) S.drawLowers(g, t, P, Array.from(f.drawn.values()).map((d) => d.src));
         }
         // tiles of People boxes no longer drawn are let go
-        for (const key of Array.from(S.tiles.keys())) if (key.indexOf('pv|') !== 0 && !f.seen.has(key)) S.tiles.delete(key);
+        for (const key of Array.from(S.tiles.keys())) if (key.indexOf('pv|') !== 0 && key.indexOf('ov|') !== 0 && !f.seen.has(key)) S.tiles.delete(key);
         S.hitboxes = f.hits;
         const W = S.W, H = S.H;
         const targets = {};
@@ -1078,6 +1078,36 @@
         });
         for (const key of Array.from(S.tiles.keys())) if (key.indexOf('pv|') === 0 && !f.seen.has(key)) S.tiles.delete(key);
         return f.missing;
+    };
+
+    /**
+     * The Studio's "Outside" view (meet-studio.js): a scene's sources that reach past the stage's edges, drawn as they would
+     * look with the stage at ox, oy (SW x SH). The caller clips the stage itself away. No scene: let go of what it drew.
+     */
+    SC.drawOverflow = function (g, scene, ox, oy, SW, SH) {
+        const items = ((scene && scene.items) || []).filter((it) => !it.hide && DRAW[it.t] && (it.x < 0 || it.y < 0 || it.x + it.w > 1 || it.y + it.h > 1));
+        const f = newFrame(S.sources(), true);
+        if (items.length) {
+            const now = performance.now(), t = Meet.stageT();
+            const live = SC.live(), isLive = !!live && live.id === scene.id;
+            const base = isLive ? (S.scene.tr ? S.scene.tr.at || 0 : 0) : pvScene === scene.id ? pvBase : t;
+            f.t = t;
+            f.now = now;
+            SC.withLook(isLive ? null : scene.st, () => {
+                f.P = { width: S.W, height: S.H, themeId: S.scene.themeId || C.themeId, tracks: [], background: null };
+                const keep = R ? R.current : null;
+                if (R) R.current = f.P;
+                g.save();
+                g.transform(SW / S.W, 0, 0, SH / S.H, ox, oy);
+                try {
+                    drawItems(g, Object.assign({}, scene, { items }), f, base, { prefix: 'ov|' });
+                } finally {
+                    g.restore();
+                    if (R) R.current = keep;
+                }
+            });
+        }
+        for (const key of Array.from(S.tiles.keys())) if (key.indexOf('ov|') === 0 && !f.seen.has(key)) S.tiles.delete(key);
     };
 
     // ------------------------------------------------------------------

@@ -37,7 +37,7 @@
     const round = SC.round;
     const PREF = 'meet:studio';
     const prefs = (function () {
-        const def = { tr: 'fade', dur: 0.6, studio: false, ruler: false, grid: false, outside: false, seats: true, open: { scenes: 1, sources: 1, mixer: 0 } };
+        const def = { tr: 'fade', dur: 0.6, studio: false, ruler: false, grid: false, gridKind: 'thirds', outside: false, seats: true, open: { scenes: 1, sources: 1, mixer: 0 } };
         try {
             const p = Object.assign(def, JSON.parse(localStorage.getItem(PREF) || '{}'));
             p.open = Object.assign({ scenes: 1, sources: 1, mixer: 0 }, p.open || {});
@@ -574,9 +574,31 @@
         prefs[k] = !prefs[k];
         savePrefs();
         if (k !== 'seats' && prefs[k] && !ST.editing && !phone()) ST.editing = true; // the aids show while editing on the stage
+        if (k === 'outside' && !prefs[k] && SC.drawOverflow) SC.drawOverflow(null); // let go of what it drew
         renderSoon();
         updateLayer();
         fitStageSoon();
+    }
+    /** The People layout (grid, speaker, ...): the scene's own; a People box set to its own layout follows it again. */
+    function setPeopleLayout(k) {
+        if (!(Meet.LAYOUTS || []).some(([key]) => key === k) || !Meet.editLook) return;
+        const was = (Meet.lookView && Meet.lookView().layout) || 'auto';
+        Meet.editLook((sc) => (sc.layout = k));
+        for (const it of edited().items || []) {
+            if (it.t === 'people' && it.lay) mutate(it.id, (x) => delete x.lay, true);
+        }
+        if (k === 'free' && was !== 'free') Meet.toast('info', 'Drag pictures on the stage to move them; drag a corner or an edge to resize them into any shape.');
+        renderSoon();
+    }
+    /** The grid shows one kind of lines at a time: thirds, quarters, small squares or just the middle. */
+    function setGridKind(k) {
+        if (!GRID_KINDS.some(([key]) => key === k)) return;
+        prefs.gridKind = k;
+        prefs.grid = true;
+        savePrefs();
+        if (!ST.editing && !phone()) ST.editing = true;
+        renderSoon();
+        updateLayer();
     }
     const fitStageSoon = () => requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
 
@@ -1000,11 +1022,25 @@
         if (!phone()) {
             const aid = (k, icon, label, tip) => '<button type="button" data-pro="aid" data-k="' + k + '" class="' + (prefs[k] ? 'active' : '') + '" aria-pressed="' + !!prefs[k] + '" title="' + esc(tip) + '"><i class="bx ' + icon + '"></i>' + label + '</button>';
             h += '<div class="mt-pro-aids" role="group" aria-label="Helpers while you place things (only you see them)">'
-                + aid('ruler', 'bx-ruler', 'Ruler', 'Rulers along the stage’s edges, in pixels')
-                + aid('grid', 'bx-grid', 'Grid', 'A grid with the thirds and the middle; sources snap to it')
+                + aid('ruler', 'bx-ruler', 'Ruler', 'Rulers along the stage’s top and left edges, in pixels')
+                + aid('grid', 'bx-grid', 'Grid', 'Lines to place things by; sources snap to them. Pick the kind below')
                 + aid('outside', 'bx-expand', 'Outside', 'Show what goes past the stage’s edges (it is cut off in the video)')
                 + aid('seats', 'bx-user-pin', 'Empty seats', 'Show where each person will appear while their seat is empty')
                 + '</div>';
+            if (prefs.grid) {
+                const gk = gridKind();
+                h += '<div class="mt-pro-gridkind" role="group" aria-label="Which grid">'
+                    + GRID_KINDS.map(([k, label, tip]) => '<button type="button" data-pro="grid-kind" data-k="' + k + '" class="' + (gk === k ? 'active' : '') + '" aria-pressed="' + (gk === k) + '" title="' + esc(tip) + '">' + gridIcon(k) + '<span>' + label + '</span></button>').join('')
+                    + '</div>';
+            }
+            // how everyone is arranged in the People box: here, with the rest of the scene's design (one place for it)
+            if ((sc.items || []).some((it) => it.t === 'people' && !it.hide)) {
+                const cur = (Meet.lookView && Meet.lookView().layout) || 'auto';
+                h += '<div class="mt-pro-sub">People layout</div><div class="mt-layouts mt-pro-lays" role="group" aria-label="How everyone is arranged in the People box">'
+                    + (Meet.LAYOUTS || []).map(([k, l, i]) => '<button type="button" class="mt-lay' + (cur === k ? ' active' : '') + '" data-pro="people-lay" data-k="' + k + '" aria-pressed="' + (cur === k) + '"><i class="bx ' + i + '"></i><span>' + esc(l) + '</span></button>').join('')
+                    + '</div>';
+                if (cur === 'free') h += '<div class="mt-pro-note"><i class="bx bx-move"></i> With “Edit on the stage” off, drag a picture on the stage to move it, or a corner or an edge to resize it. <button type="button" class="mt-pro-link" data-free-reset="1">Put everyone back</button></div>';
+            }
         }
         h += '<div class="mt-pro-sub">Add a source</div><div class="mt-pro-add">'
             + ADD.filter(([t]) => (t !== 'img' && t !== 'video') || canLibrary()).concat(Object.keys(SC.TYPES).filter((t) => SC.TYPES[t].add && !ADD.some(([k]) => k === t)).map((t) => [t, SC.TYPES[t].label])).map(([t, l]) => '<button type="button" data-pro="add" data-t="' + t + '"><i class="bx ' + SC.TYPES[t].icon + '"></i>' + esc(l) + '</button>').join('')
@@ -1062,7 +1098,7 @@
         box.innerHTML = h + '</div>';
     }
 
-    const LAYS = [['', 'The room’s layout'], ['auto', 'Automatic'], ['grid', 'Grid'], ['speaker', 'Speaker + strip'], ['side', 'Side by side'], ['screen', 'Screen + people'], ['pip', 'Picture in picture'], ['solo', 'One person'], ['free', 'Free (drag pictures)']];
+    const LAYS = [['', 'Same as the People layout'], ['auto', 'Automatic'], ['grid', 'Grid'], ['speaker', 'Speaker + strip'], ['side', 'Side by side'], ['screen', 'Screen + people'], ['pip', 'Picture in picture'], ['solo', 'One person'], ['free', 'Free (drag pictures)']];
     let propsStale = false;
     /** A field being typed in, slid or picked from (redrawing the form then would take it away). */
     const busyField = (box) => {
@@ -1243,6 +1279,8 @@
             case 'add-seat': addSeat(); break;
             case 'canvas': setCanvas(b.dataset.k); break;
             case 'aid': toggleAid(b.dataset.k); break;
+            case 'grid-kind': setGridKind(b.dataset.k); break;
+            case 'people-lay': setPeopleLayout(b.dataset.k); break;
             case 'pick-close': ST.pick = null; renderPick(); break;
             case 'pick': useMedia(b.dataset.mid, b.dataset.name); break;
             case 'replace': openPicker(b.dataset.k === 'video' ? 'video' : 'image', ST.sel); break;
@@ -1520,11 +1558,17 @@
         const ghosts = LY.ghostsOnly = ghostsWanted();
         layer.hidden = !(showPv || editing || ghosts);
         layer.classList.toggle('is-editing', editing);
-        const outside = editing && !!prefs.outside;
-        layer.classList.toggle('is-outside', outside);
-        if (document.body.classList.contains('mt-edit-outside') !== outside) {
-            document.body.classList.toggle('mt-edit-outside', outside);
-            fitStageSoon(); // the stage makes room for the margin around it
+        // the margin around the stage while editing: room for the rulers, or the "Outside" view
+        const mg = margin(), mk = mg.f + ',' + mg.m, roomy = !!(mg.f || mg.m);
+        layer.classList.toggle('is-margin', roomy);
+        if (LY.mk !== mk) {
+            LY.mk = mk;
+            const side = 'calc(' + (-mg.f * 100) + '% - ' + mg.m + 'px)', size = 'calc(' + (100 + 200 * mg.f) + '% + ' + 2 * mg.m + 'px)';
+            Object.assign(LY.ed.style, roomy ? { left: side, top: side, width: size, height: size } : { left: '', top: '', width: '', height: '' });
+            document.body.classList.toggle('mt-edit-margin', roomy);
+            if (roomy) document.body.dataset.mtPad = mk;
+            else delete document.body.dataset.mtPad;
+            fitStageSoon(); // the stage makes room for the margin around it (meet-ui.js fitStage)
         }
         if (ghosts && LY.ed.width) LY.ed.getContext('2d').clearRect(0, 0, LY.ed.width, LY.ed.height);
         LY.pv.hidden = !showPv;
@@ -1580,15 +1624,50 @@
     // edges, and where each person will appear while their seat is empty
     // ------------------------------------------------------------------
 
-    const PAD = 0.12; // "Outside": the editing layer reaches this far past each edge (a share of the stage)
-    const pad = () => (ST.editing && prefs.outside && !phone() ? PAD : 0);
-    /** Grid lines (fractions of the stage): a cell of about 1/16 of the stage's long side. */
-    function gridLines() {
-        const cell = Math.max(S.W, S.H) / 16;
-        const xs = [], ys = [];
-        for (let x = cell; x < S.W - 1; x += cell) xs.push(x / S.W);
-        for (let y = cell; y < S.H - 1; y += cell) ys.push(y / S.H);
-        return { xs, ys };
+    const OUTSIDE = 0.12; // "Outside": the editing layer reaches this far past each edge (a share of the stage)
+    const RULER = 20; // the rulers' thickness, in screen pixels: they sit in a margin just outside the stage
+    /** The margin around the stage while editing: f, a share of the stage on each side, plus m screen pixels. */
+    function margin() {
+        if (!ST.editing || phone() || !inRoom || !Meet.isHost()) return { f: 0, m: 0 };
+        if (prefs.outside) return { f: OUTSIDE, m: 0 };
+        return { f: 0, m: prefs.ruler ? RULER : 0 };
+    }
+    /** Where the stage sits on the editing canvas (cw x ch; k: its pixels per screen pixel). */
+    function geo(cw, ch, k) {
+        const { f, m } = margin(), M = m * k;
+        const SW = (cw - 2 * M) / (1 + 2 * f), SH = (ch - 2 * M) / (1 + 2 * f);
+        return { SW, SH, ox: f * SW + M, oy: f * SH + M };
+    }
+    const GRID_KINDS = [
+        ['thirds', 'Thirds', 'Lines at the thirds, across and down: a classic guide for placing people and words'],
+        ['quarters', 'Quarters', 'Lines at a quarter, the middle and three quarters'],
+        ['squares', 'Squares', 'Small even squares, for lining things up exactly'],
+        ['middle', 'Middle', 'Just the middle, across and down'],
+    ];
+    const gridKind = () => (GRID_KINDS.some(([k]) => k === prefs.gridKind) ? prefs.gridKind : 'thirds');
+    /** One kind of grid's lines, as fractions of a stage of aw x ah (squares: n across the long side). */
+    function gridFracs(kind, aw, ah, n) {
+        if (kind === 'quarters') return { xs: [0.25, 0.5, 0.75], ys: [0.25, 0.5, 0.75] };
+        if (kind === 'middle') return { xs: [0.5], ys: [0.5] };
+        if (kind === 'squares') {
+            const cell = Math.max(aw, ah) / (n || 16), xs = [], ys = [];
+            for (let x = cell; x < aw - cell * 0.1; x += cell) xs.push(x / aw);
+            for (let y = cell; y < ah - cell * 0.1; y += cell) ys.push(y / ah);
+            return { xs, ys };
+        }
+        return { xs: [1 / 3, 2 / 3], ys: [1 / 3, 2 / 3] };
+    }
+    /** The chosen grid's lines (fractions of the stage): what is drawn is what sources snap to. */
+    const gridLines = () => gridFracs(gridKind(), S.W, S.H);
+    /** A small picture of a grid for its button, in the stage's own shape. */
+    function gridIcon(kind) {
+        const ar = S.W / S.H, H = 18, W = Math.round(Math.max(12, Math.min(32, H * ar))), h = ar >= 1 ? Math.round(Math.min(H, W / ar)) : H;
+        const { xs, ys } = gridFracs(kind, W, h, 8);
+        const dash = kind === 'middle' ? ' stroke-dasharray="2.5 2"' : '';
+        const d = xs.map((x) => 'M' + (x * W).toFixed(1) + ' 0V' + h).concat(ys.map((y) => 'M0 ' + (y * h).toFixed(1) + 'H' + W)).join('');
+        return '<svg viewBox="-1 -1 ' + (W + 2) + ' ' + (h + 2) + '" width="' + (W + 2) + '" height="' + (h + 2) + '" aria-hidden="true">'
+            + '<rect x="0" y="0" width="' + W + '" height="' + h + '" rx="2.5" fill="currentColor" fill-opacity=".08" stroke="currentColor" stroke-opacity=".5"/>'
+            + '<path d="' + d + '" stroke="currentColor" stroke-width="1"' + dash + ' fill="none"/></svg>';
     }
     /** An empty seat: a dashed box (or circle) with a person's outline, "Person 2 · appears here". */
     function drawGhost(g, it, r, dpr) {
@@ -1635,106 +1714,138 @@
         }
         g.restore();
     }
-    function drawRulers(g, cw, ch, p, dpr, sel) {
-        const SW = cw / (1 + 2 * p), SH = ch / (1 + 2 * p), ox = p * SW, oy = p * SH;
+    function drawRulers(g, G, dpr, sel) {
+        const { SW, SH, ox, oy } = G;
         const rw = refW(), rh = refH();
-        const T = 18 * dpr; // the rulers' thickness
+        const T = RULER * dpr; // they sit just outside the stage, never over it
         const steps = [10, 20, 25, 50, 100, 200, 250, 500, 1000];
         const major = steps.find((st) => (st * SW) / rw >= 64 * dpr) || 1000;
         const minor = major / (major % 25 === 0 && major !== 50 ? 5 : 2);
-        // inside the stage when there is no margin, in the margin when "Outside" is on
-        const top = p ? oy - T : oy, left = p ? ox - T : ox;
+        const top = oy - T, left = ox - T;
         g.save();
-        g.fillStyle = 'rgba(12,13,30,.86)';
+        g.fillStyle = 'rgba(17,18,40,.96)';
         g.fillRect(ox, top, SW, T);
         g.fillRect(left, oy, T, SH);
+        g.fillRect(left, top, T, T); // the corner where they meet
         if (sel) {
-            g.fillStyle = 'rgba(139,120,255,.55)';
-            g.fillRect(ox + sel.x * SW, top, sel.w * SW, T);
-            g.fillRect(left, oy + sel.y * SH, T, sel.h * SH);
+            // the chosen source's place, kept to the rulers' length when it reaches past the edges
+            g.fillStyle = 'rgba(139,120,255,.6)';
+            const x0 = Math.max(0, sel.x), x1 = Math.min(1, sel.x + sel.w), y0 = Math.max(0, sel.y), y1 = Math.min(1, sel.y + sel.h);
+            if (x1 > x0) g.fillRect(ox + x0 * SW, top, (x1 - x0) * SW, T);
+            if (y1 > y0) g.fillRect(left, oy + y0 * SH, T, (y1 - y0) * SH);
         }
         g.strokeStyle = 'rgba(255,255,255,.55)';
-        g.fillStyle = 'rgba(255,255,255,.85)';
+        g.fillStyle = 'rgba(255,255,255,.88)';
         g.lineWidth = Math.max(1, dpr);
         g.font = '600 ' + Math.round(9 * dpr) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-        g.textBaseline = 'top';
         g.textAlign = 'left';
         g.beginPath();
+        g.textBaseline = 'top';
         for (let v = 0; v <= rw + 0.5; v += minor) {
             const X = ox + (v / rw) * SW, isMajor = Math.abs(v / major - Math.round(v / major)) < 1e-6;
             g.moveTo(X, top + T);
-            g.lineTo(X, top + T - (isMajor ? T * 0.55 : T * 0.25));
-            if (isMajor && v > 0 && v < rw) g.fillText(String(Math.round(v)), X + 2 * dpr, top + 1 * dpr);
+            g.lineTo(X, top + T - (isMajor ? T * 0.5 : T * 0.22));
+            const lab = String(Math.round(v));
+            // a number that would run past the end is left out, not cut
+            if (isMajor && v > 0 && X + 2 * dpr + g.measureText(lab).width <= ox + SW - 2 * dpr) g.fillText(lab, X + 2 * dpr, top + 2 * dpr);
         }
+        g.textBaseline = 'bottom';
         for (let v = 0; v <= rh + 0.5; v += minor) {
             const Y = oy + (v / rh) * SH, isMajor = Math.abs(v / major - Math.round(v / major)) < 1e-6;
             g.moveTo(left + T, Y);
-            g.lineTo(left + T - (isMajor ? T * 0.55 : T * 0.25), Y);
-            if (isMajor && v > 0 && v < rh) {
+            g.lineTo(left + T - (isMajor ? T * 0.5 : T * 0.22), Y);
+            const lab = String(Math.round(v));
+            if (isMajor && v > 0 && Y + 2 * dpr + g.measureText(lab).width <= oy + SH - 2 * dpr) {
                 g.save();
-                g.translate(left + 1 * dpr, Y + 2 * dpr);
+                g.translate(left + 2 * dpr, Y + 2 * dpr);
                 g.rotate(Math.PI / 2);
-                g.fillText(String(Math.round(v)), 0, -T + 2 * dpr);
+                g.fillText(lab, 0, 0);
                 g.restore();
             }
         }
         g.stroke();
+        // the corner says what the numbers count
+        g.fillStyle = 'rgba(255,255,255,.5)';
+        g.font = '700 ' + Math.round(8 * dpr) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('px', left + T / 2, top + T / 2);
         g.restore();
     }
-    function drawGrid(g, cw, ch, p, dpr) {
-        const SW = cw / (1 + 2 * p), SH = ch / (1 + 2 * p), ox = p * SW, oy = p * SH;
-        const { xs, ys } = gridLines();
+    /** The chosen grid, one kind at a time, with a dark edge under each line so it shows on light and dark pictures alike. */
+    function drawGrid(g, G, dpr) {
+        const { SW, SH, ox, oy } = G;
+        const { xs, ys } = gridLines(), kind = gridKind();
         g.save();
-        g.lineWidth = Math.max(1, dpr);
-        g.strokeStyle = 'rgba(255,255,255,.16)';
         g.beginPath();
         for (const x of xs) {
-            g.moveTo(ox + x * SW, oy);
-            g.lineTo(ox + x * SW, oy + SH);
+            const X = Math.round(ox + x * SW) + 0.5;
+            g.moveTo(X, oy);
+            g.lineTo(X, oy + SH);
         }
         for (const y of ys) {
-            g.moveTo(ox, oy + y * SH);
-            g.lineTo(ox + SW, oy + y * SH);
+            const Y = Math.round(oy + y * SH) + 0.5;
+            g.moveTo(ox, Y);
+            g.lineTo(ox + SW, Y);
         }
+        if (kind === 'middle') g.setLineDash([7 * dpr, 5 * dpr]);
+        const fine = kind === 'squares';
+        g.lineWidth = (fine ? 2 : 3) * dpr;
+        g.strokeStyle = fine ? 'rgba(0,0,0,.18)' : 'rgba(0,0,0,.3)';
         g.stroke();
-        // the thirds, and the middle
-        g.strokeStyle = 'rgba(255,255,255,.38)';
-        g.beginPath();
-        for (const f of [1 / 3, 2 / 3]) {
-            g.moveTo(ox + f * SW, oy);
-            g.lineTo(ox + f * SW, oy + SH);
-            g.moveTo(ox, oy + f * SH);
-            g.lineTo(ox + SW, oy + f * SH);
-        }
-        g.stroke();
-        g.setLineDash([4 * dpr, 4 * dpr]);
-        g.strokeStyle = 'rgba(255,92,77,.55)';
-        g.beginPath();
-        g.moveTo(ox + SW / 2, oy);
-        g.lineTo(ox + SW / 2, oy + SH);
-        g.moveTo(ox, oy + SH / 2);
-        g.lineTo(ox + SW, oy + SH / 2);
+        g.lineWidth = Math.max(1, dpr);
+        g.strokeStyle = fine ? 'rgba(255,255,255,.42)' : 'rgba(255,255,255,.78)';
         g.stroke();
         g.restore();
     }
-    /** Past the stage's edges: a dimmed, striped margin, the stage's outline, and what reaches into it. */
-    function drawOutside(g, cw, ch, p, dpr, items) {
-        const SW = cw / (1 + 2 * p), SH = ch / (1 + 2 * p), ox = p * SW, oy = p * SH;
+    let outsideTiles = null;
+    /** Small repeating tiles for the "Outside" view: a light checkerboard (not part of the picture) and red stripes (cut off). */
+    function outsidePatterns(g, dpr) {
+        const c = Math.round(8 * dpr);
+        if (outsideTiles && outsideTiles.c === c) return outsideTiles;
+        const a = document.createElement('canvas');
+        a.width = a.height = c * 2;
+        const ag = a.getContext('2d');
+        ag.fillStyle = '#3b3e5e';
+        ag.fillRect(0, 0, c * 2, c * 2);
+        ag.fillStyle = '#4b4f75';
+        ag.fillRect(0, 0, c, c);
+        ag.fillRect(c, c, c, c);
+        const s = c * 2, b = document.createElement('canvas');
+        b.width = b.height = s;
+        const bg = b.getContext('2d');
+        bg.strokeStyle = 'rgba(255,92,77,.5)';
+        bg.lineWidth = s * 0.22;
+        bg.beginPath();
+        for (const k of [0, 1, 2]) {
+            bg.moveTo(k * s - s, s);
+            bg.lineTo(k * s, 0);
+        }
+        bg.stroke();
+        outsideTiles = { c, checker: g.createPattern(a, 'repeat'), stripes: g.createPattern(b, 'repeat') };
+        return outsideTiles;
+    }
+    /** Past the stage's edges: a light checkerboard, what reaches into it as it would look (striped red: cut off in the video), and the stage's outline. */
+    function drawOutside(g, cw, ch, G, dpr, scene) {
+        const { SW, SH, ox, oy } = G, pt = outsidePatterns(g, dpr);
+        const over = (scene.items || []).filter((it) => !it.hide && (it.x < 0 || it.y < 0 || it.x + it.w > 1 || it.y + it.h > 1));
         g.save();
         g.beginPath();
         g.rect(0, 0, cw, ch);
         g.rect(ox, oy, SW, SH);
-        g.fillStyle = 'rgba(6,7,18,.72)';
-        g.fill('evenodd');
         g.clip('evenodd');
-        // what reaches past the edges, striped: it is cut off in the video
-        for (const it of items) {
-            if (it.hide) continue;
-            if (it.x >= 0 && it.y >= 0 && it.x + it.w <= 1 && it.y + it.h <= 1) continue;
+        g.fillStyle = pt.checker;
+        g.fillRect(0, 0, cw, ch);
+        if (SC.drawOverflow) {
+            g.globalAlpha = 0.85;
+            SC.drawOverflow(g, over.length ? scene : null, ox, oy, SW, SH);
+            g.globalAlpha = 1;
+        }
+        for (const it of over) {
             const r = [ox + it.x * SW, oy + it.y * SH, it.w * SW, it.h * SH];
-            g.fillStyle = 'rgba(255,92,77,.22)';
+            g.fillStyle = pt.stripes;
             g.fillRect(r[0], r[1], r[2], r[3]);
-            g.strokeStyle = 'rgba(255,92,77,.9)';
+            g.strokeStyle = 'rgba(255,92,77,.95)';
             g.setLineDash([6 * dpr, 4 * dpr]);
             g.lineWidth = 1.5 * dpr;
             g.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1);
@@ -1742,14 +1853,22 @@
         }
         g.restore();
         g.save();
-        g.strokeStyle = 'rgba(255,255,255,.9)';
-        g.lineWidth = 1.5 * dpr;
-        g.strokeRect(ox, oy, SW, SH);
-        g.font = '700 ' + Math.round(10 * dpr) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
-        g.fillStyle = 'rgba(255,255,255,.7)';
-        g.textAlign = 'right';
-        g.textBaseline = 'bottom';
-        g.fillText('Outside the stage: not in the video', ox + SW, Math.max(12 * dpr, oy - (prefs.ruler ? 20 * dpr : 4 * dpr)));
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 2 * dpr;
+        g.strokeRect(ox - dpr, oy - dpr, SW + 2 * dpr, SH + 2 * dpr);
+        // what this is, on a dark pill under the stage, so it reads on the checkerboard
+        const txt = over.length ? 'Outside the stage: the striped parts are cut off in the video' : 'Outside the stage: not in the video';
+        g.font = '700 ' + Math.round(10.5 * dpr) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+        const th = 19 * dpr, tw = Math.min(SW, g.measureText(txt).width + 16 * dpr);
+        const lx = ox + SW - tw, ly = Math.min(ch - th - 3 * dpr, oy + SH + 6 * dpr);
+        g.fillStyle = 'rgba(17,18,40,.92)';
+        g.beginPath();
+        S.rr(g, lx, ly, tw, th, th / 2);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(txt, lx + tw / 2, ly + th / 2 + 0.5 * dpr, tw - 12 * dpr);
         g.restore();
     }
     function drawHandles() {
@@ -1765,10 +1884,10 @@
             }
             return;
         }
-        const p = pad(), SW = cw / (1 + 2 * p), SH = ch / (1 + 2 * p), ox = p * SW, oy = p * SH;
+        const G = geo(cw, ch, dpr), { SW, SH, ox, oy } = G;
         const scene = edited(), missing = layerMissing();
-        if (prefs.grid) drawGrid(g, cw, ch, p, dpr);
-        if (p) drawOutside(g, cw, ch, p, dpr, scene.items || []);
+        if (margin().f) drawOutside(g, cw, ch, G, dpr, scene);
+        if (prefs.grid) drawGrid(g, G, dpr);
         g.lineWidth = Math.max(1, dpr);
         g.font = '600 ' + Math.round(11 * dpr) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
         g.textBaseline = 'middle';
@@ -1798,6 +1917,7 @@
             }
         }
         const sel = ST.sel && (scene.items || []).find((it) => it.id === ST.sel && !it.hide);
+        let tag = null;
         if (sel) {
             const r = [ox + sel.x * SW, oy + sel.y * SH, sel.w * SW, sel.h * SH];
             g.strokeStyle = '#8b78ff';
@@ -1811,11 +1931,10 @@
             const label = SC.label(sel) + '  ' + Math.round(sel.x * refW()) + ', ' + Math.round(sel.y * refH()) + '  ' + Math.round(sel.w * refW()) + ' × ' + Math.round(sel.h * refH()) + (sel.lock ? '  (locked)' : '');
             g.textAlign = 'left';
             const tw = g.measureText(label).width + 12 * dpr, th = 18 * dpr;
-            const ly = r[1] > th + 4 * dpr + (prefs.ruler && !p ? 18 * dpr : 0) ? r[1] - th - 3 * dpr : r[1] + 3 * dpr;
-            g.fillStyle = '#5b45f2';
-            g.fillRect(r[0], ly, tw, th);
-            g.fillStyle = '#ffffff';
-            g.fillText(label, r[0] + 6 * dpr, ly + th / 2);
+            // above the box when there is room (not over the rulers), else just inside it; kept on screen, drawn last
+            const inX = prefs.ruler ? ox : 0, above = r[1] - th - 3 * dpr;
+            const ly = above >= (prefs.ruler ? oy : 0) ? above : Math.max(prefs.ruler ? oy : 0, r[1]) + 3 * dpr;
+            tag = { label, x: Math.max(inX, Math.min(cw - tw, r[0])), y: Math.min(ch - th, ly), tw, th };
             if (!sel.lock) {
                 const s = 8 * dpr, pts = handlePoints(sel);
                 for (const k of HANDLES) {
@@ -1844,13 +1963,21 @@
                 g.stroke();
             }
         }
-        if (prefs.ruler) drawRulers(g, cw, ch, p, dpr, sel);
+        if (prefs.ruler) drawRulers(g, G, dpr, sel);
+        if (tag) {
+            g.textAlign = 'left';
+            g.textBaseline = 'middle';
+            g.fillStyle = '#5b45f2';
+            g.fillRect(tag.x, tag.y, tag.tw, tag.th);
+            g.fillStyle = '#ffffff';
+            g.fillText(tag.label, tag.x + 6 * dpr, tag.y + tag.th / 2);
+        }
     }
 
     /** Where the pointer is, in fractions of the stage (bw, bh: the stage's size on screen). */
     function frac(e) {
-        const b = LY.ed.getBoundingClientRect(), p = pad(), k = 1 + 2 * p;
-        return { x: ((e.clientX - b.left) / b.width) * k - p, y: ((e.clientY - b.top) / b.height) * k - p, bw: b.width / k, bh: b.height / k };
+        const b = LY.ed.getBoundingClientRect(), G = geo(b.width, b.height, 1);
+        return { x: (e.clientX - b.left - G.ox) / G.SW, y: (e.clientY - b.top - G.oy) / G.SH, bw: G.SW, bh: G.SH };
     }
     function handleAt(it, p) {
         const tx = 9 / p.bw, ty = 9 / p.bh, pts = handlePoints(it);
@@ -1894,9 +2021,10 @@
     function snapLines(skipId) {
         const xs = [0, 0.5, 1], ys = [0, 0.5, 1];
         if (prefs.grid) {
+            // only the lines the grid shows
             const gl = gridLines();
-            xs.push(1 / 3, 2 / 3, ...gl.xs);
-            ys.push(1 / 3, 2 / 3, ...gl.ys);
+            xs.push(...gl.xs);
+            ys.push(...gl.ys);
         }
         for (const o of edited().items || []) {
             if (o.id === skipId || o.hide) continue;

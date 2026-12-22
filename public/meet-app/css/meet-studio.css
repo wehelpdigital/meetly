@@ -78,6 +78,13 @@
 .mt-pro-quick { margin-top: 8px; }
 .mt-pro-quick button { border: 1px solid var(--mt-line); background: var(--mt-field); color: var(--mt-text); border-radius: 8px; padding: 4px 8px; font-size: 12px; }
 .mt-pro-quick button:hover { border-color: var(--mt-accent); }
+/* a link button's looks, each as a small picture of the button itself (meet-links.js) */
+.mt-lk-looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
+.mt-lk-looks button { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 3px; border: 1px solid var(--mt-line); border-radius: 9px; background: var(--mt-field); color: var(--mt-sub); font-size: 10.5px; font-weight: 600; }
+.mt-lk-looks button canvas { display: block; width: 100%; aspect-ratio: 2.4; border-radius: 6px; }
+.mt-lk-looks button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-lk-looks button:hover { border-color: var(--mt-accent); color: var(--mt-text); }
+.mt-lk-looks button.active { border-color: var(--mt-accent); background: rgba(var(--mt-accent-rgb), .2); color: #fff; box-shadow: 0 0 0 1px var(--mt-accent); }
 .mt-pro-align { margin-top: 8px; }
 .mt-pro-colour { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .mt-pro-colour > span { width: 100%; margin: 0; }
@@ -238,6 +245,18 @@
 .mt-pro-aids button:hover { border-color: var(--mt-accent); color: var(--mt-text); }
 .mt-pro-aids button.active { border-color: var(--mt-accent); background: rgba(var(--mt-accent-rgb), .18); color: #fff; }
 .mt-pro-aids button.active i { color: #b9b0ff; }
-/* "Outside": the editing layer reaches 12% past each edge, so what goes past the stage shows (striped) */
-.mt-studio-layer.is-outside .mt-ed { inset: -12% auto auto -12%; width: 124%; height: 124%; }
-body.mt-edit-outside .mt-stage-box { overflow: visible; }
+/* the People layout in the scene designer; the Studio's own copy of the layouts is for phones only (no designer there) */
+.mt-pro-lays { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.mt-pro-lays .mt-lay { padding: 6px 2px; font-size: 10.5px; min-width: 0; }
+.mt-pro-lays .mt-lay span { max-width: 100%; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.mt-pro-lays .mt-lay i { font-size: 18px; }
+.mt-pro-link { border: 0; background: none; padding: 0; color: #b9b0ff; font-weight: 700; text-decoration: underline; }
+#mtStudioPro[data-built="desk"]:not([hidden]) ~ #mtStudio .mt-lay-phone { display: none; }
+/* the grid's kinds: thirds, quarters, squares, the middle (one at a time) */
+.mt-pro-gridkind { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin: 4px 0 2px; padding: 4px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.mt-pro-gridkind button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 44px; border: 1px solid transparent; background: transparent; color: var(--mt-sub); border-radius: 8px; padding: 4px 2px; font-size: 10px; font-weight: 600; }
+.mt-pro-gridkind button svg { display: block; flex: none; }
+.mt-pro-gridkind button:hover { border-color: var(--mt-line); color: var(--mt-text); }
+.mt-pro-gridkind button.active { border-color: var(--mt-accent); background: rgba(var(--mt-accent-rgb), .18); color: #fff; }
+/* while editing with the rulers or "Outside" on, the editing layer reaches past the stage's edges (meet-studio.js sets how far) */
+body.mt-edit-margin .mt-stage-box { overflow: visible; border-radius: 0; }

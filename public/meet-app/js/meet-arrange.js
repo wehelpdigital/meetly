@@ -1,6 +1,6 @@
 /*
  * Meetly meeting room: moving and resizing pictures on the stage. With
- * "Free" picked under Studio → Layout & look (or in a Studio People box), a
+ * "Free" picked under Studio → Sources & layers → People layout (or in a People box), a
  * host drags any picture; in every layout, a device someone connected (a
  * phone's screen, an extra camera) is its own picture they drag the same way
  * (meet-stage.js floats it over the layout). Dragging a corner or an edge

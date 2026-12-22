@@ -591,9 +591,9 @@
         const wrap = $('mtStageWrap'), box = $('mtStageBox');
         const w = wrap.clientWidth - 16, h = wrap.clientHeight - 16;
         const aw = S.W || 16, ah = S.H || 9; // the stage's own shape: a portrait stage stands up in the middle
-        // Studio "Outside" view: room for the margin drawn around the stage (12% on each side)
-        const k = document.body.classList.contains('mt-edit-outside') ? 1.24 : 1;
-        const s = Math.max(0.0005, Math.min(w / (aw * k), h / (ah * k)));
+        // the Studio's margin while editing (meet-studio.js): a share of the stage on each side ("Outside"), plus pixels (the rulers)
+        const pad = (document.body.dataset.mtPad || '0,0').split(',').map(Number), pf = pad[0] || 0, pm = pad[1] || 0;
+        const s = Math.max(0.0005, Math.min((w - 2 * pm) / (aw * (1 + 2 * pf)), (h - 2 * pm) / (ah * (1 + 2 * pf))));
         box.style.width = Math.floor(s * aw) + 'px';
         box.style.height = Math.floor(s * ah) + 'px';
         document.body.classList.toggle('mt-stage-tall', ah > aw * 1.05);
@@ -1939,6 +1939,7 @@
         ['auto', 'Auto', 'bx-customize'], ['grid', 'Grid', 'bx-grid-alt'], ['side', 'Side by side', 'bx-columns'], ['speaker', 'Speaker', 'bx-user-voice'],
         ['solo', 'Solo', 'bx-user'], ['screen', 'Screen + people', 'bx-dock-right'], ['pip', 'Screen + bubble', 'bx-window'], ['free', 'Free (drag)', 'bx-move'],
     ];
+    Meet.LAYOUTS = LAYOUTS; // the Studio's scene designer shows them too (meet-studio.js "People layout")
     const openSecs = new Set(['layout']);
     /**
      * The Studio's sections in groups (the row of buttons at its top), with the words its search finds them by.
@@ -1947,7 +1948,7 @@
     const STUDIO_GROUPS = [['all', 'All', 'bx-grid-alt'], ['look', 'Look', 'bx-palette'], ['media', 'Media & sound', 'bx-music'], ['screen', 'Text & cards', 'bx-text'], ['sell', 'Sell', 'bx-shopping-bag'], ['out', 'Live & record', 'bx-broadcast']];
     const SEC_GROUP = { layout: 'look', occasion: 'look', music: 'media', media: 'media', sounds: 'media', banner: 'screen', cards: 'screen', text: 'screen', cta: 'screen', sponsors: 'screen', products: 'sell', live: 'out', record: 'out', polls: 'screen', qa: 'screen' };
     const SEC_WORDS = {
-        layout: 'grid speaker side solo free drag backdrop background picture theme colours name tags logo',
+        layout: 'layout grid speaker side solo free drag backdrop background picture theme colours name tags logo',
         occasion: 'birthday christmas holiday party confetti snow hearts balloons frame greeting effects falling floating',
         music: 'song youtube library background audio',
         media: 'screen share second camera phone video picture image slides upload library',
@@ -2087,9 +2088,10 @@
         const themes = C.themes || [];
         const bgs = Meet.BACKGROUNDS || {};
         // layout
-        let layout = '<div class="mt-layouts">' + LAYOUTS.map(([k, l, i]) => '<button type="button" class="mt-lay" data-layout="' + k + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('') + '</div>';
+        // the layouts: on a computer they are in the scene designer above (Sources & layers > People layout), so only on phones here
+        let layout = '<div class="mt-lay-phone"><label class="form-label small">Layout</label><div class="mt-layouts">' + LAYOUTS.map(([k, l, i]) => '<button type="button" class="mt-lay" data-layout="' + k + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('') + '</div>';
         layout += '<div class="mt-freebox" id="mtFreeBox" hidden><div class="mt-note"><i class="bx bx-move"></i> Drag a picture on the stage to move it. Drag a corner or an edge to resize it into any shape (hold Shift to keep its shape): the camera fills it and the rest is trimmed. The round button on a camera (or a click on it) makes it a circle. Everyone sees it, and so does the recording.</div>'
-            + '<button type="button" class="btn btn-sm btn-outline-light mt-1" data-free-reset="1"><i class="bx bx-reset"></i> Put everyone back in place</button></div>';
+            + '<button type="button" class="btn btn-sm btn-outline-light mt-1" data-free-reset="1"><i class="bx bx-reset"></i> Put everyone back in place</button></div></div>';
         layout += '<div class="row g-2 mt-1"><div class="col-6"><label class="form-label small">Backdrop</label><select class="form-select form-select-sm" data-scene-sel="backdrop"><option value="brand">Brand colours</option><option value="dark">Dark</option><option value="light">Light</option>'
             + (canPicture() ? '<option value="img">My picture…</option>' : '')
             + Object.keys(bgs).map((k) => '<option value="bg:' + esc(k) + '">' + esc(bgs[k].label) + '</option>').join('') + '</select></div>'
@@ -2199,7 +2201,7 @@
             + '<div class="mt-studio-nav"><label class="mt-studio-find"><i class="bx bx-search"></i><input type="search" id="mtStudioFind" placeholder="Find a tool: timer, music, logo…" aria-label="Find a Studio tool" autocomplete="off" value="' + esc(studioFind) + '"></label>'
             + '<div class="mt-studio-tabs" role="group" aria-label="Studio tools">' + STUDIO_GROUPS.filter(([k]) => k !== 'sell' || Meet.products).map(([k, l, i]) => '<button type="button" data-sgroup="' + k + '" aria-pressed="false"><i class="bx ' + i + '"></i> ' + l + '</button>').join('') + '</div></div>'
             + '<div class="mt-studio-group" id="mtLookFor"></div>'
-            + sec('layout', 'Layout & look', 'bx-layout', layout)
+            + sec('layout', 'Backdrop & look', 'bx-palette', layout)
             + sec('occasion', 'Occasions & effects', 'bx-party', occ)
             + sec('music', 'Background music', 'bx-music', music)
             + sec('media', 'Screens & media', 'bx-images', media)

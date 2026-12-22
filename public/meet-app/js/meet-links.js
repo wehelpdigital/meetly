@@ -27,7 +27,7 @@
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const LK = Meet.links = {};
 
-    const LOOKS = [['button', 'Button'], ['pill', 'Pill'], ['card', 'Card with the address'], ['outline', 'Outline'], ['glass', 'Glass'], ['neon', 'Neon']];
+    const LOOKS = [['button', 'Button'], ['pill', 'Pill'], ['gradient', 'Gradient'], ['raised', '3D'], ['split', 'Split arrow'], ['sticker', 'Sticker'], ['soft', 'Soft'], ['outline', 'Outline'], ['glass', 'Glass'], ['neon', 'Neon'], ['card', 'Card'], ['text', 'Text link']];
     const ICONS = [['arrow', 'Arrow'], ['link', 'Link'], ['cart', 'Shopping cart'], ['cal', 'Calendar'], ['dl', 'Download'], ['play', 'Play'], ['none', 'No icon']];
     const INS = [['pop', 'Pop'], ['rise', 'Rise up'], ['drop', 'Drop and bounce'], ['slide', 'Slide in'], ['zoom', 'Zoom out'], ['fade', 'Fade'], ['none', 'Just appear']];
     const LOOPS = [['pulse', 'Pulse'], ['bounce', 'Bounce'], ['glow', 'Glow'], ['shine', 'Shine'], ['wiggle', 'Wiggle'], ['ring', 'Ripple'], ['tap', 'A hand tapping it'], ['none', 'Stay still']];
@@ -65,6 +65,28 @@
         const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
         const l = 0.2126 * lin((n >> 16 & 255) / 255) + 0.7152 * lin((n >> 8 & 255) / 255) + 0.0722 * lin((n & 255) / 255);
         return l > 0.45 ? '#0f1024' : '#ffffff';
+    }
+    const hexRgb = (hex) => {
+        const n = parseInt(String(hex).replace('#', ''), 16) || 0;
+        return [n >> 16 & 255, n >> 8 & 255, n & 255];
+    };
+    const rgbHex = (c) => '#' + c.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
+    /** a, b mixed: t of the way from a to b. */
+    const mix = (a, b, t) => {
+        const x = hexRgb(a), y = hexRgb(b);
+        return rgbHex(x.map((v, i) => v + (y[i] - v) * t));
+    };
+    /** The colour turned round the colour wheel by deg (a gradient's second colour). */
+    function hueShift(hex, deg) {
+        const [r, g, b] = hexRgb(hex).map((v) => v / 255);
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+        if (!d) return hex;
+        const sat = d / (1 - Math.abs(2 * l - 1));
+        let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        h = (h * 60 + deg + 360) % 360;
+        const c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+        const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+        return rgbHex([(r1 + m) * 255, (g1 + m) * 255, (b1 + m) * 255]);
     }
     const colourOf = (it) => (/^#[0-9a-f]{6}$/i.test(it.c || '') ? it.c : ((Meet.brandColors && Meet.brandColors().primary) || '#6e5bff'));
     const fontOf = (w, px) => w + ' ' + Math.max(6, Math.round(px)) + 'px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
@@ -217,15 +239,18 @@
         const [bx, by, bw, bh] = box;
         if (bw < 4 || bh < 4) return;
         const now = ctx.now || performance.now(), t = ctx.t || 0;
-        const key = (ctx.prefix || '') + it.id + '|' + (it.ag || 0); // "Play it again" (ag) starts it over everywhere
-        let st = seen.get(key);
-        if (!st || now - st.last > 400) st = { at: now, last: now };
-        st.last = now;
-        seen.set(key, st);
+        let k = 1; // ctx.still: a still picture of it (the Studio's look picker), already in
+        if (!ctx.still) {
+            const key = (ctx.prefix || '') + it.id + '|' + (it.ag || 0); // "Play it again" (ag) starts it over everywhere
+            let st = seen.get(key);
+            if (!st || now - st.last > 400) st = { at: now, last: now };
+            st.last = now;
+            seen.set(key, st);
+            k = clamp((now - st.at) / 1000 / IN_SEC, 0, 1);
+        }
         const an = keys(INS).includes(it.an) ? it.an : 'pop';
-        const lp = keys(LOOPS).includes(it.lp) ? it.lp : 'pulse';
+        const lp = ctx.still ? 'none' : keys(LOOPS).includes(it.lp) ? it.lp : 'pulse';
         const look = keys(LOOKS).includes(it.ls) ? it.ls : 'button';
-        const k = clamp((now - st.at) / 1000 / IN_SEC, 0, 1);
         const m = comeIn(an, k);
         const settled = k >= 1;
 
@@ -250,7 +275,7 @@
         if (rot) g.rotate(rot);
         if (scale !== 1) g.scale(scale, scale);
         const x = -bw / 2, y = -bh / 2;
-        const r = look === 'pill' ? bh / 2 : look === 'card' ? Math.min(bh * 0.24, bw * 0.08) : Math.min(bh * 0.26, bw * 0.12);
+        const r = look === 'pill' || look === 'sticker' ? bh / 2 : look === 'card' ? Math.min(bh * 0.24, bw * 0.08) : look === 'split' ? Math.min(bh * 0.18, bw * 0.08) : Math.min(bh * 0.26, bw * 0.12);
 
         // the ripple goes out from behind the button
         if (settled && lp === 'ring') {
@@ -286,20 +311,71 @@
             fill = '#ffffff';
             ink = '#0f1024';
             sub = '#5f6590';
+        } else if (look === 'gradient') {
+            const to = hueShift(colour, 48);
+            fill = g.createLinearGradient(x, y, x + bw, y + bh);
+            fill.addColorStop(0, colour);
+            fill.addColorStop(1, to);
+            ink = inkOn(mix(colour, to, 0.5));
+            sub = ink === '#ffffff' ? 'rgba(255,255,255,.85)' : 'rgba(15,16,36,.7)';
+        } else if (look === 'soft') {
+            // a light tint of the colour, the words in a deep shade of it
+            fill = mix(colour, '#ffffff', 0.84);
+            ink = mix(colour, '#000000', inkOn(colour) === '#ffffff' ? 0.2 : 0.62);
+            sub = mix(colour, '#000000', 0.45);
+            border = mix(colour, '#ffffff', 0.5);
+        } else if (look === 'sticker') {
+            border = '#ffffff';
+        } else if (look === 'text') {
+            fill = null; // just the words, underlined
+            ink = '#ffffff';
+            sub = 'rgba(255,255,255,.85)';
         }
         g.save();
-        g.shadowColor = look === 'neon' || glow ? colour : 'rgba(0,0,0,.38)';
-        g.shadowBlur = look === 'neon' ? bh * (0.35 + glow * 0.3) : glow ? bh * 0.2 + glow * bh * 0.45 : bh * 0.22;
-        g.shadowOffsetY = look === 'neon' || glow ? 0 : bh * 0.06;
-        S.rr(g, x, y, bw, bh, r);
-        g.fillStyle = fill;
-        g.fill();
+        if (look === 'raised') {
+            // a darker edge under it, like a key that can be pressed
+            g.shadowColor = 'rgba(0,0,0,.35)';
+            g.shadowBlur = bh * 0.16;
+            g.shadowOffsetY = bh * 0.14;
+            S.rr(g, x, y + bh * 0.1, bw, bh, r);
+            g.fillStyle = mix(colour, '#000000', 0.42);
+            g.fill();
+            g.shadowColor = 'rgba(0,0,0,0)';
+        } else if (look === 'sticker') {
+            // a hard shadow, offset, no blur
+            g.shadowColor = 'rgba(10,10,30,.6)';
+            g.shadowBlur = 0;
+            g.shadowOffsetX = bh * 0.07;
+            g.shadowOffsetY = bh * 0.09;
+        } else {
+            g.shadowColor = look === 'neon' || glow ? colour : 'rgba(0,0,0,.38)';
+            g.shadowBlur = look === 'neon' ? bh * (0.35 + glow * 0.3) : glow ? bh * 0.2 + glow * bh * 0.45 : bh * 0.22;
+            g.shadowOffsetY = look === 'neon' || glow ? 0 : bh * 0.06;
+        }
+        if (fill) {
+            S.rr(g, x, y, bw, bh, r);
+            g.fillStyle = fill;
+            g.fill();
+        }
         g.restore();
+        if (look === 'raised') {
+            // light from above: a soft shine on its top half
+            g.save();
+            S.rr(g, x, y, bw, bh, r);
+            g.clip();
+            const sh = g.createLinearGradient(0, y, 0, y + bh);
+            sh.addColorStop(0, 'rgba(255,255,255,.22)');
+            sh.addColorStop(0.5, 'rgba(255,255,255,0)');
+            g.fillStyle = sh;
+            g.fillRect(x, y, bw, bh);
+            g.restore();
+        }
         if (border) {
             g.save();
-            S.rr(g, x + 1, y + 1, bw - 2, bh - 2, r);
+            const bw2 = look === 'sticker' ? Math.max(3, bh * 0.09) : Math.max(2, bh * 0.05);
+            S.rr(g, x + bw2 / 2, y + bw2 / 2, bw - bw2, bh - bw2, Math.max(0, r - bw2 / 2));
             g.strokeStyle = border;
-            g.lineWidth = Math.max(2, bh * 0.05);
+            g.lineWidth = bw2;
             g.stroke();
             g.restore();
         }
@@ -321,6 +397,19 @@
             tx0 = x + pad * 0.6 + sq + pad * 0.7;
             icon(g, 'arrow', x + bw - pad - bh * 0.16, y + bh / 2, bh * 0.3, colour);
             tx1 = x + bw - pad - bh * 0.4;
+        } else if (look === 'split') {
+            // the words on the left, the icon on a darker end on the right
+            const end = Math.min(bh, bw * 0.3), shade = mix(colour, '#000000', 0.28);
+            g.save();
+            S.rr(g, x, y, bw, bh, r);
+            g.clip();
+            g.fillStyle = shade;
+            g.fillRect(x + bw - end, y, end, bh);
+            g.fillStyle = 'rgba(255,255,255,.18)';
+            g.fillRect(x + bw - end, y, Math.max(1, bh * 0.025), bh);
+            g.restore();
+            icon(g, ic === 'none' ? 'arrow' : ic, x + bw - end / 2, y + bh / 2, bh * 0.38, inkOn(shade));
+            tx1 = x + bw - end - pad * 0.4;
         } else if (ic !== 'none') {
             const s = bh * (second ? 0.34 : 0.4);
             if (ic === 'arrow') {
@@ -338,25 +427,32 @@
         if (look === 'neon') {
             g.shadowColor = colour;
             g.shadowBlur = bh * 0.25;
+        } else if (look === 'text') {
+            g.shadowColor = 'rgba(0,0,0,.7)';
+            g.shadowBlur = bh * 0.14;
+        }
+        const ly = second ? y + bh * 0.38 : y + bh / 2 + bh * 0.02;
+        const lpx = fitFont(g, label, 800, second ? bh * 0.3 : bh * 0.38, max);
+        g.fillStyle = ink;
+        g.fillText(label, mid, ly);
+        if (look === 'text') {
+            // the line under the words, in the button's colour
+            const lw = Math.min(max, g.measureText(label).width);
+            g.fillStyle = colour;
+            g.fillRect(mid - lw / 2, ly + lpx * 0.56, lw, Math.max(2, lpx * 0.11));
         }
         if (second) {
-            fitFont(g, label, 800, bh * 0.3, max);
-            g.fillStyle = ink;
-            g.fillText(label, mid, y + bh * 0.38);
             fitFont(g, second, 600, bh * 0.19, max);
             g.fillStyle = sub;
-            g.fillText(second, mid, y + bh * 0.7);
-        } else {
-            fitFont(g, label, 800, bh * 0.38, max);
-            g.fillStyle = ink;
-            g.fillText(label, mid, y + bh / 2 + bh * 0.02);
+            g.fillText(second, mid, y + bh * 0.74);
         }
         g.shadowBlur = 0;
+        g.shadowColor = 'rgba(0,0,0,0)';
 
         // the shine sweeps across now and then
         if (settled && lp === 'shine') {
             const c = (t % 2.8) / 1.1;
-            if (c < 1) {
+            if (c < 1 && look !== 'text') {
                 g.save();
                 S.rr(g, x, y, bw, bh, r);
                 g.clip();
@@ -511,6 +607,74 @@
         it.y = Math.round(y * 1e4) / 1e4;
     }
 
+    // ------------------------------------------------------------------
+    // The look picker: each look as a small still picture of this button
+    // ------------------------------------------------------------------
+
+    let pickFor = null; // the button the picker shows (its words, icon and colour come from the form as they are typed)
+    function paintLooks() {
+        const list = document.querySelectorAll('canvas[data-lk-look]');
+        if (!list.length || !pickFor) return;
+        const form = list[0].closest('.mt-pro-props') || document;
+        const val = (k) => {
+            const el = form.querySelector('[data-pro-f="' + k + '"]');
+            return el ? el.value : undefined;
+        };
+        const it = Object.assign({}, pickFor);
+        for (const k of ['tx', 'sub', 'c', 'ic']) {
+            const v = val(k);
+            if (v !== undefined) it[k] = v;
+        }
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        for (const cv of list) {
+            const w = cv.clientWidth, h = cv.clientHeight;
+            if (!w || !h) continue;
+            if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+                cv.width = Math.round(w * dpr);
+                cv.height = Math.round(h * dpr);
+            }
+            const g = cv.getContext('2d');
+            g.setTransform(dpr, 0, 0, dpr, 0, 0);
+            // a stage-like backdrop: glass and neon only make sense on a picture
+            const bg = g.createLinearGradient(0, 0, w, h);
+            bg.addColorStop(0, '#3a3f7a');
+            bg.addColorStop(1, '#17182f');
+            g.fillStyle = bg;
+            g.fillRect(0, 0, w, h);
+            const bh = Math.min(h * 0.6, (w - 12) / 3), bw = Math.min(w - 12, bh * 3.8);
+            g.save();
+            try {
+                drawLink(g, Object.assign(it, { ls: cv.dataset.lkLook }), [(w - bw) / 2, (h - bh) / 2 - bh * 0.05, bw, bh], { still: true, prefix: 'look|', now: 0, t: 0 });
+            } finally {
+                g.restore();
+            }
+        }
+    }
+    let paintQueued = false;
+    const paintSoon = () => {
+        if (paintQueued) return;
+        paintQueued = true;
+        requestAnimationFrame(() => {
+            paintQueued = false;
+            paintLooks();
+        });
+    };
+    // the words or colour change as they are typed: the pictures follow
+    for (const type of ['input', 'change']) {
+        document.addEventListener(type, (e) => {
+            const f = e.target && e.target.dataset && e.target.dataset.proF;
+            if (pickFor && ['tx', 'sub', 'c', 'ic'].includes(f) && document.querySelector('canvas[data-lk-look]')) paintSoon();
+        });
+    }
+    function lookPicker(it) {
+        const cur = keys(LOOKS).includes(it.ls) ? it.ls : 'button';
+        pickFor = it;
+        paintSoon();
+        return '<div class="mt-pro-sub">Look</div><div class="mt-lk-looks" role="radiogroup" aria-label="How the button looks">'
+            + LOOKS.map(([k, l]) => '<button type="button" role="radio" aria-checked="' + (cur === k) + '" class="' + (cur === k ? 'active' : '') + '" data-pro="lk-look" data-k="' + k + '" title="' + esc(l) + '"><canvas data-lk-look="' + k + '" aria-hidden="true"></canvas><span>' + esc(l) + '</span></button>').join('')
+            + '</div>';
+    }
+
     SC.register('link', {
         label: 'Link button',
         icon: 'bx-link',
@@ -524,7 +688,7 @@
                 + (bad ? '<div class="mt-pro-note text-danger">That does not look like a web address. It starts with https:// and has a dot, like shop.com.</div>' : '')
                 + '<label class="mt-pro-sel"><span>Words on the button</span><input class="form-control form-control-sm" data-pro-f="tx" maxlength="60" value="' + esc(it.tx || '') + '" placeholder="Click here"></label>'
                 + '<label class="mt-pro-sel"><span>Second line (optional)</span><input class="form-control form-control-sm" data-pro-f="sub" maxlength="80" value="' + esc(it.sub || '') + '" placeholder="e.g. 20% off until Friday"></label>'
-                + H.select('ls', 'Look', it.ls || 'button', LOOKS) + H.select('ic', 'Icon', it.ic || 'arrow', ICONS)
+                + lookPicker(it) + H.select('ic', 'Icon', it.ic || 'arrow', ICONS)
                 + H.colour('c', 'Colour', colourOf(it))
                 + '<div class="mt-pro-grid2">' + H.select('an', 'Comes in', it.an || 'pop', INS) + H.select('lp', 'While it shows', it.lp || 'pulse', LOOPS) + '</div>'
                 + '<div class="mt-pro-sub">Quick spot</div><div class="mt-pro-row mt-pro-quick">' + SPOTS.map(([k, l]) => '<button type="button" data-pro="lk-spot" data-k="' + k + '">' + l + '</button>').join('') + '<button type="button" data-pro="lk-again">Play it again</button></div>'
@@ -544,6 +708,12 @@
             if (name === 'lk-spot') {
                 ST.pushUndo();
                 ST.mutate(it.id, (x) => placeAt(x, b.dataset.k), true);
+                ST.renderProps();
+            } else if (name === 'lk-look' && keys(LOOKS).includes(b.dataset.k)) {
+                ST.pushUndo();
+                ST.mutate(it.id, (x) => {
+                    x.ls = b.dataset.k;
+                }, true);
                 ST.renderProps();
             } else if (name === 'lk-again') {
                 ST.mutate(it.id, (x) => {
