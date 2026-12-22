@@ -11,7 +11,7 @@
     $what = $room->isWebinar() ? 'webinar' : 'meeting';
     $tabs = ['report' => ['Report', 'chart-column'], 'people' => ['People', 'users-round']]
         + ($repeat ? ['dates' => ['Dates', 'repeat']] : [])
-        + ['form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'certificates' => ['Certificates', 'award'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
+        + ['form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'certificates' => ['Certificates', 'award'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip'], 'polls' => ['Polls & Q&A', 'vote']];
     if ($autopilot !== null) {
         $tabs = array_slice($tabs, 0, 1, true) + ['autopilot' => ['Auto-pilot', 'wand-sparkles']] + $tabs;
     }
@@ -21,7 +21,7 @@
     $emailErrors = $errors->getBag('emails');
     $hookErrors = $errors->getBag('webhook');
     $certTab = $errors->getBag('certificates')->any() || $errors->getBag('certificate')->any();
-    $firstTab = $formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : ($certTab ? 'certificates' : ($report['ran'] ? 'report' : 'people'))));
+    $firstTab = $errors->getBag('polls')->any() ? 'polls' : ($formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : ($certTab ? 'certificates' : ($report['ran'] ? 'report' : 'people')))));
     $oldForm = $formErrors->any() ? [
         'enabled' => (bool) old('enabled'),
         'intro' => (string) old('intro', ''),
@@ -210,6 +210,24 @@
                                     @endforeach
                                 </tbody>
                             </table>
+                        </div>
+                    </x-ui.card>
+                @endif
+                @if (! empty($polls['ran']) || $polls['questionCount'] > 0)
+                    <x-ui.card>
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><x-lucide-vote class="size-5" /></span>
+                                <div>
+                                    <h2 class="text-base font-bold text-ink-900">Polls &amp; questions</h2>
+                                    <p class="text-sm text-ink-600">{{ count($polls['ran']) }} {{ count($polls['ran']) === 1 ? 'poll' : 'polls' }} ran · {{ number_format(array_sum(array_column($polls['ran'], 'voters'))) }} answers · {{ number_format($polls['questionCount']) }} {{ $polls['questionCount'] === 1 ? 'question' : 'questions' }} asked</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <a href="#polls" x-on:click="tab = 'polls'" class="btn btn-light btn-sm">See results</a>
+                                @if (! empty($polls['ran']))<a href="{{ route('meetings.export.polls', $room->id) }}" class="btn btn-light btn-sm"><x-lucide-download class="size-3.5" /> Polls CSV</a>@endif
+                                @if ($polls['questionCount'] > 0)<a href="{{ route('meetings.export.questions', $room->id) }}" class="btn btn-light btn-sm"><x-lucide-download class="size-3.5" /> Questions CSV</a>@endif
+                            </div>
                         </div>
                     </x-ui.card>
                 @endif
@@ -764,6 +782,8 @@
                     </details>
                 </x-ui.card>
             </section>
+
+            @include('meet.partials.polls-tab')
 
             {{-- Shared files --}}
             <section id="files" x-show="tab === 'files'" x-cloak class="scroll-mt-24">

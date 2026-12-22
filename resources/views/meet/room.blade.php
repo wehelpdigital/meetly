@@ -36,6 +36,7 @@
     <link href="{{ $v('meet-app/css/meet-collab.css') }}" rel="stylesheet">
     <link href="{{ $v('meet-app/css/meet-emoji.css') }}" rel="stylesheet">
     <link href="{{ $v('meet-app/css/meet-present.css') }}" rel="stylesheet">
+    <link href="{{ $v('meet-app/css/meet-polls.css') }}" rel="stylesheet">
     <meta name="meet-emoji-data" content="{{ $v('meet-app/js/meet-emoji-data.js') }}">{{-- the emoji picker's data, loaded on its first open --}}
     <meta name="meet-phone-server" content="{{ $v('meet-app/vendor/scrcpy/scrcpy-server-v5.1.jar') }}">{{-- sent to an Android phone to share its screen --}}
     @if ($jb)
@@ -287,7 +288,7 @@
 @foreach (['studio-core', 'studio-render', 'studio-fx', 'studio-stickers', 'studio-decor', 'studio-calendar', 'studio-occasions'] as $file)
 <script src="{{ $v('studio-app/js/' . $file . '.js') }}"></script>
 @endforeach
-@foreach (array_merge(['meet-core', 'meet-vision', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-onscreen', 'meet-products', 'meet-comments', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-cloud', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone', 'meet-links', 'meet-ink'], $webinar ? ['meet-cast', 'meet-watch', 'meet-replay', 'meet-autopilot'] : []) as $file)
+@foreach (array_merge(['meet-core', 'meet-vision', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-onscreen', 'meet-products', 'meet-comments', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-cloud', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone', 'meet-links', 'meet-ink', 'meet-polls'], $webinar ? ['meet-cast', 'meet-watch', 'meet-replay', 'meet-autopilot'] : []) as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

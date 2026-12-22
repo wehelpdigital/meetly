@@ -3,6 +3,8 @@
 use App\Http\Controllers\Meet\MeetApiController;
 use App\Http\Controllers\Meet\MeetCastController;
 use App\Http\Controllers\Meet\MeetCollabController;
+use App\Http\Controllers\Meet\MeetPollController;
+use App\Http\Controllers\Meet\MeetQuestionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -10,7 +12,8 @@ use Illuminate\Support\Facades\Route;
  * at /api/meet/v1 by api.php with the name prefix "meet-api.": join, poll,
  * signal, chat, scene, host, stage (webinars: hands, the line, who is up),
  * cast (webinars: the broadcast to the audience), profile, leave, ice, and working together:
- * board (the whiteboard), file (share a file in the chat; 25 MB) and the
+ * board (the whiteboard), file (share a file in the chat; 25 MB), polls and
+ * vote (polls and quizzes), ask and questions (Q&A) and the
  * shared file's signed download link (file/{id}/{name}, no peer needed).
  * Guests have no login: after join the browser sends X-Meet-Peer +
  * X-Meet-Secret. Polled about once a second per person, so it has its own
@@ -30,6 +33,11 @@ Route::middleware('throttle:meet')->group(function () {
     Route::get('/ice', [MeetApiController::class, 'ice'])->name('ice');
     Route::post('/board', [MeetCollabController::class, 'board'])->name('board');
     Route::post('/file', [MeetCollabController::class, 'file'])->name('file-upload');
+    // polls and quizzes (hosts run them, everyone answers once) and questions for the hosts (Q&A)
+    Route::post('/polls', [MeetPollController::class, 'polls'])->name('polls');
+    Route::post('/vote', [MeetPollController::class, 'vote'])->name('vote');
+    Route::post('/ask', [MeetQuestionController::class, 'ask'])->name('ask');
+    Route::post('/questions', [MeetQuestionController::class, 'questions'])->name('questions');
     // a file shared in a meeting's chat: the signed link the chat hands out (a day), always a download
     Route::get('/file/{id}/{name}', [MeetCollabController::class, 'download'])
         ->whereNumber('id')->where('name', '[A-Za-z0-9._\-]{1,200}')->middleware('signed')->name('file');

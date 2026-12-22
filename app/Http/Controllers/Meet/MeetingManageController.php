@@ -13,6 +13,7 @@ use App\Models\Product;
 use App\Services\Meet\Autopilot;
 use App\Services\Meet\MeetEmails;
 use App\Services\Meet\MeetJoinForms;
+use App\Services\Meet\MeetPolls;
 use App\Services\Meet\MeetRepeats;
 use App\Services\Meet\MeetReport;
 use App\Services\Meet\MeetWebhooks;
@@ -93,6 +94,7 @@ class MeetingManageController extends Controller
             'livesAhead' => LivesAhead::forRoom($model),
             'autopilot' => $this->autopilotState($request, $model),
             'certificates' => MeetCertificatesController::forPage($model),
+            'polls' => MeetPolls::page($model),
         ]);
     }
 

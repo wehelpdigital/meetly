@@ -1584,7 +1584,7 @@
                     + sw('lobby', 'Guests wait until a host lets them in') + (Meet.webinar ? '' : sw('muteOnEntry', 'Guests join with their microphone off')) + sw('guestsRename', 'Guests can change their name'))
                 + group('Talking & video', sw('guestsUnmute', 'Guests' + onStage + ' can turn their microphone on') + sw('guestsCamera', 'Guests' + onStage + ' can turn their camera on')
                     + sw('guestsHand', 'Guests can raise their hand') + sw('guestsReact', 'Guests can send reactions') + sw('guestsSfx', 'Guests can play sound effects'))
-                + group('Chat', sw('guestsChat', 'Guests can chat') + (Meet.webinar ? '' : sw('guestsPrivate', 'Guests can write privately to each other')) + sw('guestsFiles', 'Guests can share files in the chat'))
+                + group('Chat', sw('guestsChat', 'Guests can chat') + (Meet.webinar ? '' : sw('guestsPrivate', 'Guests can write privately to each other')) + sw('guestsFiles', 'Guests can share files in the chat') + sw('guestsAsk', 'Guests can ask the hosts questions (Q&A)'))
                 + group('Sharing', sw('guestsScreen', 'Guests' + onStage + ' can share their screen') + sw('guestsDraw', 'Guests can draw on the whiteboard'))
                 + '</div>';
         }
@@ -1945,7 +1945,7 @@
      * Layout, effects, music, media and the banner belong to the scene (meet-scenes.js); the rest to the whole meeting.
      */
     const STUDIO_GROUPS = [['all', 'All', 'bx-grid-alt'], ['look', 'Look', 'bx-palette'], ['media', 'Media & sound', 'bx-music'], ['screen', 'Text & cards', 'bx-text'], ['sell', 'Sell', 'bx-shopping-bag'], ['out', 'Live & record', 'bx-broadcast']];
-    const SEC_GROUP = { layout: 'look', occasion: 'look', music: 'media', media: 'media', sounds: 'media', banner: 'screen', cards: 'screen', text: 'screen', cta: 'screen', sponsors: 'screen', products: 'sell', live: 'out', record: 'out' };
+    const SEC_GROUP = { layout: 'look', occasion: 'look', music: 'media', media: 'media', sounds: 'media', banner: 'screen', cards: 'screen', text: 'screen', cta: 'screen', sponsors: 'screen', products: 'sell', live: 'out', record: 'out', polls: 'screen', qa: 'screen' };
     const SEC_WORDS = {
         layout: 'grid speaker side solo free drag backdrop background picture theme colours name tags logo',
         occasion: 'birthday christmas holiday party confetti snow hearts balloons frame greeting effects falling floating',
@@ -1953,6 +1953,8 @@
         media: 'screen share second camera phone video picture image slides upload library',
         sounds: 'sound effects applause laugh drum volume youtube',
         banner: 'ticker bar text headline bottom',
+        polls: 'poll quiz vote survey answer question leaderboard results',
+        qa: 'q&a questions ask audience answer screen',
         cards: 'starting soon be right back thanks title countdown full screen',
         text: 'names timer hot seat pinned chat message',
         cta: 'call to action subscribe like follow comment share bell logo',
@@ -2207,6 +2209,7 @@
             + (Meet.cta ? sec('cta', 'Calls to action', 'bx-bell-plus', Meet.cta.panel()) : '')
             + (Meet.sponsors ? sec('sponsors', 'Sponsors', 'bx-award', Meet.sponsors.panel()) : '')
             + (Meet.products ? sec('products', 'Products', 'bx-shopping-bag', Meet.products.panel()) : '')
+            + (Meet.polls ? sec('polls', 'Polls & quizzes', 'bx-bar-chart-alt-2', Meet.polls.panel()) + sec('qa', 'Questions (Q&A)', 'bx-message-square-dots', Meet.polls.qaPanel()) : '')
             + (Meet.live.mine() ? sec('live', 'Go live', 'bx-broadcast', Meet.live.panel()) : '')
             + sec('record', 'Record', 'bx-radio-circle-marked', rec)
             + '<div class="mt-studio-none small text-secondary" id="mtStudioNone" hidden>Nothing matches. Try another word, or pick a group above.</div>';

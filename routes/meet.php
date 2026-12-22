@@ -3,6 +3,7 @@
 use App\Http\Controllers\Meet\MeetCertificatesController;
 use App\Http\Controllers\Meet\MeetCommentsController;
 use App\Http\Controllers\Meet\MeetingManageController;
+use App\Http\Controllers\Meet\MeetingPollsController;
 use App\Http\Controllers\Meet\MeetingsController;
 use App\Http\Controllers\Meet\MeetLiveController;
 use App\Http\Controllers\Meet\MeetRecordController;
@@ -31,7 +32,8 @@ use Illuminate\Support\Facades\Route;
  *                                           a pre-recorded webinar's auto-pilot (meetings.autopilot: cues at moments of its video),
  *                                           a repeating one's dates (meetings.dates: skip one, or bring it back)
  *                                           and its certificates of attendance (meetings.certificates.*: who gets one, give one by
- *                                           hand or for a past session, print them all, send again, take one back)
+ *                                           hand or for a past session, print them all, send again, take one back),
+ *                                           polls & Q&A (meetings.polls.*: drafts; meetings.export.polls|questions: CSV)
  *   webinars.*        GET|POST /webinars, PUT|DELETE /webinars/{room}: the same for the owner's webinars
  *
  *   room.register     GET|POST /m/{code}/register   a meeting's join form, then the room or "registered"
@@ -89,6 +91,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/meetings/{room}/certificates/print', [MeetCertificatesController::class, 'print'])->middleware('noindex')->name('meetings.certificates.print');
         Route::post('/meetings/{room}/certificates/{certificate}/send', [MeetCertificatesController::class, 'send'])->whereNumber('certificate')->middleware('throttle:30,1')->name('meetings.certificates.send');
         Route::delete('/meetings/{room}/certificates/{certificate}', [MeetCertificatesController::class, 'revoke'])->whereNumber('certificate')->name('meetings.certificates.revoke');
+        Route::post('/meetings/{room}/polls', [MeetingPollsController::class, 'store'])->name('meetings.polls.store');
+        Route::put('/meetings/{room}/polls/{poll}', [MeetingPollsController::class, 'update'])->whereNumber('poll')->name('meetings.polls.update');
+        Route::delete('/meetings/{room}/polls/{poll}', [MeetingPollsController::class, 'destroy'])->whereNumber('poll')->name('meetings.polls.destroy');
+        Route::get('/meetings/{room}/polls.csv', [MeetingPollsController::class, 'exportPolls'])->name('meetings.export.polls');
+        Route::get('/meetings/{room}/questions.csv', [MeetingPollsController::class, 'exportQuestions'])->name('meetings.export.questions');
     });
 });
 

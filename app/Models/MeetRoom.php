@@ -74,6 +74,7 @@ class MeetRoom extends MeetModel
         'guestsHand' => true,     // guests may raise their hand
         'guestsRename' => true,   // guests may change their own name
         'guestsPrivate' => true,  // guests may write privately to other guests (to the hosts they always may; not in webinars)
+        'guestsAsk' => true,      // guests may send the hosts questions (Q&A)
     ];
 
     protected $fillable = [
