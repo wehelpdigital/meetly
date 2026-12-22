@@ -183,7 +183,7 @@ final class MeetPolls
      * $p answers $poll with the options $choices (numbers from 0). The second answer of a person is refused.
      *
      * @param  mixed  $choices
-     * @return array{0: MeetPollVote|null, 1: string|null, 2: int}  the answer, or why not and the HTTP status
+     * @return array{0: MeetPollVote|null, 1: string|null, 2: int} the answer, or why not and the HTTP status
      */
     public static function vote(MeetPoll $poll, MeetParticipant $p, $choices): array
     {

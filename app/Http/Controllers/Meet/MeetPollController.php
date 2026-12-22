@@ -29,8 +29,8 @@ use Illuminate\Http\Request;
  */
 class MeetPollController extends Controller
 {
-    use JsonEnvelope;
     use AuthenticatesMeetPeer;
+    use JsonEnvelope;
 
     public function polls(Request $request): JsonResponse
     {
