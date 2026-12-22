@@ -9,7 +9,6 @@ use App\Models\MeetParticipant;
 use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Models\MeetSession;
-use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductEvent;
 use App\Support\MeetTime;
@@ -39,7 +38,6 @@ class MeetReport
      *     sessions: list<array{started: string, minutes: int, peak: int, people: int}>,
      *     streams: list<array{title: string, started: ?string, minutes: int, status: string, places: list<array{name: string, platform: string, peak: int, comments: int}>, comments: int, codes: int}>,
      *     products: list<array{name: string, code: ?string, clicks: int, people: int, codes: int, sources: array<string, int>, clickers: list<array{name: string, email: ?string, at: string, source: string}>}>,
-     *     orders: array{all: int, new: int},
      *     ran: bool
      * }
      */
@@ -98,7 +96,6 @@ class MeetReport
             })->values()->all(),
             'streams' => self::streams($room),
             'products' => self::products($events),
-            'orders' => ['all' => Order::where('room_id', $room->id)->count(), 'new' => Order::where('room_id', $room->id)->where('status', 'new')->count()],
             'ran' => $sessions->isNotEmpty(),
         ];
     }

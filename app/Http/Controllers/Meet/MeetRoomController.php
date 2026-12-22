@@ -193,7 +193,7 @@ class MeetRoomController extends Controller
                 'store' => route('products.store'),
                 'one' => route('products.index'),
                 'page' => route('products.index'),
-                'orders' => route('products.orders', ['room' => $room->id]),
+                'reports' => route('products.reports', ['room' => $room->id, 'range' => 'all']),
                 'upgradeUrl' => route('billing.index').'#plans',
             ];
             // the account's presentation decks, shown on the stage as a Studio source (meet-decks.js; every plan)

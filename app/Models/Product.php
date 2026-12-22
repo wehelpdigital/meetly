@@ -19,8 +19,8 @@ use Illuminate\Support\Str;
  *   code   one per product, in capitals ("SHOES1"): typed in the meeting's chat or in a comment on
  *          Facebook or YouTube, it brings that person the link; freed when the product is deleted
  *   token  its link through Meetly, /go/{token}: every click is counted before it goes on to `link`
- *   stock  how many are left (null: not counted); orders marked paid take from it (App\Services\Selling\Orders),
- *          and the card on the screen says "N left", then "Sold out"
+ *   stock  how many are left (null: not counted), set by the owner here or with the Studio's − and + while it is
+ *          on the screen; the card on the screen says "N left", then "Sold out"
  *   old_price     the price before a discount: struck through next to the price, with a "−20%" badge when
  *                 show_percent (null: no discount)
  *   button_text   the words on its button, which people click instead of seeing the link (null: "Buy now")

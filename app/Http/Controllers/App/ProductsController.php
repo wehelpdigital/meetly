@@ -4,7 +4,6 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Concerns\JsonEnvelope;
 use App\Http\Controllers\Controller;
-use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductEvent;
 use App\Models\User;
@@ -20,7 +19,7 @@ use Illuminate\View\View;
 /**
  * Products to show in meetings, webinars and live videos (paid plans; App\Services\Selling\Products).
  *
- *   index    GET    /products                 the page: add, change, delete; clicks and codes so far
+ *   index    GET    /products                 the page: add, change, delete; clicks and codes so far (the charts: ProductReportsController)
  *   list     GET    /products/list            {paid, products: [...]} for the meeting's Studio and lobby
  *   store    POST   /products                 {name, price?, oldPrice? (before a discount: higher than price), showPercent? (the "−20%"
  *                                             badge), description?, link, button? (its words; blank: "Buy now"), code?,
@@ -48,7 +47,6 @@ class ProductsController extends Controller
         return view('app.products', [
             'paid' => Products::allowed($user),
             'products' => $this->listFor($user),
-            'newOrders' => Order::where('user_id', $user->id)->where('status', 'new')->count(),
         ]);
     }
 

@@ -162,9 +162,7 @@
                                     <h2 class="text-base font-bold text-ink-900">Products</h2>
                                     <p class="text-sm text-ink-600">Clicks on the products you showed, and who clicked or typed the code when Meetly knows them (from the join form or the meeting).</p>
                                 </div>
-                                @if ($report['orders']['all'])
-                                    <a href="{{ route('products.orders', ['room' => $room->id]) }}" class="btn btn-light btn-sm" data-orders-link><x-lucide-clipboard-list class="size-3.5" /> {{ number_format($report['orders']['all']) }} {{ $report['orders']['all'] === 1 ? 'order' : 'orders' }}@if ($report['orders']['new']) <span class="rounded-full bg-accent-500 px-1.5 text-[11px] font-bold text-white">{{ $report['orders']['new'] }} new</span>@endif</a>
-                                @endif
+                                <a href="{{ route('products.reports', ['room' => $room->id, 'range' => 'all']) }}" class="btn btn-light btn-sm" data-product-report-link><x-lucide-chart-column class="size-3.5" /> Charts and who clicked</a>
                             </div>
                             <div class="divide-y divide-ink-100">
                                 @php($sourceNames = ['stage' => 'in the meeting', 'watch' => 'webinar video', 'popup' => 'chat answer', 'email' => 'e-mail', 'chat' => 'chat', 'youtube' => 'YouTube', 'facebook' => 'Facebook', 'page' => 'page', 'link' => 'shared link'])

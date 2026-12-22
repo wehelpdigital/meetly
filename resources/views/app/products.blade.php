@@ -1,7 +1,7 @@
 {{-- Products to show in meetings, webinars and live videos (paid plans): add, change, delete, and how each is doing. --}}
 <x-layouts.app title="Products" heading="Products" subheading="Show what you sell in your meetings, webinars and live videos, with a button people can click.">
-    <div x-data="productsPage(@js(['products' => $products, 'paid' => $paid, 'urls' => ['store' => route('products.store'), 'one' => url('/products')]]))" class="space-y-6">
-        @include('app.partials.selling-tabs', ['current' => 'products', 'newOrders' => $newOrders])
+    <div x-data="productsPage(@js(['products' => $products, 'paid' => $paid, 'urls' => ['store' => route('products.store'), 'one' => url('/products'), 'reports' => route('products.reports')]]))" class="space-y-6">
+        @include('app.partials.selling-tabs', ['current' => 'products'])
 
         @unless ($paid)
             <x-ui.card class="border border-amber-200 bg-amber-50">
@@ -24,7 +24,7 @@
                         <li><b class="text-ink-900">1.</b> Add a product: a picture, its name, price, a few words, the link where people buy it, and a short code (like <code class="rounded bg-ink-100 px-1">SHOES1</code>).</li>
                         <li><b class="text-ink-900">2.</b> In a meeting, open <b>Studio › Sell</b> and press <b>Show</b> next to a product. It slides onto the screen with its button (<b>Buy now</b>, or your own words): people in the meeting click it, webinar viewers too. The link itself never shows.</li>
                         <li><b class="text-ink-900">3.</b> Anyone who types the code in the chat, or in a comment on your Facebook or YouTube live video, gets the link back by themselves.</li>
-                        <li><b class="text-ink-900">4.</b> Everyone who typed a code lands on <a href="{{ route('products.orders') }}" class="font-semibold text-brand-700 hover:underline">Orders</a>: mark them paid and shipped, and download the list.</li>
+                        <li><b class="text-ink-900">4.</b> See how each one did in <a href="{{ route('products.reports') }}" class="font-semibold text-brand-700 hover:underline">Reports</a>: clicks and codes by day, by meeting and by where they came from, and who clicked when Meetly knows them.</li>
                     </ol>
                 </div>
                 <button type="button" class="btn btn-primary" x-on:click="edit(null)" :disabled="!paid"><x-lucide-plus class="size-4" /> Add a product</button>
@@ -65,6 +65,7 @@
                     </div>
                     <div class="mt-auto flex items-center gap-2 border-t border-ink-100 px-5 py-3">
                         <button type="button" class="btn btn-ghost btn-sm" x-on:click="Meetly.copy(p.url, 'Link copied')" title="Copy its link through Meetly (clicks are counted)"><x-lucide-link class="size-3.5" /> Copy link</button>
+                        <a class="btn btn-ghost btn-sm" :href="reportsUrl + '?range=all&product=' + p.id" title="Its clicks and codes, with charts, and who clicked" data-product-report><x-lucide-chart-column class="size-3.5" /> Report</a>
                         <span class="flex-1"></span>
                         <button type="button" class="btn btn-ghost btn-sm" x-on:click="edit(p)" :disabled="!paid"><x-lucide-pencil class="size-3.5" /> Change</button>
                         <button type="button" class="btn btn-ghost btn-sm text-red-600" x-on:click="remove(p)" :aria-label="'Delete ' + p.name"><x-lucide-trash-2 class="size-3.5" /></button>
@@ -125,7 +126,7 @@
                 <div>
                     <label class="field-label" for="productStock">How many are left <span class="font-normal text-ink-500">(optional)</span></label>
                     <input id="productStock" type="number" min="0" max="1000000" step="1" inputmode="numeric" class="field sm:w-48" x-model="form.stock" placeholder="Not counted">
-                    <p class="field-hint">The card on the screen can say how many are left, then <b>Sold out</b>. Orders you mark paid take from it. Leave it empty not to count.</p>
+                    <p class="field-hint">The card on the screen can say how many are left, then <b>Sold out</b>. Change it here, or with − and + in the Studio as you sell. Leave it empty not to count.</p>
                 </div>
                 <div>
                     <label class="field-label" for="productText">A few words <span class="font-normal text-ink-500">(optional)</span></label>
@@ -149,6 +150,7 @@
         window.productsPage = (initial) => ({
             items: initial.products,
             paid: initial.paid,
+            reportsUrl: initial.urls.reports,
             form: {},
             editing: null,
             busy: false,

@@ -29,8 +29,8 @@
  *
  * A scene may hold a Product box (Studio › Add a source › Product): the product shows in it, as big as it
  * allows, wherever the host dragged it; without one it takes its spot (pos). Its stock is the account's
- * (/products): the Studio's − and + buttons change it, and orders marked paid take from it (the owner's page
- * looks again every 15 seconds while a counted product is on the screen).
+ * (/products): the Studio's − and + buttons change it, and so can the Products page or another host (the owner's
+ * page looks again every 15 seconds while a counted product is on the screen).
  */
 (function () {
     'use strict';
@@ -765,7 +765,7 @@
         const n = fresh.stock === null || fresh.stock === undefined ? null : Number(fresh.stock);
         if (n !== (on.stock === undefined ? null : on.stock)) Meet.editScene((sc) => sc.product && sc.product.id === fresh.id && (sc.product.stock = n));
     }
-    // while a counted product is on the screen, the owner's page looks at the stock again (orders marked paid take from it)
+    // while a counted product is on the screen, the owner's page looks at the stock again (it may be changed elsewhere)
     setInterval(async () => {
         const on = shown();
         if (!cfg || !P.loaded || !on || on.stock === null || on.stock === undefined || !Meet.isHost() || document.hidden || stockBusy) return;
@@ -956,7 +956,7 @@
             : '<div class="small text-secondary mb-2">Show one on the screen: everyone sees it, it is in the recording and the live video, and people here can click it.</div>';
         h += '<div class="mt-prod-list">' + (P.list.length ? P.list.map((p) => '<div class="mt-prod-item">' + row(p, on && on.id === p.id, where) + '</div>').join('') : '<div class="small text-secondary">No products yet.</div>') + '</div>'
             + '<div class="d-flex gap-1 mt-2"><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-prod="add"' + (P.list.length >= P.max ? ' disabled' : '') + '><i class="bx bx-plus"></i> Add a product</button>'
-            + (cfg.orders ? '<a class="btn btn-sm btn-outline-light" href="' + esc(cfg.orders) + '" target="_blank" rel="noopener" title="Everyone who typed a code: mark them paid and shipped"><i class="bx bx-receipt"></i> Orders</a>' : '')
+            + (cfg.reports ? '<a class="btn btn-sm btn-outline-light" href="' + esc(cfg.reports) + '" target="_blank" rel="noopener" title="Who clicked and who typed a code in this meeting, with charts"><i class="bx bx-bar-chart-alt-2"></i> Reports</a>' : '')
             + '<a class="btn btn-sm btn-outline-light" href="' + esc(cfg.page) + '" target="_blank" rel="noopener" title="All your products, with their clicks"><i class="bx bx-list-ul"></i></a></div>';
         if (where !== 'lobby') {
             h += '<details class="mt-prod-looks mt-2"' + (lookOpen ? ' open' : '') + '><summary class="small">How it looks: ' + esc((STYLES.find(([v]) => v === look.style) || STYLES[0])[1]) + ', ' + esc((O.ANIMS.find(([v]) => v === look.anim) || O.ANIMS[0])[1].toLowerCase()) + '</summary><div class="row g-2 mt-1">'

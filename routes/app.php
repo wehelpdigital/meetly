@@ -5,9 +5,9 @@ use App\Http\Controllers\App\CertificatesController;
 use App\Http\Controllers\App\CloudSaveController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\DecksController;
-use App\Http\Controllers\App\OrdersController;
 use App\Http\Controllers\App\PayController;
 use App\Http\Controllers\App\PostCalendarController;
+use App\Http\Controllers\App\ProductReportsController;
 use App\Http\Controllers\App\ProductsController;
 use App\Http\Controllers\App\ReceiptController;
 use App\Http\Controllers\App\SecurityController;
@@ -96,11 +96,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/products/{product}', [ProductsController::class, 'update'])->whereNumber('product')->middleware('throttle:60,1')->name('products.update');
     Route::put('/products/{product}/stock', [ProductsController::class, 'stock'])->whereNumber('product')->middleware('throttle:120,1')->name('products.stock');
     Route::delete('/products/{product}', [ProductsController::class, 'destroy'])->whereNumber('product')->name('products.destroy');
-    // Orders: everyone who typed a product's code ("mine") in the chat or a Facebook or YouTube comment.
-    Route::get('/products/orders', [OrdersController::class, 'index'])->name('products.orders');
-    Route::get('/products/orders.csv', [OrdersController::class, 'export'])->name('products.orders.export');
-    Route::post('/products/orders/bulk', [OrdersController::class, 'bulk'])->middleware('throttle:60,1')->name('products.orders.bulk');
-    Route::put('/products/orders/{order}', [OrdersController::class, 'update'])->whereNumber('order')->middleware('throttle:240,1')->name('products.orders.update');
+    // Reports: clicks on the products' buttons and codes typed in a chat or a comment, with charts, and who.
+    Route::get('/products/reports', [ProductReportsController::class, 'index'])->name('products.reports');
+    Route::get('/products/reports.csv', [ProductReportsController::class, 'export'])->middleware('throttle:30,1')->name('products.reports.export');
 
     // The post calendar: videos posted or scheduled on the account's Facebook Pages and YouTube channels from the video
     // editor, and live videos made ahead for meetings. refresh asks the platforms how they are doing (JSON).

@@ -11,7 +11,6 @@ use App\Models\StreamApp;
 use App\Models\StreamDestination;
 use App\Models\User;
 use App\Services\Meet\MeetRooms;
-use App\Services\Selling\Orders;
 use App\Services\Selling\Products;
 use App\Support\BannedWords;
 use App\Support\SafeErrors;
@@ -54,7 +53,7 @@ final class LiveComments
     /** How long a comment shown in the meeting's chat may be. */
     private const IN_CHAT = 500;
 
-    public function __construct(private LiveStreams $streams, private Products $products, private Orders $orders) {}
+    public function __construct(private LiveStreams $streams, private Products $products) {}
 
     /** The room's live video now, or else its latest one. */
     public static function streamOf(MeetRoom $room): ?LiveStream
@@ -253,7 +252,6 @@ final class LiveComments
             }
             $product = $selling && ! $c['own'] ? $this->products->byCode((int) $owner->id, $body) : null;
             if ($product) {
-                $this->orders->fromComment($room, $product, $comment); // on the orders list, even when typed again
                 $this->answer($stream, $room, $comment, $product, $platform, $destination, $app, $readState, $replies);
             }
         }
@@ -269,6 +267,10 @@ final class LiveComments
             ->where(fn ($q) => $comment->author_id !== null ? $q->where('author_id', $comment->author_id) : $q->where('author', $comment->author))->exists();
         if ($asked || $replies <= 0) {
             $comment->forceFill(['product_code' => $product->code, 'sent' => $asked ? 'again' : null])->save();
+            if (! $asked) {
+                // no replies left this time: it still asked, so it counts in the reports
+                $this->products->recordComment($product, $room, (string) $comment->platform, (string) $comment->author, null);
+            }
 
             return;
         }
