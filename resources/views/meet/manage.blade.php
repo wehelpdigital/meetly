@@ -8,7 +8,9 @@
     use App\Services\Media\MediaStorage;
     $area = $room->isWebinar() ? 'webinars' : 'meetings';
     $what = $room->isWebinar() ? 'webinar' : 'meeting';
-    $tabs = ['report' => ['Report', 'chart-column'], 'people' => ['People', 'users-round'], 'form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
+    $tabs = ['report' => ['Report', 'chart-column'], 'people' => ['People', 'users-round']]
+        + ($repeat ? ['dates' => ['Dates', 'repeat']] : [])
+        + ['form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
     $embedCode = '<iframe src="' . route('room.embed', $room->code) . '" title="' . e($room->title) . '" width="100%" height="720" style="border:0;border-radius:12px;max-width:1280px" allow="autoplay; fullscreen; camera; microphone; display-capture; clipboard-write" allowfullscreen></iframe>';
     $scheduled = $room->scheduledAt !== null;
     $formErrors = $errors->getBag('form');
@@ -49,7 +51,7 @@
     }
     $typeIcons = ['text' => 'type', 'textarea' => 'align-left', 'email' => 'at-sign', 'phone' => 'phone', 'number' => 'hash', 'url' => 'globe', 'date' => 'calendar', 'select' => 'square-chevron-down', 'radio' => 'circle-dot', 'checkboxes' => 'list-checks', 'checkbox' => 'square-check', 'heading' => 'heading', 'info' => 'pilcrow'];
 @endphp
-<x-layouts.app :area="$area" :title="$room->title" :heading="$room->title" :subheading="($whenLabel ? $whenLabel . ' (Philippine time) · ' : '') . $room->prettyCode()">
+<x-layouts.app :area="$area" :title="$room->title" :heading="$room->title" :subheading="($whenLabel ? ($repeat ? 'Next: ' : '') . $whenLabel . ' (Philippine time) · ' : '') . ($repeat ? $repeat['label'] . ' · ' : '') . $room->prettyCode()">
     <x-slot:actions>
         <a href="{{ route($area . '.index') }}" class="btn btn-ghost"><x-lucide-arrow-left class="size-4" /> {{ ucfirst($area) }}</a>
         <button type="button" class="btn btn-light" x-on:click="Meetly.copy(@js($room->joinUrl()), 'Invite link copied')"><x-lucide-link class="size-4" /> Copy link</button>
@@ -58,7 +60,7 @@
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[230px_minmax(0,1fr)]"
         x-data="{ tab: @js($firstTab) }"
-        x-init="if (['report','people','form','emails','share','webhook','files'].includes(location.hash.slice(1))) tab = location.hash.slice(1)">
+        x-init="if (@js(array_keys($tabs)).includes(location.hash.slice(1))) tab = location.hash.slice(1)">
         <nav class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0" aria-label="Meeting sections">
             @foreach ($tabs as $key => [$label, $icon])
                 <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" data-tab="{{ $key }}"
@@ -204,6 +206,43 @@
             </section>
 
             {{-- People --}}
+            @if ($repeat)
+                {{-- Dates: a repeating one's next dates (MeetRepeats), each can be skipped or brought back --}}
+                <section id="dates" x-show="tab === 'dates'" x-cloak class="scroll-mt-24 space-y-6">
+                    <x-ui.card padding="p-0">
+                        <div class="flex items-start gap-3 border-b border-ink-100 px-5 py-4">
+                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><x-lucide-repeat class="size-5" /></span>
+                            <div>
+                                <h2 class="text-base font-bold text-ink-900">{{ $repeat['label'] }}</h2>
+                                <p class="mt-0.5 text-sm text-ink-600">Philippine time. The link stays the same, and the reminders go before each date. To change the pattern, edit the {{ $what }}.@if ($repeat['previous']) Last one: {{ $repeat['previous'] }}.@endif</p>
+                            </div>
+                        </div>
+                        <ul class="divide-y divide-ink-100" data-dates>
+                            @foreach ($repeat['dates'] as $date)
+                                <li class="flex items-center justify-between gap-3 px-5 py-3" data-date="{{ $date['date'] }}">
+                                    <span class="min-w-0 text-sm {{ $date['skipped'] ? 'text-ink-400 line-through' : 'font-semibold text-ink-900' }}">
+                                        {{ $date['label'] }}
+                                        @if ($date['next'])<x-ui.badge color="brand" class="ml-1.5 no-underline">Next</x-ui.badge>@endif
+                                        @if ($date['skipped'])<span class="ml-1.5 text-xs font-semibold text-ink-500 no-underline">Skipped</span>@endif
+                                    </span>
+                                    <form method="POST" action="{{ route('meetings.dates', $room->id) }}" class="shrink-0">
+                                        @csrf
+                                        @method('PUT')
+                                        <input type="hidden" name="date" value="{{ $date['date'] }}">
+                                        <input type="hidden" name="skip" value="{{ $date['skipped'] ? 0 : 1 }}">
+                                        @if ($date['skipped'])
+                                            <button type="submit" class="btn btn-light btn-sm"><x-lucide-undo-2 class="size-3.5" /> Bring back</button>
+                                        @else
+                                            <button type="submit" class="btn btn-ghost btn-sm" data-confirm="Skip {{ $date['at']->copy()->timezone('Asia/Manila')->format('D, M j') }}?" data-confirm-body="No reminders go for it, and the {{ $what }} moves on to the date after." data-confirm-ok="Skip it" data-confirm-tone="primary"><x-lucide-calendar-x class="size-3.5" /> Skip</button>
+                                        @endif
+                                    </form>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </x-ui.card>
+                </section>
+            @endif
+
             <section id="people" x-show="tab === 'people'" x-cloak class="scroll-mt-24 space-y-6">
                 <div class="grid grid-cols-3 gap-3">
                     <x-ui.card padding="p-4"><p class="text-xs font-semibold text-ink-500">Registered</p><p class="mt-1 text-2xl font-extrabold text-ink-900">{{ number_format($registeredCount) }}</p></x-ui.card>

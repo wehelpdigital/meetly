@@ -9,9 +9,11 @@ use Illuminate\Support\Facades\Schedule;
  *   meetly:sync --clients  the client registry in DS AXIS (accounts, plans, usage)
  *   meet:prune             meetings: old signals, people who left without saying, stale sessions, expired uploads,
  *                          recordings stuck saving / uploading for hours (marked not uploaded)
+ *   meet:repeats           repeating meetings and webinars: on to the next date once one has passed (before the reminders)
  *   meet:reminders         e-mail reminders before scheduled meetings (join forms and bookings)
  */
 Schedule::command('meetly:sync')->everyTenMinutes()->withoutOverlapping()->onOneServer();
 Schedule::command('meetly:sync --clients')->dailyAt('03:15')->withoutOverlapping()->onOneServer();
 Schedule::command('meet:prune')->everyMinute()->withoutOverlapping()->onOneServer();
+Schedule::command('meet:repeats')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer();
 Schedule::command('meet:reminders')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer();

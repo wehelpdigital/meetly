@@ -17,6 +17,9 @@
                     <p class="flex items-center justify-center gap-1.5 font-semibold text-ink-900"><x-lucide-calendar-days class="size-4 text-ink-400" /> {{ $whenLabel }}</p>
                     <p class="mt-1 hidden text-ink-700" data-local-time="{{ $startsAtMs }}">Your time: <strong><span></span></strong></p>
                     @if ($lengthLabel)<p class="mt-1 text-ink-500">{{ $lengthLabel }}</p>@endif
+                    @if ($repeatLabel ?? null)
+                        <p class="mt-2 flex items-center justify-center gap-1.5 text-ink-700" data-repeat-label><x-lucide-repeat class="size-4 text-ink-400" /> {{ $repeatLabel }} (Philippine time). Your link works for every date.</p>
+                    @endif
                 </div>
             @endif
 

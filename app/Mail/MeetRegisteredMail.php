@@ -6,6 +6,7 @@ use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Services\Meet\MeetEmails;
 use App\Services\Meet\MeetJoinForms;
+use App\Services\Meet\MeetRepeats;
 use App\Services\Meet\MeetRooms;
 use App\Support\JoinBrand;
 use App\Support\MeetTime;
@@ -53,7 +54,9 @@ class MeetRegisteredMail extends Mailable
                 'yourTime' => $start ? MeetTime::label($start, $zone) : null,
                 'hostTime' => $start && (MeetTime::validZone($zone) ?? MeetTime::HOME) !== MeetTime::HOME ? MeetTime::label($start) : null,
                 'joinUrl' => $this->registration->joinUrl(),
-                'googleUrl' => $start ? MeetTime::googleUrl($this->room->title, $start, $minutes, 'Join: '.$this->registration->joinUrl(), $this->registration->joinUrl()) : null,
+                'googleUrl' => $start ? MeetTime::googleUrl($this->room->title, $start, $minutes, 'Join: '.$this->registration->joinUrl(), $this->registration->joinUrl(),
+                    MeetRepeats::repeats($this->room) ? MeetRepeats::rrule(MeetRepeats::rule($this->room), $start) : null) : null,
+                'repeats' => MeetRepeats::labelFor($this->room),
                 'icsUrl' => $start ? route('room.registered.ics', ['code' => $this->room->code, 'token' => $this->registration->token]) : null,
                 'reminders' => MeetJoinForms::remindersActive($this->room)
                     ? collect(MeetJoinForms::reminders($this->room)['offsets'])->map(fn (int $m) => MeetJoinForms::offsetLabel($m))->join(', ', ' and ')

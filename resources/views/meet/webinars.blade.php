@@ -9,6 +9,16 @@
     $noun = 'webinar';
     $manila = now('Asia/Manila');
     $next = $manila->copy()->addDay()->setTime(19, 0);
+    // how it repeats (App\Services\Meet\MeetRepeats): a new one doesn't; a failed save keeps what was picked
+    $repeatBlank = ['freq' => 'none', 'days' => [$next->dayOfWeek], 'monthly' => 'date', 'ends' => 'never', 'count' => 10, 'until' => ''];
+    $repeatOld = fn () => [
+        'freq' => (string) old('repeat.freq', 'none'),
+        'days' => array_values(array_map('intval', (array) old('repeat.days', []))),
+        'monthly' => old('repeat.monthly') === 'weekday' ? 'weekday' : 'date',
+        'ends' => in_array(old('repeat.ends'), ['count', 'until'], true) ? old('repeat.ends') : 'never',
+        'count' => (int) old('repeat.count', 10) ?: 10,
+        'until' => (string) old('repeat.until', ''),
+    ];
     $blank = [
         'id' => null,
         'title' => '',
@@ -26,6 +36,7 @@
         'videoMediaId' => null,
         'videoSeconds' => null,
         'videoName' => null,
+        'repeat' => $repeatBlank,
         'action' => route('webinars.store'),
     ];
     // A save that failed comes back here with its input: the form opens again, as it was.
@@ -50,6 +61,7 @@
             'videoMediaId' => old('videoMediaId') ? (int) old('videoMediaId') : null,
             'videoSeconds' => old('videoSeconds') ? (int) ceil((float) old('videoSeconds')) : null,
             'videoName' => collect($recorded['videos'])->firstWhere('id', (int) old('videoMediaId'))['name'] ?? null,
+            'repeat' => $repeatOld(),
             'action' => $editId ? route('webinars.update', $editId) : route('webinars.store'),
         ];
     }

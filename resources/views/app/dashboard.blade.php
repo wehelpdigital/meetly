@@ -114,6 +114,7 @@
                             <p class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-600">
                                 <span class="inline-flex items-center gap-1"><x-lucide-clock class="size-3.5" /> {{ $room->scheduledAt->format('g:i A') }}</span>
                                 @if ($room->isWebinar())<x-ui.badge color="accent"><x-lucide-presentation class="size-3" /> Webinar</x-ui.badge>@endif
+                                @if ($repeatLabel = \App\Services\Meet\MeetRepeats::labelFor($room))<span class="inline-flex items-center gap-1 text-xs text-ink-500" title="{{ $repeatLabel }}" data-repeat-label><x-lucide-repeat class="size-3" /> {{ \App\Services\Meet\MeetRepeats::SHORT[$room->repeatRule['freq']] }}</span>@endif
                             </p>
                         </div>
                         <div class="flex shrink-0 items-center gap-2">

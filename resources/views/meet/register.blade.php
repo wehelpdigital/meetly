@@ -19,6 +19,7 @@
                 <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-700">
                     <span class="inline-flex items-center gap-1.5"><x-lucide-calendar-days class="size-4 text-ink-400" /> {{ $whenLabel }}</span>
                     @if ($lengthLabel)<span class="inline-flex items-center gap-1.5"><x-lucide-clock class="size-4 text-ink-400" /> {{ $lengthLabel }}</span>@endif
+                    @if ($repeatLabel ?? null)<span class="inline-flex items-center gap-1.5" data-repeat-label><x-lucide-repeat class="size-4 text-ink-400" /> {{ $repeatLabel }}</span>@endif
                 </div>
                 <p class="mt-1 hidden text-sm font-semibold text-ink-900" data-local-time="{{ $startsAtMs }}">Your time: <span></span></p>
             @endif

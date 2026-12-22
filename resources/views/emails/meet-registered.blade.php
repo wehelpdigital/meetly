@@ -12,6 +12,9 @@ You’re registered for **{{ $title }}**, hosted by {{ $hostName }}.
 @if ($hostTime)
 <br>{{ $hostTime }}
 @endif
+@if ($repeats ?? null)
+<br>{{ $repeats }} (Philippine time). Your link works for every date.
+@endif
 </x-mail::panel>
 @endif
 

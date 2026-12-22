@@ -9,12 +9,14 @@ use App\Models\MeetRecording;
 use App\Models\MeetRoom;
 use App\Models\User;
 use App\Services\Bookings\BookingMaker;
+use App\Services\Meet\MeetRepeats;
 use App\Services\Meet\MeetRooms;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator as RoomValidator;
 
 /**
@@ -23,8 +25,8 @@ use Illuminate\Validation\Validator as RoomValidator;
  * one form to make or change one. Each page lists and changes only its own
  * kind (MODES); what a room may hold is decided when people join (MeetRooms).
  *
- *   store    make one (title, agenda, date/time in Asia/Manila, duration, passcode, waiting room, mute
- *            guests on entry, guests may share their screen, and the page's own fields)
+ *   store    make one (title, agenda, date/time in Asia/Manila, duration, how it repeats (MeetRepeats), passcode,
+ *            waiting room, mute guests on entry, guests may share their screen, and the page's own fields)
  *   update   the same form for an existing one
  *   destroy  delete (soft: delete_status); its link stops working, its recordings stay
  *
@@ -126,7 +128,7 @@ abstract class OwnedRoomsController extends Controller
     {
         $rooms = MeetRoom::active()->forUser($user->id)->whereIn('mode', static::MODES)
             ->orderByDesc('lastActiveAt')->orderByDesc('id')->limit(200)
-            ->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'joinForm', 'bookingId', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'lastActiveAt', 'created_at', 'webinarKind', 'videoMediaId', 'videoSeconds']);
+            ->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'joinForm', 'bookingId', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'repeatRule', 'lastActiveAt', 'created_at', 'webinarKind', 'videoMediaId', 'videoSeconds']);
         $ids = $rooms->pluck('id')->all();
         $present = $ids ? MeetParticipant::whereIn('roomId', $ids)->present()->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
         $recordings = $ids ? MeetRecording::active()->whereIn('roomId', $ids)->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
@@ -161,6 +163,14 @@ abstract class OwnedRoomsController extends Controller
             'lobby' => 'nullable|boolean',
             'muteOnEntry' => 'nullable|boolean',
             'guestsScreen' => 'nullable|boolean',
+            'repeat' => 'nullable|array',
+            'repeat.freq' => ['nullable', Rule::in(array_merge(['none'], array_keys(MeetRepeats::FREQS)))],
+            'repeat.days' => 'exclude_unless:repeat.freq,weekly,biweekly|nullable|array|max:7',
+            'repeat.days.*' => 'integer|between:0,6',
+            'repeat.monthly' => 'nullable|in:date,weekday',
+            'repeat.ends' => 'nullable|in:'.implode(',', MeetRepeats::ENDS),
+            'repeat.count' => 'exclude_unless:repeat.ends,count|exclude_if:repeat.freq,none|required|integer|min:2|max:'.MeetRepeats::MAX_COUNT,
+            'repeat.until' => 'exclude_unless:repeat.ends,until|exclude_if:repeat.freq,none|required|date_format:Y-m-d',
         ], $messages + [
             'title.required' => 'Give the '.$noun.' a name.',
             'title.max' => 'The name can be 150 characters at most.',
@@ -170,7 +180,14 @@ abstract class OwnedRoomsController extends Controller
             'time.required_with' => 'Pick a time for that date (or clear both for a '.$noun.' with no date).',
             'passcode.min' => 'A passcode is 4 to 20 letters or numbers.',
             'passcode.regex' => 'A passcode has only letters and numbers.',
+            'repeat.freq.in' => 'Pick how often it repeats.',
+            'repeat.count.required' => 'Say how many times it happens.',
+            'repeat.count.min' => 'A repeating '.$noun.' happens at least 2 times.',
+            'repeat.count.max' => 'A '.$noun.' can repeat up to '.MeetRepeats::MAX_COUNT.' times. Pick “Never” to keep it going.',
+            'repeat.until.required' => 'Pick the last date it happens.',
+            'repeat.until.date_format' => 'Pick the last date from the calendar.',
         ]);
+        $v->after(fn (RoomValidator $v) => $this->checkRepeat($request, $v, $room));
         $this->checks($request, $v, $room);
         $this->orBack($v, $room);
 
@@ -190,7 +207,39 @@ abstract class OwnedRoomsController extends Controller
             'passcode' => $request->filled('passcode') ? (string) $request->input('passcode') : null,
             'scheduledAt' => $scheduledAt,
             'durationMinutes' => $request->filled('duration') ? (int) $request->input('duration') : ($scheduledAt ? 60 : null),
+            'repeatRule' => $scheduledAt && ! $room?->bookingId ? MeetRepeats::fromForm((array) $request->input('repeat', []), $scheduledAt, $room?->repeatRule) : null,
         ];
+    }
+
+    /** A repeating one needs its first date, and that date has to be one of the days it repeats on. */
+    private function checkRepeat(Request $request, RoomValidator $v, ?MeetRoom $room): void
+    {
+        $freq = (string) $request->input('repeat.freq', 'none');
+        if ($freq === 'none' || $freq === '' || $v->errors()->isNotEmpty() || $room?->bookingId) {
+            return;
+        }
+        $noun = mb_strtolower(static::NOUN);
+        if (! $request->filled('date') || ! $request->filled('time')) {
+            $v->errors()->add('repeat.freq', 'A repeating '.$noun.' needs the date and time of the first one.');
+
+            return;
+        }
+        $first = Carbon::createFromFormat('Y-m-d H:i', $request->input('date').' '.$request->input('time'), 'Asia/Manila');
+        $day = MeetRepeats::DAYS[$first->dayOfWeek];
+        if ($freq === 'weekdays' && ! $first->isWeekday()) {
+            $v->errors()->add('repeat.freq', 'The first date is a '.$day.': pick a weekday, or “Every week” to repeat on weekends.');
+        }
+        if (in_array($freq, ['weekly', 'biweekly'], true)) {
+            $days = array_map('intval', (array) $request->input('repeat.days', []));
+            if ($days === []) {
+                $v->errors()->add('repeat.days', 'Pick the days it repeats on.');
+            } elseif (! in_array($first->dayOfWeek, $days, true)) {
+                $v->errors()->add('repeat.days', 'The first date is a '.$day.': tick '.$day.' too, or pick another date.');
+            }
+        }
+        if ($request->input('repeat.ends') === 'until' && $request->input('repeat.until') < $request->input('date')) {
+            $v->errors()->add('repeat.until', 'The last date can’t be before the first one.');
+        }
     }
 
     private function orBack(RoomValidator $v, ?MeetRoom $room): void
@@ -209,6 +258,7 @@ abstract class OwnedRoomsController extends Controller
     {
         $settings = $r->settingsArray();
         $local = $r->scheduledAt ? $r->scheduledAt->copy()->timezone('Asia/Manila') : null;
+        $repeat = MeetRepeats::repeats($r) ? MeetRepeats::rule($r) : null;
         $ends = $local ? $local->copy()->addMinutes($r->durationMinutes ?: 60) : null;
         $extra = $this->extra($r);
 
@@ -231,6 +281,8 @@ abstract class OwnedRoomsController extends Controller
             'lobby' => (bool) $settings['lobby'],
             'joinForm' => (bool) (((array) $r->joinForm)['enabled'] ?? false),
             'booked' => $r->bookingId !== null,
+            'repeatLabel' => $repeat ? MeetRepeats::label($repeat) : null,
+            'repeatShort' => $repeat ? MeetRepeats::SHORT[$repeat['freq']] : null,
             'manageUrl' => route('meetings.show', $r->id),
             'deleteUrl' => route(static::AREA.'.destroy', $r->id),
             'lastLabel' => $r->lastActiveAt ? 'Last used '.$r->lastActiveAt->diffForHumans() : 'Created '.$r->created_at?->diffForHumans(),
@@ -246,6 +298,7 @@ abstract class OwnedRoomsController extends Controller
                 'muteOnEntry' => (bool) $settings['muteOnEntry'],
                 'guestsScreen' => (bool) $settings['guestsScreen'],
                 'booked' => $r->bookingId !== null,
+                'repeat' => MeetRepeats::formFields($r),
                 'action' => route(static::AREA.'.update', $r->id),
             ],
         ];
