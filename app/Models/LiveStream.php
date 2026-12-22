@@ -16,6 +16,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *   targets  encrypted list, one per platform: {id, destinationId, platform, name, server, key,
  *            broadcastId, watchUrl, status, error}; server and key are removed when it ends
  *   seen_at  the app's last report (meet:prune ends a live video nobody reports on)
+ *
+ * Its comments on Facebook and YouTube (App\Services\Streaming\LiveComments, live_comments):
+ *   chat_state       per platform entry (targets[].id): where reading got to, when to read again, its last problem
+ *   chat_checked_at  the last time they were read
+ *   viewers          per platform entry: {now, peak} people watching there
  */
 class LiveStream extends Model
 {
@@ -26,9 +31,10 @@ class LiveStream extends Model
 
     protected $fillable = [
         'user_id', 'room_id', 'title', 'description', 'privacy', 'status', 'ticket_hash', 'targets', 'started_at', 'ended_at', 'seen_at',
+        'chat_state', 'chat_checked_at', 'viewers',
     ];
 
-    protected $hidden = ['ticket_hash', 'targets'];
+    protected $hidden = ['ticket_hash', 'targets', 'chat_state'];
 
     protected function casts(): array
     {
@@ -38,6 +44,9 @@ class LiveStream extends Model
             'started_at' => 'datetime',
             'ended_at' => 'datetime',
             'seen_at' => 'datetime',
+            'chat_state' => 'array',
+            'chat_checked_at' => 'datetime',
+            'viewers' => 'array',
         ];
     }
 

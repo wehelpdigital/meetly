@@ -437,7 +437,12 @@
             return '<div class="mt-recstate"><span class="mt-recdot"></span> Live <b id="mtLiveElapsed">' + Meet.fmt(Live.elapsed()) + '</b></div>'
                 + '<div id="mtLiveTargets" class="mt-live-targets">' + Live.targets.map(targetRow).join('') + '</div>'
                 + '<button type="button" class="btn btn-danger btn-sm w-100 mt-2" data-live="stop"' + (Live.state === 'stopping' ? ' disabled' : '') + '><i class="bx bx-stop"></i> ' + (Live.state === 'stopping' ? 'Ending…' : 'Stop the live video') + '</button>'
-                + '<div class="small text-secondary mt-2">Keep this tab and Meetly Streamer open. You can use other windows. Viewers are some seconds behind you.</div>';
+                + '<div class="small text-secondary mt-2">Keep this tab and Meetly Streamer open. You can use other windows. Viewers are some seconds behind you.</div>'
+                + (Meet.comments ? '<button type="button" class="btn btn-sm btn-outline-light w-100 mt-2" data-live="comments"><i class="bx bx-comment-detail"></i> Read the comments</button>' : '');
+        }
+        if (setupData && setupData.paid === false) {
+            return '<div class="mt-note"><i class="bx bx-broadcast"></i> Go live on Facebook, YouTube, TikTok and more, with their comments here. <b>On the Starter plan.</b></div>'
+                + '<a class="btn btn-sm btn-primary w-100 mt-2" href="' + esc(L.upgradeUrl || '/billing#plans') + '" target="_blank" rel="noopener"><i class="bx bx-rocket"></i> See the plans</a>';
         }
         if (!Live.supported()) return '<div class="small text-secondary">Going live needs Chrome or Edge on a Windows computer.</div>';
         if (!setupData) {
@@ -558,6 +563,8 @@
             render(true);
         } else if (a === 'copy') {
             navigator.clipboard.writeText(b.dataset.url).then(() => Meet.toast('success', 'Link copied.'), () => Meet.toast('error', 'The link could not be copied.'));
+        } else if (a === 'comments' && Meet.comments) {
+            Meet.comments.open();
         }
     });
     document.addEventListener('input', (e) => {

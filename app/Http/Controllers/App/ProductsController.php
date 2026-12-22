@@ -1,0 +1,197 @@
+<?php
+
+namespace App\Http\Controllers\App;
+
+use App\Http\Controllers\Concerns\JsonEnvelope;
+use App\Http\Controllers\Controller;
+use App\Models\Product;
+use App\Models\ProductEvent;
+use App\Models\User;
+use App\Services\Media\MediaStorage;
+use App\Services\Selling\Products;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\View\View;
+
+/**
+ * Products to show in meetings, webinars and live videos (paid plans; App\Services\Selling\Products).
+ *
+ *   index    GET    /products                 the page: add, change, delete; clicks and codes so far
+ *   list     GET    /products/list            {paid, products: [...]} for the meeting's Studio and lobby
+ *   store    POST   /products                 {name, price?, description?, link, code?, image? (data: URL)}
+ *   update   PUT    /products/{id}            the same, plus removeImage
+ *   destroy  DELETE /products/{id}            its code is freed; its clicks stay in the reports
+ *   go       GET    /go/{token}               (no login) counts the click, then on to the shop
+ *
+ * The JSON calls answer {success, message, data} (JsonEnvelope), the way the meeting page expects.
+ */
+class ProductsController extends Controller
+{
+    use JsonEnvelope;
+
+    /** A product's picture, as the browser sends it (already made small: 800 px at most). */
+    private const IMAGE_BYTES = 1_500_000;
+
+    public function __construct(private Products $products) {}
+
+    public function index(Request $request): View
+    {
+        $user = $request->user();
+
+        return view('app.products', [
+            'paid' => Products::allowed($user),
+            'products' => $this->listFor($user),
+        ]);
+    }
+
+    public function list(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        return $this->ok(['paid' => Products::allowed($user), 'products' => $this->listFor($user), 'max' => Product::MAX_PER_ACCOUNT]);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! Products::allowed($user)) {
+            return $this->fail('Showing products is on the Starter plan. Upgrade in Billing to use it.', 402);
+        }
+        if (Product::where('user_id', $user->id)->count() >= Product::MAX_PER_ACCOUNT) {
+            return $this->fail('You can keep '.Product::MAX_PER_ACCOUNT.' products. Delete one first.', 409);
+        }
+
+        return $this->save($request, new Product(['user_id' => $user->id, 'token' => Product::newToken(), 'position' => (int) Product::where('user_id', $user->id)->max('position') + 1]));
+    }
+
+    public function update(Request $request, int $product): JsonResponse
+    {
+        $user = $request->user();
+        if (! Products::allowed($user)) {
+            return $this->fail('Showing products is on the Starter plan. Upgrade in Billing to use it.', 402);
+        }
+        $row = Product::where('user_id', $user->id)->find($product);
+
+        return $row ? $this->save($request, $row) : $this->fail('That product was not found.', 404);
+    }
+
+    public function destroy(Request $request, int $product): JsonResponse
+    {
+        $row = Product::where('user_id', $request->user()->id)->find($product);
+        if (! $row) {
+            return $this->fail('That product was not found.', 404);
+        }
+        MediaStorage::delete($row->image_path);
+        $row->forceFill(['code' => null, 'image_path' => null])->save();
+        $row->delete();
+
+        return $this->ok(null, 'Product deleted.');
+    }
+
+    /** A click on a product's link: counted, then on to the shop. */
+    public function go(Request $request, string $token): RedirectResponse
+    {
+        $product = Product::where('token', $token)->first();
+        abort_unless($product !== null, 404);
+        $this->products->click($product, $request);
+
+        return redirect()->away($product->link)
+            ->header('Cache-Control', 'no-store, private')
+            ->header('Referrer-Policy', 'no-referrer')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    // ------------------------------------------------------------------
+
+    private function save(Request $request, Product $product): JsonResponse
+    {
+        $v = Validator::make($request->all(), [
+            'name' => ['required', 'string', 'max:120'],
+            'price' => ['nullable', 'string', 'max:40'],
+            'description' => ['nullable', 'string', 'max:300'],
+            'link' => ['required', 'string', 'max:1000', 'url:http,https'],
+            'code' => ['nullable', 'string', 'max:21'],
+            'image' => ['nullable', 'string', 'max:'.(int) ceil(self::IMAGE_BYTES * 4 / 3 + 100)],
+            'removeImage' => ['nullable', 'boolean'],
+        ], [
+            'name.required' => 'Give the product a name.',
+            'link.required' => 'Paste the link where people buy it.',
+            'link.url' => 'The link starts with https:// (copy it from your shop).',
+            'image.max' => 'That picture is too big.',
+        ]);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        $code = null;
+        if (trim((string) $request->input('code')) !== '') {
+            $code = Products::normaliseCode($request->input('code'));
+            if ($code === null) {
+                return $this->fail('A code is 2 to 20 letters and numbers, with no spaces (for example SHOES1).');
+            }
+            $taken = Product::where('user_id', $product->user_id)->where('code', $code)->when($product->exists, fn ($q) => $q->whereKeyNot($product->id))->exists();
+            if ($taken) {
+                return $this->fail('Another of your products uses the code '.$code.'. Each product has its own.');
+            }
+        }
+        $image = null;
+        if (is_string($request->input('image')) && $request->input('image') !== '') {
+            $image = MediaStorage::putDataUrl((int) $product->user_id, $request->input('image'), 'products', self::IMAGE_BYTES);
+            if ($image === null) {
+                return $this->fail('That picture could not be used. Try a JPG or PNG.');
+            }
+        }
+
+        $old = $product->image_path;
+        $product->fill([
+            'name' => trim(strip_tags((string) $request->input('name'))),
+            'price' => trim(strip_tags((string) $request->input('price'))) ?: null,
+            'description' => trim(strip_tags((string) $request->input('description'))) ?: null,
+            'link' => trim((string) $request->input('link')),
+            'code' => $code,
+        ]);
+        if ($image !== null) {
+            $product->image_path = $image;
+        } elseif ($request->boolean('removeImage')) {
+            $product->image_path = null;
+        }
+        $product->save();
+        if ($old && $old !== $product->image_path) {
+            MediaStorage::delete($old);
+        }
+
+        return $this->ok($this->withCounts([$product])[0], 'Saved.');
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function listFor(User $user): array
+    {
+        return $this->withCounts(Product::where('user_id', $user->id)->orderBy('position')->orderBy('id')->get()->all());
+    }
+
+    /**
+     * Each product as the pages show it, with its clicks (and how many people made them) and codes so far.
+     *
+     * @param  list<Product>  $products
+     * @return list<array<string, mixed>>
+     */
+    private function withCounts(array $products): array
+    {
+        $ids = array_map(fn (Product $p) => $p->id, $products);
+        $counts = $ids ? ProductEvent::whereIn('product_id', $ids)
+            ->select('product_id', 'kind', DB::raw('count(*) as n'), DB::raw('count(distinct visitor) as people'))
+            ->groupBy('product_id', 'kind')->get()->groupBy('product_id') : collect();
+
+        return array_map(function (Product $p) use ($counts) {
+            $mine = $counts->get($p->id, collect())->keyBy('kind');
+
+            return $p->toClient() + [
+                'clicks' => (int) ($mine->get('click')->n ?? 0),
+                'people' => (int) ($mine->get('click')->people ?? 0),
+                'codes' => (int) ($mine->get('code')->n ?? 0),
+            ];
+        }, $products);
+    }
+}

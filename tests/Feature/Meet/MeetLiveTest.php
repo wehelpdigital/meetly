@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Meet;
 
+use App\Http\Controllers\Meet\MeetLiveController;
 use App\Models\LiveStream;
 use App\Models\MeetRoom;
 use App\Models\StreamApp;
@@ -219,6 +220,17 @@ class MeetLiveTest extends TestCase
         $this->host->forceFill(['status' => 'suspended'])->save();
         $this->goLive([$mine])->assertForbidden();
 
+        $this->assertSame(0, LiveStream::count());
+    }
+
+    public function test_going_live_is_for_paid_plans(): void
+    {
+        $this->appReady();
+        $mine = StreamDestination::factory()->for($this->host)->create();
+        $this->host->forceFill(['plan' => 'free', 'plan_ends_at' => null])->save();
+
+        $this->actingAs($this->host)->getJson(route('meet.live.setup'))->assertOk()->assertJsonPath('data.paid', false);
+        $this->goLive([$mine])->assertStatus(402)->assertJsonPath('message', MeetLiveController::PAID_ONLY);
         $this->assertSame(0, LiveStream::count());
     }
 

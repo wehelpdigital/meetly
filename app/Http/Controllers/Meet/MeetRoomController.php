@@ -175,6 +175,20 @@ class MeetRoomController extends Controller
             $config['live'] = [
                 'url' => route('meet.live.setup'),
                 'settingsUrl' => route('streaming.index'),
+                'upgradeUrl' => route('billing.index').'#plans',
+            ];
+            // the account's products, shown on the stage with their links (meet-products.js; paid plans)
+            $config['products'] = [
+                'list' => route('products.list'),
+                'store' => route('products.store'),
+                'one' => route('products.index'),
+                'page' => route('products.index'),
+                'upgradeUrl' => route('billing.index').'#plans',
+            ];
+            // the live video's comments from Facebook and YouTube (meet-comments.js)
+            $config['comments'] = [
+                'url' => route('meet.comments', $room->code),
+                'window' => route('meet.comments.window', $room->code),
             ];
             // the host's Google Drive or Dropbox, where finished recordings go too (meet-cloud.js)
             $config['cloud'] = $cloud->forRoom($user);

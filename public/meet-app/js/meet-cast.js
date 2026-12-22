@@ -352,6 +352,8 @@
             recording: ['recording', 'paused'].includes(Meet.recorder.state) || Meet.recordingOn,
             live: Meet.onAir,
             room: { title: Meet.room.title, locked: !!Meet.room.locked, settings: Meet.room.settings || {} },
+            // the product on screen: where the audience can click it, and when (meet-products.js)
+            product: Meet.products && Meet.products.feed ? Meet.products.feed() : null,
         };
     }
     /** The chat's last lines, about 12 KB of them at most. */
@@ -419,6 +421,8 @@
     Meet.on('room', (now, was) => facts(now) !== facts(was) && mark());
     Meet.on('rec-state', mark);
     Meet.on('on-air', mark);
+    Meet.on('product-shown', mark);
+    Meet.on('product-box', mark);
 
     /** Someone in the audience has news at the server (removed, made co-host): their page asks at once. */
     Cast.wake = function (peerId) {

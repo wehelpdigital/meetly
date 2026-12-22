@@ -673,12 +673,7 @@
             Meet.live.askStop();
             return;
         }
-        openSecs.add('live');
-        openSide('studio');
-        const d = qs('#mtStudio details[data-sec="live"]');
-        if (!d) return;
-        d.open = true;
-        d.scrollIntoView({ block: 'start' });
+        openStudioSec('live');
     };
     qsa('#mtTabs [data-tab]').forEach((b) => (b.onclick = () => openSide(b.dataset.tab)));
 
@@ -873,7 +868,10 @@
             el.className = 'mt-msg' + (mine ? ' mt-mine' : '');
             const time = m.at ? new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
             const file = m.kind === 'file';
-            el.innerHTML = '<div class="mt-msg-head"><strong>' + esc(mine ? 'You' : m.name) + '</strong><span>' + esc(time) + '</span>'
+            // a comment from the live video on Facebook or YouTube (the host let them into the chat)
+            const from = m.kind === 'social' ? ({ youtube: ['bxl-youtube', 'YouTube'], facebook: ['bxl-facebook-circle', 'Facebook'] })[m.source] || ['bx-broadcast', 'the live video'] : null;
+            if (from) el.className += ' mt-msg-social mt-from-' + esc(m.source || 'live');
+            el.innerHTML = '<div class="mt-msg-head">' + (from ? '<i class="bx ' + from[0] + '" title="On ' + from[1] + '"></i>' : '') + '<strong>' + esc(mine ? 'You' : m.name) + '</strong><span>' + esc(time) + '</span>'
                 + (Meet.isHost() && !file ? '<button type="button" class="mt-pin" title="Show this message on the stage" data-pin=\'' + esc(JSON.stringify({ name: m.name, body: m.body })) + '\'><i class="bx bx-pin"></i></button>' : '')
                 + '</div>' + (file ? fileCard(m) : '<div class="mt-msg-body' + (Meet.emoji && Meet.emoji.only(m.body, 3) ? ' mt-msg-big' : '') + '">' + linkify(m.body) + '</div>');
         }
@@ -1036,7 +1034,9 @@
         const m = { uid: Meet.uid('c'), peerId: Meet.me.peerId, name: Meet.me.name, body: body.slice(0, 2000), kind: 'chat', at: Meet.now() };
         addChat(m);
         Meet.rtc.broadcast({ t: 'chat', m });
-        Meet.api('chat', { body: m.body, uid: m.uid }).catch((err) => Meet.toast('error', 'Not sent to everyone: ' + err.message));
+        Meet.api('chat', { body: m.body, uid: m.uid })
+            .then((d) => (d && d.product ? Meet.emit('product-offer', d.product) : null)) // a product's code: its link, at the side
+            .catch((err) => Meet.toast('error', 'Not sent to everyone: ' + err.message));
     };
     document.addEventListener('click', (e) => {
         const b = e.target.closest('[data-pin]');
@@ -1679,9 +1679,136 @@
         ['solo', 'Solo', 'bx-user'], ['screen', 'Screen + people', 'bx-dock-right'], ['pip', 'Screen + bubble', 'bx-window'], ['free', 'Free (drag)', 'bx-move'],
     ];
     const openSecs = new Set(['layout']);
+    /**
+     * The Studio's sections in groups (the row of buttons at its top), with the words its search finds them by.
+     * Layout, effects, music, media and the banner belong to the scene (meet-scenes.js); the rest to the whole meeting.
+     */
+    const STUDIO_GROUPS = [['all', 'All', 'bx-grid-alt'], ['look', 'Look', 'bx-palette'], ['media', 'Media & sound', 'bx-music'], ['screen', 'Text & cards', 'bx-text'], ['sell', 'Sell', 'bx-shopping-bag'], ['out', 'Live & record', 'bx-broadcast']];
+    const SEC_GROUP = { layout: 'look', occasion: 'look', music: 'media', media: 'media', sounds: 'media', banner: 'screen', cards: 'screen', text: 'screen', cta: 'screen', sponsors: 'screen', products: 'sell', live: 'out', record: 'out' };
+    const SEC_WORDS = {
+        layout: 'grid speaker side solo free drag backdrop background picture theme colours name tags logo',
+        occasion: 'birthday christmas holiday party confetti snow hearts balloons frame greeting effects falling floating',
+        music: 'song youtube library background audio',
+        media: 'screen share second camera phone video picture image slides upload library',
+        sounds: 'sound effects applause laugh drum volume youtube',
+        banner: 'ticker bar text headline bottom',
+        cards: 'starting soon be right back thanks title countdown full screen',
+        text: 'names timer hot seat pinned chat message',
+        cta: 'call to action subscribe like follow comment share bell logo',
+        sponsors: 'logos sponsor partners',
+        products: 'sell shop price link code buy shopee lazada',
+        live: 'stream facebook youtube tiktok rtmp broadcast comments',
+        record: 'recording video save mp4 computer drive dropbox',
+    };
+    const SCENE_SECS = new Set(['layout', 'occasion', 'music', 'media', 'banner']);
+    let studioGroup = localStorage.getItem('meet:sgroup') || 'all', studioFind = '';
     function sec(key, title, icon, body) {
-        return '<details class="mt-sec" data-sec="' + key + '"' + (openSecs.has(key) ? ' open' : '') + '><summary><i class="bx ' + icon + '"></i> ' + title + '</summary><div class="mt-sec-body">' + body + '</div></details>';
+        return '<details class="mt-sec" data-sec="' + key + '" data-group="' + (SEC_GROUP[key] || 'screen') + '" data-words="' + esc((title + ' ' + (SEC_WORDS[key] || '')).toLowerCase()) + '"' + (openSecs.has(key) ? ' open' : '') + '>'
+            + '<summary><i class="bx ' + icon + '"></i> ' + title + (SCENE_SECS.has(key) ? '<em class="mt-sec-tag" title="Each scene keeps its own">scene</em>' : '') + '</summary><div class="mt-sec-body">' + body + '</div></details>';
     }
+    /** The sections of the chosen group, or the ones the search finds (one found: it opens). */
+    function applyStudioFilter() {
+        const box = $('mtStudio');
+        if (!box) return;
+        const words = studioFind.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const found = [];
+        qsa('details.mt-sec', box).forEach((d) => {
+            const on = words.length ? words.every((w) => d.dataset.words.includes(w)) : studioGroup === 'all' || d.dataset.group === studioGroup;
+            d.hidden = !on;
+            if (on) found.push(d);
+        });
+        if (words.length && found.length === 1) found[0].open = true;
+        qsa('[data-sgroup]', box).forEach((b) => b.setAttribute('aria-pressed', String(!words.length && b.dataset.sgroup === studioGroup)));
+        show('mtStudioNone', !found.length);
+        const head = $('mtLookFor');
+        if (head) head.hidden = !found.some((d) => SCENE_SECS.has(d.dataset.sec));
+    }
+    /** Opens a Studio section from anywhere: the side panel, its group, the section, in view. */
+    function openStudioSec(key) {
+        openSecs.add(key);
+        if (sideTab !== 'studio') openSide('studio');
+        const d = qs('#mtStudio details[data-sec="' + key + '"]');
+        if (!d) return;
+        if (d.hidden) {
+            studioFind = '';
+            studioGroup = d.dataset.group;
+            const f = $('mtStudioFind');
+            if (f) f.value = '';
+            applyStudioFilter();
+        }
+        d.open = true;
+        d.scrollIntoView({ block: 'start' });
+    }
+    Meet.openStudioSec = openStudioSec;
+    document.addEventListener('input', (e) => {
+        if (e.target.id !== 'mtStudioFind') return;
+        studioFind = e.target.value;
+        applyStudioFilter();
+    });
+    document.addEventListener('click', (e) => {
+        const g = e.target.closest && e.target.closest('[data-sgroup]');
+        if (!g) return;
+        studioGroup = g.dataset.sgroup;
+        studioFind = '';
+        const f = $('mtStudioFind');
+        if (f) f.value = '';
+        try {
+            localStorage.setItem('meet:sgroup', studioGroup);
+        } catch (err) { /* not kept */ }
+        applyStudioFilter();
+    });
+
+    // --- "On screen now": everything showing, each with its own off switch
+
+    function onAirItems() {
+        const sc = S.scene, t = Meet.stageT(), out = [];
+        if (sc.card) out.push(['card', 'Full-screen card', 'bx-slideshow']);
+        if (sc.banner && sc.banner.text) out.push(['banner', 'Banner', 'bx-news']);
+        if (sc.timer && sc.timer.until) out.push(['timer', 'Timer', 'bx-timer']);
+        if (sc.chatPin) out.push(['chatPin', 'Pinned chat', 'bx-pin']);
+        const p = sc.product;
+        if (p && p.id && !p.out && !(p.until && t > p.until)) out.push(['product', p.name || 'Product', 'bx-shopping-bag']);
+        const c = sc.comment;
+        if (c && c.body && !c.out && !(c.until && t > c.until)) out.push(['comment', 'Comment' + (c.name ? ' · ' + c.name : ''), 'bx-comment-detail']);
+        if (R && sc.sponsor && R.end(sc.sponsor) > t) out.push(['sponsor', 'Sponsor', 'bx-award']);
+        const fx = R ? (sc.overlays || []).filter((it) => R.end(it) > t + 0.2).length : 0;
+        if (fx) out.push(['fx', fx === 1 ? '1 effect' : fx + ' effects', 'bx-party']);
+        if (sc.music) out.push(['music', 'Music', 'bx-music']);
+        return out;
+    }
+    function renderOnAir() {
+        const el = $('mtOnAir');
+        if (!el) return;
+        const items = onAirItems();
+        const sig = JSON.stringify(items);
+        if (el.dataset.sig === sig) return;
+        el.dataset.sig = sig;
+        el.hidden = !items.length;
+        el.innerHTML = '<div class="mt-onair-h"><span class="mt-recdot"></span> On screen now' + (items.filter(([k]) => k !== 'music').length > 1 ? '<button type="button" class="mt-onair-all" data-onair-off="all">Clear the screen</button>' : '') + '</div>'
+            + '<div class="mt-onair-list">' + items.map(([k, l, i]) => '<button type="button" class="mt-onair-chip" data-onair-off="' + k + '" title="' + (k === 'music' ? 'Stop the music' : 'Take it off the screen') + '"><i class="bx ' + i + '"></i><span>' + esc(l) + '</span><i class="bx bx-x"></i></button>').join('') + '</div>';
+    }
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest && e.target.closest('[data-onair-off]');
+        if (!b || !Meet.isHost()) return;
+        const k = b.dataset.onairOff, all = k === 'all';
+        if ((all || k === 'sponsor') && Meet.sponsors && S.scene.sponsor) Meet.sponsors.hide();
+        if (k === 'sponsor') return;
+        editScene((sc) => {
+            const t = Math.round(Meet.stageT() * 100) / 100;
+            if (k === 'music') sc.music = null;
+            if (all || k === 'card') sc.card = null;
+            if (all || k === 'banner') sc.banner = null;
+            if (all || k === 'timer') sc.timer = null;
+            if (all || k === 'chatPin') sc.chatPin = null;
+            if ((all || k === 'product') && sc.product && !sc.product.out) sc.product.out = t;
+            if ((all || k === 'comment') && sc.comment && !sc.comment.out) sc.comment.out = t;
+            if (all || k === 'fx') S.endItems(sc, () => true);
+        });
+    });
+    // things that go by themselves (a product or a comment for some seconds): the list follows
+    setInterval(() => {
+        if (sideTab === 'studio') renderOnAir();
+    }, 1500);
     document.addEventListener('toggle', (e) => {
         const d = e.target;
         if (!d.classList || !d.classList.contains('mt-sec')) return;
@@ -1692,7 +1819,7 @@
     function renderStudio() {
         const box = $('mtStudio');
         if (!box || !Meet.isHost() || !entered) return;
-        if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text') return; // typing
+        if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && (document.activeElement.type === 'text' || document.activeElement.type === 'search')) return; // typing
         const sc = S.scene;
         const themes = C.themes || [];
         const bgs = Meet.BACKGROUNDS || {};
@@ -1793,20 +1920,25 @@
         }
 
         // the scene's own settings first (they follow the scene being edited), then the room's
-        box.innerHTML = '<div class="mt-studio-group" id="mtLookFor"></div>'
+        box.innerHTML = '<div class="mt-onair" id="mtOnAir" hidden></div>'
+            + '<div class="mt-studio-nav"><label class="mt-studio-find"><i class="bx bx-search"></i><input type="search" id="mtStudioFind" placeholder="Find a tool: timer, music, logo…" aria-label="Find a Studio tool" autocomplete="off" value="' + esc(studioFind) + '"></label>'
+            + '<div class="mt-studio-tabs" role="group" aria-label="Studio tools">' + STUDIO_GROUPS.filter(([k]) => k !== 'sell' || Meet.products).map(([k, l, i]) => '<button type="button" data-sgroup="' + k + '" aria-pressed="false"><i class="bx ' + i + '"></i> ' + l + '</button>').join('') + '</div></div>'
+            + '<div class="mt-studio-group" id="mtLookFor"></div>'
             + sec('layout', 'Layout & look', 'bx-layout', layout)
             + sec('occasion', 'Occasions & effects', 'bx-party', occ)
             + sec('music', 'Background music', 'bx-music', music)
             + sec('media', 'Screens & media', 'bx-images', media)
             + sec('banner', 'Banner', 'bx-news', banner)
-            + '<div class="mt-studio-group"><i class="bx bx-door-open"></i> For the whole meeting</div>'
             + sec('sounds', 'Sound effects', 'bx-volume-full', sounds)
             + sec('cards', 'Full-screen cards', 'bx-slideshow', cards)
             + sec('text', 'Names, timer & pinned chat', 'bx-text', text)
             + (Meet.cta ? sec('cta', 'Calls to action', 'bx-bell-plus', Meet.cta.panel()) : '')
             + (Meet.sponsors ? sec('sponsors', 'Sponsors', 'bx-award', Meet.sponsors.panel()) : '')
+            + (Meet.products ? sec('products', 'Products', 'bx-shopping-bag', Meet.products.panel()) : '')
             + (Meet.live.mine() ? sec('live', 'Go live', 'bx-broadcast', Meet.live.panel()) : '')
-            + sec('record', 'Record', 'bx-radio-circle-marked', rec);
+            + sec('record', 'Record', 'bx-radio-circle-marked', rec)
+            + '<div class="mt-studio-none small text-secondary" id="mtStudioNone" hidden>Nothing matches. Try another word, or pick a group above.</div>';
+        applyStudioFilter();
         refreshStudioState();
         renderLeftovers();
         if (Meet.cloud) Meet.cloud.render(); // recordings on their way to Google Drive or Dropbox (meet-cloud.js)
@@ -1956,6 +2088,7 @@
         const box = $('mtStudio');
         if (!box || !box.innerHTML) return;
         const sc = lookView();
+        renderOnAir();
         const head = $('mtLookFor');
         if (head) {
             const SCN = Meet.scenes, id = lookId();
@@ -1963,7 +2096,7 @@
             const s = many ? SCN.byId(S.scene, id) : null;
             head.innerHTML = s ? '<i class="bx bx-collection"></i> For the scene <strong>' + esc(s.n || 'Scene') + '</strong>' + (lookIsLive() ? '<em class="mt-pro-badge is-live">Live</em>' : '<em class="mt-pro-badge is-pv">Preview</em>')
                 : '<i class="bx bx-collection"></i> For this scene';
-            head.title = 'Layout, look, effects, music, media and the banner belong to each scene. Pick a scene in Studio mode to change its own.';
+            head.title = 'The sections marked “scene” (layout, look, effects, music, media and the banner) belong to each scene. Pick a scene in Studio mode to change its own.';
         }
         const bgBox = $('mtBgImg');
         if (bgBox) {

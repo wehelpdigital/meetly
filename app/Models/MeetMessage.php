@@ -8,9 +8,11 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
- * A chat message in a room: chat (text), system ("Ana joined") or file (a
+ * A chat message in a room: chat (text), system ("Ana joined"), file (a
  * file someone shared: body is its name, mediaId the room owner's library
- * file, downloaded through a signed link that lasts a day).
+ * file, downloaded through a signed link that lasts a day) or social (a
+ * comment under the room's live video, source: facebook | youtube, shown in
+ * the chat when the host chose so: App\Services\Streaming\LiveComments).
  */
 class MeetMessage extends MeetModel
 {
@@ -19,7 +21,7 @@ class MeetMessage extends MeetModel
     /** How long a shared file's download link works (hours); every poll hands out a fresh one. */
     public const FILE_LINK_HOURS = 24;
 
-    protected $fillable = ['roomId', 'participantId', 'peerId', 'name', 'body', 'kind', 'mediaId', 'uid', 'delete_status'];
+    protected $fillable = ['roomId', 'participantId', 'peerId', 'name', 'body', 'kind', 'mediaId', 'uid', 'source', 'delete_status'];
 
     protected function casts(): array
     {
@@ -44,6 +46,9 @@ class MeetMessage extends MeetModel
         ];
         if ($this->kind === 'file') {
             $out['file'] = $this->fileForClient();
+        }
+        if ($this->kind === 'social') {
+            $out['source'] = $this->source;
         }
 
         return $out;

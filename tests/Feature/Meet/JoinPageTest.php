@@ -90,6 +90,26 @@ class JoinPageTest extends TestCase
         $this->assertFalse($config['watermark']);
     }
 
+    public function test_only_the_owner_gets_their_products_and_the_live_videos_comments(): void
+    {
+        $owner = User::factory()->onPlan('starter')->create();
+        $room = $this->meetRoom($owner);
+
+        $html = $this->actingAs($owner)->get(route('room', $room->code))->assertOk()->getContent();
+        $config = $this->roomConfig($html);
+        $this->assertSame(route('products.list'), $config['products']['list']);
+        $this->assertSame(route('meet.comments', $room->code), $config['comments']['url']);
+        $this->assertSame(route('meet.comments.window', $room->code), $config['comments']['window']);
+        $this->assertStringContainsString('data-tab="comments"', $html);
+
+        $this->app['auth']->forgetGuards();
+        $guestHtml = $this->actingAs(User::factory()->create())->get(route('room', $room->code))->assertOk()->getContent();
+        $guest = $this->roomConfig($guestHtml);
+        $this->assertArrayNotHasKey('products', $guest);
+        $this->assertArrayNotHasKey('comments', $guest);
+        $this->assertStringNotContainsString('data-tab="comments"', $guestHtml);
+    }
+
     public function test_someone_elses_ticket_is_worthless(): void
     {
         $owner = User::factory()->create();

@@ -19,13 +19,21 @@ use RuntimeException;
  *            token (no end date), kept encrypted; the user's own token is not kept
  *   start    POST /{page}/live_videos?status=LIVE_NOW → secure_stream_url (server + key)
  *   stop     POST /{live video}?end_live_video=true
+ *   comments GET /{live video}/comments, newest first, back to the last one read; live_views once a minute
+ *   reply    a private message to the commenter (Messenger, when the app may send them), or else a reply under it
  *
  * Secrets and tokens travel in POST bodies or headers, never in an address
  * (addresses end up in error messages and logs).
  */
-final class FacebookLive implements LivePlatform
+final class FacebookLive implements LivePlatform, ReadsComments
 {
-    public const SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'];
+    /** Going live, reading the comments and answering them. */
+    public const SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'pages_read_user_content', 'pages_manage_engagement'];
+
+    /** Read the comments about this often (seconds): Facebook limits how often an app may ask. */
+    public const CHAT_EVERY = 8;
+
+    public const NO_COMMENTS = 'Facebook did not let Meetly read this Page’s comments. Connect Facebook again in Settings › Live streaming and allow everything it asks (reading comments is new).';
 
     public function connectUrl(StreamApp $app, string $redirect, string $state): string
     {
@@ -105,6 +113,79 @@ final class FacebookLive implements LivePlatform
         ]));
     }
 
+    public function comments(StreamDestination $destination, StreamApp $app, string $broadcastId, array $state): array
+    {
+        $token = (string) $destination->access_token;
+        $answer = $this->send(fn () => $this->as($app, $token)->get($this->url($broadcastId.'/comments'), [
+            'fields' => 'id,message,created_time,from{id,name,picture}',
+            'filter' => 'stream',
+            'order' => 'reverse_chronological',
+            'live_filter' => 'no_filter',
+            'limit' => 50,
+            'appsecret_proof' => $this->proof($app, $token),
+        ]), self::NO_COMMENTS);
+
+        $since = (int) ($state['since'] ?? 0);
+        $newest = $since;
+        $comments = [];
+        foreach ((array) $answer->json('data') as $c) {
+            $at = strtotime((string) ($c['created_time'] ?? '')) ?: now()->getTimestamp();
+            $text = trim((string) ($c['message'] ?? ''));
+            if ($at < $since - 2 || empty($c['id']) || $text === '') {
+                continue; // read before (the same second twice is fine: a comment is kept once)
+            }
+            $newest = max($newest, $at);
+            $from = (array) ($c['from'] ?? []);
+            $comments[] = [
+                'id' => (string) $c['id'],
+                'author' => (string) ($from['name'] ?? 'Facebook user'),
+                'authorId' => isset($from['id']) ? (string) $from['id'] : null,
+                'picture' => $this->picture($from['picture']['data']['url'] ?? null),
+                'body' => $text,
+                'at' => (string) ($c['created_time'] ?? ''),
+                'own' => isset($from['id']) && (string) $from['id'] === (string) $destination->external_id,
+            ];
+        }
+        $out = ['comments' => array_reverse($comments), 'state' => array_merge($state, ['since' => $newest]), 'wait' => self::CHAT_EVERY, 'viewers' => null];
+
+        if ((int) ($state['viewersAt'] ?? 0) < now()->getTimestamp() - 60) {
+            $out['state']['viewersAt'] = now()->getTimestamp();
+            try {
+                $now = $this->send(fn () => $this->as($app, $token)->get($this->url($broadcastId), [
+                    'fields' => 'live_views',
+                    'appsecret_proof' => $this->proof($app, $token),
+                ]))->json('live_views');
+                $out['viewers'] = is_numeric($now) ? (int) $now : null;
+            } catch (RuntimeException) {
+                // the comments matter more
+            }
+        }
+
+        return $out;
+    }
+
+    public function reply(StreamDestination $destination, StreamApp $app, array $state, string $commentId, string $text): string
+    {
+        $token = (string) $destination->access_token;
+        try {
+            $this->send(fn () => $this->as($app, $token)->asForm()->post($this->url($destination->external_id.'/messages'), [
+                'recipient' => json_encode(['comment_id' => $commentId]),
+                'message' => json_encode(['text' => mb_substr($text, 0, 640)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'appsecret_proof' => $this->proof($app, $token),
+            ]));
+
+            return 'dm';
+        } catch (RuntimeException) {
+            // private messages need Messenger in the app: a reply under the comment instead
+        }
+        $this->send(fn () => $this->as($app, $token)->asForm()->post($this->url($commentId.'/comments'), [
+            'message' => mb_substr($text, 0, 1000),
+            'appsecret_proof' => $this->proof($app, $token),
+        ]), self::NO_COMMENTS);
+
+        return 'reply';
+    }
+
     /** The video's own page, or the Page's live tab when Facebook does not say. */
     private function watchUrl(StreamApp $app, string $token, string $id, string $page): string
     {
@@ -170,8 +251,11 @@ final class FacebookLive implements LivePlatform
         return is_string($url) && str_starts_with($url, 'https://') && strlen($url) <= 1000 ? $url : null;
     }
 
-    /** @param  callable(): Response  $call */
-    private function send(callable $call): Response
+    /**
+     * @param  callable(): Response  $call
+     * @param  ?string  $noPermission  what to say when Facebook refuses for want of a permission
+     */
+    private function send(callable $call, ?string $noPermission = null): Response
     {
         try {
             $response = $call();
@@ -186,6 +270,12 @@ final class FacebookLive implements LivePlatform
         $said = trim((string) (($error['error_user_msg'] ?? null) ?: ($error['message'] ?? '')));
         if ($code === 190 || $code === 102) {
             throw new RuntimeException('Facebook signed Meetly out of this Page. Connect Facebook again in Settings › Live streaming.');
+        }
+        if (in_array($code, [4, 17, 32, 613], true)) {
+            throw new RuntimeException('Facebook says Meetly asked too often. It tries again in a minute.');
+        }
+        if (($code === 10 || ($code >= 200 && $code < 300)) && $noPermission !== null) {
+            throw new RuntimeException($noPermission);
         }
         if ($code === 10 || ($code >= 200 && $code < 300)) {
             throw new RuntimeException('Facebook did not give permission to go live on this Page. Connect Facebook again in Settings › Live streaming and allow everything it asks.'.($said !== '' ? ' Facebook said: '.mb_substr($said, 0, 200) : ''));

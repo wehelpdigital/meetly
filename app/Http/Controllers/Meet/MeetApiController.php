@@ -20,6 +20,7 @@ use App\Services\Meet\MeetScenes;
 use App\Services\Meet\MeetSessions;
 use App\Services\Meet\WebinarCast;
 use App\Services\Meet\WebinarStage;
+use App\Services\Selling\Products;
 use App\Services\Streaming\LiveStreams;
 use App\Support\Plans;
 use App\Support\SafeErrors;
@@ -540,7 +541,10 @@ class MeetApiController extends Controller
             'delete_status' => 'active',
         ]);
 
-        return $this->ok(['message' => $m->toClient()]);
+        // a product's code (paid plans): the sender's page shows its card with the link
+        $product = app(Products::class)->answerChat($room, $p, $body);
+
+        return $this->ok(['message' => $m->toClient()] + ($product ? ['product' => $product] : []));
     }
 
     // ------------------------------------------------------------------

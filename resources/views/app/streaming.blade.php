@@ -18,6 +18,17 @@
         <a href="{{ route('settings.index') }}" class="btn btn-light"><x-lucide-arrow-left class="size-4" /> All settings</a>
     </x-slot:actions>
 
+    @unless (auth()->user()->isPaying())
+        <div class="mb-6 flex flex-wrap items-center gap-4 rounded-3xl bg-amber-50 p-5 ring-1 ring-amber-200" data-paid-only>
+            <x-lucide-radio class="size-8 shrink-0 text-amber-600" />
+            <div class="min-w-0 flex-1">
+                <h2 class="text-base font-bold text-ink-900">Going live is on the Starter plan</h2>
+                <p class="mt-1 text-sm text-ink-700">You can set everything up now. To send your meetings and webinars live to Facebook, YouTube and others, and read their comments in your meeting, upgrade to Starter.</p>
+            </div>
+            <a href="{{ route('billing.index') }}#plans" class="btn btn-primary"><x-lucide-sparkles class="size-4" /> See plans</a>
+        </div>
+    @endunless
+
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]"
         x-data="{ tab: @js($opened ?? 'app'), open(key) { if (@js(array_keys($sections)).includes(key)) this.tab = key } }"
         x-init="if (@js($opened === null)) open(location.hash.slice(1))" x-on:hashchange.window="open(location.hash.slice(1))">

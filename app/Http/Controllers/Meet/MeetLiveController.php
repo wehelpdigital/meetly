@@ -19,7 +19,7 @@ use Illuminate\Validation\Rule;
 use Throwable;
 
 /**
- * Going live from the meeting room (the room's owner, signed in). The page
+ * Going live from the meeting room (the room's owner, signed in, on a paid plan). The page
  * (public/meet-app/js/meet-live.js) encodes the stage and
  * hands it to Meetly Streamer on the same computer, which sends it to the
  * platforms (App\Services\Streaming\LiveStreams).
@@ -36,12 +36,15 @@ class MeetLiveController extends Controller
 {
     use JsonEnvelope;
 
+    public const PAID_ONLY = 'Going live on Facebook, YouTube and other platforms is on the Starter plan. Upgrade in Billing to use it.';
+
     public function setup(Request $request): JsonResponse
     {
         $user = $request->user();
         $license = StreamLicense::where('user_id', $user->id)->first();
 
         return $this->ok([
+            'paid' => $user->isPaying(),
             'app' => [
                 'connected' => (bool) $license?->isActivated(),
                 'ready' => (bool) $license?->isReady(),
@@ -80,6 +83,9 @@ class MeetLiveController extends Controller
         $user = $request->user();
         if ($user->isSuspended()) {
             return $this->fail('Your account is on hold, so you can’t go live right now.', 403);
+        }
+        if (! $user->isPaying()) {
+            return $this->fail(self::PAID_ONLY, 402);
         }
         $room = MeetRoom::active()->forUser($user->id)->where('code', (string) $request->input('code'))->first();
         if (! $room) {

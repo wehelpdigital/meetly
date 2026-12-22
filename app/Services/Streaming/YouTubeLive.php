@@ -21,9 +21,15 @@ use RuntimeException;
  *   start    liveBroadcasts.insert (starts and stops by itself with the video) →
  *            liveStreams.insert (the server and key) → liveBroadcasts.bind
  *   stop     liveBroadcasts.transition complete; a broadcast that never went live is deleted
+ *   comments liveBroadcasts (its liveChatId, once) → liveChat/messages from where the last read stopped,
+ *            no sooner than YouTube says; videos.liveStreamingDetails once a minute (how many watch)
+ *   reply    liveChat/messages.insert: YouTube has no private messages, so it goes in the live chat
  */
-final class YouTubeLive implements LivePlatform
+final class YouTubeLive implements LivePlatform, ReadsComments
 {
+    /** Never read the live chat more often than this (seconds): each read uses some of the project's daily allowance. */
+    public const CHAT_EVERY = 10;
+
     public const SCOPE = 'https://www.googleapis.com/auth/youtube';
 
     private const API = 'https://www.googleapis.com/youtube/v3/';
@@ -123,6 +129,70 @@ final class YouTubeLive implements LivePlatform
         }
     }
 
+    public function comments(StreamDestination $destination, StreamApp $app, string $broadcastId, array $state): array
+    {
+        $token = $this->accessToken($destination, $app);
+        $out = ['comments' => [], 'state' => $state, 'wait' => self::CHAT_EVERY, 'viewers' => null];
+        $chatId = $state['chatId'] ?? null;
+        if (! is_string($chatId) || $chatId === '') {
+            $chatId = $this->call($token, 'GET', 'liveBroadcasts', ['part' => 'snippet', 'id' => $broadcastId])->json('items.0.snippet.liveChatId');
+            if (! is_string($chatId) || $chatId === '') {
+                $out['wait'] = 15; // its chat opens once the video arrives
+
+                return $out;
+            }
+            $out['state']['chatId'] = $chatId;
+        }
+        $query = ['liveChatId' => $chatId, 'part' => 'snippet,authorDetails', 'maxResults' => '200'];
+        if (! empty($state['page']) && is_string($state['page'])) {
+            $query['pageToken'] = $state['page'];
+        }
+        $answer = $this->call($token, 'GET', 'liveChat/messages', $query);
+        foreach ((array) $answer->json('items') as $item) {
+            $text = $item['snippet']['displayMessage'] ?? ($item['snippet']['textMessageDetails']['messageText'] ?? null);
+            if (empty($item['id']) || ! is_string($text) || trim($text) === '') {
+                continue;
+            }
+            $author = (array) ($item['authorDetails'] ?? []);
+            $out['comments'][] = [
+                'id' => (string) $item['id'],
+                'author' => (string) ($author['displayName'] ?? 'YouTube viewer'),
+                'authorId' => isset($author['channelId']) ? (string) $author['channelId'] : null,
+                'picture' => isset($author['profileImageUrl']) ? (string) $author['profileImageUrl'] : null,
+                'body' => $text,
+                'at' => isset($item['snippet']['publishedAt']) ? (string) $item['snippet']['publishedAt'] : null,
+                'own' => (bool) ($author['isChatOwner'] ?? false),
+            ];
+        }
+        $out['state']['page'] = $answer->json('nextPageToken');
+        $out['wait'] = max(self::CHAT_EVERY, (int) ceil(((int) $answer->json('pollingIntervalMillis')) / 1000));
+
+        if ((int) ($state['viewersAt'] ?? 0) < now()->getTimestamp() - 60) {
+            $out['state']['viewersAt'] = now()->getTimestamp();
+            try {
+                $now = $this->call($token, 'GET', 'videos', ['part' => 'liveStreamingDetails', 'id' => $broadcastId])->json('items.0.liveStreamingDetails.concurrentViewers');
+                $out['viewers'] = is_numeric($now) ? (int) $now : null;
+            } catch (RuntimeException) {
+                // the comments matter more
+            }
+        }
+
+        return $out;
+    }
+
+    public function reply(StreamDestination $destination, StreamApp $app, array $state, string $commentId, string $text): string
+    {
+        $chatId = $state['chatId'] ?? null;
+        if (! is_string($chatId) || $chatId === '') {
+            throw new RuntimeException('The live chat is not open yet.');
+        }
+        $this->call($this->accessToken($destination, $app), 'POST', 'liveChat/messages', ['part' => 'snippet'], [
+            'snippet' => ['liveChatId' => $chatId, 'type' => 'textMessageEvent', 'textMessageDetails' => ['messageText' => mb_substr($text, 0, 200)]],
+        ]);
+
+        return 'reply';
+    }
+
     /**
      * Makes the broadcast. Showing it on other sites is on by default, and not every channel may do that for
      * live video: YouTube then refuses the whole broadcast (invalidEmbedSetting), so it is made without.
@@ -206,6 +276,7 @@ final class YouTubeLive implements LivePlatform
         $said = trim(html_entity_decode(strip_tags((string) $response->json('error.message')), ENT_QUOTES));
 
         throw new RuntimeException(match (true) {
+            in_array($reason, ['liveChatEnded', 'liveChatDisabled', 'liveChatNotFound'], true) => 'The live chat of this video is closed.',
             $reason === 'liveStreamingNotEnabled' => 'This channel can’t go live yet. Turn on live streaming at youtube.com/features (verify your phone number), wait up to 24 hours, then try again.',
             $reason === 'accessNotConfigured' => 'YouTube Data API v3 is not switched on in your Google project. Switch it on, wait a few minutes, then try again.',
             in_array($reason, ['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRequestsExceedRateLimit'], true) => 'Your Google project has used up what YouTube allows for now. Try again later.',

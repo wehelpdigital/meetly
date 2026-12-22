@@ -4,6 +4,7 @@ use App\Http\Controllers\App\BillingController;
 use App\Http\Controllers\App\CloudSaveController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\PayController;
+use App\Http\Controllers\App\ProductsController;
 use App\Http\Controllers\App\SettingsController;
 use App\Http\Controllers\App\StreamingController;
 use App\Http\Controllers\App\SupportController;
@@ -68,6 +69,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
+    // Products to show in meetings, webinars and live videos (paid plans); the meeting's Studio uses the JSON calls.
+    Route::get('/products', [ProductsController::class, 'index'])->name('products.index');
+    Route::get('/products/list', [ProductsController::class, 'list'])->name('products.list');
+    Route::post('/products', [ProductsController::class, 'store'])->middleware('throttle:60,1')->name('products.store');
+    Route::put('/products/{product}', [ProductsController::class, 'update'])->whereNumber('product')->middleware('throttle:60,1')->name('products.update');
+    Route::delete('/products/{product}', [ProductsController::class, 'destroy'])->whereNumber('product')->name('products.destroy');
+
     Route::get('/support', [SupportController::class, 'index'])->name('support.index');
     Route::post('/support', [SupportController::class, 'store'])->middleware('throttle:5,1')->name('support.store');
     Route::post('/support/{ticket}/reply', [SupportController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:10,1')->name('support.reply');
@@ -86,4 +94,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::post('/contact', [SupportController::class, 'contact'])->middleware('throttle:5,1')->name('contact.send');
 
 Route::get('/media/asset', [MediaController::class, 'asset'])->name('media.asset');
+
+// A product's link from a meeting, webinar, live video or e-mail: the click is counted, then on to the shop.
+Route::get('/go/{token}', [ProductsController::class, 'go'])->where('token', '[a-z0-9]{10}')->middleware('throttle:60,1')->name('go');
 Route::get('/media/public/{id}/{name}', [MediaController::class, 'publicFile'])->whereNumber('id')->middleware('signed')->name('media.public');

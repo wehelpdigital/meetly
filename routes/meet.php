@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Meet\MeetCommentsController;
 use App\Http\Controllers\Meet\MeetingManageController;
 use App\Http\Controllers\Meet\MeetingsController;
 use App\Http\Controllers\Meet\MeetLiveController;
@@ -33,7 +34,8 @@ use Illuminate\Support\Facades\Route;
  *
  * The room's owner (the host) records in the browser, saved only on their computer:
  * meet-rec.begin|update keep the recording's row (nothing is uploaded).
- * meet.live.* sends the stage live to other platforms through Meetly Streamer, the Windows app.
+ * meet.live.* sends the stage live to other platforms through Meetly Streamer, the Windows app; meet.comments
+ * brings its comments from Facebook and YouTube back to the host.
  * The Studio's scene templates (meet.templates.*) and presets (meet.presets.*) are the owner's, reused across rooms.
  * The room's live calls are /api/meet/v1 (routes/meet-api.php).
  */
@@ -88,6 +90,9 @@ Route::middleware('auth')->prefix('meet')->group(function () {
     Route::post('/live', [MeetLiveController::class, 'begin'])->middleware('throttle:20,1')->name('meet.live.begin');
     Route::get('/live/{stream}', [MeetLiveController::class, 'show'])->whereNumber('stream')->name('meet.live.show');
     Route::post('/live/{stream}/stop', [MeetLiveController::class, 'stop'])->whereNumber('stream')->name('meet.live.stop');
+    // The live video's comments on Facebook and YouTube, for the host (in the meeting, and in a window of their own).
+    Route::get('/comments/{code}', [MeetCommentsController::class, 'index'])->where('code', '[A-Za-z0-9\-]{6,20}')->middleware('throttle:120,1')->name('meet.comments');
+    Route::get('/comments/{code}/window', [MeetCommentsController::class, 'window'])->where('code', '[A-Za-z0-9\-]{6,20}')->middleware('noindex')->name('meet.comments.window');
 
     // The Studio's scene templates: scenes saved to reuse in any of the account's rooms.
     Route::get('/scene-templates', [MeetSceneTemplateController::class, 'index'])->name('meet.templates.index');

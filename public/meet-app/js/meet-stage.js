@@ -21,7 +21,10 @@
  *          bgImg: {src, mid?: library id, dim?: 0..0.8} the host's own backdrop picture (uploaded, or from the library),
  *          music, media: [...], themeId,
  *          sponsors, sponsorSet, sponsor: the sponsors' logos and the one on screen (meet-sponsors.js),
- *          ctas: calls to action (subscribe, like, comment, follow...) and when they show (meet-cta.js)}
+ *          ctas: calls to action (subscribe, like, comment, follow...) and when they show (meet-cta.js),
+ *          product, productLook: the product on screen, with its price and link, and how the next one looks (meet-products.js),
+ *          comment, social: a comment from the live video or the chat on screen, and the host's comment settings:
+ *                what shows by itself, its look, the banned words, comments into the chat (meet-comments.js)}
  *
  * Meetly: the fallback look is Meetly's (violet #6E5BFF, coral #FF5C4D, ink
  * #0F1024, Plus Jakarta Sans); a meeting of a Free plan carries a small
@@ -1324,6 +1327,8 @@
         if (!(placed && placed.card)) drawCard(g, t, P);
         if (S.drawSponsor) S.drawSponsor(g, t);
         if (S.drawCallouts) S.drawCallouts(g, t);
+        if (S.drawProduct) S.drawProduct(g, t);
+        if (S.drawComment) S.drawComment(g, t);
         drawLogo(g);
         drawReactions(g, now);
         g.restore();
@@ -1526,6 +1531,12 @@
         for (const s of Array.isArray(scene.scenes) ? scene.scenes : []) if (s && s.st && Array.isArray(s.st.overlays)) s.st.overlays = s.st.overlays.filter((it) => R.end(it) > t - 1);
         for (const k of Object.keys(scene.lower || {})) if (scene.lower[k].end && scene.lower[k].end < t - 1) delete scene.lower[k];
         if (scene.sponsor && R.end(scene.sponsor) < t - 1) delete scene.sponsor;
+        // a product or a comment gone from the screen for a minute (meet-products.js, meet-comments.js)
+        for (const k of ['product', 'comment']) {
+            const it = scene[k];
+            const end = it ? Number(it.out) || Number(it.until) || 0 : 0;
+            if (it && end && end < t - 60) delete scene[k];
+        }
         // a call to action shown once: gone once it has played (meet-cta.js)
         for (const c of Array.isArray(scene.ctas) ? scene.ctas : []) if (c && c.once && (c.once < t - 60 || c.once > t + 5)) delete c.once;
         return scene;

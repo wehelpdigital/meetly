@@ -44,6 +44,12 @@
                 </li>
             @endforeach
         </ul>
+        @if ($facebook && $accounts->contains(fn ($account) => $account->updated_at?->lt(\Illuminate\Support\Carbon::parse('2026-12-23'))))
+            <p class="mt-3 flex items-start gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-ink-700 ring-1 ring-brand-100" data-reconnect-comments>
+                <x-lucide-message-square-text class="mt-0.5 size-4 shrink-0 text-brand-600" />
+                <span><b class="text-ink-900">New: comments in your meeting.</b> To read and answer your live videos’ comments, add the two new permissions in step 4 below, then press <b>Connect more Pages</b> once and allow everything Facebook asks.</span>
+            </p>
+        @endif
     @endif
 
     <div class="mt-5" x-data="{ steps: @js(! $app || $errors->getBag($platform)->any()) }">
@@ -64,7 +70,7 @@
                         <b class="text-ink-900">Say what it is for.</b> Under <b>Use cases</b> choose <b>Manage everything on your Page</b>. Under <b>Business</b> choose <b>I don’t want to connect a business portfolio yet</b>. Go on to the end and press <b>Go to dashboard</b>.
                     </div></li>
                     <li class="flex gap-4"><span class="step">4</span><div class="min-w-0 flex-1">
-                        <b class="text-ink-900">Add three permissions.</b> In the dashboard open <b>Use cases</b>, press <b>Customize</b>, and in the list of permissions add each of these that is not added yet:
+                        <b class="text-ink-900">Add these permissions.</b> In the dashboard open <b>Use cases</b>, press <b>Customize</b>, and in the list of permissions add each of these that is not added yet:
                         <span class="mt-1.5 flex flex-wrap gap-1.5">@foreach (\App\Services\Streaming\FacebookLive::SCOPES as $scope)<code class="rounded-lg bg-ink-50 px-2 py-0.5 font-mono text-xs text-ink-900 ring-1 ring-ink-200">{{ $scope }}</code>@endforeach</span>
                     </div></li>
                     <li class="flex gap-4"><span class="step">5</span><div class="min-w-0 flex-1">

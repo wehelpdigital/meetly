@@ -168,6 +168,9 @@
                     <li class="nav-item"><button class="nav-link" data-tab="chat" type="button"><i class="bx bx-chat"></i> Chat <span class="mt-dot" id="mtChatDot" hidden></span></button></li>
                     <li class="nav-item"><button class="nav-link" data-tab="people" type="button"><i class="bx bx-group"></i> People <span class="badge bg-warning text-dark" id="mtWaitBadge" hidden></span></button></li>
                     <li class="nav-item mt-host-only"><button class="nav-link" data-tab="studio" type="button"><i class="bx bx-slider-alt"></i> Studio</button></li>
+                    @if (! empty($config['comments']))
+                        <li class="nav-item mt-host-only"><button class="nav-link" data-tab="comments" type="button"><i class="bx bx-comment-detail"></i> Comments <span class="badge bg-danger" id="mtCmCount" hidden></span></button></li>
+                    @endif
                     <li class="nav-item"><button class="nav-link" data-tab="me" type="button"><i class="bx bx-user-circle"></i> Me</button></li>
                 </ul>
                 <button type="button" class="btn-close" id="mtSideClose" aria-label="Close the panel"></button>
@@ -185,6 +188,9 @@
                 </div>
                 <div class="mt-pane" data-pane="people"><div id="mtPeople"></div></div>
                 <div class="mt-pane" data-pane="studio"><div id="mtStudio"></div></div>
+                @if (! empty($config['comments']))
+                    <div class="mt-pane mt-pane-comments" data-pane="comments"><div id="mtComments" class="mt-comments"></div></div>
+                @endif
                 <div class="mt-pane" data-pane="me"><div id="mtMe"></div></div>
             </div>
         </aside>
@@ -282,7 +288,7 @@
 @foreach (['studio-core', 'studio-render', 'studio-fx', 'studio-stickers', 'studio-decor', 'studio-calendar', 'studio-occasions'] as $file)
 <script src="{{ $v('studio-app/js/' . $file . '.js') }}"></script>
 @endforeach
-@foreach (array_merge(['meet-core', 'meet-vision', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-cloud', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'], $webinar ? ['meet-cast', 'meet-watch'] : []) as $file)
+@foreach (array_merge(['meet-core', 'meet-vision', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-onscreen', 'meet-products', 'meet-comments', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-cloud', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-expand', 'meet-adb', 'meet-phone'], $webinar ? ['meet-cast', 'meet-watch'] : []) as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>
