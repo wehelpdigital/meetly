@@ -14,8 +14,9 @@
  *   link: when the main video is cut, what is on top of it moves along with the moment it belongs to.
  * Items add: root (parts cut from one clip share it), whole (lasts as long as the video), role ('music' |
  *   'voice'), pitch, voice, duck (studio-sound.js).
- * Effects are layers on the timeline (type 'fx'). One made for a clip carries on (the clip's root or id) and changes
- *   only that clip (studio-fx.js); it goes when the clip goes, and comes along when the clip is copied.
+ * Effects and filters are layers on the timeline (type 'fx'; a filter layer has a look or lut and no effects, and
+ *   lies on the Filters rows). One made for a clip carries on (the clip's root or id) and changes only that clip
+ *   (studio-fx.js); it goes when the clip goes, and comes along when the clip is copied.
  */
 (function () {
     'use strict';
@@ -49,9 +50,12 @@
     // ------------------------------------------------------------------
 
     /** The kinds of layers, from the top of the picture to right over the video, and their tracks' names. */
-    const KINDS = E.KINDS = { text: 'Text', sticker: 'Stickers', shape: 'Shapes', fx: 'Effects', frame: 'Frames', pic: 'Pictures', blur: 'Blur' };
+    const KINDS = E.KINDS = { text: 'Text', sticker: 'Stickers', shape: 'Shapes', fx: 'Effects', filter: 'Filters', frame: 'Frames', pic: 'Pictures', blur: 'Blur' };
     const ORDER = Object.keys(KINDS);
-    const kindOf = E.kindOf = (item) => (item.type === 'video' || item.type === 'image' ? 'pic' : KINDS[item.type] ? item.type : 'audio');
+    /** A filter layer: an effect layer with a filter (a look or a filter file) and no effects. */
+    const isFilter = E.isFilter = (item) => item.type === 'fx' && !Object.keys(item.fx || {}).some((k) => R.FX[k] && Number(item.fx[k]) > 0)
+        && !!((item.look && item.look !== 'none' && R.LOOKS[item.look]) || (item.lut && item.lut.id));
+    const kindOf = E.kindOf = (item) => (item.type === 'video' || item.type === 'image' ? 'pic' : isFilter(item) ? 'filter' : KINDS[item.type] ? item.type : 'audio');
 
     E.blank = function (w, h, fps) {
         return {
@@ -185,6 +189,18 @@
         return out;
     };
     E.rootOf = rootOf;
+    /** The effect and filter layers made for a clip that lie over it. */
+    E.fxOver = (item) => E.fxOf(item).filter((l) => l.start < R.end(item) - 1e-3 && R.end(l) > item.start + 1e-3);
+    /** Takes an effect layer off the timeline (inside a change); the clip it was for is selected instead of it. */
+    E.dropLayer = function (layer) {
+        const f = E.find(layer.id);
+        if (!f) return;
+        if (st.sel === layer.id) {
+            const c = E.fxClip(layer);
+            st.sel = c ? c.item.id : null;
+        }
+        f.track.items.splice(f.track.items.indexOf(layer), 1);
+    };
     /** The clip an effect layer was made for (the part of it under the layer, when it was cut), or null. */
     E.fxClip = function (layer) {
         if (!layer || !layer.on) return null;
@@ -1800,7 +1816,8 @@
     };
     E.canPasteStyle = () => !!style;
     E.pasteStyle = function () {
-        const list = E.picked().filter((f) => style && kindOf(f.item) === (style.type === 'video' || style.type === 'image' ? 'pic' : style.type === 'audio' || style.type === 'sfx' ? 'audio' : style.type));
+        const sort = (type) => (type === 'video' || type === 'image' ? 'pic' : type === 'audio' || type === 'sfx' ? 'audio' : type);
+        const list = E.picked().filter((f) => style && sort(f.item.type) === sort(style.type));
         if (!list.length) return toast('info', 'Copy the look of the same kind of thing first.');
         E.change(() => list.forEach(({ item, track }) => {
             for (const k in style.keys) if (!(track.type === 'main' && (k === 'enter' || k === 'exit' || k === 'mask'))) item[k] = copy(style.keys[k]);

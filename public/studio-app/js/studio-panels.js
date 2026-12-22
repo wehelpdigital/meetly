@@ -97,12 +97,6 @@
     };
 
     const isPic = (item) => !!item && (item.type === 'video' || item.type === 'image');
-    /** The clip a filter goes on: the selected picture or effect layer, else the main clip at the playhead. */
-    P.picTarget = function (strict) {
-        const f = E.selected();
-        if (f) return isPic(f.item) || f.item.type === 'fx' ? f : strict ? null : mainHere();
-        return strict ? null : mainHere();
-    };
     function mainHere() {
         const track = E.main(), item = track.items.find((i) => R.isActive(i, Math.min(st.time, E.length() - 0.001)));
         return item ? { item, track } : null;
@@ -488,7 +482,7 @@
                 E.cubes.push({ id, name: f.name.replace(/\.cube$/i, '') });
                 await Studio.Store.put('kv', 'cube-' + id, cube).catch(() => null);
                 await Studio.Store.put('kv', 'cubes', E.cubes).catch(() => null);
-                if (P.picTarget()) P.use({ k: 'cube', v: id });
+                if (filterContext().span) P.use({ k: 'cube', v: id });
                 filters();
             } catch (e) {
                 toast('error', e.message);
@@ -497,24 +491,54 @@
         el.click();
     }
 
+    /**
+     * Where a filter goes: as for an effect (fxContext), but with nothing selected the main clip at the playhead.
+     */
+    function filterContext() {
+        const c = fxContext();
+        if (c.span) return c;
+        const m = mainHere();
+        return m ? { clip: m, layer: null, span: { start: m.item.start, len: R.len(m.item) } } : c;
+    }
+    const ownFilter = (i) => !!((i.look && i.look !== 'none' && R.LOOKS[i.look]) || (i.lut && i.lut.id));
+    /** The filter layers there: the selected one, else those made for the clip, over it. */
+    function filterLayers(c) {
+        if (c.layer && E.isFilter(c.layer)) return [c.layer];
+        return c.clip ? E.fxOver(c.clip.item).filter(E.isFilter) : [];
+    }
+    /** What holds the filter there now: a filter layer, the clip itself (an older edit) or the selected layer; or null. */
+    function filterNow(c) {
+        const l = filterLayers(c)[0];
+        if (l) return l;
+        if (c.clip && ownFilter(c.clip.item)) return c.clip.item;
+        return c.layer && ownFilter(c.layer) ? c.layer : null;
+    }
+    const filterProps = (k, v) => (k === 'cube' ? { look: 'none', lut: { id: v, amount: 1 } } : { look: v, lookAmount: 1 });
+    const filterName = (i) => (i.lut && i.lut.id && (!i.look || i.look === 'none') ? ((E.cubes || []).find((x) => x.id === i.lut.id) || { name: 'Filter file' }).name : (R.LOOKS[i.look] || { label: 'None' }).label);
+
     function filters() {
-        const f = P.picTarget(), cat = subs.filters;
+        const c = filterContext(), now = filterNow(c), cat = subs.filters;
         const cats = Object.assign({ all: 'All' }, R.LOOK_CATS, { brand: 'Brand', mine: 'My files' });
         const list = Object.keys(R.LOOKS).filter((k) => k === 'none' || (cat === 'all' ? true : cat === 'brand' ? /^(brand|duo)/.test(k) : R.LOOKS[k].cat === cat));
-        const amount = f ? (f.item.lut && f.item.lut.id && (!f.item.look || f.item.look === 'none') ? f.item.lut.amount : f.item.lookAmount) : 1;
-        box.innerHTML = '<h2>Filters</h2>' + (f ? onWhat(E.nameOf(f.item)) : target(ic('info') + '<span>Put the playhead on the video, or select a clip.</span>'))
-            + '<label class="ed-slide">Strength<output></output><input type="range" id="edLook" min="0" max="1" step="0.01" value="' + (amount === undefined ? 1 : amount) + '"' + (f ? '' : ' disabled') + '></label>'
-            + '<div class="ed-two"><button type="button" class="ed-btn" id="edLookAll">' + ic('copy') + 'Same on all clips</button><button type="button" class="ed-btn" id="edLookTop">' + ic('layers') + 'As a layer</button></div>'
+        const amount = now ? (now.lut && now.lut.id && (!now.look || now.look === 'none') ? now.lut.amount : now.lookAmount) : 1;
+        const sel = E.selected();
+        box.innerHTML = '<h2>Filters</h2>'
+            + (c.clip ? target(ic('crosshair') + '<span>Only on <b>' + esc(E.nameOf(c.clip.item)) + '</b>' + (sel ? '' : ' (at the playhead)') + ': the filter is a layer over it, on the timeline.</span>')
+                : c.layer && E.isFilter(c.layer) ? target(ic('palette') + '<span>Changes the filter layer <b>' + esc(E.nameOf(c.layer)) + '</b>.</span>')
+                    : c.span ? target(ic('layers') + '<span>A layer over everything under it, at the time of <b>' + esc(E.nameOf(sel.item)) + '</b>.</span>')
+                        : target(ic('info') + '<span>Put the playhead on the video, or select a clip.</span>'))
+            + '<label class="ed-slide">Strength<output></output><input type="range" id="edLook" min="0" max="1" step="0.01" value="' + (amount === undefined ? 1 : amount) + '"' + (now ? '' : ' disabled') + '></label>'
+            + '<button type="button" class="ed-btn is-wide" id="edLookTop">' + ic('layers') + 'On the whole video</button>'
             + chips('cat', cats, cat)
-            + (cat === 'mine' ? '<p class="ed-hint">Filter files (.cube LUTs) from other editors or bought packs work here too.</p><button type="button" class="ed-btn is-wide" id="edCube">' + ic('plus') + 'Open a .cube file</button><div class="ed-grid is-three">' + E.cubes.map((c) => tile('cube', c.id, c.name, 120, 80)).join('') + '</div>'
+            + (cat === 'mine' ? '<p class="ed-hint">Filter files (.cube LUTs) from other editors or bought packs work here too.</p><button type="button" class="ed-btn is-wide" id="edCube">' + ic('plus') + 'Open a .cube file</button><div class="ed-grid is-three">' + E.cubes.map((x) => tile('cube', x.id, x.name, 120, 80)).join('') + '</div>'
                 : '<div class="ed-grid is-three">' + list.map((k) => tile('look', k, R.LOOKS[k].label, 120, 80)).join('') + '</div>')
-            + '<p class="ed-hint">Light, colours and sharpness by hand: <b>Colour</b>, on the right.</p>';
-        const src = P.sourceOf(f && f.item.type !== 'fx' ? f.item : (mainHere() || {}).item);
+            + '<p class="ed-hint">Click again, or Original, to take it off. Move or stretch the layer on the timeline to change when. Light, colours and sharpness by hand: <b>Colour</b>, on the right.</p>';
+        const src = P.sourceOf((c.clip || mainHere() || {}).item);
         each('[data-use]', (el) => {
             const { k, v } = JSON.parse(el.getAttribute('data-use'));
             el._still = () => {
-                const c = el.querySelector('canvas');
-                R.fx.paint(c.getContext('2d'), src, k === 'cube' ? { lut: { id: v, amount: 1 } } : { look: v, lookAmount: 1 }, c.width, c.height, 0);
+                const cv = el.querySelector('canvas');
+                R.fx.paint(cv.getContext('2d'), src, k === 'cube' ? { lut: { id: v, amount: 1 } } : { look: v, lookAmount: 1 }, cv.width, cv.height, 0);
             };
             seen.observe(el);
         });
@@ -526,29 +550,18 @@
         const range = box.querySelector('#edLook'), out = box.querySelector('output');
         out.textContent = Math.round(range.value * 100) + '%';
         range.oninput = () => {
-            const t = P.picTarget();
+            const t = filterNow(filterContext());
             if (!t) return;
             E.begin();
-            if (t.item.lut && t.item.lut.id && (!t.item.look || t.item.look === 'none')) t.item.lut.amount = Number(range.value);
-            else t.item.lookAmount = Number(range.value);
+            if (t.lut && t.lut.id && (!t.look || t.look === 'none')) t.lut.amount = Number(range.value);
+            else t.lookAmount = Number(range.value);
             out.textContent = Math.round(range.value * 100) + '%';
             E.redraw();
         };
         range.onchange = () => E.commit();
-        on('#edLookAll', () => {
-            const t = P.picTarget();
-            if (!t) return toast('info', 'Put the playhead on the video first.');
-            let n = 0;
-            E.change(() => st.p.tracks.forEach((tr) => tr.items.forEach((i) => {
-                if (!isPic(i)) return;
-                n++;
-                ['look', 'lookAmount', 'lut', 'adj'].forEach((k) => (t.item[k] === undefined ? delete i[k] : (i[k] = JSON.parse(JSON.stringify(t.item[k])))));
-            })));
-            toast('success', 'The same filter and colours are on ' + n + (n === 1 ? ' clip.' : ' clips.'));
-        });
         on('#edLookTop', () => {
-            const t = P.picTarget();
-            E.addFx({ look: t && t.item.look && t.item.look !== 'none' ? t.item.look : 'cinematic', lookAmount: 1 }, true);
+            const t = filterNow(filterContext());
+            E.addFx(t ? (t.lut && t.lut.id && (!t.look || t.look === 'none') ? { look: 'none', lut: Object.assign({}, t.lut) } : { look: t.look, lookAmount: t.lookAmount === undefined ? 1 : t.lookAmount }) : { look: 'cinematic', lookAmount: 1 }, true);
             toast('success', 'A filter layer covers the whole video. Drag its ends on the timeline to use it on a part.');
         });
         mark();
@@ -897,15 +910,49 @@
         if (k === 'frame') return E.addFrame(v);
         if (k === 'sfx') return E.addSfx(v);
         if (k === 'look' || k === 'cube') {
-            const f = P.picTarget();
-            if (!f) return toast('info', 'Put the playhead on the video, or select a clip.');
+            // a filter is a layer on the timeline: dropped on an empty place, one over everything at that time
+            if (opts.time !== undefined && !opts.clip) return v === 'none' && k === 'look' ? null : E.addFx(filterProps(k, v));
+            const c = filterContext();
+            if (!c.span) return toast('info', 'Put the playhead on the video, or select a clip.');
+            const have = filterLayers(c), now = filterNow(c);
+            const same = !!now && (k === 'cube' ? !!now.lut && now.lut.id === v : (now.look || 'none') === v && !(now.lut && now.lut.id));
+            if ((k === 'look' && v === 'none') || same) {
+                if (opts.clip || !now) return null;
+                // Original, or the one on already: it comes off, and a layer with nothing left goes
+                return E.change(() => {
+                    for (const i of new Set([...have, now])) {
+                        i.look = 'none';
+                        delete i.lookAmount;
+                        delete i.lut;
+                        if (i.type === 'fx' && E.fxEmpty(i)) E.dropLayer(i);
+                    }
+                });
+            }
+            const set = (i) => {
+                Object.assign(i, filterProps(k, v));
+                if (k === 'look') delete i.lut;
+            };
+            if (have.length || (now && now === c.layer)) {
+                // the filter layer there gets this one
+                const l = have[0] || now;
+                return E.change(() => {
+                    const amount = l.lookAmount;
+                    set(l);
+                    if (k === 'look' && amount !== undefined) l.lookAmount = amount;
+                    st.sel = l.id;
+                    st.also.clear();
+                });
+            }
             return E.change(() => {
-                if (k === 'cube') Object.assign(f.item, { look: 'none', lut: { id: v, amount: 1 } });
-                else {
-                    f.item.look = v;
-                    if (f.item.lookAmount === undefined) f.item.lookAmount = 1;
-                    delete f.item.lut;
+                const item = Object.assign({ id: Studio.uid(), type: 'fx', start: c.span.start, in: 0, out: c.span.len, speed: 1, fx: {}, fadeIn: 0, fadeOut: 0 }, filterProps(k, v));
+                if (c.clip) {
+                    item.on = E.rootOf(c.clip.item);
+                    // the clip's own filter (an older edit) gives way to it
+                    if (ownFilter(c.clip.item)) ['look', 'lookAmount', 'lut'].forEach((x) => delete c.clip.item[x]);
                 }
+                E.trackFor(item).items.push(item);
+                st.sel = item.id;
+                st.also.clear();
             });
         }
         if (k === 'fx') {
@@ -969,7 +1016,7 @@
         const f = E.selected();
         switch (P.tab) {
         case 'media': return [Array.from(M.items.values()).map((m) => m.id + (m.missing || '')).join(), Array.from(E.usedMedia()).join()].join('|');
-        case 'filters': { const t = P.picTarget(); return (t ? t.item.id : '') + subs.filters; }
+        case 'filters': { const c = filterContext(); return [c.clip ? c.clip.item.id : '', c.layer ? c.layer.id : '', f ? f.item.id : '', subs.filters].join('|'); }
         case 'effects': return (f ? f.item.id : '') + subs.effects;
         case 'transitions': { const c = P.cutTarget(); return c ? c.item.id + JSON.stringify(c.item.trans || 0) : ''; }
         case 'text': return subs.text + (subs.text === 'letters' && f ? f.item.id : '') + st.p.themeId;
@@ -986,12 +1033,13 @@
     };
     /** Which tiles are on. */
     function mark() {
-        const f = P.picTarget(), c = P.tab === 'transitions' ? P.cutTarget() : null, fc = P.tab === 'effects' ? fxContext() : null;
+        const c = P.tab === 'transitions' ? P.cutTarget() : null, fc = P.tab === 'effects' ? fxContext() : null;
+        const lc = P.tab === 'filters' ? filterContext() : null, now = lc ? filterNow(lc) : null;
         each('.ed-tile[data-use]', (el) => {
             const { k, v } = JSON.parse(el.getAttribute('data-use'));
             let is = false;
-            if (k === 'look') is = !!f && (f.item.look || 'none') === v && !(v === 'none' && f.item.lut);
-            else if (k === 'cube') is = !!f && !!f.item.lut && f.item.lut.id === v;
+            if (k === 'look') is = !!lc && (now ? (now.look || 'none') === v && !(now.lut && now.lut.id) : v === 'none' && !!lc.span);
+            else if (k === 'cube') is = !!now && !!now.lut && now.lut.id === v;
             else if (k === 'fx') is = !!fc && fxHolders(fc, v).length > 0;
             else if (k === 'trans') is = !!c && ((c.item.trans && c.item.trans.type) || 'none') === v;
             else if (k === 'letters') {

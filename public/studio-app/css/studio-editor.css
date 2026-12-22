@@ -322,6 +322,7 @@ input[type=range]:disabled { opacity: .4; }
 .tl-clip.k-blur { --c: #4b5578; }
 .tl-clip.k-frame { --c: #9d3553; }
 .tl-clip.k-fx { --c: #8a2fb0; }
+.tl-clip.k-fx.is-filter { --c: #1f7a8c; }
 .tl-clip.k-audio { --c: #14775f; }
 .tl-clip.k-sfx { --c: #2a6d8f; }
 .tl-clip canvas { position: absolute; top: 0; height: 100%; pointer-events: none; }

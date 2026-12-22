@@ -148,8 +148,8 @@
                 + slide('Fades in', 'fadeIn', 0, 5, 0.1, 0, 's') + slide('Fades out', 'fadeOut', 0, 5, 0.1, 0, 's')) + timing(item) + layer(item, track);
         },
         fx(item, track) {
-            const clip = E.fxClip(item);
-            return group(clip ? 'Effect on a clip' : 'Layer over the video', (clip ? '<div class="ed-now">' + ic('link') + '<b title="' + esc('Only on ' + E.nameOf(clip.item)) + '">Only on ' + esc(E.nameOf(clip.item)) + '</b>' + act('fxall', '', 'Everything', 'is-small', 'Change everything on the rows under it instead') + '</div>' : '')
+            const clip = E.fxClip(item), filter = E.isFilter(item);
+            return group(clip ? (filter ? 'Filter on a clip' : 'Effect on a clip') : 'Layer over the video', (clip ? '<div class="ed-now">' + ic('link') + '<b title="' + esc('Only on ' + E.nameOf(clip.item)) + '">Only on ' + esc(E.nameOf(clip.item)) + '</b>' + act('fxall', '', 'Everything', 'is-small', 'Change everything on the rows under it instead') + '</div>' : '')
                 + slide('Strength', 'opacity', 0, 1, 0.01, 1, 'pct') + slide('Fades in', 'fadeIn', 0, 5, 0.1, 0, 's') + slide('Fades out', 'fadeOut', 0, 5, 0.1, 0, 's')
                 + hint(clip ? 'It changes only that clip, while both are on. Move or stretch it on the timeline to change when.' : 'It changes everything on the rows under it. Texts on the rows above stay as they are.')
                 + (!clip && E.clipUnder(item) ? act('fxclip', 'crosshair', 'Only on the clip under it', 'is-wide') : '')) + effectList(item) + timing(item) + layer(item, track);
@@ -177,7 +177,11 @@
 
     function colour(item) {
         const cube = item.lut && item.lut.id ? E.cubes.find((c) => c.id === item.lut.id) : null, look = item.look && item.look !== 'none' ? R.LOOKS[item.look] : null;
-        return group('Filter', '<div class="ed-now">' + ic('palette') + '<b>' + esc(cube ? cube.name : look ? look.label : 'None') + '</b>' + act('filters', '', look || cube ? 'Change' : 'Choose', 'is-small') + (look || cube ? act('nofilter', 'x', '', 'is-small', 'Take it off') : '') + '</div>' + (cube ? slide('Strength', 'lut.amount', 0, 1, 0.01, 1, 'pct') : look ? slide('Strength', 'lookAmount', 0, 1, 0.01, 1, 'pct') : ''))
+        // a clip's filter is a layer over it (one of an older edit may still be on the clip itself)
+        const layer = isPic(item) && !look && !cube ? E.fxOver(item).find(E.isFilter) : null;
+        const filter = layer ? group('Filter', '<div class="ed-now">' + ic('palette') + '<b>' + esc(E.nameOf(layer)) + '</b>' + act('filters', '', 'Change', 'is-small') + '<button type="button" class="ed-btn is-small" data-pick="' + esc(layer.id) + '" title="Select it on the timeline: its strength, when it is on">' + ic('chevron-right') + '</button>' + act('nofilter', 'x', '', 'is-small', 'Take it off') + '</div>' + hint('The filter is a layer over this clip, on the timeline.'))
+            : group('Filter', '<div class="ed-now">' + ic('palette') + '<b>' + esc(cube ? cube.name : look ? look.label : 'None') + '</b>' + act('filters', '', look || cube ? 'Change' : 'Choose', 'is-small') + (look || cube ? act('nofilter', 'x', '', 'is-small', 'Take it off') : '') + '</div>' + (cube ? slide('Strength', 'lut.amount', 0, 1, 0.01, 1, 'pct') : look ? slide('Strength', 'lookAmount', 0, 1, 0.01, 1, 'pct') : ''));
+        return filter
             + Object.keys(R.ADJ_GROUPS).map((g) => group(R.ADJ_GROUPS[g], Object.keys(R.ADJ).filter((k) => R.ADJ[k].group === g).map((k) => slide(R.ADJ[k].label, 'adj.' + k, R.ADJ[k].min === undefined ? -1 : R.ADJ[k].min, 1, 0.01, 0, 'plus')).join('') + (g === 'detail' ? slide('Blur', 'filters.blur', 0, 30, 0.5, 0) : ''))).join('')
             + '<div class="ed-two">' + act('recolour', 'undo-2', 'Reset') + act('samecolour', 'copy', 'All clips') + '</div>'
             + (item.type === 'fx' ? '' : effectList(item) + group('Remove a background', check('Take one colour out (green screen)', 'key.on') + (item.key && item.key.on ? '<label class="ed-row">The colour<input type="color" data-k="key.color" data-def="#00c853"></label>' + act('eye', 'pipette', 'Pick it on the picture', 'is-wide') + slide('How much', 'key.sim', 0, 1, 0.01, 0.35, 'pct') + slide('Soft edges', 'key.soft', 0, 1, 0.01, 0.3, 'pct') + slide('Clean the edges', 'key.spill', 0, 1, 0.01, 0.5, 'pct') : hint('For a clip filmed in front of a green or blue screen. Put it on top of another video to see that one behind it.'))));
@@ -407,7 +411,14 @@
         'key-prev': (i) => goKey(i, -1), 'key-next': (i) => goKey(i, 1),
         zoom1: (i) => zoom(i, 1.35), zoom2: (i) => zoom(i, 1.9),
         watch: (i) => P.playFor(i.start - 0.3, Math.min(R.len(i) + 0.6, 8)),
-        nofilter: (i) => E.change(() => (delete i.look, delete i.lookAmount, delete i.lut)),
+        nofilter: (i) => E.change(() => {
+            // the clip's filter layers go; a layer that has nothing else goes too
+            if (isPic(i)) E.fxOver(i).filter(E.isFilter).forEach((l) => E.dropLayer(l));
+            delete i.look;
+            delete i.lookAmount;
+            delete i.lut;
+            if (i.type === 'fx' && E.fxEmpty(i)) E.dropLayer(i);
+        }),
         recolour: (i) => E.change(() => ['look', 'lookAmount', 'lut', 'adj', 'filters'].forEach((k) => delete i[k])),
         'shape-back': (i) => E.change(() => {
             delete i.box.h;

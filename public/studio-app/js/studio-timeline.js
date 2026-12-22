@@ -2,9 +2,9 @@
  * Meetly video editor: the timeline (part of Studio.E).
  *
  * One row per track, the top row on top of the picture, the main video near
- * the bottom, sounds under it. Effects are layers too, on their own rows; one
- * made for a clip says so (a link), and a clip with a filter or effects of its
- * own shows them on it. Only the clips in view are drawn, each with its
+ * the bottom, sounds under it. Effects and filters are layers too, on rows of
+ * their own; one made for a clip says so (a link), and a clip with a filter or
+ * effects of its own (an older edit) shows them on it. Only the clips in view are drawn, each with its
  * pictures (Studio.Media.shot) and sound (Studio.Media.peaks) on a canvas as
  * wide as the part of it that is seen, so a two-hour recording cut into
  * hundreds of pieces stays quick.
@@ -28,7 +28,7 @@
     E.ic = (name, cls) => '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ((window.STUDIO_ICONS || {})[name] || '') + '</svg>';
     const ic = E.ic;
 
-    const ICONS = E.KIND_ICONS = { text: 'type', sticker: 'sticker', shape: 'shapes', fx: 'sparkles', frame: 'frame', pic: 'image', blur: 'scan-eye', main: 'clapperboard', audio: 'music' };
+    const ICONS = E.KIND_ICONS = { text: 'type', sticker: 'sticker', shape: 'shapes', fx: 'sparkles', filter: 'palette', frame: 'frame', pic: 'image', blur: 'scan-eye', main: 'clapperboard', audio: 'music' };
     const heightOf = (t) => (t.type === 'main' ? 68 : t.type === 'audio' ? 44 : t.kind === 'pic' ? 46 : 32);
 
     /** What an item is called. */
@@ -43,7 +43,8 @@
         case 'sfx': return (Studio.SFX[item.sfx] || {}).label || 'Sound';
         case 'fx': {
             const on = Object.keys(item.fx || {}).filter((k) => R.FX[k]);
-            if (item.look && R.LOOKS[item.look]) return R.LOOKS[item.look].label + (on.length ? ' + ' + on.length : '');
+            if (item.look && item.look !== 'none' && R.LOOKS[item.look]) return R.LOOKS[item.look].label + (on.length ? ' + ' + on.length : '');
+            if (item.lut && item.lut.id) return ((E.cubes || []).find((c) => c.id === item.lut.id) || { name: 'Filter file' }).name + (on.length ? ' + ' + on.length : '');
             if (on.length) return R.FX[on[0]].label + (on.length > 1 ? ' + ' + (on.length - 1) : '');
             return item.adj ? 'Colours' : 'Effect';
         }
@@ -145,11 +146,12 @@
         else if (st.also.has(item.id)) cls += ' is-also';
         if (media && media.missing) cls += ' is-missing';
         if (item.whole) cls += ' is-whole';
+        if (item.type === 'fx' && E.isFilter(item)) cls += ' is-filter';
         if (item.muted) cls += ' is-muted';
         let html = '<div class="' + cls + '" data-item="' + item.id + '" style="left:' + x + 'px;width:' + w + 'px">';
         if (item.mediaId && w > 14) html += '<canvas data-paint></canvas>';
         if (w > 26) {
-            const pre = (item.type === 'text' ? ic('type') : item.type === 'sfx' ? ic('bell') : item.type === 'audio' ? ic(item.role === 'voice' ? 'mic' : 'music') : item.type === 'video' || item.type === 'image' ? '' : ic(ICONS[item.type]));
+            const pre = (item.type === 'text' ? ic('type') : item.type === 'sfx' ? ic('bell') : item.type === 'audio' ? ic(item.role === 'voice' ? 'mic' : 'music') : item.type === 'video' || item.type === 'image' ? '' : ic(ICONS[item.type === 'fx' ? E.kindOf(item) : item.type]));
             html += '<div class="lb">' + pre + '<span>' + esc(E.nameOf(item)) + '</span>'
                 + (item.type === 'fx' && item.on ? onClip(item) : '') + (item.type === 'video' || item.type === 'image' ? ownLook(item) : '')
                 + (item.speed && item.speed !== 1 ? '<em>' + Math.round(item.speed * 100) / 100 + '×</em>' : '')
