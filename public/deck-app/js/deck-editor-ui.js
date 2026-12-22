@@ -314,13 +314,14 @@
     function addTable() {
         const ink = E.ink(), st = L.styleOf(E.slide(), W, H);
         E.add({
-            t: 'table', w: R(W * 0.7), h: R(H * 0.4), hdr: 1, f: 'Inter', fs: R(30 * k()), c: ink, hc: st.acc, hcc: '#ffffff', zc: D.isLight(L.baseColour(E.slide().bg)) ? 'rgba(15,16,36,0.05)' : 'rgba(255,255,255,0.08)',
+            t: 'table', w: R(Math.min(W * 0.86, 1300 * k())), h: R(Math.min(W * 0.86, 1300 * k()) * 0.42), hdr: 1, f: 'Inter', fs: R(30 * k()), c: ink, hc: st.acc, hcc: '#ffffff', zc: D.isLight(L.baseColour(E.slide().bg)) ? 'rgba(15,16,36,0.05)' : 'rgba(255,255,255,0.08)',
             bc: D.isLight(L.baseColour(E.slide().bg)) ? 'rgba(15,16,36,0.15)' : 'rgba(255,255,255,0.2)',
             rows: [['Plan', 'Price', 'For'], ['Starter', '₱199', 'Small teams'], ['Pro', '₱499', 'Growing teams'], ['Business', '₱999', 'Big teams']],
         });
     }
     function addChart() {
-        E.add({ t: 'chart', kind: 'col', w: R(W * 0.6), h: R(H * 0.5), f: 'Inter', fs: R(26 * k()), c: E.ink(), val: 1, grid: 1,
+        const cw = R(Math.min(W * 0.8, 1100 * k()));
+        E.add({ t: 'chart', kind: 'col', w: cw, h: R(cw * 0.62), f: 'Inter', fs: R(26 * k()), c: E.ink(), val: 1, grid: 1,
             data: [{ l: 'Jan', v: 12 }, { l: 'Feb', v: 19 }, { l: 'Mar', v: 15 }, { l: 'Apr', v: 26 }], an: { t: 'grow', d: 1.2, dl: 0 } });
     }
 
@@ -486,7 +487,8 @@
         node.style.transform = el.r ? 'rotate(' + el.r + 'deg)' : '';
     }
     function drawOverlay() {
-        ov.textContent = '';
+        // the words being typed stay (taking a focused field out of the page would end the typing)
+        [...ov.children].forEach((c) => { if (c !== textEditor) c.remove(); });
         const sel = E.selected();
         const hov = hoverId && E.sel.indexOf(hoverId) < 0 ? E.find(hoverId) : null;
         if (hov && !drag) {
@@ -536,7 +538,7 @@
             Object.assign(m.style, { left: x1 + 'px', top: y1 + 'px', width: (x2 - x1) + 'px', height: (y2 - y1) + 'px' });
             ov.append(m);
         }
-        if (editingId && textEditor) ov.append(textEditor);
+        if (editingId && textEditor && textEditor.parentNode !== ov) ov.append(textEditor);
     }
 
     /** The element under a point of the slide, top first. */
@@ -741,12 +743,9 @@
             if (corner && keep && s0.fs) el.fs = Math.max(4, R(s0.fs * (nw / s0.w) * 10) / 10);
             if (hy && !corner) el.ah = 0;
         }
-        const ncx = ax + cos * (hx * nw / 2) - sin * (hy * nh / 2);
-        const ncy = ay + sin * (hx * nw / 2) + cos * (hy * nh / 2);
-        // a side handle keeps the other way's middle
-        const fcx = hx ? ncx : ax + (-sin) * (hy * nh / 2);
-        const fcy = hy ? ncy : ay + cos * (0) + sin * (hx * nw / 2);
-        const cx = hx && hy ? ncx : hx ? ncx : fcx, cy = hx && hy ? ncy : hy ? ncy : fcy;
+        // the middle moves with the handle (a side handle's anchor is on the middle line already)
+        const cx = ax + cos * (hx * nw / 2) - sin * (hy * nh / 2);
+        const cy = ay + sin * (hx * nw / 2) + cos * (hy * nh / 2);
         el.w = R(nw);
         el.h = R(nh);
         el.x = R(cx - nw / 2);
@@ -922,7 +921,9 @@
     function stopText() {
         if (!textEditor) return;
         const id = editingId;
+        const ta = textEditor;
         textEditor = null;
+        ta.remove();
         editingId = null;
         const el = E.find(id);
         if (el && !String(el.tx || '').trim()) E.remove([id]);
