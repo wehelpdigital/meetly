@@ -79,13 +79,14 @@ final class MeetSessions
     public static function open(MeetRoom $room): MeetSession
     {
         $now = now();
+        $endsAt = ($minutes = self::lengthMinutes($room)) > 0 ? $now->copy()->addMinutes($minutes) : null;
 
         return MeetSession::create([
             'roomId' => $room->id,
             'usersId' => $room->usersId,
             'engine' => $room->engine,
             'startedAt' => $now,
-            'endsAt' => ($minutes = self::lengthMinutes($room)) > 0 ? $now->copy()->addMinutes($minutes) : null,
+            'endsAt' => RecordedWebinars::lastsUntil($room, $endsAt),
             'peakPeople' => 0,
             'attendeeSeconds' => 0,
         ]);
@@ -104,7 +105,7 @@ final class MeetSessions
      * Closes a session: when it ended, why, and its attendee seconds (from
      * every visit in it).
      *
-     * @param  string  $reason  host | empty | time | webinarTime
+     * @param  string  $reason  host | empty | time | webinarTime | finished (a pre-recorded webinar's video ended)
      */
     public static function close(MeetSession $s, string $reason, ?Carbon $at = null): void
     {
@@ -117,6 +118,7 @@ final class MeetSessions
             'updated_at' => now(),
         ]);
         WebinarCast::end($s);
+        RecordedWebinars::closed($s, $reason);
         $s->refresh();
     }
 
@@ -143,6 +145,15 @@ final class MeetSessions
         $now = now();
         $limit = null;
 
+        if (RecordedWebinars::isRecorded($room)) {
+            // a pre-recorded webinar ends with its video, and its feed is kept up to date by the people asking
+            if (RecordedWebinars::finished($room, $s)) {
+                MeetRooms::end($room, 'finished');
+
+                return ['ended' => 'finished', 'limit' => null, 'meter' => null];
+            }
+            RecordedWebinars::tick($room, $s);
+        }
         if ($s->endsAt) {
             $left = $now->diffInSeconds($s->endsAt, false);
             if ($left <= 0) {
@@ -203,6 +214,7 @@ final class MeetSessions
         return match ($reason) {
             'time' => 'This '.self::kind($room).' reached its '.self::duration($minutes).' limit.',
             'webinarTime', 'credits', 'hours' => 'The host’s webinar time ran out, so the webinar ended. Hosts can buy more under Billing.',
+            'finished' => 'The video came to its end. Thanks for watching!',
             default => null,
         };
     }

@@ -12,9 +12,14 @@
     (public/meet-app/js/meet-rec-files.js): a card shows a picture of the
     video when it is here, and a warning with Find it when it is not. Nothing
     of it is uploaded or told to the server.
+
+    A recording found on this computer can be put online (meet-online.js): it
+    is uploaded into the library (it counts toward the storage) and gets a link
+    anyone can watch it at. The Online tab (#online) lists those videos: play,
+    copy the link, embed code for other websites, delete (frees the space).
 --}}
 @php
-    $config = ['rows' => $rows, 'list' => route('recordings.list')];
+    $config = ['rows' => $rows, 'list' => route('recordings.list'), 'online' => $online, 'put' => $putOnline];
 @endphp
 <x-layouts.app title="Recordings" heading="Recordings" :subheading="'Every meeting you recorded. Recordings are saved on your computer, in the folder you choose when you press Record'.($drive ? ', and a copy goes to your '.$drive->label().'.' : '.')">
     @if ($drive || $cloudOffered)
@@ -23,6 +28,22 @@
         </x-slot:actions>
     @endif
     <div x-data="recordingLibrary(@js($config))" x-init="start()" class="space-y-6">
+        {{-- On your computer | Online --}}
+        <div class="flex w-fit rounded-xl bg-white p-1 ring-1 ring-ink-200" role="tablist" aria-label="Where they are">
+            <button type="button" role="tab" class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition" :class="tab === 'computer' ? 'bg-brand-50 text-brand-700' : 'text-ink-500 hover:text-ink-900'" :aria-selected="tab === 'computer'" x-on:click="setTab('computer')"><x-lucide-hard-drive class="size-4" /> On your computer</button>
+            <button type="button" role="tab" class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition" :class="tab === 'online' ? 'bg-brand-50 text-brand-700' : 'text-ink-500 hover:text-ink-900'" :aria-selected="tab === 'online'" x-on:click="setTab('online')" data-online-tab><x-lucide-globe class="size-4" /> Online <span x-show="online.length" class="rounded-full bg-ink-100 px-1.5 text-xs text-ink-700" x-text="online.length"></span></button>
+        </div>
+
+        {{-- A video that doesn't fit, with where to add room --}}
+        <div x-show="notice" x-cloak class="flex items-start gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200" role="alert">
+            <x-lucide-triangle-alert class="mt-0.5 size-4 shrink-0" />
+            <p class="flex-1"><span x-text="notice"></span> <a :href="put.storageUrl" class="font-semibold underline">Add more storage under Billing</a></p>
+            <button type="button" class="-m-1 rounded-lg p-1 hover:bg-amber-100" x-on:click="notice = ''" aria-label="Close"><x-lucide-x class="size-4" /></button>
+        </div>
+
+        @include('recordings.partials.online')
+
+        <div x-show="tab === 'computer'" class="space-y-6">
         {{-- Empty list --}}
         <template x-if="!rows.length">
             <div class="card flex flex-col items-center px-6 py-16 text-center">
@@ -115,6 +136,7 @@
                                 <p x-show="r.cloud" x-cloak class="text-xs font-semibold" :class="cloudClass(r.cloud)" :title="r.cloud && r.cloud.error || ''" x-text="cloudLabel(r.cloud)"></p>
                             </div>
                             <a x-show="r.edit" :href="r.edit" class="btn btn-light btn-sm absolute top-2 right-2 z-10 hidden shadow-soft sm:inline-flex" data-edit-video><x-lucide-scissors class="size-3.5" /> Edit</a>
+                            @include('recordings.partials.put-online')
                         </div>
                     </template>
                 </div>
@@ -146,6 +168,9 @@
                                 </div>
                             </a>
                             <button type="button" x-show="lost(r)" x-cloak class="btn btn-light btn-sm shrink-0" x-on:click="findFile(r)" data-find-file><x-lucide-folder-search class="size-4" /> Find it</button>
+                            <button type="button" x-show="canPut(r)" x-cloak class="btn btn-light btn-sm shrink-0" x-on:click="putOnline(r)" :disabled="sending[r.id] !== undefined" data-put-online>
+                                <x-lucide-globe class="size-4" /> <span x-text="sending[r.id] !== undefined ? Math.round(sending[r.id] * 100) + '%' : 'Put online'"></span>
+                            </button>
                             <a x-show="r.edit" :href="r.edit" class="btn btn-light btn-sm hidden shrink-0 sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit</a>
                             <x-lucide-chevron-right class="mr-4 hidden size-5 shrink-0 text-ink-300 sm:block" />
                         </div>
@@ -153,10 +178,104 @@
                 </div>
             </div>
         </template>
+        </div>
     </div>
 
     <x-slot:scripts>
         <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-rec-files.js') }}"></script>
+        <script src="{{ \App\Services\Media\MediaStorage::versioned('studio-app/js/studio-core.js') }}"></script>
+        <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-online.js') }}"></script>
+        <script>
+            /**
+             * The Online tab and Put online (meet-online.js): mixed into recordingLibrary. Plain values and
+             * methods only (no getters), since they are copied in.
+             */
+            window.onlineVideos = function (config) {
+                const Online = window.MeetlyOnline;
+                return {
+                    tab: 'computer',
+                    online: config.online || [],
+                    put: config.put,
+                    sending: {}, // recording id → upload progress 0..1
+                    notice: '',
+                    playing: null,
+                    embedding: null,
+                    embedSize: 'responsive',
+                    embedW: 640,
+                    embedH: 360,
+                    removing: null,
+                    bytes: (n) => Online.bytes(n),
+                    clock(seconds) {
+                        seconds = Math.round(Number(seconds) || 0);
+                        const h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = seconds % 60;
+                        return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+                    },
+                    setTab(tab) {
+                        this.tab = tab;
+                        history.replaceState(null, '', tab === 'online' ? '#online' : location.pathname + location.search);
+                    },
+                    onlineFor(r) {
+                        return this.online.find((v) => v.recordingId === r.id) || null;
+                    },
+                    canPut(r) {
+                        return !!Online && this.fileState(r) === 'found' && !this.onlineFor(r) && !!Files().file(r.id);
+                    },
+                    async putOnline(r) {
+                        const file = Files().file(r.id);
+                        if (!file || this.sending[r.id] !== undefined) return;
+                        this.notice = '';
+                        this.sending[r.id] = 0;
+                        try {
+                            const video = await Online.put(file, this.put, {
+                                name: file.name, source: 'record', meta: { recordingId: r.id }, onProgress: (p) => (this.sending[r.id] = p),
+                            });
+                            this.online.unshift(video);
+                            window.Meetly.toast('“' + r.title + '” is online. Copy its link from Online.');
+                        } catch (e) {
+                            if (e.full) this.notice = e.message;
+                            else window.Meetly.toast(e.message, 'error');
+                        } finally {
+                            delete this.sending[r.id];
+                        }
+                    },
+                    play(v) {
+                        this.playing = v;
+                    },
+                    copyLink(v) {
+                        window.Meetly.copy(v.watchUrl, 'Link copied');
+                    },
+                    openEmbed(v) {
+                        this.embedding = v;
+                        if (v.width && v.height) {
+                            this.embedW = 640;
+                            this.embedH = Math.round(640 * v.height / v.width);
+                        }
+                    },
+                    embedCode() {
+                        return this.embedding ? Online.embed(this.embedding, this.embedSize === 'fixed' ? { width: this.embedW, height: this.embedH } : 'responsive') : '';
+                    },
+                    copyEmbed() {
+                        window.Meetly.copy(this.embedCode(), 'Embed code copied');
+                    },
+                    async removeOnline(v) {
+                        const yes = await window.Meetly.confirm({ title: 'Delete “' + v.name + '”?', body: 'Its link and the players on other websites stop working, and its ' + v.sizeLabel + ' of storage is free again. The file on your computer stays.', ok: 'Delete', danger: true });
+                        if (!yes) return;
+                        this.removing = v.id;
+                        try {
+                            const message = await Online.remove(v, this.put);
+                            this.online = this.online.filter((x) => x.id !== v.id);
+                            window.Meetly.toast(message);
+                        } catch (e) {
+                            window.Meetly.toast(e.message, 'error');
+                        }
+                        this.removing = null;
+                    },
+                };
+                function Files() {
+                    return window.MeetlyRecFiles || { file: () => null };
+                }
+            };
+        </script>
         <script>
             /**
              * The recordings list: search (title, meeting, date), sort, grid / list
@@ -172,6 +291,7 @@
             window.recordingLibrary = function (config) {
                 const Files = window.MeetlyRecFiles;
                 return {
+                    ...window.onlineVideos(config),
                     rows: config.rows || [],
                     q: '',
                     sort: 'new',
@@ -183,6 +303,7 @@
                     looking: false,
                     lookAgain: false,
                     start() {
+                        this.tab = location.hash === '#online' ? 'online' : 'computer';
                         this.poll();
                         this.checkFiles();
                         document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && this.checkFiles(true));

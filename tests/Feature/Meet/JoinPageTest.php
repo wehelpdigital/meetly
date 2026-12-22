@@ -232,7 +232,7 @@ class JoinPageTest extends TestCase
 
         $config = $this->roomConfig($response->getContent());
         $this->assertSame('webinar', $config['mode']);
-        $this->assertSame(['seats' => 10, 'startsAt' => null], $config['webinar']);
+        $this->assertSame(['seats' => 10, 'startsAt' => null, 'recorded' => null], $config['webinar']); // a live webinar plays no video of its own
         $this->assertNotEmpty($config['api']['stage']);
     }
 

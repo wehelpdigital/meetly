@@ -18,6 +18,7 @@ use App\Services\Meet\MeetMeter;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetScenes;
 use App\Services\Meet\MeetSessions;
+use App\Services\Meet\RecordedWebinars;
 use App\Services\Meet\WebinarCast;
 use App\Services\Meet\WebinarStage;
 use App\Services\Selling\Products;
@@ -63,7 +64,7 @@ class MeetApiController extends Controller
 
     private const ROOM_COLUMNS = ['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'settings',
         'sceneVersion', 'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt',
-        'lastActiveAt', 'delete_status', 'created_at', 'updated_at', 'boardOn', 'boardOpId'];
+        'lastActiveAt', 'delete_status', 'created_at', 'updated_at', 'boardOn', 'boardOpId', 'webinarKind', 'videoMediaId', 'videoSeconds'];
 
     private const SIGNAL_MAX = 65536;
 
@@ -154,6 +155,9 @@ class MeetApiController extends Controller
 
             if (! $isHost && $room->lockedAt && ! $wasIn) {
                 return $this->fail('The host locked this meeting: nobody new can join right now.', 423);
+            }
+            if (! $isHost && RecordedWebinars::isOver($room)) {
+                return $this->fail('This webinar has ended. Thanks for coming!', 410);
             }
             if (! $isHost && ! $wasIn && MeetMeter::outOfMinutes($room)) {
                 return $this->fail('The host’s free meeting time for this month is used up, so this '.($room->isWebinar() ? 'webinar' : 'meeting').' can’t start. Ask them for another time or link.', 402);
@@ -370,12 +374,12 @@ class MeetApiController extends Controller
             'stage' => $this->stageOf($room, $p),
             'audience' => $webinar ? $this->audienceFor($request, $room, $p, max(0, $present - count($participants))) : null,
             // is the audience seeing the stage now; and the owner's page: is it (still) the one sending
-            'cast' => $webinar && $session ? [
+            'cast' => $webinar && $session ? (RecordedWebinars::isRecorded($room) ? RecordedWebinars::forStage($room) : [
                 'state' => $session->castPeer === $p->peerId ? $session->castState : WebinarCast::state($session),
                 'startedAt' => $session->castStartedAt?->getTimestampMs(),
                 'take' => (int) $session->castTake,
                 'mine' => $session->castPeer === $p->peerId,
-            ] : null,
+            ]) : null,
         ]);
     }
 
@@ -540,11 +544,20 @@ class MeetApiController extends Controller
             'uid' => $uid !== '' ? $uid : null,
             'delete_status' => 'active',
         ]);
+        $this->passChatOn($room);
 
         // a product's code (paid plans): the sender's page shows its card with the link
         $product = app(Products::class)->answerChat($room, $p, $body);
 
         return $this->ok(['message' => $m->toClient()] + ($product ? ['product' => $product] : []));
+    }
+
+    /** A pre-recorded webinar has no host page to pass the chat on to its audience: the server writes their feed. */
+    private function passChatOn(MeetRoom $room): void
+    {
+        if (RecordedWebinars::isRecorded($room) && ($session = MeetSessions::current($room))) {
+            RecordedWebinars::chatted($room, $session);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -755,6 +768,9 @@ class MeetApiController extends Controller
             return $this->fail('This meeting has no stage: everyone can talk.', 409);
         }
         $action = is_string($request->input('action')) ? $request->input('action') : '';
+        if (in_array($action, ['hand', 'invite'], true) && RecordedWebinars::isRecorded($room)) {
+            return $this->fail('This webinar plays a video, so nobody comes up to talk. Write in the chat instead.', 409);
+        }
         $target = $p;
         if (in_array($action, ['invite', 'back', 'lowerHand'], true)) {
             if (! $p->isHost()) {

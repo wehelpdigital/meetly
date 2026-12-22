@@ -10,6 +10,9 @@
     the browser sends it straight there (public/meet-app/js/meet-cloud.js).
     Edit video opens the video editor (VideoEditorController), which works on
     the file on this computer; it needs a computer, so phones don't get it.
+    Put online (when its file is found on this computer, meet-rec-files.js)
+    uploads it into the library and gives it a link anyone can watch it at
+    (meet-online.js); its copy online is then linked here.
 --}}
 <x-layouts.app :title="$rec->title ?: 'Recording'">
     <a href="{{ route('recordings.index') }}" class="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 hover:text-ink-900"><x-lucide-arrow-left class="size-4" /> All recordings</a>
@@ -92,6 +95,32 @@
             <input type="file" x-ref="file" class="sr-only" accept="video/mp4,video/webm,.mp4,.webm" x-on:change="send($event.target.files[0]); $event.target.value = ''" tabindex="-1" aria-hidden="true">
         </div>
 
+        {{-- Online: its copy anyone with the link can watch, or Put online while its file is on this computer --}}
+        <div class="mt-4 rounded-2xl p-4 text-sm ring-1 ring-ink-100" x-show="online || found || putting !== null" x-cloak data-online-box>
+            <template x-if="online">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <p class="flex min-w-0 flex-1 items-start gap-2 text-emerald-800"><x-lucide-globe class="mt-0.5 size-4 shrink-0" /><span class="min-w-0"><strong>Online.</strong> Anyone with the link can watch it: <a :href="online.watchUrl" target="_blank" rel="noopener" class="font-semibold break-all text-brand-700 hover:underline" x-text="online.watchUrl"></a></span></p>
+                    <div class="flex shrink-0 gap-2">
+                        <button type="button" class="btn btn-light btn-sm" x-on:click="window.Meetly.copy(online.watchUrl, 'Link copied')"><x-lucide-link class="size-4" /> Copy link</button>
+                        <a href="{{ route('recordings.index') }}#online" class="btn btn-light btn-sm"><x-lucide-code class="size-4" /> Embed</a>
+                    </div>
+                </div>
+            </template>
+            <template x-if="!online && putting !== null">
+                <div>
+                    <p class="flex items-center gap-2"><x-lucide-loader-circle class="size-4 shrink-0 animate-spin" /><span>Putting it online… <b x-text="Math.round(putting * 100) + '%'"></b> Keep this page open.</span></p>
+                    <div class="mt-2 h-2 rounded-full bg-ink-100"><div class="h-2 rounded-full bg-brand-500 transition-all" :style="'width:' + Math.max(2, Math.round(putting * 100)) + '%'"></div></div>
+                </div>
+            </template>
+            <template x-if="!online && putting === null && found">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <p class="flex flex-1 items-start gap-2"><x-lucide-globe class="mt-0.5 size-4 shrink-0" /><span>Share it with a link anyone can watch, or show it on your website. It is uploaded to your Meetly storage (<span x-text="window.MeetlyOnline.bytes(put.cap - put.used)"></span> left).</span></p>
+                    <button type="button" class="btn btn-primary btn-sm shrink-0" x-on:click="putOnline()" data-put-online><x-lucide-globe class="size-4" /> Put online</button>
+                </div>
+            </template>
+            <p x-show="full" class="mt-3 text-amber-900"><span x-text="full"></span> <a :href="put.storageUrl" class="font-semibold underline">Add more storage under Billing</a></p>
+        </div>
+
         <div class="mt-6 flex flex-wrap gap-2">
             <template x-if="rec.state === 'local'">
                 <a :href="rec.routes.edit" class="btn btn-primary btn-sm hidden sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit video</a>
@@ -109,6 +138,9 @@
 
     <x-slot:scripts>
         <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-cloud.js') }}"></script>
+        <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-rec-files.js') }}"></script>
+        <script src="{{ \App\Services\Media\MediaStorage::versioned('studio-app/js/studio-core.js') }}"></script>
+        <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-online.js') }}"></script>
         <script>
             /**
              * The recording page: rename in place, delete, send it to the connected Google Drive or Dropbox, and a
@@ -126,13 +158,49 @@
                     sending: false,
                     progress: 0,
                     timer: null,
+                    // Put online: its copy online (null: none), its file found on this computer, the upload's progress
+                    online: config.online,
+                    put: config.putOnline,
+                    found: false,
+                    putting: null,
+                    full: '',
                     start() {
                         window.addEventListener('beforeunload', (e) => {
-                            if (!this.sending) return;
+                            if (!this.sending && this.putting === null) return;
                             e.preventDefault();
                             e.returnValue = 'The recording is still being sent.';
                         });
                         this.poll();
+                        this.look();
+                    },
+                    /** Is its file on this computer (Chrome and Edge): then it can be put online from here. */
+                    async look() {
+                        const Files = window.MeetlyRecFiles;
+                        if (this.online || !Files || !Files.supported || !window.MeetlyOnline || config.state !== 'local') return;
+                        const row = { id: config.id, title: config.title, status: 'local', ts: config.ts, durationMs: config.durationMs };
+                        try {
+                            // lookAll, not check: check also draws a picture, which this page doesn't show
+                            await Files.lookAll([row]);
+                        } catch (e) {
+                            return;
+                        }
+                        this.found = !!Files.file(config.id);
+                    },
+                    async putOnline() {
+                        const file = window.MeetlyRecFiles.file(config.id);
+                        if (!file || this.putting !== null) return;
+                        this.full = '';
+                        this.putting = 0;
+                        try {
+                            this.online = await window.MeetlyOnline.put(file, this.put, {
+                                name: file.name, source: 'record', meta: { recordingId: config.id }, onProgress: (p) => (this.putting = p),
+                            });
+                            window.Meetly.toast('It’s online. Copy its link to share it.');
+                        } catch (e) {
+                            if (e.full) this.full = e.message;
+                            else window.Meetly.toast(e.message, 'error');
+                        }
+                        this.putting = null;
                     },
                     async send(file) {
                         if (!file || this.sending) return;

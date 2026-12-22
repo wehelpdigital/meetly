@@ -321,6 +321,9 @@ final class MeetRooms
             }
             MeetWebhooks::joined($room, $p);
         }
+        if (RecordedWebinars::isRecorded($room)) {
+            RecordedWebinars::entered($room, $session);
+        }
     }
 
     /**
@@ -328,7 +331,7 @@ final class MeetRooms
      * everyone", or its time / the owner's webinar time ran out). The next
      * join starts a new session.
      *
-     * @param  string  $reason  host | time | webinarTime
+     * @param  string  $reason  host | time | webinarTime | finished (a pre-recorded webinar's video ended)
      */
     public static function end(MeetRoom $room, string $reason = 'host'): int
     {
@@ -338,7 +341,11 @@ final class MeetRooms
         if ($session = MeetSessions::current($room)) {
             MeetSessions::close($session, $reason);
         }
-        self::system($room->id, $reason === 'host' ? 'The meeting ended' : 'The meeting ended: '.MeetSessions::endMessage($room, $reason));
+        self::system($room->id, match ($reason) {
+            'host' => 'The meeting ended',
+            'finished' => 'The video came to its end',
+            default => 'The meeting ended: '.MeetSessions::endMessage($room, $reason),
+        });
 
         return $n;
     }
@@ -347,6 +354,10 @@ final class MeetRooms
     public static function left(MeetRoom $room): void
     {
         if (self::presentCount((int) $room->id) > 0) {
+            if (RecordedWebinars::isRecorded($room) && ($session = MeetSessions::current($room))) {
+                RecordedWebinars::left($room, $session);
+            }
+
             return;
         }
         if ($session = MeetSessions::current($room)) {

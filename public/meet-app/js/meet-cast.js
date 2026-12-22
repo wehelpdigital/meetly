@@ -36,8 +36,8 @@
     const $ = (id) => document.getElementById(id);
 
     const Cast = Meet.cast = { state: 'off', startedAt: null, onAir: false };
-    /** This page is the owner's: the one that may send. */
-    Cast.mine = () => !!(C.webinar && C.ticket);
+    /** This page is the owner's: the one that may send (a pre-recorded webinar plays by itself: meet-replay.js). */
+    Cast.mine = () => !!(C.webinar && C.ticket && !C.webinar.recorded);
     Cast.supported = () => Meet.canEncode() && !Meet.mobile && typeof OffscreenCanvas === 'function';
     Cast.running = () => Cast.state === 'starting' || Cast.state === 'live' || Cast.state === 'stopping';
 
@@ -678,6 +678,7 @@
     let drawn = '';
     function panel() {
         const n = Meet.watchers, mine = Cast.mine(), again = !!Cast.startedAt;
+        if (C.webinar.recorded && Meet.replay) return Meet.replay.panel(n, people);
         // a phone's bar has no room for "Leave stage" (meet-webinar.js): a guest finds it here
         const down = Meet.isHost() ? '' : '<button type="button" class="btn btn-sm btn-outline-light mt-cast-down" data-stage="leave">Leave stage</button>';
         if (mine ? Cast.state === 'live' : Cast.onAir) {

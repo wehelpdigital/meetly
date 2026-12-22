@@ -36,6 +36,8 @@
  *                                            opts: order (rows in the order they show: their pictures first),
  *                                            asking(list) (as soon as it is known)
  *   MeetlyRecFiles.pick(row, into)           Find it, and its picture; the file's name, or null
+ *   MeetlyRecFiles.file(id)                  the File found for that recording (once check or pick found it), or
+ *                                            null: what Put online uploads
  */
 (function () {
     'use strict';
@@ -445,5 +447,8 @@
         return g.name;
     }
 
-    window.MeetlyRecFiles = { supported, lookAll, picture, kept, asking, allow, find, check, pick };
+    /** The File found on this computer for recording id (Put online sends it), or null. */
+    const foundFile = (id) => files.get(id) || null;
+
+    window.MeetlyRecFiles = { supported, lookAll, picture, kept, asking, allow, find, check, pick, file: foundFile };
 })();

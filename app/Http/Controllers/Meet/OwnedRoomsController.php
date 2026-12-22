@@ -105,9 +105,14 @@ abstract class OwnedRoomsController extends Controller
      * The room's mode and settings from the page's own fields.
      *
      * @param  array<string, mixed>  $settings  the settings so far
-     * @return array{mode: string, settings: array<string, mixed>}
+     * @return array{mode: string, settings: array<string, mixed>, durationMinutes?: int}
      */
     abstract protected function kind(Request $request, array $settings): array;
+
+    /**
+     * The page's own checks of the whole form, once the rules passed ($v->after(...)). None by default.
+     */
+    protected function checks(Request $request, RoomValidator $v, ?MeetRoom $room): void {}
 
     /**
      * What the page's cards and form show on top of the shared fields.
@@ -121,7 +126,7 @@ abstract class OwnedRoomsController extends Controller
     {
         $rooms = MeetRoom::active()->forUser($user->id)->whereIn('mode', static::MODES)
             ->orderByDesc('lastActiveAt')->orderByDesc('id')->limit(200)
-            ->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'joinForm', 'bookingId', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'lastActiveAt', 'created_at']);
+            ->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'joinForm', 'bookingId', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'lastActiveAt', 'created_at', 'webinarKind', 'videoMediaId', 'videoSeconds']);
         $ids = $rooms->pluck('id')->all();
         $present = $ids ? MeetParticipant::whereIn('roomId', $ids)->present()->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
         $recordings = $ids ? MeetRecording::active()->whereIn('roomId', $ids)->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
@@ -166,6 +171,7 @@ abstract class OwnedRoomsController extends Controller
             'passcode.min' => 'A passcode is 4 to 20 letters or numbers.',
             'passcode.regex' => 'A passcode has only letters and numbers.',
         ]);
+        $this->checks($request, $v, $room);
         $this->orBack($v, $room);
 
         $scheduledAt = $request->filled('date') && $request->filled('time')
@@ -177,13 +183,14 @@ abstract class OwnedRoomsController extends Controller
             'guestsScreen' => $request->boolean('guestsScreen'),
         ], $room ? $room->settingsArray() : []);
 
-        return [
+        // the page's own fields come first: they may decide the length too (a pre-recorded webinar's video)
+        return $this->kind($request, $settings) + [
             'title' => MeetRooms::clean($request->input('title'), 150) ?: static::NOUN,
             'description' => MeetRooms::clean($request->input('description'), 2000, true) ?: null,
             'passcode' => $request->filled('passcode') ? (string) $request->input('passcode') : null,
             'scheduledAt' => $scheduledAt,
             'durationMinutes' => $request->filled('duration') ? (int) $request->input('duration') : ($scheduledAt ? 60 : null),
-        ] + $this->kind($request, $settings);
+        ];
     }
 
     private function orBack(RoomValidator $v, ?MeetRoom $room): void

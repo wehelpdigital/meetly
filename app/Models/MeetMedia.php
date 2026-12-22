@@ -16,6 +16,10 @@ use Illuminate\Support\Str;
  * live on the media disk (local in development, the bucket in production)
  * under media/{usersId}/...; the browser always reads them through
  * route('media.file') (same origin, so canvases are never tainted).
+ *
+ * A video the owner put online has a shareToken: anyone with its link can
+ * watch it (/v/{shareToken}) and other websites can show it
+ * (/embed/v/{shareToken}); it counts toward the owner's storage like any file.
  */
 class MeetMedia extends MeetModel
 {
@@ -31,7 +35,7 @@ class MeetMedia extends MeetModel
 
     protected $fillable = [
         'usersId', 'kind', 'source', 'name', 'path', 'mime', 'sizeBytes', 'width', 'height', 'durationMs',
-        'thumbPath', 'status', 'meta', 'delete_status',
+        'thumbPath', 'status', 'meta', 'delete_status', 'shareToken',
     ];
 
     protected function casts(): array
@@ -49,6 +53,12 @@ class MeetMedia extends MeetModel
     public function scopeReady($query)
     {
         return $query->where('status', 'ready');
+    }
+
+    /** The videos put online (they have a link anyone can watch). */
+    public function scopeOnline($query)
+    {
+        return $query->whereNotNull('shareToken');
     }
 
     public function fileUrl(): string
@@ -129,6 +139,48 @@ class MeetMedia extends MeetModel
             'thumb' => $this->thumbUrl(),
             'error' => $meta['error'] ?? null,
             'createdAt' => $this->created_at?->format('M j, Y g:i A'),
+        ];
+    }
+
+    /** Its page anyone with the link can watch it on, once it is online. */
+    public function watchUrl(): ?string
+    {
+        return $this->shareToken ? route('video.show', $this->shareToken) : null;
+    }
+
+    /** The player alone, for an <iframe> on another website. */
+    public function embedUrl(): ?string
+    {
+        return $this->shareToken ? route('video.embed', $this->shareToken) : null;
+    }
+
+    /** Its file for anyone with the link (the watch page, the player on other websites). */
+    public function watchFileUrl(): ?string
+    {
+        return $this->shareToken ? route('video.file', $this->shareToken) : null;
+    }
+
+    /**
+     * What the Recordings page's Online list knows about a video put online.
+     *
+     * @return array{id: int, name: string, size: int, sizeLabel: string, duration: ?float, width: ?int, height: ?int, thumb: ?string, recordingId: ?int, date: ?string, watchUrl: ?string, embedUrl: ?string, fileUrl: ?string}
+     */
+    public function toOnline(): array
+    {
+        return [
+            'id' => (int) $this->id,
+            'name' => $this->name,
+            'size' => (int) $this->sizeBytes,
+            'sizeLabel' => $this->humanSize(),
+            'duration' => $this->durationSeconds(),
+            'width' => $this->width,
+            'height' => $this->height,
+            'thumb' => $this->thumbUrl(),
+            'recordingId' => isset($this->meta['recordingId']) ? (int) $this->meta['recordingId'] : null,
+            'date' => $this->created_at?->timezone('Asia/Manila')->format('M j, Y'),
+            'watchUrl' => $this->watchUrl(),
+            'embedUrl' => $this->embedUrl(),
+            'fileUrl' => $this->watchFileUrl(),
         ];
     }
 

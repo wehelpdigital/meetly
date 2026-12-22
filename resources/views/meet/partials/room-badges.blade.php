@@ -1,6 +1,13 @@
-{{-- A meeting's or webinar's badges on its card: talk, size (webinars), live now, recordings, passcode, waiting room, join form, booked. --}}
+{{-- A meeting's or webinar's badges on its card: talk, size and pre-recorded video (webinars), live now, recordings, passcode, waiting room, join form, booked. --}}
 @if ($room['mode'] === 'webinar')
     <x-ui.badge color="accent" title="The stage and the audience together"><x-lucide-users-round class="size-3" /> Up to {{ $room['maxPeople'] }} people</x-ui.badge>
+    @if ($room['recorded'] ?? false)
+        @if ($room['videoMissing'] ?? false)
+            <x-ui.badge color="red" title="Its video was deleted: edit the webinar to pick another"><x-lucide-circle-alert class="size-3" /> Video missing</x-ui.badge>
+        @else
+            <x-ui.badge color="brand" title="{{ $room['videoName'] }}"><x-lucide-clapperboard class="size-3" /> Pre-recorded video</x-ui.badge>
+        @endif
+    @endif
 @elseif ($room['mode'] === 'talk')
     <x-ui.badge color="gray"><x-lucide-mic class="size-3" /> Talk</x-ui.badge>
 @endif

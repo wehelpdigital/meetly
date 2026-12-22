@@ -9,6 +9,7 @@ use App\Services\Media\MediaStorage;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetThemes;
+use App\Services\Meet\RecordedWebinars;
 use App\Services\Meet\WebinarStage;
 use App\Support\JoinBrand;
 use Illuminate\Http\JsonResponse;
@@ -134,10 +135,12 @@ class MeetRoomController extends Controller
             'faces' => [
                 'model' => 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
             ],
-            // a webinar: the size of its stage, and when it starts (the audience's "starts soon" screen)
+            // a webinar: the size of its stage, and when it starts (the audience's "starts soon" screen); a
+            // pre-recorded one: the video it plays by itself (meet-watch.js, meet-replay.js)
             'webinar' => $room->isWebinar() ? [
                 'seats' => WebinarStage::SEATS,
                 'startsAt' => $room->scheduledAt?->getTimestampMs(),
+                'recorded' => RecordedWebinars::isRecorded($room) ? RecordedWebinars::forPage($room, $isOwner) : null,
             ] : null,
             'joinBrand' => JoinBrand::for($owner),
             'registration' => $registration ? ['token' => $registration->token, 'name' => $registration->name, 'email' => $registration->email] : null,

@@ -2,7 +2,8 @@
     The video editor (VideoEditorController@show): a full-window page of its
     own, built by public/studio-app/js/studio-editor-ui.js inside #ed. Videos
     are opened from the person's computer, edited in the browser and saved back
-    to that computer; nothing is uploaded to Meetly.
+    to that computer; nothing is uploaded to Meetly unless the person puts the
+    saved video online (meet-online.js).
 
     The scripts are plain files, in this order: the compositor the meeting
     room's Studio uses too, the editor's own layers, files, sound and export,
@@ -14,7 +15,7 @@
         'studio-app/js/studio-core.js', 'studio-app/js/studio-render.js', 'studio-app/js/studio-fx.js', 'studio-app/js/studio-stickers.js',
         'studio-app/js/studio-decor.js', 'studio-app/js/studio-calendar.js', 'studio-app/js/studio-occasions.js', 'studio-app/js/studio-grade.js',
         'studio-app/js/studio-layers.js', 'studio-app/js/studio-media.js', 'studio-app/js/studio-sound.js', 'studio-app/js/studio-export.js',
-        'studio-app/js/studio-beats.js', 'meet-app/js/meet-cloud.js', 'studio-app/js/studio-editor.js', 'studio-app/js/studio-timeline.js',
+        'studio-app/js/studio-beats.js', 'meet-app/js/meet-cloud.js', 'meet-app/js/meet-online.js', 'studio-app/js/studio-editor.js', 'studio-app/js/studio-timeline.js',
         'studio-app/js/studio-panels.js', 'studio-app/js/studio-inspector.js', 'studio-app/js/studio-editor-ui.js',
     ];
 @endphp

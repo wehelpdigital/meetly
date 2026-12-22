@@ -1,6 +1,8 @@
 {{-- Webinars (/webinars, WebinarsController@index): the owner's webinars, upcoming and recent, the webinar time left, and
      the "Schedule a webinar" form (one modal for new and edit; a failed save reopens it with the errors). The form says
-     how much webinar time it may use; saving without enough is fine, it can be bought any time before the start. --}}
+     how much webinar time it may use; saving without enough is fine, it can be bought any time before the start.
+     A webinar is Live, or (paid plans) a Pre-recorded video picked from the library or uploaded right here
+     (studio-core.js Studio.upload), which counts toward the storage; the page says when one doesn't fit. --}}
 @php
     use App\Support\Plans;
     use App\Support\WebinarTime;
@@ -20,6 +22,10 @@
         'lobby' => false,
         'guestsScreen' => true,
         'booked' => false,
+        'webinarKind' => 'live',
+        'videoMediaId' => null,
+        'videoSeconds' => null,
+        'videoName' => null,
         'action' => route('webinars.store'),
     ];
     // A save that failed comes back here with its input: the form opens again, as it was.
@@ -40,6 +46,10 @@
             'lobby' => (bool) old('lobby'),
             'guestsScreen' => (bool) old('guestsScreen'),
             'booked' => false,
+            'webinarKind' => old('webinarKind') === 'recorded' ? 'recorded' : 'live',
+            'videoMediaId' => old('videoMediaId') ? (int) old('videoMediaId') : null,
+            'videoSeconds' => old('videoSeconds') ? (int) ceil((float) old('videoSeconds')) : null,
+            'videoName' => collect($recorded['videos'])->firstWhere('id', (int) old('videoMediaId'))['name'] ?? null,
             'action' => $editId ? route('webinars.update', $editId) : route('webinars.store'),
         ];
     }
@@ -56,25 +66,14 @@
         <button type="button" class="btn btn-primary" x-on:click="$dispatch('meeting-form', 'new')" @disabled($suspended)><x-lucide-calendar-plus class="size-4" /> Schedule a webinar</button>
     </x-slot:actions>
 
-    <div x-data="{
-            blank: @js($blank),
-            form: @js($reopen ?? $blank),
-            time: @js(['left' => $time['left'], 'pack' => $time['packMinutes'], 'price' => $time['packPrice'], 'maxPacks' => $time['maxPacks'], 'buyUrl' => $time['buyUrl']]),
-            planPeople: {{ $people }},
-            dated: true,
-            show(which) {
-                if (which === 'new') this.form = JSON.parse(JSON.stringify(this.blank));
-                else if (which && typeof which === 'object') this.form = JSON.parse(JSON.stringify(which));
-                this.dated = !!(this.form.date || this.form.time);
-                this.$dispatch('open-modal', 'meeting-form');
-            },
-            length(min) { const h = Math.floor(min / 60), m = min % 60; if (!h) return m + ' min'; return m ? h + ' hr ' + m + ' min' : h + (h === 1 ? ' hour' : ' hours'); },
-            peso(n) { return '₱' + Number(n).toLocaleString('en-PH', { maximumFractionDigits: 2 }); },
-            get uses() { return this.form.maxPeople > this.planPeople ? Number(this.form.duration) : 0; },
-            get short() { return Math.max(0, this.uses - this.time.left); },
-            get packs() { return Math.min(this.time.maxPacks, Math.max(1, Math.ceil(this.short / this.time.pack))); },
-        }"
-        x-init="dated = !!(form.date || form.time); @if ($openOnLoad) $nextTick(() => show(@js($openOnLoad === 'new' ? 'new' : 'keep'))); @endif"
+    <div x-data="webinarForm(@js([
+            'blank' => $blank,
+            'form' => $reopen ?? $blank,
+            'time' => ['left' => $time['left'], 'pack' => $time['packMinutes'], 'price' => $time['packPrice'], 'maxPacks' => $time['maxPacks'], 'buyUrl' => $time['buyUrl']],
+            'planPeople' => $people,
+            'recorded' => collect($recorded)->except(['routes', 'csrfUrl'])->all(),
+            'openOnLoad' => $openOnLoad,
+        ]))"
         x-on:meeting-form.window="show($event.detail)">
 
         @include('meet.partials.room-created')
@@ -121,11 +120,13 @@
                 <h2 class="text-lg font-bold text-ink-900" x-text="form.id ? 'Edit webinar' : 'Schedule a webinar'">Schedule a webinar</h2>
                 <button type="button" class="-m-1.5 rounded-lg p-1.5 text-ink-500 hover:bg-ink-100 hover:text-ink-900" x-on:click="$dispatch('close-modal', 'meeting-form')" aria-label="Close"><x-lucide-x class="size-5" /></button>
             </div>
-            <form method="POST" :action="form.action" action="{{ route('webinars.store') }}" class="space-y-4" novalidate>
+            <form method="POST" :action="form.action" action="{{ route('webinars.store') }}" class="space-y-4" novalidate x-on:submit="holdWhileUploading($event)">
+                @include('meet.partials.webinar-kind')
+
                 @include('meet.partials.room-form-basics')
 
                 <div class="space-y-5 rounded-2xl p-4 ring-1 ring-ink-200">
-                    <div>
+                    <div x-show="!isRecorded">
                         <div class="flex items-baseline justify-between gap-4">
                             <label for="mf-length" class="text-sm font-semibold text-ink-800">Planned length</label>
                             <span class="text-lg font-extrabold text-ink-900 tabular-nums" x-text="length(form.duration)"></span>
@@ -150,7 +151,7 @@
                     </div>
                 </div>
 
-                <label class="flex items-start gap-3">
+                <label class="flex items-start gap-3" x-show="!isRecorded">
                     <input type="checkbox" name="autoStage" value="1" class="checkbox mt-0.5" x-model="form.autoStage">
                     <span class="text-sm"><span class="font-semibold text-ink-900">Let raised hands up by themselves</span><span class="block text-ink-600">Whoever raises a hand gets the next free seat on the stage, in order. Off: you let each one up. You can change this in the room.</span></span>
                 </label>
@@ -159,4 +160,12 @@
             </form>
         </x-ui.modal>
     </div>
+
+    <x-slot:scripts>
+        <script>
+            window.Studio = Object.assign(window.Studio || {}, { routes: @js($recorded['routes']), csrfUrl: @js($recorded['csrfUrl']) });
+        </script>
+        <script src="{{ \App\Services\Media\MediaStorage::versioned('studio-app/js/studio-core.js') }}"></script>
+        <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-webinar-form.js') }}"></script>
+    </x-slot:scripts>
 </x-layouts.app>

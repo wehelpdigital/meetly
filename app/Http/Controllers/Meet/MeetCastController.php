@@ -9,6 +9,7 @@ use App\Models\MeetRoom;
 use App\Models\MeetSession;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetSessions;
+use App\Services\Meet\RecordedWebinars;
 use App\Services\Meet\WebinarCast;
 use App\Support\SafeErrors;
 use Illuminate\Http\JsonResponse;
@@ -50,10 +51,15 @@ class MeetCastController extends Controller
             if ($action === 'clear') {
                 return $this->clear($p);
             }
-            $room = MeetRoom::active()->whereKey($p->roomId)->where('mode', 'webinar')->first(['id', 'usersId', 'sessionId', 'mode']);
+            $room = MeetRoom::active()->whereKey($p->roomId)->where('mode', 'webinar')
+                ->first(['id', 'usersId', 'sessionId', 'mode', 'scheduledAt', 'webinarKind', 'videoMediaId', 'videoSeconds']);
             $session = $room && $p->status === 'in' ? MeetSessions::current($room) : null;
             if (! $session) {
                 return $this->fail('This webinar is not open any more.', 409);
+            }
+            if (RecordedWebinars::isRecorded($room)) {
+                // its audience watches the video itself: the server writes what they read
+                return $this->fail('This webinar plays its video by itself: there is nothing to send from this page.', 409);
             }
 
             return match ($action) {

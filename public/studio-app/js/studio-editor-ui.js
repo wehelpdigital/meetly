@@ -754,8 +754,10 @@
             const done = async (got, kind) => {
                 if (!got.handle) Studio.download(got.file, got.name);
                 const drive = C.drive && kind !== 'sound';
+                const online = C.online && window.MeetlyOnline && kind !== 'sound';
                 box.innerHTML = '<div class="ed-done">' + ic('circle-check') + '<h2>' + (kind === 'sound' ? 'The sound is saved' : 'Your video is ready') + '</h2><p>“<b>' + esc(got.name) + '</b>” is in ' + (got.where ? 'the folder “' + esc(got.where) + '”' : 'your Downloads') + '.<br><small>' + Studio.time(got.seconds) + ' · ' + Studio.bytes(got.file.size) + (got.width ? ' · ' + got.width + ' × ' + got.height : '') + '</small></p>'
-                    + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div></div><div class="ed-acts">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(C.drive.name) + '</button>' : '') + '<span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
+                    + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div><div id="edOnline"></div></div><div class="ed-acts">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(C.drive.name) + '</button>' : '')
+                    + (online ? '<button type="button" class="ed-btn" data-a="online" title="Upload it to your Meetly storage and get a link anyone can watch it at">' + ic('globe') + 'Also put it online</button>' : '') + '<span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
                 const v = box.querySelector('video');
                 if (v) v.src = URL.createObjectURL(got.file);
                 d.addEventListener('close', () => v && URL.revokeObjectURL(v.src));
@@ -779,6 +781,25 @@
                 const b = box.querySelector('[data-a="send"]');
                 if (b) b.onclick = send;
                 if (drive && o.cloud) send();
+                // Also put it online: into the library (it counts toward the storage), with a link to share
+                const putOnline = async () => {
+                    const ob = box.querySelector('[data-a="online"]'), say = box.querySelector('#edOnline');
+                    if (ob) ob.remove();
+                    busy = E.busy = true;
+                    say.innerHTML = '<div class="ed-bar"><i></i></div><p>Putting it online… Keep this tab open.</p>';
+                    try {
+                        const video = await window.MeetlyOnline.put(got.file, C.online, {
+                            name: got.name, source: 'edit', onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
+                        });
+                        say.innerHTML = '<p class="ed-ok">' + ic('globe') + '<span>It’s online. <a href="' + esc(video.watchUrl) + '" target="_blank" rel="noopener">Watch it</a> · <button type="button" class="ed-btn is-small" data-a="copy-link">' + ic('link') + 'Copy the link</button> · <a href="' + esc(C.online.list) + '" target="_blank" rel="noopener">Embed it</a></span></p>';
+                        say.querySelector('[data-a="copy-link"]').onclick = () => navigator.clipboard.writeText(video.watchUrl).then(() => ui.toast('success', 'Link copied'), () => ui.toast('error', 'Copy it from the address: ' + video.watchUrl));
+                    } catch (e) {
+                        say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + (e.full ? ' <a href="' + esc(C.online.storageUrl) + '" target="_blank" rel="noopener">Add storage</a>' : '') + ' The video is safe on this computer.</span></p>';
+                    }
+                    busy = E.busy = false;
+                };
+                const ob = box.querySelector('[data-a="online"]');
+                if (ob) ob.onclick = putOnline;
                 E.save();
             };
             form();

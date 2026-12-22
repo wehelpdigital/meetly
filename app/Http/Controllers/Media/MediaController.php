@@ -11,6 +11,7 @@ use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaUploads;
 use App\Services\Media\UploadRefused;
 use App\Services\Meet\MeetSlides;
+use App\Services\Meet\RecordedWebinars;
 use App\Services\Usage\UsageMeter;
 use App\Support\SafeErrors;
 use Illuminate\Http\JsonResponse;
@@ -92,7 +93,7 @@ class MediaController extends Controller
             return $this->fail('That file is too big: the most a '.$what.' can be is '.MediaStorage::humanBytes(self::MAX[$kind]).'.');
         }
         if (! $this->usage->canStore($user, $size)) {
-            return $this->fail('Your library is full ('.MediaStorage::humanBytes($this->usage->storageCapBytes($user)).' on the '.$user->currentPlan()['name'].' plan). Delete old recordings or upgrade your plan to save this one.', 413);
+            return $this->fail('Your library is full ('.MediaStorage::humanBytes($this->usage->storageCapBytes($user)).' on the '.$user->currentPlan()['name'].' plan). Delete old recordings, or add more storage under Billing, to save this one.', 413);
         }
 
         $meta = array_intersect_key((array) $request->input('meta', []), array_flip(['roomId', 'recordingId', 'mode']));
@@ -228,6 +229,9 @@ class MediaController extends Controller
             return $this->ok($media->toLibrary(), 'Renamed');
         }
         if ($action === 'delete') {
+            if ($webinar = RecordedWebinars::usedBy($media)) {
+                return $this->fail(RecordedWebinars::usedByMessage($webinar), 409);
+            }
             $media->update(['delete_status' => 'deleted']);
             MediaStorage::delete($media->path);
             MediaStorage::delete($media->thumbPath);

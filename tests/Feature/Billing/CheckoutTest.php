@@ -28,7 +28,7 @@ class CheckoutTest extends TestCase
             ->assertSee('₱199')
             ->assertSee('₱150 for 2 hours')
             ->assertSee('name="packs"', false)
-            ->assertSee('₱100 for 30 days')
+            ->assertSee('₱26 for 30 days')
             ->assertDontSee('Upgrade to Pro')
             ->assertDontSee('Business')
             ->assertDontSee('credits');

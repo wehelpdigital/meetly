@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * A webinar's broadcast to its audience (App\Services\Meet\WebinarCast):
  *   castKey, castState (soon | live | paused | ended), castTake, castPeer, castStartedAt, castEndedAt, castPurgedAt
+ *   castWrittenAt, castDueAt: a pre-recorded webinar's feed, which the server writes (App\Services\Meet\RecordedWebinars)
  */
 class MeetSession extends MeetModel
 {
@@ -27,7 +28,7 @@ class MeetSession extends MeetModel
 
     protected $fillable = ['roomId', 'usersId', 'engine', 'startedAt', 'endsAt', 'endedAt', 'endReason', 'graceAt', 'peakPeople', 'attendeeSeconds',
         'countedSeconds', 'webinarSeconds', 'chargedMinutes', 'meteredAt',
-        'castKey', 'castState', 'castTake', 'castPeer', 'castStartedAt', 'castEndedAt', 'castPurgedAt'];
+        'castKey', 'castState', 'castTake', 'castPeer', 'castStartedAt', 'castEndedAt', 'castPurgedAt', 'castWrittenAt', 'castDueAt'];
 
     protected function casts(): array
     {
@@ -48,6 +49,8 @@ class MeetSession extends MeetModel
             'castStartedAt' => 'datetime',
             'castEndedAt' => 'datetime',
             'castPurgedAt' => 'datetime',
+            'castWrittenAt' => 'datetime',
+            'castDueAt' => 'datetime',
         ];
     }
 

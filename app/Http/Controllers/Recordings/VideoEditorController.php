@@ -9,6 +9,7 @@ use App\Models\MeetRecording;
 use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
 use App\Services\Meet\MeetThemes;
+use App\Services\Usage\UsageMeter;
 use App\Support\SafeErrors;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,8 +21,10 @@ use Throwable;
  * The video editor (public/studio-app/js/studio-editor*.js), on every plan.
  * It opens videos from the person's computer, edits them in the browser and
  * writes the finished MP4 back to that computer: nothing is uploaded to
- * Meetly, and the edits themselves are kept in the browser. On a plan whose
- * recordings carry the Meetly mark (Free), the saved videos carry it too.
+ * Meetly unless the person asks (Also put it online, once it is saved: it
+ * goes into their library and gets a link, OnlineVideoController), and the
+ * edits themselves are kept in the browser. On a plan whose recordings carry
+ * the Meetly mark (Free), the saved videos carry it too.
  *
  *   show   the editor; with a recording's id it offers that recording first
  *   cloud  POST {step, upload}: a finished video goes from the browser to the
@@ -37,7 +40,7 @@ class VideoEditorController extends Controller
         'arrow-left', 'arrow-left-to-line', 'arrow-right-to-line', 'audio-lines', 'audio-waveform', 'badge-check', 'bell', 'blend', 'bold', 'brackets',
         'bring-to-front', 'camera', 'captions', 'case-upper', 'check', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
         'circle-question-mark', 'clapperboard', 'clipboard', 'cloud-check', 'cloud-upload', 'copy', 'copy-plus', 'crop', 'crosshair', 'diamond', 'dices', 'download',
-        'eye', 'eye-off', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'fold-horizontal', 'folder', 'folder-open', 'folder-search', 'frame', 'grid-3x3',
+        'eye', 'eye-off', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'fold-horizontal', 'folder', 'folder-open', 'folder-search', 'frame', 'globe', 'grid-3x3',
         'image', 'import', 'info', 'italic', 'layers', 'link', 'loader-circle', 'lock', 'lock-open', 'magnet', 'maximize', 'mic', 'monitor',
         'move-horizontal', 'music', 'paint-roller', 'paintbrush', 'palette', 'party-popper', 'pause', 'pipette', 'play', 'plus', 'proportions', 'redo-2',
         'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scissors', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'smartphone',
@@ -47,7 +50,7 @@ class VideoEditorController extends Controller
 
     public function __construct(private CloudSave $cloud) {}
 
-    public function show(Request $request, ?int $id = null): View
+    public function show(Request $request, UsageMeter $usage, ?int $id = null): View
     {
         $user = $request->user();
         $onComputer = MeetRecording::active()->forUser($user->id)->where('status', 'local');
@@ -73,6 +76,8 @@ class VideoEditorController extends Controller
                 'recordings' => $recordings->map(fn (MeetRecording $r) => $this->row($r))->all(),
                 // where a finished video can go too (null: nothing connected)
                 'drive' => $drive ? ['provider' => $drive->provider, 'name' => $drive->label(), 'account' => $drive->account()] : null,
+                // Also put it online (meet-online.js): where it is uploaded, and the room left for it
+                'online' => RecordingController::putOnline($user, $usage) + ['list' => route('recordings.index').'#online'],
                 // the plan's videos carry the Meetly mark (Free), as its recordings and live videos do
                 'watermark' => $marked,
                 'plan' => (string) $plan['name'],

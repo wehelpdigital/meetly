@@ -7,8 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Models\MeetClip;
 use App\Models\MeetMedia;
 use App\Models\MeetRecording;
+use App\Models\User;
 use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
+use App\Services\Meet\RecordedWebinars;
+use App\Services\Usage\UsageMeter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -27,6 +30,11 @@ use Illuminate\View\View;
  *          connected, its copy there (or Send, picking the file on the
  *          computer: RecordingCloudController)
  *
+ * A recording whose file is found on this computer can be put online
+ * (OnlineVideoController): it is uploaded into the library, counted toward
+ * the storage, and gets a link anyone can watch it at. The Recordings page
+ * lists those videos (Online), with their links, embed code and Delete.
+ *
  * Every row is the signed-in user's own; anyone else's is a 404.
  */
 class RecordingController extends Controller
@@ -35,13 +43,42 @@ class RecordingController extends Controller
 
     public function __construct(private CloudSave $cloud) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, UsageMeter $usage): View
     {
+        $user = $request->user();
+
         return view('recordings.index', [
-            'rows' => $this->rows($request->user()->id),
-            'drive' => $this->cloud->drive($request->user()),
+            'rows' => $this->rows($user->id),
+            'drive' => $this->cloud->drive($user),
             'cloudOffered' => CloudSave::offered(),
+            // the videos put online (OnlineVideoController), and room for more
+            'online' => MeetMedia::active()->forUser($user->id)->online()->ready()->where('kind', 'video')
+                ->orderByDesc('id')->limit(200)->get()->map(fn (MeetMedia $m) => $m->toOnline())->values()->all(),
+            'putOnline' => self::putOnline($user, $usage),
         ]);
+    }
+
+    /**
+     * What a page that puts a video online needs: where to upload it, room left, where to add more.
+     *
+     * @return array{used: int, cap: int, store: string, destroy: string, storageUrl: string, routes: array<string, string>, csrfUrl: string}
+     */
+    public static function putOnline(User $user, UsageMeter $usage): array
+    {
+        return [
+            'used' => $usage->storageUsedBytes($user),
+            'cap' => $usage->storageCapBytes($user),
+            'store' => route('videos.store'),
+            'destroy' => route('videos.destroy', ['id' => '__ID__']),
+            'storageUrl' => route('billing.index').'#storage',
+            'routes' => [
+                'uploadStart' => route('media.upload.start'),
+                'uploadChunk' => route('media.upload.chunk'),
+                'uploadFinish' => route('media.upload.finish'),
+                'uploadAbort' => route('media.upload.abort'),
+            ],
+            'csrfUrl' => route('meet.csrf'),
+        ];
     }
 
     /** JSON: the list's rows (the page refreshes them while a recording is still being made). */
@@ -50,7 +87,7 @@ class RecordingController extends Controller
         return $this->ok(['rows' => $this->rows($request->user()->id)]);
     }
 
-    public function show(Request $request, int $id): View
+    public function show(Request $request, int $id, UsageMeter $usage): View
     {
         $rec = $this->own($request, $id);
         abort_unless($rec, 404);
@@ -62,6 +99,9 @@ class RecordingController extends Controller
             'drive' => $drive ? ['provider' => $drive->provider, 'name' => $drive->label(), 'account' => $drive->account()] : null,
             'cloudOffered' => CloudSave::offered(),
             'cloudSettingsUrl' => route('cloud.index'),
+            // Put online: its copy online already (null: none), and where to upload it
+            'online' => $this->onlineCopy($rec)?->toOnline(),
+            'putOnline' => self::putOnline($request->user(), $usage),
         ]]);
     }
 
@@ -116,6 +156,11 @@ class RecordingController extends Controller
     {
         $clipFiles = MeetClip::active()->where('recordingId', $rec->id)->pluck('mediaId');
         $ids = collect([$rec->mediaId, $rec->audioMediaId, $rec->editedMediaId])->merge($clipFiles)->filter()->unique();
+        foreach (MeetMedia::active()->forUser($rec->usersId)->whereIn('id', $ids->all())->get() as $media) {
+            if ($webinar = RecordedWebinars::usedBy($media)) {
+                return $this->fail(RecordedWebinars::usedByMessage($webinar), 409);
+            }
+        }
         $freed = 0;
         foreach ($ids as $mediaId) {
             $media = MeetMedia::active()->forUser($rec->usersId)->where('id', (int) $mediaId)->first();
@@ -136,6 +181,13 @@ class RecordingController extends Controller
     // ------------------------------------------------------------------
     // Rows
     // ------------------------------------------------------------------
+
+    /** The copy of this recording its owner put online, if there is one. */
+    private function onlineCopy(MeetRecording $rec): ?MeetMedia
+    {
+        return MeetMedia::active()->forUser($rec->usersId)->online()->ready()->where('kind', 'video')->orderByDesc('id')->get()
+            ->first(fn (MeetMedia $m) => (int) ($m->meta['recordingId'] ?? 0) === (int) $rec->id);
+    }
 
     private function own(Request $request, mixed $id): ?MeetRecording
     {
@@ -209,7 +261,7 @@ class RecordingController extends Controller
     /**
      * What the recording page shows.
      *
-     * @return array{id: int, title: string, state: string, error: ?string, date: string, duration: string, width: ?int, height: ?int, room: ?array{title: string, url: ?string}, download: ?array{url: string, size: string}, cloud: ?array<string, mixed>, routes: array{data: string, action: string, list: string, cloud: string, edit: string}}
+     * @return array{id: int, title: string, state: string, error: ?string, date: string, ts: int, durationMs: int, duration: string, width: ?int, height: ?int, room: ?array{title: string, url: ?string}, download: ?array{url: string, size: string}, cloud: ?array<string, mixed>, routes: array{data: string, action: string, list: string, cloud: string, edit: string}}
      */
     private function payload(MeetRecording $rec): array
     {
@@ -224,6 +276,9 @@ class RecordingController extends Controller
             'state' => self::statusOf($rec),
             'error' => $rec->error,
             'date' => $at ? $at->format('M j, Y g:i A') : '',
+            // what finds its file on this computer (meet-rec-files.js): when it started, how long it is
+            'ts' => $at ? $at->getTimestamp() : 0,
+            'durationMs' => $ms,
             'duration' => $ms > 0 ? self::clock($ms / 1000) : '',
             'width' => $rec->width,
             'height' => $rec->height,

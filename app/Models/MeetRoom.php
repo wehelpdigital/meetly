@@ -31,6 +31,10 @@ use Illuminate\Support\Str;
  * the e-mails registrants get and the ones after the meeting (emails: MeetEmails), a webhook when someone
  * registers or joins (webhookUrl + webhookSecret, last delivery in webhookLog) and bookings (bookingId: the
  * booking that made this room). The whiteboard's state is boardOn + boardOpId (the last drawing op).
+ *
+ * A webinar is live (webinarKind "live": the owner goes on air from the room) or pre-recorded ("recorded", paid
+ * plans): videoMediaId, a video in the owner's library of videoSeconds, plays by itself at scheduledAt, for everyone
+ * at the same moment, with no host needed (App\Services\Meet\RecordedWebinars).
  */
 class MeetRoom extends MeetModel
 {
@@ -39,6 +43,9 @@ class MeetRoom extends MeetModel
     public const MODES = ['meeting' => 'Meeting', 'webinar' => 'Webinar', 'talk' => 'Talk / podcast'];
 
     public const ENGINES = ['p2p' => 'Direct', 'watch' => 'Webinar broadcast', 'livekit' => 'LiveKit (until Dec 2026)'];
+
+    /** What a webinar's audience sees: the stage, live, or a video that plays by itself. */
+    public const WEBINAR_KINDS = ['live' => 'Live', 'recorded' => 'Pre-recorded video'];
 
     public const DEFAULT_SETTINGS = [
         'lobby' => false,         // guests wait until a host lets them in
@@ -61,7 +68,7 @@ class MeetRoom extends MeetModel
         'usersId', 'code', 'title', 'description', 'mode', 'engine', 'engineAt', 'smallSince', 'passcode', 'settings',
         'scene', 'sceneVersion', 'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt', 'durationMinutes',
         'seriesToken', 'lastActiveAt', 'delete_status', 'joinForm', 'reminders', 'remindersSent', 'emails', 'webhookUrl',
-        'webhookSecret', 'webhookLog', 'bookingId', 'boardOn', 'boardOpId',
+        'webhookSecret', 'webhookLog', 'bookingId', 'boardOn', 'boardOpId', 'webinarKind', 'videoMediaId', 'videoSeconds',
     ];
 
     protected $hidden = ['passcode', 'webhookSecret'];
@@ -88,6 +95,8 @@ class MeetRoom extends MeetModel
             'bookingId' => 'integer',
             'boardOn' => 'boolean',
             'boardOpId' => 'integer',
+            'videoMediaId' => 'integer',
+            'videoSeconds' => 'integer',
         ];
     }
 
@@ -119,6 +128,12 @@ class MeetRoom extends MeetModel
     public function isWebinar(): bool
     {
         return $this->mode === 'webinar';
+    }
+
+    /** A webinar whose audience watches a video from the library, played by itself at the set time. */
+    public function isRecordedWebinar(): bool
+    {
+        return $this->isWebinar() && $this->webinarKind === 'recorded';
     }
 
     public function isLive(): bool

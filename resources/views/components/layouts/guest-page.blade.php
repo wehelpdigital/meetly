@@ -21,6 +21,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $title }}{{ $brand ? ' · ' . $brand['name'] : ' · Meetly' }}</title>
     @if ($description)<meta name="description" content="{{ $description }}">@endif
+    {{ $head ?? '' }}
 </head>
 <body class="min-h-full {{ $page }}" style="{{ $vars }}">
     <div class="relative min-h-screen overflow-hidden">

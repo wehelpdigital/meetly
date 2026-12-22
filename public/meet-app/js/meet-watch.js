@@ -14,6 +14,10 @@
  * none, plays the same pieces as HLS (list.m3u8). localStorage meet:hls = 1
  * forces that where the browser can do both.
  *
+ * A pre-recorded webinar has no pieces: its feed (written by the server,
+ * RecordedWebinars) names the video file itself, which plays from the storage
+ * at the moment the clock says, the same for everyone (Replay).
+ *
  *   Meet.watch.active        am I watching now
  *   Meet.playOut(done)       (meet-core) the webinar ended at the server: true = wait, done() comes
  *                            once the rest has been seen
@@ -349,11 +353,139 @@
     }
 
     // ------------------------------------------------------------------
+    // A pre-recorded webinar: the video file itself, at the same moment for everyone
+    // ------------------------------------------------------------------
+
+    /** Seconds off the clock that are put right with a jump; less than that, by playing a little faster or slower. */
+    const DRIFT = 2.5, NUDGE = 0.35;
+
+    /**
+     * The owner's library video, read straight from the storage (range requests: a phone fetches only what it
+     * plays), at the moment the clock says: now − its start. Someone who comes late starts in the middle; a page
+     * that fell behind (a stall, a phone that slept, a tab in the background) is put back in step. Its address
+     * works for some hours: the feed always brings a newer one, taken when the old one is about to run out.
+     */
+    class Replay {
+        constructor(rec) {
+            this.no = 'recorded';
+            this.rec = rec;
+            this.fails = 0;
+            this.load(rec);
+        }
+        load(rec) {
+            this.url = rec.url;
+            this.until = rec.until || 0;
+            this.loadedAt = performance.now();
+            this.seekAt = 0;
+            this.at = -1;
+            this.movedAt = 0;
+            this.shown = false;
+            video.playbackRate = 1;
+            // hours before it starts, only its size and length; the picture from 2 minutes before
+            video.preload = this.t() > -120 ? 'auto' : 'metadata';
+            if (rec.poster) video.poster = rec.poster;
+            video.src = rec.url;
+        }
+        /** Seconds into the video now (below 0: before it starts). */
+        t() {
+            return (Meet.now() - this.rec.startAt) / 1000;
+        }
+        state() {
+            if (V.feed && V.feed.state === 'ended') return 'ended'; // ended early, for everyone
+            return recordedState(this.rec);
+        }
+        sync(rec) {
+            this.rec = rec;
+            if (rec.url && rec.url !== this.url) this.fresh = rec;
+        }
+        ahead() {
+            return performance.now() - this.movedAt < 1500 ? 1 : 0;
+        }
+        dry() {
+            return this.state() !== 'live' || video.ended;
+        }
+        steer() {
+            const now = performance.now(), state = this.state();
+            if (video.error) return this.broke();
+            // the address it plays from runs out soon: the newest one, at the same moment
+            if (this.fresh && this.fresh.until > this.until + 60000 && this.until - Meet.now() < 20 * 60000) {
+                const fresh = this.fresh;
+                this.fresh = null;
+                return this.load(fresh);
+            }
+            if (state !== 'live') {
+                this.shown = false;
+                if (!video.paused) video.pause();
+                if (state === 'soon' && this.t() > -120 && video.preload !== 'auto') video.preload = 'auto';
+                return undefined;
+            }
+            if (video.readyState < 1) return undefined; // how long it is: not known yet
+            if (video.currentTime !== this.at) {
+                this.at = video.currentTime;
+                this.movedAt = now;
+                this.shown = this.shown || video.readyState >= 2;
+            }
+            const t = this.t(), drift = video.currentTime - t;
+            if (Math.abs(drift) > DRIFT && now - this.seekAt > 4000) {
+                this.seekAt = now;
+                video.playbackRate = 1;
+                video.currentTime = Math.max(0, Math.min(this.rec.duration - 0.2, t + 0.3)); // a jump takes a moment
+            } else if (Math.abs(drift) > NUDGE) {
+                video.playbackRate = drift < 0 ? 1.06 : 0.95;
+            } else if (video.playbackRate !== 1) {
+                video.playbackRate = 1;
+            }
+            if (video.paused && !blocked && !document.hidden) play();
+            return undefined;
+        }
+        /** The file did not play: once more (with the newest address), and a few failures in a row give up. */
+        broke() {
+            if (performance.now() - this.loadedAt < 4000) return;
+            if (++this.fails > 3) {
+                this.failed = true;
+                return;
+            }
+            const rec = this.fresh || this.rec;
+            this.fresh = null;
+            this.load(rec);
+        }
+        stop() {
+            this.gone = true;
+            video.removeAttribute('poster');
+            video.playbackRate = 1;
+        }
+    }
+
+    /** soon | live | ended, by the clock, for {startAt (ms), duration (s)}. */
+    function recordedState(rec) {
+        const t = (Meet.now() - rec.startAt) / 1000;
+        return t < 0 ? 'soon' : t >= rec.duration ? 'ended' : 'live';
+    }
+
+    /** A pre-recorded webinar's feed: its one player goes on, or is made again (another video, or after it broke). */
+    function replay(rec) {
+        if (!rec.url) return;
+        C.webinar.startsAt = rec.startAt; // the owner may have moved it since this page opened
+        if (player instanceof Replay && !player.failed && place(player.url) === place(rec.url)) {
+            player.sync(rec);
+            return;
+        }
+        if (player) {
+            if (player.failed) failures++;
+            player.stop();
+        }
+        coming = null;
+        player = failures < 3 ? new Replay(rec) : null;
+        unplayable = !player;
+    }
+
+    // ------------------------------------------------------------------
     // The take that plays
     // ------------------------------------------------------------------
 
     let player = null, coming = null, comingSince = 0, unplayable = false;
     function follow(f) {
+        if (f.recorded) return replay(f.recorded);
         const take = f.take && f.take.pieces.length ? f.take : null;
         if (!take) return;
         if (player && player.no === take.no && !player.failed) {
@@ -402,7 +534,7 @@
         if (player) {
             player.steer();
             if (coming && (player.dry() || performance.now() - comingSince > 7000)) swap(coming);
-            if (player && player.failed && V.feed && V.feed.state === 'live') follow(V.feed);
+            if (player && player.failed && V.feed && (V.feed.state === 'live' || V.feed.recorded)) follow(V.feed);
             // a phone call or the system paused it
             if (player && player.shown && video.paused && !video.ended && !blocked && !document.hidden) play();
         }
@@ -422,15 +554,19 @@
         let s = null;
         if (stuck > (player && player.shown ? 700 : 0)) {
             const at = C.webinar.startsAt, left = at ? at - Meet.now() : 0;
-            if (f && f.state === 'ended') {
+            // a pre-recorded webinar goes by the clock (its feed is written only when something changes)
+            const rs = player instanceof Replay ? player.state() : C.webinar.recorded ? recordedState(C.webinar.recorded) : '';
+            if ((f && f.state === 'ended') || rs === 'ended') {
                 s = ['bx-check-circle', 'The webinar has ended', ''];
             } else if (unplayable) {
                 s = ['bx-error', 'This browser can’t play the webinar', 'Open the link in Chrome, Edge or Safari.'];
-            } else if (f && f.state === 'live' && age < 14000) {
+            } else if (rs === 'live') {
                 s = ['bx-loader-alt bx-spin', player && player.shown ? 'Catching up…' : 'Connecting…', stuck > 9000 ? 'Your internet may be slow. The webinar needs about 2 Mbps.' : ''];
-            } else if (f && f.state === 'live') {
+            } else if (!rs && f && f.state === 'live' && age < 14000) {
+                s = ['bx-loader-alt bx-spin', player && player.shown ? 'Catching up…' : 'Connecting…', stuck > 9000 ? 'Your internet may be slow. The webinar needs about 2 Mbps.' : ''];
+            } else if (!rs && f && f.state === 'live') {
                 s = ['bx-wifi-off', 'The host’s connection dropped', 'Stay here: the webinar goes on as soon as they are back.'];
-            } else if (f && f.state === 'paused') {
+            } else if (!rs && f && f.state === 'paused') {
                 s = ['bx-coffee', 'Back in a moment', 'Stay here: the webinar goes on by itself.'];
             } else if (left > 60000) {
                 const day = new Date(at), today = day.toDateString() === new Date().toDateString();
@@ -543,6 +679,7 @@
         const f = V.feed;
         if (f && f.state === 'ended') return rand(2500, 5000);
         if (!f) return rand(9000, 15000);
+        if (f.recorded) return rand(27000, 34000); // its feed is old when nothing changed: nobody's connection dropped
         return Meet.now() - f.at > 25000 ? rand(12000, 18000) : rand(27000, 34000);
     };
     Meet.on('poll', (d) => {

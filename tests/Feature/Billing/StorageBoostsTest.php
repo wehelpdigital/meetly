@@ -72,8 +72,8 @@ class StorageBoostsTest extends TestCase
 
         $packs = StorageBoosts::packs();
 
-        $this->assertSame(['5gb', '20gb'], array_keys($packs));
-        $this->assertSame([45.0, 100.0], array_column($packs, 'price'));
+        $this->assertSame(['5gb', '20gb', '100gb', '250gb'], array_keys($packs));
+        $this->assertSame([45.0, 26.0, 129.0, 322.0], array_column($packs, 'price'));
     }
 
     private function pay(User $user, string $pack, int $mb, string $token): void

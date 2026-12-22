@@ -154,6 +154,10 @@ final class WebinarCast
     /** Is the broadcast on, with the page that sends it here? */
     public static function isOnAir(MeetRoom $room, ?MeetSession $s): bool
     {
+        if (RecordedWebinars::isRecorded($room)) {
+            return $s !== null && RecordedWebinars::state($room) === 'live'; // the video plays by itself, by the clock
+        }
+
         return $room->isWebinar() && $s !== null && $s->castState === 'live' && self::senderIsHere($s);
     }
 

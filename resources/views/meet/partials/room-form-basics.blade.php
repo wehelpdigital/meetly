@@ -24,7 +24,7 @@
 </p>
 <div x-show="!form.booked">
     <label class="flex items-center gap-2 text-sm font-semibold text-ink-800">
-        <input type="checkbox" class="checkbox" x-model="dated"> Set a date and time
+        <input type="checkbox" class="checkbox" x-model="dated" :disabled="form.webinarKind === 'recorded'"> Set a date and time
     </label>
     <div class="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3" x-show="dated" x-cloak>
         <div>
@@ -46,5 +46,6 @@
             </div>
         @endisset
     </div>
-    <p class="field-hint">Times are Philippine time (Asia/Manila). Without a date the link is ready whenever you are.</p>
+    <p class="field-hint" x-show="form.webinarKind !== 'recorded'">Times are Philippine time (Asia/Manila). Without a date the link is ready whenever you are.</p>
+    <p class="field-hint" x-show="form.webinarKind === 'recorded'" x-cloak>Philippine time (Asia/Manila). The video starts then, for everyone.</p>
 </div>

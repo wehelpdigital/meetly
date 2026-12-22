@@ -35,6 +35,13 @@
  * next to nothing. A webinar is read from the object storage ($0.0005 per
  * 1,000 reads, $0.005 per 1,000 writes, downloads free): about PHP 22 an hour
  * for 200 viewers, against PHP 75 an hour of webinar time.
+ *
+ * Storage packs are priced about 10% over what the storage costs: about
+ * $0.02 per GB a month with its reads and writes (Cloudflare R2: $0.015 per GB
+ * a month, downloads free), PHP 1.17 at PHP 58.5 to the dollar, so about
+ * PHP 1.29 per GB for 30 days. 5 GB is rounded up to PHP 7, the others to the
+ * nearest peso. A pre-recorded webinar's video (RecordedWebinars) and a
+ * video put online are library files: they count here.
  */
 return [
 
@@ -131,9 +138,11 @@ return [
     'storage_packs' => [
         'days' => 30,
         'packs' => [
-            '5gb' => ['mb' => 5120, 'price' => 30],
-            '20gb' => ['mb' => 20480, 'price' => 100],
-            '50gb' => ['mb' => 51200, 'price' => 200],
+            '5gb' => ['mb' => 5120, 'price' => 7],
+            '20gb' => ['mb' => 20480, 'price' => 26],
+            '50gb' => ['mb' => 51200, 'price' => 65],
+            '100gb' => ['mb' => 102400, 'price' => 129],
+            '250gb' => ['mb' => 256000, 'price' => 322],
         ],
     ],
 ];

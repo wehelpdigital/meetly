@@ -137,7 +137,7 @@ class MarketingPagesTest extends TestCase
             ->assertSee('id="webinar-time"', false)
             ->assertSee('₱150 for 2 hours')
             ->assertSee('id="storage"', false)
-            ->assertSeeInOrder(['5 GB more', '₱30', '20 GB more', '₱100', '50 GB more', '₱200'])
+            ->assertSeeInOrder(['5 GB more', '₱7', '20 GB more', '₱26', '50 GB more', '₱65', '100 GB more', '₱129', '250 GB more', '₱322'])
             ->assertSee('GCash')
             ->assertSee('PayPal');
 

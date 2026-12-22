@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\Recordings\OnlineVideoController;
 use App\Http\Controllers\Recordings\RecordingCloudController;
 use App\Http\Controllers\Recordings\RecordingController;
 use App\Http\Controllers\Recordings\VideoEditorController;
+use App\Http\Controllers\Recordings\VideoPageController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -23,6 +25,14 @@ use Illuminate\Support\Facades\Route;
  *   recordings.edit    GET  /recordings/{id}/edit    the editor, for one recording (its file is opened on the computer)
  *   editor             GET  /editor                  the editor, for any video
  *   editor.cloud       POST /editor/cloud            the browser sends a finished video to the person's Google Drive or Dropbox (step)
+ *
+ * Videos put online (a recording or an edited video uploaded into the library, counted toward the storage):
+ *
+ *   videos.store       POST   /videos                {media}: the uploaded video goes online and gets its link
+ *   videos.destroy     DELETE /videos/{id}           deleted: its links stop working and its space is free again
+ *   video.show         GET    /v/{token}             its page, for anyone with the link (never in search)
+ *   video.file         GET    /v/{token}/video       the file (on the bucket: a redirect to an address of it there)
+ *   video.embed        GET    /embed/v/{token}       the player alone, for an <iframe> on any website
  */
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/recordings', [RecordingController::class, 'index'])->name('recordings.index');
@@ -34,4 +44,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/recordings/{id}/edit', [VideoEditorController::class, 'show'])->whereNumber('id')->name('recordings.edit');
     Route::get('/editor', [VideoEditorController::class, 'show'])->name('editor');
     Route::post('/editor/cloud', [VideoEditorController::class, 'cloud'])->middleware('throttle:60,1')->name('editor.cloud');
+    Route::post('/videos', [OnlineVideoController::class, 'store'])->name('videos.store');
+    Route::delete('/videos/{id}', [OnlineVideoController::class, 'destroy'])->whereNumber('id')->name('videos.destroy');
+});
+
+Route::middleware('noindex')->where(['token' => '[A-Za-z0-9]{32}'])->group(function () {
+    Route::get('/v/{token}', [VideoPageController::class, 'show'])->middleware('throttle:120,1')->name('video.show');
+    Route::get('/v/{token}/video', [VideoPageController::class, 'file'])->middleware('throttle:600,1')->name('video.file');
+    Route::get('/embed/v/{token}', [VideoPageController::class, 'embed'])->middleware('throttle:120,1')->name('video.embed');
 });

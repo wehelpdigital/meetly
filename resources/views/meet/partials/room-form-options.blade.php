@@ -5,7 +5,8 @@
     <p class="field-hint">Guests type it before they join. You never need it.</p>
 </div>
 
-<div class="space-y-3 rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
+{{-- a pre-recorded webinar has nobody to let people in, and nobody on its stage --}}
+<div class="space-y-3 rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100" x-show="form.webinarKind !== 'recorded'">
     <label class="flex items-start gap-3">
         <input type="checkbox" name="lobby" value="1" class="checkbox mt-0.5" x-model="form.lobby">
         <span class="text-sm"><span class="font-semibold text-ink-900">Waiting room</span><span class="block text-ink-600">Guests wait until you let them in.</span></span>

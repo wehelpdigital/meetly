@@ -347,7 +347,7 @@ class MarketingController extends Controller
         ];
     }
 
-    /** " Need more? ...: 5 GB for ₱30, 20 GB for ₱100 ...", or nothing when no pack is on sale. */
+    /** " Need more? ...: 5 GB for ₱7, 20 GB for ₱26 ...", or nothing when no pack is on sale. */
     private function storagePacksSentence(): string
     {
         $packs = collect(StorageBoosts::packs());
