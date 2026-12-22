@@ -29,6 +29,8 @@ class CheckoutTest extends TestCase
             ->assertSee('₱150 for 2 hours')
             ->assertSee('name="packs"', false)
             ->assertSee('₱26 for 30 days')
+            ->assertSeeInOrder(['+5 GB', 'GCash only', '+20 GB', 'GCash only', '+50 GB'])
+            ->assertSee('5 GB and 20 GB with GCash only')
             ->assertDontSee('Upgrade to Pro')
             ->assertDontSee('Business')
             ->assertDontSee('credits');

@@ -43,6 +43,20 @@ class PayPageTest extends TestCase
             ->assertSee('Send receipt');
     }
 
+    public function test_a_gcash_only_storage_pack_offers_no_paypal(): void
+    {
+        $data = array_replace($this->data, ['item' => ['type' => 'storage', 'pack' => '5gb', 'mb' => 5120, 'validDays' => 30],
+            'title' => 'Meetly extra storage — 5 GB for 30 days', 'amount' => 7, 'paypalEnabled' => false, 'gcashOnly' => true]);
+        $this->fakeAxis(['/checkouts/'.$this->data['token'] => Http::response(['data' => $data])]);
+
+        $this->actingAs($this->user)->get(route('pay.show', $this->data['token']))
+            ->assertOk()
+            ->assertSee('₱7')
+            ->assertSee('Not for this pack: pay with GCash')
+            ->assertSee('Send receipt')
+            ->assertDontSee('Continue to PayPal');
+    }
+
     public function test_someone_elses_checkout_is_not_found(): void
     {
         $this->fakeAxis();

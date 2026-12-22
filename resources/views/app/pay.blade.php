@@ -12,7 +12,8 @@
         'dashboardUrl' => route('dashboard'),
     ];
     $gcash = $data['gcash'] ?? null;
-    $paypalOn = (bool) ($data['paypalEnabled'] ?? false);
+    $gcashOnly = (bool) ($data['gcashOnly'] ?? false);
+    $paypalOn = (bool) ($data['paypalEnabled'] ?? false) && ! $gcashOnly;
     $amount = (float) ($data['amount'] ?? $payment->amount);
     $title = $data['title'] ?? $payment->title;
 @endphp
@@ -97,7 +98,7 @@
                                 :class="method === 'paypal' ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-ink-200 hover:ring-ink-300'"
                                 x-on:click="method = 'paypal'">
                                 <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#003087] text-sm font-extrabold text-white">P</span>
-                                <span><span class="block font-bold text-ink-900">PayPal or card</span><span class="block text-xs text-ink-500">{{ $paypalOn ? 'Pay on PayPal, come straight back' : 'Not available right now' }}</span></span>
+                                <span><span class="block font-bold text-ink-900">PayPal or card</span><span class="block text-xs text-ink-500">{{ $paypalOn ? 'Pay on PayPal, come straight back' : ($gcashOnly ? 'Not for this pack: pay with GCash' : 'Not available right now') }}</span></span>
                             </button>
                         </div>
                         @if (! $gcash && ! $paypalOn)

@@ -136,11 +136,12 @@ return [
     ],
 
     // Extra storage (App\Services\Usage\StorageBoosts). DS AXIS may override the prices through /site ("storagePacks").
+    // gcashOnly: PayPal's fee (about ₱17) is more than these packs cost, so DS AXIS takes them with GCash only.
     'storage_packs' => [
         'days' => 30,
         'packs' => [
-            '5gb' => ['mb' => 5120, 'price' => 7],
-            '20gb' => ['mb' => 20480, 'price' => 26],
+            '5gb' => ['mb' => 5120, 'price' => 7, 'gcashOnly' => true],
+            '20gb' => ['mb' => 20480, 'price' => 26, 'gcashOnly' => true],
             '50gb' => ['mb' => 51200, 'price' => 65],
             '100gb' => ['mb' => 102400, 'price' => 129],
             '250gb' => ['mb' => 256000, 'price' => 322],

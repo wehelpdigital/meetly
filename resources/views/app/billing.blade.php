@@ -283,7 +283,12 @@
                             <div class="flex flex-col rounded-2xl p-4 ring-1 ring-ink-200">
                                 <p class="text-2xl font-extrabold text-ink-900">+{{ $pack['label'] }}</p>
                                 <p class="mt-1 text-sm text-ink-600">{{ Plans::money($pack['price']) }} for {{ $pack['days'] }} days</p>
-                                <button type="submit" name="pack" value="{{ $pack['key'] }}" class="btn {{ $loop->index === 1 ? 'btn-primary' : 'btn-light' }} mt-4 w-full" @disabled(! $paymentsOpen)><x-lucide-hard-drive class="size-4" /> Add {{ $pack['label'] }}</button>
+                                @if ($pack['gcashOnly'])
+                                    <p class="mt-1 text-xs font-semibold text-ink-500">GCash only</p>
+                                @endif
+                                <div class="mt-auto pt-4">
+                                    <button type="submit" name="pack" value="{{ $pack['key'] }}" class="btn {{ $loop->index === 1 ? 'btn-primary' : 'btn-light' }} w-full" @disabled(! $paymentsOpen || ($pack['gcashOnly'] && ! $gcashOn))><x-lucide-hard-drive class="size-4" /> Add {{ $pack['label'] }}</button>
+                                </div>
                             </div>
                         @endforeach
                     </div>
@@ -291,7 +296,8 @@
                         <p class="mt-2 text-sm text-red-700">{{ $message }}</p>
                     @enderror
                 </form>
-                <p class="mt-4 text-xs leading-5 text-ink-500">Pay with GCash or PayPal. A pack doesn't renew by itself: buy the same one again before it ends and it carries on from there.</p>
+                @php($gcashOnlyPacks = \App\Services\Usage\StorageBoosts::gcashOnlyLabels())
+                <p class="mt-4 text-xs leading-5 text-ink-500">Pay with GCash or PayPal{{ $gcashOnlyPacks !== '' ? '; ' . $gcashOnlyPacks . ' with GCash only, as PayPal\'s fee is more than they cost' : '' }}. A pack doesn't renew by itself: buy the same one again before it ends and it carries on from there.</p>
             </x-ui.card>
         </div>
     </section>

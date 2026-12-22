@@ -361,7 +361,10 @@ class MarketingController extends Controller
         }
         $prices = $packs->map(fn (array $pack): string => $pack['label'].' for '.Plans::money($pack['price']))->implode(', ');
 
-        return ' Need more? Add a storage pack on any plan: '.$prices.'. A pack lasts '.$packs->first()['days'].' days and does not renew by itself.';
+        $gcashOnly = StorageBoosts::gcashOnlyLabels();
+
+        return ' Need more? Add a storage pack on any plan: '.$prices.'. A pack lasts '.$packs->first()['days'].' days and does not renew by itself.'
+            .($gcashOnly !== '' ? ' The '.$gcashOnly.' packs are paid with GCash.' : '');
     }
 
     /** @return array<int, array{q: string, a: string}> */

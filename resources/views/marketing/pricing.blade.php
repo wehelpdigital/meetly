@@ -179,7 +179,7 @@
                         <div class="rounded-3xl bg-white p-7 text-center shadow-soft ring-1 ring-ink-100">
                             <p class="text-sm font-bold text-ink-500">{{ $pack['label'] }} more</p>
                             <p class="mt-3 text-4xl font-extrabold tracking-tight text-ink-900">{{ Plans::money($pack['price']) }}</p>
-                            <p class="mt-1 text-sm text-ink-500">for {{ $pack['days'] }} days</p>
+                            <p class="mt-1 text-sm text-ink-500">for {{ $pack['days'] }} days{{ $pack['gcashOnly'] ? ', GCash only' : '' }}</p>
                         </div>
                     @endforeach
                 </div>

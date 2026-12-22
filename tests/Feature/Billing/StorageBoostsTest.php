@@ -76,6 +76,18 @@ class StorageBoostsTest extends TestCase
         $this->assertSame([45.0, 26.0, 129.0, 322.0], array_column($packs, 'price'));
     }
 
+    public function test_the_5_and_20_gb_packs_are_paid_with_gcash_only(): void
+    {
+        $packs = StorageBoosts::packs();
+
+        $this->assertSame([true, true, false, false, false], array_column($packs, 'gcashOnly'));
+        $this->assertSame('5 GB and 20 GB', StorageBoosts::gcashOnlyLabels());
+
+        // DS AXIS has the last word.
+        Cache::put('meetly.mother.site', ['storagePacks' => [['key' => '5gb', 'price' => 7, 'gcashOnly' => false], ['key' => '50gb', 'price' => 65, 'gcashOnly' => true]]], 600);
+        $this->assertSame('20 GB and 50 GB', StorageBoosts::gcashOnlyLabels());
+    }
+
     private function pay(User $user, string $pack, int $mb, string $token): void
     {
         app(Subscriptions::class)->sync($user, $this->axisPayment($user, [

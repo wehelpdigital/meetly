@@ -17,9 +17,10 @@ use Illuminate\Support\Collection;
 final class StorageBoosts
 {
     /**
-     * The packs on sale: key => {key, mb, price, label, days}.
+     * The packs on sale: key => {key, mb, price, label, days, gcashOnly}. A
+     * gcashOnly pack is not paid with PayPal: its fee is more than the pack costs.
      *
-     * @return array<string, array{key: string, mb: int, price: float, label: string, days: int}>
+     * @return array<string, array{key: string, mb: int, price: float, label: string, days: int, gcashOnly: bool}>
      */
     public static function packs(): array
     {
@@ -35,11 +36,18 @@ final class StorageBoosts
                     'price' => $price,
                     'label' => Plans::storageLabel((int) ($remote['mb'] ?? $pack['mb'])),
                     'days' => (int) ($remote['validDays'] ?? config('plans.storage_packs.days', 30)),
+                    'gcashOnly' => (bool) ($remote['gcashOnly'] ?? $pack['gcashOnly'] ?? false),
                 ];
             }
         }
 
         return $out;
+    }
+
+    /** "5 GB and 20 GB": the packs paid with GCash only, or "" when there are none. */
+    public static function gcashOnlyLabels(): string
+    {
+        return collect(self::packs())->where('gcashOnly', true)->pluck('label')->join(', ', ' and ');
     }
 
     /** Extra MB the user's packs add right now. */
