@@ -329,6 +329,29 @@ class RecordedWebinarsTest extends TestCase
         $this->assertNull($this->feed($room)['onscreen']);
     }
 
+    public function test_the_audience_gets_how_many_are_left_and_a_limited_time_price_that_takes_the_product_off(): void
+    {
+        $room = $this->recordedWebinar(startsIn: 0, seconds: 600);
+        $host = $this->joinAsHost($room);
+        $ana = $this->joinAsGuest($room, 'Ana');
+        $epoch = (int) $room->fresh()->epochMs;
+
+        $this->travel(5)->seconds();
+        $t = (now()->getTimestampMs() - $epoch) / 1000;
+        $product = [
+            'id' => 7, 'name' => 'Cloud Runner Shoes', 'price' => '₱1,299', 'url' => 'https://meetly.test/go/abc', 'at' => $t,
+            'stock' => 3, 'showStock' => 1, 'stockAnim' => 'heartbeat', 'sale' => ['price' => '₱999', 'until' => $t + 60, 'after' => 'hide'], 'box' => [0.6, 0.5, 0.3, 0.3],
+        ];
+        $this->postJson(route('meet-api.scene'), ['scene' => ['layout' => 'grid', 'product' => $product]], $this->peerHeaders($host))->assertOk();
+        $on = $this->feed($room)['onscreen']['product'];
+        $this->assertSame([3, 1, 'heartbeat', '₱999', [0.6, 0.5, 0.3, 0.3]], [$on['stock'], $on['showStock'], $on['stockAnim'], $on['sale']['price'], $on['box']]);
+
+        // its price ends and takes it off: left out of the feed a minute later
+        $this->travel(60 + 65)->seconds();
+        $this->chat($ana, 'Is it still ₱999?');
+        $this->assertNull($this->feed($room)['onscreen']);
+    }
+
     // The people on the stage
     // ------------------------------------------------------------------
 

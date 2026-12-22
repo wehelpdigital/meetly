@@ -1,7 +1,8 @@
 {{-- One meeting (/meetings/{room}, MeetingManageController@show): People (who registered, who came in, CSV exports),
      the join form builder (questions of every type, headings and text, phone, intro, thank-you link, a live preview),
      the e-mails (confirmation, reminders at preset or custom times, after the meeting: each in the host's own words with
-     merge fields, a preview and a test to themself), the webhook and the files shared in its chat. --}}
+     merge fields, a preview and a test to themself), the webhook and the files shared in its chat; a pre-recorded
+     webinar's Auto-pilot (meet.partials.autopilot). --}}
 @php
     use App\Services\Meet\MeetEmails;
     use App\Services\Meet\MeetJoinForms;
@@ -9,6 +10,9 @@
     $area = $room->isWebinar() ? 'webinars' : 'meetings';
     $what = $room->isWebinar() ? 'webinar' : 'meeting';
     $tabs = ['report' => ['Report', 'chart-column'], 'people' => ['People', 'users-round'], 'form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
+    if ($autopilot !== null) {
+        $tabs = array_slice($tabs, 0, 1, true) + ['autopilot' => ['Auto-pilot', 'wand-sparkles']] + $tabs;
+    }
     $embedCode = '<iframe src="' . route('room.embed', $room->code) . '" title="' . e($room->title) . '" width="100%" height="720" style="border:0;border-radius:12px;max-width:1280px" allow="autoplay; fullscreen; camera; microphone; display-capture; clipboard-write" allowfullscreen></iframe>';
     $scheduled = $room->scheduledAt !== null;
     $formErrors = $errors->getBag('form');
@@ -58,7 +62,7 @@
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[230px_minmax(0,1fr)]"
         x-data="{ tab: @js($firstTab) }"
-        x-init="if (['report','people','form','emails','share','webhook','files'].includes(location.hash.slice(1))) tab = location.hash.slice(1)">
+        x-init="if (@js(array_keys($tabs)).includes(location.hash.slice(1))) tab = location.hash.slice(1)">
         <nav class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0" aria-label="Meeting sections">
             @foreach ($tabs as $key => [$label, $icon])
                 <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" data-tab="{{ $key }}"
@@ -150,9 +154,14 @@
 
                     @if ($report['products'])
                         <x-ui.card padding="p-0">
-                            <div class="border-b border-ink-100 px-5 py-4">
-                                <h2 class="text-base font-bold text-ink-900">Products</h2>
-                                <p class="text-sm text-ink-600">Clicks on the products you showed, and who clicked or typed the code when Meetly knows them (from the join form or the meeting).</p>
+                            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-ink-100 px-5 py-4">
+                                <div class="min-w-0">
+                                    <h2 class="text-base font-bold text-ink-900">Products</h2>
+                                    <p class="text-sm text-ink-600">Clicks on the products you showed, and who clicked or typed the code when Meetly knows them (from the join form or the meeting).</p>
+                                </div>
+                                @if ($report['orders']['all'])
+                                    <a href="{{ route('products.orders', ['room' => $room->id]) }}" class="btn btn-light btn-sm" data-orders-link><x-lucide-clipboard-list class="size-3.5" /> {{ number_format($report['orders']['all']) }} {{ $report['orders']['all'] === 1 ? 'order' : 'orders' }}@if ($report['orders']['new']) <span class="rounded-full bg-accent-500 px-1.5 text-[11px] font-bold text-white">{{ $report['orders']['new'] }} new</span>@endif</a>
+                                @endif
                             </div>
                             <div class="divide-y divide-ink-100">
                                 @php($sourceNames = ['stage' => 'in the meeting', 'watch' => 'webinar video', 'popup' => 'chat answer', 'email' => 'e-mail', 'chat' => 'chat', 'youtube' => 'YouTube', 'facebook' => 'Facebook', 'page' => 'page', 'link' => 'shared link'])
@@ -743,6 +752,13 @@
                     @endif
                 </x-ui.card>
             </section>
+
+            {{-- Auto-pilot: a pre-recorded webinar's products, calls to action, comments and banners at set moments --}}
+            @if ($autopilot !== null)
+                <section id="autopilot" x-show="tab === 'autopilot'" x-cloak class="scroll-mt-24">
+                    @include('meet.partials.autopilot')
+                </section>
+            @endif
         </div>
     </div>
 

@@ -19,7 +19,8 @@
  * at the moment the clock says, the same for everyone (Replay). The product
  * and the comment the hosts put on the screen come in its feed too (onscreen),
  * and are drawn here over the video, as the stage draws them (Over), with the
- * product clickable.
+ * product clickable; so are its auto-pilot's moments (cues, meet-autopilot.js),
+ * by the video's own time.
  *
  *   Meet.watch.active        am I watching now
  *   Meet.playOut(done)       (meet-core) the webinar ended at the server: true = wait, done() comes
@@ -650,7 +651,7 @@
         for (const m of f.chat || []) Meet.emit('chat', m, 'feed');
         if (f.recorded) {
             hookOver();
-            overlay(f.onscreen);
+            overlay(f.onscreen, f.cues);
         }
         const w = (f.wake || []).filter((x) => x[0] === Meet.me.peerId && x[1] > woken).pop();
         if (w) {
@@ -740,14 +741,20 @@
     };
 
     // ------------------------------------------------------------------
-    // A pre-recorded webinar: the product and the comment the hosts show, drawn over the video (a live
-    // webinar's pictures have them already: the stage draws them before it is sent)
+    // A pre-recorded webinar: the product and the comment the hosts show, and its auto-pilot's moments
+    // (meet-autopilot.js), drawn over the video (a live webinar's pictures have them already: the stage
+    // draws them before it is sent)
     // ------------------------------------------------------------------
 
-    const Over = { canvas: null, g: null, on: null, hit: null, raf: 0, first: new Map() };
-    function overlay(on) {
+    const Over = { canvas: null, g: null, on: null, cues: [], hit: null, raf: 0, first: new Map() };
+    function overlay(on, cues) {
         Over.on = on && (on.product || on.comment) && on.epochMs ? on : null;
-        if (Over.on && !Over.raf && S.drawProduct) Over.raf = requestAnimationFrame(paintOver);
+        Over.cues = Array.isArray(cues) ? cues : [];
+        if ((Over.on || Over.cues.length) && !Over.raf && S.drawProduct) Over.raf = requestAnimationFrame(paintOver);
+    }
+    /** Seconds into the pre-recorded video, as its picture shows it now, or null. */
+    function videoTime() {
+        return player instanceof Replay && video && video.readyState >= 2 ? video.currentTime : null;
     }
     /** One that came while I was not here yet (or late in the feed): its entrance plays now, not seconds ago. */
     function late(item, id, t) {
@@ -763,13 +770,17 @@
     }
     function paintOver() {
         Over.raf = 0;
-        const on = Over.on;
+        const on = Over.on, cues = Over.cues, AP = Meet.autopilot;
         const t = on ? (Meet.now() - on.epochMs) / 1000 : 0;
-        if (!V.active || !ui || !on || !video || !video.videoWidth || (gone(on.product, t) && gone(on.comment, t))) {
+        const vt = cues.length && AP ? videoTime() : null;
+        const hosts = !!on && !(gone(on.product, t) && gone(on.comment, t));
+        const cueing = vt !== null && AP.any(cues, vt);
+        if (!V.active || !ui || !video || !video.videoWidth || (!hosts && !cueing)) {
             if (Over.canvas) Over.canvas.hidden = true;
             Over.hit = null;
-            // nothing to draw now: looked at again in a while (the feed or the clock may bring something)
-            if (V.active && on) Over.raf = requestAnimationFrame(() => setTimeout(paintOver, 500));
+            // nothing to draw now: looked at again in a while (the feed, the clock or the video may bring something)
+            const next = vt !== null ? AP.nextIn(cues, vt) : Infinity;
+            if (V.active && (on || cues.length)) Over.raf = requestAnimationFrame(() => setTimeout(paintOver, Math.max(0, Math.min(500, next * 1000 - 50))));
             return;
         }
         if (!Over.canvas) {
@@ -792,17 +803,26 @@
         const g = Over.g, keep = S.scene, hitBefore = S.productHit;
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.clearRect(0, 0, S.W, S.H);
-        S.scene = Object.assign({}, keep, { product: late(on.product, on.product && on.product.id, t), comment: late(on.comment, on.comment && on.comment.key, t) });
-        try {
-            S.drawProduct(g, t);
-            Over.hit = S.productHit;
-            if (S.drawComment) S.drawComment(g, t);
-        } catch (e) {
-            Over.hit = null;
-        } finally {
-            S.scene = keep;
-            S.productHit = hitBefore;
+        let hit = null;
+        if (hosts) {
+            S.scene = Object.assign({}, keep, { product: late(on.product, on.product && on.product.id, t), comment: late(on.comment, on.comment && on.comment.key, t) });
+            try {
+                S.drawProduct(g, t);
+                hit = S.productHit;
+                if (S.drawComment) S.drawComment(g, t);
+            } catch (e) {
+                hit = null;
+            } finally {
+                S.scene = keep;
+                S.productHit = hitBefore;
+            }
         }
+        // the auto-pilot's, by the video's own time (a host's own product, shown as well, stays the one to click)
+        if (cueing) {
+            const cueHit = AP.draw(g, vt, cues);
+            if (!hit) hit = cueHit;
+        }
+        Over.hit = hit;
         Over.raf = requestAnimationFrame(paintOver);
     }
     /** The product under the pointer, in the stage's pixels, or null. */

@@ -9,10 +9,14 @@ use App\Models\MeetParticipant;
 use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Models\MeetSession;
+use App\Models\Product;
+use App\Services\Meet\Autopilot;
 use App\Services\Meet\MeetEmails;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetReport;
 use App\Services\Meet\MeetWebhooks;
+use App\Services\Meet\RecordedWebinars;
+use App\Services\Selling\Products;
 use App\Services\Streaming\LivesAhead;
 use App\Support\MeetTime;
 use App\Support\Plans;
@@ -46,6 +50,8 @@ use Throwable;
  *   exportAttendance     everyone who came in, per session, as CSV
  *   cancelRegistration   takes someone off the list (their personal link stops working)
  *   deleteFile           deletes a file shared in the meeting's chat (frees the owner's storage)
+ *   saveAutopilot        a pre-recorded webinar's auto-pilot: products, calls to action, comments and banners at set
+ *                        moments of its video (JSON {cues}; App\Services\Meet\Autopilot)
  */
 class MeetingManageController extends Controller
 {
@@ -77,7 +83,55 @@ class MeetingManageController extends Controller
             'report' => MeetReport::for($model),
             // its live videos made ahead on Facebook and YouTube, with their links to share
             'livesAhead' => LivesAhead::forRoom($model),
+            'autopilot' => $this->autopilotState($request, $model),
         ]);
+    }
+
+    public function saveAutopilot(Request $request, int $room): JsonResponse
+    {
+        $model = $this->room($request, $room);
+        if (! $model->isRecordedWebinar()) {
+            return response()->json(['success' => false, 'message' => 'Auto-pilot is for pre-recorded webinars.'], 422);
+        }
+        if (! Products::allowed($request->user())) {
+            return response()->json(['success' => false, 'message' => 'Pre-recorded webinars are on the Starter plan. Upgrade in Billing to use them.'], 402);
+        }
+        $v = Validator::make($request->all(), ['cues' => ['present', 'array', 'max:'.Autopilot::MAX_CUES]], [
+            'cues.max' => 'A webinar can have up to '.Autopilot::MAX_CUES.' moments.',
+        ]);
+        if ($v->fails()) {
+            return response()->json(['success' => false, 'message' => $v->errors()->first()], 422);
+        }
+        $cues = Autopilot::clean((array) $request->input('cues'), $model);
+        $model->forceFill(['autopilot' => $cues ?: null])->save();
+        RecordedWebinars::cuesChanged($model);
+
+        return response()->json(['success' => true, 'message' => $cues ? 'Auto-pilot saved.' : 'Auto-pilot is off.', 'data' => ['cues' => $cues]]);
+    }
+
+    /**
+     * What the Auto-pilot tab works with (a pre-recorded webinar only): its video, the owner's products and the cues.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function autopilotState(Request $request, MeetRoom $room): ?array
+    {
+        if (! $room->isRecordedWebinar()) {
+            return null;
+        }
+        $video = RecordedWebinars::video($room);
+
+        return [
+            'paid' => Products::allowed($request->user()),
+            'video' => $video ? ['url' => $video->fileUrl(), 'name' => $video->name, 'poster' => $video->thumbUrl()] : null,
+            'seconds' => (int) $room->videoSeconds,
+            'cues' => is_array($room->autopilot) ? $room->autopilot : [],
+            'products' => Product::where('user_id', $room->usersId)->orderBy('position')->orderBy('id')->get()->map(fn (Product $p) => [
+                'id' => (int) $p->id, 'name' => (string) $p->name, 'price' => $p->price, 'code' => $p->code, 'stock' => $p->stock, 'image' => $p->toClient()['image'],
+            ])->values()->all(),
+            'save' => route('meetings.autopilot', $room->id),
+            'productsPage' => route('products.index'),
+        ];
     }
 
     public function deleteFile(Request $request, int $room, int $media): RedirectResponse

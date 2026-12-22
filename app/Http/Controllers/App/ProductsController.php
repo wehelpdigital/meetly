@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Concerns\JsonEnvelope;
 use App\Http\Controllers\Controller;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductEvent;
 use App\Models\User;
@@ -21,8 +22,9 @@ use Illuminate\View\View;
  *
  *   index    GET    /products                 the page: add, change, delete; clicks and codes so far
  *   list     GET    /products/list            {paid, products: [...]} for the meeting's Studio and lobby
- *   store    POST   /products                 {name, price?, description?, link, code?, image? (data: URL)}
+ *   store    POST   /products                 {name, price?, description?, link, code?, stock? (blank: not counted), image? (data: URL)}
  *   update   PUT    /products/{id}            the same, plus removeImage
+ *   stock    PUT    /products/{id}/stock      {stock} or {change: -1 | +1 ...}: the Studio's quick "sold one" (null stock: not counted)
  *   destroy  DELETE /products/{id}            its code is freed; its clicks stay in the reports
  *   go       GET    /go/{token}               (no login) counts the click, then on to the shop
  *
@@ -44,6 +46,7 @@ class ProductsController extends Controller
         return view('app.products', [
             'paid' => Products::allowed($user),
             'products' => $this->listFor($user),
+            'newOrders' => Order::where('user_id', $user->id)->where('status', 'new')->count(),
         ]);
     }
 
@@ -76,6 +79,45 @@ class ProductsController extends Controller
         $row = Product::where('user_id', $user->id)->find($product);
 
         return $row ? $this->save($request, $row) : $this->fail('That product was not found.', 404);
+    }
+
+    /** How many are left, set or changed by a few (the Studio's buttons while it is on the screen). */
+    public function stock(Request $request, int $product): JsonResponse
+    {
+        $user = $request->user();
+        if (! Products::allowed($user)) {
+            return $this->fail('Showing products is on the Starter plan. Upgrade in Billing to use it.', 402);
+        }
+        $v = Validator::make($request->all(), [
+            'stock' => ['nullable', 'integer', 'min:0', 'max:'.Product::MAX_STOCK],
+            'change' => ['nullable', 'integer', 'between:-1000,1000'],
+        ], ['stock.*' => 'How many are left is a whole number from 0 to '.number_format(Product::MAX_STOCK).'.']);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        $row = DB::transaction(function () use ($request, $user, $product) {
+            $row = Product::where('user_id', $user->id)->lockForUpdate()->find($product);
+            if (! $row) {
+                return null;
+            }
+            if ($request->has('change')) {
+                if ($row->stock === null) {
+                    return false; // not counted: there is nothing to change
+                }
+                $row->stock = max(0, min(Product::MAX_STOCK, (int) $row->stock + (int) $request->input('change')));
+            } else {
+                $row->stock = $request->input('stock') === null || $request->input('stock') === '' ? null : (int) $request->input('stock');
+            }
+            $row->save();
+
+            return $row;
+        });
+
+        if ($row === false) {
+            return $this->fail('Set how many are left first.');
+        }
+
+        return $row ? $this->ok($this->withCounts([$row])[0], $row->stock === 0 ? 'Sold out.' : 'Saved.') : $this->fail('That product was not found.', 404);
     }
 
     public function destroy(Request $request, int $product): JsonResponse
@@ -114,6 +156,7 @@ class ProductsController extends Controller
             'description' => ['nullable', 'string', 'max:300'],
             'link' => ['required', 'string', 'max:1000', 'url:http,https'],
             'code' => ['nullable', 'string', 'max:21'],
+            'stock' => ['nullable', 'integer', 'min:0', 'max:'.Product::MAX_STOCK],
             'image' => ['nullable', 'string', 'max:'.(int) ceil(self::IMAGE_BYTES * 4 / 3 + 100)],
             'removeImage' => ['nullable', 'boolean'],
         ], [
@@ -121,6 +164,7 @@ class ProductsController extends Controller
             'link.required' => 'Paste the link where people buy it.',
             'link.url' => 'The link starts with https:// (copy it from your shop).',
             'image.max' => 'That picture is too big.',
+            'stock.*' => 'How many are left is a whole number from 0 to '.number_format(Product::MAX_STOCK).'. Leave it empty not to count them.',
         ]);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
@@ -152,6 +196,9 @@ class ProductsController extends Controller
             'link' => trim((string) $request->input('link')),
             'code' => $code,
         ]);
+        if ($request->exists('stock')) {
+            $product->stock = $request->input('stock') === null || $request->input('stock') === '' ? null : (int) $request->input('stock');
+        }
         if ($image !== null) {
             $product->image_path = $image;
         } elseif ($request->boolean('removeImage')) {

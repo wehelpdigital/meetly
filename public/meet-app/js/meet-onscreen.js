@@ -4,11 +4,14 @@
  * the colours of a card, text that fits, pictures that load in the
  * background, and how a card comes in and goes out.
  *
- *   ANIMS   slide | rise | pop | fade | drop | flip       how it comes in (and the same way out)
+ *   ANIMS   slide | rise | pop | fade | drop | flip | zoom | spin | swing | elastic | glide | unfold | tilt | roll
+ *                                                        how it comes in (and the same way out)
+ *   BADGE_ANIMS  how a badge on a card (a product's "5 left", "Sold out") keeps moving: pulse | bounce | shake ...
+ *   badgeMotion(anim, local)                             {sx, sy, rot, dx, dy, alpha, glow, hue} for a badge $local seconds in
  *   LOOKS   light | dark | brand                         its colours (brand: the room's theme colour)
  *   POS     bl | bc | br | tl | tc | tr | c               where it sits
  *   place(pos, w, h, unit, avoid)                        its top left corner on the stage
- *   motion(anim, pos, enter, leave)                      {dx, dy, sx, sy, alpha} (fractions of the card's own size)
+ *   motion(anim, pos, enter, leave)                      {dx, dy, sx, sy, alpha, rot} (fractions of the card's own size; rot: radians)
  *
  * Pictures from another site (a viewer's YouTube or Facebook picture) load
  * only when that site allows it (CORS): otherwise the canvas could no longer
@@ -22,7 +25,10 @@
     if (!S) return;
     const clamp = Meet.clamp;
 
-    const ANIMS = [['slide', 'Slide in'], ['rise', 'Rise up'], ['pop', 'Pop'], ['fade', 'Fade'], ['drop', 'Drop and bounce'], ['flip', 'Flip']];
+    const ANIMS = [['slide', 'Slide in'], ['rise', 'Rise up'], ['pop', 'Pop'], ['fade', 'Fade'], ['drop', 'Drop and bounce'], ['flip', 'Flip'],
+        ['zoom', 'Zoom in'], ['spin', 'Spin in'], ['swing', 'Swing in'], ['elastic', 'Stretch'], ['glide', 'Glide across'], ['unfold', 'Unfold'], ['tilt', 'Tilt up'], ['roll', 'Roll in']];
+    const BADGE_ANIMS = [['pulse', 'Pulse'], ['bounce', 'Bounce'], ['shake', 'Shake'], ['glow', 'Glow'], ['flash', 'Flash'], ['heartbeat', 'Heartbeat'], ['wiggle', 'Wiggle'],
+        ['swing', 'Swing'], ['float', 'Float'], ['spin', 'Spin in'], ['stamp', 'Stamp'], ['zoom', 'Zoom'], ['rainbow', 'Rainbow'], ['jelly', 'Jelly'], ['still', 'No movement']];
     const LOOKS = [['light', 'Light'], ['dark', 'Dark'], ['brand', 'Brand colour']];
     const POS = [['br', 'Bottom right'], ['bl', 'Bottom left'], ['bc', 'Bottom centre'], ['tr', 'Top right'], ['tl', 'Top left'], ['tc', 'Top centre'], ['c', 'Centre']];
     const SIZES = [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']];
@@ -144,10 +150,15 @@
      * How far along coming in (enter 0 → 1) and going out (leave 0 → 1) moves the card: dx, dy in card widths and
      * heights, sx, sy its scale, alpha.
      */
+    function elastic(p) {
+        p = clamp(p, 0, 1);
+        if (p === 0 || p === 1) return p;
+        return Math.pow(2, -10 * p) * Math.sin((p * 10 - 0.75) * (2 * Math.PI / 3)) + 1;
+    }
     function motion(anim, pos, enter, leave) {
         const side = pos === 'c' || pos.charAt(1) === 'c' ? 0 : pos.charAt(1) === 'l' ? -1 : 1;
         const top = pos.charAt(0) === 't';
-        const o = { dx: 0, dy: 0, sx: 1, sy: 1, alpha: clamp(enter * 2.5, 0, 1) * (1 - leave) };
+        const o = { dx: 0, dy: 0, sx: 1, sy: 1, rot: 0, alpha: clamp(enter * 2.5, 0, 1) * (1 - leave) };
         if (anim === 'slide') {
             const dir = side || -1;
             o.dx = dir * (1 - out3(enter)) * 1.15 + dir * Math.pow(leave, 2) * 1.15;
@@ -163,8 +174,114 @@
         } else if (anim === 'flip') {
             o.sx = Math.max(0.02, Math.sin(out3(enter) * Math.PI / 2)) * Math.max(0.02, 1 - leave);
             o.alpha = clamp(enter * 3, 0, 1) * (1 - leave * 0.5);
+        } else if (anim === 'zoom') {
+            o.sx = o.sy = (1 + (1 - out3(enter)) * 0.9) * (1 + 0.35 * leave);
+            o.alpha = out3(enter) * (1 - leave);
+        } else if (anim === 'spin') {
+            o.rot = -(1 - out3(enter)) * Math.PI + leave * leave * Math.PI * 0.6;
+            o.sx = o.sy = (0.2 + 0.8 * out3(enter)) * (1 - 0.7 * leave);
+        } else if (anim === 'swing') {
+            o.rot = Math.sin(enter * Math.PI * 3) * (1 - enter) * 0.55 + leave * 0.4;
+            o.dy = -(1 - out3(enter)) * 0.25 + leave * leave * 0.5;
+            o.alpha = clamp(enter * 4, 0, 1) * (1 - leave);
+        } else if (anim === 'elastic') {
+            o.sx = Math.max(0.02, elastic(enter)) * (1 - 0.3 * leave);
+            o.sy = Math.max(0.02, elastic(clamp(enter * 1.15 - 0.05, 0, 1))) * (1 - 0.3 * leave);
+            o.alpha = clamp(enter * 5, 0, 1) * (1 - leave);
+        } else if (anim === 'glide') {
+            const dir = -(side || 1); // from the far side of the stage, across
+            o.dx = dir * (1 - out3(enter)) * 2.2 - dir * Math.pow(leave, 2) * 2.2;
+            o.alpha = clamp(enter * 3, 0, 1) * (1 - leave * leave);
+        } else if (anim === 'unfold') {
+            o.sy = Math.max(0.02, back(enter)) * Math.max(0.02, 1 - leave);
+            o.sx = 0.92 + 0.08 * out3(enter);
+            o.alpha = clamp(enter * 3, 0, 1) * (1 - leave);
+        } else if (anim === 'tilt') {
+            o.rot = -(1 - back(enter)) * 0.4 + leave * 0.25;
+            o.dy = (top ? -1 : 1) * ((1 - out3(enter)) * 0.6 + Math.pow(leave, 2) * 0.5);
+        } else if (anim === 'roll') {
+            const dir = side || -1;
+            o.dx = dir * ((1 - out3(enter)) * 1.3 + Math.pow(leave, 2) * 1.3);
+            o.rot = dir * ((1 - out3(enter)) * Math.PI * 1.2 + Math.pow(leave, 2) * Math.PI);
+            o.alpha = clamp(enter * 3, 0, 1) * (1 - leave * leave);
         } else {
             o.alpha = out3(enter) * (1 - leave);
+        }
+        return o;
+    }
+    /**
+     * A badge that keeps moving (a product's "5 left", "Sold out"): $local seconds since it came in or changed.
+     * sx, sy, rot (radians), dx, dy (fractions of its own size), alpha, glow (0..1: a halo), hue (degrees, rainbow).
+     */
+    function badgeMotion(anim, local) {
+        const o = { sx: 1, sy: 1, rot: 0, dx: 0, dy: 0, alpha: 1, glow: 0, hue: 0 };
+        const t = Math.max(0, local);
+        const enter = clamp(t / 0.45, 0, 1);
+        const TAU = Math.PI * 2;
+        switch (anim) {
+            case 'pulse':
+                o.sx = o.sy = (0.4 + 0.6 * back(enter)) * (1 + 0.07 * Math.sin(t * TAU * 1.1));
+                break;
+            case 'bounce':
+                o.dy = -Math.abs(Math.sin(t * Math.PI * 1.6)) * 0.35 * (t < 0.45 ? enter : 1);
+                o.sy = 1 - 0.08 * Math.max(0, Math.cos(t * Math.PI * 3.2));
+                break;
+            case 'shake': {
+                const burst = t % 2.4 < 0.6 ? Math.sin(t * 60) * (1 - (t % 2.4) / 0.6) : 0;
+                o.dx = burst * 0.08;
+                o.rot = burst * 0.06;
+                o.sx = o.sy = 0.4 + 0.6 * back(enter);
+                break;
+            }
+            case 'glow':
+                o.glow = 0.55 + 0.45 * Math.sin(t * TAU * 0.8);
+                o.alpha = clamp(enter * 2, 0, 1);
+                break;
+            case 'flash':
+                o.alpha = t < 0.45 ? enter : 0.55 + 0.45 * (Math.sin(t * TAU * 1.5) > 0 ? 1 : 0.15);
+                break;
+            case 'heartbeat': {
+                const b = t % 1.2;
+                const beat = b < 0.12 ? b / 0.12 : b < 0.24 ? 1 - (b - 0.12) / 0.12 : b < 0.36 ? (b - 0.24) / 0.12 * 0.6 : b < 0.5 ? 0.6 - (b - 0.36) / 0.14 * 0.6 : 0;
+                o.sx = o.sy = (0.4 + 0.6 * back(enter)) * (1 + beat * 0.14);
+                break;
+            }
+            case 'wiggle':
+                o.rot = Math.sin(t * TAU * 1.4) * 0.09;
+                o.sx = o.sy = 0.4 + 0.6 * back(enter);
+                break;
+            case 'swing':
+                o.rot = Math.sin(t * TAU * 0.7) * 0.18 * (t < 1 ? 1 + (1 - t) : 1);
+                break;
+            case 'float':
+                o.dy = Math.sin(t * TAU * 0.6) * 0.12;
+                o.alpha = clamp(enter * 2, 0, 1);
+                break;
+            case 'spin':
+                o.rot = -(1 - out3(enter)) * TAU;
+                o.sx = o.sy = 0.2 + 0.8 * out3(enter);
+                break;
+            case 'stamp': {
+                const p = clamp(t / 0.35, 0, 1);
+                o.sx = o.sy = 2.4 - 1.4 * out3(p) + (p >= 1 ? 0.06 * Math.max(0, 1 - (t - 0.35) / 0.25) * Math.sin((t - 0.35) * 40) : 0);
+                o.alpha = clamp(t / 0.12, 0, 1);
+                break;
+            }
+            case 'zoom':
+                o.sx = o.sy = (0.4 + 0.6 * back(enter)) * (1 + 0.12 * Math.max(0, Math.sin(t * TAU * 0.5)));
+                break;
+            case 'rainbow':
+                o.hue = (t * 140) % 360;
+                o.sx = o.sy = 0.4 + 0.6 * back(enter);
+                break;
+            case 'jelly': {
+                const w = Math.sin(t * TAU * 1.2);
+                o.sx = (0.4 + 0.6 * back(enter)) * (1 + 0.1 * w);
+                o.sy = (0.4 + 0.6 * back(enter)) * (1 - 0.1 * w);
+                break;
+            }
+            default:
+                o.alpha = clamp(enter * 2, 0, 1);
         }
         return o;
     }
@@ -217,5 +334,5 @@
 
     const opts = (list, cur) => list.map(([v, l]) => '<option value="' + Meet.esc(String(v)) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + Meet.esc(l) + '</option>').join('');
 
-    Meet.onscreen = { ANIMS, LOOKS, POS, SIZES, SCALE, palette, inkOn, fit, wrap, picture, avatar, place, motion, sheen, panel, pill, opts };
+    Meet.onscreen = { ANIMS, BADGE_ANIMS, LOOKS, POS, SIZES, SCALE, palette, inkOn, fit, wrap, picture, avatar, place, motion, badgeMotion, sheen, panel, pill, opts };
 })();

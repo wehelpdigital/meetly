@@ -11,6 +11,7 @@ use App\Models\StreamApp;
 use App\Models\StreamDestination;
 use App\Models\User;
 use App\Services\Meet\MeetRooms;
+use App\Services\Selling\Orders;
 use App\Services\Selling\Products;
 use App\Support\SafeErrors;
 use App\Support\StreamPlatforms;
@@ -51,7 +52,7 @@ final class LiveComments
     /** How long a comment shown in the meeting's chat may be. */
     private const IN_CHAT = 500;
 
-    public function __construct(private LiveStreams $streams, private Products $products) {}
+    public function __construct(private LiveStreams $streams, private Products $products, private Orders $orders) {}
 
     /** The room's live video now, or else its latest one. */
     public static function streamOf(MeetRoom $room): ?LiveStream
@@ -255,6 +256,7 @@ final class LiveComments
             }
             $product = $selling && ! $c['own'] ? $this->products->byCode((int) $owner->id, $body) : null;
             if ($product) {
+                $this->orders->fromComment($room, $product, $comment); // on the orders list, even when typed again
                 $this->answer($stream, $room, $comment, $product, $platform, $destination, $app, $readState, $replies);
             }
         }

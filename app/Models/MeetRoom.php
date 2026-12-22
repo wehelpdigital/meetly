@@ -69,6 +69,7 @@ class MeetRoom extends MeetModel
         'scene', 'sceneVersion', 'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt', 'durationMinutes',
         'seriesToken', 'lastActiveAt', 'delete_status', 'joinForm', 'reminders', 'remindersSent', 'emails', 'webhookUrl',
         'webhookSecret', 'webhookLog', 'bookingId', 'boardOn', 'boardOpId', 'webinarKind', 'videoMediaId', 'videoSeconds',
+        'autopilot',
     ];
 
     protected $hidden = ['passcode', 'webhookSecret'];
@@ -97,6 +98,7 @@ class MeetRoom extends MeetModel
             'boardOpId' => 'integer',
             'videoMediaId' => 'integer',
             'videoSeconds' => 'integer',
+            'autopilot' => 'array',
         ];
     }
 

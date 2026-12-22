@@ -26,7 +26,8 @@ use Illuminate\Support\Facades\Route;
  *   meetings.update   PUT  /meetings/{room}  edit it
  *   meetings.destroy  DELETE /meetings/{room} delete it (its link stops working)
  *   meetings.show     GET  /meetings/{room}  one meeting or webinar: people (registered, came in) + CSV, join form, e-mails and reminders,
- *                                           webhook, shared files (meetings.emails.preview|test: an e-mail filled in with made-up answers)
+ *                                           webhook, shared files (meetings.emails.preview|test: an e-mail filled in with made-up answers),
+ *                                           a pre-recorded webinar's auto-pilot (meetings.autopilot: cues at moments of its video)
  *   webinars.*        GET|POST /webinars, PUT|DELETE /webinars/{room}: the same for the owner's webinars
  *
  *   room.register     GET|POST /m/{code}/register   a meeting's join form, then the room or "registered"
@@ -76,6 +77,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/meetings/{room}/attendance.csv', [MeetingManageController::class, 'exportAttendance'])->name('meetings.export.attendance');
         Route::delete('/meetings/{room}/registrations/{registration}', [MeetingManageController::class, 'cancelRegistration'])->name('meetings.registrations.cancel');
         Route::delete('/meetings/{room}/files/{media}', [MeetingManageController::class, 'deleteFile'])->name('meetings.files.destroy');
+        Route::put('/meetings/{room}/autopilot', [MeetingManageController::class, 'saveAutopilot'])->middleware('throttle:60,1')->name('meetings.autopilot');
     });
 });
 

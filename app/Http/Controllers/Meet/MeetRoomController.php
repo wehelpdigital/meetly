@@ -186,6 +186,7 @@ class MeetRoomController extends Controller
                 'store' => route('products.store'),
                 'one' => route('products.index'),
                 'page' => route('products.index'),
+                'orders' => route('products.orders', ['room' => $room->id]),
                 'upgradeUrl' => route('billing.index').'#plans',
             ];
             // the live video's comments from Facebook and YouTube (meet-comments.js)
