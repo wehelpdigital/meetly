@@ -51,6 +51,9 @@ h1, h2, h3, h4, h5, h6, p { margin-top: 0; }
 .btn-lg { padding: 13px 20px; font-size: 16px; border-radius: 14px; }
 .btn-primary { background: var(--mt-accent-2); color: #fff; box-shadow: 0 10px 24px -12px rgba(91, 69, 242, .9); }
 .btn-primary:hover { background: #4b36d1; color: #fff; }
+/* the lobby's main buttons (Start the meeting, Join now, Rejoin): bold white text, as .mt-body button's font: inherit would make it thin */
+#mtJoinBtn, #mtRejoin { font-weight: 800; color: #fff; }
+#mtJoinBtn { font-size: 16px; letter-spacing: -.005em; }
 .btn-light { background: #fff; color: var(--mt-ink); }
 .btn-light:hover { background: #ecebff; color: var(--mt-ink); }
 .btn-outline-light { border-color: rgba(255, 255, 255, .22); background: transparent; color: var(--mt-text); }
