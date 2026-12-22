@@ -207,6 +207,33 @@ class ProductsTest extends TestCase
         $this->assertSame(0, ProductEvent::count());
     }
 
+    public function test_a_product_may_count_how_many_are_left(): void
+    {
+        $this->add(['stock' => 12])->assertOk()->assertJsonPath('data.stock', 12);
+        $this->add(['name' => 'Socks', 'code' => 'SOCKS', 'stock' => null])->assertOk()->assertJsonPath('data.stock', null);
+        $this->add(['name' => 'Hat', 'code' => 'HAT', 'stock' => -1])->assertStatus(422);
+        $this->add(['name' => 'Hat', 'code' => 'HAT', 'stock' => 'lots'])->assertStatus(422);
+
+        $shoes = Product::where('code', 'SHOES1')->sole();
+        $this->actingAs($this->seller)->putJson(route('products.update', $shoes->id), ['name' => 'Running shoes', 'link' => $shoes->link, 'code' => 'SHOES1', 'stock' => ''])
+            ->assertOk()->assertJsonPath('data.stock', null);
+    }
+
+    public function test_the_studio_changes_how_many_are_left_by_a_few_until_sold_out(): void
+    {
+        $product = Product::factory()->for($this->seller)->create(['stock' => 2]);
+        $stock = fn (array $body, ?User $as = null) => $this->actingAs($as ?? $this->seller)->putJson(route('products.stock', $product->id), $body);
+
+        $stock(['change' => -1])->assertOk()->assertJsonPath('data.stock', 1)->assertJsonPath('message', 'Saved.');
+        $stock(['change' => -5])->assertOk()->assertJsonPath('data.stock', 0)->assertJsonPath('message', 'Sold out.');
+        $stock(['stock' => 30])->assertOk()->assertJsonPath('data.stock', 30);
+        $stock(['stock' => null])->assertOk()->assertJsonPath('data.stock', null);
+        $stock(['change' => 1])->assertStatus(422)->assertJsonPath('message', 'Set how many are left first.');
+        $stock(['stock' => 30], User::factory()->onPlan('starter')->create())->assertNotFound();
+        $stock(['stock' => 30], User::factory()->create())->assertStatus(402);
+        $this->assertNull($product->fresh()->stock);
+    }
+
     public function test_the_products_page_lists_them_with_their_clicks(): void
     {
         $product = Product::factory()->for($this->seller)->create(['name' => 'Running shoes']);

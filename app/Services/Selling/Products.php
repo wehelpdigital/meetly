@@ -33,6 +33,8 @@ final class Products
     /** Someone asking for the same product again within this time gets the card, but no second e-mail or count (minutes). */
     public const REPEAT_MINUTES = 30;
 
+    public function __construct(private Orders $orders) {}
+
     /** A code: 2 to 20 letters and numbers, kept in capitals. */
     public static function normaliseCode(mixed $code): ?string
     {
@@ -85,6 +87,8 @@ final class Products
         }
         $registration = $p->registrationId ? MeetRegistration::find($p->registrationId) : null;
         $email = $registration && ! $registration->isCancelled() && $registration->email ? (string) $registration->email : null;
+        // every "mine" counts on the orders list, even one typed again
+        $this->orders->fromChat($room, $p, $product, $body, $registration && ! $registration->isCancelled() ? $registration : null);
 
         $again = ProductEvent::where('product_id', $product->id)->where('kind', 'code')->where('participant_id', $p->id)
             ->where('created_at', '>=', now()->subMinutes(self::REPEAT_MINUTES))->exists();

@@ -3,6 +3,7 @@
 use App\Http\Controllers\App\BillingController;
 use App\Http\Controllers\App\CloudSaveController;
 use App\Http\Controllers\App\DashboardController;
+use App\Http\Controllers\App\OrdersController;
 use App\Http\Controllers\App\PayController;
 use App\Http\Controllers\App\ProductsController;
 use App\Http\Controllers\App\SettingsController;
@@ -74,7 +75,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/products/list', [ProductsController::class, 'list'])->name('products.list');
     Route::post('/products', [ProductsController::class, 'store'])->middleware('throttle:60,1')->name('products.store');
     Route::put('/products/{product}', [ProductsController::class, 'update'])->whereNumber('product')->middleware('throttle:60,1')->name('products.update');
+    Route::put('/products/{product}/stock', [ProductsController::class, 'stock'])->whereNumber('product')->middleware('throttle:120,1')->name('products.stock');
     Route::delete('/products/{product}', [ProductsController::class, 'destroy'])->whereNumber('product')->name('products.destroy');
+    // Orders: everyone who typed a product's code ("mine") in the chat or a Facebook or YouTube comment.
+    Route::get('/products/orders', [OrdersController::class, 'index'])->name('products.orders');
+    Route::get('/products/orders.csv', [OrdersController::class, 'export'])->name('products.orders.export');
+    Route::post('/products/orders/bulk', [OrdersController::class, 'bulk'])->middleware('throttle:60,1')->name('products.orders.bulk');
+    Route::put('/products/orders/{order}', [OrdersController::class, 'update'])->whereNumber('order')->middleware('throttle:240,1')->name('products.orders.update');
 
     Route::get('/support', [SupportController::class, 'index'])->name('support.index');
     Route::post('/support', [SupportController::class, 'store'])->middleware('throttle:5,1')->name('support.store');

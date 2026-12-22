@@ -1,6 +1,8 @@
 {{-- Products to show in meetings, webinars and live videos (paid plans): add, change, delete, and how each is doing. --}}
 <x-layouts.app title="Products" heading="Products" subheading="Show what you sell in your meetings, webinars and live videos, with a link people can click.">
     <div x-data="productsPage(@js(['products' => $products, 'paid' => $paid, 'urls' => ['store' => route('products.store'), 'one' => url('/products')]]))" class="space-y-6">
+        @include('app.partials.selling-tabs', ['current' => 'products', 'newOrders' => $newOrders])
+
         @unless ($paid)
             <x-ui.card class="border border-amber-200 bg-amber-50">
                 <div class="flex flex-wrap items-center gap-4">
@@ -22,6 +24,7 @@
                         <li><b class="text-ink-900">1.</b> Add a product: a picture, its name, price, a few words, the link where people buy it, and a short code (like <code class="rounded bg-ink-100 px-1">SHOES1</code>).</li>
                         <li><b class="text-ink-900">2.</b> In a meeting, open <b>Studio › Sell</b> and press <b>Show</b> next to a product. It slides onto the screen. People in the meeting can click it; webinar viewers can too.</li>
                         <li><b class="text-ink-900">3.</b> Anyone who types the code in the chat, or in a comment on your Facebook or YouTube live video, gets the link back by themselves.</li>
+                        <li><b class="text-ink-900">4.</b> Everyone who typed a code lands on <a href="{{ route('products.orders') }}" class="font-semibold text-brand-700 hover:underline">Orders</a>: mark them paid and shipped, and download the list.</li>
                     </ol>
                 </div>
                 <button type="button" class="btn btn-primary" x-on:click="edit(null)" :disabled="!paid"><x-lucide-plus class="size-4" /> Add a product</button>
@@ -51,6 +54,7 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-2 px-5 text-xs">
                         <template x-if="p.code"><span class="rounded-lg bg-brand-50 px-2 py-1 font-mono font-bold text-brand-700 ring-1 ring-brand-100" x-text="'Code ' + p.code"></span></template>
+                        <template x-if="p.stock !== null && p.stock !== undefined"><span class="rounded-lg px-2 py-1 font-bold ring-1" :class="p.stock === 0 ? 'bg-red-50 text-red-700 ring-red-100' : 'bg-emerald-50 text-emerald-700 ring-emerald-100'" x-text="p.stock === 0 ? 'Sold out' : p.stock + ' left'" data-stock></span></template>
                         <span class="rounded-lg bg-ink-50 px-2 py-1 font-semibold text-ink-700 ring-1 ring-ink-100" x-text="p.clicks + (p.clicks === 1 ? ' click' : ' clicks') + (p.people ? ' · ' + p.people + (p.people === 1 ? ' person' : ' people') : '')"></span>
                         <span class="rounded-lg bg-ink-50 px-2 py-1 font-semibold text-ink-700 ring-1 ring-ink-100" x-text="p.codes + (p.codes === 1 ? ' asked by code' : ' asked by code')"></span>
                     </div>
@@ -95,6 +99,11 @@
                 </div>
                 <p class="-mt-2 text-xs text-ink-500">When someone types the code in the chat or a Facebook or YouTube comment, they get the link. One code per product: letters and numbers, no spaces.</p>
                 <div>
+                    <label class="field-label" for="productStock">How many are left <span class="font-normal text-ink-500">(optional)</span></label>
+                    <input id="productStock" type="number" min="0" max="1000000" step="1" inputmode="numeric" class="field sm:w-48" x-model="form.stock" placeholder="Not counted">
+                    <p class="field-hint">The card on the screen can say how many are left, then <b>Sold out</b>. Orders you mark paid take from it. Leave it empty not to count.</p>
+                </div>
+                <div>
                     <label class="field-label" for="productText">A few words <span class="font-normal text-ink-500">(optional)</span></label>
                     <textarea id="productText" class="field" rows="2" x-model="form.description" maxlength="300" placeholder="e.g. Light, comfy, in 5 colours"></textarea>
                 </div>
@@ -123,8 +132,8 @@
                 this.editing = p ? p.id : null;
                 this.error = '';
                 this.form = p
-                    ? { name: p.name, price: p.price || '', description: p.description || '', link: p.link, code: p.code || '', preview: p.image, image: null, removeImage: false }
-                    : { name: '', price: '', description: '', link: '', code: '', preview: null, image: null, removeImage: false };
+                    ? { name: p.name, price: p.price || '', description: p.description || '', link: p.link, code: p.code || '', stock: p.stock === null || p.stock === undefined ? '' : String(p.stock), preview: p.image, image: null, removeImage: false }
+                    : { name: '', price: '', description: '', link: '', code: '', stock: '', preview: null, image: null, removeImage: false };
                 this.$dispatch('open-modal', 'product');
             },
             /** The picture made small in the browser (800 px at most), sent with the rest. */
@@ -163,7 +172,8 @@
                 this.busy = true;
                 this.error = '';
                 try {
-                    const body = { name: this.form.name, price: this.form.price, description: this.form.description, link: this.form.link, code: this.form.code, image: this.form.image, removeImage: this.form.removeImage };
+                    const stock = String(this.form.stock === null || this.form.stock === undefined ? '' : this.form.stock).trim();
+                    const body = { name: this.form.name, price: this.form.price, description: this.form.description, link: this.form.link, code: this.form.code, stock: stock === '' ? null : Number(stock), image: this.form.image, removeImage: this.form.removeImage };
                     const data = this.editing
                         ? await this.send('PUT', initial.urls.one + '/' + this.editing, body)
                         : await this.send('POST', initial.urls.store, body);

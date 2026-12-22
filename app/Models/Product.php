@@ -19,6 +19,8 @@ use Illuminate\Support\Str;
  *   code   one per product, in capitals ("SHOES1"): typed in the meeting's chat or in a comment on
  *          Facebook or YouTube, it brings that person the link; freed when the product is deleted
  *   token  its link through Meetly, /go/{token}: every click is counted before it goes on to `link`
+ *   stock  how many are left (null: not counted); orders marked paid take from it (App\Services\Selling\Orders),
+ *          and the card on the screen says "N left", then "Sold out"
  *
  * Deleted products stay (soft deleted) so their clicks still have a name in the reports.
  */
@@ -30,11 +32,14 @@ class Product extends Model
     /** How many one account may keep. */
     public const MAX_PER_ACCOUNT = 100;
 
-    protected $fillable = ['user_id', 'name', 'price', 'description', 'link', 'code', 'image_path', 'token', 'position'];
+    /** The most a stock count holds. */
+    public const MAX_STOCK = 1_000_000;
+
+    protected $fillable = ['user_id', 'name', 'price', 'description', 'link', 'code', 'stock', 'image_path', 'token', 'position'];
 
     protected function casts(): array
     {
-        return ['position' => 'integer'];
+        return ['position' => 'integer', 'stock' => 'integer'];
     }
 
     public function user(): BelongsTo
@@ -65,7 +70,7 @@ class Product extends Model
     /**
      * What the owner's pages read to show and edit it.
      *
-     * @return array{id: int, name: string, price: ?string, description: ?string, link: string, code: ?string, image: ?string, url: string, short: string}
+     * @return array{id: int, name: string, price: ?string, description: ?string, link: string, code: ?string, stock: ?int, image: ?string, url: string, short: string}
      */
     public function toClient(): array
     {
@@ -76,6 +81,7 @@ class Product extends Model
             'description' => $this->description,
             'link' => (string) $this->link,
             'code' => $this->code,
+            'stock' => $this->stock,
             'image' => MediaStorage::assetUrl($this->image_path),
             'url' => $this->goUrl(),
             'short' => preg_replace('#^https?://(www\.)?#', '', $this->goUrl()),
