@@ -4,6 +4,7 @@ use App\Http\Controllers\App\BillingController;
 use App\Http\Controllers\App\CertificatesController;
 use App\Http\Controllers\App\CloudSaveController;
 use App\Http\Controllers\App\DashboardController;
+use App\Http\Controllers\App\DecksController;
 use App\Http\Controllers\App\OrdersController;
 use App\Http\Controllers\App\PayController;
 use App\Http\Controllers\App\PostCalendarController;
@@ -122,6 +123,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
     });
 
+    // Presentation decks made in Meetly (every plan): the Decks page, the deck editor, and the JSON calls the editor,
+    // the meeting's Studio and the video editor use.
+    Route::get('/decks', [DecksController::class, 'index'])->name('decks.index');
+    Route::get('/decks/list', [DecksController::class, 'list'])->name('decks.list');
+    Route::get('/decks/icons', [DecksController::class, 'icons'])->name('decks.icons');
+    Route::post('/decks', [DecksController::class, 'store'])->middleware('throttle:30,1')->name('decks.store');
+    Route::whereNumber('deck')->group(function () {
+        Route::get('/decks/{deck}', [DecksController::class, 'show'])->name('decks.show');
+        Route::get('/decks/{deck}/edit', [DecksController::class, 'edit'])->name('decks.edit');
+        Route::put('/decks/{deck}', [DecksController::class, 'update'])->middleware('throttle:120,1')->name('decks.update');
+        Route::post('/decks/{deck}/duplicate', [DecksController::class, 'duplicate'])->middleware('throttle:30,1')->name('decks.duplicate');
+        Route::delete('/decks/{deck}', [DecksController::class, 'destroy'])->name('decks.destroy');
+        Route::post('/decks/{deck}/images', [DecksController::class, 'image'])->middleware('throttle:60,1')->name('decks.images');
+    });
+
     Route::get('/support', [SupportController::class, 'index'])->name('support.index');
     Route::post('/support', [SupportController::class, 'store'])->middleware('throttle:5,1')->name('support.store');
     Route::post('/support/{ticket}/reply', [SupportController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:10,1')->name('support.reply');
@@ -147,6 +163,9 @@ Route::middleware(['noindex', 'throttle:60,1'])->where(['code' => '[A-Za-z0-9\-]
     Route::get('/c/{code}', [CertificatesController::class, 'show'])->name('certificates.show');
     Route::get('/c/{code}/print', [CertificatesController::class, 'print'])->name('certificates.print');
 });
+
+// A deck on a meeting's stage, for the room's guests (no login; the token is the key).
+Route::get('/deck/{token}', [DecksController::class, 'play'])->where('token', '[A-Za-z0-9]{40}')->middleware(['throttle:120,1', 'noindex'])->name('decks.play');
 
 // A product's link from a meeting, webinar, live video or e-mail: the click is counted, then on to the shop.
 Route::get('/go/{token}', [ProductsController::class, 'go'])->where('token', '[a-z0-9]{10}')->middleware('throttle:60,1')->name('go');

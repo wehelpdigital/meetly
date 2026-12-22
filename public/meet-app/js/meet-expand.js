@@ -29,7 +29,7 @@
     X.can = function (hit) {
         if (!hit || !hit.key) return false;
         if (hit.kind === 'screen') return hit.key !== 'board';
-        if (hit.kind === 'slides') return true;
+        if (hit.kind === 'slides' || hit.kind === 'deck') return true;
         if (hit.kind === 'media') return !!(Meet.mediaEls && Meet.mediaEls.has(hit.key.slice(6)));
         return false;
     };
@@ -38,6 +38,11 @@
     function sourceFor(key, opts) {
         key = String(key || '');
         if (key.indexOf('slides:') === 0) return slidesSource(key, opts);
+        if (key.indexOf('deck:') === 0) {
+            // a deck made in Meetly (meet-decks.js): drawn here every frame, with its animations
+            const v = Meet.decks && Meet.decks.view(key, opts);
+            return v ? { type: 'deck', name: v.name(), view: v, alive: v.alive, gone: 'The deck is no longer on the stage.' } : null;
+        }
         if (key.indexOf('media:') === 0) {
             const id = key.slice(6);
             const e = Meet.mediaEls && Meet.mediaEls.get(id);
@@ -126,7 +131,7 @@
         const el = ensureView();
         cur = { key, src, fs: false, sig: '' };
         nameEl.textContent = src.name;
-        el.classList.toggle('is-slides', src.type === 'slides');
+        el.classList.toggle('is-slides', src.type === 'slides' || src.type === 'deck');
         videoEl.hidden = src.type !== 'video';
         canvasEl.hidden = src.type === 'video';
         if (src.type === 'video') {
@@ -195,6 +200,12 @@
             resized = true;
         }
         const g = canvasEl.getContext('2d');
+        if (src.type === 'deck') {
+            g.clearRect(0, 0, w, h);
+            if (!src.view.draw(g, w, h)) waiting(g, w, h);
+            navSoon();
+            return;
+        }
         if (src.type === 'slides') {
             const sh = src.view.frame(w, h, performance.now());
             // a still slide is drawn once, not every frame

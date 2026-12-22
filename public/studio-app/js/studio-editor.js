@@ -53,7 +53,7 @@
     // ------------------------------------------------------------------
 
     /** The kinds of layers, from the top of the picture to right over the video, and their tracks' names. */
-    const KINDS = E.KINDS = { text: 'Text', sticker: 'Stickers', shape: 'Shapes', fx: 'Effects', filter: 'Filters', frame: 'Frames', pic: 'Pictures', blur: 'Blur' };
+    const KINDS = E.KINDS = { text: 'Text', sticker: 'Stickers', shape: 'Shapes', fx: 'Effects', filter: 'Filters', frame: 'Frames', deck: 'Decks', pic: 'Pictures', blur: 'Blur' };
     const ORDER = Object.keys(KINDS);
     /** A filter layer: an effect layer with a filter (a look or a filter file) and no effects. */
     const isFilter = E.isFilter = (item) => item.type === 'fx' && !Object.keys(item.fx || {}).some((k) => R.FX[k] && Number(item.fx[k]) > 0)
@@ -1510,6 +1510,22 @@
         return addLayer(item);
     };
 
+    /**
+     * A deck made in Meetly (drawn by studio-decks.js): its slides one after another, `per` seconds each.
+     * d: { did, src (its play link), name, w, h, n (slides) }. It fits inside the picture, keeping its shape.
+     */
+    E.addDeck = function (d) {
+        if (!d || !d.src) return null;
+        const W = st.p.width, H = st.p.height, a = (Number(d.w) || 1920) / (Number(d.h) || 1080), A = W / H;
+        const n = Math.max(1, Math.min(200, Math.round(Number(d.n)) || 1)), len = n * 5, start = startHere(len);
+        return addLayer({
+            id: Studio.uid(), type: 'deck', start, in: 0, out: len, speed: 1,
+            deck: { did: d.did, src: d.src, name: String(d.name || 'Deck').slice(0, 120), w: Number(d.w) || 1920, h: Number(d.h) || 1080, slides: Array.from({ length: n }, (_, i) => i), per: 5, tr: '' },
+            box: { x: 0.5, y: 0.5, w: a >= A ? 1 : a / A, h: a >= A ? A / a : 1, rot: 0 },
+            enter: { type: 'fade', dur: 0.4 }, exit: { type: 'fade', dur: 0.4 },
+        });
+    };
+
     /** An area: blur, squares, cover, spotlight... The box is drawn on the picture next to be placed. */
     E.addArea = function (kind) {
         const start = startHere(5), tall = st.p.height > st.p.width;
@@ -1558,6 +1574,7 @@
             if (n.tanim) n.tanim = Object.assign({}, n.tanim, { in: 'none' });
             if (n.sticker) n.sticker.t0 = (Number(n.sticker.t0) || 0) + off;
             if (n.frame) n.frame.t0 = (Number(n.frame.t0) || 0) + off;
+            if (n.deck) n.deck.t0 = (Number(n.deck.t0) || 0) + off;
             if (n.text && n.text.revealAt) n.text.revealAt = Math.max(0, n.text.revealAt - off);
             if (n.shape && n.shape.drawIn) n.shape.drawIn = 0;
             if (n.sound && n.sound !== 'none') n.sound = 'none';

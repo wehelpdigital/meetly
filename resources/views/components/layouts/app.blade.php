@@ -11,6 +11,7 @@
         ['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'],
         ['Video editor', 'editor', 'scissors', 'editor'],
         ['Post calendar', 'posts.index', 'calendar-days', 'posts.*'],
+        ['Decks', 'decks.index', 'gallery-horizontal-end', 'decks.*'],
         ['Products', 'products.index', 'shopping-bag', 'products.*'],
         ['Certificates', 'certificates.index', 'award', 'certificates.*'],
         ['Billing', 'billing.index', 'credit-card', 'billing.*'],
@@ -96,6 +97,7 @@
                                 <a href="{{ route('settings.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-user class="size-4" /> Profile & settings</a>
                                 <a href="{{ route('bookings.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 lg:hidden" role="menuitem"><x-lucide-calendar-check class="size-4" /> Bookings</a>
                                 <a href="{{ route('posts.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 lg:hidden" role="menuitem"><x-lucide-calendar-days class="size-4" /> Post calendar</a>
+                                <a href="{{ route('decks.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 lg:hidden" role="menuitem"><x-lucide-gallery-horizontal-end class="size-4" /> Decks</a>
                                 <a href="{{ route('certificates.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 lg:hidden" role="menuitem"><x-lucide-award class="size-4" /> Certificates</a>
                                 <a href="{{ route('billing.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-credit-card class="size-4" /> Plan & billing</a>
                                 <a href="{{ route('support.index') }}" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50" role="menuitem"><x-lucide-life-buoy class="size-4" /> Help & support</a>
@@ -146,7 +148,7 @@
                     @csrf
                     <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-brand-600 text-white shadow-glow" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
                 </form>
-                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|cloud.*|billing.*|support.*|bookings.*|products.*|posts.*|certificates.*']] as [$label, $route, $icon, $pattern])
+                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|cloud.*|billing.*|support.*|bookings.*|products.*|posts.*|certificates.*|decks.*']] as [$label, $route, $icon, $pattern])
                     <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ $isIn($pattern) ? 'text-brand-700' : 'text-ink-500' }}">
                         <x-dynamic-component :component="'lucide-' . $icon" class="size-6" />{{ $label }}
                     </a>

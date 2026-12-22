@@ -53,10 +53,10 @@ class VideoEditorController extends Controller
         'arrow-left', 'arrow-left-to-line', 'arrow-right-to-line', 'audio-lines', 'audio-waveform', 'badge-check', 'bell', 'blend', 'bold', 'brackets',
         'bring-to-front', 'camera', 'captions', 'case-upper', 'check', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
         'circle-question-mark', 'clapperboard', 'clipboard', 'cloud-check', 'cloud-upload', 'copy', 'copy-plus', 'crop', 'crosshair', 'diamond', 'dices', 'download',
-        'eye', 'eye-off', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'fold-horizontal', 'folder', 'folder-open', 'folder-search', 'frame', 'globe', 'grid-3x3',
+        'eye', 'eye-off', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'fold-horizontal', 'folder', 'folder-open', 'folder-search', 'frame', 'gallery-horizontal-end', 'globe', 'grid-3x3',
         'image', 'import', 'info', 'italic', 'layers', 'link', 'loader-circle', 'lock', 'lock-open', 'magnet', 'maximize', 'mic', 'monitor',
-        'move-horizontal', 'music', 'calendar-clock', 'facebook', 'paint-roller', 'paintbrush', 'palette', 'party-popper', 'pause', 'pipette', 'play', 'plus', 'proportions', 'redo-2',
-        'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scissors', 'send', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'smartphone',
+        'move-horizontal', 'music', 'calendar-clock', 'facebook', 'paint-roller', 'paintbrush', 'palette', 'party-popper', 'pause', 'pencil', 'pipette', 'play', 'plus', 'proportions', 'redo-2',
+        'refresh-cw', 'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scissors', 'send', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'smartphone',
         'snowflake', 'sparkles', 'spotlight', 'square', 'square-plus', 'square-split-horizontal', 'sticker', 'text-align-center', 'text-align-end',
         'text-align-start', 'trash-2', 'triangle-alert', 'type', 'undo-2', 'unlink', 'unplug', 'volume-2', 'volume-x', 'x', 'youtube', 'zoom-in', 'zoom-out',
     ];
@@ -98,6 +98,8 @@ class VideoEditorController extends Controller
                 // the plan's videos carry the Meetly mark (Free), as its recordings and live videos do
                 'watermark' => $marked,
                 'plan' => (string) $plan['name'],
+                // the account's decks made in Meetly, to put on the video as layers (every plan)
+                'decks' => ['list' => route('decks.list'), 'page' => route('decks.index')],
                 'routes' => [
                     'back' => route('recordings.index'),
                     'cloud' => route('editor.cloud'),

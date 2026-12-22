@@ -3,6 +3,7 @@
 namespace App\Services\Account;
 
 use App\Jobs\SyncClientToAxis;
+use App\Models\Deck;
 use App\Models\LiveStream;
 use App\Models\MeetMedia;
 use App\Models\MeetRecording;
@@ -33,6 +34,7 @@ class AccountDeletion
         MeetMedia::query()->where('usersId', $user->id)->update(['delete_status' => 'deleted']);
         MeetRecording::query()->where('usersId', $user->id)->update(['delete_status' => 'deleted']);
         MeetRoom::query()->where('usersId', $user->id)->update(['delete_status' => 'deleted']);
+        Deck::query()->where('user_id', $user->id)->delete();
         foreach ([LiveStream::class, StreamDestination::class, StreamApp::class, StreamLicense::class] as $streaming) {
             $streaming::query()->where('user_id', $user->id)->delete();
         }

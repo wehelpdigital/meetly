@@ -496,6 +496,9 @@
                         if (R.layers) R.layers.drawBlur(ctx, item, t, W, H, env);
                     } else if (item.type === 'shape') {
                         if (R.layers) R.layers.drawShape(ctx, item, t, W, H, env);
+                    } else if (item.type === 'deck') {
+                        // a deck made in Meetly, slide after slide (studio-decks.js)
+                        if (R.decks) R.decks.draw(ctx, item, t, W, H, env);
                     } else if (item.type === 'fx') {
                         // an effect layer: changes everything drawn under it (one made for a clip: that clip, as it is drawn)
                         if (R.fx && !item.on) R.fx.drawLayer(ctx, item, t, W, H, env);

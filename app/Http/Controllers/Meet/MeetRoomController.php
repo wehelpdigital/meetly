@@ -196,6 +196,11 @@ class MeetRoomController extends Controller
                 'orders' => route('products.orders', ['room' => $room->id]),
                 'upgradeUrl' => route('billing.index').'#plans',
             ];
+            // the account's presentation decks, shown on the stage as a Studio source (meet-decks.js; every plan)
+            $config['decks'] = [
+                'list' => route('decks.list'),
+                'page' => route('decks.index'),
+            ];
             // the live video's comments from Facebook and YouTube (meet-comments.js)
             $config['comments'] = [
                 'url' => route('meet.comments', $room->code),

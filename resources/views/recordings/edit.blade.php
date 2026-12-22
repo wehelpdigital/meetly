@@ -16,7 +16,9 @@
         'studio-app/js/studio-decor.js', 'studio-app/js/studio-calendar.js', 'studio-app/js/studio-occasions.js', 'studio-app/js/studio-grade.js',
         'studio-app/js/studio-layers.js', 'studio-app/js/studio-media.js', 'studio-app/js/studio-sound.js', 'studio-app/js/studio-export.js',
         'studio-app/js/studio-beats.js', 'meet-app/js/meet-cloud.js', 'meet-app/js/meet-online.js', 'studio-app/js/studio-editor.js', 'studio-app/js/studio-timeline.js',
-        'studio-app/js/studio-panels.js', 'studio-app/js/studio-inspector.js', 'studio-app/js/studio-editor-ui.js',
+        'studio-app/js/studio-panels.js', 'studio-app/js/studio-inspector.js',
+        // decks made in Meetly, as layers: the slide drawing, then the layer itself
+        'deck-app/js/deck-render.js', 'studio-app/js/studio-decks.js', 'studio-app/js/studio-editor-ui.js',
     ];
 @endphp
 <!DOCTYPE html>
@@ -33,6 +35,7 @@
     <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
     <link rel="stylesheet" href="{{ $fontsUrl }}">
     <link rel="stylesheet" href="{{ $v('studio-app/css/studio-editor.css') }}">
+    <link rel="stylesheet" href="{{ $v('studio-app/css/studio-decks.css') }}">
 </head>
 <body class="ed-body">
     <div id="ed"><p class="ed-boot">Opening the video editor…</p></div>
@@ -40,6 +43,7 @@
 
     <script>
         window.STUDIO_EDITOR = @js($config);
+        window.MEETLY_DECK_FONTS = @js($config['fonts']);
         window.STUDIO_ICONS = @js($icons);
         window.Studio = {
             mediabunnyUrl: @js($v('studio-app/vendor/mediabunny.min.js')),
