@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * answer (one answer each); closed it keeps its results for the report. A quiz
  * has `correct` (option numbers from 0) and `revealedAt` once the host showed
  * the right answer. `seconds` is its time limit (null: until the host closes it).
+ * `hostsAnswer`: the hosts and co-hosts answer it too (otherwise only the guests).
  */
 class MeetPoll extends MeetModel
 {
@@ -23,7 +24,7 @@ class MeetPoll extends MeetModel
     protected $table = 'meet_polls';
 
     protected $fillable = [
-        'roomId', 'usersId', 'sessionId', 'question', 'options', 'multi', 'quiz', 'correct', 'seconds', 'status', 'position',
+        'roomId', 'usersId', 'sessionId', 'question', 'options', 'multi', 'quiz', 'hostsAnswer', 'correct', 'seconds', 'status', 'position',
         'openedAt', 'closedAt', 'revealedAt', 'delete_status',
     ];
 
@@ -36,6 +37,7 @@ class MeetPoll extends MeetModel
             'options' => 'array',
             'multi' => 'boolean',
             'quiz' => 'boolean',
+            'hostsAnswer' => 'boolean',
             'correct' => 'array',
             'seconds' => 'integer',
             'position' => 'integer',

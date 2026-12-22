@@ -53,7 +53,7 @@ final class MeetPolls
     /**
      * A poll as typed (in the room or on the meeting's page), checked and tidied, or why not.
      *
-     * @param  array<string, mixed>  $in  {question, options: list|text (one per line), multi, quiz, correct: list of option numbers, seconds}
+     * @param  array<string, mixed>  $in  {question, options: list|text (one per line), multi, quiz, correct: list of option numbers, seconds, hosts: the hosts answer too}
      * @return array{0: array<string, mixed>|null, 1: string|null}
      */
     public static function clean(array $in): array
@@ -112,6 +112,7 @@ final class MeetPolls
             'options' => $options,
             'multi' => $multi,
             'quiz' => $quiz,
+            'hostsAnswer' => filter_var($in['hosts'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'correct' => $correct,
             'seconds' => $seconds ?: null,
         ], null];
@@ -180,13 +181,17 @@ final class MeetPolls
     }
 
     /**
-     * $p answers $poll with the options $choices (numbers from 0). The second answer of a person is refused.
+     * $p answers $poll with the options $choices (numbers from 0). The second answer of a person is refused, and so
+     * is a host's or co-host's unless the poll lets the hosts answer too.
      *
      * @param  mixed  $choices
      * @return array{0: MeetPollVote|null, 1: string|null, 2: int} the answer, or why not and the HTTP status
      */
     public static function vote(MeetPoll $poll, MeetParticipant $p, $choices): array
     {
+        if ($p->isHost() && ! $poll->hostsAnswer) {
+            return [null, 'The hosts don’t answer this one: only the guests do.', 403];
+        }
         if ($poll->status !== 'open' || self::timeIsUp($poll)) {
             if ($poll->status === 'open') {
                 self::close($poll);
@@ -264,6 +269,7 @@ final class MeetPolls
             'options' => array_values((array) $poll->options),
             'multi' => (bool) $poll->multi,
             'quiz' => (bool) $poll->quiz,
+            'hostsAnswer' => (bool) $poll->hostsAnswer,
             'correct' => $poll->quiz ? array_values((array) $poll->correct) : null,
             'seconds' => $poll->seconds ? (int) $poll->seconds : 0,
             'status' => (string) $poll->status,

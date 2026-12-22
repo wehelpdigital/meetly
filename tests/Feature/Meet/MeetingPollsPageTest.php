@@ -48,6 +48,22 @@ class MeetingPollsPageTest extends TestCase
         $this->actingAs($owner)->get(route('meetings.show', $room->id))->assertOk()->assertSee('Polls &amp; Q&amp;A', false)->assertSee('Which planet is red?');
     }
 
+    public function test_the_owner_lets_the_hosts_answer_a_poll_too(): void
+    {
+        $owner = User::factory()->create();
+        $room = $this->meetRoom($owner);
+
+        $this->actingAs($owner)->post(route('meetings.polls.store', $room->id), ['question' => 'Lunch?', 'options' => "Pizza\nSushi", 'hosts' => 1])
+            ->assertSessionHasNoErrors();
+        $poll = MeetPoll::sole();
+        $this->assertTrue($poll->hostsAnswer);
+        $this->actingAs($owner)->get(route('meetings.show', $room->id))->assertOk()->assertSee('hosts answer too');
+
+        $this->actingAs($owner)->put(route('meetings.polls.update', [$room->id, $poll->id]), ['question' => 'Lunch?', 'options' => "Pizza\nSushi"])
+            ->assertSessionHasNoErrors();
+        $this->assertFalse($poll->fresh()->hostsAnswer, 'Unticked, only the guests answer.');
+    }
+
     public function test_a_bad_poll_goes_back_to_the_polls_tab_with_the_reason(): void
     {
         $owner = User::factory()->create();
