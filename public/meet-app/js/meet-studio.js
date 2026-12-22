@@ -32,11 +32,12 @@
     const qsa = (sel, root) => Array.from((root || document).querySelectorAll(sel));
     if (!SC || !S) return;
 
-    const REF_W = 1920, REF_H = 1080; // positions are shown in pixels of a 1920 x 1080 stage
+    // positions are shown in pixels of the stage at 1080p in its shape (1920 x 1080, or 1080 x 1920 standing up)
+    const refW = () => S.stageSize(1080).w, refH = () => S.stageSize(1080).h;
     const round = SC.round;
     const PREF = 'meet:studio';
     const prefs = (function () {
-        const def = { tr: 'fade', dur: 0.6, studio: false, open: { scenes: 1, sources: 1, mixer: 0 } };
+        const def = { tr: 'fade', dur: 0.6, studio: false, ruler: false, grid: false, outside: false, seats: true, open: { scenes: 1, sources: 1, mixer: 0 } };
         try {
             const p = Object.assign(def, JSON.parse(localStorage.getItem(PREF) || '{}'));
             p.open = Object.assign({ scenes: 1, sources: 1, mixer: 0 }, p.open || {});
@@ -529,6 +530,56 @@
         renderSoon();
         return nid;
     }
+    /**
+     * A seat for the next person: a camera box for "Person N", N being the lowest seat no box of this scene
+     * shows yet. It shows where they will appear (a dashed box while the seat is empty) before they join.
+     */
+    function addSeat() {
+        const scene = edited();
+        const used = new Set((scene.items || []).filter((it) => it.t === 'cam').map((it) => SC.slotOf(it.who)).filter(Boolean));
+        let n = 1;
+        while (used.has(n) && n < SC.MAX_SLOTS) n++;
+        if (used.has(n)) {
+            Meet.toast('info', 'This scene already has a box for all ' + SC.MAX_SLOTS + ' seats.');
+            return;
+        }
+        // a 16:9 box (in pixels) a quarter of the stage wide, placed in a free corner, a little apart from the others
+        const w = round(S.portrait() ? 0.44 : 0.26), h = round(w * (S.W / S.H) * 9 / 16);
+        const spots = [[0.04, 0.05], [1 - 0.04 - w, 0.05], [0.04, 1 - 0.05 - h], [1 - 0.04 - w, 1 - 0.05 - h], [(1 - w) / 2, (1 - h) / 2]];
+        const overlap = (x, y) => (scene.items || []).reduce((sum, o) => sum + Math.max(0, Math.min(x + w, o.x + o.w) - Math.max(x, o.x)) * Math.max(0, Math.min(y + h, o.y + o.h) - Math.max(y, o.y)), 0);
+        const [x, y] = spots.reduce((best, p) => (overlap(p[0], p[1]) < overlap(best[0], best[1]) - 1e-6 ? p : best), spots[0]);
+        addItem('cam', { who: 'slot:' + n, rad: 0.04, x: round(x), y: round(y), w, h, n: 'Person ' + n });
+        SC.seatPeople();
+    }
+    /** The stage's shape for this room: everyone's stage, the recording, the live video and the broadcast follow. */
+    async function setCanvas(key) {
+        if (!S.CANVASES.some(([k]) => k === key) || key === S.canvasKey()) return;
+        const busy = (Meet.recorder && ['starting', 'recording', 'paused', 'stopping'].includes(Meet.recorder.state)) || (Meet.live && Meet.live.running()) || (Meet.cast && Meet.cast.running());
+        if (busy) {
+            Meet.toast('warning', 'Stop the recording, the live video or the webinar broadcast first: their size is set when they start.');
+            return;
+        }
+        const from = S.canvasKey();
+        pushUndo();
+        edit((sc) => {
+            SC.reflow(sc, from, key);
+            if (key === '16:9') delete sc.canvas;
+            else sc.canvas = key;
+        });
+        const label = (S.CANVASES.find(([k]) => k === key) || [])[1] || key;
+        Meet.toast('success', 'The stage is now ' + label + '. Everything on it was moved to fit.');
+    }
+    function toggleAid(k) {
+        if (!['ruler', 'grid', 'outside', 'seats'].includes(k)) return;
+        prefs[k] = !prefs[k];
+        savePrefs();
+        if (k !== 'seats' && prefs[k] && !ST.editing && !phone()) ST.editing = true; // the aids show while editing on the stage
+        renderSoon();
+        updateLayer();
+        fitStageSoon();
+    }
+    const fitStageSoon = () => requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+
     /** A box for a picture of this shape (w/h in pixels), as wide as asked but never taller than maxH. */
     function boxFor(pw, ph, w, maxH) {
         const aspect = pw > 0 && ph > 0 ? pw / ph : 16 / 9;
@@ -677,12 +728,29 @@
     function setField(it, key, raw, checked) {
         const n = Number(raw);
         switch (key) {
-            case 'x': if (isFinite(n)) it.x = round(clamp(n / REF_W, -1, 2)); break;
-            case 'y': if (isFinite(n)) it.y = round(clamp(n / REF_H, -1, 2)); break;
-            case 'w': if (isFinite(n)) it.w = round(clamp(n / REF_W, 0.01, 3)); break;
-            case 'h': if (isFinite(n)) it.h = round(clamp(n / REF_H, 0.01, 3)); break;
+            case 'x': if (isFinite(n)) it.x = round(clamp(n / refW(), -1, 2)); break;
+            case 'y': if (isFinite(n)) it.y = round(clamp(n / refH(), -1, 2)); break;
+            case 'w': if (isFinite(n)) it.w = round(clamp(n / refW(), 0.01, 3)); break;
+            case 'h': if (isFinite(n)) it.h = round(clamp(n / refH(), 0.01, 3)); break;
             case 'op': if (n >= 100) delete it.op; else it.op = round(clamp(n / 100, 0, 1), 100); break;
             case 'rad': it.rad = round(clamp(n / 100, 0, 0.5), 1000); break;
+            case 'shape': {
+                // a masked circle keeps its middle and becomes square on the stage; the others keep the box
+                if (raw === 'circle') {
+                    if (!it.cir) {
+                        const side = Math.min(it.w * S.W, it.h * S.H), cx = it.x + it.w / 2, cy = it.y + it.h / 2;
+                        it.w = round(side / S.W);
+                        it.h = round(side / S.H);
+                        it.x = round(cx - it.w / 2);
+                        it.y = round(cy - it.h / 2);
+                    }
+                    it.cir = 1;
+                } else {
+                    delete it.cir;
+                    it.rad = raw === 'rect' ? 0 : Math.max(Number(it.rad) || 0, 0.08);
+                }
+                break;
+            }
             case 'fit': it.fit = raw === 'contain' ? 'contain' : 'cover'; break;
             case 'crop0': case 'crop1': case 'crop2': case 'crop3': {
                 const c = (it.crop || [0, 0, 0, 0]).slice();
@@ -741,7 +809,7 @@
             }
         }
     }
-    const RESHAPE = new Set(['bgOn', 'grad', 'who', 'fit', 'seat']); // fields that change what the form shows
+    const RESHAPE = new Set(['bgOn', 'grad', 'who', 'fit', 'seat', 'shape']); // fields that change what the form shows
     const ordinal = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 
     Object.assign(ST, { addItem, mutate: (id, fn, now) => mutate(id, fn, now), pushUndo, renderSoon: () => renderSoon(), edited, findItem, renderProps: () => renderPropsSoon() });
@@ -839,7 +907,17 @@
         scenesStale = false;
         const sc = S.scene, list = SC.list(sc), live = liveId(), ed = edited().id;
         const desk = !phone(), studio = prefs.studio && desk;
-        let h = '<div class="mt-pro-row">'
+        let h = '';
+        if (desk) {
+            const cur = S.canvasKey();
+            h += '<div class="mt-pro-canvas" role="group" aria-label="The stage’s shape"><span class="mt-pro-canvas-l">Canvas</span>'
+                + S.CANVASES.map(([k, label, use]) => {
+                    const [a, b] = k.split(':').map(Number), bw = a >= b ? 18 : Math.round(18 * a / b), bh = a >= b ? Math.round(18 * b / a) : 18;
+                    return '<button type="button" data-pro="canvas" data-k="' + k + '" class="' + (k === cur ? 'active' : '') + '" aria-pressed="' + (k === cur) + '" title="' + esc(label + ': ' + use) + '">'
+                        + '<i class="mt-pro-ratio" style="width:' + bw + 'px;height:' + bh + 'px"></i><span>' + k + '</span></button>';
+                }).join('') + '</div>';
+        }
+        h += '<div class="mt-pro-row">'
             + '<div class="mt-seg" role="group" aria-label="Transition"><button type="button" data-pro="tr" data-k="fade" class="' + (prefs.tr !== 'cut' ? 'active' : '') + '">Fade</button><button type="button" data-pro="tr" data-k="cut" class="' + (prefs.tr === 'cut' ? 'active' : '') + '">Cut</button></div>'
             + (prefs.tr !== 'cut' ? '<select class="form-select form-select-sm mt-pro-dur" data-pro-dur aria-label="Fade length">' + [0.3, 0.6, 1, 1.5, 2].map((d) => '<option value="' + d + '"' + (Math.abs(prefs.dur - d) < 0.01 ? ' selected' : '') + '>' + d + ' s</option>').join('') + '</select>' : '')
             + (desk ? '<label class="form-check form-switch mt-pro-switch" title="Build a scene in a preview, then put it live"><input type="checkbox" class="form-check-input" data-pro-studio' + (studio ? ' checked' : '') + '><span>Studio mode</span></label>' : '')
@@ -919,9 +997,19 @@
             + '<button type="button" class="mt-icon-btn" data-pro="undo" title="Undo (Ctrl+Z)"' + (undoStack.length ? '' : ' disabled') + '><i class="bx bx-undo"></i></button>'
             + '<button type="button" class="mt-icon-btn" data-pro="redo" title="Redo (Ctrl+Y)"' + (redoStack.length ? '' : ' disabled') + '><i class="bx bx-redo"></i></button></div>'
             + '<button type="button" class="btn btn-sm w-100 ' + (ST.editing ? 'btn-primary' : 'btn-outline-light') + '" data-pro="edit-toggle"><i class="bx ' + (ST.editing ? 'bx-check' : 'bx-move') + '"></i>' + (ST.editing ? 'Done editing on the stage' : 'Edit on the stage (drag, resize)') + '</button>';
+        if (!phone()) {
+            const aid = (k, icon, label, tip) => '<button type="button" data-pro="aid" data-k="' + k + '" class="' + (prefs[k] ? 'active' : '') + '" aria-pressed="' + !!prefs[k] + '" title="' + esc(tip) + '"><i class="bx ' + icon + '"></i>' + label + '</button>';
+            h += '<div class="mt-pro-aids" role="group" aria-label="Helpers while you place things (only you see them)">'
+                + aid('ruler', 'bx-ruler', 'Ruler', 'Rulers along the stage’s edges, in pixels')
+                + aid('grid', 'bx-grid', 'Grid', 'A grid with the thirds and the middle; sources snap to it')
+                + aid('outside', 'bx-expand', 'Outside', 'Show what goes past the stage’s edges (it is cut off in the video)')
+                + aid('seats', 'bx-user-pin', 'Empty seats', 'Show where each person will appear while their seat is empty')
+                + '</div>';
+        }
         h += '<div class="mt-pro-sub">Add a source</div><div class="mt-pro-add">'
             + ADD.filter(([t]) => (t !== 'img' && t !== 'video') || canLibrary()).concat(Object.keys(SC.TYPES).filter((t) => SC.TYPES[t].add && !ADD.some(([k]) => k === t)).map((t) => [t, SC.TYPES[t].label])).map(([t, l]) => '<button type="button" data-pro="add" data-t="' + t + '"><i class="bx ' + SC.TYPES[t].icon + '"></i>' + esc(l) + '</button>').join('')
             + (C.brand && C.brand.logoUrl ? '<button type="button" data-pro="add-logo" title="Your logo in the top right corner"><i class="bx bx-badge-check"></i>My logo</button>' : '')
+            + '<button type="button" data-pro="add-seat" title="A box for the next person to join: lay it out before they arrive"><i class="bx bx-user-plus"></i>Person seat</button>'
             + '</div>';
         head.innerHTML = h;
         const items = (sc.items || []).slice().reverse();
@@ -1012,12 +1100,13 @@
         const picture = tile || it.t === 'img' || it.t === 'video';
         let h = '<div class="mt-pro-props"><div class="mt-pro-sub">' + esc(T.label) + ' settings</div>'
             + '<label class="mt-pro-sel"><span>Name in the layers list</span><input class="form-control form-control-sm" data-pro-f="n" maxlength="40" value="' + esc(it.n || '') + '" placeholder="' + esc(SC.label(Object.assign({}, it, { n: '' }))) + '"></label>'
-            + '<div class="mt-pro-grid">' + num('x', 'X', Math.round(it.x * REF_W)) + num('y', 'Y', Math.round(it.y * REF_H)) + num('w', 'W', Math.round(it.w * REF_W), 10) + num('h', 'H', Math.round(it.h * REF_H), 10) + '</div>'
+            + '<div class="mt-pro-grid">' + num('x', 'X', Math.round(it.x * refW())) + num('y', 'Y', Math.round(it.y * refH())) + num('w', 'W', Math.round(it.w * refW()), 10) + num('h', 'H', Math.round(it.h * refH()), 10) + '</div>'
             + '<div class="mt-pro-row mt-pro-quick"><button type="button" data-pro="box-full">Whole stage</button><button type="button" data-pro="box-center">Centre</button>'
             + (it.t === 'img' || it.t === 'video' ? '<button type="button" data-pro="box-shape">Match its shape</button>' : '')
             + '<button type="button" data-pro="item-dup">Duplicate</button></div>'
             + range('op', 'Opacity', Math.round((it.op === undefined ? 1 : it.op) * 100), 0, 100, '%');
-        if (picture || it.t === 'color' || (it.t === 'text' && it.bg)) h += range('rad', 'Rounded corners', Math.round((it.rad !== undefined ? it.rad : tile ? 0.045 : 0) * 100), 0, 50, '%');
+        if (picture) h += select('shape', 'Shape', it.cir ? 'circle' : (it.rad !== undefined ? Number(it.rad) : tile ? 0.045 : 0) > 0 ? 'round' : 'rect', [['rect', 'Rectangle'], ['round', 'Rounded rectangle'], ['circle', 'Circle (masked)']]);
+        if ((picture && !it.cir) || it.t === 'color' || (it.t === 'text' && it.bg)) h += range('rad', 'Rounded corners', Math.round((it.rad !== undefined ? it.rad : tile ? 0.045 : 0) * 100), 0, 50, '%');
         if (picture) {
             h += select('fit', 'Fit', it.fit || (it.t === 'img' || it.t === 'screen' ? 'contain' : 'cover'), [['cover', 'Fill the box (crop the edges)'], ['contain', 'Show all of it']]);
             const c = it.crop || [0, 0, 0, 0];
@@ -1151,6 +1240,9 @@
                 break;
             }
             case 'add-logo': addLogo(); break;
+            case 'add-seat': addSeat(); break;
+            case 'canvas': setCanvas(b.dataset.k); break;
+            case 'aid': toggleAid(b.dataset.k); break;
             case 'pick-close': ST.pick = null; renderPick(); break;
             case 'pick': useMedia(b.dataset.mid, b.dataset.name); break;
             case 'replace': openPicker(b.dataset.k === 'video' ? 'video' : 'image', ST.sel); break;
@@ -1405,7 +1497,8 @@
         const w = LY.layer.clientWidth, h = LY.layer.clientHeight;
         if (!w || !h) return;
         LY.dpr = dpr;
-        const ew = Math.round(w * dpr), eh = Math.round(h * dpr);
+        // with "Outside" on, the handles' canvas reaches past the stage's edges
+        const ew = Math.round((LY.ed.clientWidth || w) * dpr), eh = Math.round((LY.ed.clientHeight || h) * dpr);
         if (LY.ed.width !== ew || LY.ed.height !== eh) {
             LY.ed.width = ew;
             LY.ed.height = eh;
@@ -1423,8 +1516,17 @@
         const desk = !phone(), host = inRoom && Meet.isHost();
         const showPv = LY.showPv = desk && host && prefs.studio;
         const editing = desk && host && ST.editing;
-        layer.hidden = !(showPv || editing);
+        // the Studio open, not editing: empty seats still show where their person will appear (only here)
+        const ghosts = LY.ghostsOnly = ghostsWanted();
+        layer.hidden = !(showPv || editing || ghosts);
         layer.classList.toggle('is-editing', editing);
+        const outside = editing && !!prefs.outside;
+        layer.classList.toggle('is-outside', outside);
+        if (document.body.classList.contains('mt-edit-outside') !== outside) {
+            document.body.classList.toggle('mt-edit-outside', outside);
+            fitStageSoon(); // the stage makes room for the margin around it
+        }
+        if (ghosts && LY.ed.width) LY.ed.getContext('2d').clearRect(0, 0, LY.ed.width, LY.ed.height);
         LY.pv.hidden = !showPv;
         LY.monBox.hidden = !showPv;
         LY.go.hidden = !showPv;
@@ -1437,11 +1539,14 @@
             LY.go.disabled = onAir;
             LY.go.querySelector('span').textContent = onAir ? 'On air' : 'Go live';
         }
-        if (!editing && LY.ed.width) LY.ed.getContext('2d').clearRect(0, 0, LY.ed.width, LY.ed.height); // no handles left behind
+        if (!editing && !ghosts && LY.ed.width) LY.ed.getContext('2d').clearRect(0, 0, LY.ed.width, LY.ed.height); // no handles left behind
         LY.hint.hidden = !(editing && !showPv);
         if (!LY.hint.hidden) LY.hint.textContent = 'Editing the live scene: everyone sees your changes. Studio mode lets you prepare a scene first.';
         if (!layer.hidden) sizeLayer();
     }
+    const studioOpen = () => !!(Meet.sideTab && Meet.sideTab() === 'studio' && document.body.classList.contains('mt-side-open'));
+    /** Empty seats show on the stage while the host has the Studio open (not editing, no preview). */
+    const ghostsWanted = () => !phone() && inRoom && Meet.isHost() && !ST.editing && !(prefs.studio) && !!prefs.seats && studioOpen();
     function layerMissing() {
         return LY.showPv ? LY.pvMissing : SC.missing();
     }
@@ -1450,6 +1555,7 @@
     const missingSig = (m) => Array.from(m || []).sort().join(',');
     Meet.on('rendered', () => {
         if (inRoom && Meet.isHost() && ++LY.checks % 15 === 0 && $('mtProSources') && missingSig(layerMissing()) !== missingShown && !busyField($('mtProSources'))) renderSoon();
+        if (LY.checks % 15 === 7 && LY.layer && !!LY.ghostsOnly !== ghostsWanted()) updateLayer(); // the Studio tab opened or closed
         if (!LY.layer || LY.layer.hidden) return;
         LY.frame++;
         if (LY.showPv && (LY.frame % 3 === 0 || LY.drag)) {
@@ -1460,7 +1566,7 @@
             const g = LY.mon.getContext('2d');
             g.drawImage(S.canvas, 0, 0, LY.mon.width, LY.mon.height);
         }
-        if (ST.editing && (LY.drag || LY.frame % 2 === 0)) drawHandles();
+        if ((ST.editing || LY.ghostsOnly) && (LY.drag || LY.frame % 2 === 0)) drawHandles();
     });
 
     const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -1469,43 +1575,243 @@
         const { x, y, w, h } = it;
         return { nw: [x, y], n: [x + w / 2, y], ne: [x + w, y], e: [x + w, y + h / 2], se: [x + w, y + h], s: [x + w / 2, y + h], sw: [x, y + h], w: [x, y + h / 2] };
     }
+    // ------------------------------------------------------------------
+    // Helpers while placing things (only this host sees them): rulers, a grid, what goes past the stage's
+    // edges, and where each person will appear while their seat is empty
+    // ------------------------------------------------------------------
+
+    const PAD = 0.12; // "Outside": the editing layer reaches this far past each edge (a share of the stage)
+    const pad = () => (ST.editing && prefs.outside && !phone() ? PAD : 0);
+    /** Grid lines (fractions of the stage): a cell of about 1/16 of the stage's long side. */
+    function gridLines() {
+        const cell = Math.max(S.W, S.H) / 16;
+        const xs = [], ys = [];
+        for (let x = cell; x < S.W - 1; x += cell) xs.push(x / S.W);
+        for (let y = cell; y < S.H - 1; y += cell) ys.push(y / S.H);
+        return { xs, ys };
+    }
+    /** An empty seat: a dashed box (or circle) with a person's outline, "Person 2 · appears here". */
+    function drawGhost(g, it, r, dpr) {
+        const seat = SC.slotOf(it.who);
+        const [x, y, w, h] = r;
+        g.save();
+        g.beginPath();
+        if (it.cir) g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+        else S.rr(g, x, y, w, h, Math.min(w, h) * (it.rad !== undefined ? Number(it.rad) : 0.045));
+        g.fillStyle = 'rgba(110,91,255,.20)';
+        g.fill();
+        g.setLineDash([7 * dpr, 5 * dpr]);
+        g.lineWidth = 2 * dpr;
+        g.strokeStyle = 'rgba(190,180,255,.95)';
+        g.stroke();
+        g.setLineDash([]);
+        g.clip();
+        // head and shoulders
+        const u = Math.min(w, h);
+        g.fillStyle = 'rgba(255,255,255,.28)';
+        g.beginPath();
+        g.arc(x + w / 2, y + h * 0.42, u * 0.15, 0, Math.PI * 2);
+        g.fill();
+        g.beginPath();
+        g.ellipse(x + w / 2, y + h * 0.42 + u * 0.42, u * 0.3, u * 0.22, 0, Math.PI, 0);
+        g.fill();
+        g.restore();
+        g.save();
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        const big = Math.max(10 * dpr, Math.min(16 * dpr, u * 0.12));
+        g.font = '800 ' + Math.round(big) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+        g.fillStyle = '#ffffff';
+        g.shadowColor = 'rgba(0,0,0,.6)';
+        g.shadowBlur = 4 * dpr;
+        const name = seat ? 'Person ' + seat : SC.label(it);
+        g.fillText(name, x + w / 2, y + h * 0.16 + big / 2, Math.max(20, w - 10 * dpr));
+        // the second line only where it can be read: a small box just says who sits there
+        const sub = seat ? (seat === 1 ? 'the first to join appears here' : 'the ' + ordinal(seat) + ' to join appears here') : waitingText(it);
+        g.font = '600 ' + Math.round(big * 0.72) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+        if (h >= big * 4 && g.measureText(sub).width <= w - 10 * dpr) {
+            g.fillStyle = 'rgba(255,255,255,.85)';
+            g.fillText(sub, x + w / 2, y + h - big * 0.9);
+        }
+        g.restore();
+    }
+    function drawRulers(g, cw, ch, p, dpr, sel) {
+        const SW = cw / (1 + 2 * p), SH = ch / (1 + 2 * p), ox = p * SW, oy = p * SH;
+        const rw = refW(), rh = refH();
+        const T = 18 * dpr; // the rulers' thickness
+        const steps = [10, 20, 25, 50, 100, 200, 250, 500, 1000];
+        const major = steps.find((st) => (st * SW) / rw >= 64 * dpr) || 1000;
+        const minor = major / (major % 25 === 0 && major !== 50 ? 5 : 2);
+        // inside the stage when there is no margin, in the margin when "Outside" is on
+        const top = p ? oy - T : oy, left = p ? ox - T : ox;
+        g.save();
+        g.fillStyle = 'rgba(12,13,30,.86)';
+        g.fillRect(ox, top, SW, T);
+        g.fillRect(left, oy, T, SH);
+        if (sel) {
+            g.fillStyle = 'rgba(139,120,255,.55)';
+            g.fillRect(ox + sel.x * SW, top, sel.w * SW, T);
+            g.fillRect(left, oy + sel.y * SH, T, sel.h * SH);
+        }
+        g.strokeStyle = 'rgba(255,255,255,.55)';
+        g.fillStyle = 'rgba(255,255,255,.85)';
+        g.lineWidth = Math.max(1, dpr);
+        g.font = '600 ' + Math.round(9 * dpr) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+        g.textBaseline = 'top';
+        g.textAlign = 'left';
+        g.beginPath();
+        for (let v = 0; v <= rw + 0.5; v += minor) {
+            const X = ox + (v / rw) * SW, isMajor = Math.abs(v / major - Math.round(v / major)) < 1e-6;
+            g.moveTo(X, top + T);
+            g.lineTo(X, top + T - (isMajor ? T * 0.55 : T * 0.25));
+            if (isMajor && v > 0 && v < rw) g.fillText(String(Math.round(v)), X + 2 * dpr, top + 1 * dpr);
+        }
+        for (let v = 0; v <= rh + 0.5; v += minor) {
+            const Y = oy + (v / rh) * SH, isMajor = Math.abs(v / major - Math.round(v / major)) < 1e-6;
+            g.moveTo(left + T, Y);
+            g.lineTo(left + T - (isMajor ? T * 0.55 : T * 0.25), Y);
+            if (isMajor && v > 0 && v < rh) {
+                g.save();
+                g.translate(left + 1 * dpr, Y + 2 * dpr);
+                g.rotate(Math.PI / 2);
+                g.fillText(String(Math.round(v)), 0, -T + 2 * dpr);
+                g.restore();
+            }
+        }
+        g.stroke();
+        g.restore();
+    }
+    function drawGrid(g, cw, ch, p, dpr) {
+        const SW = cw / (1 + 2 * p), SH = ch / (1 + 2 * p), ox = p * SW, oy = p * SH;
+        const { xs, ys } = gridLines();
+        g.save();
+        g.lineWidth = Math.max(1, dpr);
+        g.strokeStyle = 'rgba(255,255,255,.16)';
+        g.beginPath();
+        for (const x of xs) {
+            g.moveTo(ox + x * SW, oy);
+            g.lineTo(ox + x * SW, oy + SH);
+        }
+        for (const y of ys) {
+            g.moveTo(ox, oy + y * SH);
+            g.lineTo(ox + SW, oy + y * SH);
+        }
+        g.stroke();
+        // the thirds, and the middle
+        g.strokeStyle = 'rgba(255,255,255,.38)';
+        g.beginPath();
+        for (const f of [1 / 3, 2 / 3]) {
+            g.moveTo(ox + f * SW, oy);
+            g.lineTo(ox + f * SW, oy + SH);
+            g.moveTo(ox, oy + f * SH);
+            g.lineTo(ox + SW, oy + f * SH);
+        }
+        g.stroke();
+        g.setLineDash([4 * dpr, 4 * dpr]);
+        g.strokeStyle = 'rgba(255,92,77,.55)';
+        g.beginPath();
+        g.moveTo(ox + SW / 2, oy);
+        g.lineTo(ox + SW / 2, oy + SH);
+        g.moveTo(ox, oy + SH / 2);
+        g.lineTo(ox + SW, oy + SH / 2);
+        g.stroke();
+        g.restore();
+    }
+    /** Past the stage's edges: a dimmed, striped margin, the stage's outline, and what reaches into it. */
+    function drawOutside(g, cw, ch, p, dpr, items) {
+        const SW = cw / (1 + 2 * p), SH = ch / (1 + 2 * p), ox = p * SW, oy = p * SH;
+        g.save();
+        g.beginPath();
+        g.rect(0, 0, cw, ch);
+        g.rect(ox, oy, SW, SH);
+        g.fillStyle = 'rgba(6,7,18,.72)';
+        g.fill('evenodd');
+        g.clip('evenodd');
+        // what reaches past the edges, striped: it is cut off in the video
+        for (const it of items) {
+            if (it.hide) continue;
+            if (it.x >= 0 && it.y >= 0 && it.x + it.w <= 1 && it.y + it.h <= 1) continue;
+            const r = [ox + it.x * SW, oy + it.y * SH, it.w * SW, it.h * SH];
+            g.fillStyle = 'rgba(255,92,77,.22)';
+            g.fillRect(r[0], r[1], r[2], r[3]);
+            g.strokeStyle = 'rgba(255,92,77,.9)';
+            g.setLineDash([6 * dpr, 4 * dpr]);
+            g.lineWidth = 1.5 * dpr;
+            g.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1);
+            g.setLineDash([]);
+        }
+        g.restore();
+        g.save();
+        g.strokeStyle = 'rgba(255,255,255,.9)';
+        g.lineWidth = 1.5 * dpr;
+        g.strokeRect(ox, oy, SW, SH);
+        g.font = '700 ' + Math.round(10 * dpr) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
+        g.fillStyle = 'rgba(255,255,255,.7)';
+        g.textAlign = 'right';
+        g.textBaseline = 'bottom';
+        g.fillText('Outside the stage: not in the video', ox + SW, Math.max(12 * dpr, oy - (prefs.ruler ? 20 * dpr : 4 * dpr)));
+        g.restore();
+    }
     function drawHandles() {
         const cv = LY.ed, g = cv.getContext('2d');
         const cw = cv.width, ch = cv.height, dpr = LY.dpr || 1;
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.clearRect(0, 0, cw, ch);
+        if (LY.ghostsOnly) {
+            // not editing, the Studio open: where each person will appear while their seat is empty
+            const live = SC.live(), missing = SC.missing();
+            for (const it of (live && live.items) || []) {
+                if (!it.hide && it.t === 'cam' && SC.slotOf(it.who) && missing.has(it.id)) drawGhost(g, it, [it.x * cw, it.y * ch, it.w * cw, it.h * ch], dpr);
+            }
+            return;
+        }
+        const p = pad(), SW = cw / (1 + 2 * p), SH = ch / (1 + 2 * p), ox = p * SW, oy = p * SH;
         const scene = edited(), missing = layerMissing();
+        if (prefs.grid) drawGrid(g, cw, ch, p, dpr);
+        if (p) drawOutside(g, cw, ch, p, dpr, scene.items || []);
         g.lineWidth = Math.max(1, dpr);
         g.font = '600 ' + Math.round(11 * dpr) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
         g.textBaseline = 'middle';
         for (const it of scene.items || []) {
             if (it.hide) continue;
-            const r = [it.x * cw, it.y * ch, it.w * cw, it.h * ch];
+            const r = [ox + it.x * SW, oy + it.y * SH, it.w * SW, it.h * SH];
             const sel = it.id === ST.sel, hov = it.id === LY.hover;
             if (missing.has(it.id)) {
-                g.fillStyle = 'rgba(110,91,255,.14)';
-                g.fillRect(r[0], r[1], r[2], r[3]);
-                g.fillStyle = 'rgba(255,255,255,.75)';
-                g.textAlign = 'center';
-                g.fillText(SC.label(it) + ' · ' + waitingText(it), r[0] + r[2] / 2, r[1] + r[3] / 2, Math.max(20, r[2] - 8 * dpr));
+                if (it.t === 'cam' && SC.slotOf(it.who)) drawGhost(g, it, r, dpr);
+                else {
+                    g.fillStyle = 'rgba(110,91,255,.14)';
+                    g.fillRect(r[0], r[1], r[2], r[3]);
+                    g.fillStyle = 'rgba(255,255,255,.75)';
+                    g.textAlign = 'center';
+                    g.fillText(SC.label(it) + ' · ' + waitingText(it), r[0] + r[2] / 2, r[1] + r[3] / 2, Math.max(20, r[2] - 8 * dpr));
+                }
             }
             if (!sel) {
                 g.setLineDash([5 * dpr, 4 * dpr]);
                 g.strokeStyle = hov ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.38)';
-                g.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1);
+                if (it.cir) {
+                    g.beginPath();
+                    g.ellipse(r[0] + r[2] / 2, r[1] + r[3] / 2, r[2] / 2, r[3] / 2, 0, 0, Math.PI * 2);
+                    g.stroke();
+                } else g.strokeRect(r[0] + 0.5, r[1] + 0.5, r[2] - 1, r[3] - 1);
                 g.setLineDash([]);
             }
         }
         const sel = ST.sel && (scene.items || []).find((it) => it.id === ST.sel && !it.hide);
         if (sel) {
-            const r = [sel.x * cw, sel.y * ch, sel.w * cw, sel.h * ch];
+            const r = [ox + sel.x * SW, oy + sel.y * SH, sel.w * SW, sel.h * SH];
             g.strokeStyle = '#8b78ff';
             g.lineWidth = 2 * dpr;
             g.strokeRect(r[0], r[1], r[2], r[3]);
-            const label = SC.label(sel) + '  ' + Math.round(sel.w * REF_W) + ' × ' + Math.round(sel.h * REF_H) + (sel.lock ? '  (locked)' : '');
+            if (sel.cir) {
+                g.beginPath();
+                g.ellipse(r[0] + r[2] / 2, r[1] + r[3] / 2, r[2] / 2, r[3] / 2, 0, 0, Math.PI * 2);
+                g.stroke();
+            }
+            const label = SC.label(sel) + '  ' + Math.round(sel.x * refW()) + ', ' + Math.round(sel.y * refH()) + '  ' + Math.round(sel.w * refW()) + ' × ' + Math.round(sel.h * refH()) + (sel.lock ? '  (locked)' : '');
             g.textAlign = 'left';
             const tw = g.measureText(label).width + 12 * dpr, th = 18 * dpr;
-            const ly = r[1] > th + 4 * dpr ? r[1] - th - 3 * dpr : r[1] + 3 * dpr;
+            const ly = r[1] > th + 4 * dpr + (prefs.ruler && !p ? 18 * dpr : 0) ? r[1] - th - 3 * dpr : r[1] + 3 * dpr;
             g.fillStyle = '#5b45f2';
             g.fillRect(r[0], ly, tw, th);
             g.fillStyle = '#ffffff';
@@ -1517,8 +1823,8 @@
                     g.fillStyle = '#ffffff';
                     g.strokeStyle = '#5b45f2';
                     g.lineWidth = 1.5 * dpr;
-                    g.fillRect(hx * cw - s / 2, hy * ch - s / 2, s, s);
-                    g.strokeRect(hx * cw - s / 2, hy * ch - s / 2, s, s);
+                    g.fillRect(ox + hx * SW - s / 2, oy + hy * SH - s / 2, s, s);
+                    g.strokeRect(ox + hx * SW - s / 2, oy + hy * SH - s / 2, s, s);
                 }
             }
         }
@@ -1529,20 +1835,22 @@
             for (const gd of LY.guides) {
                 g.beginPath();
                 if (gd.x !== undefined) {
-                    g.moveTo(gd.x * cw, 0);
-                    g.lineTo(gd.x * cw, ch);
+                    g.moveTo(ox + gd.x * SW, 0);
+                    g.lineTo(ox + gd.x * SW, ch);
                 } else {
-                    g.moveTo(0, gd.y * ch);
-                    g.lineTo(cw, gd.y * ch);
+                    g.moveTo(0, oy + gd.y * SH);
+                    g.lineTo(cw, oy + gd.y * SH);
                 }
                 g.stroke();
             }
         }
+        if (prefs.ruler) drawRulers(g, cw, ch, p, dpr, sel);
     }
 
+    /** Where the pointer is, in fractions of the stage (bw, bh: the stage's size on screen). */
     function frac(e) {
-        const b = LY.ed.getBoundingClientRect();
-        return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height, bw: b.width, bh: b.height };
+        const b = LY.ed.getBoundingClientRect(), p = pad(), k = 1 + 2 * p;
+        return { x: ((e.clientX - b.left) / b.width) * k - p, y: ((e.clientY - b.top) / b.height) * k - p, bw: b.width / k, bh: b.height / k };
     }
     function handleAt(it, p) {
         const tx = 9 / p.bw, ty = 9 / p.bh, pts = handlePoints(it);
@@ -1585,6 +1893,11 @@
     }
     function snapLines(skipId) {
         const xs = [0, 0.5, 1], ys = [0, 0.5, 1];
+        if (prefs.grid) {
+            const gl = gridLines();
+            xs.push(1 / 3, 2 / 3, ...gl.xs);
+            ys.push(1 / 3, 2 / 3, ...gl.ys);
+        }
         for (const o of edited().items || []) {
             if (o.id === skipId || o.hide) continue;
             xs.push(o.x, o.x + o.w / 2, o.x + o.w);
@@ -1716,7 +2029,7 @@
     function updateNumbers() {
         const f = ST.sel && findItem(ST.sel);
         if (!f) return;
-        const vals = { x: f.item.x * REF_W, y: f.item.y * REF_H, w: f.item.w * REF_W, h: f.item.h * REF_H };
+        const vals = { x: f.item.x * refW(), y: f.item.y * refH(), w: f.item.w * refW(), h: f.item.h * refH() };
         for (const k of Object.keys(vals)) {
             const el = document.querySelector('#mtProProps [data-pro-f="' + k + '"]');
             if (el && document.activeElement !== el) el.value = Math.round(vals[k]);
@@ -1770,10 +2083,10 @@
             const step = e.shiftKey ? 10 : 1;
             if (!e.repeat) pushUndo();
             mutate(ST.sel, (it) => {
-                if (e.key === 'ArrowLeft') it.x = round(it.x - step / REF_W);
-                if (e.key === 'ArrowRight') it.x = round(it.x + step / REF_W);
-                if (e.key === 'ArrowUp') it.y = round(it.y - step / REF_H);
-                if (e.key === 'ArrowDown') it.y = round(it.y + step / REF_H);
+                if (e.key === 'ArrowLeft') it.x = round(it.x - step / refW());
+                if (e.key === 'ArrowRight') it.x = round(it.x + step / refW());
+                if (e.key === 'ArrowUp') it.y = round(it.y - step / refH());
+                if (e.key === 'ArrowDown') it.y = round(it.y + step / refH());
             }, false);
             updateNumbers();
         }

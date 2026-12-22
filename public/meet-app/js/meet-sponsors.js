@@ -10,9 +10,9 @@
  *
  *   sponsors:   [{id, n: name, mid: library id, src}]   the logos, 12 at most
  *   sponsorSet: {enter, exit, loop, pos: br|bl|tr|tl|center|bottom, size: s|m|l,
- *                card: bool, label, burst: bool, every: seconds}   how the next one shows
+ *                card: bool, cardColor: #rrggbb (the card's colour, white by default), label, burst: bool, every: seconds}   how the next one shows
  *   sponsor:    {ids: [logo ids], start, in, out, speed, enter: {type, dur}, exit: {type, dur},
- *                loop, pos, size, card, label, burst, every}     on the stage now (a Studio item
+ *                loop, pos, size, card, cardColor, label, burst, every}     on the stage now (a Studio item
  *                for R.anim: hiding sets out, so the exit plays and it then drops off)
  *
  * Everyone draws it from the scene on the room's stage clock, so it moves the
@@ -36,7 +36,14 @@
     const LOOPS = ['none', 'float', 'breathe', 'pulse', 'shine', 'sway', 'wiggle', 'bounce', 'heartbeat', 'tada'];
     const POS = [['br', 'Bottom right'], ['bl', 'Bottom left'], ['tr', 'Top right'], ['tl', 'Top left'], ['bottom', 'Bottom centre'], ['center', 'Centre, big']];
     const SIZES = { s: 0.13, m: 0.19, l: 0.27 };
-    const DEF = { enter: 'pop', exit: 'fade', loop: 'float', pos: 'br', size: 'm', card: true, label: 'Sponsored by', burst: true, every: 8 };
+    const DEF = { enter: 'pop', exit: 'fade', loop: 'float', pos: 'br', size: 'm', card: true, cardColor: '#ffffff', label: 'Sponsored by', burst: true, every: 8 };
+    const hex = (v) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : '#ffffff');
+    /** How light a colour is (0 black … 1 white). */
+    function lightness(c) {
+        const n = parseInt(hex(c).slice(1), 16);
+        const lin = (v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+        return 0.2126 * lin((n >> 16 & 255) / 255) + 0.7152 * lin((n >> 8 & 255) / 255) + 0.0722 * lin((n & 255) / 255);
+    }
     const label = (dict, k) => (R && R[dict] && R[dict][k]) || k;
 
     const set = () => Object.assign({}, DEF, S.scene.sponsorSet || {});
@@ -132,7 +139,7 @@
             g.shadowBlur = H * 0.025;
             g.shadowOffsetY = H * 0.006;
             S.rr(g, -cw / 2, -ch / 2, cw, ch, Math.min(cw, ch) * 0.14);
-            g.fillStyle = '#ffffff';
+            g.fillStyle = hex(it.cardColor);
             g.fill();
             g.restore();
         }
@@ -146,7 +153,9 @@
                 g.shadowColor = 'rgba(0,0,0,.6)';
                 g.shadowBlur = px * 0.5;
             }
-            g.fillStyle = it.card ? (theme.primary || '#6E5BFF') : '#ffffff';
+            // on a light card the words take the theme's colour; on a dark or bright one, white or ink, whichever reads
+            const card = hex(it.cardColor), light = lightness(card);
+            g.fillStyle = !it.card ? '#ffffff' : light > 0.75 ? (theme.primary || '#6E5BFF') : light > 0.4 ? '#0f1024' : '#ffffff';
             g.fillText(text.toUpperCase(), 0, y + px * 0.55, cw - pad);
             g.restore();
             y += lh;
@@ -194,7 +203,7 @@
                 ids, start: t + 0.05, in: 0, out: 1e6, speed: 1,
                 enter: { type: o.enter, dur: 0.9 }, exit: { type: o.exit, dur: 0.7 },
                 loop: o.loop && o.loop !== 'none' ? { type: o.loop, speed: 1, amount: 0.8 } : undefined,
-                pos: o.pos, size: o.size, card: !!o.card, label: String(o.label || '').slice(0, 40), burst: !!o.burst, every: o.every,
+                pos: o.pos, size: o.size, card: !!o.card, cardColor: hex(o.cardColor), label: String(o.label || '').slice(0, 40), burst: !!o.burst, every: o.every,
             };
         });
     }
@@ -293,12 +302,25 @@
     // The Studio panel's "Sponsors" section (meet-ui.js puts it in)
     // ------------------------------------------------------------------
 
+    const SWATCHES = ['#ffffff', '#0f1024', '#f5f1e8', '#ffc928', '#6e5bff', '#ff5c4d', '#18b884', '#1f6feb'];
+    function setCardColor(c) {
+        c = hex(c);
+        Meet.editScene((sc) => {
+            sc.sponsorSet = Object.assign({}, DEF, sc.sponsorSet || {});
+            sc.sponsorSet.cardColor = c;
+            if (sc.sponsor) sc.sponsor.cardColor = c; // the one on screen changes colour at once
+        });
+        const input = $('mtSpCardColor');
+        if (input) input.value = c;
+        document.querySelectorAll('[data-sp-swatch]').forEach((b) => b.classList.toggle('is-on', b.dataset.spSwatch === c));
+        document.querySelectorAll('#mtSpGrid .mt-sp-logo').forEach((el) => (el.style.background = set().card ? c : '#3a3d5c'));
+    }
     const opt = (list, cur, dict) => list.map((k) => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(dict ? label(dict, k) : k) + '</option>').join('');
     function panel() {
         const o = set();
         const list = logos();
         let h = '<div class="mt-sp-grid" id="mtSpGrid">' + list.map((l) => '<div class="mt-sp-tile" data-sp-id="' + esc(l.id) + '">'
-            + '<div class="mt-sp-logo"><img src="' + esc(l.src) + '" alt="' + esc(l.n || 'Sponsor') + '" crossorigin="anonymous" loading="lazy"></div>'
+            + '<div class="mt-sp-logo" style="background:' + esc(o.card ? hex(o.cardColor) : '#3a3d5c') + '"><img src="' + esc(l.src) + '" alt="' + esc(l.n || 'Sponsor') + '" crossorigin="anonymous" loading="lazy"></div>'
             + '<div class="mt-sp-name" title="' + esc(l.n || '') + '">' + esc(l.n || 'Sponsor') + '</div>'
             + '<div class="mt-sp-acts"><button type="button" class="btn btn-sm btn-primary" data-sp-show="' + esc(l.id) + '"><i class="bx bx-play"></i> Show</button>'
             + '<button type="button" class="mt-icon-btn" data-sp-remove="' + esc(l.id) + '" title="Remove from this room" aria-label="Remove ' + esc(l.n || 'sponsor') + '"><i class="bx bx-trash"></i></button></div></div>').join('')
@@ -318,9 +340,11 @@
             + '<div class="col-6"><label class="form-label small" for="mtSpEvery">In turn, each for</label><select class="form-select form-select-sm" id="mtSpEvery" data-sp-set="every">' + [5, 8, 12, 20, 30].map((s) => '<option value="' + s + '"' + (Number(o.every) === s ? ' selected' : '') + '>' + s + ' seconds</option>').join('') + '</select></div>'
             + '<div class="col-12"><label class="form-label small" for="mtSpLabel">Words above the logo</label><input class="form-control form-control-sm" id="mtSpLabel" data-sp-set="label" maxlength="40" value="' + esc(o.label || '') + '" placeholder="e.g. Sponsored by, Thanks to, Powered by"></div>'
             + '</div>'
-            + '<div class="mt-switches mt-1"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSpCard" data-sp-set="card"' + (o.card ? ' checked' : '') + '><label class="form-check-label" for="mtSpCard">White card behind the logo</label></div>'
+            + '<div class="mt-switches mt-1"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSpCard" data-sp-set="card"' + (o.card ? ' checked' : '') + '><label class="form-check-label" for="mtSpCard">Card behind the logo</label></div>'
+            + '<div class="mt-sp-cardrow"><label class="mt-sp-colour" title="Pick any colour"><input type="color" id="mtSpCardColor" data-sp-set="cardColor" value="' + esc(hex(o.cardColor)) + '" aria-label="The card’s colour"><span>Card colour</span></label>'
+            + '<span class="mt-sp-swatches">' + SWATCHES.map((c) => '<button type="button" class="mt-sp-swatch' + (hex(o.cardColor) === c ? ' is-on' : '') + '" data-sp-swatch="' + c + '" style="background:' + c + '" title="' + c + '" aria-label="Card colour ' + c + '"></button>').join('') + '</span></div>'
             + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtSpBurst" data-sp-set="burst"' + (o.burst ? ' checked' : '') + '><label class="form-check-label" for="mtSpBurst">Confetti as it comes in</label></div></div>'
-            + '<div class="small text-secondary mt-1">The choices apply the next time you show a sponsor.</div>';
+            + '<div class="small text-secondary mt-1">The card’s colour changes at once; the other choices apply the next time you show a sponsor.</div>';
         return h;
     }
     let shownSig = null;
@@ -360,6 +384,11 @@
             hide();
             return;
         }
+        const sw = t.closest('[data-sp-swatch]');
+        if (sw) {
+            setCardColor(sw.dataset.spSwatch);
+            return;
+        }
         const rm = t.closest('[data-sp-remove]');
         if (rm) remove(rm.dataset.spRemove);
     });
@@ -372,6 +401,10 @@
         }
         if (!el.dataset || !el.dataset.spSet) return;
         const key = el.dataset.spSet;
+        if (key === 'cardColor') {
+            setCardColor(el.value);
+            return;
+        }
         const val = el.type === 'checkbox' ? el.checked : key === 'every' ? Number(el.value) : el.value;
         Meet.editScene((sc) => {
             sc.sponsorSet = Object.assign({}, DEF, sc.sponsorSet || {});

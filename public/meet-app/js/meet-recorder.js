@@ -508,8 +508,9 @@
             const S = Meet.stage;
             // a live video that is running keeps its size: the recording takes the same one
             if (live()) opts.quality = null;
-            if (opts.quality === '720') S.resize(1280, 720);
-            else if (opts.quality === '1080') S.resize(1920, 1080);
+            // the quality is the stage's short side: a portrait stage records 1080 x 1920
+            if (opts.quality === '720') S.resizeShort(720);
+            else if (opts.quality === '1080') S.resizeShort(1080);
             Meet.audio.resume();
             const title = (opts.title || (Meet.room.title || C.title || 'Meeting') + ' · ' + new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })).slice(0, 150);
             const startedAtMs = Math.round(Meet.now());
@@ -517,7 +518,7 @@
             const id = res.data.id;
             const mime = pickMime();
             const ext = /mp4/.test(mime) ? 'mp4' : 'webm';
-            const big = S.W * S.H >= 1920 * 1080;
+            const big = S.W * S.H >= 1080 * 1080;
             const videoBits = big ? 6000000 : 3500000, audioBits = 192000;
             const info = Rec.info = {
                 id, title, startedAtMs, width: S.W, height: S.H, mime, ext, state: 'recording',

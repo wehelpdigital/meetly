@@ -122,6 +122,68 @@
         } while (used.has(id));
         return id;
     };
+    /**
+     * A new stage shape (16:9 → 9:16 and so on): every source keeps its own shape in pixels and its place
+     * (near the left edge stays near the left edge, centred stays centred), all scaled by one factor so the
+     * old picture fits the new stage; a source that filled the stage (or its width or height) still does.
+     * Text keeps its size against the rest. The free layout's pictures move the same way. Inside an edit.
+     */
+    SC.reflow = function (sc, fromKey, toKey) {
+        const a = S.stageSize(1080, fromKey), b = S.stageSize(1080, toKey);
+        if (a.w === b.w && a.h === b.h) return;
+        const k = Math.min(b.w / a.w, b.h / a.h);
+        const along = (pos, size, oldLen, newLen, full) => {
+            if (full) return [pos, size];
+            let px = size * oldLen * k;
+            if (px > newLen) px = newLen;
+            const before = Math.max(0, pos), after = Math.max(0, 1 - pos - size);
+            const share = before + after > 1e-6 ? before / (before + after) : 0.5;
+            return [((newLen - px) * share) / newLen, px / newLen];
+        };
+        const fix = (r) => {
+            const fullW = r[2] >= 0.97, fullH = r[3] >= 0.97;
+            const [x, w] = along(r[0], r[2], a.w, b.w, fullW);
+            const [y, h] = along(r[1], r[3], a.h, b.h, fullH);
+            // a box that filled one way but not the other keeps its shape when it can
+            return [round(x), round(y), round(w), round(h)];
+        };
+        // each source remembers where it was in every shape it has been in: going back puts it back exactly
+        const from = fromKey || '16:9', to = toKey || '16:9';
+        for (const scene of SC.list(sc)) {
+            for (const it of scene.items || []) {
+                const now = [Number(it.x) || 0, Number(it.y) || 0, Number(it.w) || 0.1, Number(it.h) || 0.1];
+                const at = it.at && typeof it.at === 'object' ? it.at : {};
+                at[from] = it.t === 'text' && Number(it.s) ? now.concat(Number(it.s)) : now;
+                const back = Array.isArray(at[to]) && at[to].length >= 4 ? at[to] : null;
+                [it.x, it.y, it.w, it.h] = back ? back.slice(0, 4).map((v) => round(clamp(Number(v) || 0, -0.5, 1.5))) : fix(now);
+                if (it.t === 'text' && Number(it.s)) it.s = back && back[4] ? back[4] : round(clamp(Number(it.s) * (a.h * k) / b.h, 0.01, 0.6), 1000);
+                delete at[to];
+                it.at = at;
+            }
+            const st = scene.st;
+            if (st && st.free) st.free = shapeFree(st, from, to, fix);
+        }
+        if (sc.free) sc.free = shapeFree(sc, from, to, fix);
+    };
+    /** The free layout's boxes in the new shape: the ones it had there before, or moved to fit. */
+    function shapeFree(owner, from, to, fix) {
+        const at = owner.freeAt && typeof owner.freeAt === 'object' ? owner.freeAt : {};
+        at[from] = owner.free;
+        const back = at[to];
+        delete at[to];
+        owner.freeAt = at;
+        return back && typeof back === 'object' ? back : fixFree(owner.free, fix);
+    }
+    function fixFree(free, fix) {
+        const out = {};
+        for (const key of Object.keys(free || {})) {
+            const f = free[key];
+            if (!Array.isArray(f) || f.length < 4) continue;
+            out[key] = fix(f.slice(0, 4)).concat(f.slice(4));
+        }
+        return out;
+    }
+
     /** A copy of a scene (or a template) with new ids for it and its items. */
     SC.copyScene = function (src, sc, name) {
         const copy = JSON.parse(JSON.stringify(src));
@@ -169,7 +231,7 @@
      *   st.music.all: 1   that music keeps playing in scenes without music of their own
      *   ap: 1             (on music and clips) paused by a scene switch: plays again when its scene is back
      */
-    SC.OWN = ['layout', 'free', 'backdrop', 'bgImg', 'themeId', 'names', 'logo', 'overlays', 'music', 'media', 'banner'];
+    SC.OWN = ['layout', 'free', 'backdrop', 'bgImg', 'themeId', 'names', 'logo', 'overlays', 'music', 'media', 'banner', 'freeAt'];
     /** What a new scene starts with: the look of the scene it was made from (not its effects, music or media). */
     SC.LOOK = ['layout', 'free', 'backdrop', 'bgImg', 'themeId', 'names', 'logo'];
     const copyOf = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v, (k, x) => (k.charAt(0) === '_' ? undefined : x))));
@@ -670,7 +732,15 @@
     }
 
     function withShape(g, box, it, fn) {
-        if (it.rad) {
+        if (it.cir) {
+            // a masked circle (an ellipse when the box is not square)
+            g.save();
+            g.beginPath();
+            g.ellipse(box[0] + box[2] / 2, box[1] + box[3] / 2, box[2] / 2, box[3] / 2, 0, 0, Math.PI * 2);
+            g.clip();
+            fn();
+            g.restore();
+        } else if (it.rad) {
             g.save();
             S.rr(g, box[0], box[1], box[2], box[3], Math.min(box[2], box[3]) * clamp(Number(it.rad), 0, 0.5));
             g.clip();
@@ -680,7 +750,7 @@
             fn();
         }
     }
-    const tileOpts = (it, defFit) => ({ fit: it.fit || defFit, crop: it.crop, rad: it.rad !== undefined ? clamp(Number(it.rad), 0, 0.5) : undefined, names: it.nt === 0 ? false : undefined });
+    const tileOpts = (it, defFit) => ({ fit: it.fit || defFit, crop: it.crop, rad: it.rad !== undefined ? clamp(Number(it.rad), 0, 0.5) : undefined, names: it.nt === 0 ? false : undefined, circle: it.cir ? true : undefined });
 
     /**
      * Who and what has its own box in this scene (a People box leaves them

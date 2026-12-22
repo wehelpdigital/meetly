@@ -41,7 +41,9 @@
     Cast.supported = () => Meet.canEncode() && !Meet.mobile && typeof OffscreenCanvas === 'function';
     Cast.running = () => Cast.state === 'starting' || Cast.state === 'live' || Cast.state === 'stopping';
 
+    // 720p in the stage's shape (1280 x 720, or 720 x 1280 for a portrait stage), fixed when a take starts
     const SIZE = { w: 1280, h: 720, kbps: 1800 };
+    const takeSize = () => (Meet.stage && Meet.stage.stageSize ? Object.assign({}, SIZE, Meet.stage.stageSize(720)) : SIZE);
     const LOWEST_KBPS = 450;
     /** Seconds of one piece at least (a keyframe comes every 2). */
     const PIECE_SECONDS = 1.5;
@@ -92,7 +94,7 @@
     class Take extends Meet.StageEncoder {
         /** d: what the server's "start" answered; kbps: the bitrate to begin with. */
         constructor(d, kbps) {
-            super(SIZE);
+            super(takeSize());
             this.kbps = kbps;
             this.scales = true; // the stage may be 1080p: for the recording, or for Facebook and YouTube
             this.no = d.take;

@@ -359,6 +359,60 @@
             this.slow = 0;
             this.mask = null;     // the latest mask from the worker: {conf, mw, mh}
             this.segBusy = false; // a frame is with the worker
+            // a real green (or blue) screen behind the person: the colour is keyed out instead of the
+            // segmenter finding the person (sharper hair, lighter on the computer). {on, color: [r, g, b], sim: 0..1}
+            this.chroma = { on: false, color: [0, 177, 64], sim: 0.16 };
+            this.ckC = null;
+        }
+        /** Keying by colour, when a picture goes behind a person in front of a real green screen. */
+        keyed() {
+            return !!(this.chroma && this.chroma.on && this.bg.mode === 'image');
+        }
+        /**
+         * The mask of a real green screen: how far each pixel's colour (Cb, Cr: hue without brightness,
+         * so the screen's shadows still count) is from the screen's, at 480 px wide and scaled up.
+         */
+        chromaMask(v, W, H) {
+            const mw = 480, mh = Math.max(2, Math.round(480 * H / W));
+            if (!this.ckC) {
+                this.ckC = document.createElement('canvas');
+                this.ckG = this.ckC.getContext('2d', { willReadFrequently: true });
+            }
+            if (this.ckC.width !== mw || this.ckC.height !== mh) {
+                this.ckC.width = mw;
+                this.ckC.height = mh;
+                this.ckConf = new Float32Array(mw * mh);
+            }
+            this.ckG.drawImage(v, 0, 0, mw, mh);
+            const d = this.ckG.getImageData(0, 0, mw, mh).data, conf = this.ckConf;
+            const [kr, kg, kb] = this.chroma.color;
+            const kcb = -0.168736 * kr - 0.331264 * kg + 0.5 * kb, kcr = 0.5 * kr - 0.418688 * kg - 0.081312 * kb;
+            const sim = clamp(Number(this.chroma.sim) || 0.16, 0.04, 0.45) * 255, soft = 0.1 * 255;
+            for (let i = 0, n = mw * mh; i < n; i++) {
+                const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+                const cb = -0.168736 * r - 0.331264 * g + 0.5 * b - kcb, cr = 0.5 * r - 0.418688 * g - 0.081312 * b - kcr;
+                const dist = Math.sqrt(cb * cb + cr * cr);
+                const a = clamp((dist - sim) / soft, 0, 1);
+                conf[i] = 0.38 + a * 0.42; // compose's edge curve maps 0.38..0.80 to clear..solid
+            }
+            return { conf, mw, mh };
+        }
+        /** The screen's colour, read from the frame's top corners (where the screen nearly always is). */
+        sampleChroma(v) {
+            const W = v.videoWidth, H = v.videoHeight;
+            if (!W || !H) return null;
+            const c = document.createElement('canvas');
+            c.width = 64;
+            c.height = 36;
+            const g = c.getContext('2d', { willReadFrequently: true });
+            g.drawImage(v, 0, 0, 64, 36);
+            const pts = [];
+            for (const [x0, y0] of [[1, 1], [55, 1], [1, 10], [55, 10]]) {
+                const d = g.getImageData(x0, y0, 8, 8).data;
+                for (let i = 0; i < d.length; i += 4) pts.push([d[i], d[i + 1], d[i + 2]]);
+            }
+            const avg = [0, 1, 2].map((k) => Math.round(pts.reduce((s, p) => s + p[k], 0) / pts.length));
+            return avg;
         }
         setSource(track) {
             this.video.srcObject = track ? new MediaStream([track]) : null;
@@ -476,6 +530,11 @@
             this.grade = (this.filter && this.filter.look && this.filter.look.css) || '';
             const look = [touch, this.grade].filter(Boolean).join(' ') || 'none';
             const cam = this.smoothed(v, W, H);
+            if (this.keyed()) {
+                const m = this.chromaMask(v, W, H);
+                this.compose(cam, W, H, m.conf, m.mw, m.mh, look);
+                return;
+            }
             if (this.bg.mode === 'none' || !seg) {
                 drawLook(g, cam, 0, 0, W, H, look);
                 if (this.bg.mode !== 'none' && !seg) loadSegmenter().catch(() => null);
@@ -609,9 +668,9 @@
     const prefKey = 'meet:prefs';
     function loadPrefs() {
         try {
-            return Object.assign({ micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, smooth: 0, filter: '', noise: true, hearFx: true }, JSON.parse(localStorage.getItem(prefKey) || '{}'));
+            return Object.assign({ micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, smooth: 0, filter: '', noise: true, hearFx: true, chroma: null }, JSON.parse(localStorage.getItem(prefKey) || '{}'));
         } catch (e) {
-            return { micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, smooth: 0, filter: '', noise: true, hearFx: true };
+            return { micId: '', camId: '', spkId: '', bg: { mode: 'none' }, light: 0, smooth: 0, filter: '', noise: true, hearFx: true, chroma: null };
         }
     }
 
@@ -854,7 +913,7 @@
             const label = bg.mode === 'image' ? ((bg.key && Meet.BACKGROUNDS && Meet.BACKGROUNDS[bg.key] && Meet.BACKGROUNDS[bg.key].label) || 'your picture') : 'the blur';
             prepStart('bg', ask, label);
             try {
-                await warmSegmenter(p.video);
+                if (!(p.chroma.on && bg.mode === 'image')) await warmSegmenter(p.video); // a real green screen needs no segmenter
                 if (bg.mode === 'image') {
                     if (bg.img) {
                         img = bg.img;
@@ -887,6 +946,32 @@
         syncAfterProc(was);
         return true;
     };
+    /**
+     * A real green (or blue) screen behind me: o = {on, color: '#rrggbb' | 'auto' (read from the picture's
+     * top corners), sim: 0..1 how much colour around the screen's counts as the screen}.
+     */
+    M.setChroma = async function (o) {
+        const p = M.proc, cur = p.chroma;
+        const next = Object.assign({}, cur, o || {});
+        if (o && o.color === 'auto') next.color = p.sampleChroma(p.video) || cur.color;
+        else if (o && typeof o.color === 'string') {
+            const m = /^#?([0-9a-f]{6})$/i.exec(o.color);
+            if (m) next.color = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+        }
+        next.sim = clamp(Number(next.sim) || 0.16, 0.04, 0.45);
+        next.on = !!next.on;
+        const was = p.active();
+        p.chroma = next;
+        M.prefs.chroma = { on: next.on, color: next.color, sim: next.sim };
+        M.savePrefs();
+        p.fresh();
+        // keying off again with a picture behind: the segmenter takes over (it gets ready first)
+        if (!next.on && p.bg.mode === 'image' && !seg) await warmSegmenter(p.video).catch(() => null);
+        syncAfterProc(was);
+        Meet.emit('local-state');
+        return true;
+    };
+    if (M.prefs.chroma && Array.isArray(M.prefs.chroma.color)) M.proc.chroma = Object.assign(M.proc.chroma, M.prefs.chroma);
     /** A fun filter (a Meet.filters key) or null for none; a face filter's model gets ready first. */
     M.setFilter = async function (key) {
         const FX = Meet.filters, p = M.proc;

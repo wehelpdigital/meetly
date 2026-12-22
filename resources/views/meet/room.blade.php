@@ -41,12 +41,6 @@
     @if ($jb)
     <style>
         body.mt-body.mt-branded { background: radial-gradient(1100px 680px at 85% -15%, color-mix(in srgb, {{ $jb['primary'] }} 42%, transparent) 0%, transparent 60%), radial-gradient(800px 500px at -10% 110%, color-mix(in srgb, {{ $jb['accent'] }} 18%, transparent) 0%, transparent 60%), var(--mt-bg); }
-        .mt-branded #mtJoinBtn, .mt-branded #mtRejoin { background: {{ $jb['primary'] }}; color: {{ $jb['primaryInk'] }}; box-shadow: 0 10px 24px -12px color-mix(in srgb, {{ $jb['primary'] }} 90%, transparent); }
-        @if ($jb['primaryInk'] === '#FFFFFF')
-        {{-- a little deeper than the brand colour, so the main button is solid, not pale, behind its white text --}}
-        .mt-branded #mtJoinBtn, .mt-branded #mtRejoin { background: oklch(from {{ $jb['primary'] }} calc(l - .07) c h); }
-        @endif
-        .mt-branded #mtJoinBtn:hover, .mt-branded #mtRejoin:hover { filter: brightness(1.08); }
         .mt-brand-top { display: inline-flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 19px; letter-spacing: -.02em; min-width: 0; }
         .mt-brand-top img { max-height: 40px; max-width: 180px; object-fit: contain; }
         .mt-brand-top span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

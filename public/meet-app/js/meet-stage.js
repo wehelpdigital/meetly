@@ -20,6 +20,8 @@
  *          timer: {label, until (server ms), dur}|null, backdrop: brand|dark|light|bg:<key>|img,
  *          bgImg: {src, mid?: library id, dim?: 0..0.8} the host's own backdrop picture (uploaded, or from the library),
  *          music, media: [...], themeId,
+ *          canvas: 16:9|9:16|1:1|4:5|4:3 the stage's shape (Studio › Canvas; landscape when missing): every browser
+ *                sizes its stage to it, and the recording, the live video and the webinar broadcast follow,
  *          sponsors, sponsorSet, sponsor: the sponsors' logos and the one on screen (meet-sponsors.js),
  *          ctas: calls to action (subscribe, like, comment, follow...) and when they show (meet-cta.js),
  *          product, productLook: the product on screen, with its price and link, and how the next one looks (meet-products.js),
@@ -53,6 +55,33 @@
         hitboxes: [],         // [{key, kind, name, rect, box, free, keep, circle}] what is drawn where (the last is on top)
         drag: null,           // {key, box, f: [x, y, w, h]} a picture this host is dragging (meet-arrange.js)
     };
+
+    // ------------------------------------------------------------------
+    // The stage's shape: landscape, portrait (phones), square...
+    // ------------------------------------------------------------------
+
+    const RATIOS = { '16:9': [16, 9], '9:16': [9, 16], '1:1': [1, 1], '4:5': [4, 5], '4:3': [4, 3] };
+    S.CANVASES = [
+        ['16:9', 'Landscape 16:9', 'YouTube, Facebook videos, a big screen'],
+        ['9:16', 'Portrait 9:16', 'TikTok, Reels, Shorts, Stories'],
+        ['1:1', 'Square 1:1', 'Facebook and Instagram posts'],
+        ['4:5', 'Portrait 4:5', 'Instagram and Facebook feeds'],
+        ['4:3', 'Classic 4:3', 'Slides, older screens'],
+    ];
+    /** The stage's shape key (its JSON's canvas, landscape when missing). */
+    S.canvasKey = (sc) => {
+        const k = (sc || S.scene || {}).canvas;
+        return RATIOS[k] ? k : '16:9';
+    };
+    /** The stage's size for a shape, its short side being $short px (720 or 1080): {w, h}, even numbers for the encoders. */
+    S.stageSize = function (short, key) {
+        const [a, b] = RATIOS[key || S.canvasKey()] || RATIOS['16:9'];
+        const even = (v) => Math.round(v / 2) * 2;
+        return a >= b ? { w: even(short * a / b), h: short } : { w: short, h: even(short * b / a) };
+    };
+    /** The short side of the stage now (720 or 1080: the size the room chose). */
+    S.short = () => Math.min(S.W, S.H);
+    S.portrait = () => S.H > S.W * 1.05;
 
     S.defaultScene = function () {
         return {
@@ -192,6 +221,34 @@
     // ------------------------------------------------------------------
     // Layouts: target rectangles (px) for each visible source
     // ------------------------------------------------------------------
+
+    /**
+     * A grid that fills a portrait or square stage: the rows and columns that leave the least empty, each tile
+     * kept between 3:4 and 16:9 (a camera is cropped to it), centred.
+     */
+    function fillRects(n, x0, y0, aw, ah, gap) {
+        if (!n) return [];
+        let best = null;
+        for (let cols = 1; cols <= n; cols++) {
+            const rows = Math.ceil(n / cols);
+            let w = (aw - gap * (cols - 1)) / cols, h = (ah - gap * (rows - 1)) / rows;
+            if (w / h > 16 / 9) w = h * 16 / 9;
+            if (w / h < 3 / 4) h = w * 4 / 3;
+            const area = w * h * n;
+            if (!best || area > best.area + 1) best = { cols, rows, w, h, area };
+        }
+        const { cols, rows, w, h } = best;
+        const rects = [];
+        const totalH = rows * h + (rows - 1) * gap;
+        for (let i = 0; i < n; i++) {
+            const r = Math.floor(i / cols);
+            const inRow = r === rows - 1 ? n - r * cols : cols;
+            const rowW = inRow * w + (inRow - 1) * gap;
+            const c = i - r * cols;
+            rects.push([x0 + (aw - rowW) / 2 + c * (w + gap), y0 + (ah - totalH) / 2 + r * (h + gap), w, h]);
+        }
+        return rects;
+    }
 
     function gridRects(n, x0, y0, aw, ah, gap, aspect) {
         let best = null;
@@ -343,7 +400,9 @@
         opts = opts || {};
         const ox = box ? box[0] : 0, oy = box ? box[1] : 0;
         const W = box ? box[2] : S.W, H = box ? box[3] : S.H;
-        const m = Math.round(H * 0.035), gap = Math.round(H * 0.018);
+        const short = Math.min(W, H), m = Math.round(short * 0.035), gap = Math.round(short * 0.018);
+        const wide = W >= H * 1.25; // a landscape stage: 16:9 tiles; portrait or square: tiles shaped to fill it
+        const grid = (n, x0, y0, aw, ah) => (wide ? gridRects(n, x0, y0, aw, ah, gap, 16 / 9) : fillRects(n, x0, y0, aw, ah, gap));
         // devices float over the layout (in Free every picture is placed by the host)
         const devices = (opts.layout || S.scene.layout || 'auto') === 'free' ? [] : list.filter(isDevice);
         const rest = devices.length ? list.filter((s) => !isDevice(s)) : list;
@@ -357,10 +416,17 @@
         const AH = H - 2 * m - top;
         if (mode === 'grid' || !cams.length && !shows.length) {
             const all = cams.concat(shows);
-            gridRects(all.length, m, m, W - 2 * m, AH, gap, 16 / 9).forEach((r, i) => rects.set(all[i].key, r));
+            grid(all.length, m, m, W - 2 * m, AH).forEach((r, i) => rects.set(all[i].key, r));
         } else if (mode === 'side') {
-            const n = cams.length, w = (W - 2 * m - gap * (n - 1)) / n;
-            cams.forEach((c, i) => rects.set(c.key, [m + i * (w + gap), m, w, AH]));
+            const n = cams.length;
+            if (wide) {
+                const w = (W - 2 * m - gap * (n - 1)) / n;
+                cams.forEach((c, i) => rects.set(c.key, [m + i * (w + gap), m, w, AH]));
+            } else {
+                // portrait: one above the other
+                const h = (AH - gap * (n - 1)) / n;
+                cams.forEach((c, i) => rects.set(c.key, [m, m + i * (h + gap), W - 2 * m, h]));
+            }
             shows.forEach((s) => rects.set(s.key, null));
         } else if (mode === 'solo' || mode === 'speaker') {
             const fk = focusKey(cams) || (shows[0] && shows[0].key);
@@ -369,10 +435,17 @@
                 rects.set(fk, [0, 0, W, H - top]);
                 others.forEach((o) => rects.set(o.key, null));
             } else {
-                const stripH = Math.min(H * 0.2, (W - 2 * m) / Math.max(others.length, 4) * 9 / 16);
+                const stripH = wide ? Math.min(H * 0.2, (W - 2 * m) / Math.max(others.length, 4) * 9 / 16) : Math.min(H * 0.22, (W - 2 * m) / Math.min(Math.max(others.length, 2), 3));
                 rects.set(fk, [m, m, W - 2 * m, AH - stripH - gap]);
-                gridRects(others.length, m, m + AH - stripH, W - 2 * m, stripH, gap, 16 / 9).forEach((r, i) => rects.set(others[i].key, r));
+                grid(others.length, m, m + AH - stripH, W - 2 * m, stripH).forEach((r, i) => rects.set(others[i].key, r));
             }
+        } else if (mode === 'screen' && !wide) {
+            // portrait or square: the screen on top, the people under it
+            const main = shows[0];
+            const rest = cams.concat(shows.slice(1));
+            const topH = rest.length ? Math.round(AH * (S.portrait() ? 0.5 : 0.62)) : AH;
+            rects.set(main.key, [m, m, W - 2 * m, topH]);
+            if (rest.length) grid(rest.length, m, m + topH + gap, W - 2 * m, AH - topH - gap).forEach((r, i) => rects.set(rest[i].key, r));
         } else if (mode === 'screen') {
             const main = shows[0];
             const side = cams.concat(shows.slice(1));
@@ -388,7 +461,7 @@
             const main = shows[0];
             rects.set(main.key, [0, 0, W, H - top]);
             const fk = focusKey(cams);
-            const bw = W * 0.22, bh = bw * 9 / 16;
+            const bw = wide ? W * 0.22 : Math.min(W, H) * 0.36, bh = bw * 9 / 16;
             cams.forEach((c) => rects.set(c.key, c.key === fk ? [W - m - bw, H - top - m - bh, bw, bh] : null));
             shows.slice(1).forEach((s) => rects.set(s.key, null));
         } else if (mode === 'free') {
@@ -806,45 +879,243 @@
     S.drawLowers = drawLowers;
     S.drawOverlays = drawOverlays;
 
-    /** The banner, across the bottom, or in box ([x, y, w, h] px: a Studio "Banner" source). */
+    /**
+     * The banner, across the bottom, or in box ([x, y, w, h] px: a Studio "Banner" source).
+     * banner = {text, mode: bar|ticker, start, tag?: a short label in its own box ("LIVE"), style?: BANNER_STYLES,
+     *           anim?: BANNER_ANIMS (how it comes in, and the same way out), loop?: BANNER_LOOPS (while it shows),
+     *           speed?: s|m|f (a ticker's), out?: stage seconds it started to leave (Hide plays the way out)}
+     */
+    const BANNER_ANIMS = [['rise', 'Rise up'], ['drop', 'Drop and bounce'], ['slide-l', 'Slide from the left'], ['slide-r', 'Slide from the right'],
+        ['wipe', 'Wipe across'], ['split', 'Open from the middle'], ['pop', 'Pop'], ['flip', 'Flip'], ['fade', 'Fade'],
+        ['unfold', 'Unfold from the tag'], ['type', 'Typewriter'], ['glitch', 'Glitch'], ['zoom', 'Zoom in'], ['blinds', 'Blinds']];
+    const BANNER_STYLES = [['solid', 'Brand colour'], ['gradient', 'Gradient'], ['light', 'Light'], ['glass', 'Dark glass'], ['pill', 'Floating pill'], ['news', 'Newsroom'], ['neon', 'Neon']];
+    const BANNER_LOOPS = [['none', 'Nothing'], ['shine', 'Shine'], ['pulse', 'Pulse'], ['glow', 'Glow'], ['breathe', 'Breathe'], ['dots', 'Moving dots']];
+    S.BANNER_ANIMS = BANNER_ANIMS;
+    S.BANNER_STYLES = BANNER_STYLES;
+    S.BANNER_LOOPS = BANNER_LOOPS;
+    const BANNER_IN = 0.6, BANNER_OUT = 0.5;
+    const backOut = (p) => 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2);
+    function bounceOut(p) {
+        const n = 7.5625, d = 2.75;
+        if (p < 1 / d) return n * p * p;
+        if (p < 2 / d) return n * (p -= 1.5 / d) * p + 0.75;
+        if (p < 2.5 / d) return n * (p -= 2.25 / d) * p + 0.9375;
+        return n * (p -= 2.625 / d) * p + 0.984375;
+    }
+    /** Where the banner is in its way in (0 → 1) and out (1 → 0) at t; null once it has gone. */
+    function bannerPhase(b, t) {
+        const kIn = clamp((t - (b.start || 0)) / BANNER_IN, 0, 1);
+        if (b.out == null) return kIn;
+        const kOut = clamp((t - b.out) / BANNER_OUT, 0, 1);
+        return kOut >= 1 ? null : Math.min(kIn, 1 - kOut);
+    }
+    S.bannerShowing = (t) => {
+        const b = S.scene.banner;
+        return !!(b && b.text && bannerPhase(b, t == null ? Meet.stageT() : t) !== null);
+    };
     function drawBanner(g, t, box) {
         const b = S.scene.banner;
         if (!b || !b.text) return;
+        const k = bannerPhase(b, t);
+        if (k === null) return;
         const th = S.theme(), c = th.colors || {};
-        const x0 = box ? box[0] : 0, W = box ? box[2] : S.W;
-        const bh = box ? box[3] : S.H * 0.075, y = box ? box[1] : S.H - bh;
-        const k = clamp((t - (b.start || 0)) / 0.5, 0, 1);
+        const primary = c.primary || '#6E5BFF', accent = c.accent || '#FF5C4D';
+        const style = b.style || 'solid', anim = b.anim || 'rise', loop = b.loop || 'none';
+        const pill = style === 'pill' && !box;
+        let x0 = box ? box[0] : 0, W = box ? box[2] : S.W;
+        let bh = box ? box[3] : S.H * 0.075, y = box ? box[1] : S.H - bh;
+        if (pill) {
+            // a rounded bar that floats a little above the bottom, not edge to edge
+            bh = S.H * 0.07;
+            W = S.W * 0.84;
+            x0 = (S.W - W) / 2;
+            y = S.H - bh - S.H * 0.03;
+        }
+        const leaving = b.out != null && t >= b.out;
+        const p = k, e = ease(p);
+        const showT = Math.max(0, t - (b.start || 0));
         g.save();
-        g.globalAlpha *= k;
         if (box) {
             g.beginPath();
-            g.rect(x0, y, W, bh);
+            g.rect(box[0], box[1], box[2], box[3]);
             g.clip();
         }
-        g.translate(0, (1 - ease(k)) * bh);
-        g.fillStyle = c.primary || '#6E5BFF';
-        g.fillRect(x0, y, W, bh);
-        g.fillStyle = c.accent || '#FF5C4D';
-        g.fillRect(x0, y, W, Math.max(2, bh * 0.06));
+        // ---- how it comes in (and goes out, the same way back)
+        let alpha = 1;
+        const cx = x0 + W / 2, cy = y + bh / 2;
+        switch (anim) {
+            case 'drop': g.translate(0, -(1 - (leaving ? e : bounceOut(p))) * bh * 2.2); alpha = Math.min(1, p * 3); break;
+            case 'slide-l': g.translate(-(1 - e) * (W + x0), 0); break;
+            case 'slide-r': g.translate((1 - e) * (S.W - x0), 0); break;
+            case 'wipe': g.beginPath(); g.rect(x0, y - bh, W * e, bh * 3); g.clip(); break;
+            case 'split': g.beginPath(); g.rect(cx - (W / 2) * e, y - bh, W * e, bh * 3); g.clip(); break;
+            case 'pop': {
+                const sc = leaving ? 0.7 + 0.3 * e : Math.max(0.01, backOut(p) * 0.3 + 0.7 * Math.min(1, p * 1.2));
+                g.translate(cx, cy); g.scale(sc, sc); g.translate(-cx, -cy); alpha = Math.min(1, p * 2.5); break;
+            }
+            case 'flip': g.translate(cx, cy); g.scale(1, Math.max(0.01, e)); g.translate(-cx, -cy); alpha = Math.min(1, p * 2); break;
+            case 'fade': alpha = e; break;
+            case 'zoom': { const sc = 1.6 - 0.6 * e; g.translate(cx, cy); g.scale(sc, sc); g.translate(-cx, -cy); alpha = e; break; }
+            case 'blinds': {
+                g.beginPath();
+                const n = 8, sw = W / n;
+                for (let i = 0; i < n; i++) g.rect(x0 + i * sw, y - bh, sw * e, bh * 3);
+                g.clip();
+                break;
+            }
+            case 'unfold': {
+                // the tag (or a square) first, then the bar opens out of it
+                const tagW = bh * 1.1;
+                const open = clamp((p - 0.35) / 0.65, 0, 1);
+                g.beginPath(); g.rect(x0, y - bh, tagW + (W - tagW) * ease(open), bh * 3); g.clip();
+                alpha = Math.min(1, p * 3);
+                break;
+            }
+            case 'glitch': {
+                alpha = Math.min(1, p * 2);
+                if (p < 1 || (showT < 1.2 && !leaving)) {
+                    const j = (1 - p) * bh * 0.5 + (showT < 1.2 ? bh * 0.06 : 0);
+                    g.translate((Math.sin(t * 91) * 0.5 + Math.sin(t * 37)) * j, Math.sin(t * 53) * j * 0.3);
+                }
+                break;
+            }
+            case 'type': alpha = Math.min(1, p * 4); break;
+            default: g.translate(0, (1 - e) * bh); alpha = e; // rise
+        }
+        g.globalAlpha *= alpha;
+        // ---- the bar
+        const breathe = loop === 'breathe' ? 1 + Math.sin(showT * 2.4) * 0.012 : 1;
+        if (breathe !== 1) {
+            g.translate(cx, cy); g.scale(breathe, breathe); g.translate(-cx, -cy);
+        }
+        const rad = pill ? bh / 2 : style === 'neon' ? bh * 0.18 : 0;
+        const barPath = () => {
+            if (rad) rr(g, x0, y, W, bh, rad);
+            else {
+                g.beginPath();
+                g.rect(x0, y, W, bh);
+            }
+        };
+        let ink = c.text || '#ffffff';
+        g.save();
+        if (loop === 'glow' || style === 'neon') {
+            g.shadowColor = style === 'neon' ? accent : primary;
+            g.shadowBlur = bh * (0.35 + (loop === 'glow' ? 0.25 * (1 + Math.sin(showT * 3)) : 0));
+        } else if (pill) {
+            g.shadowColor = 'rgba(0,0,0,.35)';
+            g.shadowBlur = bh * 0.4;
+            g.shadowOffsetY = bh * 0.08;
+        }
+        barPath();
+        if (style === 'gradient') {
+            const gr = g.createLinearGradient(x0, 0, x0 + W, 0);
+            gr.addColorStop(0, primary);
+            gr.addColorStop(1, accent);
+            g.fillStyle = gr;
+        } else if (style === 'light') {
+            g.fillStyle = '#ffffff';
+            ink = '#0f1024';
+        } else if (style === 'glass' || style === 'neon') {
+            g.fillStyle = 'rgba(12,13,30,0.82)';
+            ink = '#ffffff';
+        } else if (style === 'news') {
+            g.fillStyle = '#ffffff';
+            ink = '#0f1024';
+        } else g.fillStyle = primary;
+        g.fill();
+        g.restore();
+        g.save();
+        barPath();
+        g.clip();
+        if (style === 'neon') {
+            g.lineWidth = Math.max(2, bh * 0.05);
+            g.strokeStyle = accent;
+            rr(g, x0 + g.lineWidth / 2, y + g.lineWidth / 2, W - g.lineWidth, bh - g.lineWidth, Math.max(0, rad - g.lineWidth / 2));
+            g.stroke();
+        } else if (style === 'glass') {
+            g.fillStyle = accent;
+            g.fillRect(x0, y, Math.max(3, bh * 0.09), bh);
+        } else if (style === 'news') {
+            g.fillStyle = primary;
+            g.fillRect(x0, y + bh * 0.86, W, bh * 0.14);
+        } else if (!pill) {
+            // the accent strip along the top; it pulses with "Pulse"
+            const strip = Math.max(2, bh * (loop === 'pulse' ? 0.06 + 0.05 * (0.5 + 0.5 * Math.sin(showT * 4)) : 0.06));
+            g.fillStyle = style === 'light' ? primary : accent;
+            g.fillRect(x0, y, W, strip);
+        }
+        if (loop === 'pulse' && (pill || style === 'glass' || style === 'news' || style === 'neon')) {
+            g.save();
+            g.globalAlpha *= 0.18 * (0.5 + 0.5 * Math.sin(showT * 4));
+            g.fillStyle = '#ffffff';
+            g.fillRect(x0, y, W, bh);
+            g.restore();
+        }
+        // ---- the tag: a short label in its own box at the start ("LIVE", "BREAKING")
+        let left = x0 + (pill ? bh * 0.45 : 0);
+        const tag = String(b.tag || '').trim().toUpperCase();
+        if (tag) {
+            g.font = font(800, bh * 0.36, th.headingFont);
+            const tw = g.measureText(tag).width + bh * 0.7;
+            g.fillStyle = style === 'gradient' || style === 'solid' ? (style === 'gradient' ? '#0f1024' : accent) : accent;
+            if (pill) {
+                rr(g, x0 + bh * 0.14, y + bh * 0.14, tw, bh * 0.72, bh * 0.36);
+                g.fill();
+            } else g.fillRect(x0, y, tw, bh);
+            g.fillStyle = '#ffffff';
+            g.textAlign = 'center';
+            g.textBaseline = 'middle';
+            g.fillText(tag, (pill ? x0 + bh * 0.14 : x0) + tw / 2, y + bh * 0.54);
+            left = (pill ? x0 + bh * 0.14 : x0) + tw + bh * 0.3;
+        }
+        // ---- the words
         g.font = font(700, bh * 0.42, th.headingFont);
-        g.fillStyle = c.text || '#ffffff';
+        g.fillStyle = ink;
         g.textBaseline = 'middle';
+        const right = x0 + W - (pill ? bh * 0.45 : 0);
         if (b.mode === 'ticker') {
             const text = b.text + '     •     ';
             const tw = g.measureText(text).width;
-            const speed = S.W * 0.07;
-            let x = x0 - (((t - (b.start || 0)) * speed) % tw);
+            const speed = S.W * ({ s: 0.04, m: 0.07, f: 0.12 }[b.speed] || 0.07);
             g.save();
             g.beginPath();
-            g.rect(x0, y, W, bh);
+            g.rect(left, y, right - left, bh);
             g.clip();
             g.textAlign = 'left';
-            for (; x < x0 + W; x += tw) g.fillText(text, x, y + bh * 0.55);
+            let x = left - ((showT * speed) % tw);
+            for (; x < right; x += tw) g.fillText(text, x, y + bh * 0.55);
             g.restore();
         } else {
+            let text = b.text;
+            if (anim === 'type' && !leaving) text = text.slice(0, Math.floor(clamp((showT - 0.15) / Math.max(0.6, text.length * 0.045), 0, 1) * text.length));
             g.textAlign = 'center';
-            g.fillText(b.text, x0 + W / 2, y + bh * 0.55, W * 0.92);
+            const mid = tag ? (left + right) / 2 : x0 + W / 2;
+            g.fillText(text, mid, y + bh * 0.55, (right - left) * 0.94);
+            if (anim === 'type' && !leaving && text.length < b.text.length && Math.floor(showT * 3) % 2 === 0) {
+                const w = Math.min(g.measureText(text).width, (right - left) * 0.94);
+                g.fillRect(mid + w / 2 + bh * 0.06, y + bh * 0.28, Math.max(2, bh * 0.05), bh * 0.5);
+            }
         }
+        // ---- while it shows: a shine that sweeps across, or moving dots along the bottom edge
+        if (loop === 'shine') {
+            const period = 3.2, sp = (showT % period) / period;
+            const sx = x0 - W * 0.3 + sp * W * 1.6;
+            const gr = g.createLinearGradient(sx - bh * 2, 0, sx + bh * 2, 0);
+            gr.addColorStop(0, 'rgba(255,255,255,0)');
+            gr.addColorStop(0.5, 'rgba(255,255,255,0.35)');
+            gr.addColorStop(1, 'rgba(255,255,255,0)');
+            g.fillStyle = gr;
+            g.fillRect(x0, y, W, bh);
+        } else if (loop === 'dots') {
+            const n = 18, gap = W / n, off = (showT * S.W * 0.05) % gap;
+            g.fillStyle = style === 'light' || style === 'news' ? primary : 'rgba(255,255,255,0.55)';
+            for (let i = -1; i <= n; i++) {
+                g.beginPath();
+                g.arc(x0 + i * gap + off, y + bh * 0.92, Math.max(1.2, bh * 0.035), 0, TAU);
+                g.fill();
+            }
+        }
+        g.restore();
         g.restore();
     }
     S.drawBanner = drawBanner;
@@ -1391,6 +1662,18 @@
         S.H = S.canvas.height = h;
         S.tiles.clear();
         lastSig = '';
+        Meet.emit('stage-size', { w, h });
+    };
+    /** The stage at its short side ($short: 720 or 1080) in the scene's shape. */
+    S.resizeShort = function (short) {
+        const d = S.stageSize(short);
+        S.resize(d.w, d.h);
+    };
+    /** The scene's shape changed (here or by a host): this browser's stage takes it, at the same quality. */
+    S.followCanvas = function () {
+        if (!S.canvas) return;
+        const d = S.stageSize(S.short());
+        if (d.w !== S.W || d.h !== S.H) S.resize(d.w, d.h);
     };
     S.mount = function (canvas, w, h) {
         S.canvas = canvas;
@@ -1458,6 +1741,7 @@
         S.scene = next;
         Meet.music.apply(next.music);
         Meet.applyMedia(next.media);
+        S.followCanvas();
         Meet.emit('scene-applied', next);
     };
 

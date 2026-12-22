@@ -227,7 +227,7 @@
         html += tile({ mode: 'blur-strong' }, 'Strong blur', '<i class="bx bxs-droplet"></i>');
         for (const key of Object.keys(bgs)) html += tile({ mode: 'image', key }, bgs[key].label, '<canvas data-thumb="' + esc(key) + '" width="160" height="90"></canvas>');
         html += '<label class="mt-bgtile mt-bgupload" title="Use your own picture (stays on this computer)"><i class="bx bx-upload"></i><span>My picture</span><input type="file" accept="image/*" hidden></label>';
-        box.innerHTML = '<div class="mt-bggrid">' + html + '</div><div class="mt-bgstatus" hidden><i class="bx bx-loader-alt bx-spin"></i> Starting the background effect…</div>';
+        box.innerHTML = chromaControls() + '<div class="mt-bggrid">' + html + '</div><div class="mt-bgstatus" hidden><i class="bx bx-loader-alt bx-spin"></i> Starting the background effect…</div>';
         const colors = Meet.brandColors();
         qsa('canvas[data-thumb]', box).forEach((c) => {
             if (Meet.paintBackgroundThumbAsync) {
@@ -242,6 +242,48 @@
         });
         if (cur.mode === 'image' && cur.img && !cur.key) qs('.mt-bgupload', box).classList.add('active');
     }
+    /** "I have a real green screen": the colour behind me is swapped for the picture I pick (no segmenter). */
+    function chromaControls() {
+        const ck = M.proc.chroma || {};
+        const hex = '#' + (ck.color || [0, 177, 64]).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+        const isBlue = (ck.color || [])[2] > (ck.color || [])[1];
+        return '<div class="mt-chroma' + (ck.on ? ' is-on' : '') + '">'
+            + '<div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="mtChromaOn" data-chroma="on"' + (ck.on ? ' checked' : '') + '>'
+            + '<label class="form-check-label" for="mtChromaOn"><b>I have a real green screen</b></label></div>'
+            + '<div class="mt-chroma-opts"' + (ck.on ? '' : ' hidden') + '>'
+            + '<div class="mt-chroma-row"><span class="small text-secondary">Its colour</span>'
+            + '<button type="button" class="mt-chip' + (!isBlue ? ' active' : '') + '" data-chroma="green"><span class="mt-chroma-dot" style="background:#00b140"></span>Green</button>'
+            + '<button type="button" class="mt-chip' + (isBlue ? ' active' : '') + '" data-chroma="blue"><span class="mt-chroma-dot" style="background:#0047bb"></span>Blue</button>'
+            + '<button type="button" class="mt-chip" data-chroma="auto" title="Reads the colour from the top corners of your camera"><i class="bx bx-target-lock"></i>Read it from my camera</button>'
+            + '<span class="mt-chroma-dot is-now" style="background:' + hex + '" title="The colour being keyed out"></span></div>'
+            + '<label class="small text-secondary d-block mt-1" for="mtChromaSim">How much is keyed out</label>'
+            + '<input type="range" class="form-range" id="mtChromaSim" data-chroma="sim" min="0.06" max="0.4" step="0.01" value="' + (ck.sim || 0.16) + '">'
+            + '<div class="small text-secondary">Pick a picture below: it takes the screen’s place. More light on the screen and less of its colour on you gives the cleanest edges.</div>'
+            + '</div></div>';
+    }
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-chroma]');
+        if (!b) return;
+        const k = b.dataset.chroma;
+        const color = k === 'green' ? '#00b140' : k === 'blue' ? '#0047bb' : 'auto';
+        M.setChroma({ color }).then(() => qsa('.mt-chroma').forEach((el) => (el.outerHTML = chromaControls())));
+    });
+    document.addEventListener('input', (e) => {
+        if (!(e.target.dataset && e.target.dataset.chroma === 'sim')) return;
+        // while dragging: straight onto the camera (setChroma would redraw the panel under the slider)
+        const sim = Math.min(0.45, Math.max(0.04, Number(e.target.value) || 0.16));
+        M.proc.chroma.sim = sim;
+        M.prefs.chroma = Object.assign({}, M.prefs.chroma || M.proc.chroma, { sim });
+        M.savePrefs();
+    });
+    document.addEventListener('change', (e) => {
+        if (!(e.target.dataset && e.target.dataset.chroma === 'on')) return;
+        const on = e.target.checked;
+        M.setChroma({ on }).then(() => {
+            qsa('.mt-chroma').forEach((el) => (el.outerHTML = chromaControls()));
+            if (on && M.proc.bg.mode !== 'image') Meet.toast('info', 'Now pick a picture to put where your green screen is.');
+        });
+    });
     function sameBg(a, b) {
         return a.mode === b.mode && (a.mode !== 'image' || (a.key || null) === (b.key || null));
     }
@@ -488,7 +530,8 @@
         document.body.classList.toggle('mt-can-live', Meet.live.mine() && Meet.live.supported());
         $('mtTitle').textContent = Meet.room.title || C.title || 'Meeting';
         const big = canRecord();
-        S.mount($('mtStage'), big ? 1920 : 1280, big ? 1080 : 720);
+        const dims = S.stageSize(big ? 1080 : 720); // in the shape the Studio chose (landscape, portrait, square...)
+        S.mount($('mtStage'), dims.w, dims.h);
         fitStage();
         renderReactMenu();
         renderSfxMenu();
@@ -515,11 +558,16 @@
     function fitStage() {
         const wrap = $('mtStageWrap'), box = $('mtStageBox');
         const w = wrap.clientWidth - 16, h = wrap.clientHeight - 16;
-        const s = Math.max(0.05, Math.min(w / 16, h / 9));
-        box.style.width = Math.floor(s * 16) + 'px';
-        box.style.height = Math.floor(s * 9) + 'px';
+        const aw = S.W || 16, ah = S.H || 9; // the stage's own shape: a portrait stage stands up in the middle
+        // Studio "Outside" view: room for the margin drawn around the stage (12% on each side)
+        const k = document.body.classList.contains('mt-edit-outside') ? 1.24 : 1;
+        const s = Math.max(0.0005, Math.min(w / (aw * k), h / (ah * k)));
+        box.style.width = Math.floor(s * aw) + 'px';
+        box.style.height = Math.floor(s * ah) + 'px';
+        document.body.classList.toggle('mt-stage-tall', ah > aw * 1.05);
     }
     window.addEventListener('resize', fitStage);
+    Meet.on('stage-size', () => requestAnimationFrame(fitStage));
     if (window.ResizeObserver) new ResizeObserver(fitStage).observe($('mtStageWrap'));
 
     // the clock, people count, REC badge
@@ -1149,11 +1197,31 @@
         sendReaction(b.dataset.react);
     });
 
+    /**
+     * Each sound's picture on the board: a Boxicons glyph on a round tile of its own colour. Emoji looked
+     * different on every computer (some came out as empty boxes or odd squares), and the basic sounds
+     * all shared one speaker.
+     */
+    const SFX_LOOK = {
+        applause: ['bxs-hand', '#f59e0b'], claps: ['bxs-like', '#fbbf24'], cheer: ['bxs-party', '#ec4899'], wow: ['bxs-shocked', '#8b5cf6'], aww: ['bxs-donate-heart', '#f472b6'],
+        drumroll: ['bx-equalizer', '#ef4444'], rimshot: ['bxs-wink-smile', '#f97316'], tada: ['bxs-star', '#eab308'], fanfare: ['bxs-crown', '#f59e0b'], gong: ['bxs-bell-ring', '#d97706'],
+        bell: ['bxs-bell', '#dc2626'], suspense: ['bxs-hide', '#6366f1'], whoosh: ['bx-wind', '#38bdf8'], sparkle: ['bxs-magic-wand', '#a855f7'],
+        correct: ['bxs-check-circle', '#22c55e'], wrong: ['bxs-x-circle', '#ef4444'], levelup: ['bxs-up-arrow-circle', '#10b981'], coin: ['bxs-coin', '#eab308'],
+        countdown: ['bxs-timer', '#0ea5e9'], timesup: ['bxs-alarm', '#f43f5e'],
+        airhorn: ['bxs-megaphone', '#f97316'], sadtrombone: ['bxs-sad', '#64748b'], boing: ['bx-ball', '#84cc16'], crickets: ['bxs-bug', '#65a30d'],
+        cashregister: ['bxs-dollar-circle', '#16a34a'], recordscratch: ['bxs-disc', '#7c3aed'], kiss: ['bxs-happy-heart-eyes', '#e11d48'], heartbeat: ['bx-pulse', '#ef4444'],
+        pop: ['bx-radio-circle', '#a78bfa'], bubble: ['bxs-circle', '#60a5fa'], swell: ['bx-trending-up', '#34d399'], ding: ['bxs-bell', '#fbbf24'],
+        chime: ['bxs-bell-ring', '#c084fc'], click: ['bx-pointer', '#94a3b8'], boom: ['bxs-bolt', '#f97316'], tick: ['bx-time', '#38bdf8'],
+    };
+    const sfxIcon = (key, fallback) => {
+        const [bx, c] = SFX_LOOK[key] || fallback || ['bxs-volume-full', '#6e5bff'];
+        return '<b class="mt-sfx-ic" style="--c:' + c + '"><i class="bx ' + bx + '"></i></b>';
+    };
     function sfxList() {
         const out = [];
         const own = Meet.SFX || {};
-        for (const k of Object.keys(own)) out.push({ key: k, label: own[k].label, icon: own[k].icon || '🔊', group: own[k].group || 'fun' });
-        if (window.Studio && Studio.SFX) for (const k of Object.keys(Studio.SFX)) if (!own[k]) out.push({ key: k, label: Studio.SFX[k].label, icon: '🔊', group: 'basic' });
+        for (const k of Object.keys(own)) out.push({ key: k, label: own[k].label, group: own[k].group || 'fun' });
+        if (window.Studio && Studio.SFX) for (const k of Object.keys(Studio.SFX)) if (!own[k]) out.push({ key: k, label: Studio.SFX[k].label, group: 'basic' });
         return out;
     }
     function customSfx() {
@@ -1167,14 +1235,14 @@
         const list = sfxList();
         const custom = customSfx();
         const heads = Object.assign({ react: 'Reactions', show: 'Show', game: 'Game show', fun: 'Fun', basic: 'Basic' }, Meet.SFX_GROUPS || {});
-        const btn = (s) => '<button type="button" class="mt-sfx" data-sfx="' + esc(s.key) + '" title="' + esc(s.label) + '"><b>' + esc(s.icon) + '</b><span>' + esc(s.label) + '</span></button>';
+        const btn = (s) => '<button type="button" class="mt-sfx" data-sfx="' + esc(s.key) + '" title="' + esc(s.label) + '">' + sfxIcon(s.key) + '<span>' + esc(s.label) + '</span></button>';
         let html = '';
         for (const g of Array.from(new Set(list.map((s) => s.group)))) {
             const label = heads[g] && typeof heads[g] === 'object' ? heads[g].label : heads[g] || g;
             html += '<div class="mt-sfx-head">' + esc(label) + '</div><div class="mt-sfx-grid">' + list.filter((s) => s.group === g).map(btn).join('') + '</div>';
         }
         if (custom.length) {
-            html += '<div class="mt-sfx-head">My sounds</div><div class="mt-sfx-grid">' + custom.map((s, i) => '<button type="button" class="mt-sfx" ' + (s.yt ? 'data-sfx-yt="' + i + '"' : 'data-sfx-url="' + esc(s.url) + '"') + ' title="' + esc(s.title) + '"><b>' + (s.yt ? '▶️' : '🎵') + '</b><span>' + esc(s.title) + '</span>' + (compact ? '' : '<i class="bx bx-x mt-sfx-del" data-sfx-del="' + i + '" title="Remove"></i>') + '</button>').join('') + '</div>';
+            html += '<div class="mt-sfx-head">My sounds</div><div class="mt-sfx-grid">' + custom.map((s, i) => '<button type="button" class="mt-sfx" ' + (s.yt ? 'data-sfx-yt="' + i + '"' : 'data-sfx-url="' + esc(s.url) + '"') + ' title="' + esc(s.title) + '">' + sfxIcon('', s.yt ? ['bxl-youtube', '#ff0033'] : ['bxs-music', '#6e5bff']) + '<span>' + esc(s.title) + '</span>' + (compact ? '' : '<i class="bx bx-x mt-sfx-del" data-sfx-del="' + i + '" title="Remove"></i>') + '</button>').join('') + '</div>';
         }
         return html;
     }
@@ -1865,7 +1933,8 @@
             + (canRecord() ? volSlider('sfxRec', 'Level in the recording', 'How loud the sound effects are in the saved video.') : '')
             + sfxButtons(false)
             + '<label class="form-label small mt-2 mb-1"><i class="bx bxl-youtube"></i> A sound from YouTube</label><input class="form-control form-control-sm mb-1" id="mtSfxYt" placeholder="Paste a YouTube link" autocomplete="off">'
-            + '<div class="input-group input-group-sm"><span class="input-group-text">From</span><input class="form-control" id="mtSfxYtS" placeholder="0:00" value="0:00"><span class="input-group-text">to</span><input class="form-control" id="mtSfxYtE" placeholder="0:08" value="0:08"><input class="form-control" id="mtSfxYtN" placeholder="Name" maxlength="40"><button class="btn btn-outline-light" type="button" data-sfx-yt-add="1">Add</button></div>'
+            + '<div class="input-group input-group-sm mb-1"><span class="input-group-text">From</span><input class="form-control" id="mtSfxYtS" placeholder="0:00" value="0:00" inputmode="numeric"><span class="input-group-text">to</span><input class="form-control" id="mtSfxYtE" placeholder="0:08" value="0:08" inputmode="numeric"></div>'
+            + '<div class="input-group input-group-sm"><input class="form-control" id="mtSfxYtN" placeholder="Its name on the board" maxlength="40"><button class="btn btn-outline-light" type="button" data-sfx-yt-add="1"><i class="bx bx-plus"></i> Add</button></div>'
             + '<div class="small text-secondary mt-1">At most a minute. Everyone hears it from YouTube; it is not in the recording.</div>'
             + (isAdmin && Studio.routes && Studio.routes.musicSearch ? '<div class="input-group input-group-sm mt-2"><input class="form-control" id="mtSfxQ" placeholder="Find more sounds (e.g. laugh, wow, applause)"><button class="btn btn-outline-light" type="button" id="mtSfxFind"><i class="bx bx-search"></i></button></div><div id="mtSfxResults" class="mt-results"></div>' : '');
 
@@ -1892,8 +1961,18 @@
         media += '</div><div id="mtMediaResults" class="mt-results"></div><div id="mtMediaList" class="mt-2"></div>';
 
         // text
+        const bOpts = (list, id, key) => '<select class="form-select form-select-sm" id="' + id + '" data-banner-set="' + key + '">' + list.map(([k, l]) => '<option value="' + k + '">' + esc(l) + '</option>').join('') + '</select>';
         const banner = '<input class="form-control form-control-sm mb-1" id="mtBannerText" maxlength="160" placeholder="e.g. Friday Tech Talks · Episode 12 · Join us live!">'
-            + '<div class="d-flex gap-1"><select class="form-select form-select-sm" id="mtBannerMode" style="max-width:120px"><option value="bar">Bar</option><option value="ticker">Ticker</option></select><button class="btn btn-sm btn-primary" type="button" data-banner="show">Show</button><button class="btn btn-sm btn-outline-light" type="button" data-banner="hide">Hide</button></div>';
+            + '<div class="row g-1 mb-1">'
+            + '<div class="col-5"><input class="form-control form-control-sm" id="mtBannerTag" maxlength="16" placeholder="Tag, e.g. LIVE" title="A short label in its own box at the start (optional)"></div>'
+            + '<div class="col-7"><select class="form-select form-select-sm" id="mtBannerMode" data-banner-set="mode"><option value="bar">Bar (stays still)</option><option value="ticker">Ticker (scrolls)</option></select></div>'
+            + '<div class="col-6"><label class="form-label small mb-0" for="mtBannerStyle">Look</label>' + bOpts(S.BANNER_STYLES || [], 'mtBannerStyle', 'style') + '</div>'
+            + '<div class="col-6"><label class="form-label small mb-0" for="mtBannerAnim">Comes in</label>' + bOpts(S.BANNER_ANIMS || [], 'mtBannerAnim', 'anim') + '</div>'
+            + '<div class="col-6"><label class="form-label small mb-0" for="mtBannerLoop">While showing</label>' + bOpts(S.BANNER_LOOPS || [], 'mtBannerLoop', 'loop') + '</div>'
+            + '<div class="col-6" id="mtBannerSpeedBox"><label class="form-label small mb-0" for="mtBannerSpeed">Ticker speed</label><select class="form-select form-select-sm" id="mtBannerSpeed" data-banner-set="speed"><option value="s">Slow</option><option value="m" selected>Normal</option><option value="f">Fast</option></select></div>'
+            + '</div>'
+            + '<div class="d-flex gap-1"><button class="btn btn-sm btn-primary flex-fill" type="button" data-banner="show"><i class="bx bx-play"></i> Show</button><button class="btn btn-sm btn-outline-light flex-fill" type="button" data-banner="hide"><i class="bx bx-exit"></i> Hide</button></div>'
+            + '<div class="small text-secondary mt-1">It leaves the same way it came in. The look, effect and speed change at once while it shows.</div>';
         const cards = cardDesigner();
         let text = '<button class="btn btn-sm btn-outline-light w-100 mb-2" type="button" data-names-all="1"><i class="bx bx-id-card"></i> Show everyone’s name for 8 seconds</button>'
             + '<label class="form-label small">Hot-seat timer</label><div class="input-group input-group-sm mb-1"><input class="form-control" id="mtTimerLabel" placeholder="Label (e.g. Ana’s hot seat)" maxlength="40"><input class="form-control" id="mtTimerMin" type="number" min="1" max="180" value="10" style="max-width:70px"><span class="input-group-text">min</span></div>'
@@ -2145,8 +2224,22 @@
         }
         const bt = $('mtBannerText');
         if (bt && document.activeElement !== bt) {
-            bt.value = (sc.banner && sc.banner.text) || '';
-            $('mtBannerMode').value = (sc.banner && sc.banner.mode) || 'bar';
+            const b = sc.banner && sc.banner.out == null ? sc.banner : null;
+            const keep = (id, v) => {
+                const el = $(id);
+                if (el && document.activeElement !== el && v != null) el.value = v;
+            };
+            if (b) {
+                bt.value = b.text || '';
+                keep('mtBannerTag', b.tag || '');
+                keep('mtBannerMode', b.mode || 'bar');
+                keep('mtBannerStyle', b.style || 'solid');
+                keep('mtBannerAnim', b.anim || 'rise');
+                keep('mtBannerLoop', b.loop || 'none');
+                keep('mtBannerSpeed', b.speed || 'm');
+            }
+            const sb = $('mtBannerSpeedBox');
+            if (sb) sb.hidden = ($('mtBannerMode') || {}).value !== 'ticker';
         }
         renderNowPlaying();
         renderMediaList();
@@ -2158,6 +2251,18 @@
 
     document.addEventListener('change', (e) => {
         const el = e.target;
+        if (el.dataset && el.dataset.bannerSet) {
+            // the banner on screen takes a new look, effect, speed or mode at once (a new entrance waits for Show)
+            const key = el.dataset.bannerSet, val = el.value;
+            if (key === 'mode') {
+                const sb = $('mtBannerSpeedBox');
+                if (sb) sb.hidden = val !== 'ticker';
+            }
+            if (key !== 'anim') editLook((sc) => {
+                if (sc.banner && sc.banner.text && sc.banner.out == null) sc.banner[key] = val;
+            });
+            return;
+        }
         if (el.dataset && el.dataset.sceneSel) {
             const key = el.dataset.sceneSel, val = el.value;
             if (key === 'backdrop' && val === 'img' && !(lookView().bgImg && lookView().bgImg.src)) {
@@ -2259,8 +2364,24 @@
         const ban = t.closest('[data-banner]');
         if (ban) {
             const text = ($('mtBannerText').value || '').trim();
-            const mode = $('mtBannerMode').value;
-            editLook((sc) => (sc.banner = ban.dataset.banner === 'show' && text ? { text: text.slice(0, 160), mode, start: Meet.stageT() } : null));
+            const val = (id, def) => (($(id) || {}).value || def);
+            if (ban.dataset.banner === 'show' && text) {
+                editLook((sc) => (sc.banner = {
+                    text: text.slice(0, 160), tag: String(val('mtBannerTag', '')).trim().slice(0, 16), mode: val('mtBannerMode', 'bar'),
+                    style: val('mtBannerStyle', 'solid'), anim: val('mtBannerAnim', 'rise'), loop: val('mtBannerLoop', 'none'), speed: val('mtBannerSpeed', 'm'),
+                    start: Meet.stageT(),
+                }));
+                return;
+            }
+            // Hide: it leaves the way it came in, then the scene drops it
+            const leaving = Meet.stageT();
+            editLook((sc) => {
+                if (sc.banner && sc.banner.text && sc.banner.out == null) sc.banner.out = leaving;
+                else sc.banner = null;
+            });
+            setTimeout(() => editLook((sc) => {
+                if (sc.banner && sc.banner.out != null && sc.banner.out <= leaving + 0.01) sc.banner = null;
+            }), 650);
             return;
         }
         const tm = t.closest('[data-timer]');

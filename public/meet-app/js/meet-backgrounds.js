@@ -1990,7 +1990,14 @@
         softgradient: { label: 'Soft gradient', group: 'simple', blur: 24, fn: softgradient },
         darkstudio: { label: 'Dark studio', group: 'simple', blur: 10, fn: darkstudio },
         whiteminimal: { label: 'White minimal', group: 'simple', blur: 16, fn: whiteminimal },
+        // flat key colours: a cut-out person on pure green or blue, so a video editor can key them out later (no blur, no grain)
+        greenscreen: { label: 'Green screen', group: 'simple', blur: 0, flat: true, fn: (g) => flatFill(g, '#00b140') },
+        bluescreen: { label: 'Blue screen', group: 'simple', blur: 0, flat: true, fn: (g) => flatFill(g, '#0047bb') },
     };
+    function flatFill(g, colour) {
+        g.fillStyle = colour;
+        g.fillRect(-80, -80, W + 160, H + 160);
+    }
 
     function options(o) {
         o = o || {};
@@ -2050,7 +2057,7 @@
         if (sc.post) {
             onStage(out.getContext('2d'), w, h, (st) => layer(st, sc.postBlur || 0, (t) => sc.post(t, opt, seeded(hashKey(key + ':post')))));
         }
-        addGrain(out, 0.06);
+        if (!sc.flat) addGrain(out, 0.06);
         return out;
     }
 

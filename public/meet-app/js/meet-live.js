@@ -219,7 +219,9 @@
             Meet.audio.resume();
             const S = Meet.stage;
             // a running recording keeps its size: the live video takes the same one
-            const size = recording() ? { w: S.W, h: S.H, kbps: SIZES[S.H > 720 ? 1080 : 720].kbps } : SIZES[o.quality] || SIZES[720];
+            // the quality is the short side, in the stage's shape (a portrait stage goes live at 1080 x 1920)
+            const want = SIZES[o.quality] ? Number(o.quality) : 720;
+            const size = recording() ? { w: S.W, h: S.H, kbps: SIZES[S.short() > 720 ? 1080 : 720].kbps } : Object.assign(S.stageSize(want), { kbps: SIZES[want].kbps });
             if (!(await Meet.h264(size, size.kbps))) throw new Error('This computer’s browser cannot make live video at this size. Try 720p, or update Chrome or Edge.');
 
             const begun = (await Studio.api('POST', L.url, Object.assign({ code: C.code }, o))).data;
