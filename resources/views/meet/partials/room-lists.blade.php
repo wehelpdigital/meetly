@@ -17,6 +17,9 @@
                     <div class="min-w-0 flex-1">
                         <p class="truncate font-semibold text-ink-900">{{ $room['title'] }}</p>
                         <p class="mt-0.5 flex items-center gap-1 text-sm text-ink-600"><x-lucide-clock class="size-3.5 shrink-0" /> {{ $room['whenLabel'] }}</p>
+                        @if ($room['repeatLabel'] ?? null)
+                            <p class="mt-0.5 flex items-center gap-1 text-xs text-ink-500" data-repeat-label><x-lucide-repeat class="size-3 shrink-0" /> {{ $room['repeatLabel'] }}</p>
+                        @endif
                         <p class="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">@include('meet.partials.room-badges', ['room' => $room])</p>
                         @if (($room['short'] ?? 0) > 0)
                             @include('meet.partials.webinar-short', ['room' => $room])

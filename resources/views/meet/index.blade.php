@@ -8,6 +8,16 @@
     $next = $manila->copy()->addMinutes(30 - ($manila->minute % 30))->second(0);
     $isFree = $plan['key'] === 'free';
     $starter = Plans::get('starter');
+    // how it repeats (App\Services\Meet\MeetRepeats): a new one doesn't; a failed save keeps what was picked
+    $repeatBlank = ['freq' => 'none', 'days' => [$next->dayOfWeek], 'monthly' => 'date', 'ends' => 'never', 'count' => 10, 'until' => ''];
+    $repeatOld = fn () => [
+        'freq' => (string) old('repeat.freq', 'none'),
+        'days' => array_values(array_map('intval', (array) old('repeat.days', []))),
+        'monthly' => old('repeat.monthly') === 'weekday' ? 'weekday' : 'date',
+        'ends' => in_array(old('repeat.ends'), ['count', 'until'], true) ? old('repeat.ends') : 'never',
+        'count' => (int) old('repeat.count', 10) ?: 10,
+        'until' => (string) old('repeat.until', ''),
+    ];
     $blank = [
         'id' => null,
         'title' => '',
@@ -27,6 +37,7 @@
         'guestsRename' => true,
         'guestsPrivate' => true,
         'booked' => false,
+        'repeat' => $repeatBlank,
         'action' => route('meetings.store'),
     ];
     // A save that failed comes back here with its input: the form opens again, as it was.
@@ -53,6 +64,7 @@
             'guestsRename' => (bool) old('guestsRename'),
             'guestsPrivate' => (bool) old('guestsPrivate'),
             'booked' => false,
+            'repeat' => $repeatOld(),
             'action' => $editId ? route('meetings.update', $editId) : route('meetings.store'),
         ];
     }

@@ -180,6 +180,7 @@ final class MeetEmails
             'time' => 'Time',
             'timezone' => 'Time zone',
             'starts_in' => 'Starts in',
+            'repeats' => 'How it repeats',
             'join_link' => 'Their join link',
             'calendar_link' => 'Calendar file (.ics)',
             'google_calendar_link' => 'Google Calendar link',
@@ -208,6 +209,7 @@ final class MeetEmails
         $name = trim((string) ($registration?->name ?? $owner?->name ?? ''));
         $joinUrl = $registration?->token ? $registration->joinUrl() : $room->joinUrl();
         $length = (int) ($room->durationMinutes ?: 60);
+        $repeats = MeetRepeats::labelFor($room);
 
         $values = [
             'first_name' => explode(' ', $name)[0] ?: 'there',
@@ -219,9 +221,10 @@ final class MeetEmails
             'time' => $local ? $local->format('g:i A') : '',
             'timezone' => $local ? MeetTime::zoneName($zone) : '',
             'starts_in' => self::startsIn($kind, $minutes, $start),
+            'repeats' => $repeats ? $repeats.' (Philippine time)' : '',
             'join_link' => $joinUrl,
             'calendar_link' => $start && $registration?->token ? route('room.registered.ics', ['code' => $room->code, 'token' => $registration->token]) : '',
-            'google_calendar_link' => $start ? MeetTime::googleUrl((string) $room->title, $start, $length, 'Join: '.$joinUrl, $joinUrl) : '',
+            'google_calendar_link' => $start ? MeetTime::googleUrl((string) $room->title, $start, $length, 'Join: '.$joinUrl, $joinUrl, $repeats ? MeetRepeats::rrule(MeetRepeats::rule($room), $start) : null) : '',
             'host_name' => (string) ($owner?->name ?? ''),
             'brand_name' => (string) (($owner?->brandSettings()['name'] ?? null) ?: ($owner?->name ?? 'Meetly')),
         ];

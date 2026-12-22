@@ -1,15 +1,17 @@
 {{-- One meeting (/meetings/{room}, MeetingManageController@show): People (who registered, who came in, CSV exports),
      the join form builder (questions of every type, headings and text, phone, intro, thank-you link, a live preview),
      the e-mails (confirmation, reminders at preset or custom times, after the meeting: each in the host's own words with
-     merge fields, a preview and a test to themself), the webhook and the files shared in its chat; a pre-recorded
-     webinar's Auto-pilot (meet.partials.autopilot). --}}
+     merge fields, a preview and a test to themself), certificates of attendance, the webhook and the files shared in its chat;
+     a repeating one's dates; a pre-recorded webinar's Auto-pilot (meet.partials.autopilot). --}}
 @php
     use App\Services\Meet\MeetEmails;
     use App\Services\Meet\MeetJoinForms;
     use App\Services\Media\MediaStorage;
     $area = $room->isWebinar() ? 'webinars' : 'meetings';
     $what = $room->isWebinar() ? 'webinar' : 'meeting';
-    $tabs = ['report' => ['Report', 'chart-column'], 'people' => ['People', 'users-round'], 'form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
+    $tabs = ['report' => ['Report', 'chart-column'], 'people' => ['People', 'users-round']]
+        + ($repeat ? ['dates' => ['Dates', 'repeat']] : [])
+        + ['form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'certificates' => ['Certificates', 'award'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
     if ($autopilot !== null) {
         $tabs = array_slice($tabs, 0, 1, true) + ['autopilot' => ['Auto-pilot', 'wand-sparkles']] + $tabs;
     }
@@ -18,7 +20,8 @@
     $formErrors = $errors->getBag('form');
     $emailErrors = $errors->getBag('emails');
     $hookErrors = $errors->getBag('webhook');
-    $firstTab = $formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : ($report['ran'] ? 'report' : 'people')));
+    $certTab = $errors->getBag('certificates')->any() || $errors->getBag('certificate')->any();
+    $firstTab = $formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : ($certTab ? 'certificates' : ($report['ran'] ? 'report' : 'people'))));
     $oldForm = $formErrors->any() ? [
         'enabled' => (bool) old('enabled'),
         'intro' => (string) old('intro', ''),
@@ -53,7 +56,7 @@
     }
     $typeIcons = ['text' => 'type', 'textarea' => 'align-left', 'email' => 'at-sign', 'phone' => 'phone', 'number' => 'hash', 'url' => 'globe', 'date' => 'calendar', 'select' => 'square-chevron-down', 'radio' => 'circle-dot', 'checkboxes' => 'list-checks', 'checkbox' => 'square-check', 'heading' => 'heading', 'info' => 'pilcrow'];
 @endphp
-<x-layouts.app :area="$area" :title="$room->title" :heading="$room->title" :subheading="($whenLabel ? $whenLabel . ' (Philippine time) · ' : '') . $room->prettyCode()">
+<x-layouts.app :area="$area" :title="$room->title" :heading="$room->title" :subheading="($whenLabel ? ($repeat ? 'Next: ' : '') . $whenLabel . ' (Philippine time) · ' : '') . ($repeat ? $repeat['label'] . ' · ' : '') . $room->prettyCode()">
     <x-slot:actions>
         <a href="{{ route($area . '.index') }}" class="btn btn-ghost"><x-lucide-arrow-left class="size-4" /> {{ ucfirst($area) }}</a>
         <button type="button" class="btn btn-light" x-on:click="Meetly.copy(@js($room->joinUrl()), 'Invite link copied')"><x-lucide-link class="size-4" /> Copy link</button>
@@ -213,6 +216,44 @@
             </section>
 
             {{-- People --}}
+            @if ($repeat)
+                {{-- Dates: a repeating one's next dates (MeetRepeats), each can be skipped or brought back --}}
+                <section id="dates" x-show="tab === 'dates'" x-cloak class="scroll-mt-24 space-y-6">
+                    <x-ui.card padding="p-0">
+                        <div class="flex items-start gap-3 border-b border-ink-100 px-5 py-4">
+                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><x-lucide-repeat class="size-5" /></span>
+                            <div>
+                                <h2 class="text-base font-bold text-ink-900">{{ $repeat['label'] }}</h2>
+                                <p class="mt-0.5 text-sm text-ink-600">Philippine time. The link stays the same, and the reminders go before each date. To change the pattern, edit the {{ $what }}.@if ($repeat['previous']) Last one: {{ $repeat['previous'] }}.@endif</p>
+                            </div>
+                        </div>
+                        <ul class="divide-y divide-ink-100" data-dates>
+                            @foreach ($repeat['dates'] as $date)
+                                <li class="flex items-center justify-between gap-3 px-5 py-3" data-date="{{ $date['date'] }}">
+                                    <span class="min-w-0 text-sm {{ $date['skipped'] ? 'text-ink-400 line-through' : 'font-semibold text-ink-900' }}">
+                                        {{ $date['label'] }}
+                                        @if ($date['next'])<x-ui.badge color="brand" class="ml-1.5 no-underline">Next</x-ui.badge>@endif
+                                        @if ($date['skipped'])<span class="ml-1.5 text-xs font-semibold text-ink-500 no-underline">Skipped</span>@endif
+                                    </span>
+                                    <form method="POST" action="{{ route('meetings.dates', $room->id) }}" class="shrink-0"
+                                        @unless ($date['skipped']) data-confirm="Skip {{ $date['at']->copy()->timezone('Asia/Manila')->format('D, M j') }}?" data-confirm-body="No reminders go for it, and the {{ $what }} moves on to the date after." data-confirm-ok="Skip it" data-confirm-tone="primary" @endunless>
+                                        @csrf
+                                        @method('PUT')
+                                        <input type="hidden" name="date" value="{{ $date['date'] }}">
+                                        <input type="hidden" name="skip" value="{{ $date['skipped'] ? 0 : 1 }}">
+                                        @if ($date['skipped'])
+                                            <button type="submit" class="btn btn-light btn-sm"><x-lucide-undo-2 class="size-3.5" /> Bring back</button>
+                                        @else
+                                            <button type="submit" class="btn btn-ghost btn-sm"><x-lucide-calendar-x class="size-3.5" /> Skip</button>
+                                        @endif
+                                    </form>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </x-ui.card>
+                </section>
+            @endif
+
             <section id="people" x-show="tab === 'people'" x-cloak class="scroll-mt-24 space-y-6">
                 <div class="grid grid-cols-3 gap-3">
                     <x-ui.card padding="p-4"><p class="text-xs font-semibold text-ink-500">Registered</p><p class="mt-1 text-2xl font-extrabold text-ink-900">{{ number_format($registeredCount) }}</p></x-ui.card>
@@ -635,6 +676,9 @@
                     </x-ui.modal>
                 </form>
             </section>
+
+            {{-- Certificates of attendance --}}
+            @include('meet.partials.manage-certificates')
 
             {{-- Share & embed: the invite link, and the meeting on the host's own website --}}
             <section id="share" x-show="tab === 'share'" x-cloak class="scroll-mt-24 space-y-6">

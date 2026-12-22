@@ -33,8 +33,11 @@ use Throwable;
  * missed you" to those who registered before the end but never came in. Who
  * came: a visit of theirs (meet_participants.registrationId) in one of those
  * sessions, or their first visit (meet_registrations.joinedAt) on or after the
- * window's start. One per person, ever (followUpSentAt); meetings that started
- * more than FOLLOW_UP_DAYS ago are left alone.
+ * window's start. One per person per date (followUpSentAt); meetings that started
+ * more than FOLLOW_UP_DAYS ago are left alone. A repeating meeting that has
+ * moved on to its next date (meet:repeats) gets them for the date before
+ * (previousAt), from the sessions up to the next date's window; its reminders
+ * start over for each date.
  *
  * Cancelled registrations get nothing; a failed e-mail is reported and not
  * tried again; --limit caps every e-mail of a run together.
@@ -122,15 +125,16 @@ class MeetReminders extends Command
 
     private function followUps(Carbon $now): void
     {
+        $since = $now->copy()->subDays(self::FOLLOW_UP_DAYS);
         MeetRoom::active()
             ->whereNotNull('emails')
-            ->whereNotNull('scheduledAt')
-            ->where('scheduledAt', '<=', $now)
-            ->where('scheduledAt', '>=', $now->copy()->subDays(self::FOLLOW_UP_DAYS))
-            ->orderBy('scheduledAt')
+            ->where(fn ($q) => $q->where(fn ($q) => $q->whereNotNull('scheduledAt')->where('scheduledAt', '<=', $now)->where('scheduledAt', '>=', $since))
+                // a repeating meeting has moved on to its next date: the e-mails go for the one before
+                ->orWhere(fn ($q) => $q->whereNotNull('previousAt')->where('previousAt', '<=', $now)->where('previousAt', '>=', $since)))
+            ->orderBy('id')
             ->limit(1000)
             ->get()
-            ->each(function (MeetRoom $room) use ($now) {
+            ->each(function (MeetRoom $room) use ($now, $since) {
                 if ($this->sent >= $this->limit || ! MeetRooms::ownerActive($room)) {
                     return;
                 }
@@ -138,8 +142,15 @@ class MeetReminders extends Command
                 if ($after === [] || MeetSessions::current($room)) {
                     return;
                 }
-                $windowStart = $room->scheduledAt->copy()->subMinutes(self::EARLY_MINUTES);
-                $sessions = MeetSession::where('roomId', $room->id)->where('startedAt', '>=', $windowStart)->get(['id', 'endedAt']);
+                $moved = $room->scheduledAt === null || $room->scheduledAt->gt($now);
+                $date = $moved ? $room->previousAt : $room->scheduledAt;
+                if (! $date || $date->lt($since)) {
+                    return;
+                }
+                $windowStart = $date->copy()->subMinutes(self::EARLY_MINUTES);
+                $windowEnd = $moved && $room->scheduledAt ? $room->scheduledAt->copy()->subMinutes(self::EARLY_MINUTES) : null;
+                $sessions = MeetSession::where('roomId', $room->id)->where('startedAt', '>=', $windowStart)
+                    ->when($windowEnd, fn ($q) => $q->where('startedAt', '<', $windowEnd))->get(['id', 'endedAt']);
                 if ($sessions->isEmpty() || $sessions->contains(fn (MeetSession $s) => $s->endedAt === null)) {
                     return;
                 }
@@ -151,7 +162,9 @@ class MeetReminders extends Command
                 $came = MeetParticipant::whereIn('sessionId', $sessions->pluck('id'))->whereNotNull('registrationId')
                     ->distinct()->pluck('registrationId')->map(fn ($id) => (int) $id)->all();
 
-                $room->registrations()->whereNull('cancelledAt')->whereNull('followUpSentAt')
+                // one per person per date: someone of a repeating meeting got the last one for an earlier date
+                $room->registrations()->whereNull('cancelledAt')
+                    ->where(fn ($q) => $q->whereNull('followUpSentAt')->orWhere('followUpSentAt', '<', $windowStart))
                     ->where('created_at', '<=', $ended)->orderBy('id')->get()
                     ->each(function (MeetRegistration $registration) use ($room, $due, $came, $windowStart) {
                         if ($this->sent >= $this->limit) {

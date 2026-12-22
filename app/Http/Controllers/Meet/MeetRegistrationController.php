@@ -7,6 +7,7 @@ use App\Mail\MeetRegisteredMail;
 use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Services\Meet\MeetJoinForms;
+use App\Services\Meet\MeetRepeats;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetWebhooks;
 use App\Support\JoinBrand;
@@ -193,11 +194,12 @@ class MeetRegistrationController extends Controller
             return redirect()->route('room.register', $room->code);
         }
         $minutes = (int) ($room->durationMinutes ?: 60);
+        $rrule = MeetRepeats::repeats($room) ? MeetRepeats::rrule(MeetRepeats::rule($room), $room->scheduledAt) : null;
 
         return response()->view('meet.registered', $this->pageData($room) + [
             'registration' => $registration,
             'joinUrl' => $registration->joinUrl(),
-            'googleUrl' => $room->scheduledAt ? MeetTime::googleUrl($room->title, $room->scheduledAt, $minutes, 'Join: '.$registration->joinUrl(), $registration->joinUrl()) : null,
+            'googleUrl' => $room->scheduledAt ? MeetTime::googleUrl($room->title, $room->scheduledAt, $minutes, 'Join: '.$registration->joinUrl(), $registration->joinUrl(), $rrule) : null,
             'icsUrl' => $room->scheduledAt ? route('room.registered.ics', ['code' => $room->code, 'token' => $registration->token]) : null,
             'reminders' => MeetJoinForms::remindersActive($room) ? MeetJoinForms::reminders($room)['offsets'] : [],
             'straightIn' => MeetJoinForms::goesStraightIn($room),
@@ -212,7 +214,12 @@ class MeetRegistrationController extends Controller
         if (! $room || ! $registration || ! $room->scheduledAt) {
             abort(404);
         }
-        $body = MeetTime::ics('meet-'.$room->id.'-'.$registration->id, $room->title, $room->scheduledAt, (int) ($room->durationMinutes ?: 60), 'Join: '.$registration->joinUrl(), $registration->joinUrl());
+        $rule = MeetRepeats::repeats($room) ? MeetRepeats::rule($room) : null;
+        $body = MeetTime::ics(
+            'meet-'.$room->id.'-'.$registration->id, $room->title, $room->scheduledAt, (int) ($room->durationMinutes ?: 60),
+            'Join: '.$registration->joinUrl(), $registration->joinUrl(),
+            $rule ? MeetRepeats::rrule($rule, $room->scheduledAt) : null, $rule ? MeetRepeats::exdates($rule, $room->scheduledAt) : [],
+        );
 
         return response($body, 200, [
             'Content-Type' => 'text/calendar; charset=utf-8',
@@ -265,6 +272,7 @@ class MeetRegistrationController extends Controller
             'brand' => JoinBrand::for($owner),
             'hostName' => (string) ($owner->brandSettings()['name'] ?: $owner->name),
             'whenLabel' => $room->scheduledAt ? MeetTime::label($room->scheduledAt) : null,
+            'repeatLabel' => MeetRepeats::labelFor($room),
             'startsAtMs' => $room->scheduledAt?->getTimestampMs(),
             'lengthLabel' => $room->durationMinutes ? Plans::minutesLabel((int) $room->durationMinutes) : null,
         ];

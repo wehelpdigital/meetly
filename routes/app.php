@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\App\BillingController;
+use App\Http\Controllers\App\CertificatesController;
 use App\Http\Controllers\App\CloudSaveController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\OrdersController;
@@ -107,6 +108,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/posts/{post}', [PostCalendarController::class, 'update'])->whereNumber('post')->middleware('throttle:30,1')->name('posts.update');
     Route::delete('/posts/{post}', [PostCalendarController::class, 'destroy'])->whereNumber('post')->middleware('throttle:30,1')->name('posts.destroy');
 
+    // Certificates of attendance (every plan): the designs, made in the builder; a meeting's own are on its page.
+    Route::prefix('certificates')->name('certificates.')->group(function () {
+        Route::get('/', [CertificatesController::class, 'index'])->name('index');
+        Route::post('/designs', [CertificatesController::class, 'store'])->middleware('throttle:30,1')->name('designs.store');
+        Route::post('/pictures', [CertificatesController::class, 'picture'])->middleware('throttle:30,1')->name('pictures');
+        Route::whereNumber('design')->group(function () {
+            Route::get('/designs/{design}', [CertificatesController::class, 'edit'])->name('designs.edit');
+            Route::put('/designs/{design}', [CertificatesController::class, 'update'])->middleware('throttle:120,1')->name('designs.update');
+            Route::delete('/designs/{design}', [CertificatesController::class, 'destroy'])->name('designs.destroy');
+            Route::post('/designs/{design}/copy', [CertificatesController::class, 'copy'])->middleware('throttle:30,1')->name('designs.copy');
+            Route::get('/designs/{design}/preview', [CertificatesController::class, 'preview'])->middleware('noindex')->name('designs.preview');
+        });
+    });
+
     Route::get('/support', [SupportController::class, 'index'])->name('support.index');
     Route::post('/support', [SupportController::class, 'store'])->middleware('throttle:5,1')->name('support.store');
     Route::post('/support/{ticket}/reply', [SupportController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:10,1')->name('support.reply');
@@ -125,6 +140,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::post('/contact', [SupportController::class, 'contact'])->middleware('throttle:5,1')->name('contact.send');
 
 Route::get('/media/asset', [MediaController::class, 'asset'])->name('media.asset');
+
+// A certificate of attendance, by its code (no login, never in search): anyone can check it is genuine, and print it.
+Route::middleware(['noindex', 'throttle:60,1'])->where(['code' => '[A-Za-z0-9\-]{12,20}'])->group(function () {
+    Route::get('/c', [CertificatesController::class, 'find'])->name('certificates.find');
+    Route::get('/c/{code}', [CertificatesController::class, 'show'])->name('certificates.show');
+    Route::get('/c/{code}/print', [CertificatesController::class, 'print'])->name('certificates.print');
+});
 
 // A product's link from a meeting, webinar, live video or e-mail: the click is counted, then on to the shop.
 Route::get('/go/{token}', [ProductsController::class, 'go'])->where('token', '[a-z0-9]{10}')->middleware('throttle:60,1')->name('go');

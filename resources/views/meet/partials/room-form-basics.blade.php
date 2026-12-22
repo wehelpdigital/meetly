@@ -1,5 +1,5 @@
-{{-- The first part of the meeting / webinar form: errors, name, agenda, date and time. $noun, $failed, $manila; the
-     page's x-data has form and dated. --}}
+{{-- The first part of the meeting / webinar form: errors, name, agenda, date and time, how it repeats. $noun, $failed,
+     $manila; the page's x-data has form and dated. --}}
 @csrf
 <template x-if="form.id"><input type="hidden" name="_method" value="PUT"></template>
 
@@ -48,4 +48,5 @@
     </div>
     <p class="field-hint" x-show="form.webinarKind !== 'recorded'">Times are Philippine time (Asia/Manila). Without a date the link is ready whenever you are.</p>
     <p class="field-hint" x-show="form.webinarKind === 'recorded'" x-cloak>Philippine time (Asia/Manila). The video starts then, for everyone.</p>
+    @include('meet.partials.room-form-repeat')
 </div>

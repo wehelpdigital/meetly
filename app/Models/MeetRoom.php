@@ -35,6 +35,12 @@ use Illuminate\Support\Str;
  * A webinar is live (webinarKind "live": the owner goes on air from the room) or pre-recorded ("recorded", paid
  * plans): videoMediaId, a video in the owner's library of videoSeconds, plays by itself at scheduledAt, for everyone
  * at the same moment, with no host needed (App\Services\Meet\RecordedWebinars).
+ *
+ * A room with a date can repeat (repeatRule: every day, weekday, week, 2 weeks or month, App\Services\Meet\MeetRepeats):
+ * the link stays the same and scheduledAt moves on to the next date once one has passed (meet:repeats); previousAt
+ * is the date before it, for the e-mails after the meeting.
+ *
+ * certificates: who gets a certificate of attendance once a session ends (App\Services\Certificates\Certificates).
  */
 class MeetRoom extends MeetModel
 {
@@ -76,6 +82,7 @@ class MeetRoom extends MeetModel
         'seriesToken', 'lastActiveAt', 'delete_status', 'joinForm', 'reminders', 'remindersSent', 'emails', 'webhookUrl',
         'webhookSecret', 'webhookLog', 'bookingId', 'boardOn', 'boardOpId', 'webinarKind', 'videoMediaId', 'videoSeconds',
         'autopilot',
+        'repeatRule', 'previousAt', 'certificates',
     ];
 
     protected $hidden = ['passcode', 'webhookSecret'];
@@ -105,6 +112,9 @@ class MeetRoom extends MeetModel
             'videoMediaId' => 'integer',
             'videoSeconds' => 'integer',
             'autopilot' => 'array',
+            'repeatRule' => 'array',
+            'previousAt' => 'datetime',
+            'certificates' => 'array',
         ];
     }
 

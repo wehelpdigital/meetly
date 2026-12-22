@@ -13,6 +13,7 @@ use App\Models\Product;
 use App\Services\Meet\Autopilot;
 use App\Services\Meet\MeetEmails;
 use App\Services\Meet\MeetJoinForms;
+use App\Services\Meet\MeetRepeats;
 use App\Services\Meet\MeetReport;
 use App\Services\Meet\MeetWebhooks;
 use App\Services\Meet\RecordedWebinars;
@@ -38,7 +39,9 @@ use Throwable;
 /**
  * One meeting's or webinar's own page (/meetings/{room}, the owner's):
  *
- *   show                 People (who registered and who came in, by session), the join form, the e-mails, the webhook
+ *   show                 People (who registered and who came in, by session), the join form, the e-mails, the webhook,
+ *                        a repeating one's dates to come, and its certificates of attendance (MeetCertificatesController)
+ *   skipDate             leaves one date of a repeating one out (or brings it back)
  *   saveForm             the join form (on/off, intro, phone, questions and blocks), the thank-you link
  *                        (and reminder times, when sent: the booking-era form did)
  *   saveEmails           reminder times and the e-mails' own words: confirmation, each reminder, after the meeting
@@ -67,6 +70,11 @@ class MeetingManageController extends Controller
         return view('meet.manage', [
             'room' => $model,
             'whenLabel' => $local ? $local->format('D, M j, Y · g:i A').($model->durationMinutes ? ' · '.Plans::minutesLabel((int) $model->durationMinutes) : '') : null,
+            'repeat' => MeetRepeats::repeats($model) ? [
+                'label' => MeetRepeats::labelFor($model),
+                'dates' => MeetRepeats::upcoming($model, 10),
+                'previous' => $model->previousAt?->copy()->timezone(MeetTime::HOME)->format('D, M j, Y · g:i A'),
+            ] : null,
             'form' => array_merge($form, ['fields' => array_map(fn (array $f) => $f + ['optionsText' => implode("\n", $f['options'])], $form['fields'])]),
             'reminders' => $reminders,
             'emails' => $emails,
@@ -84,6 +92,7 @@ class MeetingManageController extends Controller
             // its live videos made ahead on Facebook and YouTube, with their links to share
             'livesAhead' => LivesAhead::forRoom($model),
             'autopilot' => $this->autopilotState($request, $model),
+            'certificates' => MeetCertificatesController::forPage($model),
         ]);
     }
 
@@ -132,6 +141,26 @@ class MeetingManageController extends Controller
             'save' => route('meetings.autopilot', $room->id),
             'productsPage' => route('products.index'),
         ];
+    }
+
+    public function skipDate(Request $request, int $room): RedirectResponse
+    {
+        $model = $this->room($request, $room);
+        $back = redirect()->to(route('meetings.show', $model->id).'#dates');
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'skip' => ['required', 'boolean'],
+        ]);
+        $date = collect(MeetRepeats::upcoming($model, 60))->firstWhere('date', $data['date']);
+        if (! MeetRepeats::repeats($model) || ! $date || $date['at']->isPast()) {
+            return $back->with('error', 'That date isn’t one still to come.');
+        }
+        if (! MeetRepeats::skip($model, $data['date'], $request->boolean('skip'))) {
+            return $back->with('error', 'That’s the only date left. To cancel it, delete the '.($model->isWebinar() ? 'webinar' : 'meeting').' instead.');
+        }
+        $label = $date['at']->copy()->timezone(MeetTime::HOME)->format('D, M j');
+
+        return $back->with('success', $request->boolean('skip') ? $label.' is skipped: no reminders go for it.' : $label.' is back on.');
     }
 
     public function deleteFile(Request $request, int $room, int $media): RedirectResponse
