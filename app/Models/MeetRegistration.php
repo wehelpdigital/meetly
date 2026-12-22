@@ -11,14 +11,15 @@ use Illuminate\Support\Str;
  * Someone who filled in a meeting's join form (or booked a time on a booking
  * page): their name, e-mail, phone, answers to the host's questions, the time
  * zone their browser said, and their personal join link (/m/{code}?r={token}).
- * remindersSent lists the reminder offsets (minutes before) already handled.
+ * remindersSent lists the reminder offsets (minutes before) already handled;
+ * followUpSentAt is when the after-the-meeting e-mail went (thanks / missed you).
  */
 class MeetRegistration extends Model
 {
     protected $table = 'meet_registrations';
 
     protected $fillable = [
-        'roomId', 'token', 'name', 'email', 'phone', 'answers', 'timezone', 'source', 'remindersSent', 'joinedAt',
+        'roomId', 'token', 'name', 'email', 'phone', 'answers', 'timezone', 'source', 'remindersSent', 'followUpSentAt', 'joinedAt',
         'cancelledAt', 'ip', 'userAgent',
     ];
 
@@ -28,6 +29,7 @@ class MeetRegistration extends Model
             'roomId' => 'integer',
             'answers' => 'array',
             'remindersSent' => 'array',
+            'followUpSentAt' => 'datetime',
             'joinedAt' => 'datetime',
             'cancelledAt' => 'datetime',
         ];

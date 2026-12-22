@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Mail\Transport\ResendApiTransport;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -25,5 +27,8 @@ class AppServiceProvider extends ServiceProvider
         // The meeting room's live API (/api/meet/v1): every person polls about once a second.
         RateLimiter::for('meet', fn (Request $request) => Limit::perMinute(600)
             ->by('meet|'.$request->ip().'|'.substr((string) $request->header('X-Meet-Peer'), 0, 36)));
+
+        // E-mail through Resend's API without its package: MAIL_MAILER=resend and RESEND_API_KEY turn it on.
+        Mail::extend('resend', fn (array $config) => new ResendApiTransport((string) ($config['key'] ?? config('services.resend.key'))));
     }
 }

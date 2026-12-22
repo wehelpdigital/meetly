@@ -24,7 +24,8 @@ use Illuminate\Support\Facades\Route;
  *   meetings.store    POST /meetings         schedule a meeting
  *   meetings.update   PUT  /meetings/{room}  edit it
  *   meetings.destroy  DELETE /meetings/{room} delete it (its link stops working)
- *   meetings.show     GET  /meetings/{room}  one meeting or webinar: people (registered, came in) + CSV, join form, reminders, webhook, shared files
+ *   meetings.show     GET  /meetings/{room}  one meeting or webinar: people (registered, came in) + CSV, join form, e-mails and reminders,
+ *                                           webhook, shared files (meetings.emails.preview|test: an e-mail filled in with made-up answers)
  *   webinars.*        GET|POST /webinars, PUT|DELETE /webinars/{room}: the same for the owner's webinars
  *
  *   room.register     GET|POST /m/{code}/register   a meeting's join form, then the room or "registered"
@@ -60,6 +61,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::whereNumber(['room', 'registration', 'media'])->group(function () {
         Route::get('/meetings/{room}', [MeetingManageController::class, 'show'])->name('meetings.show');
         Route::put('/meetings/{room}/join-form', [MeetingManageController::class, 'saveForm'])->name('meetings.join-form');
+        Route::put('/meetings/{room}/emails', [MeetingManageController::class, 'saveEmails'])->name('meetings.emails');
+        Route::post('/meetings/{room}/emails/preview', [MeetingManageController::class, 'previewEmail'])->middleware('throttle:60,1,meet-email-preview')->name('meetings.emails.preview');
+        Route::post('/meetings/{room}/emails/test', [MeetingManageController::class, 'sendTestEmail'])->middleware('throttle:5,10,meet-email-test')->name('meetings.emails.test');
         Route::put('/meetings/{room}/webhook', [MeetingManageController::class, 'saveWebhook'])->name('meetings.webhook');
         Route::post('/meetings/{room}/webhook/test', [MeetingManageController::class, 'testWebhook'])->middleware('throttle:10,1')->name('meetings.webhook.test');
         Route::get('/meetings/{room}/registrations.csv', [MeetingManageController::class, 'exportRegistrations'])->name('meetings.export.registrations');

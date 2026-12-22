@@ -3,32 +3,41 @@
 namespace App\Http\Controllers\Meet;
 
 use App\Http\Controllers\Controller;
+use App\Mail\MeetCustomMail;
 use App\Models\MeetMedia;
 use App\Models\MeetParticipant;
 use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Models\MeetSession;
+use App\Services\Meet\MeetEmails;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetWebhooks;
 use App\Support\MeetTime;
 use App\Support\Plans;
 use App\Support\PublicUrl;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * One meeting's or webinar's own page (/meetings/{room}, the owner's):
  *
- *   show                 People (who registered and who came in, by session), the join form, the webhook
- *   saveForm             the join form (on/off, intro, phone, questions), the thank-you link and e-mail reminders
+ *   show                 People (who registered and who came in, by session), the join form, the e-mails, the webhook
+ *   saveForm             the join form (on/off, intro, phone, questions and blocks), the thank-you link
+ *                        (and reminder times, when sent: the booking-era form did)
+ *   saveEmails           reminder times and the e-mails' own words: confirmation, each reminder, after the meeting
+ *   previewEmail         one e-mail as it would look, filled in with made-up answers (JSON: subject, html)
+ *   sendTestEmail        the same e-mail to the signed-in owner, "[Test]" in the subject
  *   saveWebhook          the webhook URL (public https only) and its signing secret
  *   testWebhook          sends a "test" event now and says how it went
  *   exportRegistrations  registrations as CSV (answers as columns)
@@ -43,6 +52,7 @@ class MeetingManageController extends Controller
         $model = $this->room($request, $room);
         $form = MeetJoinForms::config($model);
         $reminders = MeetJoinForms::reminders($model);
+        $emails = MeetEmails::config($model);
         $registrations = $model->registrations()->whereNull('cancelledAt')->orderByDesc('id')->limit(300)->get();
         $local = $model->scheduledAt?->copy()->timezone(MeetTime::HOME);
 
@@ -51,6 +61,9 @@ class MeetingManageController extends Controller
             'whenLabel' => $local ? $local->format('D, M j, Y · g:i A').($model->durationMinutes ? ' · '.Plans::minutesLabel((int) $model->durationMinutes) : '') : null,
             'form' => array_merge($form, ['fields' => array_map(fn (array $f) => $f + ['optionsText' => implode("\n", $f['options'])], $form['fields'])]),
             'reminders' => $reminders,
+            'emails' => $emails,
+            'emailDefaults' => collect(array_keys(MeetEmails::KINDS))->mapWithKeys(fn (string $kind) => [$kind => MeetEmails::defaults($model, $kind)])->all(),
+            'mergeFields' => MeetEmails::fields($model),
             'registrations' => $registrations,
             'registeredCount' => $model->registrations()->whereNull('cancelledAt')->count(),
             'joinedCount' => $model->registrations()->whereNull('cancelledAt')->whereNotNull('joinedAt')->count(),
@@ -79,14 +92,20 @@ class MeetingManageController extends Controller
             'intro' => ['nullable', 'string', 'max:300'],
             'phone' => ['required', Rule::in(array_keys(MeetJoinForms::PHONE))],
             'fields' => ['nullable', 'array', 'max:'.MeetJoinForms::MAX_FIELDS],
+            'fields.*.id' => ['nullable', 'string', 'max:40'],
             'fields.*.label' => ['nullable', 'string', 'max:120'],
-            'fields.*.type' => ['nullable', Rule::in(array_keys(MeetJoinForms::FIELD_TYPES))],
+            'fields.*.required' => ['nullable', 'boolean'],
+            'fields.*.type' => ['nullable', Rule::in(array_keys(MeetJoinForms::TYPES))],
             'fields.*.options' => ['nullable', 'string', 'max:2000'],
+            'fields.*.help' => ['nullable', 'string', 'max:1000'],
+            'fields.*.placeholder' => ['nullable', 'string', 'max:120'],
             'redirectUrl' => ['nullable', 'string', 'max:500', 'url:http,https'],
-            'reminders' => ['nullable', 'array'],
-            'reminders.*' => ['integer', Rule::in(array_keys(MeetJoinForms::REMINDER_OFFSETS))],
+            'reminders' => ['nullable', 'array', 'max:'.MeetJoinForms::MAX_REMINDERS],
+            'reminders.*' => ['integer', 'between:'.MeetJoinForms::MIN_REMINDER_MINUTES.','.MeetJoinForms::MAX_REMINDER_MINUTES],
         ], [
-            'fields.max' => 'A form can have up to '.MeetJoinForms::MAX_FIELDS.' questions.',
+            'fields.max' => 'A form can have up to '.MeetJoinForms::MAX_FIELDS.' questions and blocks.',
+            'fields.*.label.max' => 'A question can be up to 120 characters. Put the rest in its help text.',
+            'fields.*.help.max' => 'Help text and text blocks can be up to 1,000 characters.',
             'redirectUrl.url' => 'The thank-you link must be a full address starting with https://.',
         ])->validateWithBag('form');
 
@@ -97,13 +116,85 @@ class MeetingManageController extends Controller
             'fields' => $data['fields'] ?? [],
             'redirectUrl' => $data['redirectUrl'] ?? null,
         ]);
-        $current = MeetJoinForms::reminders($model);
-        $model->forceFill([
-            'joinForm' => $form,
-            'reminders' => ['offsets' => array_map('intval', $data['reminders'] ?? []), 'host' => $current['host']],
-        ])->save();
+        $fields = ['joinForm' => $form];
+        if ($request->has('reminders')) {
+            $fields['reminders'] = ['offsets' => MeetJoinForms::cleanOffsets($data['reminders'] ?? []), 'host' => MeetJoinForms::reminders($model)['host']];
+        }
+        $model->forceFill($fields)->save();
 
         return redirect()->to(route('meetings.show', $model->id).'#form')->with('success', $form['enabled'] ? 'Join form saved and switched on.' : 'Join form saved. It’s off: guests join without it.');
+    }
+
+    public function saveEmails(Request $request, int $room): RedirectResponse
+    {
+        $model = $this->room($request, $room);
+        $texts = fn (string $prefix) => [
+            $prefix.'subject' => ['nullable', 'string', 'max:'.MeetEmails::MAX_SUBJECT],
+            $prefix.'body' => ['nullable', 'string', 'max:'.MeetEmails::MAX_BODY],
+        ];
+        $data = Validator::make($request->all(), [
+            'reminders' => ['nullable', 'array', 'max:'.MeetJoinForms::MAX_REMINDERS],
+            'reminders.*.minutes' => ['required', 'integer', 'between:'.MeetJoinForms::MIN_REMINDER_MINUTES.','.MeetJoinForms::MAX_REMINDER_MINUTES],
+            'confirmation' => ['nullable', 'array'],
+            'thanks' => ['nullable', 'array'],
+            'thanks.on' => ['nullable', 'boolean'],
+            'thanks.hours' => ['nullable', 'integer', Rule::in(array_keys(MeetEmails::AFTER_HOURS))],
+            'missed' => ['nullable', 'array'],
+            'missed.on' => ['nullable', 'boolean'],
+            'missed.hours' => ['nullable', 'integer', Rule::in(array_keys(MeetEmails::AFTER_HOURS))],
+        ] + $texts('confirmation.') + $texts('reminders.*.') + $texts('thanks.') + $texts('missed.'), [
+            'reminders.max' => 'A '.($model->isWebinar() ? 'webinar' : 'meeting').' can have up to '.MeetJoinForms::MAX_REMINDERS.' reminders.',
+            'reminders.*.minutes.between' => 'A reminder can go from 5 minutes to 30 days before the start.',
+            'reminders.*.minutes.required' => 'Pick when each reminder goes.',
+            'reminders.*.minutes.integer' => 'Pick when each reminder goes.',
+            '*.subject.max' => 'A subject can be up to '.MeetEmails::MAX_SUBJECT.' characters.',
+            '*.body.max' => 'An e-mail can be up to '.number_format(MeetEmails::MAX_BODY).' characters.',
+            'reminders.*.subject.max' => 'A subject can be up to '.MeetEmails::MAX_SUBJECT.' characters.',
+            'reminders.*.body.max' => 'An e-mail can be up to '.number_format(MeetEmails::MAX_BODY).' characters.',
+        ])->validateWithBag('emails');
+
+        $reminders = array_values((array) ($data['reminders'] ?? []));
+        $offsets = MeetJoinForms::cleanOffsets(array_column($reminders, 'minutes'));
+        $model->forceFill([
+            'reminders' => ['offsets' => $offsets, 'host' => MeetJoinForms::reminders($model)['host']],
+            'emails' => MeetEmails::normalize([
+                'confirmation' => (array) ($data['confirmation'] ?? []),
+                'reminders' => $reminders,
+                'thanks' => ['on' => $request->boolean('thanks.on')] + (array) ($data['thanks'] ?? []),
+                'missed' => ['on' => $request->boolean('missed.on')] + (array) ($data['missed'] ?? []),
+            ], $model, $offsets),
+        ])->save();
+
+        return redirect()->to(route('meetings.show', $model->id).'#emails')->with('success', 'E-mails saved.');
+    }
+
+    public function previewEmail(Request $request, int $room): JsonResponse
+    {
+        $model = $this->room($request, $room);
+        [$kind, $minutes, $template] = $this->draft($request, $model);
+        $rendered = MeetEmails::render($model, $template, MeetEmails::sampleValues($model, $kind, $minutes));
+
+        return response()->json([
+            'subject' => $rendered['subject'],
+            'html' => (string) (new MeetCustomMail($model, $kind, $rendered))->render(),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function sendTestEmail(Request $request, int $room): JsonResponse
+    {
+        $model = $this->room($request, $room);
+        [$kind, $minutes, $template] = $this->draft($request, $model);
+        $user = $request->user();
+        $rendered = MeetEmails::render($model, $template, MeetEmails::sampleValues($model, $kind, $minutes));
+        try {
+            Mail::to($user->email, $user->name)->send(new MeetCustomMail($model, $kind, $rendered, test: true));
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'The test e-mail didn’t go out. Please try again in a minute.'], 503);
+        }
+
+        return response()->json(['message' => 'Test sent to '.$user->email.'.']);
     }
 
     public function saveWebhook(Request $request, int $room): RedirectResponse
@@ -147,7 +238,7 @@ class MeetingManageController extends Controller
     public function exportRegistrations(Request $request, int $room): StreamedResponse
     {
         $model = $this->room($request, $room);
-        $fields = MeetJoinForms::config($model)['fields'];
+        $fields = MeetJoinForms::questions(MeetJoinForms::config($model)['fields']);
 
         return $this->csv('registrations', $model, function ($out) use ($model, $fields) {
             fputcsv($out, array_merge(['Name', 'E-mail', 'Phone', 'Registered (PH time)', 'Joined (PH time)', 'Time zone', 'Source'], array_column($fields, 'label')));
@@ -189,6 +280,28 @@ class MeetingManageController extends Controller
     }
 
     // ------------------------------------------------------------------
+
+    /**
+     * The e-mail being edited, from the page (not saved yet): which kind, the reminder's minutes, subject and body.
+     * An empty subject or body is the standard one.
+     *
+     * @return array{0: string, 1: int, 2: array{subject: string, body: string}}
+     */
+    private function draft(Request $request, MeetRoom $room): array
+    {
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(array_keys(MeetEmails::KINDS))],
+            'minutes' => ['nullable', 'integer', 'between:'.MeetJoinForms::MIN_REMINDER_MINUTES.','.MeetJoinForms::MAX_REMINDER_MINUTES],
+            'subject' => ['nullable', 'string', 'max:'.MeetEmails::MAX_SUBJECT],
+            'body' => ['nullable', 'string', 'max:'.MeetEmails::MAX_BODY],
+        ]);
+        $defaults = MeetEmails::defaults($room, $data['kind']);
+
+        return [$data['kind'], (int) ($data['minutes'] ?? 60), [
+            'subject' => trim((string) ($data['subject'] ?? '')) ?: $defaults['subject'],
+            'body' => trim((string) ($data['body'] ?? '')) ?: $defaults['body'],
+        ]];
+    }
 
     private function room(Request $request, int $id): MeetRoom
     {

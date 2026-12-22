@@ -27,7 +27,8 @@ use Illuminate\Support\Str;
  *   settings.guestsFiles guests may share files in the chat (they count toward the owner's storage)
  *
  * A room can have a join form (joinForm: fields, phone, intro, redirect link),
- * e-mail reminders before a scheduled meeting (reminders: offsets in minutes, host), a webhook when someone
+ * e-mail reminders before a scheduled meeting (reminders: offsets in minutes, host), the host's own wording for
+ * the e-mails registrants get and the ones after the meeting (emails: MeetEmails), a webhook when someone
  * registers or joins (webhookUrl + webhookSecret, last delivery in webhookLog) and bookings (bookingId: the
  * booking that made this room). The whiteboard's state is boardOn + boardOpId (the last drawing op).
  */
@@ -59,7 +60,7 @@ class MeetRoom extends MeetModel
     protected $fillable = [
         'usersId', 'code', 'title', 'description', 'mode', 'engine', 'engineAt', 'smallSince', 'passcode', 'settings',
         'scene', 'sceneVersion', 'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt', 'durationMinutes',
-        'seriesToken', 'lastActiveAt', 'delete_status', 'joinForm', 'reminders', 'remindersSent', 'webhookUrl',
+        'seriesToken', 'lastActiveAt', 'delete_status', 'joinForm', 'reminders', 'remindersSent', 'emails', 'webhookUrl',
         'webhookSecret', 'webhookLog', 'bookingId', 'boardOn', 'boardOpId',
     ];
 
@@ -82,6 +83,7 @@ class MeetRoom extends MeetModel
             'joinForm' => 'array',
             'reminders' => 'array',
             'remindersSent' => 'array',
+            'emails' => 'array',
             'webhookLog' => 'array',
             'bookingId' => 'integer',
             'boardOn' => 'boolean',

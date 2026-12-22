@@ -44,7 +44,7 @@
             <p class="mt-6 text-sm text-ink-600">
                 @if ($room->scheduledAt)We sent the link to <strong class="text-ink-900">{{ $registration->email }}</strong>.@endif
                 @if ($reminders)
-                    You’ll get a reminder {{ collect($reminders)->map(fn ($m) => MeetJoinForms::REMINDER_OFFSETS[$m] ?? '')->filter()->join(', ', ' and ') }}.
+                    You’ll get a reminder {{ collect($reminders)->map(fn ($m) => MeetJoinForms::offsetLabel((int) $m))->join(', ', ' and ') }}.
                 @endif
             </p>
         </div>

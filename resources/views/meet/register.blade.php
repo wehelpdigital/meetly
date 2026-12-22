@@ -1,6 +1,7 @@
-{{-- A meeting's join form (/m/{code}/register, MeetRegistrationController@show): the host's questions, in their brand.
-     A scheduled meeting registers people ahead (personal link by e-mail, reminders); a meeting with no date asks right
-     before people join. tz is filled in from the browser so e-mails show their own time. --}}
+{{-- A meeting's join form (/m/{code}/register, MeetRegistrationController@show): the host's questions (every type the
+     form builder has, meet.partials.form-question), in their brand. A scheduled meeting registers people ahead (personal
+     link by e-mail, reminders); a meeting with no date asks right before people join. tz is filled in from the browser
+     so e-mails show their own time. --}}
 @php
     $scheduled = $room->scheduledAt !== null;
     $straightIn = \App\Services\Meet\MeetJoinForms::goesStraightIn($room);
@@ -69,32 +70,13 @@
                 @foreach ($form['fields'] as $field)
                     @php
                         $key = 'answers.' . $field['id'];
-                        $previous = $already ? (($already->answers[$field['id']]['value'] ?? null)) : null;
-                        $value = old($key, $previous);
+                        $previous = $already ? ($already->answers[$field['id']]['value'] ?? null) : null;
                     @endphp
-                    <div>
-                        @if ($field['type'] === 'checkbox')
-                            <label class="flex items-start gap-3 text-sm text-ink-800">
-                                <input type="checkbox" name="answers[{{ $field['id'] }}]" value="1" class="checkbox mt-0.5" @checked($value === '1' || $value === 'Yes' || $value === true)>
-                                <span>{{ $field['label'] }} @if ($field['required'])<span class="text-red-600">*</span>@endif</span>
-                            </label>
-                        @else
-                            <label for="rf-{{ $field['id'] }}" class="field-label">{{ $field['label'] }} @if ($field['required'])<span class="text-red-600">*</span>@else<span class="font-normal text-ink-500">(optional)</span>@endif</label>
-                            @if ($field['type'] === 'textarea')
-                                <textarea id="rf-{{ $field['id'] }}" name="answers[{{ $field['id'] }}]" rows="3" class="field" maxlength="2000" @required($field['required'])>{{ $value }}</textarea>
-                            @elseif ($field['type'] === 'select')
-                                <select id="rf-{{ $field['id'] }}" name="answers[{{ $field['id'] }}]" class="field" @required($field['required'])>
-                                    <option value="">Choose…</option>
-                                    @foreach ($field['options'] as $option)
-                                        <option value="{{ $option }}" @selected($value === $option)>{{ $option }}</option>
-                                    @endforeach
-                                </select>
-                            @else
-                                <input id="rf-{{ $field['id'] }}" name="answers[{{ $field['id'] }}]" class="field" maxlength="300" value="{{ $value }}" @required($field['required'])>
-                            @endif
-                        @endif
-                        @error($key)<p class="field-error">{{ $message }}</p>@enderror
-                    </div>
+                    @include('meet.partials.form-question', [
+                        'field' => $field,
+                        'value' => old($key, $previous),
+                        'error' => $errors->first($key) ?: $errors->first($key . '.*'),
+                    ])
                 @endforeach
 
                 <button type="submit" class="btn btn-lg w-full bg-(--brand) text-(--brand-ink) shadow-lift hover:opacity-90">

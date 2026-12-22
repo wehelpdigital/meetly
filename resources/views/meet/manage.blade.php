@@ -1,24 +1,52 @@
 {{-- One meeting (/meetings/{room}, MeetingManageController@show): People (who registered, who came in, CSV exports),
-     the join form (questions, phone, intro, thank-you link, e-mail reminders), the webhook and the files shared in its
-     chat. --}}
+     the join form builder (questions of every type, headings and text, phone, intro, thank-you link, a live preview),
+     the e-mails (confirmation, reminders at preset or custom times, after the meeting: each in the host's own words with
+     merge fields, a preview and a test to themself), the webhook and the files shared in its chat. --}}
 @php
+    use App\Services\Meet\MeetEmails;
     use App\Services\Meet\MeetJoinForms;
     use App\Services\Media\MediaStorage;
     $area = $room->isWebinar() ? 'webinars' : 'meetings';
-    $tabs = ['people' => ['People', 'users-round'], 'form' => ['Join form & reminders', 'clipboard-list'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
+    $what = $room->isWebinar() ? 'webinar' : 'meeting';
+    $tabs = ['people' => ['People', 'users-round'], 'form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
     $scheduled = $room->scheduledAt !== null;
     $formErrors = $errors->getBag('form');
+    $emailErrors = $errors->getBag('emails');
     $hookErrors = $errors->getBag('webhook');
-    $firstTab = $formErrors->any() ? 'form' : ($hookErrors->any() ? 'webhook' : 'people');
+    $firstTab = $formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : 'people'));
     $oldForm = $formErrors->any() ? [
         'enabled' => (bool) old('enabled'),
         'intro' => (string) old('intro', ''),
         'phone' => (string) old('phone', 'off'),
-        'fields' => array_values(array_map(fn ($f) => ['id' => $f['id'] ?? '', 'label' => $f['label'] ?? '', 'type' => $f['type'] ?? 'text', 'required' => ! empty($f['required']), 'optionsText' => $f['options'] ?? ''], (array) old('fields', []))),
+        'fields' => array_values(array_map(fn ($f) => [
+            'id' => (string) ($f['id'] ?? ''), 'label' => (string) ($f['label'] ?? ''), 'type' => (string) ($f['type'] ?? 'text'), 'required' => ! empty($f['required']),
+            'optionsText' => (string) ($f['options'] ?? ''), 'help' => (string) ($f['help'] ?? ''), 'placeholder' => (string) ($f['placeholder'] ?? ''),
+        ], array_filter((array) old('fields', []), 'is_array'))),
         'redirectUrl' => (string) old('redirectUrl', ''),
     ] : null;
     $formState = $oldForm ?? $form;
-    $reminderState = $formErrors->any() ? array_map('intval', (array) old('reminders', [])) : $reminders['offsets'];
+
+    // the e-mails as the editors show them: the host's own words, else the standard text
+    $texts = fn (string $kind, ?array $custom) => ['subject' => $custom['subject'] ?? $emailDefaults[$kind]['subject'], 'body' => $custom['body'] ?? $emailDefaults[$kind]['body']];
+    $after = fn (string $kind, array $saved) => ['on' => (bool) $saved['on'], 'hours' => (int) $saved['hours']] + $texts($kind, $saved);
+    if ($emailErrors->any()) {
+        $oldAfter = fn (string $kind) => ['on' => (bool) old($kind . '.on'), 'hours' => (int) old($kind . '.hours', 24), 'subject' => (string) old($kind . '.subject', ''), 'body' => (string) old($kind . '.body', '')];
+        $emailState = [
+            'confirmation' => ['subject' => (string) old('confirmation.subject', ''), 'body' => (string) old('confirmation.body', '')],
+            'reminders' => array_values(array_map(fn ($r) => ['minutes' => (int) ($r['minutes'] ?? 60), 'subject' => (string) ($r['subject'] ?? ''), 'body' => (string) ($r['body'] ?? '')], array_filter((array) old('reminders', []), 'is_array'))),
+            'thanks' => $oldAfter('thanks'),
+            'missed' => $oldAfter('missed'),
+        ];
+    } else {
+        $customReminders = collect($emails['reminders'])->keyBy('minutes');
+        $emailState = [
+            'confirmation' => $texts('confirmation', $emails['confirmation']),
+            'reminders' => array_map(fn (int $minutes) => ['minutes' => $minutes] + $texts('reminder', $customReminders[$minutes] ?? null), $reminders['offsets']),
+            'thanks' => $after('thanks', $emails['thanks']),
+            'missed' => $after('missed', $emails['missed']),
+        ];
+    }
+    $typeIcons = ['text' => 'type', 'textarea' => 'align-left', 'email' => 'at-sign', 'phone' => 'phone', 'number' => 'hash', 'url' => 'globe', 'date' => 'calendar', 'select' => 'square-chevron-down', 'radio' => 'circle-dot', 'checkboxes' => 'list-checks', 'checkbox' => 'square-check', 'heading' => 'heading', 'info' => 'pilcrow'];
 @endphp
 <x-layouts.app :area="$area" :title="$room->title" :heading="$room->title" :subheading="($whenLabel ? $whenLabel . ' (Philippine time) · ' : '') . $room->prettyCode()">
     <x-slot:actions>
@@ -29,7 +57,7 @@
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[230px_minmax(0,1fr)]"
         x-data="{ tab: @js($firstTab) }"
-        x-init="if (['people','form','webhook','files'].includes(location.hash.slice(1))) tab = location.hash.slice(1)">
+        x-init="if (['people','form','emails','webhook','files'].includes(location.hash.slice(1))) tab = location.hash.slice(1)">
         <nav class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0" aria-label="Meeting sections">
             @foreach ($tabs as $key => [$label, $icon])
                 <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" data-tab="{{ $key }}"
@@ -129,16 +157,11 @@
                 </x-ui.card>
             </section>
 
-            {{-- Join form & reminders --}}
+            {{-- Join form: the builder, with a live preview of what guests see --}}
             <section id="form" x-show="tab === 'form'" x-cloak class="scroll-mt-24">
                 <x-ui.card>
                     <form method="POST" action="{{ route('meetings.join-form', $room->id) }}" class="space-y-6"
-                        x-data="{
-                            form: @js($formState),
-                            add() { if (this.form.fields.length < {{ MeetJoinForms::MAX_FIELDS }}) this.form.fields.push({ id: 'q' + Date.now().toString(36), label: '', type: 'text', required: false, optionsText: '' }); },
-                            remove(i) { this.form.fields.splice(i, 1); },
-                            move(i, d) { const j = i + d; if (j < 0 || j >= this.form.fields.length) return; const f = this.form.fields.splice(i, 1)[0]; this.form.fields.splice(j, 0, f); },
-                        }">
+                        x-data="joinFormBuilder(@js($formState), {{ MeetJoinForms::MAX_FIELDS }})">
                         @csrf @method('PUT')
                         @if ($formErrors->any())
                             <div class="rounded-xl bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200" role="alert"><ul class="list-disc pl-5">@foreach ($formErrors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
@@ -150,81 +173,324 @@
                                 <span class="font-bold text-ink-900">Ask guests to fill in a form before they join</span>
                                 <span class="block text-ink-600">
                                     @if ($scheduled)
-                                        People register ahead at your link, get their own link by e-mail and the reminders you pick below.
+                                        People register ahead at your link, get their own link by e-mail and the reminders you set in <a href="#emails" x-on:click="tab = 'emails'" class="font-semibold text-brand-700 hover:underline">E-mails &amp; reminders</a>.
                                     @else
-                                        This meeting has no date, so people fill it in right before they come in. Set a date to send reminders and use a thank-you link.
+                                        This {{ $what }} has no date, so people fill it in right before they come in. Set a date to send reminders and use a thank-you link.
                                     @endif
                                 </span>
                             </span>
                         </label>
 
-                        <div>
-                            <label for="jf-intro" class="field-label">A line above the form <span class="font-normal text-ink-500">(optional)</span></label>
-                            <textarea id="jf-intro" name="intro" rows="2" maxlength="300" class="field" x-model="form.intro" placeholder="e.g. Tell us a little about you so we can make the session useful."></textarea>
-                        </div>
+                        <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+                            <div class="min-w-0 space-y-6">
+                                <div>
+                                    <label for="jf-intro" class="field-label">A line above the form <span class="font-normal text-ink-500">(optional)</span></label>
+                                    <textarea id="jf-intro" name="intro" rows="2" maxlength="300" class="field" x-model="form.intro" placeholder="e.g. Tell us a little about you so we can make the session useful."></textarea>
+                                </div>
 
-                        <div>
-                            <p class="field-label">Questions</p>
-                            <p class="field-hint -mt-1 mb-3">Name and e-mail are always asked.</p>
-                            <div class="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-ink-50 p-3 ring-1 ring-ink-100">
-                                <span class="text-sm font-semibold text-ink-800">Mobile number</span>
-                                @foreach (MeetJoinForms::PHONE as $value => $label)
-                                    <label class="inline-flex items-center gap-1.5 text-sm text-ink-700"><input type="radio" name="phone" value="{{ $value }}" class="radio" x-model="form.phone"> {{ $label }}</label>
-                                @endforeach
-                            </div>
-                            <div class="space-y-3">
-                                <template x-for="(field, i) in form.fields" :key="field.id">
-                                    <div class="rounded-2xl p-4 ring-1 ring-ink-200">
-                                        <input type="hidden" :name="`fields[${i}][id]`" :value="field.id">
-                                        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_170px]">
-                                            <input class="field" :name="`fields[${i}][label]`" x-model="field.label" maxlength="120" placeholder="Question, e.g. Company" :aria-label="`Question ${i + 1}`">
-                                            <select class="field" :name="`fields[${i}][type]`" x-model="field.type" aria-label="Answer type">
-                                                @foreach (MeetJoinForms::FIELD_TYPES as $value => $label)
-                                                    <option value="{{ $value }}">{{ $label }}</option>
-                                                @endforeach
-                                            </select>
+                                <div>
+                                    <div class="flex flex-wrap items-end justify-between gap-2">
+                                        <div>
+                                            <p class="field-label mb-0">Questions</p>
+                                            <p class="field-hint mt-0.5">Name and e-mail are always asked. Drag <x-lucide-grip-vertical class="inline size-3.5" /> or use the arrows to change the order.</p>
                                         </div>
-                                        <textarea class="field mt-3" rows="3" :name="`fields[${i}][options]`" x-model="field.optionsText" x-show="field.type === 'select'" placeholder="One choice per line"></textarea>
-                                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-                                            <label class="inline-flex items-center gap-2 text-sm text-ink-700"><input type="checkbox" class="checkbox" value="1" :name="`fields[${i}][required]`" x-model="field.required"> <span x-text="field.type === 'checkbox' ? 'Must be ticked' : 'Required'"></span></label>
-                                            <div class="flex gap-1">
-                                                <button type="button" class="btn btn-ghost btn-sm" x-on:click="move(i, -1)" :disabled="i === 0" aria-label="Move up"><x-lucide-arrow-up class="size-3.5" /></button>
-                                                <button type="button" class="btn btn-ghost btn-sm" x-on:click="move(i, 1)" :disabled="i === form.fields.length - 1" aria-label="Move down"><x-lucide-arrow-down class="size-3.5" /></button>
-                                                <button type="button" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50" x-on:click="remove(i)" aria-label="Remove question"><x-lucide-trash-2 class="size-3.5" /></button>
+                                        <button type="button" class="btn btn-light btn-sm xl:hidden" x-on:click="showPreview = !showPreview" :aria-expanded="showPreview"><x-lucide-eye class="size-3.5" /> <span x-text="showPreview ? 'Hide preview' : 'Preview'">Preview</span></button>
+                                    </div>
+                                    <div class="mt-3 mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-ink-50 p-3 ring-1 ring-ink-100">
+                                        <span class="text-sm font-semibold text-ink-800">Mobile number</span>
+                                        @foreach (MeetJoinForms::PHONE as $value => $label)
+                                            <label class="inline-flex items-center gap-1.5 text-sm text-ink-700"><input type="radio" name="phone" value="{{ $value }}" class="radio" x-model="form.phone"> {{ $label }}</label>
+                                        @endforeach
+                                    </div>
+
+                                    <div class="space-y-3">
+                                        <template x-for="(field, i) in form.fields" :key="field.id">
+                                            <div class="rounded-2xl bg-white p-4 ring-1 transition" :class="dragFrom === i ? 'opacity-50 ring-brand-300' : 'ring-ink-200'"
+                                                :draggable="dragReady === i" x-on:dragstart="dragFrom = i" x-on:dragend="dragFrom = null; dragReady = null"
+                                                x-on:dragover.prevent x-on:drop.prevent="dropOn(i)">
+                                                <input type="hidden" :name="`fields[${i}][id]`" :value="field.id">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <button type="button" class="hidden cursor-grab rounded-lg p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-700 sm:block" title="Drag to move" aria-hidden="true" tabindex="-1"
+                                                        x-on:mousedown="dragReady = i" x-on:mouseup="dragReady = null"><x-lucide-grip-vertical class="size-4" /></button>
+                                                    <select class="field w-auto min-w-0 flex-1 py-1.5 text-sm sm:max-w-52 sm:flex-none" :name="`fields[${i}][type]`" x-model="field.type" :aria-label="`Kind of block ${i + 1}`">
+                                                        <optgroup label="Questions">
+                                                            @foreach (MeetJoinForms::TYPES as $value => $label)
+                                                                @continue(in_array($value, MeetJoinForms::BLOCK_TYPES, true))
+                                                                <option value="{{ $value }}">{{ $label }}</option>
+                                                            @endforeach
+                                                        </optgroup>
+                                                        <optgroup label="Not a question">
+                                                            <option value="heading">Heading</option>
+                                                            <option value="info">Text</option>
+                                                        </optgroup>
+                                                    </select>
+                                                    <div class="ml-auto flex gap-0.5">
+                                                        <button type="button" class="btn btn-ghost btn-sm px-2" x-on:click="move(i, -1)" :disabled="i === 0" aria-label="Move up" title="Move up"><x-lucide-arrow-up class="size-3.5" /></button>
+                                                        <button type="button" class="btn btn-ghost btn-sm px-2" x-on:click="move(i, 1)" :disabled="i === form.fields.length - 1" aria-label="Move down" title="Move down"><x-lucide-arrow-down class="size-3.5" /></button>
+                                                        <button type="button" class="btn btn-ghost btn-sm px-2" x-on:click="duplicate(i)" :disabled="form.fields.length >= max" aria-label="Duplicate" title="Duplicate"><x-lucide-copy class="size-3.5" /></button>
+                                                        <button type="button" class="btn btn-ghost btn-sm px-2 text-red-600 hover:bg-red-50" x-on:click="remove(i)" aria-label="Delete" title="Delete"><x-lucide-trash-2 class="size-3.5" /></button>
+                                                    </div>
+                                                </div>
+
+                                                <template x-if="field.type === 'info'">
+                                                    <div class="mt-3">
+                                                        <label class="sr-only" :for="'fq-' + field.id">Text</label>
+                                                        <textarea class="field" rows="3" maxlength="1000" :id="'fq-' + field.id" :name="`fields[${i}][help]`" x-model="field.help" placeholder="A few words for your guests, e.g. what to bring or how the session works."></textarea>
+                                                    </div>
+                                                </template>
+                                                <template x-if="field.type !== 'info'">
+                                                    <div class="mt-3 space-y-3">
+                                                        <div>
+                                                            <label class="sr-only" :for="'fq-' + field.id" x-text="field.type === 'heading' ? 'Heading' : `Question ${i + 1}`"></label>
+                                                            <input class="field font-semibold" maxlength="120" :id="'fq-' + field.id" :name="`fields[${i}][label]`" x-model="field.label"
+                                                                :placeholder="field.type === 'heading' ? 'Heading, e.g. About your business' : (field.type === 'checkbox' ? 'e.g. I agree to be contacted about this event' : 'Question, e.g. Company name')">
+                                                        </div>
+                                                        <template x-if="isChoice(field)">
+                                                            <div>
+                                                                <label class="text-xs font-semibold text-ink-600" :for="'fo-' + field.id">Choices <span class="font-normal text-ink-500">(one per line)</span></label>
+                                                                <textarea class="field mt-1" rows="3" maxlength="2000" :id="'fo-' + field.id" :name="`fields[${i}][options]`" x-model="field.optionsText" placeholder="One choice per line"></textarea>
+                                                            </div>
+                                                        </template>
+                                                        <div class="grid gap-3" :class="hasPlaceholder(field) ? 'sm:grid-cols-2' : ''">
+                                                            <div>
+                                                                <label class="text-xs font-semibold text-ink-600" :for="'fh-' + field.id" x-text="field.type === 'heading' ? 'A line under it (optional)' : 'Help text (optional)'"></label>
+                                                                <input class="field mt-1" maxlength="300" :id="'fh-' + field.id" :name="`fields[${i}][help]`" x-model="field.help" placeholder="e.g. So we can send you the slides">
+                                                            </div>
+                                                            <template x-if="hasPlaceholder(field)">
+                                                                <div>
+                                                                    <label class="text-xs font-semibold text-ink-600" :for="'fp-' + field.id">Example in the box (optional)</label>
+                                                                    <input class="field mt-1" maxlength="120" :id="'fp-' + field.id" :name="`fields[${i}][placeholder]`" x-model="field.placeholder" placeholder="e.g. Acme Inc.">
+                                                                </div>
+                                                            </template>
+                                                        </div>
+                                                        <label class="inline-flex items-center gap-2 text-sm text-ink-700" x-show="!isBlock(field)">
+                                                            <input type="checkbox" class="checkbox" value="1" :name="`fields[${i}][required]`" x-model="field.required" :disabled="isBlock(field)">
+                                                            <span x-text="field.type === 'checkbox' ? 'Must be ticked to register' : 'Required'"></span>
+                                                        </label>
+                                                    </div>
+                                                </template>
                                             </div>
+                                        </template>
+                                    </div>
+
+                                    <p class="mt-3 rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-500 ring-1 ring-ink-100" x-show="form.fields.length === 0">No questions yet: guests just give their name and e-mail. Add one below.</p>
+
+                                    <div class="mt-3" x-show="form.fields.length < max">
+                                        <button type="button" class="btn btn-light btn-sm" x-on:click="adding = !adding" :aria-expanded="adding"><x-lucide-plus class="size-3.5" /> Add a question</button>
+                                        <div class="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-100 sm:grid-cols-3" x-show="adding" x-cloak x-transition>
+                                            @foreach (MeetJoinForms::TYPES as $value => $label)
+                                                <button type="button" class="flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-left text-sm font-semibold text-ink-800 ring-1 ring-ink-200 hover:bg-brand-50 hover:ring-brand-200" x-on:click="add('{{ $value }}')">
+                                                    <x-dynamic-component :component="'lucide-' . $typeIcons[$value]" class="size-4 shrink-0 text-brand-600" /> {{ $label }}
+                                                </button>
+                                            @endforeach
                                         </div>
                                     </div>
-                                </template>
-                            </div>
-                            <button type="button" class="btn btn-light btn-sm mt-3" x-on:click="add()" x-show="form.fields.length < {{ MeetJoinForms::MAX_FIELDS }}"><x-lucide-plus class="size-3.5" /> Add a question</button>
-                        </div>
-
-                        <div class="grid gap-6 border-t border-ink-100 pt-6 md:grid-cols-2">
-                            <div>
-                                <p class="field-label">E-mail reminders</p>
-                                @if (! $scheduled)
-                                    <p class="text-sm text-ink-500">Set a date and time for this {{ $room->isWebinar() ? 'webinar' : 'meeting' }} ({{ ucfirst($area) }} &gt; Edit) to send reminders.</p>
-                                @endif
-                                <div class="mt-1 space-y-2">
-                                    @foreach (MeetJoinForms::REMINDER_OFFSETS as $minutes => $label)
-                                        <label class="flex items-center gap-2 text-sm text-ink-700"><input type="checkbox" name="reminders[]" value="{{ $minutes }}" class="checkbox" @checked(in_array($minutes, $reminderState, true)) @disabled(! $scheduled)> {{ $label }}</label>
-                                    @endforeach
+                                    <p class="field-hint" x-show="form.fields.length >= max" x-cloak>That’s the most a form can have ({{ MeetJoinForms::MAX_FIELDS }}).</p>
                                 </div>
-                                <p class="field-hint">To everyone who registered, with their personal link.</p>
+
+                                <div class="border-t border-ink-100 pt-6">
+                                    <label for="jf-redirect" class="field-label">Thank-you link <span class="font-normal text-ink-500">(optional)</span></label>
+                                    <input id="jf-redirect" name="redirectUrl" type="url" class="field" maxlength="500" x-model="form.redirectUrl" placeholder="https://yoursite.com/thank-you" @disabled(! $scheduled)>
+                                    <p class="field-hint">After registering, people go to this page instead of ours. Not used when they register within {{ MeetJoinForms::STRAIGHT_IN_MINUTES }} minutes of the start: they go straight in.@if (! $scheduled) Needs a date and time.@endif</p>
+                                </div>
                             </div>
-                            <div>
-                                <label for="jf-redirect" class="field-label">Thank-you link <span class="font-normal text-ink-500">(optional)</span></label>
-                                <input id="jf-redirect" name="redirectUrl" type="url" class="field" maxlength="500" x-model="form.redirectUrl" placeholder="https://yoursite.com/thank-you" @disabled(! $scheduled)>
-                                <p class="field-hint">After registering, people go to this page instead of ours. Not used when they register within {{ MeetJoinForms::STRAIGHT_IN_MINUTES }} minutes of the start: they go straight in.</p>
-                            </div>
+
+                            {{-- Live preview --}}
+                            <aside class="xl:sticky xl:top-24 xl:self-start" :class="showPreview ? '' : 'hidden xl:block'" aria-label="Preview of the form">
+                                <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
+                                    <p class="flex items-center gap-1.5 text-xs font-bold tracking-wide text-ink-500 uppercase"><x-lucide-eye class="size-3.5" /> What guests see</p>
+                                    <div class="mt-3 space-y-3 rounded-xl bg-white p-4 text-sm shadow-soft ring-1 ring-ink-100" inert>
+                                        <p class="text-base font-extrabold text-ink-900">{{ $room->title }}</p>
+                                        <p class="rounded-lg bg-ink-50 p-2 text-xs whitespace-pre-line text-ink-700" x-show="form.intro" x-text="form.intro"></p>
+                                        <div><p class="text-xs font-semibold text-ink-800">Your name <span class="text-red-600">*</span></p><div class="mt-1 h-8 rounded-lg ring-1 ring-ink-200"></div></div>
+                                        <div><p class="text-xs font-semibold text-ink-800">E-mail <span class="text-red-600">*</span></p><div class="mt-1 h-8 rounded-lg ring-1 ring-ink-200"></div></div>
+                                        <div x-show="form.phone !== 'off'"><p class="text-xs font-semibold text-ink-800">Mobile number <span x-show="form.phone === 'required'" class="text-red-600">*</span><span x-show="form.phone !== 'required'" class="font-normal text-ink-500">(optional)</span></p><div class="mt-1 h-8 rounded-lg ring-1 ring-ink-200"></div></div>
+                                        <template x-for="field in form.fields" :key="'p' + field.id">
+                                            <div>
+                                                <template x-if="field.type === 'heading'">
+                                                    <div class="pt-1"><p class="text-sm font-bold text-ink-900" x-text="field.label || 'Heading'"></p><p class="text-xs text-ink-600" x-show="field.help" x-text="field.help"></p></div>
+                                                </template>
+                                                <template x-if="field.type === 'info'">
+                                                    <p class="text-xs whitespace-pre-line text-ink-700" x-text="field.help || 'Your text'"></p>
+                                                </template>
+                                                <template x-if="field.type === 'checkbox'">
+                                                    <label class="flex items-start gap-2 text-xs text-ink-800"><input type="checkbox" class="checkbox mt-0.5" tabindex="-1"> <span><span x-text="field.label || 'Tick box'"></span> <span x-show="field.required" class="text-red-600">*</span></span></label>
+                                                </template>
+                                                <template x-if="!isBlock(field) && field.type !== 'checkbox'">
+                                                    <div>
+                                                        <p class="text-xs font-semibold text-ink-800"><span x-text="field.label || 'Question'"></span> <span x-show="field.required" class="text-red-600">*</span><span x-show="!field.required" class="font-normal text-ink-500">(optional)</span></p>
+                                                        <template x-if="field.type === 'radio' || field.type === 'checkboxes'">
+                                                            <div class="mt-1 space-y-1">
+                                                                <template x-for="choice in choices(field)" :key="choice">
+                                                                    <p class="flex items-center gap-2 rounded-lg px-2 py-1 text-xs text-ink-700 ring-1 ring-ink-200"><span class="size-3 shrink-0 ring-1 ring-ink-300" :class="field.type === 'radio' ? 'rounded-full' : 'rounded'"></span><span x-text="choice"></span></p>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                        <template x-if="field.type === 'select'">
+                                                            <div class="mt-1 flex h-8 items-center justify-between rounded-lg px-2 text-xs text-ink-500 ring-1 ring-ink-200"><span x-text="choices(field)[0] ? 'Choose…' : 'No choices yet'"></span><x-lucide-chevron-down class="size-3.5" /></div>
+                                                        </template>
+                                                        <template x-if="!isChoice(field)">
+                                                            <div class="mt-1 flex items-start rounded-lg px-2 py-1.5 text-xs text-ink-400 ring-1 ring-ink-200" :class="field.type === 'textarea' ? 'h-14' : 'h-8'"><span x-text="field.placeholder || (field.type === 'date' ? 'dd/mm/yyyy' : (field.type === 'url' ? 'https://' : ''))"></span></div>
+                                                        </template>
+                                                        <p class="mt-1 text-[11px] text-ink-500" x-show="field.help" x-text="field.help"></p>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                        <div class="btn btn-primary btn-sm w-full">{{ $scheduled ? 'Register' : 'Continue to the ' . $what }}</div>
+                                    </div>
+                                </div>
+                            </aside>
                         </div>
 
                         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-5">
                             <a href="{{ route('room.register', $room->code) }}" target="_blank" rel="noopener" class="text-sm font-semibold text-brand-700 hover:underline" x-show="form.enabled">Preview the form <x-lucide-external-link class="inline size-3.5" /></a>
-                            <x-ui.button type="submit" icon="check">Save join form</x-ui.button>
+                            <x-ui.button type="submit" icon="check" class="ml-auto">Save join form</x-ui.button>
                         </div>
                     </form>
                 </x-ui.card>
+            </section>
+
+            {{-- E-mails & reminders --}}
+            <section id="emails" x-show="tab === 'emails'" x-cloak class="scroll-mt-24">
+                <form method="POST" action="{{ route('meetings.emails', $room->id) }}" class="space-y-6"
+                    x-data="meetEmails(@js($emailState), @js($emailDefaults), @js(['preview' => route('meetings.emails.preview', $room->id), 'test' => route('meetings.emails.test', $room->id)]))">
+                    @csrf @method('PUT')
+                    @if ($emailErrors->any())
+                        <div class="rounded-xl bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200" role="alert"><ul class="list-disc pl-5">@foreach ($emailErrors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
+                    @endif
+
+                    <x-ui.card>
+                        <h2 class="text-lg font-bold text-ink-900">E-mails to the people who register</h2>
+                        <p class="mt-1 text-sm text-ink-600">Write them in your own words, or leave them as they are to send Meetly’s standard e-mails. Click a detail like <span class="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">First name</span> to add it: each person gets their own.</p>
+                        @if (! $scheduled)
+                            <p class="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200"><x-lucide-calendar-clock class="mt-0.5 size-4 shrink-0" /> These go out once this {{ $what }} has a date and time ({{ ucfirst($area) }} &gt; Edit). You can set them up now.</p>
+                        @endif
+                        @if (! $form['enabled'] && ! $room->bookingId)
+                            <p class="mt-3 flex items-start gap-2 rounded-xl bg-ink-50 p-3 text-sm text-ink-700 ring-1 ring-ink-100"><x-lucide-clipboard-list class="mt-0.5 size-4 shrink-0" /> The join form is off, so nobody registers yet. <a href="#form" x-on:click="tab = 'form'" class="font-semibold text-brand-700 hover:underline">Switch it on</a></p>
+                        @endif
+                    </x-ui.card>
+
+                    {{-- Confirmation --}}
+                    <x-ui.card>
+                        <div x-data="{ open: false }">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div class="flex min-w-0 items-start gap-3">
+                                    <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><x-lucide-mail class="size-5" /></span>
+                                    <div class="min-w-0">
+                                        <h3 class="font-bold text-ink-900">Confirmation</h3>
+                                        <p class="text-sm text-ink-600">Right after someone registers, with their own join link.</p>
+                                        <p class="mt-1"><x-ui.badge color="gray" x-show="!custom(emails.confirmation, 'confirmation')">Standard e-mail</x-ui.badge><x-ui.badge color="brand" x-show="custom(emails.confirmation, 'confirmation')" x-cloak>Your own words</x-ui.badge></p>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-light btn-sm" x-on:click="open = !open" :aria-expanded="open"><x-lucide-pencil class="size-3.5" /> <span x-text="open ? 'Close' : 'Edit e-mail'">Edit e-mail</span></button>
+                            </div>
+                            <div class="mt-5 border-t border-ink-100 pt-5" x-show="open" x-cloak>
+                                @include('meet.partials.email-editor', ['state' => 'emails.confirmation', 'names' => "'confirmation'", 'kind' => 'confirmation', 'minutes' => 'null', 'uid' => "'em-confirmation'"])
+                            </div>
+                        </div>
+                    </x-ui.card>
+
+                    {{-- Reminders --}}
+                    <x-ui.card>
+                        <div class="flex items-start gap-3">
+                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><x-lucide-bell class="size-5" /></span>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-ink-900">Reminders</h3>
+                                <p class="text-sm text-ink-600">Before the {{ $what }} starts, to everyone who registered. Up to {{ MeetJoinForms::MAX_REMINDERS }}.</p>
+                            </div>
+                        </div>
+                        <div class="mt-5 space-y-3">
+                            <template x-for="(r, i) in emails.reminders" :key="r.key">
+                                <div class="rounded-2xl p-4 ring-1 ring-ink-200">
+                                    <input type="hidden" :name="`reminders[${i}][minutes]`" :value="minutesOf(r)">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <label class="sr-only" :for="'rm-when-' + r.key">When</label>
+                                        <select class="field w-auto py-1.5 text-sm" :id="'rm-when-' + r.key" x-model="r.preset">
+                                            @foreach (MeetJoinForms::REMINDER_OFFSETS as $minutes => $label)
+                                                <option value="{{ $minutes }}">{{ $label }}</option>
+                                            @endforeach
+                                            <option value="custom">Another time…</option>
+                                        </select>
+                                        <template x-if="r.preset === 'custom'">
+                                            <div class="flex items-center gap-2">
+                                                <label class="sr-only" :for="'rm-amount-' + r.key">How many</label>
+                                                <input type="number" min="1" max="720" step="1" inputmode="numeric" class="field w-20 py-1.5 text-sm" :id="'rm-amount-' + r.key" x-model="r.amount">
+                                                <label class="sr-only" :for="'rm-unit-' + r.key">Minutes, hours or days</label>
+                                                <select class="field w-auto py-1.5 text-sm" :id="'rm-unit-' + r.key" x-model="r.unit">
+                                                    <option value="minutes">minutes</option>
+                                                    <option value="hours">hours</option>
+                                                    <option value="days">days</option>
+                                                </select>
+                                                <span class="text-sm text-ink-600">before</span>
+                                            </div>
+                                        </template>
+                                        <x-ui.badge color="gray" x-show="!custom(r, 'reminder')">Standard e-mail</x-ui.badge>
+                                        <x-ui.badge color="brand" x-show="custom(r, 'reminder')" x-cloak>Your own words</x-ui.badge>
+                                        <div class="ml-auto flex gap-1">
+                                            <button type="button" class="btn btn-light btn-sm" x-on:click="r.open = !r.open" :aria-expanded="r.open"><x-lucide-pencil class="size-3.5" /> <span x-text="r.open ? 'Close' : 'Edit e-mail'"></span></button>
+                                            <button type="button" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50" x-on:click="removeReminder(i)" aria-label="Remove this reminder" title="Remove"><x-lucide-trash-2 class="size-3.5" /></button>
+                                        </div>
+                                    </div>
+                                    <p class="field-error" x-show="!validMinutes(r)" x-cloak>Pick a time from 5 minutes to 30 days before.</p>
+                                    <div class="mt-4 border-t border-ink-100 pt-4" x-show="r.open" x-cloak>
+                                        @include('meet.partials.email-editor', ['state' => 'r', 'names' => '`reminders[${i}]`', 'kind' => 'reminder', 'minutes' => 'minutesOf(r)', 'uid' => "'em-r-' + r.key"])
+                                    </div>
+                                </div>
+                            </template>
+                            <p class="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-500 ring-1 ring-ink-100" x-show="emails.reminders.length === 0">No reminders. People only get the confirmation.</p>
+                        </div>
+                        <button type="button" class="btn btn-light btn-sm mt-3" x-on:click="addReminder()" x-show="emails.reminders.length < {{ MeetJoinForms::MAX_REMINDERS }}"><x-lucide-plus class="size-3.5" /> Add a reminder</button>
+                        @if ($room->bookingId)
+                            <p class="field-hint">You get these reminders too, as this is a booked {{ $what }}.</p>
+                        @endif
+                    </x-ui.card>
+
+                    {{-- After the meeting --}}
+                    <x-ui.card>
+                        <div class="flex items-start gap-3">
+                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><x-lucide-heart-handshake class="size-5" /></span>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-ink-900">After the {{ $what }}</h3>
+                                <p class="text-sm text-ink-600">Once it has ended (everyone left, or you ended it). Who came is counted from the people who joined with their own link or the form.</p>
+                            </div>
+                        </div>
+                        <div class="mt-5 space-y-3">
+                            @foreach (['thanks' => ['Thanks for coming', 'To those who came in.'], 'missed' => ['Sorry we missed you', 'To those who registered but didn’t come.']] as $kind => [$label, $who])
+                                <div class="rounded-2xl p-4 ring-1 ring-ink-200" x-data="{ open: false }">
+                                    <div class="flex flex-wrap items-center gap-3">
+                                        <label class="flex min-w-0 items-start gap-3">
+                                            <input type="checkbox" name="{{ $kind }}[on]" value="1" class="checkbox mt-0.5" x-model="emails.{{ $kind }}.on">
+                                            <span class="text-sm"><span class="font-semibold text-ink-900">{{ $label }}</span><span class="block text-ink-600">{{ $who }}</span></span>
+                                        </label>
+                                        <div class="ml-auto flex flex-wrap items-center gap-2">
+                                            <label class="sr-only" for="em-{{ $kind }}-hours">When</label>
+                                            <select id="em-{{ $kind }}-hours" name="{{ $kind }}[hours]" class="field w-auto py-1.5 text-sm" x-model.number="emails.{{ $kind }}.hours">
+                                                @foreach (MeetEmails::AFTER_HOURS as $hours => $hoursLabel)
+                                                    <option value="{{ $hours }}">{{ $hoursLabel }}</option>
+                                                @endforeach
+                                            </select>
+                                            <button type="button" class="btn btn-light btn-sm" x-on:click="open = !open" :aria-expanded="open"><x-lucide-pencil class="size-3.5" /> <span x-text="open ? 'Close' : 'Edit e-mail'">Edit e-mail</span></button>
+                                        </div>
+                                    </div>
+                                    <div class="mt-4 border-t border-ink-100 pt-4" x-show="open" x-cloak>
+                                        @include('meet.partials.email-editor', ['state' => 'emails.' . $kind, 'names' => "'" . $kind . "'", 'kind' => $kind, 'minutes' => 'null', 'uid' => "'em-" . $kind . "'"])
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </x-ui.card>
+
+                    <div class="flex justify-end">
+                        <x-ui.button type="submit" icon="check">Save e-mails</x-ui.button>
+                    </div>
+
+                    <x-ui.modal name="email-preview" title="E-mail preview" maxWidth="max-w-2xl">
+                        <p class="text-sm text-ink-600">Filled in with made-up answers, as Ana Santos would get it.</p>
+                        <p class="mt-2 rounded-xl bg-ink-50 px-3 py-2 text-sm text-ink-800 ring-1 ring-ink-100"><span class="font-semibold text-ink-500">Subject:</span> <span x-text="previewSubject"></span></p>
+                        <iframe class="mt-3 h-[60vh] w-full rounded-xl bg-white ring-1 ring-ink-200" :srcdoc="previewHtml" sandbox="allow-popups allow-popups-to-escape-sandbox" title="E-mail preview"></iframe>
+                    </x-ui.modal>
+                </form>
             </section>
 
             {{-- Webhook --}}
@@ -317,4 +583,201 @@
             </section>
         </div>
     </div>
+
+    <x-slot:scripts>
+        <script>
+            document.addEventListener('alpine:init', () => {
+                /** The join form builder: blocks to add, change, copy, move (arrows or drag) and delete, and the live preview. */
+                window.Alpine.data('joinFormBuilder', (form, max) => ({
+                    form,
+                    max,
+                    adding: false,
+                    showPreview: false,
+                    dragReady: null,
+                    dragFrom: null,
+                    init() {
+                        this.form.fields = (this.form.fields || []).map((f) => ({
+                            id: f.id || this.newId(), label: f.label || '', type: f.type || 'text', required: !!f.required,
+                            optionsText: f.optionsText || '', help: f.help || '', placeholder: f.placeholder || '',
+                        }));
+                    },
+                    newId() {
+                        return 'q' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5);
+                    },
+                    isBlock(f) {
+                        return f.type === 'heading' || f.type === 'info';
+                    },
+                    isChoice(f) {
+                        return ['select', 'radio', 'checkboxes'].includes(f.type);
+                    },
+                    hasPlaceholder(f) {
+                        return ['text', 'textarea', 'email', 'phone', 'number', 'url'].includes(f.type);
+                    },
+                    choices(f) {
+                        const out = [];
+                        String(f.optionsText || '').split(/\r?\n|,/).map((s) => s.trim()).forEach((s) => {
+                            if (s && !out.includes(s)) out.push(s);
+                        });
+                        return out.slice(0, 20);
+                    },
+                    add(type) {
+                        if (this.form.fields.length >= this.max) return;
+                        const field = { id: this.newId(), label: '', type, required: false, optionsText: this.isChoice({ type }) ? 'Option 1\nOption 2' : '', help: '', placeholder: '' };
+                        this.form.fields.push(field);
+                        this.adding = false;
+                        this.$nextTick(() => document.getElementById('fq-' + field.id)?.focus());
+                    },
+                    duplicate(i) {
+                        if (this.form.fields.length >= this.max) return;
+                        this.form.fields.splice(i + 1, 0, { ...this.form.fields[i], id: this.newId() });
+                    },
+                    remove(i) {
+                        this.form.fields.splice(i, 1);
+                    },
+                    move(i, d) {
+                        const j = i + d;
+                        if (j < 0 || j >= this.form.fields.length) return;
+                        const f = this.form.fields.splice(i, 1)[0];
+                        this.form.fields.splice(j, 0, f);
+                    },
+                    dropOn(i) {
+                        if (this.dragFrom !== null && this.dragFrom !== i) {
+                            const f = this.form.fields.splice(this.dragFrom, 1)[0];
+                            this.form.fields.splice(i, 0, f);
+                        }
+                        this.dragFrom = null;
+                        this.dragReady = null;
+                    },
+                }));
+
+                /** The e-mails: reminder times, each e-mail's editor (toolbar, merge fields), preview and test. */
+                window.Alpine.data('meetEmails', (emails, defaults, urls) => ({
+                    emails,
+                    defaults,
+                    presets: @js(array_keys(MeetJoinForms::REMINDER_OFFSETS)),
+                    units: { minutes: 1, hours: 60, days: 1440 },
+                    focused: null,
+                    busy: false,
+                    previewHtml: '',
+                    previewSubject: '',
+                    init() {
+                        this.emails.reminders = (this.emails.reminders || []).map((r) => this.reminder(r));
+                    },
+                    reminder(r) {
+                        const minutes = Number(r.minutes) || 60;
+                        const unit = minutes % 1440 === 0 ? 'days' : (minutes % 60 === 0 ? 'hours' : 'minutes');
+                        return {
+                            key: Math.random().toString(36).slice(2), preset: this.presets.includes(minutes) ? String(minutes) : 'custom',
+                            amount: minutes / this.units[unit], unit, open: false,
+                            subject: r.subject || this.defaults.reminder.subject, body: r.body || this.defaults.reminder.body,
+                        };
+                    },
+                    minutesOf(r) {
+                        return r.preset === 'custom' ? Math.round(Number(r.amount || 0) * this.units[r.unit]) : Number(r.preset);
+                    },
+                    validMinutes(r) {
+                        const m = this.minutesOf(r);
+                        return m >= {{ MeetJoinForms::MIN_REMINDER_MINUTES }} && m <= {{ MeetJoinForms::MAX_REMINDER_MINUTES }};
+                    },
+                    addReminder() {
+                        if (this.emails.reminders.length >= {{ MeetJoinForms::MAX_REMINDERS }}) return;
+                        const used = this.emails.reminders.map((r) => this.minutesOf(r));
+                        const minutes = [1440, 60, 15, 180, 10080].find((m) => !used.includes(m)) || 120;
+                        this.emails.reminders.push(this.reminder({ minutes }));
+                    },
+                    removeReminder(i) {
+                        this.emails.reminders.splice(i, 1);
+                    },
+                    custom(state, kind) {
+                        const d = this.defaults[kind];
+                        return String(state.subject || '').trim() !== d.subject || String(state.body || '').replace(/\r/g, '').trim() !== d.body;
+                    },
+                    async reset(state, kind) {
+                        const ok = await Meetly.confirm({ title: 'Use Meetly’s standard e-mail?', body: 'Your own words for this e-mail will be replaced.', ok: 'Use the standard', danger: false });
+                        if (!ok) return;
+                        state.subject = this.defaults[kind].subject;
+                        state.body = this.defaults[kind].body;
+                    },
+                    body(el) {
+                        return el.closest('[data-editor]').querySelector('[data-body]');
+                    },
+                    /** Puts text in place of the selection, then selects [from, to) of what was put in. */
+                    put(box, text, from, to) {
+                        const start = box.selectionStart ?? box.value.length;
+                        const end = box.selectionEnd ?? start;
+                        box.setRangeText(text, start, end, 'end');
+                        box.dispatchEvent(new Event('input', { bubbles: true }));
+                        this.$nextTick(() => {
+                            box.focus();
+                            box.setSelectionRange(start + from, start + to);
+                        });
+                    },
+                    wrap(el, before, after, sample) {
+                        const box = this.body(el);
+                        const chosen = box.value.slice(box.selectionStart, box.selectionEnd) || sample;
+                        this.put(box, before + chosen + after, before.length, before.length + chosen.length);
+                    },
+                    link(el) {
+                        const box = this.body(el);
+                        const chosen = box.value.slice(box.selectionStart, box.selectionEnd) || 'link words';
+                        const text = '[' + chosen + '](https://)';
+                        this.put(box, text, chosen.length + 3, text.length - 1);
+                    },
+                    lines(el, prefix, sample) {
+                        const box = this.body(el);
+                        const start = box.value.lastIndexOf('\n', box.selectionStart - 1) + 1;
+                        const chosen = box.value.slice(start, box.selectionEnd);
+                        box.setSelectionRange(start, box.selectionEnd);
+                        const text = (chosen || sample).split('\n').map((line) => (line.startsWith(prefix) ? line : prefix + line)).join('\n');
+                        this.put(box, text, prefix.length, text.length);
+                    },
+                    /** A button needs a line of its own, so it goes after the line the cursor is on. */
+                    button(el) {
+                        const box = this.body(el);
+                        const lineEnd = box.value.indexOf('\n', box.selectionEnd);
+                        const at = lineEnd === -1 ? box.value.length : lineEnd;
+                        box.setSelectionRange(at, at);
+                        const before = box.value.slice(0, at);
+                        const lead = before === '' || before.endsWith('\n\n') ? '' : (before.endsWith('\n') ? '\n' : '\n\n');
+                        const label = @js($room->isWebinar() ? 'Join the webinar' : 'Join the meeting');
+                        const text = lead + '[[' + label + ']]({join_link})\n';
+                        this.put(box, text, lead.length + 2, lead.length + 2 + label.length);
+                    },
+                    insertField(el, token) {
+                        const editor = el.closest('[data-editor]');
+                        const box = this.focused && editor.contains(this.focused) ? this.focused : this.body(el);
+                        const text = '{' + token + '}';
+                        this.put(box, text, text.length, text.length);
+                    },
+                    draft(kind, state, minutes) {
+                        return { kind, subject: state.subject, body: state.body, minutes: minutes || null };
+                    },
+                    async preview(kind, state, minutes) {
+                        this.busy = true;
+                        try {
+                            const data = await Meetly.api('POST', urls.preview, this.draft(kind, state, minutes));
+                            this.previewSubject = data.subject;
+                            this.previewHtml = data.html;
+                            this.$dispatch('open-modal', 'email-preview');
+                        } catch (e) {
+                            Meetly.toast(e.message, 'error');
+                        } finally {
+                            this.busy = false;
+                        }
+                    },
+                    async test(kind, state, minutes) {
+                        this.busy = true;
+                        try {
+                            const data = await Meetly.api('POST', urls.test, this.draft(kind, state, minutes));
+                            Meetly.toast(data.message);
+                        } catch (e) {
+                            Meetly.toast(e.status === 429 ? 'You’ve sent a few tests already. Try again in a few minutes.' : e.message, 'error');
+                        } finally {
+                            this.busy = false;
+                        }
+                    },
+                }));
+            });
+        </script>
+    </x-slot:scripts>
 </x-layouts.app>
