@@ -24,6 +24,9 @@ use RuntimeException;
  *   comments liveBroadcasts (its liveChatId, once) → liveChat/messages from where the last read stopped,
  *            no sooner than YouTube says; videos.liveStreamingDetails once a minute (how many watch)
  *   reply    liveChat/messages.insert: YouTube has no private messages, so it goes in the live chat
+ *   upload   videos.insert, resumable (a video from the video editor): the session is opened here for the
+ *            page's origin and the browser sends the pieces itself (meet-cloud.js); uploaded() checks the
+ *            video is on this channel
  */
 final class YouTubeLive implements LivePlatform, ReadsComments
 {
@@ -33,6 +36,8 @@ final class YouTubeLive implements LivePlatform, ReadsComments
     public const SCOPE = 'https://www.googleapis.com/auth/youtube';
 
     private const API = 'https://www.googleapis.com/youtube/v3/';
+
+    private const UPLOAD = 'https://www.googleapis.com/upload/youtube/v3/videos';
 
     public function connectUrl(StreamApp $app, string $redirect, string $state): string
     {
@@ -116,6 +121,64 @@ final class YouTubeLive implements LivePlatform, ReadsComments
         }
 
         return ['server' => $server, 'key' => $key, 'broadcastId' => $broadcast, 'watchUrl' => 'https://www.youtube.com/watch?v='.rawurlencode($broadcast)];
+    }
+
+    /**
+     * Opens the upload of a video to the channel, for the browser at $origin to send.
+     *
+     * @param  array{title: string, description: string, privacy: string, forKids: bool}  $video
+     * @return string the upload session's address
+     */
+    public function openUpload(StreamDestination $destination, StreamApp $app, array $video, string $mime, int $bytes, string $origin): string
+    {
+        $token = $this->accessToken($destination, $app);
+        $response = $this->ask(fn () => $this->http()->withToken($token)
+            ->withHeaders(['X-Upload-Content-Type' => $mime, 'X-Upload-Content-Length' => (string) $bytes, 'Origin' => $origin])
+            ->post(self::UPLOAD.'?'.http_build_query(['uploadType' => 'resumable', 'part' => 'snippet,status']), [
+                'snippet' => [
+                    'title' => mb_substr(trim(str_replace(['<', '>'], '', $video['title'])), 0, 100) ?: 'Video',
+                    'description' => mb_strcut(str_replace(['<', '>'], '', $video['description']), 0, 4900),
+                    'categoryId' => '22', // People & Blogs, YouTube's own default
+                ],
+                'status' => ['privacyStatus' => $video['privacy'], 'selfDeclaredMadeForKids' => $video['forKids'], 'embeddable' => true],
+            ]));
+        $url = (string) $this->checked($response)->header('Location');
+        if (! str_starts_with($url, self::UPLOAD.'?')) {
+            throw new RuntimeException('YouTube did not open the upload. Try again in a moment.');
+        }
+
+        return $url;
+    }
+
+    /**
+     * The video the browser says it uploaded, as YouTube has it on this channel.
+     *
+     * @return array{id: string, title: string, privacy: string, url: string, studioUrl: string}
+     */
+    public function uploaded(StreamDestination $destination, StreamApp $app, string $videoId): array
+    {
+        if (! preg_match('/^[A-Za-z0-9_-]{6,64}$/', $videoId)) {
+            throw new RuntimeException('YouTube did not say which video it made.');
+        }
+        $video = (array) $this->call($this->accessToken($destination, $app), 'GET', 'videos', ['part' => 'snippet,status', 'id' => $videoId])->json('items.0');
+        if (($video['snippet']['channelId'] ?? null) !== $destination->external_id) {
+            throw new RuntimeException('YouTube does not have that video on “'.$destination->name.'”. Upload it again.');
+        }
+        $status = (array) ($video['status'] ?? []);
+        if (($status['rejectionReason'] ?? null) === 'length') {
+            throw new RuntimeException('YouTube takes videos longer than 15 minutes only from channels with a verified phone number. Verify yours at youtube.com/verify, then upload it again.');
+        }
+        if (in_array($status['uploadStatus'] ?? '', ['failed', 'rejected', 'deleted'], true)) {
+            throw new RuntimeException('YouTube did not keep the video ('.($status['rejectionReason'] ?? $status['failureReason'] ?? $status['uploadStatus']).'). Look in YouTube Studio, or upload it again.');
+        }
+
+        return [
+            'id' => $videoId,
+            'title' => (string) ($video['snippet']['title'] ?? ''),
+            'privacy' => (string) ($video['status']['privacyStatus'] ?? ''),
+            'url' => 'https://www.youtube.com/watch?v='.rawurlencode($videoId),
+            'studioUrl' => 'https://studio.youtube.com/video/'.rawurlencode($videoId).'/edit',
+        ];
     }
 
     public function stop(StreamDestination $destination, StreamApp $app, string $broadcastId): void
@@ -277,6 +340,8 @@ final class YouTubeLive implements LivePlatform, ReadsComments
 
         throw new RuntimeException(match (true) {
             in_array($reason, ['liveChatEnded', 'liveChatDisabled', 'liveChatNotFound'], true) => 'The live chat of this video is closed.',
+            $reason === 'uploadLimitExceeded' => 'This channel has uploaded as many videos as YouTube allows for today. Try again tomorrow.',
+            $reason === 'youtubeSignupRequired' => 'That Google account has no YouTube channel. Create one at youtube.com, then connect YouTube again.',
             $reason === 'liveStreamingNotEnabled' => 'This channel can’t go live yet. Turn on live streaming at youtube.com/features (verify your phone number), wait up to 24 hours, then try again.',
             $reason === 'accessNotConfigured' => 'YouTube Data API v3 is not switched on in your Google project. Switch it on, wait a few minutes, then try again.',
             in_array($reason, ['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRequestsExceedRateLimit'], true) => 'Your Google project has used up what YouTube allows for now. Try again later.',

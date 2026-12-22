@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Route;
  *   recordings.edit    GET  /recordings/{id}/edit    the editor, for one recording (its file is opened on the computer)
  *   editor             GET  /editor                  the editor, for any video
  *   editor.cloud       POST /editor/cloud            the browser sends a finished video to the person's Google Drive or Dropbox (step)
+ *   editor.youtube     POST /editor/youtube          the same to one of their YouTube channels (step)
  *
  * Videos put online (a recording or an edited video uploaded into the library, counted toward the storage):
  *
@@ -44,6 +45,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/recordings/{id}/edit', [VideoEditorController::class, 'show'])->whereNumber('id')->name('recordings.edit');
     Route::get('/editor', [VideoEditorController::class, 'show'])->name('editor');
     Route::post('/editor/cloud', [VideoEditorController::class, 'cloud'])->middleware('throttle:60,1')->name('editor.cloud');
+    Route::post('/editor/youtube', [VideoEditorController::class, 'youtube'])->middleware('throttle:60,1')->name('editor.youtube');
     Route::post('/videos', [OnlineVideoController::class, 'store'])->name('videos.store');
     Route::delete('/videos/{id}', [OnlineVideoController::class, 'destroy'])->whereNumber('id')->name('videos.destroy');
 });

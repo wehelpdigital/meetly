@@ -8,6 +8,10 @@
  *                                  answer's data, name, onProgress(0..1). Resolves with the recording's
  *                                  cloud state; rejects with a message for people.
  *
+ * YouTube (a video from the editor, VideoEditorController::youtube) is the
+ * same resumable upload as Google Drive: its start says kind google, where
+ * YouTube, and the finished answer is the video, whose id is sent as fileId.
+ *
  * Google: a resumable upload the server opened for this page's address;
  * 16 MB pieces (PUT, Content-Range), 308 = send more (Range says how much
  * arrived), 200/201 = the file. After a dropped connection it asks how much
@@ -69,6 +73,7 @@
 
     async function toGoogle(file, start, sent) {
         const total = file.size;
+        const where = start.where || 'Google Drive', what = start.where ? 'the video' : 'the recording';
         let at = 0;
         let tries = 0;
         /** What Google's answer means: {file} all there, {at} send from here, {retry} try again soon. */
@@ -82,8 +87,10 @@
             const why = JSON.stringify((j && j.error) || '');
             if (passing(x.status) || (x.status === 403 && /rateLimitExceeded/i.test(why))) return { retry: true };
             if (/storageQuotaExceeded/.test(why)) throw new Error('Your Google Drive is full. Make room in it, then send the recording again.');
+            if (/uploadLimitExceeded/.test(why)) throw new Error('This channel has uploaded as many videos as YouTube allows for today. Try again tomorrow.');
+            if (/quotaExceeded/.test(why)) throw new Error('Your Google project has used up what YouTube allows for today. Try again tomorrow.');
             // Google's rule: after any other refusal this upload is over, and a new one starts from the beginning
-            throw Object.assign(new Error('Google Drive refused the recording (' + x.status + (j && j.error && j.error.message ? ': ' + j.error.message : '') + ').'), { expired: true });
+            throw Object.assign(new Error(where + ' refused ' + what + ' (' + x.status + (j && j.error && j.error.message ? ': ' + j.error.message : '') + ').'), { expired: true });
         };
         const ask = async (headers, from, end) => {
             try {
@@ -97,7 +104,7 @@
             const end = Math.min(total, at + CHUNK);
             let got = await ask({ 'Content-Range': 'bytes ' + at + '-' + (end - 1) + '/' + total }, at, end);
             while (got.retry) {
-                if (tries >= WAITS.length) throw new Error('Google Drive could not be reached for a while. Check the internet connection.');
+                if (tries >= WAITS.length) throw new Error(where + ' could not be reached for a while. Check the internet connection.');
                 await sleep(WAITS[tries++]);
                 got = await ask({ 'Content-Range': 'bytes */' + total }, 0, 0); // how much arrived
                 if (got.at === 0 && at > 0) got = { at }; // no Range read: carry on where we were

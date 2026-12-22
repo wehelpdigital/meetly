@@ -13,7 +13,7 @@
             <h2 class="text-lg font-bold text-ink-900">{{ $facebook ? 'Your Facebook Pages' : 'Your YouTube channels' }}</h2>
             <p class="mt-1 max-w-2xl text-sm text-ink-600">{{ $facebook
                 ? 'Meetly starts the live video on your Page with the title you type, through a Facebook app that is your own. You set it up once, in about 15 minutes.'
-                : 'Meetly starts the live video on your channel with the title you type, through a Google project that is your own. You set it up once, in about 15 minutes.' }}</p>
+                : 'Meetly starts the live video on your channel with the title you type, through a Google project that is your own. You set it up once, in about 15 minutes. A connected channel also takes the videos you make in the Video editor (Upload to YouTube), on every plan.' }}</p>
         </div>
         @if ($app)
             <a href="{{ route('streaming.connect', $platform) }}" class="btn btn-primary btn-sm" data-connect="{{ $platform }}"><x-lucide-plug class="size-4" /> {{ $accounts->isEmpty() ? 'Connect '.$platformName : ($facebook ? 'Connect more Pages' : 'Connect another channel') }}</a>

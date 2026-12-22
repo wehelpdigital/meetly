@@ -753,10 +753,14 @@
             };
             const done = async (got, kind) => {
                 if (!got.handle) Studio.download(got.file, got.name);
-                const drive = C.drive && kind !== 'sound';
+                // Google Drive or Dropbox: the connected one, or (when Meetly offers them) a way to connect one
+                const drive = kind !== 'sound' && (C.drive || C.routes.connectCloud);
+                const driveName = () => (C.drive ? C.drive.name : 'Google Drive or Dropbox');
+                const tube = kind !== 'sound' && C.routes.youtube;
                 const online = C.online && window.MeetlyOnline && kind !== 'sound';
                 box.innerHTML = '<div class="ed-done">' + ic('circle-check') + '<h2>' + (kind === 'sound' ? 'The sound is saved' : 'Your video is ready') + '</h2><p>“<b>' + esc(got.name) + '</b>” is in ' + (got.where ? 'the folder “' + esc(got.where) + '”' : 'your Downloads') + '.<br><small>' + Studio.time(got.seconds) + ' · ' + Studio.bytes(got.file.size) + (got.width ? ' · ' + got.width + ' × ' + got.height : '') + '</small></p>'
-                    + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div><div id="edOnline"></div></div><div class="ed-acts">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(C.drive.name) + '</button>' : '')
+                    + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div><div id="edTube"></div><div id="edOnline"></div></div><div class="ed-acts">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(driveName()) + '</button>' : '')
+                    + (tube ? '<button type="button" class="ed-btn" data-a="youtube" title="Upload it to your own YouTube channel">' + ic('youtube') + 'Upload to YouTube</button>' : '')
                     + (online ? '<button type="button" class="ed-btn" data-a="online" title="Upload it to your Meetly storage and get a link anyone can watch it at">' + ic('globe') + 'Also put it online</button>' : '') + '<span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
                 const v = box.querySelector('video');
                 if (v) v.src = URL.createObjectURL(got.file);
@@ -765,22 +769,100 @@
                     const b = box.querySelector('[data-a="send"]'), say = box.querySelector('#edSend');
                     if (b) b.remove();
                     busy = E.busy = true;
-                    say.innerHTML = '<div class="ed-bar"><i></i></div><p>Sending to ' + esc(C.drive.name) + '… Keep this tab open.</p>';
+                    say.innerHTML = '<div class="ed-bar"><i></i></div><p>Sending to ' + esc(driveName()) + '… Keep this tab open.</p>';
                     const upload = Studio.uid('up');
                     try {
                         const cloud = await window.MeetlyCloud.send(got.file, {
                             url: C.routes.cloud, name: got.name, api: (url, body) => Studio.api('POST', url, Object.assign({ upload }, body)).then((x) => x.data),
                             onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
                         });
-                        say.innerHTML = '<p class="ed-ok">' + ic('cloud-check') + 'Saved to ' + esc(C.drive.name) + '. ' + (cloud && cloud.url ? '<a href="' + esc(cloud.url) + '" target="_blank" rel="noopener">Open it there</a>' : '') + '</p>';
+                        const where = (cloud && cloud.name) || driveName();
+                        say.innerHTML = '<p class="ed-ok">' + ic('cloud-check') + 'Saved to ' + esc(where) + '. ' + (cloud && cloud.url ? '<a href="' + esc(cloud.url) + '" target="_blank" rel="noopener">Open it there</a>' : '') + '</p>';
                     } catch (e) {
-                        say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + ' The video is safe on this computer.</span></p>';
+                        // nothing connected yet: connect one in Settings (another tab), then send from here
+                        const unlinked = e.status === 409 && C.routes.connectCloud;
+                        say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + (unlinked ? ' <a href="' + esc(C.routes.connectCloud) + '" target="_blank" rel="noopener">Open Settings</a>, then press Try again.' : ' The video is safe on this computer.')
+                            + ' <button type="button" class="ed-btn is-small" data-a="send-again">' + ic('repeat') + 'Try again</button></span></p>';
+                        say.querySelector('[data-a="send-again"]').onclick = send;
                     }
                     busy = E.busy = false;
                 };
                 const b = box.querySelector('[data-a="send"]');
                 if (b) b.onclick = send;
-                if (drive && o.cloud) send();
+                if (C.drive && kind !== 'sound' && o.cloud) send();
+                // YouTube: to a channel connected in Settings › Live streaming (any plan), with a title and who can watch
+                const tubeForm = async () => {
+                    const say = box.querySelector('#edTube'), tb = box.querySelector('[data-a="youtube"]');
+                    if (tb) tb.remove();
+                    if (!C.youtube || !C.youtube.length) {
+                        say.innerHTML = '<p class="ed-warn">' + ic('info') + '<span>First connect your YouTube channel in Settings › Live streaming › YouTube (once; it works on every plan). <a href="' + esc(C.routes.connectYouTube) + '" target="_blank" rel="noopener">Open Settings</a>, then come back and press <button type="button" class="ed-btn is-small" data-a="yt-look">' + ic('repeat') + 'It’s connected</button></span></p>';
+                        say.querySelector('[data-a="yt-look"]').onclick = async (ev) => {
+                            ev.target.disabled = true;
+                            try {
+                                C.youtube = (await Studio.api('POST', C.routes.youtube, { step: 'channels' })).data || [];
+                            } catch (er) {
+                                ui.toast('error', er.message);
+                            }
+                            if (C.youtube && C.youtube.length) tubeForm();
+                            else {
+                                ev.target.disabled = false;
+                                ui.toast('info', 'No YouTube channel is connected yet.');
+                            }
+                        };
+                        return;
+                    }
+                    let last = {};
+                    try {
+                        last = JSON.parse(localStorage.getItem('meetly.editor.youtube') || '{}');
+                    } catch (er) { /* the defaults */ }
+                    const channels = C.youtube, pick = channels.some((c) => c.id === last.channel) ? last.channel : channels[0].id;
+                    const title = String(got.name || '').replace(/\.(mp4|webm|m4a)$/i, '').slice(0, 100);
+                    const who = [['private', 'Only me (private)'], ['unlisted', 'Anyone with the link (unlisted)'], ['public', 'Everyone (public)']];
+                    say.innerHTML = '<div class="ed-tube"><h3>' + ic('youtube') + ' Upload to YouTube</h3>'
+                        + (channels.length > 1 ? '<label class="ed-row">Channel<select id="edTubeCh">' + channels.map((c) => '<option value="' + c.id + '"' + (c.id === pick ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>'
+                            : '<p class="ed-hint">To your channel “<b>' + esc(channels[0].name) + '</b>”.</p>')
+                        + '<label class="ed-row">Title<input id="edTubeTitle" maxlength="100" value="' + esc(title) + '"></label>'
+                        + '<label class="ed-row is-tall">Description<textarea id="edTubeText" maxlength="5000" rows="3" placeholder="Optional"></textarea></label>'
+                        + '<label class="ed-row">Who can watch<select id="edTubeWho">' + who.map(([v, l]) => '<option value="' + v + '"' + ((last.privacy || 'private') === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
+                        + '<label class="ed-check"><input type="checkbox" id="edTubeKids"' + (last.forKids ? ' checked' : '') + '> It is made for kids (YouTube asks)</label>'
+                        + (got.seconds > 15 * 60 ? '<p class="ed-hint">' + ic('info') + ' Longer than 15 minutes: YouTube takes it only from a channel with a verified phone number (youtube.com/verify).</p>' : '')
+                        + '<div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn is-main" data-a="yt-go">' + ic('cloud-upload') + 'Upload</button></div></div>';
+                    say.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    say.querySelector('[data-a="yt-go"]').onclick = () => {
+                        const ch = say.querySelector('#edTubeCh');
+                        const video = {
+                            channel: ch ? Number(ch.value) : channels[0].id,
+                            title: say.querySelector('#edTubeTitle').value.trim() || title || 'Video',
+                            description: say.querySelector('#edTubeText').value.trim(),
+                            privacy: say.querySelector('#edTubeWho').value,
+                            forKids: say.querySelector('#edTubeKids').checked,
+                        };
+                        try {
+                            localStorage.setItem('meetly.editor.youtube', JSON.stringify({ channel: video.channel, privacy: video.privacy, forKids: video.forKids }));
+                        } catch (er) { /* asked again next time */ }
+                        tubeSend(video);
+                    };
+                };
+                const tubeSend = async (video) => {
+                    const say = box.querySelector('#edTube');
+                    const watch = { private: 'only you can watch it', unlisted: 'anyone with the link can watch it', public: 'everyone can watch it' }[video.privacy];
+                    busy = E.busy = true;
+                    say.innerHTML = '<div class="ed-bar"><i></i></div><p>Uploading to YouTube… Keep this tab open.</p>';
+                    const upload = Studio.uid('yt');
+                    try {
+                        const tubeVideo = await window.MeetlyCloud.send(got.file, {
+                            url: C.routes.youtube, name: got.name, api: (url, body) => Studio.api('POST', url, Object.assign({ upload }, video, body)).then((x) => x.data),
+                            onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
+                        });
+                        say.innerHTML = '<p class="ed-ok">' + ic('youtube') + '<span>It’s on YouTube, and ' + watch + '. <a href="' + esc(tubeVideo.url) + '" target="_blank" rel="noopener">Watch it</a> · <a href="' + esc(tubeVideo.studioUrl) + '" target="_blank" rel="noopener">Change it in YouTube Studio</a><br><small>YouTube may take a few minutes to get it ready.</small></span></p>';
+                    } catch (e) {
+                        say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + ' The video is safe on this computer. <button type="button" class="ed-btn is-small" data-a="yt-again">' + ic('repeat') + 'Try again</button></span></p>';
+                        say.querySelector('[data-a="yt-again"]').onclick = () => tubeSend(video);
+                    }
+                    busy = E.busy = false;
+                };
+                const yb = box.querySelector('[data-a="youtube"]');
+                if (yb) yb.onclick = tubeForm;
                 // Also put it online: into the library (it counts toward the storage), with a link to share
                 const putOnline = async () => {
                     const ob = box.querySelector('[data-a="online"]'), say = box.querySelector('#edOnline');

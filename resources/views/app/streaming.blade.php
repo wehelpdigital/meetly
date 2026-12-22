@@ -23,7 +23,7 @@
             <x-lucide-radio class="size-8 shrink-0 text-amber-600" />
             <div class="min-w-0 flex-1">
                 <h2 class="text-base font-bold text-ink-900">Going live is on the Starter plan</h2>
-                <p class="mt-1 text-sm text-ink-700">You can set everything up now. To send your meetings and webinars live to Facebook, YouTube and others, and read their comments in your meeting, upgrade to Starter.</p>
+                <p class="mt-1 text-sm text-ink-700">You can set everything up now. To send your meetings and webinars live to Facebook, YouTube and others, and read their comments in your meeting, upgrade to Starter. Uploading videos from the Video editor to your YouTube channel works on every plan.</p>
             </div>
             <a href="{{ route('billing.index') }}#plans" class="btn btn-primary"><x-lucide-sparkles class="size-4" /> See plans</a>
         </div>
