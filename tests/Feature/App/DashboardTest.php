@@ -6,10 +6,12 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\Recordings\MakesRecordings;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
+    use MakesRecordings;
     use RefreshDatabase;
 
     /** @return array<string, array{string}> */
@@ -35,6 +37,24 @@ class DashboardTest extends TestCase
         $user = User::factory()->suspended()->create();
 
         $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee('on hold', false);
+    }
+
+    public function test_recent_recordings_are_looked_for_on_this_computer(): void
+    {
+        Http::fake();
+        $user = User::factory()->create();
+        $startedAtMs = 1_798_000_000_000;
+        $rec = $this->makeRecording($user, ['title' => 'Coaching session', 'status' => 'local', 'mediaId' => null, 'startedAtMs' => $startedAtMs, 'durationMs' => 3_725_000]);
+        $this->makeRecording(User::factory()->create(), ['title' => 'Someone else', 'status' => 'local', 'mediaId' => null]);
+
+        // the browser finds each file by the name the recorder gave it (its title and the time it started) and by how long it is
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('meet-app/js/meet-rec-files.js', false)
+            ->assertSee('Find it')
+            ->assertViewHas('recordingFiles', [
+                ['id' => $rec->id, 'title' => 'Coaching session', 'status' => 'local', 'ts' => intdiv($startedAtMs, 1000), 'durationMs' => 3_725_000],
+            ]);
     }
 
     public function test_an_expired_paid_plan_falls_back_to_free(): void

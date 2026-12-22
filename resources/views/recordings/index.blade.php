@@ -233,23 +233,7 @@
                         if (!rows.length) return;
                         this.looking = true;
                         try {
-                            for (const r of rows) if (!this.files[r.id]) this.files[r.id] = { state: 'checking', thumb: null };
-                            const got = await Files.lookAll(rows);
-                            for (const r of rows) {
-                                const g = got.get(r.id) || { state: 'missing', known: false };
-                                const old = this.files[r.id] || {};
-                                let thumb = null;
-                                if (g.state === 'found' && old.state === 'found' && old.size === g.size && old.modified === g.modified) thumb = old.thumb;
-                                else if (g.state === 'permission') thumb = old.thumb || (await Files.kept(r.id)) || '';
-                                this.files[r.id] = Object.assign({}, g, { thumb });
-                            }
-                            this.asking = await Files.asking();
-                            for (const r of this.shown.concat(this.rows)) {
-                                const f = this.files[r.id];
-                                if (!f || f.state !== 'found' || f.thumb !== null) continue;
-                                const url = await Files.picture(r).catch(() => null);
-                                if (this.files[r.id] === f) f.thumb = url || '';
-                            }
+                            await Files.check(rows, this.files, { order: this.shown, asking: (list) => (this.asking = list) });
                         } finally {
                             this.looking = false;
                             if (this.lookAgain) {
@@ -266,13 +250,10 @@
                     /** Find it: the person shows where the file is; it is kept for this recording (the editor opens it too). */
                     async findFile(r) {
                         try {
-                            const g = await Files.find(r);
-                            if (!g) return;
-                            this.files[r.id] = Object.assign({}, g, { thumb: null });
+                            const name = await Files.pick(r, this.files);
+                            if (!name) return;
                             this.asking = await Files.asking();
-                            window.Meetly.toast('Found: ' + g.name);
-                            const url = await Files.picture(r).catch(() => null);
-                            if (this.files[r.id] && this.files[r.id].state === 'found') this.files[r.id].thumb = url || '';
+                            window.Meetly.toast('Found: ' + name);
                         } catch (e) {
                             window.Meetly.toast(e.message, 'error');
                         }

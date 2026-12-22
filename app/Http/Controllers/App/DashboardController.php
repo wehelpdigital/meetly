@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Recordings\RecordingController;
 use App\Models\MeetRecording;
 use App\Models\MeetRoom;
 use App\Models\MeetSession;
@@ -11,7 +12,12 @@ use App\Services\Usage\UsageMeter;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** Home after login: start/join/schedule, what's next, recent meetings and recordings, plan usage. */
+/**
+ * Home after login: start/join/schedule, what's next, recent meetings and
+ * recordings, plan usage. A recent recording saved on a computer is looked for
+ * on this one in the browser (public/meet-app/js/meet-rec-files.js): its
+ * picture when its file is here, a warning when it is not.
+ */
 class DashboardController extends Controller
 {
     public function index(Request $request, UsageMeter $usage): View
@@ -41,6 +47,15 @@ class DashboardController extends Controller
             ->limit(4)
             ->get();
 
+        // what the browser finds each file by: its title, when it started and how long it is
+        $recordingFiles = $recordings->map(fn (MeetRecording $r) => [
+            'id' => $r->id,
+            'title' => $r->title ?: 'Untitled recording',
+            'status' => RecordingController::statusOf($r),
+            'ts' => $r->startedAt()?->getTimestamp() ?? 0,
+            'durationMs' => (int) $r->durationMs,
+        ])->values()->all();
+
         $openPayment = Payment::query()->where('user_id', $user->id)->whereIn('status', Payment::OPEN)->latest()->first();
 
         $stats = [
@@ -56,6 +71,7 @@ class DashboardController extends Controller
             'live' => $live,
             'recentSessions' => $recentSessions,
             'recordings' => $recordings,
+            'recordingFiles' => $recordingFiles,
             'openPayment' => $openPayment,
             'stats' => $stats,
         ]);

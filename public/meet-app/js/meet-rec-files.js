@@ -27,6 +27,15 @@
  *   MeetlyRecFiles.asking()         what the browser asks about: [{name, count}], the most recordings first
  *   MeetlyRecFiles.allow()          with a click: the browser asks the person about the first of them
  *   MeetlyRecFiles.find(row)        with a click: the person shows where the file is (kept as file-<id>)
+ *
+ * For a page (the Recordings page, the dashboard's recent recordings):
+ *   MeetlyRecFiles.check(rows, into, opts)   looks for the files, then makes their pictures one at a time;
+ *                                            into[id] (the page's reactive object) says what is known of each:
+ *                                            {state: checking | found | missing | permission, name, folder,
+ *                                            known, thumb: a data URL, '' (none) or null (being made)}.
+ *                                            opts: order (rows in the order they show: their pictures first),
+ *                                            asking(list) (as soon as it is known)
+ *   MeetlyRecFiles.pick(row, into)           Find it, and its picture; the file's name, or null
  */
 (function () {
     'use strict';
@@ -400,5 +409,41 @@
         return found(row, file, file.name);
     }
 
-    window.MeetlyRecFiles = { supported, lookAll, picture, kept, asking, allow, find };
+    // ------------------------------------------------------------------
+    // For a page
+    // ------------------------------------------------------------------
+
+    async function check(rows, into, opts) {
+        opts = opts || {};
+        rows = (rows || []).filter((r) => r.status === 'local');
+        if (!supported || !rows.length) return;
+        for (const r of rows) if (!into[r.id]) into[r.id] = { state: 'checking', thumb: null };
+        const got = await lookAll(rows);
+        for (const r of rows) {
+            const g = got.get(r.id) || { state: 'missing', known: false };
+            const old = into[r.id] || {};
+            let thumb = null;
+            if (g.state === 'found' && old.state === 'found' && old.size === g.size && old.modified === g.modified) thumb = old.thumb;
+            else if (g.state === 'permission') thumb = old.thumb || (await kept(r.id)) || '';
+            into[r.id] = Object.assign({}, g, { thumb });
+        }
+        if (opts.asking) opts.asking(await asking());
+        for (const r of (opts.order || []).concat(rows)) {
+            const f = into[r.id];
+            if (!f || f.state !== 'found' || f.thumb !== null) continue;
+            const url = await picture(r).catch(() => null);
+            if (into[r.id] === f) f.thumb = url || '';
+        }
+    }
+
+    async function pick(row, into) {
+        const g = await find(row);
+        if (!g) return null;
+        into[row.id] = Object.assign({}, g, { thumb: null });
+        const url = await picture(row).catch(() => null);
+        if (into[row.id] && into[row.id].state === 'found') into[row.id].thumb = url || '';
+        return g.name;
+    }
+
+    window.MeetlyRecFiles = { supported, lookAll, picture, kept, asking, allow, find, check, pick };
 })();
