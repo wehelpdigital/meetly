@@ -22,7 +22,7 @@ try {
     & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warn:4 /codepage:65001 "/out:$Out" `
         "/win32icon:$(Join-Path $root 'public\favicon.ico')" "/win32manifest:$(Join-Path $here 'app.manifest')" `
         /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.Security.dll `
-        $build (Join-Path $here 'App.cs') (Join-Path $here 'MainForm.cs') (Join-Path $here 'LocalServer.cs') (Join-Path $here 'Live.cs') (Join-Path $here 'Rtmp.cs')
+        $build (Join-Path $here 'App.cs') (Join-Path $here 'MainForm.cs') (Join-Path $here 'LocalServer.cs') (Join-Path $here 'Live.cs') (Join-Path $here 'Rtmp.cs') (Join-Path $here 'Setup.cs')
     if ($LASTEXITCODE -ne 0) { throw 'The app did not compile.' }
 } finally {
     Remove-Item $build -ErrorAction SilentlyContinue

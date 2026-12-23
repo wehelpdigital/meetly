@@ -34,7 +34,7 @@ return [
     'streaming' => [
         'facebook_version' => env('FACEBOOK_GRAPH_VERSION', 'v27.0'),
         // Built from resources/streamer (build.ps1); its version is in App.cs.
-        'app_version' => '1.0.0',
+        'app_version' => '1.1.0',
         'app_file' => 'downloads/MeetlyStreamer.exe',
     ],
 

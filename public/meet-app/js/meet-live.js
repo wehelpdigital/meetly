@@ -57,7 +57,7 @@
     // Meetly Streamer, on this computer
     // ------------------------------------------------------------------
 
-    const APP_AWAY = 'Meetly Streamer isn’t answering on this computer. Open it here, press Start and try again.';
+    const APP_AWAY = 'Meetly Streamer isn’t answering on this computer. Open it from the Start menu and try again.';
     const BLOCKED = 'Your browser keeps Meetly away from the apps on this device, so it can’t reach Meetly Streamer. Click the icon at the left of the address bar, allow access to apps on this device (or the local network), and try again.';
 
     /** May this page reach an app on this computer? Chrome and Edge ask the host the first time: granted | prompt | denied. */
@@ -93,7 +93,7 @@
             }
             ws.binaryType = 'arraybuffer';
             ws.onerror = () => reach().then((state) => fail(state === 'denied' ? BLOCKED : APP_AWAY));
-            ws.onclose = () => setTimeout(() => fail('Meetly Streamer closed the connection. Press Start in it and try again.'), 500); // an error says more
+            ws.onclose = () => setTimeout(() => fail('Meetly Streamer closed the connection. Check that it is open on this computer and try again.'), 500); // an error says more
             ws.onmessage = (e) => {
                 let m = null;
                 try {
@@ -211,7 +211,7 @@
         try {
             if (!Live.supported()) throw new Error('Going live works in Chrome or Edge on a Windows computer.');
             await setup();
-            if (!setupData || !setupData.app.ready) throw new Error('Open Meetly Streamer on this computer and press Start first.');
+            if (!setupData || !setupData.app.ready) throw new Error('Meetly Streamer isn’t running on this computer. Open it from the Start menu, then try again.');
             if ((await reach()) === 'prompt') Meet.toast('info', 'Your browser asks to let Meetly reach apps on this device. That is Meetly Streamer: choose Allow.', 'Choose Allow');
             const hello = await dial(setupData.app.port);
             hello.ws.close();
@@ -435,7 +435,7 @@
         const a = setupData.app;
         if (a.ready) return '<div class="mt-live-app is-ready"><i class="bx bx-check-circle"></i><span>Meetly Streamer is ready' + (a.device ? ' on ' + esc(a.device) : '') + '.</span></div>';
         return '<div class="mt-live-app"><i class="bx bx-desktop"></i><span>' + (a.connected
-            ? '<b>Open Meetly Streamer on this computer and press Start.</b> This page notices by itself.'
+            ? '<b>Open Meetly Streamer on this computer.</b> It’s in the Start menu, and it starts by itself with Windows. This page notices by itself.'
             : '<b>First, set up Meetly Streamer</b>, the small Windows app that sends your video to the platforms.')
             + '</span><a class="btn btn-sm btn-outline-light" href="' + esc(L.settingsUrl) + '" target="_blank" rel="noopener">' + (a.connected ? 'Help' : 'Set it up') + '</a></div>';
     }

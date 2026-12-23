@@ -22,14 +22,48 @@ namespace Meetly.Streamer
 {
     public static class App
     {
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
 
         /// <summary>The Meetly site this app belongs to (--server=http://127.0.0.1:8000 while developing).</summary>
         public static string Server = Build.Server;
 
+        /// <summary>
+        /// Opened with --server: a copy for trying the app against another site. It keeps its
+        /// sign-in, its Start menu and Settings › Apps entries and its start with Windows under
+        /// names of its own, so it never touches the real app on the same computer.
+        /// </summary>
+        public static bool Dev;
+
+        public static string Name
+        {
+            get { return Dev ? "Meetly Streamer (test)" : "Meetly Streamer"; }
+        }
+
+        public static string Id
+        {
+            get { return Dev ? "MeetlyStreamer-test" : "MeetlyStreamer"; }
+        }
+
+        public static string MutexName
+        {
+            get { return Id + "-" + Environment.UserName; }
+        }
+
+        /// <summary>What the installed app is opened with again (Start menu, Windows start-up): the other site, if any.</summary>
+        public static string Extra
+        {
+            get { return Dev ? "--server=" + Server : ""; }
+        }
+
+        /// <summary>
+        ///   (nothing)       opened by the person: its window opens (a newer file takes the open one's place)
+        ///   --background    as Windows starts: no window, only the icon by the clock (the window opens if the licence code is needed)
+        ///   --uninstall     Settings › Apps removes it
+        /// </summary>
         [STAThread]
         public static void Main(string[] args)
         {
+            bool background = false, uninstall = false;
             foreach (string a in args)
             {
                 if (a.StartsWith("--server=", StringComparison.Ordinal))
@@ -39,22 +73,45 @@ namespace Meetly.Streamer
                     if (Uri.TryCreate(a.Substring(9), UriKind.Absolute, out u) && (u.Scheme == "https" || (u.Scheme == "http" && u.IsLoopback)))
                     {
                         Server = u.GetLeftPart(UriPartial.Authority);
+                        Dev = Server != Build.Server;
                     }
                 }
+                else if (a == "--background")
+                {
+                    background = true;
+                }
+                else if (a == "--uninstall")
+                {
+                    uninstall = true;
+                }
+            }
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)12288;
+            ServicePointManager.Expect100Continue = false;
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            if (uninstall)
+            {
+                Setup.Remove();
+                return;
             }
             bool only;
-            using (Mutex one = new Mutex(true, "MeetlyStreamer-" + Environment.UserName, out only))
+            using (Mutex one = new Mutex(true, MutexName, out only))
             {
                 if (!only)
                 {
-                    MessageBox.Show("Meetly Streamer is already open. Look for it on the taskbar.", "Meetly Streamer", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
+                    // opened again (Start menu, the download): the open app shows its window, or this newer file takes its place
+                    if (!Setup.TakeOver(background)) return;
+                    try
+                    {
+                        only = one.WaitOne(5000);
+                    }
+                    catch (AbandonedMutexException)
+                    {
+                        only = true;
+                    }
+                    if (!only) return;
                 }
-                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)12288;
-                ServicePointManager.Expect100Continue = false;
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new MainForm());
+                Application.Run(new MainForm(background));
             }
         }
     }
@@ -89,11 +146,16 @@ namespace Meetly.Streamer
         public string Name = "";
         public string Server = "";
 
+        public static string FolderPath
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), App.Name); }
+        }
+
         public static string Folder
         {
             get
             {
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Meetly Streamer");
+                string dir = FolderPath;
                 Directory.CreateDirectory(dir);
                 return dir;
             }

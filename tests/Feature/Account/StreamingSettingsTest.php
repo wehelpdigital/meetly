@@ -100,6 +100,18 @@ class StreamingSettingsTest extends TestCase
         $this->assertFalse($license->fresh()->isActivated());
     }
 
+    public function test_a_computer_with_an_older_app_is_told_to_update_it(): void
+    {
+        $host = $this->host();
+        $license = StreamLicense::factory()->for($host)->ready()->create(['app_version' => '1.0.0']);
+
+        $this->actingAs($host)->get(route('streaming.index'))->assertOk()
+            ->assertSee('That computer has an older version of the app (1.0.0).');
+
+        $license->update(['app_version' => config('meetly.streaming.app_version')]);
+        $this->get(route('streaming.index'))->assertOk()->assertDontSee('older version of the app');
+    }
+
     public function test_saving_a_facebook_app_goes_on_to_facebook_and_keeps_the_secret_encrypted(): void
     {
         $host = $this->host();

@@ -63,7 +63,8 @@
                             <span class="step">1</span>
                             <div class="min-w-0 flex-1">
                                 <h3 class="font-bold text-ink-900">Download it and open it</h3>
-                                <p class="mt-1 text-sm text-ink-600">There is nothing to install: keep the file anywhere and double-click it. The app is new, so the first time Windows may say it “protected your PC”. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
+                                <p class="mt-1 text-sm text-ink-600">Open the file you downloaded. Once you’ve typed your licence code (step 2), it starts by itself with Windows and waits in the background, with its icon by the clock, so it’s always ready when you go live. Keep the file where you saved it (your Downloads folder is fine): Windows starts the app from there. The app is new, so the first time Windows may say it “protected your PC”. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
+                                <p class="mt-1 text-sm text-ink-600">To update it, download it again and open it. To remove it, use Windows Settings › Apps.</p>
                                 <a href="{{ MediaStorage::versioned((string) config('meetly.streaming.app_file')) }}" download class="btn btn-primary mt-3" data-download><x-lucide-download class="size-4" /> Download for Windows</a>
                                 <span class="ml-2 text-xs text-ink-500">Version {{ config('meetly.streaming.app_version') }} · Windows 10 or 11</span>
                             </div>
@@ -85,12 +86,18 @@
                                 @if ($license->isActivated())
                                     <div class="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900 ring-1 ring-emerald-100" data-computer>
                                         <x-lucide-monitor class="size-4 shrink-0" />
-                                        <span class="min-w-0 flex-1">Connected to <b>{{ $license->device_name ?: 'a computer' }}</b>{{ $license->isReady() ? ', started and ready' : '' }}</span>
+                                        <span class="min-w-0 flex-1">Connected to <b>{{ $license->device_name ?: 'a computer' }}</b>{{ $license->isReady() ? ', running and ready' : '' }}</span>
                                         <form method="POST" action="{{ route('streaming.computer.destroy') }}" data-confirm="Disconnect that computer?" data-confirm-body="It needs the licence code again before it can go live." data-confirm-ok="Disconnect">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="font-semibold underline-offset-2 hover:underline">Disconnect</button>
                                         </form>
                                     </div>
+                                    @if ($license->isOutdated())
+                                        <div class="mt-2 flex items-start gap-3 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200" data-update>
+                                            <x-lucide-download class="mt-0.5 size-4 shrink-0" />
+                                            <span class="min-w-0 flex-1">That computer has an older version of the app{{ $license->app_version ? ' ('.$license->app_version.')' : '' }}. Download it again above and open it: it updates itself, then starts with Windows and stays ready in the background.</span>
+                                        </div>
+                                    @endif
                                 @endif
                             </div>
                         </li>
@@ -109,8 +116,8 @@
                         <li class="flex gap-4">
                             <span class="step">4</span>
                             <div class="min-w-0 flex-1">
-                                <h3 class="font-bold text-ink-900">Press Start, then Go live</h3>
-                                <p class="mt-1 text-sm text-ink-600">Press <b>Start</b> in the app. Then open your meeting in Chrome or Edge on the same computer, and choose <b>Studio › Go live</b>. The first time, your browser asks to let Meetly reach apps on this device: choose <b>Allow</b>.</p>
+                                <h3 class="font-bold text-ink-900">Go live from your meeting</h3>
+                                <p class="mt-1 text-sm text-ink-600">Open your meeting in Chrome or Edge on the same computer, and choose <b>Studio › Go live</b>. Meetly Streamer is already running in the background, so there’s nothing to press in it. The first time, your browser asks to let Meetly reach apps on this device: choose <b>Allow</b>.</p>
                             </div>
                         </li>
                     </ol>

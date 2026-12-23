@@ -27,14 +27,14 @@ class StreamLicenseFactory extends Factory
         ];
     }
 
-    /** Signed in on a computer, with Start pressed there. */
+    /** Signed in on a computer, where the current app is running and ready. */
     public function ready(string $token = '', int $port = 47811): static
     {
         return $this->state(fn () => [
             'token_hash' => hash('sha256', $token !== '' ? $token : fake()->unique()->sha256()),
             'device_id' => fake()->md5(),
             'device_name' => 'STUDIO-PC',
-            'app_version' => '1.0.0',
+            'app_version' => config('meetly.streaming.app_version'),
             'activated_at' => now(),
             'ready_at' => now(),
             'port' => $port,

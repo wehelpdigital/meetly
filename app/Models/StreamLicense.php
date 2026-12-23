@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * An account's licence code for Meetly Streamer, the Windows app, and the one
  * computer that uses it (App\Services\Streaming\StreamLicenses). ready_at and
- * port say Start is pressed there: the meeting page connects to
+ * port say the app is running and ready there (since 1.1.0 it starts with
+ * Windows; 1.0.0 needed Start pressed): the meeting page connects to
  * 127.0.0.1:port on that computer.
  */
 class StreamLicense extends Model
@@ -43,9 +44,15 @@ class StreamLicense extends Model
         return $this->token_hash !== null;
     }
 
-    /** Start is pressed in the app, as far as Meetly knows (a computer that lost power can't say it stopped). */
+    /** The app is running and ready, as far as Meetly knows (a computer that lost power can't say it stopped). */
     public function isReady(): bool
     {
         return $this->isActivated() && $this->ready_at !== null && $this->port !== null;
+    }
+
+    /** The computer has an older app than the one offered for download, which updates it when opened. */
+    public function isOutdated(): bool
+    {
+        return $this->isActivated() && version_compare((string) $this->app_version, (string) config('meetly.streaming.app_version'), '<');
     }
 }

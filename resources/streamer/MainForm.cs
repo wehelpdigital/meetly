@@ -5,14 +5,17 @@ using System.Drawing.Drawing2D;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace Meetly.Streamer
 {
     /// <summary>
-    /// The app's one window. First the licence code (once); then a Start
-    /// button that makes this computer ready, and while a meeting is live how
-    /// each platform is doing. The live video itself is started in the meeting
-    /// (Studio, Go live), which then connects to LocalServer.
+    /// The app's one window, and its icon by the clock. First the licence code
+    /// (once); after that the app gets this computer ready by itself, and stays
+    /// ready in the background: closing the window keeps it running by the clock.
+    /// While a meeting is live the window shows how each platform is doing. The
+    /// live video itself is started in the meeting (Studio, Go live), which then
+    /// connects to LocalServer.
     /// </summary>
     public sealed class MainForm : Form
     {
@@ -34,7 +37,21 @@ namespace Meetly.Streamer
         private readonly Label hint = new Label();
         private readonly FlowLayoutPanel list = new FlowLayoutPanel();
         private readonly LinkLabel signOut = new LinkLabel();
+        private readonly Button quit = new Button();
+        private readonly CheckBox withWindows = new CheckBox();
+        private readonly Label fromWhere = new Label();
+        private bool registered;
         private readonly System.Windows.Forms.Timer clock = new System.Windows.Forms.Timer();
+        private readonly NotifyIcon tray = new NotifyIcon();
+        private readonly ManualResetEvent closing = new ManualResetEvent(false);
+        private Icon iconReady, iconLive, iconWaiting;
+        private string trayState = "";
+
+        /// <summary>False while the app runs with no window (started with Windows, or the window was closed).</summary>
+        private bool allowShow;
+        private bool quitting;
+        private DateTime nextTry = DateTime.MinValue;
+        private DateTime nextBeat = DateTime.MaxValue;
 
         private Account account;
         private LocalServer server;
@@ -47,9 +64,10 @@ namespace Meetly.Streamer
         private bool claiming;
         private PageSocket page;
 
-        public MainForm()
+        public MainForm(bool background)
         {
-            Text = "Meetly Streamer";
+            allowShow = !background;
+            Text = App.Name;
             Font = new Font("Segoe UI", 9.75f);
             BackColor = Color.White;
             ForeColor = Ink;
@@ -61,8 +79,12 @@ namespace Meetly.Streamer
             StartPosition = FormStartPosition.CenterScreen;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
-            Label title = Make("Meetly Streamer", 15f, FontStyle.Bold, Ink, new Rectangle(24, 20, 352, 32));
+            Label title = Make(App.Name, 15f, FontStyle.Bold, Ink, new Rectangle(24, 20, 352, 32));
             Controls.Add(title);
+            Label version = Make("Version " + App.Version, 8.25f, FontStyle.Regular, Soft, new Rectangle(266, 31, 110, 20));
+            version.TextAlign = ContentAlignment.TopRight;
+            Controls.Add(version);
+            version.BringToFront();
 
             BuildSignIn();
             BuildMain();
@@ -70,10 +92,15 @@ namespace Meetly.Streamer
             Controls.Add(main);
 
             clock.Interval = 1000;
-            clock.Tick += delegate { Draw(); };
+            clock.Tick += delegate { Tick(); };
             clock.Start();
 
             account = Account.Load();
+            if (account == null) allowShow = true; // the licence code is needed: nothing can happen in the background yet
+            Setup.Opened();
+            BuildTray();
+            Listen();
+            SystemEvents.PowerModeChanged += Woke;
             Draw();
         }
 
@@ -132,7 +159,7 @@ namespace Meetly.Streamer
             main.Controls.Add(accountName);
             start.Bounds = new Rectangle(24, 36, 352, 60);
             start.Font = new Font("Segoe UI", 14f, FontStyle.Bold);
-            start.Click += delegate { Toggle(); };
+            start.Click += delegate { Press(); };
             main.Controls.Add(start);
             state.Bounds = new Rectangle(24, 112, 352, 28);
             state.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
@@ -145,14 +172,179 @@ namespace Meetly.Streamer
             list.WrapContents = false;
             list.AutoScroll = true;
             main.Controls.Add(list);
+            fromWhere.Bounds = new Rectangle(24, 336, 352, 50);
+            fromWhere.ForeColor = Soft;
+            fromWhere.Font = new Font("Segoe UI", 8.25f);
+            fromWhere.Text = "Keep the file " + System.IO.Path.GetFileName(Application.ExecutablePath) + " in " + Setup.Where + ": Windows starts the app from there.";
+            main.Controls.Add(fromWhere);
+            withWindows.Text = "Start when Windows starts";
+            withWindows.Bounds = new Rectangle(24, 386, 352, 24);
+            withWindows.ForeColor = Ink;
+            withWindows.Click += delegate
+            {
+                try
+                {
+                    Setup.StartsWithWindows = withWindows.Checked;
+                }
+                catch (Exception e)
+                {
+                    Log.Write("Could not change starting with Windows: " + e.GetType().Name);
+                }
+                withWindows.Checked = Setup.StartsWithWindows;
+            };
+            main.Controls.Add(withWindows);
             signOut.Text = "Use another licence code";
             signOut.LinkColor = Brand;
             signOut.Bounds = new Rectangle(24, 420, 240, 22);
             signOut.LinkClicked += delegate { SignOut(); };
             main.Controls.Add(signOut);
-            Label version = Make("Version " + App.Version, 8.25f, FontStyle.Regular, Soft, new Rectangle(266, 422, 110, 20));
-            version.TextAlign = ContentAlignment.TopRight;
-            main.Controls.Add(version);
+            // a quiet text button (a link-like look; works with the keyboard too)
+            quit.Text = "Quit";
+            quit.FlatStyle = FlatStyle.Flat;
+            quit.FlatAppearance.BorderSize = 0;
+            quit.FlatAppearance.MouseOverBackColor = Color.FromArgb(240, 240, 246);
+            quit.FlatAppearance.MouseDownBackColor = Color.FromArgb(228, 229, 238);
+            quit.BackColor = Color.White;
+            quit.ForeColor = Soft;
+            quit.Cursor = Cursors.Hand;
+            quit.AutoSize = true;
+            quit.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            quit.Location = new Point(330, 416);
+            quit.Click += delegate { Quit(false); };
+            main.Controls.Add(quit);
+            quit.Left = 380 - quit.PreferredSize.Width; // at the right edge
+        }
+
+        // ------------------------------------------------------------------
+        // The icon by the clock, and showing or hiding the window
+        // ------------------------------------------------------------------
+
+        private void BuildTray()
+        {
+            Size small = SystemInformation.SmallIconSize;
+            iconReady = Badge(Icon, small, Color.Empty);
+            iconLive = Badge(Icon, small, Coral);
+            iconWaiting = Badge(Icon, small, Color.FromArgb(234, 160, 20));
+            tray.Icon = iconWaiting;
+            tray.Text = App.Name;
+            ContextMenuStrip menu = new ContextMenuStrip();
+            ToolStripItem open = menu.Items.Add("Open " + App.Name, null, delegate { ShowWindow(); });
+            open.Font = new Font(menu.Font, FontStyle.Bold);
+            menu.Items.Add("Meetly settings", null, delegate { OpenSettings(); });
+            menu.Items.Add(new ToolStripSeparator());
+            ToolStripMenuItem startup = new ToolStripMenuItem("Start when Windows starts");
+            startup.Click += delegate
+            {
+                try
+                {
+                    Setup.StartsWithWindows = !Setup.StartsWithWindows;
+                }
+                catch (Exception e)
+                {
+                    Log.Write("Could not change starting with Windows: " + e.GetType().Name);
+                }
+            };
+            menu.Items.Add(startup);
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Quit " + App.Name, null, delegate { Quit(false); });
+            menu.Opening += delegate { startup.Checked = Setup.StartsWithWindows; };
+            tray.ContextMenuStrip = menu;
+            tray.MouseClick += delegate(object s, MouseEventArgs e)
+            {
+                if (e.Button == MouseButtons.Left) ShowWindow();
+            };
+            tray.BalloonTipClicked += delegate { ShowWindow(); };
+            tray.Visible = true;
+        }
+
+        /// <summary>The app's icon at the clock's size, with a coloured dot at its corner (live, or not ready yet).</summary>
+        private static Icon Badge(Icon app, Size size, Color dot)
+        {
+            using (Bitmap b = new Bitmap(size.Width, size.Height))
+            {
+                using (Graphics g = Graphics.FromImage(b))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    using (Bitmap picture = app.ToBitmap()) g.DrawImage(picture, new Rectangle(0, 0, size.Width, size.Height));
+                    if (!dot.IsEmpty)
+                    {
+                        int d = Math.Max(6, size.Width * 9 / 16);
+                        Rectangle at = new Rectangle(size.Width - d, size.Height - d, d - 1, d - 1);
+                        using (SolidBrush fill = new SolidBrush(dot)) g.FillEllipse(fill, at);
+                        using (Pen ring = new Pen(Color.White, Math.Max(1f, size.Width / 16f))) g.DrawEllipse(ring, at);
+                    }
+                }
+                return Icon.FromHandle(b.GetHicon());
+            }
+        }
+
+        protected override void SetVisibleCore(bool value)
+        {
+            if (!allowShow)
+            {
+                value = false; // running by the clock: Application.Run must not show the window
+                if (!IsHandleCreated) CreateHandle();
+            }
+            base.SetVisibleCore(value);
+        }
+
+        private void ShowWindow()
+        {
+            allowShow = true;
+            withWindows.Checked = Setup.StartsWithWindows;
+            Show();
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+        }
+
+        /// <summary>Another copy of the app asks this one to show its window, or to quit (to be updated or removed).</summary>
+        private void Listen()
+        {
+            EventWaitHandle show = Signal.Make("show");
+            EventWaitHandle quitAsked = Signal.Make("quit");
+            Thread t = new Thread(delegate()
+            {
+                WaitHandle[] all = new WaitHandle[] { closing, show, quitAsked };
+                for (;;)
+                {
+                    int which = WaitHandle.WaitAny(all);
+                    if (which == 0) break;
+                    if (which == 1) Later(ShowWindow);
+                    else Later(delegate { Quit(true); });
+                }
+                show.Close();
+                quitAsked.Close();
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        /// <summary>Quits for real. Asked by the person (Quit), it asks first while live; asked by an update or a removal, it waits for the live video to end.</summary>
+        private void Quit(bool asked)
+        {
+            LiveSession live;
+            lock (gate) live = session;
+            if (live != null)
+            {
+                if (asked) return;
+                ShowWindow();
+                if (MessageBox.Show(this, "The live video ends on every platform when this app closes.", "Quit and end the live video?", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+            }
+            quitting = true;
+            Close();
+        }
+
+        private void Woke(object sender, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode != PowerModes.Resume) return;
+            Later(delegate
+            {
+                // after sleep the internet may take a moment to come back
+                nextTry = DateTime.UtcNow.AddSeconds(5);
+                if (server != null) nextBeat = DateTime.UtcNow.AddSeconds(20);
+            });
         }
 
         private static void OpenSettings()
@@ -178,6 +370,9 @@ namespace Meetly.Streamer
 
         private void Draw()
         {
+            LiveSession live;
+            lock (gate) live = session;
+            DrawTray(live);
             signIn.Visible = account == null;
             main.Visible = account != null;
             if (account == null)
@@ -187,10 +382,8 @@ namespace Meetly.Streamer
                 signInError.Text = problem;
                 return;
             }
-            LiveSession live;
-            lock (gate) live = session;
             accountName.Text = "Connected to " + account.Name;
-            signOut.Visible = live == null && server == null && !busy;
+            signOut.Visible = live == null && !busy;
             start.Enabled = !busy;
             if (live != null)
             {
@@ -199,25 +392,55 @@ namespace Meetly.Streamer
                 start.Fill = Coral;
                 state.Text = "● LIVE  " + ((int)t.TotalHours > 0 ? (int)t.TotalHours + ":" : "") + t.ToString("mm\\:ss");
                 state.ForeColor = Coral;
-                hint.Text = live.Title + "\r\nKeep this app and the meeting’s tab open.";
+                hint.Text = live.Title + "\r\nKeep the meeting’s tab open. You can close this window: the live video goes on.";
             }
             else if (server != null)
             {
-                start.Text = "Stop";
-                start.Fill = Ink;
                 state.Text = "Ready";
                 state.ForeColor = Good;
-                hint.Text = "Now open your meeting in Chrome or Edge on this computer and press Go live.";
+                hint.Text = "Go live from your meeting in Chrome or Edge on this computer: Studio › Go live.\r\n\r\nYou can close this window. Meetly Streamer stays ready in the background, with its icon by the clock" + (withWindows.Checked ? ", and starts by itself with Windows." : ".");
+            }
+            else if (busy)
+            {
+                state.Text = "Getting ready…";
+                state.ForeColor = Soft;
+                hint.Text = "";
             }
             else
             {
-                start.Text = busy ? "Starting…" : "Start";
+                start.Text = "Try again";
                 start.Fill = Brand;
-                state.Text = problem.Length > 0 ? "Not ready" : "Press Start to get ready";
-                state.ForeColor = problem.Length > 0 ? Coral : Ink;
-                hint.Text = problem.Length > 0 ? problem : "Then go live from your Meetly meeting.";
+                state.Text = "Not ready";
+                state.ForeColor = Coral;
+                hint.Text = (problem.Length > 0 ? problem : "Meetly could not be reached.") + "\r\nIt tries again by itself.";
             }
+            withWindows.Visible = fromWhere.Visible = live == null;
+            list.Visible = live != null; // the platforms' list would cover them
+            // the big button is there only to stop a live video, or to try again now
+            bool button = live != null || (server == null && !busy);
+            start.Visible = button;
+            state.Top = button ? 112 : 36;
+            hint.Top = state.Bottom + 2;
+            hint.Height = live != null ? 62 : 150;
             DrawTargets(live);
+        }
+
+        private void DrawTray(LiveSession live)
+        {
+            string now = live != null ? "live" : server != null ? "ready" : "waiting";
+            if (now == trayState) return;
+            trayState = now;
+            tray.Icon = now == "live" ? iconLive : now == "ready" ? iconReady : iconWaiting;
+            tray.Text = App.Name + (now == "live" ? " · Live" : now == "ready" ? " · Ready" : account == null ? " · Type your licence code" : " · Not ready yet");
+        }
+
+        /// <summary>Every second: what the window shows, getting ready again when that failed, and telling Meetly now and then that it is still ready.</summary>
+        private void Tick()
+        {
+            DateTime now = DateTime.UtcNow;
+            if (account != null && server == null && !busy && now >= nextTry) GetReady();
+            else if (server != null && !busy && now >= nextBeat) Beat();
+            Draw();
         }
 
         private void DrawTargets(LiveSession live)
@@ -310,6 +533,7 @@ namespace Meetly.Streamer
                 {
                     account = made;
                     code.Text = "";
+                    nextTry = DateTime.MinValue; // and get ready straight away
                 });
                 Log.Write("Connected to an account");
             });
@@ -369,6 +593,7 @@ namespace Meetly.Streamer
                     {
                         Account.Forget();
                         account = null;
+                        ShowWindow();
                     }
                     Draw();
                 });
@@ -381,7 +606,8 @@ namespace Meetly.Streamer
         // Start and Stop
         // ------------------------------------------------------------------
 
-        private void Toggle()
+        /// <summary>The big button: stops the live video, or tries to get ready again now.</summary>
+        private void Press()
         {
             if (busy) return;
             LiveSession live;
@@ -394,16 +620,15 @@ namespace Meetly.Streamer
                 }
                 return;
             }
-            if (server != null)
-            {
-                server.Stop();
-                server = null;
-                Tell(false, 0);
-                Draw();
-                return;
-            }
+            if (server == null) GetReady();
+        }
+
+        /// <summary>Opens the connection for meeting pages and tells Meetly this computer is ready (tried again every 30 seconds until it works).</summary>
+        private void GetReady()
+        {
+            if (busy || account == null || server != null) return;
             busy = true;
-            problem = "";
+            nextTry = DateTime.UtcNow.AddSeconds(30);
             Draw();
             string token = account.Token;
             Work(delegate
@@ -427,8 +652,61 @@ namespace Meetly.Streamer
                     throw;
                 }
                 Log.Write("Ready on port " + made.Port);
-                Later(delegate { server = made; });
+                Later(delegate
+                {
+                    server = made;
+                    nextBeat = DateTime.UtcNow.AddMinutes(10);
+                    if (registered) return;
+                    registered = true;
+                    Setup.Register(); // the Start menu, Settings › Apps and starting with Windows, pointing at this file
+                    withWindows.Checked = Setup.StartsWithWindows;
+                });
             });
+        }
+
+        /// <summary>Every 10 minutes: still ready. A licence code made new meanwhile shows the window, to type the new one.</summary>
+        private void Beat()
+        {
+            nextBeat = DateTime.UtcNow.AddMinutes(10);
+            LocalServer running = server;
+            string token = account == null ? null : account.Token;
+            LiveSession live;
+            lock (gate) live = session;
+            if (running == null || token == null || live != null) return;
+            Thread t = new Thread(delegate()
+            {
+                try
+                {
+                    Dictionary<string, object> body = new Dictionary<string, object>();
+                    body["ready"] = true;
+                    body["port"] = running.Port;
+                    body["version"] = App.Version;
+                    Dictionary<string, object> data = Api.Post("ready", token, body);
+                    List<string> sites = new List<string>();
+                    foreach (object o in Api.Items(data, "origins")) sites.Add(o.ToString());
+                    if (sites.Count > 0) origins = sites;
+                }
+                catch (ApiException e)
+                {
+                    if (e.Status == 401)
+                    {
+                        Later(delegate
+                        {
+                            if (account == null || account.Token != token) return;
+                            SignOut();
+                            problem = e.Message;
+                            ShowWindow();
+                            Draw();
+                        });
+                    }
+                }
+                catch (Exception)
+                {
+                    // the internet is away for a moment: still ready on this computer
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
         }
 
         private void Tell(bool ready, int port)
@@ -547,6 +825,7 @@ namespace Meetly.Streamer
                     {
                         SignOut();
                         problem = e.Message;
+                        ShowWindow();
                         Draw();
                     });
                 }
@@ -689,14 +968,18 @@ namespace Meetly.Streamer
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            LiveSession live;
-            lock (gate) live = session;
-            if (live != null && e.CloseReason == CloseReason.UserClosing
-                && MessageBox.Show(this, "The live video ends on every platform when this app closes.", "Close and end the live video?", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK)
+            if (!quitting && e.CloseReason == CloseReason.UserClosing)
             {
+                // the window's X: the app keeps running by the clock, ready for the next live video
                 e.Cancel = true;
+                allowShow = false;
+                Hide();
+                FirstTimeHidden();
                 return;
             }
+            // Quit, or Windows is shutting down
+            LiveSession live;
+            lock (gate) live = session;
             clock.Stop();
             if (live != null)
             {
@@ -716,7 +999,33 @@ namespace Meetly.Streamer
                 server = null;
                 Tell(false, 0);
             }
+            closing.Set();
+            SystemEvents.PowerModeChanged -= Woke;
+            tray.Visible = false;
             base.OnFormClosing(e);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            tray.Dispose();
+            Setup.Closed();
+            base.OnFormClosed(e);
+        }
+
+        /// <summary>The first time the window is closed, a note says where the app went.</summary>
+        private void FirstTimeHidden()
+        {
+            string seen = System.IO.Path.Combine(Account.Folder, "by-the-clock.txt");
+            try
+            {
+                if (System.IO.File.Exists(seen)) return;
+                System.IO.File.WriteAllText(seen, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            }
+            catch (Exception)
+            {
+                return;
+            }
+            tray.ShowBalloonTip(8000, App.Name + " is still on", "It waits by the clock, ready for your next live video, and starts by itself with Windows. Right-click its icon to quit. (No icon? Click ^ by the clock.)", ToolTipIcon.Info);
         }
     }
 
