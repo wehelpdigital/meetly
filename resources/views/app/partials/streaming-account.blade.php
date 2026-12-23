@@ -80,7 +80,7 @@
                         <span class="mt-2 block text-ink-600" data-video-permission><b class="text-ink-900">To post videos from the Video editor on your Page too</b> (going live doesn’t need this): press <b>Add use case</b>, add <b>Access the Live Video API</b>, and add <code class="font-mono text-xs">publish_video</code> in it. Once connected, press <b>Allow posting videos</b>. If Facebook doesn’t offer that use case, skip it.</span>
                     </div></li>
                     <li class="flex gap-4"><span class="step">5</span><div class="min-w-0 flex-1">
-                        <b class="text-ink-900">Tell Facebook about Meetly.</b> Open <b>Facebook Login › Settings</b> and paste this address in <b>Valid OAuth Redirect URIs</b>, then save:
+                        <b class="text-ink-900">Tell Facebook about Meetly.</b> In the dashboard’s left menu open <b>Facebook Login for Business › Settings</b> (on some apps it is <b>Facebook Login › Settings</b>). Check that <b>Client OAuth login</b> and <b>Web OAuth login</b> are on, paste this address in <b>Valid OAuth Redirect URIs</b> exactly as it is, then press <b>Save changes</b>:
                         @include('app.partials.streaming-copy', ['text' => $callback, 'done' => 'Address copied'])
                     </div></li>
                     <li class="flex gap-4"><span class="step">6</span><div class="min-w-0 flex-1">
