@@ -472,10 +472,11 @@
         const label = btn.querySelector('span').textContent;
         btn.querySelector('span').textContent = 'Joining…';
         Meet.audio.resume();
-        // the sound effects ready before the first press (the crowd ones take a moment to make), and for
-        // the host, who may record or go live, the clapping that stands in for the YouTube applause
+        // the sound effects ready before the first press: the made ones take a moment to make, the
+        // recorded ones (the applause, cheer, laugh...) are fetched once, one after another
         if (Meet.sfxPrewarm) {
-            setTimeout(() => Meet.sfxPrewarm(Meet.audio.ctx).then(() => (isAdmin && Meet.SFX_REC ? Meet.sfxPrewarm(Meet.audio.ctx, Object.keys(Meet.SFX_REC)) : null)).catch(() => null), 1500);
+            setTimeout(() => Meet.sfxPrewarm(Meet.audio.ctx).then(() => Object.keys(Meet.SFX).map(Meet.sfxUrl).filter(Boolean)
+                .reduce((done, url) => done.then(() => Meet.audio.sfxFile(url)), Promise.resolve())).catch(() => null), 1500);
         }
         try {
             localStorage.setItem('meet:name', name);
@@ -908,8 +909,10 @@
         const fromHost = roleOf(from) === 'host' || roleOf(from) === 'cohost';
         if (msg.t === 'chat' && msg.m && !msg.m.to) addChat(msg.m); // private messages come from the server only
         else if (msg.t === 'sfx' && (fromHost || (Meet.room.settings || {}).guestsSfx)) {
-            if (msg.yt && Meet.yt) {
-                playYtSfx({ yt: msg.yt, s: msg.s, e: msg.e, title: msg.title }, typeof msg.key === 'string' ? msg.key : null);
+            // (a sound the board now has as a file plays from the file, even when someone with the
+            // page from before still sends its YouTube clip)
+            if (msg.yt && Meet.yt && !(Meet.sfxUrl && Meet.sfxUrl(msg.key))) {
+                Meet.yt.sfx({ yt: msg.yt, s: msg.s, e: msg.e, title: msg.title });
                 if (msg.name) flashSfx(msg.name);
             } else {
                 playSfxLocal(msg.key || (msg.url ? { url: msg.url } : null), msg.name);
@@ -1492,22 +1495,6 @@
         }
         menu.innerHTML = volSlider('sfx', 'Volume (just for you)') + '<div class="mt-menu-head">Play for everyone</div>' + sfxButtons(true);
     }
-    /**
-     * A sound from YouTube: this browser's YouTube player plays it. When this browser is recording, live
-     * or sending a webinar, the sound's made stand-in (the clapping) goes into that mix, where YouTube
-     * cannot reach; nobody hears that copy in the room.
-     */
-    function playYtSfx(x, key) {
-        Meet.yt.sfx(x);
-        const def = key && Meet.SFX && Object.prototype.hasOwnProperty.call(Meet.SFX, key) ? Meet.SFX[key] : null;
-        if (def && def.rec && Meet.audio.mixInUse()) Meet.audio.playSfx(def.rec, 0.9, { recOnly: true });
-    }
-    // the stand-ins are long (12 s): made in idle time once a recording, a live video or a webinar starts
-    for (const ev of ['rec-state', 'live-state', 'cast-state']) {
-        Meet.on(ev, () => {
-            if (Meet.sfxPrewarm && Meet.SFX_REC && Meet.audio.ctx && Meet.audio.mixInUse()) Meet.sfxPrewarm(Meet.audio.ctx, Object.keys(Meet.SFX_REC)).catch(() => null);
-        });
-    }
     function playSfxLocal(key, name) {
         if (!key) return;
         Meet.audio.playSfx(key, 0.9);
@@ -1553,7 +1540,7 @@
             // a reaction from YouTube: everyone's YouTube player plays that part of the video
             if (!Meet.yt) return;
             const x = { yt: def.yt.id, s: def.yt.s, e: def.yt.e, title: def.label };
-            playYtSfx(x, key);
+            Meet.yt.sfx(x);
             Meet.rtc.broadcast(Object.assign({ t: 'sfx', key, name: Meet.me.name }, x));
             return;
         }

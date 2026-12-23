@@ -117,35 +117,44 @@
         A.out.gain.value = on ? 1 : 0;
     };
 
-    /** Something takes the recording's mix right now: a recording, a live video or a webinar. */
-    A.mixInUse = () => !!((Meet.recorder && Meet.recorder.state && Meet.recorder.state !== 'idle')
-        || (Meet.live && Meet.live.running && Meet.live.running())
-        || (Meet.cast && Meet.cast.running && Meet.cast.running()));
-
     const sfxCache = new Map();
     /**
-     * A sound effect for everyone: a built-in key, or {url} of a sound from the library.
-     * o.recOnly: only into the recording's mix (a YouTube sound's stand-in: the room hears YouTube).
+     * A sound file as an AudioBuffer, fetched and decoded once (null when it cannot be; the next
+     * press tries again).
      */
-    A.playSfx = async function (key, volume, o) {
+    A.sfxFile = function (url) {
+        A.init();
+        if (!sfxCache.has(url)) {
+            sfxCache.set(url, fetch(url, { credentials: 'same-origin' })
+                .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+                .then((b) => A.ctx.decodeAudioData(b))
+                .catch(() => {
+                    sfxCache.delete(url);
+                    return null;
+                }));
+        }
+        return sfxCache.get(url);
+    };
+    /**
+     * A sound effect for everyone: a built-in key (made here or recorded, meet-sfx.js), or {url} of
+     * a sound from the library. It goes to what I hear and into the recording's mix.
+     */
+    A.playSfx = async function (key, volume) {
         A.init();
         A.resume();
         let buf = null;
-        if (typeof key === 'string' && Meet.sfxBuffer) buf = Meet.sfxBuffer(A.ctx, key);
-        if (!buf && typeof key === 'string' && window.Studio && Studio.sfxBuffer) buf = Studio.sfxBuffer(A.ctx, key);
-        if (!buf && key && key.url) {
-            if (!sfxCache.has(key.url)) {
-                sfxCache.set(key.url, fetch(key.url, { credentials: 'same-origin' }).then((r) => r.arrayBuffer()).then((b) => A.ctx.decodeAudioData(b)).catch(() => null));
-            }
-            buf = await sfxCache.get(key.url);
-        }
+        const recorded = typeof key === 'string' && Meet.sfxUrl ? Meet.sfxUrl(key) : null;
+        if (recorded) buf = await A.sfxFile(recorded);
+        else if (typeof key === 'string' && Meet.sfxBuffer) buf = Meet.sfxBuffer(A.ctx, key);
+        if (!buf && !recorded && typeof key === 'string' && window.Studio && Studio.sfxBuffer) buf = Studio.sfxBuffer(A.ctx, key);
+        if (!buf && key && key.url) buf = await A.sfxFile(key.url);
         if (!buf) return;
         const src = A.ctx.createBufferSource();
         src.buffer = buf;
         const g = A.ctx.createGain();
         g.gain.value = volume === undefined ? 1 : volume;
         src.connect(g);
-        g.connect(o && o.recOnly ? A.sfxRec : A.sfx);
+        g.connect(A.sfx);
         src.start();
     };
 
