@@ -117,9 +117,17 @@
         A.out.gain.value = on ? 1 : 0;
     };
 
+    /** Something takes the recording's mix right now: a recording, a live video or a webinar. */
+    A.mixInUse = () => !!((Meet.recorder && Meet.recorder.state && Meet.recorder.state !== 'idle')
+        || (Meet.live && Meet.live.running && Meet.live.running())
+        || (Meet.cast && Meet.cast.running && Meet.cast.running()));
+
     const sfxCache = new Map();
-    /** A sound effect for everyone: a built-in key, or {url} of a sound from the library. */
-    A.playSfx = async function (key, volume) {
+    /**
+     * A sound effect for everyone: a built-in key, or {url} of a sound from the library.
+     * o.recOnly: only into the recording's mix (a YouTube sound's stand-in: the room hears YouTube).
+     */
+    A.playSfx = async function (key, volume, o) {
         A.init();
         A.resume();
         let buf = null;
@@ -137,7 +145,7 @@
         const g = A.ctx.createGain();
         g.gain.value = volume === undefined ? 1 : volume;
         src.connect(g);
-        g.connect(A.sfx);
+        g.connect(o && o.recOnly ? A.sfxRec : A.sfx);
         src.start();
     };
 

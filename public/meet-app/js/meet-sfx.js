@@ -6,6 +6,9 @@
  *                                yt: {id, s, e}: the sound is that part of a YouTube video, played by
  *                                YouTube's own player for everyone (meet-youtube.js), so it is not
  *                                in the recording or the live video; the others are made here
+ *                                rec: a made sound (Meet.SFX_REC) that goes into the recording, the
+ *                                live video and the webinar in a YouTube sound's place (the clapping)
+ *   Meet.SFX_REC                 those stand-ins: never on the board, never heard in the room
  *   Meet.SFX_GROUPS              the panel headings for those groups
  *   Meet.sfxBuffer(ctx, key)     the sound as a stereo AudioBuffer at ctx.sampleRate
  *                                (cached per key and rate; null for an unknown key)
@@ -27,8 +30,8 @@
     Meet.SFX_GROUPS = { react: 'Reactions', show: 'Show', game: 'Game', fun: 'Fun' };
 
     Meet.SFX = {
-        applause: { label: 'Applause', icon: '👏', group: 'react', seconds: 12, yt: { id: 'ISpZC7ebJBo', s: 0, e: 12 } },
-        applause2: { label: 'Crowd applause', icon: '👏', group: 'react', seconds: 6, yt: { id: 'zsrWXMfEogY', s: 0, e: 6 } },
+        applause: { label: 'Applause', icon: '👏', group: 'react', seconds: 12, yt: { id: 'ISpZC7ebJBo', s: 0, e: 12 }, rec: 'applauseRec' },
+        applause2: { label: 'Crowd applause', icon: '👏', group: 'react', seconds: 6, yt: { id: 'zsrWXMfEogY', s: 0, e: 6 }, rec: 'applause2Rec' },
         cheer: { label: 'Cheer', icon: '🥳', group: 'react', seconds: 12, yt: { id: 'yLNALmt6KFs', s: 0, e: 12 } },
         wow: { label: 'Wow', icon: '😮', group: 'react', seconds: 1.8 },
         aww: { label: 'Aww', icon: '🥺', group: 'react', seconds: 2, yt: { id: 'hL9bvUYncHs', s: 0, e: 2 } },
@@ -374,6 +377,52 @@
         }
     }
 
+    /** One hand clap: a fast, filtered noise burst. */
+    function clap(tr, rnd, t0, amp, fc, pan, decay, shape) {
+        const rate = tr.rate;
+        const [s0, len] = span(tr, t0, decay * 7);
+        if (!len) return;
+        const a = new SVF(fc, 1.2 + shape * 1.6, rate);
+        const b = new SVF(fc * 2.3, 0.9, rate);
+        const pg = panLR(pan), gl = pg[0] * amp, gr = pg[1] * amp;
+        const atk = 0.0006 * rate, dec = Math.exp(-1 / (decay * rate));
+        const bright = 0.3 + 0.45 * shape;
+        const L = tr.L, R = tr.R;
+        let env = 1;
+        for (let i = 0; i < len; i++) {
+            const x = rnd() * 2 - 1;
+            a.run(x);
+            b.run(x);
+            const y = (a.bp + b.bp * bright + x * 0.08) * env * (i < atk ? i / atk : 1);
+            env *= dec;
+            L[s0 + i] += y * gl;
+            R[s0 + i] += y * gr;
+        }
+    }
+
+    /** A crowd clapping: o = { people, t0, swell, holdUntil, end, gain, width, fcMin, fcMax, rateMin, rateMax }. */
+    function crowdClaps(tr, rnd, o) {
+        for (let p = 0; p < o.people; p++) {
+            const dist = rnd(); // 0 near … 1 at the back
+            const pan = (rnd() * 2 - 1) * o.width;
+            const fc = (o.fcMin + rnd() * (o.fcMax - o.fcMin)) * (1 - 0.22 * dist);
+            const decay = 0.0045 + rnd() * 0.006 + dist * 0.004;
+            const gain = o.gain * (1 - 0.6 * dist) * (0.6 + 0.4 * rnd());
+            const hz = o.rateMin + rnd() * (o.rateMax - o.rateMin);
+            const start = o.t0 + Math.pow(rnd(), 1.7) * o.swell;
+            const stop = o.holdUntil + Math.pow(rnd(), 0.8) * (o.end - o.holdUntil);
+            const shape = rnd();
+            let t = start;
+            while (t < stop) {
+                const into = clamp((t - start) / 0.4, 0, 1);
+                const left = clamp((stop - t) / 0.7, 0, 1);
+                const env = (0.35 + 0.65 * into) * (0.25 + 0.75 * left);
+                clap(tr, rnd, t, gain * env * (0.75 + 0.25 * rnd()), fc * (0.92 + 0.16 * rnd()), pan, decay, shape);
+                t += (1 + (1 - left) * 0.35) / hz * (0.93 + 0.14 * rnd());
+            }
+        }
+    }
+
     /**
      * One voice through three formant filters.
      * v = { t0, dur, f0, offset (semitones), fscale, pitch(u), formants(u), vib, breath,
@@ -663,6 +712,31 @@
     const GEN = {};
 
     // ---- react -------------------------------------------------------
+
+    // The clapping that the recording, the live video and the webinar get in place of the YouTube
+    // applause (as long as each clip on the board): a hall full of people, then a smaller crowd.
+    Meet.SFX_REC = {
+        applauseRec: { label: 'Applause (in the recording)', seconds: 12 },
+        applause2Rec: { label: 'Crowd applause (in the recording)', seconds: 6 },
+    };
+    GEN.applauseRec = function (tr, rnd) {
+        const claps = tr.layer();
+        crowdClaps(claps, rnd, {
+            people: 52, t0: 0.006, swell: 0.6, holdUntil: 9.4, end: 11.4, gain: 1, width: 0.95,
+            fcMin: 850, fcMax: 2300, rateMin: 3.4, rateMax: 5.8,
+        });
+        tr.mix(claps, 1);
+        reverb(tr, { size: 0.82, damp: 0.35, wet: 0.55, pre: 0.012 });
+    };
+    GEN.applause2Rec = function (tr, rnd) {
+        const claps = tr.layer();
+        crowdClaps(claps, rnd, {
+            people: 36, t0: 0.006, swell: 0.4, holdUntil: 4.2, end: 5.5, gain: 1, width: 0.9,
+            fcMin: 900, fcMax: 2300, rateMin: 3.6, rateMax: 5.6,
+        });
+        tr.mix(claps, 1);
+        reverb(tr, { size: 0.75, damp: 0.4, wet: 0.45, pre: 0.01 });
+    };
 
     GEN.wow = function (tr, rnd) {
         crowd(tr, rnd, {
@@ -1164,7 +1238,7 @@
     };
 
     // How long the end fade is (most sounds have died away; these are still ringing)
-    const FADE_OUT = { gong: 0.7, suspense: 0.08, crickets: 0.3, drumroll: 0.35, tada: 0.25, fanfare: 0.25, bell: 0.3, sparkle: 0.3 };
+    const FADE_OUT = { applauseRec: 0.5, applause2Rec: 0.45, gong: 0.7, suspense: 0.08, crickets: 0.3, drumroll: 0.35, tada: 0.25, fanfare: 0.25, bell: 0.3, sparkle: 0.3 };
 
     // ------------------------------------------------------------------
     // Rendering, caching
@@ -1206,15 +1280,15 @@
     }
 
     function render(key, rate) {
-        const def = Meet.SFX[key];
+        const def = own(Meet.SFX, key) ? Meet.SFX[key] : Meet.SFX_REC[key];
         const tr = new Track(rate, Math.round(def.seconds * rate));
         GEN[key](tr, seeded(hashKey(key)));
         finish(tr, FADE_OUT[key] || 0.04);
         return { left: tr.L, right: tr.R };
     }
 
-    /** A sound made here (one from YouTube has no samples). */
-    const known = (key) => typeof key === 'string' && own(Meet.SFX, key) && !Meet.SFX[key].yt && own(GEN, key);
+    /** A sound made here (one from YouTube has no samples; its stand-in for the recording has). */
+    const known = (key) => typeof key === 'string' && own(GEN, key) && ((own(Meet.SFX, key) && !Meet.SFX[key].yt) || own(Meet.SFX_REC, key));
     const buffers = new Map();
     const samples = new Map();
 
