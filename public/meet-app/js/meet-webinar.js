@@ -68,7 +68,10 @@
         document.body.classList.add('mt-audience-pre');
         const lobbyOn = !!(C.settings || {}).lobby;
         $('mtJoinBtn').querySelector('span').textContent = lobbyOn ? 'Ask to join' : 'Join the webinar';
-        $('mtPreNote').innerHTML = '<i class="bx bx-info-circle"></i> You join the audience: you can chat, react and raise your hand. The host can bring you on stage to talk. No account needed.';
+        $('mtPreNote').innerHTML = Meet.canCall
+            ? '<i class="bx bx-info-circle"></i> You join the audience: you can chat, react and raise your hand. The host can bring you on stage to talk. No account needed.'
+            : '<i class="bx bx-info-circle"></i> You join the audience: you can watch and chat. No account needed.'
+                + '<div class="text-warning mt-1"><i class="bx bx-error"></i> This browser cannot come on stage to talk. For that, use Chrome, Edge, Firefox or Safari (up to date).</div>';
         $('mtName').setAttribute('autofocus', '');
     }
 
@@ -146,6 +149,10 @@
     Meet.webinarHand = function (on) {
         if (Meet.isHost()) return false;
         if (on && Meet.canSpeak()) return false; // on the stage: just a wave
+        if (on && !Meet.canCall) {
+            Meet.toast('info', 'This browser cannot come on stage to talk. Open this page in Chrome, Edge, Firefox or Safari to raise your hand.');
+            return true;
+        }
         if (!on && !(W.me && (W.me.hand || W.me.stage === 'next'))) return false;
         stage(on ? 'hand' : 'lower').then(() => {
             Meet.setMeta({ hand: on });

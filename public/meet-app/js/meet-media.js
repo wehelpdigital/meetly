@@ -696,7 +696,7 @@
         micStream: null, micRaw: null, micTrack: null, micOn: false, // micRaw: the microphone; micTrack: what is sent (see refreshSend)
         camRaw: null, camOn: false,
         proc: new CamProcessor(),
-        camStream: new MediaStream(), // what goes to the others: my mic + my (processed) camera
+        camStream: window.MediaStream ? new MediaStream() : null, // what goes to the others: my mic + my (processed) camera (none in a browser without video calls)
         screens: [],                  // [{id, stream, label, kind: 'screen'|'cam2'}]
         devices: { mics: [], cams: [], spks: [] },
         facing: 'user',               // phones: the front ('user') or back ('environment') camera
@@ -731,6 +731,7 @@
 
     function syncCamStream() {
         const want = [M.micTrack, M.camTrack()].filter(Boolean);
+        if (!M.camStream) return;
         for (const t of M.camStream.getTracks()) if (!want.includes(t)) M.camStream.removeTrack(t);
         for (const t of want) if (!M.camStream.getTracks().includes(t)) M.camStream.addTrack(t);
         Meet.emit('local-tracks', { mic: M.micTrack, cam: M.camTrack() });
@@ -1132,7 +1133,7 @@
     };
     function publishStreams() {
         const streams = {};
-        streams[M.camStream.id] = { kind: 'cam' };
+        if (M.camStream) streams[M.camStream.id] = { kind: 'cam' };
         for (const s of M.screens) streams[s.id] = Object.assign({ kind: s.kind, label: String(s.label).slice(0, 60) }, s.phone ? { phone: 1 } : {});
         Meet.setMeta({ streams, sharing: M.screens.filter((s) => s.kind === 'screen').length });
         Meet.emit('local-screens', M.screens);

@@ -24,6 +24,7 @@
  *
  *   Meet.watch.active        am I watching now
  *   Meet.watch.picture()     a canvas of what I watch now (its video and what is drawn over it), or null
+ *                            (also on an iPhone's playlist: the phone's own screenshot does it there)
  *   Meet.playOut(done)       (meet-core) the webinar ended at the server: true = wait, done() comes
  *                            once the rest has been seen
  *   my reactions             float over my video at once, and go to the stage a few at a time
@@ -832,6 +833,7 @@
     /** A picture of what I watch now (meet-snap.js): the video, with what is drawn over it; null before it plays. */
     V.picture = function () {
         if (!video || !video.videoWidth || video.readyState < 2 || !window.MeetlySnap) return null;
+        if (player instanceof Playlist && !video.crossOrigin) return null; // an iPhone's playlist: its pieces come from the storage, which the page may not copy
         const c = window.MeetlySnap.grab(video);
         if (Over.canvas && !Over.canvas.hidden) c.getContext('2d').drawImage(Over.canvas, 0, 0, c.width, c.height);
         return c;

@@ -662,12 +662,16 @@
             el.accept = kind === 'any' ? M.ACCEPT : kind + '/*' + (kind === 'video' ? ',.mkv,.mov' : '');
             el.style.display = 'none';
             document.body.appendChild(el);
+            let over = false;
             const done = (v) => {
+                if (over) return;
+                over = true;
                 el.remove();
                 resolve(v);
             };
             el.onchange = () => done(Array.from(el.files).map((file) => ({ file, handle: null })));
-            el.oncancel = () => done([]);
+            // a moment's wait: some browsers say "cancel" just before the chosen file arrives
+            el.oncancel = () => setTimeout(() => done([]), 400);
             el.click();
         });
     };

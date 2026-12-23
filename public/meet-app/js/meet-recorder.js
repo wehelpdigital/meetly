@@ -21,7 +21,9 @@
  *      straight into the folder, "Title 14.05.mp4", and checked: its size,
  *      and its length against the recording's. Only then does the
  *      "(recording)" file go. One that cannot be re-packed keeps the file as
- *      it was recorded, under the finished name (it plays as it is);
+ *      it was recorded, under the finished name (it plays as it is). A VP8
+ *      recording (Firefox's) is re-packed as a WebM instead: Firefox and
+ *      Safari cannot play VP8 inside an MP4;
  *   3. saved: nothing of it stays in the browser, and the server's row says
  *      it is on the host's computer (MeetRecording status local).
  * When the folder does not take it (a full disk, a permission the browser
@@ -735,21 +737,32 @@
      * the folder, or on the private disk), closed when it is done; null: in
      * memory (resolves with the Blob).
      */
-    async function repack(file, writable, onProgress) {
+    async function repack(file, writable, onProgress, ext) {
         const MB = await Studio.mediabunny();
         const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
         const mem = writable ? null : new MB.BufferTarget();
         const target = writable ? new MB.StreamTarget(writable, { chunked: true, chunkSize: 16 * 1024 * 1024 }) : mem;
-        const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: writable ? false : 'in-memory' }), target });
+        const webm = ext === 'webm';
+        const format = webm ? new MB.WebMOutputFormat() : new MB.Mp4OutputFormat({ fastStart: writable ? false : 'in-memory' });
+        const output = new MB.Output({ format, target });
         const conv = await MB.Conversion.init({ input, output });
         if (!conv.isValid) throw new Error('This recording cannot be re-packed here.');
         conv.onProgress = (p) => onProgress && onProgress(p);
         await conv.execute();
-        return mem ? new Blob([mem.buffer], { type: 'video/mp4' }) : null;
+        return mem ? new Blob([mem.buffer], { type: webm ? 'video/webm' : 'video/mp4' }) : null;
     }
+    /**
+     * The finished file's kind: MP4, but a VP8 recording (Firefox's) stays a
+     * WebM (re-packed too, so it has its length and seeks): Firefox and
+     * Safari cannot play VP8 inside an MP4.
+     */
+    const finalExt = (info) => (/vp8/i.test((info && info.mime) || '') ? 'webm' : 'mp4');
+    const finalName = (info) => 'rec-' + info.id + '-final.' + finalExt(info);
+    /** A video file's extension: from its type, else what it was made as. */
+    const extOf = (f, info) => (f && /webm/.test(f.type) ? 'webm' : f && /mp4/.test(f.type) ? 'mp4' : info.final ? finalExt(info) : info.ext || 'mp4');
 
     /** Re-packs src into a new file of the folder. Resolves with its size, once it is closed and holds every byte written. */
-    async function repackInto(dir, name, src, onProgress) {
+    async function repackInto(dir, name, src, onProgress, ext) {
         const fh = await dir.getFileHandle(name, { create: true });
         const writer = (await fh.createWritable()).getWriter();
         let end = 0;
@@ -762,13 +775,13 @@
             abort: () => writer.abort(),
         });
         try {
-            await repack(src, ws, onProgress);
+            await repack(src, ws, onProgress, ext);
         } catch (e) {
             await writer.abort().catch(() => null);
             throw e;
         }
         const size = (await fh.getFile()).size;
-        if (size !== end) throw new Error('the MP4 in the folder has ' + Studio.bytes(size) + ' of ' + Studio.bytes(end));
+        if (size !== end) throw new Error('the video in the folder has ' + Studio.bytes(size) + ' of ' + Studio.bytes(end));
         return size;
     }
 
@@ -878,7 +891,7 @@
         if (mem) {
             if (!mem.final && !/mp4/.test(mem.video.type)) {
                 try {
-                    mem.final = await repack(mem.video, null, (p) => progress('repack', p, info));
+                    mem.final = await repack(mem.video, null, (p) => progress('repack', p, info), finalExt(info));
                 } catch (e) { /* as it is */ }
             }
             return;
@@ -888,7 +901,7 @@
             if (f && f.size) return;
             info.final = null;
         }
-        const name = 'rec-' + info.id + '-final.mp4';
+        const name = finalName(info);
         try {
             const src = await browserCopy(info);
             await disk('open', name);
@@ -896,7 +909,7 @@
                 write: (c) => disk('writeAt', name, c.data.slice().buffer, c.position),
                 close: () => disk('close', name),
             });
-            await repack(src, ws, (p) => progress('repack', p, info));
+            await repack(src, ws, (p) => progress('repack', p, info), finalExt(info));
             info.final = name;
         } catch (e) {
             console.warn('Meet: re-packing failed; the recording is kept as it was recorded', e);
@@ -919,7 +932,7 @@
 
     /** The browser's copies of the video (the folder holds a whole one): less disk while the finished MP4 is made. */
     async function letGoVideo(info) {
-        for (const n of [info.video, info.final, 'rec-' + info.id + '-final.mp4']) if (n) await remove(n);
+        for (const n of [info.video, info.final, finalName(info)]) if (n) await remove(n);
         Rec.mem.delete(info.id);
         info.offloaded = true;
         info.final = null;
@@ -928,7 +941,7 @@
 
     /** Everything of a recording in this browser (its folder's files stay, untouched). */
     async function letGo(info) {
-        for (const n of [info.video, info.audio, info.final, info.meta, 'rec-' + info.id + '-final.mp4']) if (n) await remove(n);
+        for (const n of [info.video, info.audio, info.final, info.meta, finalName(info)]) if (n) await remove(n);
         Rec.mem.delete(info.id);
         Folder.dirs.delete(info.id);
         kv('dir-' + info.id, null).catch(() => null);
@@ -961,13 +974,14 @@
             const want = (info.durationMs || 0) / 1000;
             let done = null;
             // an empty file under the finished name: a tab that closed while it was being written
-            const stale = await fileIn(dir, F.base + '.mp4');
-            if (stale && !stale.size) await dir.removeEntry(F.base + '.mp4').catch(() => null);
-            const name = await freeName(dir, F.base, 'mp4');
+            const ext = finalExt(info);
+            const stale = await fileIn(dir, F.base + '.' + ext);
+            if (stale && !stale.size) await dir.removeEntry(F.base + '.' + ext).catch(() => null);
+            const name = await freeName(dir, F.base, ext);
             try {
-                const bytes = await repackInto(dir, name, src, (p) => progress('repack', p, info));
+                const bytes = await repackInto(dir, name, src, (p) => progress('repack', p, info), ext);
                 const got = await lengthOf(await fileIn(dir, name));
-                if (want && !(got && Math.abs(got - want) <= Math.max(3, want * 0.05))) throw new Error('the MP4 came out ' + Math.round(got) + ' s long, the recording ' + Math.round(want) + ' s');
+                if (want && !(got && Math.abs(got - want) <= Math.max(3, want * 0.05))) throw new Error('the video came out ' + Math.round(got) + ' s long, the recording ' + Math.round(want) + ' s');
                 done = { name, bytes };
             } catch (e) {
                 console.warn('Meet: the recording was not re-packed into the folder; it is saved as it was recorded', e);
@@ -1047,7 +1061,10 @@
                 }
             }
             progress(info.downloaded ? 'downloaded' : 'kept', 1, info);
-            if (C.cloud) handOver(info, await videoFile(info).catch(() => null), cleanName(info.title || 'recording') + '.mp4');
+            if (C.cloud) {
+                const file = await videoFile(info).catch(() => null);
+                handOver(info, file, cleanName(info.title || 'recording') + '.' + extOf(file, info));
+            }
             return info;
         }
         progress('kept', 1, info);
@@ -1144,7 +1161,7 @@
         const f = await videoFile(info);
         const a = document.createElement('a');
         a.href = URL.createObjectURL(f);
-        a.download = cleanName(info.title || 'recording') + '.' + (/mp4/.test(f.type) || info.final ? 'mp4' : info.ext || 'mp4');
+        a.download = cleanName(info.title || 'recording') + '.' + extOf(f, info);
         document.body.appendChild(a);
         a.click();
         setTimeout(() => {
@@ -1156,6 +1173,6 @@
     };
 
     Rec.label = function (phase) {
-        return { repack: 'Saving the finished MP4', folder: 'Copying into your folder' }[phase] || phase;
+        return { repack: 'Saving the finished video', folder: 'Copying into your folder' }[phase] || phase;
     };
 })();

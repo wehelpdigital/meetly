@@ -64,6 +64,21 @@ class VideoEditorTest extends TestCase
         $this->assertContains('Pacifico', $config['fonts']);
     }
 
+    /**
+     * Firefox and Safari make AAC sound with a helper that imports "./mediabunny.min.js":
+     * the page sends that import to the versioned library the editor loads, so both share one.
+     */
+    public function test_the_aac_helper_shares_the_editors_video_library(): void
+    {
+        $html = $this->actingAs(User::factory()->create())->get(route('editor', ['frame' => 1]))->assertOk()->getContent();
+
+        $this->assertSame(1, preg_match('~<script type="importmap">(.+?)</script>~s', $html, $map));
+        $this->assertSame(1, preg_match('~mediabunnyUrl: [\'"]([^\'"]+)[\'"]~', $html, $loaded));
+        $versioned = str_replace('\\/', '/', $loaded[1]);
+        $this->assertStringContainsString('studio-app/vendor/mediabunny.min.js?v=', $versioned);
+        $this->assertSame([asset('studio-app/vendor/mediabunny.min.js') => $versioned], json_decode($map[1], true)['imports']);
+    }
+
     public function test_the_editor_opens_inside_the_apps_page_with_its_side_menu(): void
     {
         $user = User::factory()->create();

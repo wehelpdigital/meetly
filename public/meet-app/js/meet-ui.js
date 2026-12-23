@@ -722,6 +722,8 @@
         const el = qs('#mtMe [data-me-fx]');
         if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
     };
+    // phones (iPhone, Android) cannot share their screen from a browser: no Share button there
+    show('mtShare', !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia));
     $('mtShare').onclick = async () => {
         if (!Meet.isHost() && (Meet.room.settings || {}).guestsScreen === false) {
             Meet.toast('info', 'The host turned screen sharing off for guests.');
@@ -925,7 +927,9 @@
     /** Picture: what I see in the middle, the stage, or the webinar's video while I watch it. */
     function snapStage() {
         const watching = Meet.watch && Meet.watch.active;
-        snap(watching ? Meet.watch.picture() : S.canvas, { name: C.title || (Meet.webinar ? 'Webinar' : 'Meeting'), flash: $('mtStageBox') });
+        const src = watching ? Meet.watch.picture() : S.canvas;
+        if (!src) return Meet.toast('info', Meet.ios ? 'On an iPhone, take a screenshot instead: press the side button and volume up together.' : 'The video isn’t showing yet. Try again in a moment.');
+        snap(src, { name: C.title || (Meet.webinar ? 'Webinar' : 'Meeting'), flash: $('mtStageBox') });
     }
     function snapPerson(key) {
         const hit = S.hitboxes.slice().reverse().find((h) => h.key === key);
@@ -3390,7 +3394,12 @@
     document.addEventListener('touchend', wake, { passive: true });
     document.addEventListener('click', wake);
 
-    if (!window.RTCPeerConnection || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (!Meet.canCall && Meet.audienceFirst) {
+        // a webinar's audience only watches and chats: that works without video calls (meet-webinar.js says so)
+        try {
+            Meet.audio.init();
+        } catch (e) { /* no sound engine: the video still plays */ }
+    } else if (!Meet.canCall) {
         $('mtPreNote').innerHTML = '<div class="text-warning"><i class="bx bx-error"></i> ' + (Meet.inApp
             ? 'This app\'s built-in browser cannot join video meetings. Open the link in ' + (Meet.ios ? 'Safari' : 'Chrome') + ' (see above).'
             : 'This browser cannot join video meetings. Use Chrome, Edge, Firefox or Safari (up to date).') + '</div>';

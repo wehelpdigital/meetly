@@ -38,6 +38,8 @@
     <link rel="stylesheet" href="{{ $v('studio-app/css/studio-editor.css') }}">
     <link rel="stylesheet" href="{{ $v('studio-app/css/studio-decks.css') }}">
     <script src="{{ $v('meet-app/js/meet-choices.js') }}" defer></script>{{-- every dropdown opens a window of its choices --}}
+    {{-- the AAC encoder (for browsers without their own: Firefox, Safari) imports "./mediabunny.min.js": this sends it to the same versioned file, so both share one library --}}
+    <script type="importmap">@json(['imports' => [asset('studio-app/vendor/mediabunny.min.js') => $v('studio-app/vendor/mediabunny.min.js')]], JSON_UNESCAPED_SLASHES)</script>
 </head>
 <body class="ed-body">
     <div id="ed"><p class="ed-boot">Opening the video editor…</p></div>

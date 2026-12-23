@@ -78,6 +78,8 @@
     Meet.ios = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     Meet.android = /Android/i.test(UA);
     Meet.mobile = Meet.ios || Meet.android || /Mobi/i.test(UA);
+    /** Video calls work in this browser (camera, microphone, calls): a webinar's audience only watches without them. */
+    Meet.canCall = !!(window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     /**
      * An app's built-in browser (Messenger, Facebook, Instagram, LINE, Viber,
      * TikTok, an Android WebView...): they usually refuse the camera and the
