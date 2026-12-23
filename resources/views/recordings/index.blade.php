@@ -43,6 +43,21 @@
 
         @include('recordings.partials.online')
 
+        {{-- Play: a video online, or a recording's file on this computer (read in this browser, never uploaded) --}}
+        <template x-if="playing">
+            <div class="fixed inset-0 z-50 m-0 flex items-center justify-center p-4 sm:p-8" role="dialog" aria-modal="true" :aria-label="playing.name" x-on:keydown.escape.window="stop()">
+                <div class="absolute inset-0 bg-ink-950/80 backdrop-blur-sm" x-on:click="stop()"></div>
+                <div class="relative w-full max-w-4xl">
+                    <div class="mb-2 flex items-center justify-between gap-4 text-white">
+                        <p class="truncate font-bold" x-text="playing.name"></p>
+                        <button type="button" class="rounded-lg p-1.5 hover:bg-white/10" x-on:click="stop()" aria-label="Close"><x-lucide-x class="size-5" /></button>
+                    </div>
+                    <video class="aspect-video w-full rounded-2xl bg-black" :src="playing.fileUrl" :poster="playing.thumb || ''" controls autoplay playsinline data-play-video></video>
+                    <p x-show="playing.local" class="mt-2 text-xs text-white/70">Playing <span x-text="playing.file ? '“' + playing.file + '”' : 'the file'"></span> from this computer. Nothing is uploaded.</p>
+                </div>
+            </div>
+        </template>
+
         <div x-show="tab === 'computer'" class="space-y-6">
         {{-- Empty list --}}
         <template x-if="!rows.length">
@@ -120,6 +135,7 @@
                                     <x-lucide-clapperboard x-show="fileState(r) !== 'permission'" class="size-8" />
                                     <p x-show="placeholder(r)" class="text-[11px] font-medium text-white/65" x-text="placeholder(r)"></p>
                                 </div>
+                                <button type="button" x-show="canPlay(r) && !lost(r)" x-cloak class="absolute inset-0 z-10 m-auto grid size-12 place-items-center rounded-full bg-ink-950/60 text-white shadow-lift ring-1 ring-white/30 backdrop-blur-sm transition hover:scale-105 hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-white" x-on:click="playRec(r)" :aria-label="'Play ' + r.title" data-play-rec><x-lucide-play class="ml-0.5 size-5 fill-current" /></button>
                                 <span x-show="r.duration && !lost(r)" class="absolute right-2 bottom-2 rounded-md bg-ink-950/75 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums" x-text="r.duration"></span>
                                 <span x-show="!lost(r)" class="badge absolute top-2 left-2 shadow-sm" :class="badgeClass(r)">
                                     <span x-show="r.status === 'recording'" class="live-dot"></span>
@@ -167,6 +183,7 @@
                                     </div>
                                 </div>
                             </a>
+                            <button type="button" x-show="canPlay(r)" x-cloak class="btn btn-light btn-sm shrink-0" x-on:click="playRec(r)" data-play-rec><x-lucide-play class="size-4" /> Play</button>
                             <button type="button" x-show="lost(r)" x-cloak class="btn btn-light btn-sm shrink-0" x-on:click="findFile(r)" data-find-file><x-lucide-folder-search class="size-4" /> Find it</button>
                             <button type="button" x-show="canPut(r)" x-cloak class="btn btn-light btn-sm shrink-0" x-on:click="putOnline(r)" :disabled="sending[r.id] !== undefined" data-put-online>
                                 <x-lucide-globe class="size-4" /> <span x-text="sending[r.id] !== undefined ? Math.round(sending[r.id] * 100) + '%' : 'Put online'"></span>
@@ -239,7 +256,12 @@
                         }
                     },
                     play(v) {
+                        this.stop();
                         this.playing = v;
+                    },
+                    stop() {
+                        if (this.playing && this.playing.local) URL.revokeObjectURL(this.playing.fileUrl);
+                        this.playing = null;
                     },
                     copyLink(v) {
                         window.Meetly.copy(v.watchUrl, 'Link copied');
@@ -284,7 +306,8 @@
              *
              * Each recording saved on a computer is looked for on this one
              * (meet-rec-files.js; Chrome and Edge): found, it shows a picture
-             * of it; not found, a warning in its place and Find it; while the
+             * of it and Play (it plays in this browser, nothing is uploaded);
+             * not found, a warning in its place and Find it; while the
              * browser waits for the person's OK to look in the folder, a note
              * with Allow. Looked for again when the page comes back into view.
              */
@@ -367,6 +390,19 @@
                     async allowFiles() {
                         await Files.allow();
                         this.checkFiles(true);
+                    },
+                    /** Plays here: its file found on this computer, or else its copy online. */
+                    canPlay(r) {
+                        return (this.fileState(r) === 'found' && !!Files.file(r.id)) || !!(this.onlineFor(r) && this.onlineFor(r).fileUrl);
+                    },
+                    playRec(r) {
+                        const file = this.fileState(r) === 'found' ? Files.file(r.id) : null;
+                        const copy = this.onlineFor(r);
+                        if (file) {
+                            this.play({ name: r.title, file: file.name, fileUrl: URL.createObjectURL(file), thumb: this.pic(r), local: true });
+                        } else if (copy && copy.fileUrl) {
+                            this.play(Object.assign({}, copy, { name: r.title }));
+                        }
                     },
                     /** Find it: the person shows where the file is; it is kept for this recording (the editor opens it too). */
                     async findFile(r) {

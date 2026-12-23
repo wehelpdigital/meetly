@@ -1,6 +1,6 @@
 {{-- The Recordings page's Online tab: the videos put online (OnlineVideoController), each with Play, Copy link, Embed
-     and Delete, and the storage they use. Play and Embed open in a layer over the page. The page's x-data is
-     recordingLibrary() with onlineVideos() (index.blade.php). --}}
+     and Delete, and the storage they use. Play and Embed open in a layer over the page (Play's is in index.blade.php:
+     recordings on this computer play in it too). The page's x-data is recordingLibrary() with onlineVideos(). --}}
 <div x-show="tab === 'online'" x-cloak class="space-y-4" data-online-list>
     <p class="text-sm text-ink-600">
         Anyone with a video’s link can watch it, with no sign-in, and you can show it on your own website. Online videos count toward your storage:
@@ -37,20 +37,6 @@
             </div>
         </template>
     </div>
-
-    {{-- Play --}}
-    <template x-if="playing">
-        <div class="fixed inset-0 z-50 m-0 flex items-center justify-center p-4 sm:p-8" role="dialog" aria-modal="true" :aria-label="playing.name" x-on:keydown.escape.window="playing = null">
-            <div class="absolute inset-0 bg-ink-950/80 backdrop-blur-sm" x-on:click="playing = null"></div>
-            <div class="relative w-full max-w-4xl">
-                <div class="mb-2 flex items-center justify-between gap-4 text-white">
-                    <p class="truncate font-bold" x-text="playing.name"></p>
-                    <button type="button" class="rounded-lg p-1.5 hover:bg-white/10" x-on:click="playing = null" aria-label="Close"><x-lucide-x class="size-5" /></button>
-                </div>
-                <video class="aspect-video w-full rounded-2xl bg-black" :src="playing.fileUrl" :poster="playing.thumb || ''" controls autoplay playsinline></video>
-            </div>
-        </div>
-    </template>
 
     {{-- Embed --}}
     <template x-if="embedding">

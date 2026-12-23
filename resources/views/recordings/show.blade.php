@@ -1,9 +1,12 @@
 {{--
     One recording (RecordingController@show): what it is and where it is.
     Recordings are saved on the host's computer, in the folder chosen there,
-    and never uploaded, so this page has no player: it says where the file is,
-    renames or deletes the entry, and refreshes from recordings.data every 8
-    seconds while the meeting is still being recorded or saved. One uploaded
+    and never uploaded. The page plays the file from this computer: found in
+    its folder (meet-rec-files.js, Chrome and Edge; the browser may ask first),
+    or chosen here (any browser); either way it plays in the browser and
+    nothing is uploaded. It says where the file is, renames or deletes the
+    entry, and refreshes from recordings.data every 8 seconds while the
+    meeting is still being recorded or saved. One uploaded
     before recordings stayed on the computer can be downloaded while its file
     is still in the library. With a Google Drive or Dropbox connected, it shows
     the copy there, or sends one: the host picks the file on their computer and
@@ -39,6 +42,38 @@
                     <span x-text="rec.room ? rec.room.title : 'Meeting'"></span><template x-if="rec.date"><span> · <span x-text="rec.date"></span></span></template><template x-if="rec.duration"><span> · <span x-text="rec.duration"></span></span></template><template x-if="rec.width && rec.height"><span> · <span x-text="rec.width + '×' + rec.height"></span></span></template>
                 </p>
             </div>
+        </div>
+
+        {{-- Play it: its file on this computer (found in its folder, or chosen here), never uploaded --}}
+        <div x-show="rec.state === 'local'" class="mt-6" data-rec-player>
+            <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-ink-800 to-brand-950">
+                <template x-if="videoUrl">
+                    <video x-ref="video" :src="videoUrl" :poster="poster || ''" controls playsinline preload="metadata" class="block aspect-video w-full bg-black" data-rec-video></video>
+                </template>
+                <div x-show="!videoUrl" class="relative grid aspect-video place-items-center px-6 text-center text-white">
+                    <img x-show="poster" :src="poster || ''" alt="" class="absolute inset-0 size-full object-cover opacity-35">
+                    <div class="relative flex max-w-md flex-col items-center gap-3">
+                        <template x-if="where.state === 'checking'">
+                            <p class="flex items-center gap-2 text-sm text-white/80"><x-lucide-loader-circle class="size-4 animate-spin" /> Looking for it on this computer…</p>
+                        </template>
+                        <template x-if="where.state === 'permission'">
+                            <div class="flex flex-col items-center gap-3">
+                                <p class="text-sm text-white/85">Your browser needs your OK before Meetly can open “<span x-text="where.folder"></span>” on this computer. Nothing is uploaded.</p>
+                                <button type="button" class="btn btn-primary" x-on:click="allow()" data-rec-allow><x-lucide-play class="size-4" /> Allow and play</button>
+                            </div>
+                        </template>
+                        <template x-if="where.state === 'missing' || where.state === 'unsupported'">
+                            <div class="flex flex-col items-center gap-3">
+                                <p class="text-sm text-white/85" x-text="missingText()"></p>
+                                <button type="button" class="btn btn-primary" x-on:click="choose()" data-rec-choose><x-lucide-folder-open class="size-4" /> Choose the file</button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+            <p x-show="videoUrl && !fromOnline" x-cloak class="mt-2 text-xs text-ink-500">Playing <span x-text="where.name ? '“' + where.name + '”' : 'the file'"></span> from this computer. Nothing is uploaded.</p>
+            <p x-show="fromOnline" x-cloak class="mt-2 text-xs text-ink-500">Playing its copy online: its file isn’t on this computer. <button type="button" class="font-semibold text-brand-700 hover:underline" x-on:click="choose()">Play the file on this computer</button></p>
+            <input type="file" x-ref="pickVideo" class="sr-only" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv" x-on:change="useChosen($event.target.files[0]); $event.target.value = ''" tabindex="-1" aria-hidden="true">
         </div>
 
         {{-- Where it is --}}
@@ -123,7 +158,10 @@
 
         <div class="mt-6 flex flex-wrap gap-2">
             <template x-if="rec.state === 'local'">
-                <a :href="rec.routes.edit" class="btn btn-primary btn-sm hidden sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit video</a>
+                <button type="button" class="btn btn-primary btn-sm" x-on:click="play()" data-rec-play><x-lucide-play class="size-4" /> Play</button>
+            </template>
+            <template x-if="rec.state === 'local'">
+                <a :href="rec.routes.edit" class="btn btn-light btn-sm hidden sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit video</a>
             </template>
             <template x-if="rec.download">
                 <a :href="rec.download.url" class="btn btn-primary btn-sm"><x-lucide-download class="size-4" /> Download <span class="font-normal opacity-80" x-text="'(' + rec.download.size + ')'"></span></a>
@@ -143,8 +181,9 @@
         <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-online.js') }}"></script>
         <script>
             /**
-             * The recording page: rename in place, delete, send it to the connected Google Drive or Dropbox, and a
-             * refresh every 8 s while it is still recording, saving or being sent from the meeting's tab.
+             * The recording page: plays its file from this computer, rename in place, delete, send it to the
+             * connected Google Drive or Dropbox, and a refresh every 8 s while it is still recording, saving or
+             * being sent from the meeting's tab.
              */
             window.recordingPage = function (config) {
                 return {
@@ -164,6 +203,13 @@
                     found: false,
                     putting: null,
                     full: '',
+                    // Play: where its file is (state: checking | found | permission | missing | unsupported; name, folder,
+                    // known), the File (found or chosen), what the player plays, and the picture kept from the list
+                    where: { state: 'checking' },
+                    localFile: null,
+                    videoUrl: null,
+                    fromOnline: false,
+                    poster: null,
                     start() {
                         window.addEventListener('beforeunload', (e) => {
                             if (!this.sending && this.putting === null) return;
@@ -173,21 +219,96 @@
                         this.poll();
                         this.look();
                     },
-                    /** Is its file on this computer (Chrome and Edge): then it can be put online from here. */
+                    row() {
+                        return { id: config.id, title: config.title, status: 'local', ts: config.ts, durationMs: config.durationMs };
+                    },
+                    /** Is its file on this computer (Chrome and Edge): then it plays here, and can be put online from here. */
                     async look() {
                         const Files = window.MeetlyRecFiles;
-                        if (this.online || !Files || !Files.supported || !window.MeetlyOnline || config.state !== 'local') return;
-                        const row = { id: config.id, title: config.title, status: 'local', ts: config.ts, durationMs: config.durationMs };
-                        try {
-                            // lookAll, not check: check also draws a picture, which this page doesn't show
-                            await Files.lookAll([row]);
-                        } catch (e) {
+                        if (config.state !== 'local') return;
+                        if (!Files || !Files.supported) {
+                            this.where = { state: 'unsupported' };
+                            this.orOnline();
                             return;
                         }
-                        this.found = !!Files.file(config.id);
+                        let got = new Map();
+                        try {
+                            // lookAll, not check: check also draws a picture (the list's is shown, kept from there)
+                            got = await Files.lookAll([this.row()]);
+                        } catch (e) {
+                            // not found, as below
+                        }
+                        this.where = got.get(config.id) || { state: 'missing', known: false };
+                        if (this.where.state === 'permission') await Files.asking();
+                        this.poster = this.poster || (await Files.kept(config.id).catch(() => null));
+                        this.use(Files.file(config.id));
+                        this.orOnline();
+                    },
+                    /** Not on this computer but put online: its copy online plays (in any browser). */
+                    orOnline() {
+                        if (this.videoUrl || !this.online || !this.online.fileUrl) return;
+                        this.videoUrl = this.online.fileUrl;
+                        this.fromOnline = true;
+                        this.poster = this.poster || this.online.thumb || null;
+                    },
+                    /** The player gets the file (read in this browser, never uploaded); Put online uploads the same one. */
+                    use(file) {
+                        if (!file) return;
+                        if (this.videoUrl && !this.fromOnline) URL.revokeObjectURL(this.videoUrl);
+                        this.localFile = file;
+                        this.videoUrl = URL.createObjectURL(file);
+                        this.fromOnline = false;
+                        this.found = !!window.MeetlyOnline;
+                    },
+                    missingText() {
+                        const w = this.where;
+                        if (w.state === 'unsupported') return 'Choose its video file on this computer to play it here.';
+                        if (w.known) return 'Its file was moved, renamed or deleted' + (w.folder ? ' from “' + w.folder + '”' : '') + '. Choose it to play it here.';
+                        return (w.folder ? 'It isn’t in “' + w.folder + '” on this computer. ' : 'It is saved on the computer that recorded it. ') + 'Choose its file to play it here.';
+                    },
+                    /** Play: the player, or first the browser's OK to open its folder, or the file window. */
+                    play() {
+                        if (this.videoUrl) return this.startPlaying();
+                        if (this.where.state === 'permission') return this.allow();
+                        if (this.where.state !== 'checking') this.choose();
+                    },
+                    startPlaying() {
+                        this.$nextTick(() => {
+                            const v = this.$refs.video;
+                            if (!v) return;
+                            v.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                            v.play().catch(() => { /* the person presses play */ });
+                        });
+                    },
+                    async allow() {
+                        if (await window.MeetlyRecFiles.allow()) await this.look();
+                        if (this.videoUrl) this.startPlaying();
+                    },
+                    /** The file window. In Chrome and Edge the file is kept for this recording (found by itself next time; the editor opens it too). */
+                    async choose() {
+                        const Files = window.MeetlyRecFiles;
+                        if (!Files || !Files.supported || typeof window.showOpenFilePicker !== 'function') {
+                            this.$refs.pickVideo.click();
+                            return;
+                        }
+                        try {
+                            const got = await Files.find(this.row());
+                            if (!got) return;
+                            this.where = got;
+                            this.use(Files.file(config.id));
+                            this.startPlaying();
+                        } catch (e) {
+                            window.Meetly.toast(e.message, 'error');
+                        }
+                    },
+                    useChosen(file) {
+                        if (!file) return;
+                        this.where = { state: 'found', name: file.name };
+                        this.use(file);
+                        this.startPlaying();
                     },
                     async putOnline() {
-                        const file = window.MeetlyRecFiles.file(config.id);
+                        const file = this.localFile;
                         if (!file || this.putting !== null) return;
                         this.full = '';
                         this.putting = 0;

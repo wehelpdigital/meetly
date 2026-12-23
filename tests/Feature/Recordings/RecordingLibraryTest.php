@@ -71,6 +71,10 @@ class RecordingLibraryTest extends TestCase
             ->assertOk()
             ->assertSee('Coaching session')
             ->assertSee('Saved on your computer.')
+            // it plays here from this computer: its file found by meet-rec-files.js, or chosen
+            ->assertSee('data-rec-play', false)
+            ->assertSee('meet-app/js/meet-rec-files.js', false)
+            ->assertSee('Choose the file')
             ->assertDontSee('Transcript')
             ->assertDontSee('AI summary')
             ->assertDontSee('Highlight clips')
@@ -94,7 +98,8 @@ class RecordingLibraryTest extends TestCase
         $this->actingAs($user)->get(route('recordings.index'))
             ->assertOk()
             ->assertSee('meet-app/js/meet-rec-files.js', false)
-            ->assertSee('Find it');
+            ->assertSee('Find it')
+            ->assertSee('data-play-rec', false);
 
         // the page finds the file by the name the recorder gave it (the title and the time it started) and by how long it is
         $row = $this->actingAs($user)->getJson(route('recordings.list'))->assertOk()->json('data.rows.0');
