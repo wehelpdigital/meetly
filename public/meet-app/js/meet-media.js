@@ -41,6 +41,54 @@
     // ------------------------------------------------------------------
 
     const A = Meet.audio = { ctx: null };
+    /**
+     * The recording's mix as it plays, for an encoder that cannot read its
+     * track (Firefox, Safari: meet-encode.js). fn(plane, n, sampleRate): n
+     * frames of stereo, the left channel then the right, about 21 ms at a time,
+     * silence included. Resolves with {stop()}.
+     */
+    let tapReady = null;
+    A.tap = async function (fn) {
+        const ctx = A.init();
+        if (!tapReady) {
+            const src = [
+                'class Tap extends AudioWorkletProcessor {',
+                '  constructor() { super(); this.fresh(); }',
+                '  fresh() { this.l = new Float32Array(4096); this.r = new Float32Array(4096); this.n = 0; }',
+                '  process(inputs) {',
+                '    const ch = inputs[0] || [], k = ch[0] ? ch[0].length : 128;',
+                '    if (ch[0]) { this.l.set(ch[0], this.n); this.r.set(ch[1] || ch[0], this.n); }',
+                '    this.n += k;',
+                '    if (this.n >= 1024) { const out = new Float32Array(this.n * 2); out.set(this.l.subarray(0, this.n)); out.set(this.r.subarray(0, this.n), this.n); this.port.postMessage(out, [out.buffer]); this.fresh(); }',
+                '    return true;',
+                '  }',
+                '}',
+                'registerProcessor("meet-tap", Tap);',
+            ].join('\n');
+            tapReady = ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'application/javascript' }))).catch((e) => {
+                tapReady = null;
+                throw e;
+            });
+        }
+        await tapReady;
+        const node = new AudioWorkletNode(ctx, 'meet-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'speakers' });
+        node.port.onmessage = (e) => fn(e.data, e.data.length / 2, ctx.sampleRate);
+        // pulled by the speakers, without a sound
+        const silent = ctx.createGain();
+        silent.gain.value = 0;
+        A.recIn.connect(node);
+        node.connect(silent).connect(ctx.destination);
+        return {
+            stop() {
+                node.port.onmessage = null;
+                try {
+                    A.recIn.disconnect(node);
+                } catch (e) { /* already */ }
+                node.disconnect();
+                silent.disconnect();
+            },
+        };
+    };
     A.init = function () {
         if (A.ctx) return A.ctx;
         // 48 kHz when the browser agrees; iPhones can refuse a fixed rate, and that must

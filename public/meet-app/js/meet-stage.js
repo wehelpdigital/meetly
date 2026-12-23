@@ -54,6 +54,7 @@
         videos: new Map(),    // streamId -> <video>
         hitboxes: [],         // [{key, kind, name, rect, box, free, keep, circle}] what is drawn where (the last is on top)
         drag: null,           // {key, box, f: [x, y, w, h]} a picture this host is dragging (meet-arrange.js)
+        drawn: new Set(),     // called after each frame is drawn: a webinar's encoder where it cannot read the canvas's track (meet-encode.js)
     };
 
     // ------------------------------------------------------------------
@@ -1729,6 +1730,7 @@
         if (t0 - lastRun < gap) return;
         lastRun = t0;
         S.render();
+        for (const fn of S.drawn) fn();
         const cost = performance.now() - t0;
         avgCost = avgCost ? avgCost * 0.9 + cost * 0.1 : cost;
         S.fps = Math.round(1000 / Math.max(gap, cost));

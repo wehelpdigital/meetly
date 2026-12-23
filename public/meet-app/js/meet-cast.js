@@ -1,6 +1,7 @@
 /*
- * Meetly meeting room: a webinar's broadcast, on the owner's page (Chrome and
- * Edge on a computer; webinars only).
+ * Meetly meeting room: a webinar's broadcast, on the owner's page (Chrome,
+ * Edge, Firefox or Safari on a computer; webinars only). Where the browser
+ * makes no AAC itself (Firefox), Mediabunny's AAC encoder does (WebAssembly).
  *
  * The people on the stage are connected to each other as in any meeting. The
  * audience is not: this page makes one video of the stage (the same picture
@@ -38,7 +39,7 @@
     const Cast = Meet.cast = { state: 'off', startedAt: null, onAir: false };
     /** This page is the owner's: the one that may send (a pre-recorded webinar plays by itself: meet-replay.js). */
     Cast.mine = () => !!(C.webinar && C.ticket && !C.webinar.recorded);
-    Cast.supported = () => Meet.canEncode() && !Meet.mobile && typeof OffscreenCanvas === 'function';
+    Cast.supported = () => Meet.canCast() && !Meet.mobile && typeof OffscreenCanvas === 'function';
     Cast.running = () => Cast.state === 'starting' || Cast.state === 'live' || Cast.state === 'stopping';
 
     // 720p in the stage's shape (1280 x 720, or 720 x 1280 for a portrait stage), fixed when a take starts
@@ -88,6 +89,17 @@
         }
         return out;
     }
+    /** Mediabunny's own AAC encoder, for a browser that has none (Firefox). */
+    let aac = null;
+    function aacEncoder() {
+        if (!aac) {
+            aac = import((window.Studio && Studio.aacEncoderUrl) || '/studio-app/vendor/mediabunny-aac-encoder.min.js').then((m) => m.registerAacEncoder()).catch((e) => {
+                aac = null;
+                throw e;
+            });
+        }
+        return aac;
+    }
     const copyOf = (b) => (b instanceof ArrayBuffer ? new Uint8Array(b) : new Uint8Array(b.buffer, b.byteOffset, b.byteLength)).slice();
     const same = (a, b) => a.byteLength === b.byteLength && a.every((v, i) => v === b[i]);
 
@@ -110,6 +122,7 @@
             this.active = 0;
             this.firstAt = null; // the first keyframe: the take's zero
             this.chain = Promise.resolve();
+            this.soundChain = Promise.resolve(); // the sound Mediabunny encodes (ownSound)
             this.calm = 0;
             this.sent = [];      // [when, bytes] of the last uploads: how fast the connection really is
             this.changedAt = performance.now();
@@ -125,6 +138,9 @@
 
         async open() {
             const MB = this.MB = await window.Studio.mediabunny();
+            // the browser's own AAC (Chrome, Edge, Safari), else Mediabunny's
+            this.ownSound = !(await this.nativeSound());
+            if (this.ownSound) await aacEncoder();
             let ftyp = null, moof = null, at = 0;
             this.output = new MB.Output({
                 target: new MB.NullTarget(),
@@ -140,7 +156,7 @@
                 }),
             });
             this.pictures = new MB.EncodedVideoPacketSource('avc');
-            this.sounds = new MB.EncodedAudioPacketSource('aac');
+            this.sounds = this.ownSound ? new MB.AudioSampleSource({ codec: 'aac', bitrate: this.audioKbps * 1000 }) : new MB.EncodedAudioPacketSource('aac');
             this.output.addVideoTrack(this.pictures);
             this.output.addAudioTrack(this.sounds);
             await this.output.start();
@@ -171,7 +187,7 @@
             // a picture lasts until the next one, so it goes in when that one is here
             const held = this.held;
             this.held = { chunk, meta: held ? undefined : this.videoMeta };
-            if (held) this.mux(this.pictures, held, (chunk.timestamp - held.chunk.timestamp) / 1e6);
+            if (held) this.mux(this.pictures, held, Math.max(0.001, (chunk.timestamp - held.chunk.timestamp) / 1e6));
         }
 
         sound(chunk, meta) {
@@ -179,6 +195,13 @@
             if (this.firstAt === null || chunk.timestamp < this.firstAt) return;
             this.mux(this.sounds, { chunk, meta: this.soundIn ? undefined : this.audioMeta });
             this.soundIn = true;
+        }
+
+        /** Sound for Mediabunny's encoder (ownSound), on the take's clock. */
+        rawSound(plane, n, sampleRate, timestamp) {
+            if (this.firstAt === null || timestamp < this.firstAt) return;
+            const sample = new this.MB.AudioSample({ data: plane, format: 'f32-planar', numberOfChannels: 2, sampleRate, timestamp: (timestamp - this.firstAt) / 1e6 });
+            this.soundChain = this.soundChain.then(() => this.sounds.add(sample)).catch((e) => !this.dropped && !this.stopped && this.onbroken(e)).finally(() => sample.close());
         }
 
         mux(into, { chunk, meta }, duration) {
@@ -189,12 +212,23 @@
         }
 
         async finish() {
+            this.finishing = true;
             await super.finish();
             if (this.held) this.mux(this.pictures, this.held, 1 / 30);
             this.held = null;
             this.lastKeyAt = this.ms() / 1000;
             await this.chain;
+            await this.soundChain;
             await this.output.finalize().catch((e) => console.warn('Meet: the last piece could not be made', e));
+        }
+
+        close() {
+            super.close();
+            // Mediabunny's sound encoder lets go of a take that is dropped or replaced (a finished one is finalized instead)
+            if (this.ownSound && !this.finishing && this.output && !this.canceled) {
+                this.canceled = true;
+                this.output.cancel().catch(() => null);
+            }
         }
 
         /** Nothing more of this take goes up. */
@@ -543,7 +577,7 @@
     /** The owner goes on the air: the audience sees and hears the stage. */
     Cast.start = async function () {
         if (Cast.running()) return;
-        if (!Cast.supported()) throw new Error('A webinar is sent from Chrome or Edge on a computer. Open this page there.');
+        if (!Cast.supported()) throw new Error('A webinar is sent from a computer, in Chrome, Edge, Firefox or Safari (up to date). Open this page there.');
         const before = Cast.startedAt ? 'paused' : 'soon';
         setState('starting');
         Cast.toldSlow = false;
@@ -700,7 +734,7 @@
         let h = '<span class="mt-cast-text"><b>' + (again ? 'Off the air.' : 'Backstage.') + '</b> The audience can’t see or hear you ' + (again ? 'right now' : 'yet') + '. '
             + (n ? people(n) + (n === 1 ? ' is' : ' are') + ' waiting.' : 'Nobody is waiting yet.') + '</span>';
         if (mine && Cast.supported()) h += '<button type="button" class="btn btn-sm btn-primary" data-cast="start"' + (Cast.state === 'off' ? ' disabled' : '') + '><i class="bx bx-broadcast"></i> ' + (again ? 'Go back on air' : 'Start the webinar') + '</button>';
-        else if (mine) h += '<span class="mt-cast-text">To start it, open this page in Chrome or Edge on a computer.</span>';
+        else if (mine) h += '<span class="mt-cast-text">To start it, open this page on a computer, in Chrome, Edge, Firefox or Safari.</span>';
         else h += down;
         return h;
     }
