@@ -45,7 +45,7 @@
                 <p class="mt-4 text-lg leading-8 text-ink-600">Meetings of up to {{ $standardMax }} people connect browser to browser, so there is hardly any delay. No meeting is cut off in the middle. For a bigger audience, run a webinar for up to {{ $webinar['maxPeople'] }}.</p>
                 <ul class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     @foreach ([
-                        ['party-popper', 'Fun filters & beauty', 'Smooth away spots and redness, or try on hats, cat ears and shades from 100 filters that follow your face.'],
+                        ['party-popper', 'Fun filters & beauty', 'Smooth away spots and redness, or try on hats, cat ears, shades and Christmas and New Year looks from 120 filters that follow your face.'],
                         ['message-square', 'Chat', 'Send links and notes, and pin a message on the stage.'],
                         ['smile', 'Reactions', 'Quick reactions float across the stage for everyone.'],
                         ['presentation', 'Present slides', 'Show PowerPoint, Keynote or Google Slides decks on the stage. Anyone can expand a shared screen or deck to fill their own screen.'],

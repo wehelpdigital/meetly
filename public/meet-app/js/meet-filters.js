@@ -1,7 +1,7 @@
 /*
  * Meetly meeting room: fun camera filters (window.Meet.filters).
  *
- *   Meet.filters.list            the 100 filters in picker order: [{ key, label, cat, face, screen, look, hint? }]
+ *   Meet.filters.list            the 120 filters in picker order: [{ key, label, cat, face, screen, look, hint?, frame? }]
  *   Meet.filters.cats            the picker tabs: [{ key, label }]
  *   Meet.filters.get(key)        one filter, or null
  *   Meet.filters.needsFace(f)    true when it follows a face (a hat, glasses, ears...), so the face model loads
@@ -470,6 +470,7 @@
             g.fillStyle = 'rgba(0,0,0,.3)';
             g.fillRect(-90, -36, 180, 4);
             g.restore();
+            if (o.holly) holly(g, 52, -22, 0.9, -0.25);
             ell(g, 0, -188, 80, 16);
             g.fillStyle = '#25252e';
             g.fill();
@@ -1330,6 +1331,1332 @@
             g.stroke();
             g.restore();
         }
+    };
+
+    // ---- Christmas and other occasions ----
+
+    /** The year New Year looks show: the coming one from November, else this one. */
+    function partyYear() {
+        const d = new Date();
+        return String(d.getFullYear() + (d.getMonth() >= 10 ? 1 : 0));
+    }
+    /** Adds a digit's lines to the path, in a box w wide and h tall from (x, y), its top left. */
+    function digitPath(g, d, x, y, w, h) {
+        const X = (u) => x + u * w, Y = (v) => y + v * h;
+        const M = (u, v) => g.moveTo(X(u), Y(v)), L = (u, v) => g.lineTo(X(u), Y(v));
+        const C = (a, b, c, e, u, v) => g.bezierCurveTo(X(a), Y(b), X(c), Y(e), X(u), Y(v));
+        const O = (u, v, ru, rv) => {
+            M(u + ru, v);
+            g.ellipse(X(u), Y(v), ru * w, rv * h, 0, 0, TAU);
+        };
+        if (d === '0') O(0.5, 0.5, 0.5, 0.5);
+        else if (d === '1') {
+            M(0.16, 0.24);
+            L(0.6, 0);
+            L(0.6, 1);
+        } else if (d === '2') {
+            M(0.04, 0.26);
+            C(0.08, -0.08, 0.98, -0.08, 0.94, 0.3);
+            C(0.9, 0.56, 0.2, 0.74, 0.02, 1);
+            L(1, 1);
+        } else if (d === '3') {
+            M(0.06, 0.12);
+            C(0.3, -0.06, 0.95, -0.04, 0.9, 0.24);
+            C(0.88, 0.42, 0.62, 0.47, 0.4, 0.47);
+            C(1.04, 0.47, 1.02, 0.84, 0.82, 0.93);
+            C(0.6, 1.04, 0.2, 1.02, 0.02, 0.86);
+        } else if (d === '4') {
+            M(0.74, 1);
+            L(0.74, 0);
+            L(0, 0.68);
+            L(1, 0.68);
+        } else if (d === '5') {
+            M(0.92, 0);
+            L(0.16, 0);
+            L(0.08, 0.46);
+            C(0.5, 0.3, 1.02, 0.42, 0.96, 0.72);
+            C(0.9, 1.04, 0.24, 1.06, 0.02, 0.86);
+        } else if (d === '6') {
+            M(0.86, 0.06);
+            C(0.5, -0.06, 0.04, 0.12, 0.04, 0.64);
+            O(0.5, 0.68, 0.46, 0.32);
+        } else if (d === '7') {
+            M(0, 0);
+            L(1, 0);
+            L(0.36, 1);
+        } else if (d === '8') {
+            O(0.5, 0.25, 0.38, 0.25);
+            O(0.5, 0.73, 0.46, 0.27);
+        } else if (d === '9') {
+            O(0.5, 0.32, 0.46, 0.32);
+            M(0.96, 0.32);
+            C(0.96, 0.9, 0.6, 1.04, 0.14, 0.94);
+        }
+    }
+    /** Writes digits centred on (x, y), h tall, in gold (a dark edge, the gold, a shine) or in ink. */
+    function digits(g, F, text, x, y, h, ink) {
+        const w = h * 0.56, gap = h * 0.24, lw = h * (ink ? 0.17 : 0.2), total = text.length * w + (text.length - 1) * gap;
+        const path = () => {
+            g.beginPath();
+            for (let i = 0; i < text.length; i++) digitPath(g, text[i], x - total / 2 + i * (w + gap), y - h / 2, w, h);
+        };
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        path();
+        if (ink) {
+            g.strokeStyle = ink;
+            g.lineWidth = lw;
+            g.stroke();
+            return;
+        }
+        shade(g, F, 0.4, 6, 3);
+        g.strokeStyle = '#5a3d06';
+        g.lineWidth = lw + h * 0.1;
+        g.stroke();
+        noShade(g);
+        g.strokeStyle = lin(g, 0, y - h / 2, 0, y + h / 2, GOLD);
+        g.lineWidth = lw;
+        g.stroke();
+        g.save();
+        g.translate(-lw * 0.1, -lw * 0.16);
+        path();
+        g.strokeStyle = 'rgba(255,255,255,.55)';
+        g.lineWidth = lw * 0.22;
+        g.stroke();
+        g.restore();
+    }
+    /** Glitter: n fine dots over a box (clip it to the shape first), the same dots every frame. */
+    function speckle(g, x, y, w, h, n, seed, cols, r) {
+        for (let c = 0; c < cols.length; c++) {
+            g.beginPath();
+            for (let i = c; i < n; i += cols.length) {
+                const px = x + hash(seed + i * 3) * w, py = y + hash(seed + i * 3 + 1) * h, rr = r * (0.5 + hash(seed + i * 3 + 2));
+                g.moveTo(px + rr, py);
+                g.arc(px, py, rr, 0, TAU);
+            }
+            g.fillStyle = cols[c];
+            g.fill();
+        }
+    }
+    /** A spiky holly leaf along +x from (0, 0), len long. */
+    function hollyLeaf(g, len, wid) {
+        const prof = (u) => Math.sin(Math.PI * u) * wid, n = 4;
+        g.beginPath();
+        g.moveTo(0, 0);
+        for (let i = 1; i <= n; i++) {
+            const um = (i - 0.5) / n;
+            g.quadraticCurveTo(um * len, -prof(um) * 0.55, (i / n) * len, i < n ? -prof(i / n) * 1.2 : 0);
+        }
+        for (let i = n; i >= 1; i--) {
+            const um = (i - 0.5) / n;
+            g.quadraticCurveTo(um * len, prof(um) * 0.55, ((i - 1) / n) * len, i > 1 ? prof((i - 1) / n) * 1.2 : 0);
+        }
+        g.closePath();
+    }
+    /** A sprig of holly at (x, y): two spiky leaves and three red berries. */
+    function holly(g, x, y, s, rot) {
+        g.save();
+        g.translate(x, y);
+        g.rotate(rot || 0);
+        g.scale(s, s);
+        for (const a of [-2.55, -0.6]) {
+            g.save();
+            g.rotate(a);
+            hollyLeaf(g, 48, 13);
+            g.fillStyle = lin(g, 0, -15, 0, 15, [[0, '#37a84f'], [0.5, '#1b7a32'], [1, '#0d4d1f']]);
+            g.fill();
+            g.strokeStyle = 'rgba(220,255,220,.4)';
+            g.lineWidth = 2;
+            g.beginPath();
+            g.moveTo(4, 0);
+            g.lineTo(42, 0);
+            g.stroke();
+            g.restore();
+        }
+        for (const [bx, by] of [[-6, -2], [6, -5], [0, 7]]) {
+            circ(g, bx, by, 7.5);
+            g.fillStyle = rad(g, bx - 2.5, by - 3, 0.5, 8.5, [[0, '#ff9b9b'], [0.35, '#e01e2a'], [1, '#7d0a10']]);
+            g.fill();
+        }
+        g.restore();
+    }
+    /** A six-armed snowflake, stroked with the current stroke style. */
+    function snowflake(g, x, y, r, rot) {
+        g.beginPath();
+        for (let i = 0; i < 6; i++) {
+            const a = (rot || 0) + (i * Math.PI) / 3, ca = Math.cos(a), sa = Math.sin(a);
+            g.moveTo(x, y);
+            g.lineTo(x + ca * r, y + sa * r);
+            const bx = x + ca * r * 0.56, by = y + sa * r * 0.56;
+            for (const s of [-1, 1]) {
+                g.moveTo(bx, by);
+                g.lineTo(bx + Math.cos(a + s * 0.85) * r * 0.36, by + Math.sin(a + s * 0.85) * r * 0.36);
+            }
+        }
+        g.stroke();
+    }
+    function jingleBell(g, x, y, r) {
+        circ(g, x, y, r);
+        g.fillStyle = rad(g, x - r * 0.35, y - r * 0.4, r * 0.1, r * 1.15, GOLD);
+        g.fill();
+        g.strokeStyle = '#7c540a';
+        g.lineWidth = Math.max(1, r * 0.13);
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(x - r * 0.72, y + r * 0.08);
+        g.lineTo(x + r * 0.72, y + r * 0.08);
+        g.moveTo(x, y + r * 0.42);
+        g.lineTo(x, y + r * 0.86);
+        g.stroke();
+        circ(g, x, y + r * 0.42, r * 0.18);
+        g.fillStyle = '#5a3d06';
+        g.fill();
+    }
+    /** A point on a headband over the top of the head (u: 0 at its left end, 1 at its right). */
+    function bandAt(F, u) {
+        const h = head(F), v = 1 - u;
+        const A = { x: F.faceL.x + 8, y: F.faceL.y - 34 }, E = { x: F.faceR.x - 8, y: F.faceR.y - 34 };
+        const B = { x: A.x - 8, y: h.y - 62 }, C = { x: E.x + 8, y: h.y - 62 };
+        return {
+            x: v * v * v * A.x + 3 * v * v * u * B.x + 3 * v * u * u * C.x + u * u * u * E.x,
+            y: v * v * v * A.y + 3 * v * v * u * B.y + 3 * v * u * u * C.y + u * u * u * E.y,
+        };
+    }
+    /** A headband (an Alice band) over the top of the head. */
+    function headband(g, F, col, w) {
+        const path = (dy) => {
+            g.beginPath();
+            for (let i = 0; i <= 24; i++) {
+                const p = bandAt(F, i / 24);
+                if (i) g.lineTo(p.x, p.y + dy);
+                else g.moveTo(p.x, p.y + dy);
+            }
+        };
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        path(0);
+        shade(g, F, 0.3, 6, 2);
+        g.strokeStyle = tone(col, 0.55);
+        g.lineWidth = w + 4;
+        g.stroke();
+        noShade(g);
+        g.strokeStyle = col;
+        g.lineWidth = w;
+        g.stroke();
+        path(-w * 0.2);
+        g.strokeStyle = 'rgba(255,255,255,.35)';
+        g.lineWidth = w * 0.22;
+        g.stroke();
+    }
+    /**
+     * A part on a spring (st keeps it): its lean in radians, kicked when the head moves sideways
+     * and pulled back to rest. hang: it hangs, so it rests straight down however the head tilts.
+     */
+    function wobble(st, F, key, hang, stiff) {
+        const dt = clamp(F.dt || 1 / 30, 0.005, 0.1), v = F.vel, cr = Math.cos(F.rot), sr = Math.sin(F.rot);
+        const lvx = v ? (v.cx * cr + v.cy * sr) / F.s : 0, rest = hang ? -F.rot : -F.rot * 0.25;
+        const w = st[key] || (st[key] = { a: rest, v: 0, hx: lvx });
+        w.v += clamp(lvx - w.hx, -500, 500) * (hang ? 0.012 : -0.009);
+        w.hx = lvx;
+        const n = Math.ceil(dt * 120), h = dt / n;
+        for (let i = 0; i < n; i++) {
+            w.v += (-stiff * (w.a - rest) - 3.4 * w.v) * h;
+            w.a += w.v * h;
+        }
+        w.a = clamp(w.a, rest - 0.9, rest + 0.9);
+        return w.a;
+    }
+    /** A coiled spring's path from (x0, y0) to (x1, y1). */
+    function coil(g, x0, y0, x1, y1, turns, r) {
+        const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, n = turns * 10;
+        g.beginPath();
+        for (let i = 0; i <= n; i++) {
+            const u = i / n, o = Math.sin(u * turns * TAU) * r * Math.min(1, u * 8, (1 - u) * 8);
+            if (i) g.lineTo(x0 + dx * u + nx * o, y0 + dy * u + ny * o);
+            else g.moveTo(x0, y0);
+        }
+    }
+    /** A little Christmas tree standing on (0, 0), s times its own size. */
+    function miniTree(g, s) {
+        g.save();
+        g.scale(s, s);
+        g.fillStyle = '#7a4a22';
+        g.fillRect(-5, -10, 10, 12);
+        for (const [y, w, top] of [[-6, 28, -34], [-22, 22, -48], [-36, 16, -62]]) {
+            g.beginPath();
+            g.moveTo(-w, y);
+            g.lineTo(0, top);
+            g.lineTo(w, y);
+            g.quadraticCurveTo(0, y + 6, -w, y);
+            g.closePath();
+            g.fillStyle = lin(g, -w, 0, w, 0, [[0, '#0b5d2a'], [0.45, '#2fb35a'], [1, '#0a4f24']]);
+            g.fill();
+        }
+        for (const [x, y, c] of [[-11, -12, '#e63946'], [10, -24, '#ffd60a'], [-5, -38, '#4cc9f0'], [12, -10, '#ff8fd8']]) {
+            circ(g, x, y, 4);
+            g.fillStyle = c;
+            g.fill();
+        }
+        star(g, 0, -64, 10, 5, 0.45, -Math.PI / 2);
+        g.fillStyle = rad(g, 0, -64, 1, 10, GOLD);
+        g.fill();
+        g.restore();
+    }
+
+    D.treeHat = (g, F, o, t) => {
+        const h = head(F);
+        at(g, h.x, h.y + 22, 0, () => {
+            // [its bottom, half its width, its top], the bottom tier first so each higher one sits over it
+            const tiers = [[0, 122, -112], [-56, 96, -146], [-104, 68, -178]];
+            const bulbs = ['#ff3b3b', '#ffd60a', '#4cc9f0', '#ff8fd8', '#80ed99'];
+            tiers.forEach(([y, w, top], ti) => {
+                const tier = () => {
+                    g.beginPath();
+                    g.moveTo(-w, y);
+                    g.quadraticCurveTo(-w * 0.42, (y + top) / 2 + 8, 0, top);
+                    g.quadraticCurveTo(w * 0.42, (y + top) / 2 + 8, w, y);
+                    const n = Math.max(3, Math.round(w / 22));
+                    for (let i = n - 1; i >= 0; i--) {
+                        const x0 = -w + (2 * w * (i + 1)) / n, x1 = -w + (2 * w * i) / n;
+                        g.quadraticCurveTo((x0 + x1) / 2, y + 15, x1, y);
+                    }
+                    g.closePath();
+                };
+                tier();
+                shade(g, F, 0.32, 10, 4);
+                g.fillStyle = lin(g, -w, 0, w, 0, [[0, '#0a4f24'], [0.32, '#22a34a'], [0.62, '#178a3c'], [1, '#08401d']]);
+                g.fill();
+                noShade(g);
+                g.save();
+                tier();
+                g.clip();
+                // a gold garland draped across, with lights on it
+                const P0 = { x: -w * 0.95, y: lerp(y, top, 0.42) }, P1 = { x: w * 0.95, y: lerp(y, top, 0.1) }, Cq = { x: 0, y: y + 4 };
+                g.beginPath();
+                g.moveTo(P0.x, P0.y);
+                g.quadraticCurveTo(Cq.x, Cq.y, P1.x, P1.y);
+                g.strokeStyle = '#c88d16';
+                g.lineWidth = 8;
+                g.stroke();
+                g.setLineDash([3, 5]);
+                g.strokeStyle = '#fff1a8';
+                g.lineWidth = 6;
+                g.stroke();
+                g.setLineDash([]);
+                g.restore();
+                for (let i = 0; i < 4; i++) {
+                    const s = 0.14 + i * 0.24, q = 1 - s;
+                    const bx = q * q * P0.x + 2 * q * s * Cq.x + s * s * P1.x, by = q * q * P0.y + 2 * q * s * Cq.y + s * s * P1.y;
+                    const c = bulbs[(i + ti * 2) % bulbs.length], on = (Math.floor(t * 2.5) + i + ti) % 3 !== 0;
+                    if (on) {
+                        g.save();
+                        g.globalCompositeOperation = 'lighter';
+                        circ(g, bx, by + 2, 17);
+                        g.fillStyle = rad(g, bx, by + 2, 1, 17, [[0, c], [1, 'rgba(0,0,0,0)']]);
+                        g.fill();
+                        g.restore();
+                    }
+                    circ(g, bx, by + 2, 6.5);
+                    g.fillStyle = on ? c : tone(c, 0.5);
+                    g.fill();
+                    circ(g, bx - 2, by, 2);
+                    g.fillStyle = 'rgba(255,255,255,.75)';
+                    g.fill();
+                }
+                // baubles
+                for (const [u, v, c] of [[[-0.6, 0.2, '#e63946'], [0.06, 0.5, '#f1c40f'], [0.58, 0.18, '#3a86ff']], [[-0.48, 0.22, '#f1f3f5'], [0.46, 0.32, '#e63946']], [[-0.02, 0.4, '#ff8fd8']]][ti]) {
+                    const bx = u * w, by = lerp(y, top, v), r = 11 - ti;
+                    g.fillStyle = '#c9ccd3';
+                    g.fillRect(bx - 3, by - r - 4, 6, 5);
+                    circ(g, bx, by, r);
+                    g.fillStyle = rad(g, bx - r * 0.35, by - r * 0.4, r * 0.1, r * 1.1, [[0, '#fff'], [0.3, c], [1, tone(c, 0.45)]]);
+                    g.fill();
+                }
+            });
+            // a white fur brim, and a gold star on top
+            for (let i = 0; i < 12; i++) fluff(g, -122 + i * 22.2, 8 + Math.sin(i * 1.7) * 2, 18);
+            g.save();
+            g.shadowColor = 'rgba(255,214,90,.95)';
+            g.shadowBlur = 18 * F.s;
+            star(g, 0, -184, 26, 5, 0.46, -Math.PI / 2);
+            g.fillStyle = rad(g, -4, -190, 2, 28, GOLD);
+            g.fill();
+            g.restore();
+            g.strokeStyle = '#8f6512';
+            g.lineWidth = 2.5;
+            g.lineJoin = 'round';
+            g.stroke();
+            sparkle(g, 20, -204, 13, t, 0.5);
+        });
+    };
+
+    D.reindeerBand = (g, F, o, t) => {
+        headband(g, F, '#8a4f24', 12);
+        g.lineCap = 'round';
+        g.lineJoin = 'round';
+        for (const [u, s] of [[0.27, -1], [0.73, 1]]) {
+            const p = bandAt(F, u);
+            g.save();
+            g.translate(p.x, p.y + 4);
+            g.scale(s, 1);
+            g.rotate(0.22);
+            const path = () => {
+                g.beginPath();
+                g.moveTo(0, 0);
+                g.quadraticCurveTo(4, -52, 24, -98);
+                g.moveTo(6, -40);
+                g.quadraticCurveTo(32, -46, 46, -72);
+                g.moveTo(16, -74);
+                g.quadraticCurveTo(0, -92, -2, -116);
+            };
+            path();
+            shade(g, F, 0.3, 6, 2);
+            g.strokeStyle = '#9b6232';
+            g.lineWidth = 25;
+            g.stroke();
+            noShade(g);
+            g.strokeStyle = '#c99263';
+            g.lineWidth = 18;
+            g.stroke();
+            g.translate(-3, -3);
+            path();
+            g.strokeStyle = 'rgba(255,240,220,.4)';
+            g.lineWidth = 5;
+            g.stroke();
+            g.restore();
+        }
+        // soft ears out to the sides, a bell at each antler's foot
+        for (const [u, s] of [[0.13, -1], [0.87, 1]]) {
+            const p = bandAt(F, u);
+            g.save();
+            g.translate(p.x, p.y);
+            g.scale(s, 1);
+            g.rotate(-0.6);
+            ell(g, 24, 0, 30, 13);
+            shade(g, F, 0.25, 5, 2);
+            g.fillStyle = '#8a4f24';
+            g.fill();
+            noShade(g);
+            ell(g, 26, 0, 20, 6.5);
+            g.fillStyle = '#f2a8b8';
+            g.fill();
+            g.restore();
+        }
+        for (const u of [0.27, 0.73]) {
+            const p = bandAt(F, u);
+            jingleBell(g, p.x, p.y + 12, 11);
+        }
+        holly(g, bandAt(F, 0.5).x, bandAt(F, 0.5).y + 2, 0.85, 0);
+    };
+
+    D.xmasBeanie = (g, F, o, t) => {
+        const h = head(F);
+        at(g, h.x, h.y + 26, 0, () => {
+            const w = 118;
+            const dome = () => {
+                g.beginPath();
+                g.moveTo(-w, 0);
+                g.bezierCurveTo(-w * 1.02, -175, w * 1.02, -175, w, 0);
+                g.closePath();
+            };
+            dome();
+            shade(g, F, 0.3, 10, 4);
+            g.fillStyle = '#c1121f';
+            g.fill();
+            noShade(g);
+            g.save();
+            dome();
+            g.clip();
+            g.fillStyle = '#f8f9fa';
+            g.fillRect(-w - 10, -96, 2 * w + 20, 44);
+            g.strokeStyle = '#c1121f';
+            g.lineWidth = 3.4;
+            g.lineCap = 'round';
+            for (let i = -4; i <= 4; i++) snowflake(g, i * 30, -74, 13, 0);
+            g.strokeStyle = '#1b7a32';
+            g.lineWidth = 6;
+            g.lineJoin = 'miter';
+            for (const y0 of [-108, -40]) {
+                g.beginPath();
+                for (let i = 0, x = -w - 10; x <= w + 10; i++, x += 13) g.lineTo(x, y0 + (i % 2 ? -6 : 6));
+                g.stroke();
+            }
+            g.strokeStyle = 'rgba(0,0,0,.1)';
+            g.lineWidth = 3;
+            for (let x = -w; x <= w; x += 12) {
+                g.beginPath();
+                g.moveTo(x, 0);
+                g.quadraticCurveTo(x * 0.7, -90, x * 0.2, -140);
+                g.stroke();
+            }
+            g.fillStyle = lin(g, -w, 0, w, 0, [[0, 'rgba(0,0,0,.28)'], [0.4, 'rgba(255,255,255,.12)'], [1, 'rgba(0,0,0,.3)']]);
+            g.fillRect(-w, -180, 2 * w, 190);
+            g.restore();
+            g.beginPath();
+            g.moveTo(-w - 6, -6);
+            g.quadraticCurveTo(0, -26, w + 6, -6);
+            g.lineTo(w + 4, 30);
+            g.quadraticCurveTo(0, 12, -w - 4, 30);
+            g.closePath();
+            g.fillStyle = '#eef0f3';
+            g.fill();
+            g.save();
+            g.clip();
+            g.strokeStyle = 'rgba(0,0,0,.13)';
+            g.lineWidth = 4;
+            for (let x = -w; x <= w; x += 11) {
+                g.beginPath();
+                g.moveTo(x, -30);
+                g.lineTo(x, 34);
+                g.stroke();
+            }
+            g.restore();
+            fluff(g, 0, -134, 32);
+        });
+    };
+
+    D.hollyCrown = (g, F, o, t) => {
+        const h = head(F);
+        const pt = (k) => ({ x: h.x - Math.cos(k * Math.PI) * 116, y: h.y + 26 - Math.sin(k * Math.PI) * 46 });
+        g.lineCap = 'round';
+        for (const [col, len, seed] of [['#123f22', 17, 1], ['#2b7a3f', 13, 9]]) {
+            g.strokeStyle = col;
+            g.lineWidth = 3;
+            g.beginPath();
+            for (let i = 0; i <= 44; i++) {
+                const p = pt(i / 44);
+                for (let j = 0; j < 3; j++) {
+                    const a = hash(seed + i * 5 + j) * TAU;
+                    g.moveTo(p.x, p.y);
+                    g.lineTo(p.x + Math.cos(a) * len, p.y + Math.sin(a) * len * 0.7);
+                }
+            }
+            g.stroke();
+        }
+        shade(g, F, 0.25, 5, 2);
+        for (let i = 0; i <= 8; i++) {
+            const k = i / 8, p = pt(k);
+            holly(g, p.x, p.y, 0.95, (k - 0.5) * 1.3 + (i % 2 ? 0.35 : -0.35));
+        }
+        noShade(g);
+        for (const k of [0.3, 0.7]) {
+            const p = pt(k);
+            jingleBell(g, p.x, p.y + 10, 11);
+        }
+        sparkle(g, h.x + 40, h.y - 30, 12, t, 1.2);
+    };
+
+    D.giftBow = (g, F, o, t) => {
+        const h = head(F), c = o.c1 || '#d90429', edge = '#f7cf4f';
+        at(g, h.x - 6, h.y - 34, -0.1, () => {
+            const satin = (y0, y1) => lin(g, 0, y0, 0, y1, [[0, tone(c, 1.3)], [0.5, c], [1, tone(c, 0.55)]]);
+            // two tails
+            for (const s of [-1, 1]) {
+                g.beginPath();
+                g.moveTo(s * 6, 6);
+                g.quadraticCurveTo(s * 34, 30, s * 62, 52);
+                g.lineTo(s * 70, 40);
+                g.lineTo(s * 84, 60);
+                g.quadraticCurveTo(s * 50, 24, s * 18, -2);
+                g.closePath();
+                g.fillStyle = satin(0, 60);
+                g.fill();
+                g.strokeStyle = edge;
+                g.lineWidth = 2.5;
+                g.stroke();
+            }
+            // four loops, the back two first
+            for (const [s, len, hgt, rot] of [[-1, 72, 46, 0.7], [1, 72, 46, -0.7], [-1, 104, 60, 0.12], [1, 104, 60, -0.12]]) {
+                g.save();
+                g.rotate(rot);
+                g.beginPath();
+                g.moveTo(0, 0);
+                g.bezierCurveTo(s * len * 0.3, -hgt, s * len * 1.1, -hgt * 0.9, s * len, -hgt * 0.1);
+                g.bezierCurveTo(s * len * 1.05, hgt * 0.5, s * len * 0.4, hgt * 0.45, 0, 0);
+                g.closePath();
+                shade(g, F, 0.3, 8, 3);
+                g.fillStyle = satin(-hgt, hgt * 0.5);
+                g.fill();
+                noShade(g);
+                g.strokeStyle = edge;
+                g.lineWidth = 3;
+                g.stroke();
+                ell(g, s * len * 0.42, -hgt * 0.05, len * 0.22, hgt * 0.26, s * 0.2);
+                g.fillStyle = 'rgba(60,0,10,.28)';
+                g.fill();
+                g.beginPath();
+                g.moveTo(s * len * 0.2, -hgt * 0.5);
+                g.quadraticCurveTo(s * len * 0.6, -hgt * 0.92, s * len * 0.92, -hgt * 0.45);
+                g.strokeStyle = 'rgba(255,255,255,.5)';
+                g.lineWidth = 5;
+                g.lineCap = 'round';
+                g.stroke();
+                g.restore();
+            }
+            rrect(g, -19, -21, 38, 42, 13);
+            g.fillStyle = satin(-21, 21);
+            g.fill();
+            g.strokeStyle = edge;
+            g.lineWidth = 3;
+            g.stroke();
+            sparkle(g, 70, -52, 12, t, 0.3);
+        });
+    };
+
+    D.carrotNose = (g, F) => {
+        const n = F.nose;
+        at(g, n.x, n.y - 4, -0.12, () => {
+            g.beginPath();
+            g.moveTo(0, -15);
+            g.quadraticCurveTo(62, -8, 106, 0);
+            g.quadraticCurveTo(62, 9, 0, 15);
+            g.quadraticCurveTo(-12, 0, 0, -15);
+            g.closePath();
+            shade(g, F, 0.35, 8, 4);
+            g.fillStyle = lin(g, 0, -15, 0, 15, [[0, '#ffb066'], [0.45, '#f76707'], [1, '#b8400a']]);
+            g.fill();
+            noShade(g);
+            g.strokeStyle = 'rgba(120,40,0,.5)';
+            g.lineWidth = 2.5;
+            g.lineCap = 'round';
+            g.beginPath();
+            for (const [x, hh] of [[22, 10], [44, 8], [66, 6], [86, 4]]) {
+                g.moveTo(x, -hh);
+                g.quadraticCurveTo(x + 4, 0, x - 1, hh * 0.4);
+            }
+            g.stroke();
+        });
+    };
+
+    D.mistletoe = (g, F, o, t) => {
+        const h = head(F);
+        at(g, h.x, h.y - 150, Math.sin(t * 1.6) * 0.08, () => {
+            g.scale(1.4, 1.4);
+            g.strokeStyle = '#c1121f';
+            g.lineWidth = 5;
+            g.beginPath();
+            g.moveTo(0, -12);
+            g.lineTo(0, -2000);
+            g.stroke();
+            shade(g, F, 0.25, 6, 3);
+            for (const [a, d, rx] of [[0.25, 30, 30], [-0.25, 30, 30], [0.85, 26, 27], [-0.85, 26, 27], [1.35, 20, 22], [-1.35, 20, 22]]) {
+                const ang = Math.PI / 2 + a, x = Math.cos(ang) * d, y = Math.sin(ang) * d;
+                ell(g, x, y, rx, 11, ang);
+                g.fillStyle = lin(g, x - 10, y - 10, x + 10, y + 10, [[0, '#9cc26a'], [1, '#4f7a2c']]);
+                g.fill();
+            }
+            noShade(g);
+            for (const [x, y] of [[-8, 10], [7, 12], [0, 2], [-2, 20], [12, 3], [-13, 2]]) {
+                circ(g, x, y, 6.5);
+                g.fillStyle = rad(g, x - 2, y - 2, 0.5, 7, [[0, '#ffffff'], [0.6, '#eef2e2'], [1, '#b9c4a4']]);
+                g.fill();
+            }
+            for (const s of [-1, 1]) {
+                g.beginPath();
+                g.moveTo(0, -14);
+                g.bezierCurveTo(s * 14, -34, s * 34, -26, s * 26, -12);
+                g.bezierCurveTo(s * 20, -4, s * 8, -8, 0, -14);
+                g.closePath();
+                g.fillStyle = '#d61f26';
+                g.fill();
+                g.beginPath();
+                g.moveTo(s * 2, -12);
+                g.quadraticCurveTo(s * 10, 2, s * 14, 14);
+                g.strokeStyle = '#d61f26';
+                g.lineWidth = 5;
+                g.lineCap = 'round';
+                g.stroke();
+            }
+            circ(g, 0, -14, 6);
+            g.fillStyle = '#a4161a';
+            g.fill();
+        });
+    };
+
+    D.boppers = (g, F, o, t, st) => {
+        const hearts = o.kind === 'heart';
+        headband(g, F, hearts ? '#e5383b' : '#1b7a32', 11);
+        const lean = wobble(st, F, 'bop', false, 46);
+        for (const [u, s] of [[0.3, -1], [0.7, 1]]) {
+            const b = bandAt(F, u), a = s * 0.3 + lean + Math.sin(t * 3 + s) * 0.04, L = 92;
+            const tx = b.x + Math.sin(a) * L, ty = b.y - Math.cos(a) * L;
+            g.lineCap = 'round';
+            coil(g, b.x, b.y, tx, ty, 7, 6);
+            g.strokeStyle = '#4a4f5a';
+            g.lineWidth = 6;
+            g.stroke();
+            g.strokeStyle = '#d5dae2';
+            g.lineWidth = 3;
+            g.stroke();
+            at(g, tx, ty, a, () => {
+                if (hearts) {
+                    shade(g, F, 0.3, 6, 3);
+                    heart(g, 0, -22, 66);
+                    g.fillStyle = rad(g, -10, -34, 2, 44, [[0, '#ff8fa3'], [0.45, '#e5383b'], [1, '#8d0b1f']]);
+                    g.fill();
+                    noShade(g);
+                    g.save();
+                    heart(g, 0, -22, 66);
+                    g.clip();
+                    speckle(g, -30, -52, 60, 56, 30, s * 7 + 3, ['rgba(255,255,255,.75)', 'rgba(255,214,90,.8)'], 1.6);
+                    g.restore();
+                    ell(g, -12, -36, 7, 4.5, -0.6);
+                    g.fillStyle = 'rgba(255,255,255,.7)';
+                    g.fill();
+                } else {
+                    shade(g, F, 0.3, 6, 3);
+                    miniTree(g, 1.45);
+                    noShade(g);
+                }
+            });
+        }
+    };
+
+    D.yearGlasses = (g, F, o, t) => {
+        const c = mid(F.eyeL, F.eyeR);
+        temples(g, F, '#b07f12', 6);
+        lensAt(g, F, () => {
+            circ(g, 0, 0, 40);
+            g.fillStyle = 'rgba(40,20,70,.4)';
+            g.fill();
+            shade(g, F, 0.35, 6, 3);
+            g.strokeStyle = '#5a3d06';
+            g.lineWidth = 15;
+            g.stroke();
+            noShade(g);
+            g.strokeStyle = lin(g, 0, -44, 0, 44, GOLD);
+            g.lineWidth = 10;
+            g.stroke();
+            ell(g, -12, -14, 12, 6, -0.6);
+            g.fillStyle = 'rgba(255,255,255,.3)';
+            g.fill();
+        });
+        bridge(g, F, '#d9a21f', 8, 40);
+        // the year standing on the frame
+        at(g, c.x, c.y - 86, 0, () => {
+            g.strokeStyle = '#b07f12';
+            g.lineWidth = 5;
+            g.beginPath();
+            for (const s of [-1, 1]) {
+                g.moveTo(s * 40, 20);
+                g.lineTo(s * 44, 46);
+            }
+            g.stroke();
+            digits(g, F, partyYear(), 0, 0, 50);
+            sparkle(g, -86, -22, 13, t, 0);
+            sparkle(g, 88, 12, 11, t, 2.2);
+        });
+        for (const s of [-1, 1]) {
+            const e = s < 0 ? F.eyeL : F.eyeR, x = e.x + s * 36, y = e.y - 36;
+            star(g, x, y, 15, 5, 0.45, -Math.PI / 2);
+            g.fillStyle = rad(g, x - 3, y - 4, 1, 16, GOLD);
+            g.fill();
+            g.strokeStyle = '#8f6512';
+            g.lineWidth = 2;
+            g.stroke();
+        }
+    };
+
+    D.nyHat = (g, F, o, t) => {
+        const h = head(F);
+        at(g, h.x + 8, h.y - 4, 0.12, () => {
+            ell(g, 0, 0, 118, 23);
+            shade(g, F, 0.35, 12, 5);
+            g.fillStyle = lin(g, 0, -23, 0, 23, [[0, '#3a3a46'], [1, '#0e0e14']]);
+            g.fill();
+            noShade(g);
+            const crown = () => {
+                g.beginPath();
+                g.moveTo(-68, -2);
+                g.lineTo(-74, -150);
+                g.ellipse(0, -150, 74, 14, 0, Math.PI, 0);
+                g.lineTo(68, -2);
+                g.ellipse(0, -2, 68, 13, 0, 0, Math.PI);
+                g.closePath();
+            };
+            crown();
+            g.fillStyle = lin(g, -74, 0, 74, 0, [[0, '#0b0b10'], [0.3, '#3d3d4a'], [0.5, '#1a1a22'], [1, '#07070b']]);
+            g.fill();
+            g.save();
+            crown();
+            g.clip();
+            speckle(g, -76, -166, 152, 170, 90, 17, ['rgba(255,255,255,.55)', 'rgba(255,214,90,.6)'], 1.4);
+            g.fillStyle = lin(g, 0, -62, 0, -10, GOLD);
+            g.fillRect(-90, -62, 180, 50);
+            speckle(g, -90, -62, 180, 50, 50, 41, ['rgba(255,255,255,.8)', 'rgba(143,101,18,.6)'], 1.3);
+            g.restore();
+            digits(g, F, partyYear(), 0, -37, 30, '#16161d');
+            ell(g, 0, -150, 74, 14);
+            g.fillStyle = '#25252e';
+            g.fill();
+            // a gold tinsel edge on the brim
+            g.strokeStyle = '#e0b02c';
+            g.lineWidth = 5;
+            g.setLineDash([2, 4]);
+            g.beginPath();
+            g.ellipse(0, 0, 116, 21, 0, 0.1, Math.PI - 0.1);
+            g.stroke();
+            g.setLineDash([]);
+            // a spray of stars on wires out of the top
+            g.lineCap = 'round';
+            for (const [a, len, r, ph] of [[0.15, 52, 12, 0], [0.55, 66, 15, 1.3], [0.95, 58, 13, 2.6], [1.35, 46, 11, 3.9]]) {
+                const bob = Math.sin(t * 2.4 + ph) * 0.05, x = 56 + Math.sin(a + bob) * len, y = -128 - Math.cos(a + bob) * len;
+                g.strokeStyle = '#d9a21f';
+                g.lineWidth = 2.5;
+                g.beginPath();
+                g.moveTo(56, -128);
+                g.quadraticCurveTo(56 + Math.sin(a) * len * 0.3, -128 - len * 0.6, x, y);
+                g.stroke();
+                star(g, x, y, r, 5, 0.45, -Math.PI / 2 + bob * 4);
+                g.fillStyle = rad(g, x - 3, y - 3, 1, r, GOLD);
+                g.fill();
+            }
+            sparkle(g, -50, -120, 12, t, 0.7);
+        });
+    };
+
+    D.nyTiara = (g, F, o, t) => {
+        const h = head(F);
+        at(g, h.x, h.y + 14, 0, () => {
+            const pt = (k) => ({ x: -98 + 196 * k, y: 10 - 36 * Math.sin(Math.PI * k) });
+            g.lineCap = 'round';
+            g.lineJoin = 'round';
+            const arc = () => {
+                g.beginPath();
+                for (let i = 0; i <= 24; i++) {
+                    const p = pt(i / 24);
+                    if (i) g.lineTo(p.x, p.y);
+                    else g.moveTo(p.x, p.y);
+                }
+            };
+            arc();
+            shade(g, F, 0.35, 6, 3);
+            g.strokeStyle = '#5a3d06';
+            g.lineWidth = 15;
+            g.stroke();
+            noShade(g);
+            g.strokeStyle = lin(g, 0, -30, 0, 14, GOLD);
+            g.lineWidth = 10;
+            g.stroke();
+            // little gold points along it, stars at the sides
+            for (const k of [0.12, 0.24, 0.76, 0.88]) {
+                const p = pt(k), r = k < 0.2 || k > 0.8 ? 9 : 13;
+                star(g, p.x, p.y - r - 2, r, 5, 0.45, -Math.PI / 2);
+                g.fillStyle = rad(g, p.x - 2, p.y - r - 4, 1, r, GOLD);
+                g.fill();
+            }
+            // the year in the middle, between two stars
+            const top = pt(0.5);
+            g.strokeStyle = '#b07f12';
+            g.lineWidth = 4;
+            g.beginPath();
+            for (const x of [-30, 30]) {
+                g.moveTo(x, top.y);
+                g.lineTo(x, top.y - 20);
+            }
+            g.stroke();
+            digits(g, F, partyYear(), 0, top.y - 44, 46);
+            for (const s of [-1, 1]) {
+                const x = s * 84, y = top.y - 58;
+                g.save();
+                g.shadowColor = 'rgba(255,214,90,.9)';
+                g.shadowBlur = 12 * F.s;
+                star(g, x, y, 17, 5, 0.45, -Math.PI / 2 + s * 0.2);
+                g.fillStyle = rad(g, x - 3, y - 4, 1, 18, GOLD);
+                g.fill();
+                g.restore();
+            }
+            sparkle(g, -50, top.y - 86, 12, t, 0.4);
+            sparkle(g, 60, top.y - 80, 10, t, 2.9);
+        });
+    };
+
+    D.partyHorn = (g, F, o, t, st) => {
+        const want = clamp((F.open - 0.12) / 0.45, 0, 1), dt = clamp(F.dt || 1 / 30, 0.005, 0.1);
+        st.horn = st.horn === undefined ? want : st.horn + (want - st.horn) * (1 - Math.pow(0.002, dt));
+        const k = st.horn, m = mid(F.mouthL, F.mouthR), total = 230, straight = 16 + k * (total - 36);
+        at(g, m.x + 4, m.y + 6, 0.3 - 0.12 * k, () => {
+            g.beginPath();
+            let x = 30, y = 0, a = 0;
+            g.moveTo(x, y);
+            for (let d = 0; d < total; d += 4) {
+                if (d > straight) a -= (4 / Math.max(5, 28 * (1 - ((d - straight) / (total - straight)) * 0.86)));
+                x += Math.cos(a) * 4;
+                y += Math.sin(a) * 4;
+                g.lineTo(x, y);
+            }
+            g.lineCap = 'round';
+            g.lineJoin = 'round';
+            shade(g, F, 0.3, 6, 3);
+            g.strokeStyle = '#7a0a3a';
+            g.lineWidth = 25;
+            g.stroke();
+            noShade(g);
+            g.strokeStyle = '#ff4d8d';
+            g.lineWidth = 20;
+            g.stroke();
+            g.setLineDash([9, 11]);
+            g.strokeStyle = '#ffd60a';
+            g.stroke();
+            g.setLineDash([]);
+            g.strokeStyle = 'rgba(255,255,255,.4)';
+            g.lineWidth = 4;
+            g.save();
+            g.translate(0, -5);
+            g.stroke();
+            g.restore();
+            if (k > 0.7) {
+                g.lineWidth = 3;
+                for (let i = 0; i < 5; i++) {
+                    const fa = a + (i - 2) * 0.32;
+                    g.strokeStyle = ['#ffd60a', '#4cc9f0', '#ff4d8d', '#80ed99', '#c77dff'][i];
+                    g.beginPath();
+                    g.moveTo(x, y);
+                    g.lineTo(x + Math.cos(fa) * 26 * (k - 0.7) / 0.3, y + Math.sin(fa) * 26 * (k - 0.7) / 0.3);
+                    g.stroke();
+                }
+            }
+            rrect(g, -6, -10, 42, 20, 7);
+            g.fillStyle = lin(g, 0, -10, 0, 10, [[0, '#9be7ff'], [0.5, '#3a86ff'], [1, '#1d4ed8']]);
+            g.fill();
+        });
+    };
+
+    D.lanterns = (g, F, o, t, st) => {
+        headband(g, F, '#c1121f', 12);
+        const top = bandAt(F, 0.5);
+        circ(g, top.x, top.y, 15);
+        g.fillStyle = rad(g, top.x - 4, top.y - 5, 1, 16, GOLD);
+        g.fill();
+        g.fillStyle = '#8d0b1f';
+        g.fillRect(top.x - 4.5, top.y - 4.5, 9, 9);
+        for (const [u, s, key] of [[0, -1, 'lanL'], [1, 1, 'lanR']]) {
+            const p = bandAt(F, u), a = wobble(st, F, key, true, 24);
+            at(g, p.x + s * 26, p.y - 6, a, () => {
+                const cy = 54;
+                g.strokeStyle = '#d9a21f';
+                g.lineWidth = 3;
+                g.beginPath();
+                g.moveTo(0, 0);
+                g.lineTo(0, cy - 30);
+                g.stroke();
+                g.save();
+                g.globalCompositeOperation = 'lighter';
+                circ(g, 0, cy, 58);
+                g.fillStyle = rad(g, 0, cy, 8, 58, [[0, 'rgba(255,120,60,.32)'], [1, 'rgba(255,60,0,0)']]);
+                g.fill();
+                g.restore();
+                ell(g, 0, cy, 32, 28);
+                shade(g, F, 0.3, 6, 3);
+                g.fillStyle = rad(g, -6, cy - 6, 4, 36, [[0, '#ffb3a1'], [0.35, '#ef233c'], [1, '#8d0b1f']]);
+                g.fill();
+                noShade(g);
+                g.strokeStyle = 'rgba(255,214,90,.55)';
+                g.lineWidth = 2;
+                for (const rx of [11, 22]) {
+                    ell(g, 0, cy, rx, 28);
+                    g.stroke();
+                }
+                g.fillStyle = lin(g, -16, 0, 16, 0, GOLD);
+                rrect(g, -16, cy - 33, 32, 9, 3);
+                g.fill();
+                rrect(g, -16, cy + 24, 32, 9, 3);
+                g.fill();
+                g.strokeStyle = '#d61f26';
+                g.lineWidth = 3;
+                g.lineCap = 'round';
+                g.beginPath();
+                for (let i = -2; i <= 2; i++) {
+                    g.moveTo(i * 2.5, cy + 34);
+                    g.lineTo(i * 4 + Math.sin(t * 2 + i) * 1.5, cy + 66);
+                }
+                g.stroke();
+                circ(g, 0, cy + 37, 4.5);
+                g.fillStyle = '#f7cf4f';
+                g.fill();
+            });
+        }
+    };
+
+    D.cakeHat = (g, F, o, t) => {
+        const h = head(F);
+        at(g, h.x, h.y + 8, 0, () => {
+            const w = 94, ry = 20, top = -86;
+            ell(g, 0, 6, w + 24, ry + 8);
+            shade(g, F, 0.35, 10, 5);
+            g.fillStyle = lin(g, 0, -20, 0, 34, SILVER);
+            g.fill();
+            noShade(g);
+            const body = () => {
+                g.beginPath();
+                g.moveTo(-w, top);
+                g.lineTo(-w, 0);
+                g.ellipse(0, 0, w, ry, 0, Math.PI, 0, true);
+                g.lineTo(w, top);
+                g.ellipse(0, top, w, ry, 0, 0, Math.PI, true);
+                g.closePath();
+            };
+            body();
+            g.fillStyle = lin(g, -w, 0, w, 0, [[0, '#d97a9b'], [0.35, '#ffb3cc'], [0.7, '#f78fb3'], [1, '#c8628a']]);
+            g.fill();
+            g.save();
+            body();
+            g.clip();
+            // a cream layer through the middle, sprinkles on the sides
+            g.beginPath();
+            g.ellipse(0, top / 2, w + 2, ry, 0, 0, Math.PI);
+            g.strokeStyle = '#fff4e6';
+            g.lineWidth = 9;
+            g.stroke();
+            const cols = ['#ffd60a', '#4cc9f0', '#80ed99', '#ffffff', '#c77dff'];
+            for (let i = 0; i < 34; i++) {
+                const x = -w + hash(i + 70) * 2 * w, y = top + 24 + hash(i + 71) * 70;
+                g.save();
+                g.translate(x, y);
+                g.rotate(hash(i + 72) * TAU);
+                g.fillStyle = cols[i % cols.length];
+                g.fillRect(-4, -1.5, 8, 3);
+                g.restore();
+            }
+            g.restore();
+            // white icing on top, dripping down the front
+            g.beginPath();
+            g.moveTo(-w - 3, top);
+            g.ellipse(0, top, w + 3, ry + 2, 0, Math.PI, 0, false);
+            for (let i = 0; i <= 12; i++) {
+                const a = (i / 12) * Math.PI, x = Math.cos(a) * (w + 3), y = top + Math.sin(a) * (ry + 2), d = 10 + hash(i + 90) * 22;
+                g.lineTo(x, y + (i % 2 ? d : 4));
+            }
+            g.closePath();
+            g.fillStyle = '#fffaf2';
+            g.fill();
+            ell(g, 0, top, w, ry);
+            g.fillStyle = lin(g, 0, top - ry, 0, top + ry, [[0, '#ffffff'], [1, '#ffe8f0']]);
+            g.fill();
+            // three candles
+            for (const [x, c] of [[-40, '#4cc9f0'], [0, '#ff4d8d'], [40, '#ffd60a']]) {
+                const y = top + (x ? 2 : -4), hgt = 48;
+                g.fillStyle = c;
+                rrect(g, x - 5.5, y - hgt, 11, hgt, 3);
+                g.fill();
+                g.save();
+                rrect(g, x - 5.5, y - hgt, 11, hgt, 3);
+                g.clip();
+                g.strokeStyle = 'rgba(255,255,255,.75)';
+                g.lineWidth = 3;
+                g.beginPath();
+                for (let k = 0; k < 6; k++) {
+                    g.moveTo(x - 7, y - k * 10);
+                    g.lineTo(x + 7, y - k * 10 - 8);
+                }
+                g.stroke();
+                g.restore();
+                const fl = 1 + Math.sin(t * 13 + x) * 0.08 + Math.sin(t * 7.3 + x * 2) * 0.06, fy = y - hgt - 4;
+                g.save();
+                g.globalCompositeOperation = 'lighter';
+                circ(g, x, fy - 10, 26);
+                g.fillStyle = rad(g, x, fy - 10, 1, 26, [[0, 'rgba(255,200,80,.55)'], [1, 'rgba(255,140,0,0)']]);
+                g.fill();
+                g.restore();
+                g.beginPath();
+                g.moveTo(x, fy - 26 * fl);
+                g.quadraticCurveTo(x + 10, fy - 8, x, fy);
+                g.quadraticCurveTo(x - 10, fy - 8, x, fy - 26 * fl);
+                g.closePath();
+                g.fillStyle = rad(g, x, fy - 6, 1, 18, [[0, '#ffffff'], [0.35, '#ffe066'], [1, '#ff7b00']]);
+                g.fill();
+            }
+        });
+    };
+
+    D.easterBonnet = (g, F, o, t) => {
+        const h = head(F);
+        at(g, h.x, h.y + 6, -0.05, () => {
+            const straw = (x0, y0, x1, y1) => lin(g, x0, y0, x1, y1, [[0, '#f6dc97'], [0.5, '#e3b961'], [1, '#b78a3c']]);
+            const weave = () => {
+                g.strokeStyle = 'rgba(120,80,20,.25)';
+                g.lineWidth = 2;
+                g.beginPath();
+                for (let i = -14; i <= 14; i++) {
+                    g.moveTo(i * 14 - 60, -150);
+                    g.lineTo(i * 14 + 60, 40);
+                    g.moveTo(i * 14 + 60, -150);
+                    g.lineTo(i * 14 - 60, 40);
+                }
+                g.stroke();
+            };
+            ell(g, 0, 0, 168, 34);
+            shade(g, F, 0.35, 12, 5);
+            g.fillStyle = straw(0, -34, 0, 34);
+            g.fill();
+            noShade(g);
+            g.save();
+            ell(g, 0, 0, 168, 34);
+            g.clip();
+            weave();
+            g.restore();
+            const crown = () => {
+                g.beginPath();
+                g.moveTo(-82, -4);
+                g.bezierCurveTo(-86, -118, 86, -118, 82, -4);
+                g.quadraticCurveTo(0, 12, -82, -4);
+                g.closePath();
+            };
+            crown();
+            g.fillStyle = straw(-82, 0, 82, 0);
+            g.fill();
+            g.save();
+            crown();
+            g.clip();
+            weave();
+            g.fillStyle = '#b197fc';
+            g.beginPath();
+            g.moveTo(-90, -34);
+            g.quadraticCurveTo(0, -16, 90, -34);
+            g.lineTo(90, 0);
+            g.quadraticCurveTo(0, 14, -90, 0);
+            g.closePath();
+            g.fill();
+            g.restore();
+            // a bow at the side of the ribbon
+            for (const s of [-1, 1]) {
+                g.beginPath();
+                g.moveTo(66, -16);
+                g.bezierCurveTo(66 + s * 20, -44, 66 + s * 46, -30, 66 + s * 36, -10);
+                g.bezierCurveTo(66 + s * 30, 2, 66 + s * 12, -4, 66, -16);
+                g.closePath();
+                g.fillStyle = '#9775fa';
+                g.fill();
+            }
+            g.strokeStyle = '#9775fa';
+            g.lineWidth = 7;
+            g.lineCap = 'round';
+            g.beginPath();
+            g.moveTo(66, -14);
+            g.quadraticCurveTo(80, 14, 96, 40);
+            g.moveTo(66, -14);
+            g.quadraticCurveTo(64, 18, 70, 46);
+            g.stroke();
+            // flowers along the ribbon, eggs on the brim
+            for (const [x, y, r, c] of [[-70, -22, 17, '#ffc9de'], [-40, -26, 13, '#fff3bf'], [-12, -22, 16, '#c5f6fa'], [18, -25, 12, '#ffd8a8'], [42, -22, 15, '#ffc9de']]) {
+                flower(g, x, y, r, c, '#ffd43b', 5);
+            }
+            for (const [x, y, rot, c, c2] of [[-128, -6, -0.3, '#a5d8ff', '#ffffff'], [-104, 8, 0.2, '#ffc9de', '#fff3bf'], [-148, 10, 0.5, '#d3f9d8', '#b197fc']]) {
+                g.save();
+                g.translate(x, y);
+                g.rotate(rot);
+                ell(g, 0, 0, 13, 17);
+                shade(g, F, 0.25, 4, 2);
+                g.fillStyle = c;
+                g.fill();
+                noShade(g);
+                g.save();
+                ell(g, 0, 0, 13, 17);
+                g.clip();
+                g.strokeStyle = c2;
+                g.lineWidth = 3.5;
+                g.beginPath();
+                for (let i = 0, x2 = -14; x2 <= 14; i++, x2 += 5) g.lineTo(x2, (i % 2 ? -4 : 2));
+                g.stroke();
+                g.restore();
+                g.restore();
+            }
+        });
+    };
+
+    D.pumpkinHat = (g, F, o, t) => {
+        const h = head(F);
+        at(g, h.x, h.y + 18, 0, () => {
+            const cy = -72, ry = 80;
+            g.strokeStyle = '#2f6b2a';
+            g.lineWidth = 4;
+            g.lineCap = 'round';
+            g.beginPath();
+            g.moveTo(6, cy - ry + 4);
+            g.bezierCurveTo(40, cy - ry - 30, 70, cy - ry + 10, 52, cy - ry + 22);
+            g.bezierCurveTo(40, cy - ry + 30, 34, cy - ry + 6, 50, cy - ry + 4);
+            g.stroke();
+            shade(g, F, 0.35, 12, 5);
+            for (const [x, rx] of [[-72, 52], [72, 52], [-38, 58], [38, 58], [0, 58]]) {
+                ell(g, x, cy, rx, ry);
+                g.fillStyle = rad(g, x - rx * 0.3, cy - ry * 0.35, 4, rx * 1.5, [[0, '#ffb45c'], [0.5, '#f57c00'], [1, '#a84300']]);
+                g.fill();
+                if (!x) noShade(g);
+                g.strokeStyle = 'rgba(110,40,0,.35)';
+                g.lineWidth = 2.5;
+                g.stroke();
+            }
+            noShade(g);
+            g.fillStyle = lin(g, -8, 0, 8, 0, [[0, '#3f5f1f'], [0.5, '#6f8f3a'], [1, '#2f4a15']]);
+            g.beginPath();
+            g.moveTo(-9, cy - ry + 6);
+            g.quadraticCurveTo(-12, cy - ry - 26, 6, cy - ry - 34);
+            g.lineTo(14, cy - ry - 26);
+            g.quadraticCurveTo(4, cy - ry - 16, 9, cy - ry + 6);
+            g.closePath();
+            g.fill();
+            // a carved face, lit from inside
+            const glow = 0.75 + 0.25 * Math.sin(t * 9) * Math.sin(t * 5.3 + 1);
+            const lit = rad(g, 0, cy + 10, 4, 70, [[0, 'rgba(255,250,200,' + glow + ')'], [0.5, 'rgba(255,200,40,' + glow + ')'], [1, 'rgba(230,110,0,' + glow + ')']]);
+            const carve = () => {
+                g.beginPath();
+                for (const s of [-1, 1]) {
+                    g.moveTo(s * 20, cy - 2);
+                    g.lineTo(s * 54, cy - 2);
+                    g.lineTo(s * 36, cy - 30);
+                    g.closePath();
+                }
+                g.moveTo(0, cy + 2);
+                g.lineTo(9, cy + 16);
+                g.lineTo(-9, cy + 16);
+                g.closePath();
+                g.moveTo(-62, cy + 26);
+                g.quadraticCurveTo(0, cy + 44, 62, cy + 26);
+                g.quadraticCurveTo(54, cy + 60, 0, cy + 64);
+                g.quadraticCurveTo(-54, cy + 60, -62, cy + 26);
+                g.closePath();
+            };
+            carve();
+            g.fillStyle = '#3a1500';
+            g.fill();
+            g.save();
+            g.clip();
+            g.translate(0, 4);
+            carve();
+            g.fillStyle = lit;
+            g.fill();
+            g.restore();
+            g.fillStyle = '#f57c00';
+            for (const x of [-30, 0, 30]) {
+                g.beginPath();
+                g.moveTo(x - 9, cy + 34 + Math.abs(x) * 0.12);
+                g.lineTo(x, cy + 50);
+                g.lineTo(x + 9, cy + 34 + Math.abs(x) * 0.12);
+                g.closePath();
+                g.fill();
+            }
+        });
+    };
+
+    D.leprechaun = (g, F, o, t) => {
+        const h = head(F);
+        at(g, h.x, h.y - 4, -0.08, () => {
+            ell(g, 0, 0, 142, 27);
+            shade(g, F, 0.35, 12, 5);
+            g.fillStyle = lin(g, 0, -27, 0, 27, [[0, '#3fae5a'], [1, '#14532d']]);
+            g.fill();
+            noShade(g);
+            const crown = () => {
+                g.beginPath();
+                g.moveTo(-70, -2);
+                g.lineTo(-84, -134);
+                g.ellipse(0, -134, 84, 16, 0, Math.PI, 0);
+                g.lineTo(70, -2);
+                g.ellipse(0, -2, 70, 14, 0, 0, Math.PI);
+                g.closePath();
+            };
+            crown();
+            g.fillStyle = lin(g, -84, 0, 84, 0, [[0, '#14532d'], [0.3, '#2f9e44'], [0.55, '#1f7a36'], [1, '#0f3d20']]);
+            g.fill();
+            g.save();
+            crown();
+            g.clip();
+            g.fillStyle = '#121212';
+            g.fillRect(-100, -44, 200, 40);
+            g.restore();
+            ell(g, 0, -134, 84, 16);
+            g.fillStyle = '#2b8a3e';
+            g.fill();
+            rrect(g, -22, -46, 44, 40, 5);
+            g.lineWidth = 7;
+            g.strokeStyle = lin(g, 0, -46, 0, -6, GOLD);
+            g.stroke();
+            // a shamrock tucked in the band
+            at(g, 58, -40, 0.3, () => {
+                g.strokeStyle = '#1b5e20';
+                g.lineWidth = 4;
+                g.lineCap = 'round';
+                g.beginPath();
+                g.moveTo(0, 6);
+                g.quadraticCurveTo(6, 22, 2, 34);
+                g.stroke();
+                for (let i = 0; i < 3; i++) {
+                    g.save();
+                    g.rotate(-Math.PI / 2 + ((i - 1) * TAU) / 3 + Math.PI / 2);
+                    heart(g, 0, -14, 30);
+                    g.fillStyle = lin(g, 0, -30, 0, 0, [[0, '#69db7c'], [1, '#2b8a3e']]);
+                    g.fill();
+                    g.restore();
+                }
+            });
+            sparkle(g, -48, -96, 12, t, 1.6, '#fff3b0');
+        });
+    };
+
+    D.feathers = (g, F, o, t) => {
+        const h = head(F), cols = [['#ff006e', '#ffb3d1'], ['#ffbe0b', '#fff3b0'], ['#fb5607', '#ffd0a8'], ['#3a86ff', '#bcd7ff'], ['#8338ec', '#dcc6ff'], ['#06d6a0', '#b7f5e2']];
+        at(g, h.x, h.y + 8, 0, () => {
+            const n = 9, order = [];
+            for (let i = 0; i < n; i++) order.push(i);
+            order.sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
+            for (const i of order) {
+                const u = i / (n - 1) - 0.5, a = u * 1.9 + Math.sin(t * 2 + i) * 0.03, L = 200 - Math.abs(u) * 110, [c1, c2] = cols[i % cols.length], w = 20;
+                at(g, u * 80, 0, a, () => {
+                    g.beginPath();
+                    g.moveTo(0, 0);
+                    g.bezierCurveTo(-w, -L * 0.3, -w * 0.9, -L * 0.82, 0, -L);
+                    g.bezierCurveTo(w * 0.9, -L * 0.82, w, -L * 0.3, 0, 0);
+                    g.closePath();
+                    shade(g, F, 0.25, 5, 2);
+                    g.fillStyle = lin(g, 0, 0, 0, -L, [[0, c1], [1, c2]]);
+                    g.fill();
+                    noShade(g);
+                    g.strokeStyle = 'rgba(255,255,255,.35)';
+                    g.lineWidth = 1.5;
+                    g.beginPath();
+                    for (let k = 1; k < 9; k++) {
+                        const y = -L * k * 0.1, sp = w * 0.8 * Math.sin(Math.PI * k * 0.1);
+                        g.moveTo(0, y);
+                        g.lineTo(-sp, y + 10);
+                        g.moveTo(0, y);
+                        g.lineTo(sp, y + 10);
+                    }
+                    g.stroke();
+                    g.strokeStyle = 'rgba(255,255,255,.75)';
+                    g.lineWidth = 2.5;
+                    g.beginPath();
+                    g.moveTo(0, 0);
+                    g.lineTo(0, -L * 0.94);
+                    g.stroke();
+                });
+            }
+            // the band across the top of the forehead: gold, with jewels and sequins
+            const band = () => {
+                g.beginPath();
+                g.moveTo(-112, 16);
+                g.quadraticCurveTo(0, -36, 112, 16);
+                g.lineTo(108, 36);
+                g.quadraticCurveTo(0, -14, -108, 36);
+                g.closePath();
+            };
+            band();
+            shade(g, F, 0.35, 8, 3);
+            g.fillStyle = lin(g, 0, -20, 0, 36, GOLD);
+            g.fill();
+            noShade(g);
+            g.save();
+            band();
+            g.clip();
+            speckle(g, -112, -24, 224, 64, 70, 5, ['rgba(255,255,255,.85)', 'rgba(143,101,18,.55)'], 1.4);
+            g.restore();
+            for (const [x, c] of [[-74, '#06d6a0'], [-38, '#3a86ff'], [0, '#ff006e'], [38, '#3a86ff'], [74, '#06d6a0']]) {
+                const y = 26 - 50 * (1 - (x / 112) ** 2) * 0.5 - 2, r = x ? 8 : 11;
+                circ(g, x, y, r);
+                g.fillStyle = rad(g, x - r * 0.3, y - r * 0.35, 0.5, r, [[0, '#fff'], [0.35, c], [1, tone(c, 0.45)]]);
+                g.fill();
+            }
+            sparkle(g, 0, -10, 12, t, 0.9);
+        });
     };
 
     // ---- animals ----
@@ -3103,20 +4430,22 @@
     }
 
     // ------------------------------------------------------------------
-    // The 100 filters
+    // The 120 filters
     // ------------------------------------------------------------------
 
     const CATS = [
         { key: 'hats', label: 'Hats' },
+        { key: 'christmas', label: 'Christmas' },
+        { key: 'occasions', label: 'Occasions' },
         { key: 'animals', label: 'Animals' },
         { key: 'glasses', label: 'Glasses' },
         { key: 'face', label: 'Face' },
         { key: 'fun', label: 'Fun' },
-        { key: 'holidays', label: 'Holidays' },
         { key: 'looks', label: 'Looks' },
     ];
 
-    // [key, label, group, face parts, screen parts, look, extra]; a part is 'name' or ['name', options]
+    // [key, label, group, face parts, screen parts, look, extra]; a part is 'name' or ['name', options].
+    // extra: demoOpen (how open the tile's mouth is), hint (a note when it is picked), frame (the tile's FRAME)
     const LIST = [
         ['party-hat', 'Party hat', 'hats', ['partyHat']],
         ['crown', 'Crown', 'hats', ['crown']],
@@ -3142,6 +4471,37 @@
         ['headphones', 'Headphones', 'hats', ['headphones']],
         ['bow', 'Big bow', 'hats', ['bow']],
         ['astronaut', 'Astronaut', 'hats', ['astronaut']],
+
+        ['santa-hat', 'Santa hat', 'christmas', ['santaHat']],
+        ['santa', 'Santa', 'christmas', [['beard', { c1: '#f4f4f4' }], ['blush', { lines: false }], 'santaHat']],
+        ['elf', 'Elf', 'christmas', ['elfEars', 'elfHat']],
+        ['reindeer', 'Reindeer', 'christmas', ['antlers', ['clownNose', { glow: true, pulse: true }]]],
+        ['reindeer-band', 'Reindeer band', 'christmas', ['reindeerBand']],
+        ['tree-hat', 'Tree hat', 'christmas', ['treeHat']],
+        ['xmas-beanie', 'Festive beanie', 'christmas', ['xmasBeanie']],
+        ['holly-crown', 'Holly crown', 'christmas', ['hollyCrown']],
+        ['gift-bow', 'Gift bow', 'christmas', ['giftBow']],
+        ['snowman', 'Snowman', 'christmas', [['topHat', { holly: true }], 'carrotNose', ['blush', { lines: false }]]],
+        ['mistletoe', 'Mistletoe', 'christmas', ['mistletoe']],
+        ['xmas-boppers', 'Tree boppers', 'christmas', [['boppers', { kind: 'tree' }]], null, null, { hint: 'Shake your head!' }],
+        ['snow', 'Snowfall', 'christmas', null, ['snow']],
+        ['christmas-lights', 'Christmas lights', 'christmas', null, ['lights']],
+        ['parol', 'Parol', 'christmas', null, ['parol']],
+
+        ['ny-hat', 'New Year hat', 'occasions', ['nyHat'], null, null, { hint: 'You see yourself as in a mirror, so the year reads backwards to you. Everyone else sees it the right way.' }],
+        ['ny-glasses', partyYear() + ' glasses', 'occasions', ['yearGlasses'], null, null, { frame: [420, 0.56], hint: 'You see yourself as in a mirror, so the year reads backwards to you. Everyone else sees it the right way.' }],
+        ['ny-tiara', 'New Year tiara', 'occasions', ['nyTiara'], null, null, { hint: 'You see yourself as in a mirror, so the year reads backwards to you. Everyone else sees it the right way.' }],
+        ['party-horn', 'Party horn', 'occasions', [['partyHat', { c1: '#1d1d2b', c2: '#e0b02c', c3: '#f7cf4f' }], 'partyHorn'], null, null, { demoOpen: 0.8, hint: 'Open your mouth to blow the party horn.' }],
+        ['fireworks', 'Fireworks', 'occasions', null, ['fireworks']],
+        ['confetti', 'Confetti', 'occasions', null, ['confetti']],
+        ['lanterns', 'Lunar New Year', 'occasions', ['lanterns']],
+        ['heart-boppers', 'Heart boppers', 'occasions', [['boppers', { kind: 'heart' }]], null, null, { hint: 'Shake your head!' }],
+        ['leprechaun', 'Leprechaun', 'occasions', ['leprechaun']],
+        ['easter-bonnet', 'Easter bonnet', 'occasions', ['easterBonnet']],
+        ['birthday-cake', 'Birthday cake', 'occasions', ['cakeHat']],
+        ['pumpkin', 'Pumpkin head', 'occasions', ['pumpkinHat']],
+        ['festival', 'Feathers', 'occasions', ['feathers']],
+        ['fiesta', 'Fiesta', 'occasions', null, ['fiesta']],
 
         ['cat', 'Cat', 'animals', ['catEars', 'catNose', 'whiskers']],
         ['dog', 'Puppy', 'animals', ['dogEars', 'tongue', 'blackNose'], null, null, { demoOpen: 0.7, hint: 'Open your mouth to stick your tongue out.' }],
@@ -3206,15 +4566,6 @@
         ['lightbulb', 'Bright idea', 'fun', ['lightbulb']],
         ['bubble-gum', 'Bubble gum', 'fun', ['bubbleGum']],
 
-        ['snow', 'Snowfall', 'holidays', null, ['snow']],
-        ['confetti', 'Confetti', 'holidays', null, ['confetti']],
-        ['christmas-lights', 'Christmas lights', 'holidays', null, ['lights']],
-        ['parol', 'Parol', 'holidays', null, ['parol']],
-        ['santa', 'Santa', 'holidays', [['beard', { c1: '#f4f4f4' }], ['blush', { lines: false }], 'santaHat']],
-        ['reindeer', 'Reindeer', 'holidays', ['antlers', ['clownNose', { glow: true, pulse: true }]]],
-        ['elf', 'Elf', 'holidays', ['elfEars', 'elfHat']],
-        ['fiesta', 'Fiesta', 'holidays', null, ['fiesta']],
-        ['fireworks', 'Fireworks', 'holidays', null, ['fireworks']],
 
         ['noir', 'Noir', 'looks', null, null, 'noir'],
         ['vintage', 'Vintage', 'looks', null, null, 'vintage'],
@@ -3253,21 +4604,22 @@
     // slide (glasses come down onto the eyes), float (things above the head drift in),
     // paint (face paint fades on), pop (the rest grow from their spot with a wobble)
     const ARRIVE = {};
-    for (const n of names('partyHat crown tiara topHat cowboy beanie santaHat witch wizard gradCap chef cap pirateHat viking salakot sunHat beret flowerCrown propeller hardHat headphones bow astronaut elfHat clownHair')) ARRIVE[n] = 'drop';
-    for (const n of names('catEars dogEars bunnyEars roundEars foxEars pigEars fawnEars elfEars antlers devilHorns frogEyes')) ARRIVE[n] = 'sprout';
-    for (const n of names('roundGlasses aviators heartGlasses starGlasses shutterShades pixelShades glasses3d nerdGlasses catEye monocle skiGoggles vr rainbowShades disguise eyePatch heroMask masquerade heartEyes starEyes googly laserEyes')) ARRIVE[n] = 'slide';
-    for (const n of names('halo rainCloud lightbulb dizzy music sleepy floatHearts onFire butterfly')) ARRIVE[n] = 'float';
+    for (const n of names('partyHat crown tiara topHat cowboy beanie santaHat witch wizard gradCap chef cap pirateHat viking salakot sunHat beret flowerCrown propeller hardHat headphones bow astronaut elfHat clownHair treeHat reindeerBand xmasBeanie hollyCrown giftBow nyHat nyTiara lanterns cakeHat easterBonnet pumpkinHat leprechaun')) ARRIVE[n] = 'drop';
+    for (const n of names('catEars dogEars bunnyEars roundEars foxEars pigEars fawnEars elfEars antlers devilHorns frogEyes boppers feathers')) ARRIVE[n] = 'sprout';
+    for (const n of names('roundGlasses aviators heartGlasses starGlasses shutterShades pixelShades glasses3d nerdGlasses catEye monocle skiGoggles vr rainbowShades disguise yearGlasses eyePatch heroMask masquerade heartEyes starEyes googly laserEyes')) ARRIVE[n] = 'slide';
+    for (const n of names('halo mistletoe rainCloud lightbulb dizzy music sleepy floatHearts onFire butterfly')) ARRIVE[n] = 'float';
     for (const n of names('blush freckles lips phFlag butterflyPaint glitter tigerStripes pandaPatches spots tears frogCheeks ninja mane')) ARRIVE[n] = 'paint';
-    const MOUTH = names('mustache beard goatee tongue buckTeeth fangs bubbleGum duckBill snout rainbow lips');
+    const MOUTH = names('mustache beard goatee tongue buckTeeth fangs bubbleGum duckBill snout rainbow lips partyHorn');
     const ARRIVE_S = { drop: 0.8, sprout: 0.75, slide: 0.65, float: 0.8, paint: 0.55, pop: 0.6 };
     // each group's burst and sparkle colours
     const THEME = {
         hats: ['#ffd60a', '#fff3b0', '#ffffff', '#ffb703'], animals: ['#ff8fab', '#ffd6e0', '#ffe066', '#ffffff'],
         glasses: ['#7df9ff', '#ffffff', '#a0c4ff', '#ffd60a'], face: ['#ff4d6d', '#ff8fab', '#c77dff', '#ffffff'],
-        fun: ['#ff4d6d', '#ffd60a', '#3a86ff', '#06d6a0', '#8338ec'], holidays: ['#ff3b3b', '#2ecc71', '#ffd60a', '#ffffff'],
+        fun: ['#ff4d6d', '#ffd60a', '#3a86ff', '#06d6a0', '#8338ec'], christmas: ['#ff3b3b', '#2ecc71', '#ffd60a', '#ffffff'],
+        occasions: ['#ffd60a', '#ff4d6d', '#4cc9f0', '#c77dff', '#ffffff'],
         looks: ['#ffffff', '#fff3b0', '#cde7ff'],
     };
-    const SHAPES = { hats: 'star', animals: 'heart', glasses: 'spark', face: 'heart', fun: 'mix', holidays: 'conf', looks: 'spark' };
+    const SHAPES = { hats: 'star', animals: 'heart', glasses: 'spark', face: 'heart', fun: 'mix', christmas: 'star', occasions: 'conf', looks: 'spark' };
 
     /** Where a part grows from, in the face's frame. */
     function pivotFor(name, style, F) {
@@ -3419,9 +4771,9 @@
     function twinkleSpots(cat, F) {
         const h = head(F);
         if (cat === 'glasses') return [{ x: F.eyeL.x - 20, y: F.eyeL.y - 16 }, { x: F.eyeR.x + 14, y: F.eyeR.y - 18 }];
-        if (cat === 'hats') return [{ x: h.x - 96, y: h.y - 40 }, { x: h.x + 104, y: h.y - 74 }, { x: h.x + 20, y: h.y - 150 }];
+        if (cat === 'hats' || cat === 'christmas' || cat === 'occasions') return [{ x: h.x - 96, y: h.y - 40 }, { x: h.x + 104, y: h.y - 74 }, { x: h.x + 20, y: h.y - 150 }];
         if (cat === 'animals') return [{ x: F.cheekL.x - 30, y: F.cheekL.y - 10 }, { x: F.cheekR.x + 34, y: F.cheekR.y - 24 }];
-        if (cat === 'face' || cat === 'holidays') return [{ x: F.faceL.x - 10, y: F.faceL.y - 60 }, { x: F.faceR.x + 6, y: F.faceR.y + 20 }];
+        if (cat === 'face') return [{ x: F.faceL.x - 10, y: F.faceL.y - 60 }, { x: F.faceR.x + 6, y: F.faceR.y + 20 }];
         return [{ x: h.x - 110, y: h.y + 10 }, { x: h.x + 112, y: h.y - 30 }];
     }
     function twinkles(g, cat, F, t, seed) {
@@ -3824,8 +5176,9 @@
     }
     /** Where a filter's burst starts on a face: over the head for hats, the eyes for glasses, else the nose. */
     function burstAt(f, F) {
-        if (f.cat === 'hats') return head(F);
-        if (f.cat === 'glasses') return { x: (F.eyeL.x + F.eyeR.x) / 2, y: (F.eyeL.y + F.eyeR.y) / 2 };
+        const styles = f.face.map(([name]) => ARRIVE[name] || 'pop');
+        if (f.cat === 'hats' || styles.includes('drop') || styles.includes('sprout')) return head(F);
+        if (f.cat === 'glasses' || styles[0] === 'slide') return { x: (F.eyeL.x + F.eyeR.x) / 2, y: (F.eyeL.y + F.eyeR.y) / 2 };
         return F.nose;
     }
     const EXIT = 0.28; // seconds the last filter takes to shrink away
@@ -4087,7 +5440,7 @@
     }
 
     // how a tile frames the drawn face: [face units across the tile's height, where the eyes sit]
-    const FRAME = { hats: [520, 0.62], animals: [470, 0.6], glasses: [330, 0.42], face: [380, 0.42], fun: [460, 0.56], holidays: [520, 0.62], looks: [400, 0.5] };
+    const FRAME = { hats: [520, 0.62], animals: [470, 0.6], glasses: [330, 0.42], face: [380, 0.42], fun: [460, 0.56], christmas: [520, 0.62], occasions: [520, 0.62], looks: [400, 0.5] };
     const scenes = {}, tileCanvas = canvasCache();
     function scene(w, h, open, fr) {
         const key = w + 'x' + h + ':' + open + ':' + fr.join();
@@ -4111,7 +5464,7 @@
 
     function thumb(c, key) {
         const f = key ? BY[key] : null, w = c.width, h = c.height, g = c.getContext('2d');
-        const open = (f && f.demoOpen) || 0, fr = FRAME[f ? f.cat : 'looks'] || FRAME.looks;
+        const open = (f && f.demoOpen) || 0, fr = (f && f.frame) || FRAME[f ? f.cat : 'looks'] || FRAME.looks;
         g.save();
         g.clearRect(0, 0, w, h);
         if (f && f.look && f.look.css && CAN_FILTER) g.filter = f.look.css;
