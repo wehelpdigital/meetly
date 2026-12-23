@@ -49,6 +49,12 @@
                 </li>
             @endforeach
         </ul>
+        @if (! $facebook)
+            <p class="mt-3 flex items-start gap-2 rounded-2xl bg-ink-50 px-4 py-3 text-sm text-ink-700 ring-1 ring-ink-100" data-other-channel>
+                <x-lucide-info class="mt-0.5 size-4 shrink-0 text-ink-500" />
+                <span><b class="text-ink-900">Going live on another of your channels?</b> Press <b>Connect another channel</b>, pick your Google account, then pick that channel on Google’s next screen (“Choose an account or brand account”). It then shows here and in Go live, where you tick the ones to go live on. If Google doesn’t list it, sign in with the Google account that owns that channel.</span>
+            </p>
+        @endif
         @if ($facebook && $accounts->contains(fn ($account) => $account->updated_at?->lt(\Illuminate\Support\Carbon::parse('2026-12-24'))))
             <p class="mt-3 flex items-start gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-ink-700 ring-1 ring-brand-100" data-reconnect-comments>
                 <x-lucide-message-square-text class="mt-0.5 size-4 shrink-0 text-brand-600" />
@@ -93,7 +99,7 @@
                     </div></li>
                 @else
                     <li class="flex gap-4"><span class="step">1</span><div class="min-w-0 flex-1">
-                        <b class="text-ink-900">Turn on live streaming for your channel.</b> Open {{ $link('https://www.youtube.com/features', 'youtube.com/features') }} and verify your phone number. The first time, YouTube can take up to 24 hours to switch it on.
+                        <b class="text-ink-900">Turn on live streaming for your channel.</b> Open {{ $link('https://www.youtube.com/features', 'youtube.com/features') }} and verify your phone number. Then, on that channel, open {{ $link('https://studio.youtube.com', 'YouTube Studio') }} and press <b>Create › Go live</b> once: that asks YouTube for live streaming. The first time, YouTube can take up to 24 hours to switch it on.
                     </div></li>
                     <li class="flex gap-4"><span class="step">2</span><div class="min-w-0 flex-1">
                         <b class="text-ink-900">Create a Google project.</b> Open {{ $link('https://console.cloud.google.com/projectcreate', 'console.cloud.google.com/projectcreate') }}, sign in with the Google account that has your channel, give the project any name and press <b>Create</b>. It is free.

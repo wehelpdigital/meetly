@@ -227,6 +227,20 @@ class StreamingSettingsTest extends TestCase
         $this->assertSame(['New name', 'fresh', null], [$page->fresh()->name, $page->fresh()->access_token, $page->fresh()->last_error]);
     }
 
+    public function test_youtube_lets_the_owner_pick_another_of_their_channels(): void
+    {
+        $host = $this->host();
+        StreamApp::factory()->for($host)->youtube()->create();
+
+        $this->actingAs($host)->get(route('streaming.index'))->assertDontSee('data-other-channel', false);
+        StreamDestination::factory()->for($host)->youtubeChannel()->create();
+        $this->get(route('streaming.index'))->assertSee('data-other-channel', false)->assertSee('Connect another channel');
+
+        $target = $this->get(route('streaming.connect', 'youtube'))->headers->get('Location');
+        parse_str((string) parse_url($target, PHP_URL_QUERY), $query);
+        $this->assertStringContainsString('select_account', $query['prompt'], 'Google asks which account and channel each time.');
+    }
+
     public function test_connecting_youtube_keeps_the_channel_with_its_lasting_access(): void
     {
         $host = $this->host();

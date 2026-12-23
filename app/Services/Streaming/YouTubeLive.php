@@ -484,7 +484,7 @@ final class YouTubeLive implements LivePlatform, ReadsComments, SchedulesLives
             in_array($reason, ['liveChatEnded', 'liveChatDisabled', 'liveChatNotFound'], true) => 'The live chat of this video is closed.',
             $reason === 'uploadLimitExceeded' => 'This channel has uploaded as many videos as YouTube allows for today. Try again tomorrow.',
             $reason === 'youtubeSignupRequired' => 'That Google account has no YouTube channel. Create one at youtube.com, then connect YouTube again.',
-            $reason === 'liveStreamingNotEnabled' => 'This channel can’t go live yet. Turn on live streaming at youtube.com/features (verify your phone number), wait up to 24 hours, then try again.',
+            $reason === 'liveStreamingNotEnabled' => 'YouTube hasn’t switched on live streaming for this channel yet. A verified phone alone doesn’t do it: on this channel, open YouTube Studio and press Create › Go live once to ask for it, then wait up to 24 hours (youtube.com/features then says Live streaming: Enabled). Meant another of your channels? Connect it in Settings › Live streaming.',
             $reason === 'accessNotConfigured' => 'YouTube Data API v3 is not switched on in your Google project. Switch it on, wait a few minutes, then try again.',
             in_array($reason, ['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRequestsExceedRateLimit'], true) => 'Your Google project has used up what YouTube allows for now. Try again later.',
             $response->status() === 401 => 'Google signed Meetly out of this channel. Connect YouTube again in Settings › Live streaming.',

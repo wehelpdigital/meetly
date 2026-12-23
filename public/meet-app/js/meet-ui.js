@@ -839,6 +839,7 @@
         M.micStream = null;
         M.micTrack = null;
         if (Meet.music.el) Meet.music.el.pause();
+        if (Meet.yt && Meet.yt.stop) Meet.yt.stop(); // music and sound effects from YouTube play in YouTube's own player
         Meet.applyMedia([]);
         $('mtEndTitle').textContent = title;
         $('mtEndText').textContent = (text || '') + (Meet.recorder.saving ? (text ? ' ' : '') + KEEP_TAB_OPEN : '');

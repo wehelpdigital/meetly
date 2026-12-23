@@ -21,6 +21,7 @@
     const Y = Meet.yt = {};
     const ID = /^[A-Za-z0-9_-]{11}$/;
     const isPaused = (m) => m.pausedAt !== undefined && m.pausedAt !== null;
+    let gone = false; // this person left, or the meeting ended: nothing from YouTube plays any more
 
     /** The video id in a YouTube link (watch, youtu.be, shorts, embed, live, music), or null. */
     Y.parse = function (text) {
@@ -194,7 +195,7 @@
     const mus = { p: null, cur: null, named: new Set() };
     /** The room's music when it comes from YouTube, else null (meet-media.js Meet.music.apply). */
     Y.music = function (m) {
-        mus.cur = m && Y.isId(m.yt) ? m : null;
+        mus.cur = !gone && m && Y.isId(m.yt) ? m : null;
         if (!mus.cur) {
             if (mus.p) hide(mus.p);
             return;
@@ -275,7 +276,7 @@
     const sfx = { p: null, timer: null, id: null };
     /** Plays a sound effect from YouTube: {yt, s: start seconds, e: end seconds, title}. */
     Y.sfx = function (x) {
-        if (!x || !Y.isId(x.yt)) return;
+        if (gone || !x || !Y.isId(x.yt)) return;
         const s = Math.max(0, Number(x.s) || 0);
         const e = Math.min(s + 60, Number(x.e) > s ? Number(x.e) : s + 15);
         if (!sfx.p) sfx.p = makePlayer('sfx');
@@ -295,4 +296,24 @@
         sfx.timer = setTimeout(() => hide(p), (e - s + 4) * 1000);
     };
 
+    // ------------------------------------------------------------------
+    // Leaving: the music and sound effects stop with the meeting (the end screen stays quiet)
+    // ------------------------------------------------------------------
+
+    /** Stops every YouTube player of the room for good: they go, with their cards (meet-ui.js, leaving). */
+    Y.stop = function () {
+        gone = true;
+        mus.cur = null;
+        clearTimeout(sfx.timer);
+        for (const p of [mus.p, sfx.p]) {
+            if (!p) continue;
+            clearTimeout(p.starting);
+            try {
+                if (p.ready) p.player.stopVideo();
+                if (p.player && p.player.destroy) p.player.destroy();
+            } catch (e) { /* already gone */ }
+            p.card.remove();
+        }
+        mus.p = sfx.p = null;
+    };
 })();
