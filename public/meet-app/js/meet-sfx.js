@@ -2,14 +2,17 @@
  * Meetly meeting room (ported from DS AXIS Meet): the meeting soundboard (window.Meet.SFX).
  *
  *   Meet.SFX                     every sound, in panel order:
- *                                { key: { label, icon, group: 'react'|'show'|'game'|'fun', seconds } }
+ *                                { key: { label, icon, group: 'react'|'show'|'game'|'fun', seconds, yt? } }
+ *                                yt: {id, s, e}: the sound is that part of a YouTube video, played by
+ *                                YouTube's own player for everyone (meet-youtube.js), so it is not
+ *                                in the recording or the live video; the others are made here
  *   Meet.SFX_GROUPS              the panel headings for those groups
  *   Meet.sfxBuffer(ctx, key)     the sound as a stereo AudioBuffer at ctx.sampleRate
  *                                (cached per key and rate; null for an unknown key)
  *   Meet.sfxSamples(key, rate)   the same sound as { left, right } Float32Arrays
  *   Meet.sfxPrewarm(ctx)         renders every sound in idle time, so the first press never stalls
  *
- * The host's clapping button and friends: played live and mixed into the recording.
+ * The host's clapping button and friends: the made ones are played live and mixed into the recording.
  * Everything is synthesised with plain math into Float32Arrays (no file, no network,
  * no licence). The noise is seeded per sound, so every play sounds exactly the same.
  * Each sound is normalised to about -1 dBFS peak with short fades at both ends.
@@ -24,11 +27,17 @@
     Meet.SFX_GROUPS = { react: 'Reactions', show: 'Show', game: 'Game', fun: 'Fun' };
 
     Meet.SFX = {
-        applause: { label: 'Applause', icon: '👏', group: 'react', seconds: 4.0 },
-        claps: { label: 'Small claps', icon: '🙌', group: 'react', seconds: 2.0 },
-        cheer: { label: 'Cheer', icon: '🥳', group: 'react', seconds: 3.2 },
+        applause: { label: 'Applause', icon: '👏', group: 'react', seconds: 12, yt: { id: 'ISpZC7ebJBo', s: 0, e: 12 } },
+        applause2: { label: 'Crowd applause', icon: '👏', group: 'react', seconds: 6, yt: { id: 'zsrWXMfEogY', s: 0, e: 6 } },
+        cheer: { label: 'Cheer', icon: '🥳', group: 'react', seconds: 12, yt: { id: 'yLNALmt6KFs', s: 0, e: 12 } },
         wow: { label: 'Wow', icon: '😮', group: 'react', seconds: 1.8 },
-        aww: { label: 'Aww', icon: '🥺', group: 'react', seconds: 1.8 },
+        aww: { label: 'Aww', icon: '🥺', group: 'react', seconds: 2, yt: { id: 'hL9bvUYncHs', s: 0, e: 2 } },
+        laugh: { label: 'Laugh', icon: '😂', group: 'react', seconds: 6, yt: { id: '-PfIVZDUsHU', s: 0, e: 6 } },
+        omg: { label: 'Oh my gaahd', icon: '😱', group: 'react', seconds: 6, yt: { id: 'vat9evW8G5M', s: 0, e: 6 } },
+        omg2: { label: 'OMG', icon: '🙀', group: 'react', seconds: 5, yt: { id: 'L6CMypl1q8I', s: 0, e: 5 } },
+        faah: { label: 'Faah', icon: '😩', group: 'react', seconds: 5, yt: { id: 'VP6eZu3SAak', s: 0, e: 5 } },
+        omaewa: { label: 'Omae wa mou…', icon: '💀', group: 'react', seconds: 7, yt: { id: '_eRowoKG71g', s: 0, e: 7 } },
+        xfiles: { label: 'X-Files thinking', icon: '👽', group: 'react', seconds: 15, yt: { id: 'sahAbxq8WPw', s: 0, e: 15 } },
 
         drumroll: { label: 'Drumroll', icon: '🥁', group: 'show', seconds: 3.2 },
         rimshot: { label: 'Ba-dum-tss', icon: '🤣', group: 'show', seconds: 1.6 },
@@ -365,52 +374,6 @@
         }
     }
 
-    /** One hand clap: a fast, filtered noise burst. */
-    function clap(tr, rnd, t0, amp, fc, pan, decay, shape) {
-        const rate = tr.rate;
-        const [s0, len] = span(tr, t0, decay * 7);
-        if (!len) return;
-        const a = new SVF(fc, 1.2 + shape * 1.6, rate);
-        const b = new SVF(fc * 2.3, 0.9, rate);
-        const pg = panLR(pan), gl = pg[0] * amp, gr = pg[1] * amp;
-        const atk = 0.0006 * rate, dec = Math.exp(-1 / (decay * rate));
-        const bright = 0.3 + 0.45 * shape;
-        const L = tr.L, R = tr.R;
-        let env = 1;
-        for (let i = 0; i < len; i++) {
-            const x = rnd() * 2 - 1;
-            a.run(x);
-            b.run(x);
-            const y = (a.bp + b.bp * bright + x * 0.08) * env * (i < atk ? i / atk : 1);
-            env *= dec;
-            L[s0 + i] += y * gl;
-            R[s0 + i] += y * gr;
-        }
-    }
-
-    /** A crowd clapping: o = { people, t0, swell, holdUntil, end, gain, width, fcMin, fcMax, rateMin, rateMax }. */
-    function crowdClaps(tr, rnd, o) {
-        for (let p = 0; p < o.people; p++) {
-            const dist = rnd(); // 0 near … 1 at the back
-            const pan = (rnd() * 2 - 1) * o.width;
-            const fc = (o.fcMin + rnd() * (o.fcMax - o.fcMin)) * (1 - 0.22 * dist);
-            const decay = 0.0045 + rnd() * 0.006 + dist * 0.004;
-            const gain = o.gain * (1 - 0.6 * dist) * (0.6 + 0.4 * rnd());
-            const hz = o.rateMin + rnd() * (o.rateMax - o.rateMin);
-            const start = o.t0 + Math.pow(rnd(), 1.7) * o.swell;
-            const stop = o.holdUntil + Math.pow(rnd(), 0.8) * (o.end - o.holdUntil);
-            const shape = rnd();
-            let t = start;
-            while (t < stop) {
-                const into = clamp((t - start) / 0.4, 0, 1);
-                const left = clamp((stop - t) / 0.7, 0, 1);
-                const env = (0.35 + 0.65 * into) * (0.25 + 0.75 * left);
-                clap(tr, rnd, t, gain * env * (0.75 + 0.25 * rnd()), fc * (0.92 + 0.16 * rnd()), pan, decay, shape);
-                t += (1 + (1 - left) * 0.35) / hz * (0.93 + 0.14 * rnd());
-            }
-        }
-    }
-
     /**
      * One voice through three formant filters.
      * v = { t0, dur, f0, offset (semitones), fscale, pitch(u), formants(u), vib, breath,
@@ -472,32 +435,6 @@
                 amp: 0.55 + rnd() * 0.45,
                 pan: (rnd() * 2 - 1) * o.width,
             });
-        }
-    }
-
-    /** A crowd's roar: wide noise bands that sweep (o.bands = [[from, to, q, gain], ...]). */
-    function roar(tr, rnd, t0, dur, o) {
-        const rate = tr.rate;
-        const [s0, len] = span(tr, t0, dur);
-        if (!len) return;
-        const L = tr.L, R = tr.R;
-        for (const band of o.bands) {
-            const fl = new SVF(), fr = new SVF();
-            const wob = rnd() * TAU, wobHz = 1.5 + rnd() * 2;
-            let env = 0;
-            for (let i = 0; i < len; i++) {
-                if ((i & 31) === 0) {
-                    const u = i / len, t = i / rate;
-                    const f = band[0] * Math.pow(band[1] / band[0], smooth(u * 1.4)) * (1 + 0.08 * Math.sin(TAU * wobHz * t + wob));
-                    fl.set(f, band[2], rate);
-                    fr.set(f * 1.03, band[2], rate);
-                    env = smooth(t / o.rise) * smooth((dur - t) / o.fall) * band[3];
-                }
-                fl.run(rnd() * 2 - 1);
-                fr.run(rnd() * 2 - 1);
-                L[s0 + i] += fl.bp * env;
-                R[s0 + i] += fr.bp * env;
-            }
         }
     }
 
@@ -727,71 +664,6 @@
 
     // ---- react -------------------------------------------------------
 
-    GEN.applause = function (tr, rnd) {
-        const claps = tr.layer();
-        crowdClaps(claps, rnd, {
-            people: 52, t0: 0.006, swell: 0.6, holdUntil: 1.9, end: 3.5, gain: 1, width: 0.95,
-            fcMin: 850, fcMax: 2300, rateMin: 3.4, rateMax: 5.8,
-        });
-        tr.mix(claps, 1);
-        reverb(tr, { size: 0.82, damp: 0.35, wet: 0.55, pre: 0.012 });
-    };
-
-    GEN.claps = function (tr, rnd) {
-        crowdClaps(tr, rnd, {
-            people: 7, t0: 0.006, swell: 0.14, holdUntil: 1.1, end: 1.7, gain: 1, width: 0.7,
-            fcMin: 950, fcMax: 2100, rateMin: 3.8, rateMax: 5.2,
-        });
-        reverb(tr, { size: 0.45, damp: 0.45, wet: 0.3, pre: 0.006, scale: 0.7 });
-    };
-
-    GEN.cheer = function (tr, rnd) {
-        const voices = tr.layer();
-        const shapes = [
-            { // "woo!"
-                pitch: (u) => keyed([[0, -7], [0.16, 0], [0.7, 1.2], [1, -7]], u),
-                formants: vowelPath([[0, V.w], [0.14, V.u], [0.8, V.u], [1, V.o]]),
-            },
-            { // "yeah!"
-                pitch: (u) => keyed([[0, -3], [0.12, 1], [0.5, 1], [1, -5]], u),
-                formants: vowelPath([[0, V.i], [0.15, V.e], [0.35, V.ae], [1, V.ae]]),
-            },
-            { // "aaah!"
-                pitch: (u) => keyed([[0, -4], [0.1, 0], [0.6, 0.5], [1, -4]], u),
-                formants: vowelPath([[0, V.ao], [0.12, V.a], [1, V.a]]),
-            },
-        ];
-        for (let k = 0; k < 30; k++) {
-            const female = rnd() < 0.45;
-            const shape = shapes[[0, 0, 0, 1, 1, 2][Math.floor(rnd() * 6)]];
-            const t0 = 0.03 + Math.pow(rnd(), 1.5) * 0.5;
-            const dur = Math.min(2.95 - t0, 1.1 + rnd() * 1.5);
-            voice(voices, rnd, {
-                t0, dur,
-                f0: female ? 300 + rnd() * 200 : 170 + rnd() * 120,
-                fscale: (female ? 1.17 : 1) * (0.95 + rnd() * 0.1),
-                pitch: shape.pitch, formants: shape.formants,
-                vib: 0.2 + rnd() * 0.3, breath: 0.3 + rnd() * 0.25,
-                attack: 0.05 + rnd() * 0.08, release: 0.25 + rnd() * 0.3,
-                amp: 0.5 + rnd() * 0.5, pan: (rnd() * 2 - 1) * 0.92,
-            });
-        }
-        const noiseBed = tr.layer();
-        roar(noiseBed, rnd, 0.02, 3.0, {
-            rise: 0.25, fall: 0.9,
-            bands: [[500, 900, 2.5, 1], [900, 1700, 2.5, 0.8], [1800, 2600, 2, 0.5], [3000, 3800, 1.5, 0.3]],
-        });
-        const claps = tr.layer();
-        crowdClaps(claps, rnd, {
-            people: 34, t0: 0.12, swell: 0.4, holdUntil: 1.8, end: 2.9, gain: 1, width: 0.95,
-            fcMin: 900, fcMax: 2300, rateMin: 3.6, rateMax: 5.6,
-        });
-        tr.mixRms(voices, 1);
-        tr.mixRms(noiseBed, 0.38);
-        tr.mixRms(claps, 0.55);
-        reverb(tr, { size: 0.85, damp: 0.35, wet: 0.5, pre: 0.015 });
-    };
-
     GEN.wow = function (tr, rnd) {
         crowd(tr, rnd, {
             count: 24, t0: 0.01, t0Spread: 0.12, dur: 1.65, durSpread: 0.15,
@@ -799,17 +671,6 @@
             pitch: (u) => keyed([[0, -1.5], [0.32, 3], [1, -3.5]], u),
             formants: vowelPath([[0, V.u], [0.5, V.u], [1, V.o]]),
             vib: 0.14, breath: 0.22, attack: 0.14, release: 0.4, width: 0.9,
-        });
-        reverb(tr, { size: 0.8, damp: 0.35, wet: 0.45, pre: 0.012 });
-    };
-
-    GEN.aww = function (tr, rnd) {
-        crowd(tr, rnd, {
-            count: 24, t0: 0.01, t0Spread: 0.1, dur: 1.65, durSpread: 0.15,
-            male: [140, 190], female: [250, 330], pitchSpread: 1.2,
-            pitch: (u) => keyed([[0, 1.5], [0.12, 2.2], [1, -6.5]], u),
-            formants: vowelPath([[0, V.a], [0.55, V.ao], [1, V.o]]),
-            vib: 0.16, breath: 0.24, attack: 0.1, release: 0.45, width: 0.9,
         });
         reverb(tr, { size: 0.8, damp: 0.35, wet: 0.45, pre: 0.012 });
     };
@@ -1303,7 +1164,7 @@
     };
 
     // How long the end fade is (most sounds have died away; these are still ringing)
-    const FADE_OUT = { applause: 0.45, cheer: 0.4, gong: 0.7, suspense: 0.08, crickets: 0.3, drumroll: 0.35, tada: 0.25, fanfare: 0.25, bell: 0.3, sparkle: 0.3 };
+    const FADE_OUT = { gong: 0.7, suspense: 0.08, crickets: 0.3, drumroll: 0.35, tada: 0.25, fanfare: 0.25, bell: 0.3, sparkle: 0.3 };
 
     // ------------------------------------------------------------------
     // Rendering, caching
@@ -1352,7 +1213,8 @@
         return { left: tr.L, right: tr.R };
     }
 
-    const known = (key) => typeof key === 'string' && own(Meet.SFX, key) && own(GEN, key);
+    /** A sound made here (one from YouTube has no samples). */
+    const known = (key) => typeof key === 'string' && own(Meet.SFX, key) && !Meet.SFX[key].yt && own(GEN, key);
     const buffers = new Map();
     const samples = new Map();
 

@@ -286,7 +286,7 @@
 <div class="mt-unlock" id="mtUnlock" hidden><button type="button" class="btn btn-primary btn-lg"><i class="bx bx-volume-full"></i>Tap to turn on sound</button></div>
 
 <script>window.MEET = @json($config);</script>
-@foreach (['studio-core', 'studio-render', 'studio-fx', 'studio-stickers', 'studio-decor', 'studio-calendar', 'studio-occasions'] as $file)
+@foreach (['studio-core', 'studio-render', 'studio-fx', 'studio-stickers', 'studio-decor', 'studio-fun', 'studio-calendar', 'studio-occasions'] as $file)
 <script src="{{ $v('studio-app/js/' . $file . '.js') }}"></script>
 @endforeach
 {{-- decks made in Meetly: their slides are drawn on the stage by deck-render.js (meet-decks.js) --}}

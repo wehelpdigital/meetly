@@ -13,7 +13,7 @@
     $v = fn (string $path) => \App\Services\Media\MediaStorage::versioned($path);
     $scripts = [
         'studio-app/js/studio-core.js', 'studio-app/js/studio-render.js', 'studio-app/js/studio-fx.js', 'studio-app/js/studio-stickers.js',
-        'studio-app/js/studio-decor.js', 'studio-app/js/studio-calendar.js', 'studio-app/js/studio-occasions.js', 'studio-app/js/studio-grade.js',
+        'studio-app/js/studio-decor.js', 'studio-app/js/studio-fun.js', 'studio-app/js/studio-calendar.js', 'studio-app/js/studio-occasions.js', 'studio-app/js/studio-grade.js',
         'studio-app/js/studio-layers.js', 'studio-app/js/studio-media.js', 'studio-app/js/studio-sound.js', 'studio-app/js/studio-export.js',
         'studio-app/js/studio-beats.js', 'meet-app/js/meet-cloud.js', 'meet-app/js/meet-online.js', 'studio-app/js/studio-editor.js', 'studio-app/js/studio-timeline.js',
         'studio-app/js/studio-panels.js', 'studio-app/js/studio-inspector.js',

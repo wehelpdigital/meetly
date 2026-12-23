@@ -1380,7 +1380,9 @@
      * all shared one speaker.
      */
     const SFX_LOOK = {
-        applause: ['bxs-hand', '#f59e0b'], claps: ['bxs-like', '#fbbf24'], cheer: ['bxs-party', '#ec4899'], wow: ['bxs-shocked', '#8b5cf6'], aww: ['bxs-donate-heart', '#f472b6'],
+        applause: ['bxs-hand', '#f59e0b'], applause2: ['bxs-like', '#fbbf24'], cheer: ['bxs-party', '#ec4899'], wow: ['bxs-shocked', '#8b5cf6'], aww: ['bxs-donate-heart', '#f472b6'],
+        laugh: ['bxs-laugh', '#facc15'], omg: ['bxs-dizzy', '#fb7185'], omg2: ['bxs-upside-down', '#f97316'], faah: ['bxs-tired', '#a3a3a3'],
+        omaewa: ['bxs-skull', '#e5e7eb'], xfiles: ['bxs-ghost', '#4ade80'],
         drumroll: ['bx-equalizer', '#ef4444'], rimshot: ['bxs-wink-smile', '#f97316'], tada: ['bxs-star', '#eab308'], fanfare: ['bxs-crown', '#f59e0b'], gong: ['bxs-bell-ring', '#d97706'],
         bell: ['bxs-bell', '#dc2626'], suspense: ['bxs-hide', '#6366f1'], whoosh: ['bx-wind', '#38bdf8'], sparkle: ['bxs-magic-wand', '#a855f7'],
         correct: ['bxs-check-circle', '#22c55e'], wrong: ['bxs-x-circle', '#ef4444'], levelup: ['bxs-up-arrow-circle', '#10b981'], coin: ['bxs-coin', '#eab308'],
@@ -1412,7 +1414,9 @@
         const list = sfxList();
         const custom = customSfx();
         const heads = Object.assign({ react: 'Reactions', show: 'Show', game: 'Game show', fun: 'Fun', basic: 'Basic' }, Meet.SFX_GROUPS || {});
-        const btn = (s) => '<button type="button" class="mt-sfx" data-sfx="' + esc(s.key) + '" title="' + esc(s.label) + '">' + sfxIcon(s.key) + '<span>' + esc(s.label) + '</span></button>';
+        const fromYt = (s) => !!(Meet.SFX && Meet.SFX[s.key] && Meet.SFX[s.key].yt);
+        const btn = (s) => '<button type="button" class="mt-sfx" data-sfx="' + esc(s.key) + '" title="' + esc(s.label + (fromYt(s) ? ' (plays from YouTube: everyone here hears it; it is not in the recording or the live video)' : '')) + '">' + sfxIcon(s.key)
+            + '<span>' + esc(s.label) + '</span>' + (fromYt(s) ? '<i class="bx bxl-youtube mt-sfx-ytmark" aria-label="from YouTube"></i>' : '') + '</button>';
         let html = '';
         for (const g of Array.from(new Set(list.map((s) => s.group)))) {
             const label = heads[g] && typeof heads[g] === 'object' ? heads[g].label : heads[g] || g;
@@ -1519,6 +1523,15 @@
         if (!b || !entered) return;
         if (!sfxAllowed()) return;
         const key = b.dataset.sfx || null, url = b.dataset.sfxUrl || null;
+        const def = key && Meet.SFX && Meet.SFX[key];
+        if (def && def.yt) {
+            // a reaction from YouTube: everyone's YouTube player plays that part of the video
+            if (!Meet.yt) return;
+            const x = { yt: def.yt.id, s: def.yt.s, e: def.yt.e, title: def.label };
+            Meet.yt.sfx(x);
+            Meet.rtc.broadcast(Object.assign({ t: 'sfx', key, name: Meet.me.name }, x));
+            return;
+        }
         Meet.audio.playSfx(key || { url }, 0.9);
         Meet.rtc.broadcast({ t: 'sfx', key, url, name: Meet.me.name });
     });
@@ -2119,8 +2132,16 @@
                 + '<optgroup label="Coming up">' + sorted.map(({ o, w }) => '<option value="' + esc(o.key) + '">' + esc(o.name) + (w ? ' · ' + esc(w.text) : '') + '</option>').join('') + '</optgroup>'
                 + '<optgroup label="Any day">' + anyDay.map((o) => '<option value="' + esc(o.key) + '">' + esc(o.name) + '</option>').join('') + '</optgroup>'
                 + '</select><button class="btn btn-primary" type="button" data-occ="all">Apply</button><button class="btn btn-outline-light" type="button" data-occ="greet" title="Only the greeting">Greet</button></div><div class="mt-note" id="mtOccNote"></div>';
+            // the falling things, in folds by situation (Funny faces, Food, Christmas & cold...)
             const fx = Object.keys(R.FX).filter((k) => R.FX[k].group === 'particles');
-            occ += '<label class="form-label small mt-2">Falling & floating things</label><div class="mt-chips">' + fx.map((k) => '<button type="button" class="mt-chip2" data-fx="' + esc(k) + '">' + esc(R.FX[k].label) + '</button>').join('') + '</div>';
+            const sits = R.SITUATIONS || {};
+            const bySit = {};
+            for (const k of fx) {
+                const s = sits[R.FX[k].sit] ? R.FX[k].sit : '';
+                (bySit[s] = bySit[s] || []).push(k);
+            }
+            occ += '<label class="form-label small mt-2">Falling & floating things</label><div class="mt-fxsits">' + [...Object.keys(sits), ''].filter((s) => bySit[s]).map((s) => '<details class="mt-fxsit"><summary>' + esc(s ? sits[s] : 'More') + ' <span class="mt-fxsit-n" data-fxsit-n></span></summary><div class="mt-chips">'
+                + bySit[s].map((k) => '<button type="button" class="mt-chip2" data-fx="' + esc(k) + '">' + esc(R.FX[k].label) + '</button>').join('') + '</div></details>').join('') + '</div>';
             occ += '<label class="form-label small mt-2">Animated frame</label><select class="form-select form-select-sm" id="mtFrameSel"><option value="">No frame</option>'
                 + Object.keys(R.FRAME_CATS).map((cat) => '<optgroup label="' + esc(R.FRAME_CATS[cat]) + '">' + Object.values(R.FRAMES).filter((f) => f.cat === cat).map((f) => '<option value="' + esc(f.key) + '">' + esc(f.label) + '</option>').join('') + '</optgroup>').join('') + '</select>';
             occ += '<button class="btn btn-sm btn-outline-danger w-100 mt-2" type="button" data-clear-fx="1"><i class="bx bx-eraser"></i> Clear all effects</button>';
@@ -2135,7 +2156,7 @@
             + '<label class="form-label small mt-2 mb-1"><i class="bx bxl-youtube"></i> A sound from YouTube</label><input class="form-control form-control-sm mb-1" id="mtSfxYt" placeholder="Paste a YouTube link" autocomplete="off">'
             + '<div class="input-group input-group-sm mb-1"><span class="input-group-text">From</span><input class="form-control" id="mtSfxYtS" placeholder="0:00" value="0:00" inputmode="numeric"><span class="input-group-text">to</span><input class="form-control" id="mtSfxYtE" placeholder="0:08" value="0:08" inputmode="numeric"></div>'
             + '<div class="input-group input-group-sm"><input class="form-control" id="mtSfxYtN" placeholder="Its name on the board" maxlength="40"><button class="btn btn-outline-light" type="button" data-sfx-yt-add="1"><i class="bx bx-plus"></i> Add</button></div>'
-            + '<div class="small text-secondary mt-1">At most a minute. Everyone hears it from YouTube; it is not in the recording.</div>'
+            + '<div class="small text-secondary mt-1">At most a minute. Everyone hears it from YouTube; it is not in the recording. Sounds marked <i class="bx bxl-youtube"></i> on the board play from YouTube too.</div>'
             + (isAdmin && Studio.routes && Studio.routes.musicSearch ? '<div class="input-group input-group-sm mt-2"><input class="form-control" id="mtSfxQ" placeholder="Find more sounds (e.g. laugh, wow, applause)"><button class="btn btn-outline-light" type="button" id="mtSfxFind"><i class="bx bx-search"></i></button></div><div id="mtSfxResults" class="mt-results"></div>' : '');
 
         // music
@@ -2410,6 +2431,11 @@
         const activeFx = new Set();
         for (const it of sc.overlays || []) if (it.type === 'fx' && !it.pack && R && R.end(it) > Meet.stageT() + 0.2) Object.keys(it.fx || {}).forEach((k) => activeFx.add(k));
         qsa('[data-fx]', box).forEach((b) => b.classList.toggle('active', activeFx.has(b.dataset.fx)));
+        qsa('details.mt-fxsit', box).forEach((d) => {
+            const on = d.querySelectorAll('[data-fx].active').length;
+            const n = d.querySelector('[data-fxsit-n]');
+            if (n) n.textContent = on ? on + ' on' : '';
+        });
         const fr = (sc.overlays || []).find((it) => it.type === 'frame' && !it.pack && R && R.end(it) > Meet.stageT() + 0.2);
         const fs = $('mtFrameSel');
         if (fs && document.activeElement !== fs) fs.value = fr ? fr.frame.key : '';
