@@ -127,7 +127,8 @@ class StreamingSettingsTest extends TestCase
         $host = $this->host();
         StreamApp::factory()->for($host)->create();
 
-        $this->actingAs($host)->get(route('streaming.index'))->assertDontSee('data-connect-videos', false);
+        $this->actingAs($host)->get(route('streaming.index'))->assertDontSee('data-connect-videos', false)
+            ->assertSeeInOrder(['pages_manage_engagement', 'data-live-feature', 'Live Video API', 'data-video-permission'], false);
         StreamDestination::factory()->for($host)->facebookPage()->create();
         $this->get(route('streaming.index'))->assertSee('data-connect-videos', false);
 

@@ -75,8 +75,9 @@
                         <b class="text-ink-900">Say what it is for.</b> Under <b>Use cases</b> choose <b>Manage everything on your Page</b>. Under <b>Business</b> choose <b>I don’t want to connect a business portfolio yet</b>. Go on to the end and press <b>Go to dashboard</b>.
                     </div></li>
                     <li class="flex gap-4"><span class="step">4</span><div class="min-w-0 flex-1">
-                        <b class="text-ink-900">Add these permissions.</b> In the dashboard open <b>Use cases</b>, press <b>Customize</b>, and in the list of permissions add each of these that is not added yet:
+                        <b class="text-ink-900">Add these permissions and the Live Video API.</b> In the dashboard open <b>Use cases</b>, press <b>Customize</b>, and in its list add each of these that is not added yet:
                         <span class="mt-1.5 flex flex-wrap gap-1.5">@foreach (\App\Services\Streaming\FacebookLive::SCOPES as $scope)<code class="rounded-lg bg-ink-50 px-2 py-0.5 font-mono text-xs text-ink-900 ring-1 ring-ink-200">{{ $scope }}</code>@endforeach</span>
+                        <span class="mt-2 block text-ink-600" data-live-feature>Also add the feature <b class="text-ink-900">Live Video API</b> from the same list. It is what lets Meetly start the live video on your Page.</span>
                         <span class="mt-2 block text-ink-600" data-video-permission><b class="text-ink-900">To post videos from the Video editor on your Page too</b> (going live doesn’t need this): press <b>Add use case</b>, add <b>Access the Live Video API</b>, and add <code class="font-mono text-xs">publish_video</code> in it. Once connected, press <b>Allow posting videos</b>. If Facebook doesn’t offer that use case, skip it.</span>
                     </div></li>
                     <li class="flex gap-4"><span class="step">5</span><div class="min-w-0 flex-1">
