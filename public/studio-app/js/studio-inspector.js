@@ -87,7 +87,7 @@
         return group('Layer', '<div class="ed-two"><button type="button" class="ed-btn" data-act="up"' + (can.up ? '' : ' disabled') + '>' + ic('bring-to-front') + 'Forward</button><button type="button" class="ed-btn" data-act="down"' + (can.down ? '' : ' disabled') + '>' + ic('send-to-back') + 'Back</button></div>' + (isPic(item) ? act('to-main', 'clapperboard', 'Make it part of the main video', 'is-wide') : ''));
     }
 
-    const crop = () => group('Crop', '<div class="ed-field"><span>Shape</span><div class="ed-seg" data-crop>' + [['0', 'Whole'], ['1', '1:1'], ['1.7778', '16:9'], ['0.5625', '9:16'], ['0.8', '4:5']].map(([v, l]) => '<button type="button" data-v="' + v + '">' + l + '</button>').join('') + '</div></div>'
+    const crop = (main) => group('Crop', (main ? '' : hint('Easier: press Crop it above, or double-click the picture, and drag its edges.')) + '<div class="ed-field"><span>Shape</span><div class="ed-seg" data-crop>' + [['0', 'Whole'], ['1', '1:1'], ['1.7778', '16:9'], ['0.5625', '9:16'], ['0.8', '4:5']].map(([v, l]) => '<button type="button" data-v="' + v + '">' + l + '</button>').join('') + '</div></div>'
         + ['l:Left', 'r:Right', 't:Top', 'b:Bottom'].map((x) => slide(x.slice(2), 'crop.' + x[0], 0, 0.9, 0.005, 0, 'pct')).join(''));
 
     const FONTS = () => Object.fromEntries([['', 'As the look'], ...(C.fonts || []).map((f) => [f, f])]);
@@ -160,8 +160,9 @@
 
     function clip(item, track) {
         const main = track.type === 'main', m = E.media(item);
-        return (main ? '' : group('Look', pick('Cut to a shape', 'mask', Object.assign({ '': 'None' }, names(R.MASKS)), '') + slide('Round corners', 'radius', 0, 1, 0.01, 0, 'pct') + slide('Border', 'border.w', 0, 40, 1, 0) + (item.border && item.border.w > 0 ? color('Border colour', 'border.color', '#ffffff') : '') + check('Shadow', 'shadow') + pick('Blend', 'blend', R.BLENDS, 'normal')))
-            + place(item, main) + crop() + timing(item, main)
+        const cropping = E.cropping() === item.id;
+        return (main ? '' : group('Look', act(cropping ? 'crop-off' : 'crop-on', cropping ? 'check' : 'crop', cropping ? 'Done cropping' : 'Crop it', 'is-wide' + (cropping ? ' is-main' : ''), 'Cut away the parts you do not want to show (or double-click it on the picture)') + pick('Cut to a shape', 'mask', Object.assign({ '': 'None' }, names(R.MASKS)), '') + slide('Round corners', 'radius', 0, 1, 0.01, 0, 'pct') + slide('Border', 'border.w', 0, 40, 1, 0) + (item.border && item.border.w > 0 ? color('Border colour', 'border.color', '#ffffff') : '') + check('Shadow', 'shadow') + pick('Blend', 'blend', R.BLENDS, 'normal')))
+            + place(item, main) + crop(main) + timing(item, main)
             + (main && item.type === 'video' ? group('Do more', act('freeze', 'snowflake', 'Freeze this moment', 'is-wide', 'The picture at the playhead stands still for 3 seconds') + (m && m.hasAudio ? act('silences', 'audio-waveform', 'Cut out silences', 'is-wide') : '')) : '') + layer(item, track);
     }
 
@@ -398,7 +399,7 @@
     }
 
     const ACTS = {
-        dup: () => E.duplicate(), del: () => E.remove(), left: () => E.turn(-90), right: () => E.turn(90), up: () => E.layerStep(-1), down: () => E.layerStep(1), 'to-layer': () => E.toLayer(), 'to-main': () => E.toMain(),
+        dup: () => E.duplicate(), del: () => E.remove(), left: () => E.turn(-90), right: () => E.turn(90), up: () => E.layerStep(-1), down: () => E.layerStep(1), 'to-layer': () => E.toLayer(), 'to-main': () => E.toMain(), 'crop-on': () => E.cropStart(), 'crop-off': () => E.cropDone(),
         freeze: () => E.freeze(3), silences: () => ui.silences(), detach: () => E.detach(), attach: () => E.attach(), filters: () => P.show('filters'), effects: () => P.show('effects'),
         fxall: (i) => E.change(() => delete i.on),
         fxclip: (i) => {

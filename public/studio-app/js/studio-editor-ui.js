@@ -98,7 +98,7 @@
         const list = [
             ['scissors', 'Cut here', 'S', () => E.split()], ['copy', 'Copy', 'Ctrl C', () => E.copy()], ['clipboard', 'Paste', 'Ctrl V', () => E.paste()], ['copy-plus', 'Duplicate', 'Ctrl D', () => E.duplicate()], null,
             !many && item.type !== 'sfx' && item.type !== 'audio' ? ['paintbrush', 'Copy its look', '', () => E.copyStyle()] : 0, E.canPasteStyle() ? ['paint-roller', 'Paste the look', '', () => E.pasteStyle()] : 0,
-            !many && pic && track.type === 'main' ? ['layers', 'Put it on top of the video', '', () => E.toLayer()] : 0, !many && pic && track.type === 'overlay' ? ['clapperboard', 'Make it part of the main video', '', () => E.toMain()] : 0,
+            !many && pic && track.type === 'main' ? ['layers', 'Put it on top of the video', '', () => E.toLayer()] : 0, !many && pic && item.box && !track.locked ? ['crop', 'Crop it', 'Double-click', () => E.cropStart()] : 0, !many && pic && track.type === 'overlay' ? ['clapperboard', 'Make it part of the main video', '', () => E.toMain()] : 0,
             !many && track.type === 'overlay' && E.layerMoves(item, track).up ? ['bring-to-front', 'Bring forward', '', () => E.layerStep(-1)] : 0, !many && track.type === 'overlay' && E.layerMoves(item, track).down ? ['send-to-back', 'Send back', '', () => E.layerStep(1)] : 0,
             E.picked().some((x) => E.canDetach(x.item)) ? ['unplug', 'Detach audio', '', () => E.detach()] : 0,
             !many && E.detachedOf(item).clips.length && (item.type === 'audio' || E.detachedOf(item).sounds.length) ? ['link', 'Attach audio again', '', () => E.attach()] : 0,
@@ -141,7 +141,8 @@
             + btn('edExport', 'download', 'Save video', 'Make the finished video', 'ed-btn is-main') + '</header>'
             + '<div class="ed-main"><nav class="ed-tabs" role="tablist" aria-label="Things to add">' + Object.entries(P.TABS).map(([k, [l, i]]) => '<button type="button" role="tab" data-tab="' + k + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '</nav>'
             + '<aside class="ed-panel" id="edPanel" aria-label="Things to add"></aside>'
-            + '<section class="ed-mid"><div class="ed-stage" id="edStage"><div class="ed-box" id="edBox"><canvas id="edCanvas" width="1920" height="1080"></canvas><canvas id="edGuides"></canvas><div id="edHandles"></div></div><div id="edRead" class="ed-read" hidden></div></div>'
+            + '<section class="ed-mid"><div class="ed-stage" id="edStage"><div class="ed-box" id="edBox"><canvas id="edCanvas" width="1920" height="1080"></canvas><canvas id="edGuides"></canvas><div id="edHandles"></div></div><div id="edRead" class="ed-read" hidden></div>'
+            + '<div id="edCropBar" class="ed-cropbar" hidden>' + ic('crop') + '<span>Drag the edges to cut parts away. Drag inside to move the picture.</span><button type="button" class="ed-btn is-small" data-cropbar="whole">Whole picture</button><button type="button" class="ed-btn is-small is-main" data-cropbar="done">' + ic('check') + 'Done</button></div></div>'
             + '<div class="ed-transport"><span class="tc" id="edTime">0:00.0 / 0:00.0</span><span class="sp"></span>' + btn('edPrev', 'skip-back', '', 'To the last cut (↑)') + btn('edBack', 'chevron-left', '', 'One frame back (←)') + btn('edPlay', 'play', '', 'Play (Space)', 'ed-play') + btn('edFwd', 'chevron-right', '', 'One frame on (→)') + btn('edNext', 'skip-forward', '', 'To the next cut (↓)')
             + '<span class="sp"></span>' + btn('edBefore', 'square-split-horizontal', '', 'Hold: the video without filters and effects') + btn('edSnapPic', 'camera', 'Take a picture', 'Save the picture at the playhead (P)') + btn('edFull', 'maximize', '', 'Full screen (F)') + '</div></section>'
             + '<aside class="ed-ins" id="edIns" aria-label="Settings"></aside></div>'
@@ -1054,7 +1055,7 @@
     // ------------------------------------------------------------------
 
     function help() {
-        const keys = [['Space', 'Play or pause'], ['S', 'Cut at the playhead'], ['Delete', 'Delete what is selected'], ['Ctrl Z / Ctrl Y', 'Undo / redo'], ['Q / W', 'Cut off everything before / after the playhead'], ['I / O', 'Mark where a part starts / ends'], ['← →', 'One frame (with Shift: one second)'], ['↑ ↓', 'To the last / next cut'], ['Ctrl C, Ctrl V, Ctrl D', 'Copy, paste, duplicate'], ['Shift click', 'Select several'], ['M', 'Marker'], ['+ − or Ctrl wheel', 'Zoom the timeline'], ['Shift Z', 'The whole video in view'], ['F', 'Full screen'], ['P', 'Take a picture (saved where your videos are saved)'], ['Alt while dragging', 'Without sticking to edges']];
+        const keys = [['Space', 'Play or pause'], ['S', 'Cut at the playhead'], ['Double-click', 'A picture or video on top: crop it (Enter or Esc when done)'], ['Delete', 'Delete what is selected'], ['Ctrl Z / Ctrl Y', 'Undo / redo'], ['Q / W', 'Cut off everything before / after the playhead'], ['I / O', 'Mark where a part starts / ends'], ['← →', 'One frame (with Shift: one second)'], ['↑ ↓', 'To the last / next cut'], ['Ctrl C, Ctrl V, Ctrl D', 'Copy, paste, duplicate'], ['Shift click', 'Select several'], ['M', 'Marker'], ['+ − or Ctrl wheel', 'Zoom the timeline'], ['Shift Z', 'The whole video in view'], ['F', 'Full screen'], ['P', 'Take a picture (saved where your videos are saved)'], ['Alt while dragging', 'Without sticking to edges']];
         ui.dialog('<h2>How it works</h2><ol class="ed-how"><li><b>Open a video.</b> It lands on the bottom row of pictures, the <i>main video</i>. Clips there play one after another.</li>'
             + '<li><b>Cut.</b> Put the red line where you want and press <b>Cut</b>. Click the part you don’t want and press <b>Delete</b>: the rest closes up. Or pull the ends of a clip.</li>'
             + '<li><b>Add things on top.</b> Texts, stickers, pictures, a second video or a blur go on rows <i>above</i> the video. The higher the row, the more on top. Drag them on the picture to place them.</li>'
@@ -1078,6 +1079,7 @@
                 e.preventDefault();
                 fn();
             };
+            if (E.cropping() && (k === 'Escape' || k === 'Enter') && !mod) return run(E.cropDone);
             if (mod) {
                 if (k === 'z') return run(e.shiftKey ? E.redo : E.undo);
                 if (k === 'y') return run(E.redo);

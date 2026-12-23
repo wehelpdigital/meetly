@@ -716,12 +716,179 @@
         view.t = st.time;
         // right at the end the last picture stays
         const at = Math.min(st.time, Math.max(0, E.length() - 0.001));
-        R.renderFrame(ctx2d, E.before ? E.before(st.p) : st.p, at, view);
+        const crop = cropView();
+        try {
+            R.renderFrame(ctx2d, E.before ? E.before(st.p) : st.p, at, view);
+        } finally {
+            if (crop) crop.restore();
+        }
+        cropNow = crop ? crop.g : null;
+        if (crop) {
+            cropShade(ctx2d, crop.g);
+            E.bounds.set(cropId, crop.g.kept);
+        }
         // a Free plan's saved videos carry it: it is seen before saving too
         if (C.watermark) R.drawMeetlyMark(ctx2d, st.p.width, st.p.height);
         E.renderHandles();
     }
     E.drawNow = draw;
+
+    // ------------------------------------------------------------------
+    // Cropping a picture on a layer, on the picture: all of it shows, dimmed
+    // outside the part that is kept. Pulling an edge cuts that side away and
+    // what is left stays where it was; dragging inside moves the picture
+    // behind the cut. item.crop keeps it (fractions cut from each side).
+    // ------------------------------------------------------------------
+
+    let cropId = null, cropNow = null;
+    E.cropping = () => cropId;
+    /** A video or photo on a layer row that can be changed. */
+    const croppable = (f) => !!(f && f.item.box && (f.item.type === 'video' || f.item.type === 'image') && !f.track.locked && !f.track.hidden);
+    const sourceOf = (item) => {
+        const m = E.media(item), src = view.getSource(item);
+        return src && src.w && src.h ? src : m && m.width && m.height ? { w: m.width, h: m.height } : null;
+    };
+
+    /** What is kept, as it is seen (a mirrored picture is cut mirrored too): fractions { x, y, w, h } of the whole picture. */
+    function shownCrop(item) {
+        const c = R.cropOf(item) || { x: 0, y: 0, w: 1, h: 1 };
+        return { x: item.flipX ? 1 - c.x - c.w : c.x, y: item.flipY ? 1 - c.y - c.h : c.y, w: c.w, h: c.h };
+    }
+
+    /** At the playhead, in pixels of the video: the part kept, and the whole picture it is cut from. */
+    function cropGeo(item) {
+        const W = st.p.width, H = st.p.height, pose = E.poseNow(item), src = sourceOf(item);
+        if (!src || pose.h > 0) return null;
+        const c = shownCrop(item), aspect = src.h / src.w;
+        const w = pose.w * W, FW = w / c.w, FH = FW * aspect;
+        const rot = pose.rot || 0, rad = (rot * Math.PI) / 180, cx = pose.x * W, cy = pose.y * H;
+        const lx = (0.5 - c.x - c.w / 2) * FW, ly = (0.5 - c.y - c.h / 2) * FH;
+        return {
+            pose, c, aspect, FW, FH, rot,
+            kept: { cx, cy, w, h: c.h * FH, rot },
+            whole: { cx: cx + lx * Math.cos(rad) - ly * Math.sin(rad), cy: cy + lx * Math.sin(rad) + ly * Math.cos(rad), w: FW, h: FH, rot },
+        };
+    }
+
+    /** The box (x, y, w) that keeps the picture where it is while the part kept goes from c0 to c1. */
+    function refit(p, c0, c1, aspect) {
+        const W = st.p.width, H = st.p.height, FW = (p.w * W) / c0.w, FH = FW * aspect;
+        const rad = ((p.rot || 0) * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+        const dx = (c1.x + c1.w / 2 - c0.x - c0.w / 2) * FW, dy = (c1.y + c1.h / 2 - c0.y - c0.h / 2) * FH;
+        return { x: p.x + (dx * cos - dy * sin) / W, y: p.y + (dx * sin + dy * cos) / H, w: (c1.w * FW) / W };
+    }
+
+    /**
+     * Keeps c (as it is seen). The box and every keyframe follow, so the
+     * picture stays put; slide: the box stays and the picture moves behind it.
+     * was: { box, keys, c, aspect } from before the change.
+     */
+    function setCrop(item, c, was, slide) {
+        const x = item.flipX ? 1 - c.x - c.w : c.x, y = item.flipY ? 1 - c.y - c.h : c.y;
+        const sides = { l: x, t: y, r: 1 - x - c.w, b: 1 - y - c.h };
+        for (const k in sides) sides[k] = sides[k] < 0.0005 ? 0 : Math.min(0.95, sides[k]);
+        if (sides.l || sides.t || sides.r || sides.b) item.crop = sides;
+        else delete item.crop;
+        if (slide) return;
+        Object.assign(item.box, refit(was.box, was.c, c, was.aspect));
+        (item.keys || []).forEach((k, i) => {
+            const k0 = was.keys[i];
+            if (!k0) return;
+            const fit = refit(Object.assign({}, was.box, k0), was.c, c, was.aspect);
+            for (const f of ['x', 'y', 'w']) if (f in k0) k[f] = fit[f];
+        });
+    }
+    const cropWas = (item, g) => ({ box: Object.assign({}, item.box), keys: (item.keys || []).map((k) => Object.assign({}, k)), c: g.c, aspect: g.aspect });
+
+    /** A picture cut to fill a box of another shape (box.h): that cut becomes its crop, and the box takes the picture's shape again. */
+    function foldShape(item) {
+        const pose = E.poseNow(item), src = sourceOf(item);
+        if (!(pose.h > 0) || !src) return;
+        const c = R.cropOf(item) || { x: 0, y: 0, w: 1, h: 1 }, k = Object.assign({}, c);
+        const box = (pose.w * st.p.width) / (pose.h * st.p.height), own = (src.w * c.w) / (src.h * c.h);
+        if (own > box) {
+            k.w = (c.w * box) / own;
+            k.x = c.x + (c.w - k.w) / 2;
+        } else {
+            k.h = (c.h * own) / box;
+            k.y = c.y + (c.h - k.h) / 2;
+        }
+        item.crop = { l: k.x, t: k.y, r: Math.max(0, 1 - k.x - k.w), b: Math.max(0, 1 - k.y - k.h) };
+        delete item.box.h;
+        (item.keys || []).forEach((key) => delete key.h);
+    }
+
+    function cropBar(on) {
+        const bar = document.getElementById('edCropBar');
+        if (bar) bar.hidden = !on;
+        document.getElementById('edBox').classList.toggle('is-cropping', on);
+    }
+
+    /** Crop the selected layer on the picture (until Done, Enter or Esc, or a click outside it). */
+    E.cropStart = function () {
+        const f = E.selected();
+        if (!croppable(f)) return;
+        if (st.playing) E.pause();
+        const item = f.item;
+        if (!R.isActive(item, st.time)) E.seek(item.start + Math.min(0.5, R.len(item) / 2));
+        if (E.poseNow(item).h > 0) E.change(() => foldShape(item));
+        cropId = item.id;
+        cropBar(true);
+        E.redraw();
+        ui.inspector();
+    };
+    E.cropDone = function () {
+        if (!cropId) return;
+        cropId = null;
+        cropNow = null;
+        cropBar(false);
+        E.redraw();
+        ui.inspector();
+    };
+    /** All of the picture again, where it is now. */
+    E.cropWhole = function () {
+        const f = cropId && E.find(cropId), g = f && cropGeo(f.item);
+        if (g) E.change(() => setCrop(f.item, { x: 0, y: 0, w: 1, h: 1 }, cropWas(f.item, g)));
+    };
+
+    const CROP_OFF = ['crop', 'box', 'keys', 'opacity', 'mask', 'radius', 'border', 'shadow', 'enter', 'exit', 'loop', 'motion'];
+    /** While cropping: the layer is drawn whole, as a plain picture, and put back right after. */
+    function cropView() {
+        if (!cropId) return null;
+        const f = E.find(cropId);
+        const fits = f && st.sel === cropId && !st.also.size && croppable(f) && !st.playing && !E.before && R.isActive(f.item, Math.min(st.time, E.length() - 0.001));
+        const g = fits ? cropGeo(f.item) : null;
+        if (!g) {
+            cropId = null;
+            cropBar(false);
+            setTimeout(() => ui.inspector(), 0);
+            return null;
+        }
+        const item = f.item, had = {};
+        for (const k of CROP_OFF) if (Object.prototype.hasOwnProperty.call(item, k)) had[k] = item[k];
+        CROP_OFF.forEach((k) => delete item[k]);
+        item.box = { x: g.whole.cx / st.p.width, y: g.whole.cy / st.p.height, w: g.FW / st.p.width, rot: g.rot };
+        item.opacity = Math.max(0.5, g.pose.opacity);
+        return {
+            g,
+            restore() {
+                CROP_OFF.forEach((k) => delete item[k]);
+                Object.assign(item, had);
+            },
+        };
+    }
+    function cropShade(ctx, g) {
+        const o = g.whole, c = g.c;
+        ctx.save();
+        ctx.translate(o.cx, o.cy);
+        ctx.rotate((o.rot * Math.PI) / 180);
+        ctx.beginPath();
+        ctx.rect(-o.w / 2, -o.h / 2, o.w, o.h);
+        ctx.rect(-o.w / 2 + c.x * o.w, -o.h / 2 + c.y * o.h, c.w * o.w, c.h * o.h);
+        ctx.fillStyle = 'rgba(6, 7, 18, .62)';
+        ctx.fill('evenodd');
+        ctx.restore();
+    }
 
     /** The edit without some of its items (to show "before", or to take a clean picture). */
     E.frame = function (canvasTo, t, project) {
@@ -975,10 +1142,12 @@
         drawGuides();
         const list = E.picked().filter((f) => E.bounds.has(f.item.id) && R.isActive(f.item, Math.min(st.time, E.length() - 0.001)) && !f.track.hidden);
         const hide = st.playing || !list.length;
-        const sig = hide ? '' : list.map((f) => f.item.id + f.item.type + (f.track.locked ? 'L' : '') + (E.bounds.get(f.item.id).main ? 'M' : '')).join('|');
+        const cropping = !hide && cropNow && list.length === 1 && list[0].item.id === cropId;
+        const sig = hide ? '' : (cropping ? 'crop|' : '') + list.map((f) => f.item.id + f.item.type + (f.track.locked ? 'L' : '') + (E.bounds.get(f.item.id).main ? 'M' : '')).join('|');
         if (sig !== handleSig) {
             handleSig = sig;
-            layer.innerHTML = hide ? '' : list.map((f, i) => {
+            // cropping: the whole picture's outline, then the part kept with its edges
+            layer.innerHTML = hide ? '' : cropping ? '<div class="ed-cropall"></div><div class="ed-sel is-crop">' + ['nw', 'ne', 'sw', 'se', 'n', 'e', 's', 'w'].map((h) => '<i class="' + h + '" data-h="' + h + '"></i>').join('') + '</div>' : list.map((f, i) => {
                 const main = E.bounds.get(f.item.id).main;
                 const own = !i && !main && !f.track.locked && list.length === 1;
                 return '<div class="ed-sel' + (main ? ' is-main' : '') + (f.track.locked ? ' is-locked' : '') + '">' + (own ? grips(f.item).map((h) => '<i class="' + h + '" data-h="' + h + '"></i>').join('') + '<b data-h="rot" title="Turn (Shift: steps of 15°)"></b>' : '') + '</div>';
@@ -986,15 +1155,20 @@
         }
         if (hide) return;
         const s = E.scale || 1;
-        list.forEach((f, i) => {
-            const b = E.bounds.get(f.item.id), el = layer.children[i];
-            if (!el) return;
+        const put = (el, b) => {
+            if (!el || !b) return;
             el.style.width = b.w * s + 'px';
             el.style.height = b.h * s + 'px';
             el.style.left = (b.cx - b.w / 2) * s + 'px';
             el.style.top = (b.cy - b.h / 2) * s + 'px';
             el.style.transform = b.main ? '' : 'rotate(' + (b.rot || 0) + 'deg)';
-        });
+        };
+        if (cropping) {
+            put(layer.children[0], cropNow.whole);
+            put(layer.children[1], E.bounds.get(cropId));
+            return;
+        }
+        list.forEach((f, i) => put(layer.children[i], E.bounds.get(f.item.id)));
     };
 
     E.point = function (e) {
@@ -1022,6 +1196,16 @@
             if (st.playing) return E.pause();
             const pt = E.point(e), grip = e.target.closest('[data-h]');
             if (E.eyedrop && !grip) return E.eyedrop(pt);
+            // cropping: an edge cuts, inside moves the picture behind the cut, outside is done
+            if (cropId) {
+                const f = E.find(cropId), b = E.bounds.get(cropId);
+                if (f && (grip || (b && R.inside(b, pt.x, pt.y, 0)))) {
+                    e.preventDefault();
+                    box.setPointerCapture(e.pointerId);
+                    return cropDrag(e, box, f, pt, grip ? grip.getAttribute('data-h') : 'slide');
+                }
+                E.cropDone();
+            }
             let found = E.selected();
             if (!grip) {
                 const hit = pick(pt);
@@ -1034,10 +1218,21 @@
             box.setPointerCapture(e.pointerId);
             drag(e, box, found, pt, grip ? grip.getAttribute('data-h') : 'move');
         });
-        box.addEventListener('dblclick', () => {
+        box.addEventListener('dblclick', (e) => {
             const f = E.selected();
-            if (f && (f.item.type === 'text' || f.item.type === 'sticker') && ui.focusText) ui.focusText();
+            if (cropId) return E.cropDone();
+            if (f && (f.item.type === 'text' || f.item.type === 'sticker') && ui.focusText) return ui.focusText();
+            // a picture on a layer: crop it there
+            const b = f && E.bounds.get(f.item.id), pt = E.point(e);
+            if (croppable(f) && b && !b.main && R.inside(b, pt.x, pt.y, 6)) E.cropStart();
         });
+        const bar = document.getElementById('edCropBar');
+        if (bar) {
+            bar.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-cropbar]');
+                if (b) b.getAttribute('data-cropbar') === 'whole' ? E.cropWhole() : E.cropDone();
+            });
+        }
         box.addEventListener('wheel', (e) => {
             const f = E.selected();
             if (!f || !(e.ctrlKey || e.metaKey) || f.track.locked || !(f.item.box || f.track.type === 'main')) return;
@@ -1162,6 +1357,57 @@
             readout('');
             if (going) E.commit();
             else if (ev.type === 'pointerup' && mode === 'move' && st.also.size && !(ev.shiftKey || ev.ctrlKey || ev.metaKey)) E.select(item.id);
+            E.redraw();
+        };
+        box.addEventListener('pointermove', move);
+        box.addEventListener('pointerup', up);
+        box.addEventListener('pointercancel', up);
+    }
+
+    /** Cropping: an edge or corner cuts (mode: nw … w), or slide moves the picture behind the cut. */
+    function cropDrag(e, box, found, from, mode) {
+        const item = found.item, g = cropGeo(item);
+        if (!g) return;
+        const c0 = g.c, was = cropWas(item, g), s = E.scale || 1;
+        const rad = (g.rot * Math.PI) / 180, ux = Math.cos(rad), uy = Math.sin(rad);
+        // at least a twentieth of the picture, and 24 pixels on the screen
+        const leastW = Math.min(c0.w, Math.max(0.05, 24 / (g.FW * s))), leastH = Math.min(c0.h, Math.max(0.05, 24 / (g.FH * s)));
+        let going = false;
+        const move = (ev) => {
+            const q = E.point(ev), dx = q.x - from.x, dy = q.y - from.y;
+            if (!going) {
+                if (Math.hypot(dx, dy) * s < 3) return;
+                going = true;
+                E.begin();
+            }
+            const lx = dx * ux + dy * uy, ly = -dx * uy + dy * ux; // along the picture's own sides
+            const c = Object.assign({}, c0);
+            if (mode === 'slide') {
+                c.x = clamp(c0.x - lx / g.FW, 0, 1 - c0.w);
+                c.y = clamp(c0.y - ly / g.FH, 0, 1 - c0.h);
+            } else {
+                if (mode.includes('w')) {
+                    c.x = clamp(c0.x + lx / g.FW, 0, c0.x + c0.w - leastW);
+                    c.w = c0.x + c0.w - c.x;
+                }
+                if (mode.includes('e')) c.w = clamp(c0.w + lx / g.FW, leastW, 1 - c0.x);
+                if (mode.includes('n')) {
+                    c.y = clamp(c0.y + ly / g.FH, 0, c0.y + c0.h - leastH);
+                    c.h = c0.y + c0.h - c.y;
+                }
+                if (mode.includes('s')) c.h = clamp(c0.h + ly / g.FH, leastH, 1 - c0.y);
+            }
+            setCrop(item, c, was, mode === 'slide');
+            readout(Math.round(c.w * g.FW) + ' × ' + Math.round(c.h * g.FH) + (c.w < 0.999 || c.h < 0.999 ? '   (' + Math.round((1 - c.w * c.h) * 100) + '% cut away)' : ''));
+            E.redraw();
+            ui.inspector(true);
+        };
+        const up = () => {
+            box.removeEventListener('pointermove', move);
+            box.removeEventListener('pointerup', up);
+            box.removeEventListener('pointercancel', up);
+            readout('');
+            if (going) E.commit();
             E.redraw();
         };
         box.addEventListener('pointermove', move);
