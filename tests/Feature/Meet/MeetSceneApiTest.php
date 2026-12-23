@@ -134,6 +134,21 @@ class MeetSceneApiTest extends TestCase
             ->assertJsonPath('data.scene.scenes.1.items.2.fr', 0);
     }
 
+    public function test_a_scene_can_place_the_comment_on_screen(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+        $guest = $this->joinAsGuest($room, 'Ben');
+        $stage = $this->stage();
+        $stage['scenes'][1]['items'][] = ['id' => 'c', 't' => 'comment', 'x' => 0.03, 'y' => 0.66, 'w' => 0.46, 'h' => 0.27];
+
+        $this->postJson(route('meet-api.scene'), ['scene' => $stage], $this->peerHeaders($host))->assertOk();
+
+        $this->poll($guest, ['sv' => 0])->assertOk()
+            ->assertJsonPath('data.scene.scenes.1.items.2.t', 'comment')
+            ->assertJsonPath('data.scene.scenes.1.items.2.w', 0.46);
+    }
+
     public function test_a_bigger_stage_than_before_fits(): void
     {
         $room = $this->meetRoom(User::factory()->create());

@@ -424,11 +424,11 @@
             S.scene = saved;
         }
     };
-    /** The sources (of the live scene) that put the banner, timer or card somewhere: they then skip their usual spot. */
+    /** The sources (of the live scene) that put the banner, timer, card, poll, question or comment somewhere: they then skip their usual spot. */
     S.placed = function () {
         if (!SC.has(S.scene)) return null;
         const live = SC.live();
-        const out = { banner: false, timer: false, card: false, poll: false, qa: false };
+        const out = { banner: false, timer: false, card: false, poll: false, qa: false, comment: false };
         for (const it of (live && live.items) || []) if (!it.hide && out[it.t] === false) out[it.t] = true;
         return out;
     };

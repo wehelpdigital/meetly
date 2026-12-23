@@ -439,7 +439,10 @@
         uiAt = 0;
     }
     SL.flip = flip;
-    /** Off the stage: a media entry goes, a scene's source is hidden (Studio shows it again). */
+    /**
+     * Off the stage: a media entry goes, and so does a scene's source put on with Present (pr);
+     * one placed in the Studio is hidden (Studio shows it again).
+     */
     function stop(t) {
         if (t.kind === 'media') {
             Meet.editScene((sc) => {
@@ -447,10 +450,27 @@
             });
             return;
         }
+        const ref = refOf(t);
+        if (ref && ref.pr) {
+            Meet.editScene((sc) => {
+                for (const s of sc.scenes || []) s.items = (s.items || []).filter((it) => it.id !== t.id);
+            });
+            return;
+        }
         Meet.editScene((sc) => {
             for (const s of sc.scenes || []) for (const it of s.items || []) if (it.id === t.id) it.hide = 1;
         });
         Meet.toast('info', 'The slides are hidden in this scene. Show them again in Studio › Sources & layers.');
+    }
+    SL.stop = stop;
+    /** Everything the live stage shows now of slides: the live scene's slides sources, then the room's slides media. */
+    function onStage() {
+        const sc = S.scene;
+        const out = [];
+        const live = SC.has(sc) ? SC.live(sc) : null;
+        for (const it of (live && live.items) || []) if (it.t === 'slides' && !it.hide && it.src) out.push({ kind: 'item', id: it.id, ref: it });
+        for (const m of sc.media || []) if (m.kind === 'slides' && m.onStage !== false) out.push({ kind: 'media', id: m.id, ref: m });
+        return out;
     }
 
     /**
@@ -535,7 +555,7 @@
         uiAt = performance.now();
         const air = onAir();
         const btn = $('mtPresentBtn');
-        if (btn) btn.classList.toggle('mt-on', !!air);
+        if (btn) btn.classList.toggle('mt-on', !!air || !!(Meet.decks && Meet.decks.onAir && Meet.decks.onAir()));
         const el = ensureBar();
         if (!el) return;
         const ST = Meet.studio;
@@ -604,6 +624,7 @@
         modal.innerHTML = '<div class="modal-dialog modal-dialog-centered"><div class="modal-content mt-modal">'
             + '<div class="modal-header"><h5 class="modal-title" id="mtSlidesTitle">Present slides</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>'
             + '<div class="modal-body">'
+            + '<div class="mt-sl-now" data-sl-now hidden></div>'
             + '<label class="btn btn-primary w-100 mt-sl-upload"><i class="bx bx-upload"></i> Upload a PDF<input type="file" accept=".pdf,application/pdf,.ppt,.pptx,.pps,.ppsx,.pptm,.key,.odp" hidden data-sl-file></label>'
             + '<div class="mt-sl-hint">PowerPoint: <b>File › Export › PDF</b>. Keynote: <b>File › Export To › PDF</b>. Then upload that PDF.</div>'
             + (google ? '<div class="mt-sl-or"><span>or</span></div>'
@@ -630,11 +651,48 @@
             importGoogle(form.querySelector('input').value.trim());
         });
         modal.addEventListener('click', (e) => {
+            const off = e.target.closest('[data-sl-off]');
+            if (off) {
+                takeOff(off.dataset.slOff, off.dataset.id);
+                return;
+            }
             const b = e.target.closest('[data-sl-use]');
             if (b && !busyNow) useDeck(b.dataset.slUse, b.dataset.name);
         });
         return modal;
     }
+    /** The window's top: the slides and decks on the stage now, each with a button to take it off. */
+    function renderNow() {
+        const el = modal && modal.querySelector('[data-sl-now]');
+        if (!el) return;
+        const DK = Meet.decks;
+        const rows = (pick && pick.mode === 'air' ? onStage() : []).map((x) => {
+            const r = x.ref;
+            const n = Number(r.np) || 0;
+            return { kind: x.kind, id: x.id, icon: 'bxs-file-pdf', name: r.dn || r.name || r.n || 'Slides', sub: 'Slide ' + Math.max(1, Number(r.pg) || 1) + (n ? ' of ' + n : '') };
+        }).concat(pick && pick.mode === 'air' && DK && DK.onStage ? DK.onStage().map((it) => {
+            const n = Number(it.np) || 0;
+            return { kind: 'deck', id: it.id, icon: 'bx-carousel', name: it.dn || it.n || 'Deck', sub: 'Deck · slide ' + Math.max(1, Number(it.pg) || 1) + (n ? ' of ' + n : '') };
+        }) : []);
+        const sig = JSON.stringify(rows);
+        if (el.dataset.sig === sig) return;
+        el.dataset.sig = sig;
+        el.hidden = !rows.length;
+        el.innerHTML = rows.length ? '<div class="mt-sl-sub mt-0">On the stage now</div>' + rows.map((r) => '<div class="mt-result mt-sl-onstage">'
+            + '<i class="bx ' + r.icon + ' mt-rico"></i><div class="mt-rtext"><strong>' + esc(r.name) + '</strong><small>' + esc(r.sub) + '</small></div>'
+            + '<button type="button" class="btn btn-sm btn-outline-danger" data-sl-off="' + r.kind + '" data-id="' + esc(r.id) + '" title="Take it off the stage, for everyone"><i class="bx bx-x"></i> Take off</button></div>').join('')
+            + '<div class="mt-sl-sub">Show something else</div>' : '';
+    }
+    function takeOff(kind, id) {
+        if (kind === 'deck') {
+            if (Meet.decks && Meet.decks.takeOff) Meet.decks.takeOff(id);
+        } else stop({ kind, id });
+        renderNow();
+        renderBar();
+    }
+    Meet.on('scene-applied', () => {
+        if (modal && modal.classList.contains('show')) renderNow();
+    });
     function status(text, kind) {
         const el = modal && modal.querySelector('.mt-sl-status');
         if (!el) return;
@@ -662,6 +720,7 @@
         if (link) link.value = '';
         status('');
         setBusy(false);
+        renderNow();
         bootstrap.Modal.getOrCreateInstance(m).show();
         loadLibrary();
     };
@@ -808,14 +867,15 @@
         const live = SC.has(S.scene) ? SC.live(S.scene) : null;
         if (!look && live && !(live.items || []).some((it) => it.t === 'people' && !it.hide)) {
             // a live scene without a People box shows no media: the deck goes in as one of its sources
-            if ((live.items || []).length >= SC.MAX_ITEMS) {
+            const mine = (it) => it.t === 'slides' && it.pr; // put on with Present before: this one replaces it
+            if ((live.items || []).filter((it) => !mine(it)).length >= SC.MAX_ITEMS) {
                 Meet.toast('warning', 'This scene has ' + SC.MAX_ITEMS + ' sources. Remove one first.');
                 return;
             }
             Meet.editScene((sc) => {
                 const s = (sc.scenes || []).find((x) => x.id === live.id);
                 if (!s) return;
-                s.items = (s.items || []).concat([SC.newItem('slides', Object.assign({ n: deck.name.slice(0, 40) }, fields, boxFor(deck.aspect, 1, 1)), sc)]);
+                s.items = (s.items || []).filter((it) => !mine(it)).concat([SC.newItem('slides', Object.assign({ n: deck.name.slice(0, 40), pr: 1 }, fields, boxFor(deck.aspect, 1, 1)), sc)]);
             });
             return;
         }

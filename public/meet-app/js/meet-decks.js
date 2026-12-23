@@ -143,6 +143,28 @@
         return (ST && ST.sel && items.find((x) => x.id === ST.sel)) || items[items.length - 1];
     }
     DK.onAir = onAir;
+    /** Every deck the live scene shows now (the Present window lists them, to take one off). */
+    DK.onStage = function () {
+        const live = SC.has(S.scene) ? SC.live(S.scene) : null;
+        return ((live && live.items) || []).filter((it) => it.t === 'deck' && !it.hide && it.src);
+    };
+    /**
+     * Off the stage, for everyone: a deck put on with Present (pr) goes; one placed in the Studio
+     * is hidden in its scene, to show again in Studio › Sources & layers.
+     */
+    DK.takeOff = function (id) {
+        const it = itemOf(id);
+        if (!it || !Meet.isHost()) return;
+        const placed = !it.pr;
+        Meet.editScene((sc) => {
+            for (const s of sc.scenes || []) {
+                if (placed) {
+                    for (const x of s.items || []) if (x.id === id) x.hide = 1;
+                } else s.items = (s.items || []).filter((x) => x.id !== id);
+            }
+        });
+        Meet.toast('info', placed ? 'The deck is hidden in this scene. Show it again in Studio › Sources & layers.' : 'The deck is off the stage.');
+    };
     /** To slide pg of the deck source id, for everyone (with its transition). */
     function go(id, pg) {
         if (!Meet.isHost()) return;
@@ -451,12 +473,7 @@
                 b.setAttribute('aria-expanded', String(!strip.hidden));
                 stripSig = '';
             } else if (a === 'expand' && Meet.expand) Meet.expand.open('deck:' + it.id);
-            else if (a === 'close') {
-                Meet.editScene((sc) => {
-                    for (const s of sc.scenes || []) for (const x of s.items || []) if (x.id === it.id) x.hide = 1;
-                });
-                Meet.toast('info', 'The deck is hidden in this scene. Show it again in Studio › Sources & layers.');
-            }
+            else if (a === 'close') DK.takeOff(it.id);
             renderBar();
         });
         strip.addEventListener('click', (e) => {
@@ -645,17 +662,18 @@
             ST.addItem('deck', Object.assign({ n: d.name.slice(0, 40) }, fields, box));
             return;
         }
-        // on the stage now: a box in the live scene
+        // on the stage now: a box in the live scene (pr: put on with Present). The deck put on before this way
+        // makes room for it, as one set of slides replaces another.
         let full = false;
         Meet.editScene((sc) => {
             SC.ensure(sc);
             const live = sc.scenes.find((x) => x.id === sc.live) || sc.scenes[0];
-            live.items = live.items || [];
+            live.items = (live.items || []).filter((x) => !(x.t === 'deck' && x.pr));
             if (live.items.length >= SC.MAX_ITEMS) {
                 full = true;
                 return;
             }
-            live.items.push(SC.newItem('deck', Object.assign({ n: d.name.slice(0, 40) }, fields, box), sc));
+            live.items.push(SC.newItem('deck', Object.assign({ n: d.name.slice(0, 40), pr: 1 }, fields, box), sc));
         });
         if (full) Meet.toast('warning', 'This scene has ' + SC.MAX_ITEMS + ' sources. Remove one first.');
         else Meet.toast('success', '“' + d.name + '” is on the stage. Change slides with the arrow keys or the bar over the stage.');

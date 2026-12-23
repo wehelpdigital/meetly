@@ -115,11 +115,12 @@
         g.restore();
     }
 
-    function layout(g, c) {
+    /** boxW: the width (design pixels) of the Studio box it is in, for the strip (else: across the stage). */
+    function layout(g, c, boxW) {
         const style = c.style || 'card';
         if (style === 'strip') {
             g.font = S.font(600, 26);
-            const w = Math.min(S.W * 0.9 / (S.H / 720), 1080);
+            const w = boxW ? clamp(boxW, 420, 1400) : Math.min(S.W * 0.9 / (S.H / 720), 1080);
             return { style, w, h: 104, lines: [O.fit(g, c.body, w - 150)], av: { x: 20, y: 20, d: 64 }, tx: 104 };
         }
         const w = style === 'bubble' ? 600 : 560;
@@ -177,33 +178,60 @@
         L.lines.forEach((line, i) => g.fillText(line, L.tx, nameY + 34 + i * 33));
     }
 
-    S.drawComment = function (g, t) {
+    /**
+     * Paints the comment on screen at stage time t: in its usual spot, or as big as box allows in the middle
+     * of it (a Studio scene's Comment source: stage pixels [x, y, w, h]). Says whether there was one to paint.
+     */
+    S.drawComment = function (g, t, box) {
         const c = S.scene.comment;
-        if (!c || !c.body || !(t >= (Number(c.at) || 0) - 0.05)) return;
+        if (!c || !c.body || !(t >= (Number(c.at) || 0) - 0.05)) return false;
         const end = c.out ? Number(c.out) : c.until ? Number(c.until) : 0;
-        if (end && t > end + 0.6) return;
-        const unit = S.H / 720, k = unit * (O.SCALE[c.size] || 1);
+        if (end && t > end + 0.6) return false;
+        const unit = S.H / 720;
+        let k = unit * (O.SCALE[c.size] || 1);
         g.save();
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.filter = 'none';
-        const L = layout(g, c);
+        const L = layout(g, c, box ? box[2] / unit : 0);
         let pos = O.POS.some(([v]) => v === c.pos) ? c.pos : 'bl';
         if (L.style === 'strip') pos = pos.charAt(0) === 't' ? 'tc' : pos === 'c' ? 'c' : 'bc';
         // the bubble's picture hangs under it: room for it
         const extra = L.style === 'bubble' ? 70 : 0;
+        let at;
+        if (box) {
+            k = Math.max(0.05, Math.min(box[2] / L.w, box[3] / (L.h + extra)));
+            at = { x: box[0] + (box[2] - L.w * k) / 2, y: box[1] + (box[3] - (L.h + extra) * k) / 2 };
+            // it comes in from the nearer side
+            const cx = (box[0] + box[2] / 2) / S.W, cy = (box[1] + box[3] / 2) / S.H;
+            pos = (cy < 0.5 ? 't' : 'b') + (cx < 0.4 ? 'l' : cx > 0.6 ? 'r' : 'c');
+        }
         const wPx = L.w * k, hPx = (L.h + extra) * k;
-        const at = O.place(pos, wPx, hPx, unit);
+        if (!at) at = O.place(pos, wPx, hPx, unit);
         const local = t - (Number(c.at) || 0);
         const enter = clamp(local / 0.6, 0, 1), leave = end ? clamp((t - end) / 0.5, 0, 1) : 0;
         const m = O.motion(c.anim || 'rise', pos, enter, leave);
-        g.globalAlpha = m.alpha;
+        g.globalAlpha *= m.alpha;
         g.translate(at.x + wPx / 2 + m.dx * wPx, at.y + hPx / 2 + m.dy * hPx);
         if (m.rot) g.rotate(m.rot);
         g.scale(k * m.sx, k * m.sy);
         g.translate(-L.w / 2, -(L.h + extra) / 2);
         drawBody(g, c, L, O.palette(c.look), local);
         g.restore();
+        return true;
     };
+
+    // a Studio scene can place it (source "Comment"): where it shows and how big, instead of Where and Size
+    const SC = Meet.scenes;
+    if (SC && SC.register) {
+        SC.register('comment', {
+            label: 'Comment', icon: 'bx-comment-detail', add: true,
+            waiting: 'shows a comment you put on the screen',
+            defaults: () => ({ x: 0.03, y: 0.66, w: 0.46, h: 0.27 }),
+            draw(g, it, box, ctx) {
+                if (!S.drawComment(g, ctx.t, box)) ctx.f.missing.add(it.id);
+            },
+        });
+    }
 
     if (!cfg) {
         Meet.comments = null;
@@ -417,6 +445,7 @@
             + '<div class="row g-2 mt-1">' + sel('style', 'Style', STYLES, so.style) + sel('look', 'Colours', O.LOOKS, so.look)
             + sel('anim', 'Comes in', O.ANIMS, so.anim) + sel('pos', 'Where', O.POS, so.pos)
             + sel('size', 'Size', O.SIZES, so.size) + sel('dur', 'Stays', DURS, so.dur) + '</div>'
+            + '<div class="small text-secondary mt-1">To put it exactly where you want and make it bigger or smaller, add a <b>Comment</b> source to a scene in the Studio.</div>'
             + '<label class="form-check form-switch mt-3"><input class="form-check-input" type="checkbox" data-cm-set="toChat"' + (so.toChat ? ' checked' : '') + '><span class="form-check-label small">Put Facebook and YouTube comments in this meeting’s chat, so everyone here can read them</span></label>'
             + '<label class="form-label small mt-3" for="mtCmBanned">Banned words for this room <span class="text-secondary">(never on the screen; covered in the chat)</span></label>'
             + '<textarea class="form-control form-control-sm" id="mtCmBanned" data-cm-banned="1" rows="2" maxlength="6000" placeholder="One per line, or with commas">' + esc((so.banned || []).join(', ')) + '</textarea>'

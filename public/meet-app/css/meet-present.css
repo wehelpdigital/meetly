@@ -98,6 +98,12 @@
 .mt-sl-status.is-error { color: #ff9d93; }
 .mt-sl-sub { margin: 16px 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; color: var(--mt-sub); }
 .mt-sl-lib .mt-result img { object-fit: contain; background: #fff; }
+/* the Present window: what is on the stage now, to take it off */
+.mt-sl-now { margin-bottom: 4px; }
+.mt-sl-onstage { margin-top: 6px; background: rgba(255, 138, 126, .1); border: 1px solid rgba(255, 138, 126, .25); }
+.mt-sl-onstage .mt-rico { color: #ff8a7e; }
+.mt-sl-onstage .btn { flex: none; display: inline-flex; align-items: center; gap: 3px; }
+.mt-sl-now .mt-sl-sub:last-child { margin-bottom: 8px; }
 
 /* ---------- the Studio's slides settings ---------- */
 .mt-sl-deck { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; background: var(--mt-field); border: 1px solid var(--mt-line); font-size: 13px; font-weight: 600; }
