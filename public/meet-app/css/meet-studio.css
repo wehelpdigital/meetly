@@ -257,6 +257,8 @@
 .mt-pro-gridkind button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 44px; border: 1px solid transparent; background: transparent; color: var(--mt-sub); border-radius: 8px; padding: 4px 2px; font-size: 10px; font-weight: 600; }
 .mt-pro-gridkind button svg { display: block; flex: none; }
 .mt-pro-gridkind button:hover { border-color: var(--mt-line); color: var(--mt-text); }
+.mt-pro-pshape { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mt-pro-pshape button i { font-size: 18px; line-height: 1; }
 .mt-pro-gridkind button.active { border-color: var(--mt-accent); background: rgba(var(--mt-accent-rgb), .18); color: #fff; }
 /* while editing with the rulers or "Outside" on, the editing layer reaches past the stage's edges (meet-studio.js sets how far) */
 body.mt-edit-margin .mt-stage-box { overflow: visible; border-radius: 0; }

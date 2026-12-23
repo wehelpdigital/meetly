@@ -580,6 +580,19 @@
         fitStageSoon();
     }
     /** The People layout (grid, speaker, ...): the scene's own; a People box set to its own layout follows it again. */
+    /**
+     * The shape of each person's picture in a People box (it.ps): rounded corners (none set, as always),
+     * a rectangle, or a circle (cameras only: a shared screen stays as it is).
+     */
+    const PSHAPES = [['round', 'Rounded', 'bx-square-rounded'], ['rect', 'Rectangle', 'bx-rectangle'], ['circle', 'Circle', 'bx-circle']];
+    const peopleShape = (sc) => ((sc.items || []).find((it) => it.t === 'people' && !it.hide) || {}).ps || 'round';
+    function setPeopleShape(k) {
+        if (!PSHAPES.some(([key]) => key === k)) return;
+        for (const it of edited().items || []) {
+            if (it.t === 'people') mutate(it.id, (x) => (k === 'round' ? delete x.ps : (x.ps = k)), true);
+        }
+        renderSoon();
+    }
     function setPeopleLayout(k) {
         if (!(Meet.LAYOUTS || []).some(([key]) => key === k) || !Meet.editLook) return;
         const was = (Meet.lookView && Meet.lookView().layout) || 'auto';
@@ -774,6 +787,7 @@
                 break;
             }
             case 'fit': it.fit = raw === 'contain' ? 'contain' : 'cover'; break;
+            case 'ps': if (raw === 'circle' || raw === 'rect') it.ps = raw; else delete it.ps; break;
             case 'crop0': case 'crop1': case 'crop2': case 'crop3': {
                 const c = (it.crop || [0, 0, 0, 0]).slice();
                 c[Number(key.slice(4))] = round(clamp((n || 0) / 100, 0, 0.45), 1000);
@@ -1040,6 +1054,10 @@
                     + (Meet.LAYOUTS || []).map(([k, l, i]) => '<button type="button" class="mt-lay' + (cur === k ? ' active' : '') + '" data-pro="people-lay" data-k="' + k + '" aria-pressed="' + (cur === k) + '"><i class="bx ' + i + '"></i><span>' + esc(l) + '</span></button>').join('')
                     + '</div>';
                 if (cur === 'free') h += '<div class="mt-pro-note"><i class="bx bx-move"></i> With “Edit on the stage” off, drag a picture on the stage to move it, or a corner or an edge to resize it. <button type="button" class="mt-pro-link" data-free-reset="1">Put everyone back</button></div>';
+                const ps = peopleShape(sc);
+                h += '<div class="mt-pro-sub">Each person’s shape</div><div class="mt-pro-gridkind mt-pro-pshape" role="group" aria-label="The shape of each person’s picture in the People box">'
+                    + PSHAPES.map(([k, label, icon]) => '<button type="button" data-pro="people-shape" data-k="' + k + '" class="' + (ps === k ? 'active' : '') + '" aria-pressed="' + (ps === k) + '"><i class="bx ' + icon + '"></i><span>' + label + '</span></button>').join('')
+                    + '</div>';
             }
         }
         h += '<div class="mt-pro-sub">Add a source</div><div class="mt-pro-add">'
@@ -1150,7 +1168,9 @@
         }
         const people = S.sources({ all: true }).filter((s) => s.kind === 'cam').map((s) => [s.key, s.self ? s.name + ' (you)' : s.name || 'Guest']);
         if (it.t === 'people') {
-            h += select('lay', 'Layout in this box', it.lay || '', LAYS) + check('ex', 'Leave out people who have their own camera box', it.ex !== 0);
+            h += select('lay', 'Layout in this box', it.lay || '', LAYS)
+                + select('ps', 'Each person’s shape', it.ps || 'round', [['round', 'Rounded rectangle'], ['rect', 'Rectangle'], ['circle', 'Circle (masked)']])
+                + check('ex', 'Leave out people who have their own camera box', it.ex !== 0);
         } else if (it.t === 'cam') {
             const seats = [];
             for (let n = 1; n <= SC.MAX_SLOTS; n++) {
@@ -1281,6 +1301,7 @@
             case 'aid': toggleAid(b.dataset.k); break;
             case 'grid-kind': setGridKind(b.dataset.k); break;
             case 'people-lay': setPeopleLayout(b.dataset.k); break;
+            case 'people-shape': setPeopleShape(b.dataset.k); break;
             case 'pick-close': ST.pick = null; renderPick(); break;
             case 'pick': useMedia(b.dataset.mid, b.dataset.name); break;
             case 'replace': openPicker(b.dataset.k === 'video' ? 'video' : 'image', ST.sel); break;

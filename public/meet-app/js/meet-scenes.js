@@ -789,8 +789,13 @@
             const prefix = ctx.prefix;
             followBox(it, box, prefix);
             const free = mode === 'free';
+            // each person's shape (it.ps): rounded as always, a rectangle, or a circle (a camera's picture made square)
+            const square = (r) => {
+                const s = Math.min(r[2], r[3]);
+                return [r[0] + (r[2] - s) / 2, r[1] + (r[3] - s) / 2, s, s];
+            };
             for (const src of S.drawOrder(list, mode)) {
-                const r = rects.get(src.key);
+                let r = rects.get(src.key);
                 const key = prefix + it.id + '|' + src.key;
                 if (!r) {
                     const tile = S.tiles.get(key);
@@ -798,9 +803,10 @@
                     continue;
                 }
                 const own = free || S.isDevice(src); // the host moves and resizes it on the stage
-                const round = own && S.circled(src); // and may make a camera a circle
+                const round = (own && S.circled(src)) || (it.ps === 'circle' && S.canCircle(src)); // and may make a camera a circle
+                if (round) r = square(r);
                 const gl = glide(key, r, ctx.now, f, own && !f.preview && !!S.drag && S.drag.key === src.key);
-                S.drawTile(g, src, gl.rect, gl.alpha, ctx.now, round ? { circle: true } : undefined);
+                S.drawTile(g, src, gl.rect, gl.alpha, ctx.now, round ? { circle: true } : it.ps === 'rect' ? { rad: 0 } : undefined);
                 noteDrawn(f, src, gl.rect, { box: box.slice(), free: own, keep: own && (S.shaped(src) || round), circle: round });
             }
         },
