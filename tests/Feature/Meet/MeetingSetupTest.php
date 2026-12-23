@@ -12,9 +12,10 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Setting a meeting or webinar up before it starts (MeetSetup): the Schedule / Edit form saves and opens a step on
- * its own page (its join form, e-mails, certificates, polls), each step's "Save & next" opens the one after it,
- * and the page and the form say what each step holds. Webinars have the same steps; a pre-recorded one ends with
+ * Setting a meeting or webinar up before it starts (MeetSetup): a new one (New meeting, or the Schedule form)
+ * opens its set-up on its own page before its Studio, the Edit form saves and opens a step (its join form,
+ * e-mails, certificates, polls), each step's "Save & next" opens the one after it, and the page, the form and
+ * the owner's join screen say what each step holds. Webinars have the same steps; a pre-recorded one ends with
  * its Auto-pilot instead of polls.
  */
 class MeetingSetupTest extends TestCase
@@ -60,13 +61,16 @@ class MeetingSetupTest extends TestCase
         $this->assertSame('Office hours', $room->fresh()->title);
     }
 
-    public function test_without_a_step_or_with_an_unknown_one_the_form_goes_back_to_the_list(): void
+    public function test_a_new_one_opens_its_first_step_unless_it_picked_one_and_an_edit_without_one_goes_back_to_the_list(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Stand-up', 'next' => 'webhook'])
-            ->assertRedirect(route('meetings.index'))->assertSessionHas('created');
-        $room = MeetRoom::where('usersId', $user->id)->sole();
+            ->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form')
+            ->assertSessionHas('success', 'Meeting created. Set it up before it starts, then copy its link and send it to your guests.');
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Retro'])
+            ->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form');
+        $room = MeetRoom::where('usersId', $user->id)->where('title', 'Stand-up')->sole();
 
         $this->actingAs($user)->put(route('meetings.update', $room->id), ['title' => 'Stand-up', 'next' => ['form']])
             ->assertRedirect(route('meetings.index'));
@@ -125,6 +129,7 @@ class MeetingSetupTest extends TestCase
         $this->actingAs($owner)->post(route('meetings.polls.store', $room->id), ['question' => 'Lunch?', 'options' => "Pizza\nSushi"])->assertSessionHasNoErrors();
 
         $this->actingAs($owner)->get(route('meetings.show', $room->id))->assertOk()
+            ->assertSee("tab: 'form'", false)
             ->assertSee('data-setup-bar="form"', false)
             ->assertSee('data-setup-bar="polls"', false)
             ->assertSee('Before the meeting · Step 1 of 4')
@@ -151,6 +156,7 @@ class MeetingSetupTest extends TestCase
             ->assertSee('data-setup-steps', false)
             ->assertSee('data-setup-step="certificates"', false)
             ->assertSee('Schedule &amp; set up', false)
+            ->assertDontSee('Schedule only')
             ->assertSee('3 reminders')
             ->assertSee('2 ready')
             ->assertSee('Set up &amp; people', false);
@@ -225,16 +231,24 @@ class MeetingSetupTest extends TestCase
         $this->actingAs($owner)->get(route('webinars.index'))->assertOk()->assertSee('2 moments');
     }
 
-    public function test_only_the_owner_is_offered_the_steps_on_the_join_screen(): void
+    public function test_only_the_owner_sees_what_is_set_up_on_the_join_screen(): void
     {
         $owner = User::factory()->onPlan('starter')->create();
-        $room = $this->meetRoom($owner);
+        $room = $this->meetRoom($owner, ['joinForm' => ['enabled' => true, 'phone' => 'off', 'fields' => [['id' => 'company', 'label' => 'Company', 'type' => 'text']]]]);
+        $this->actingAs($owner)->post(route('meetings.polls.store', $room->id), ['question' => 'Lunch?', 'options' => "Pizza\nSushi"])->assertSessionHasNoErrors();
 
         $config = $this->roomConfig($this->actingAs($owner)->get(route('room', $room->code))->assertOk()->getContent());
         $this->assertSame(route('meetings.show', $room->id), $config['setup']['url']);
-        $this->assertSame(['form', 'emails', 'certificates', 'polls'], array_column($config['setup']['steps'], 0));
+        $this->assertSame([
+            ['form', 'Join form', 'On · 1 question', true],
+            ['emails', 'E-mails & reminders', 'No date, no reminders', false],
+            ['certificates', 'Certificates', 'Off', false],
+            ['polls', 'Polls & Q&A', '1 ready', true],
+        ], $config['setup']['steps']);
 
-        $guest = $this->roomConfig($this->actingAs(User::factory()->create())->get(route('room', $room->code))->assertOk()->getContent());
+        // (a guest of this one is sent to its join form first: another of the owner's meetings, without one)
+        $open = $this->meetRoom($owner);
+        $guest = $this->roomConfig($this->actingAs(User::factory()->create())->get(route('room', $open->code))->assertOk()->getContent());
         $this->assertNull($guest['setup']);
     }
 

@@ -54,7 +54,7 @@ class LivesAheadTest extends TestCase
         $this->fakePlatforms();
 
         $this->actingAs($this->host)->post(route('meetings.store'), $this->form(['lives' => [$this->page->id, $this->channel->id], 'livePrivacy' => 'unlisted']))
-            ->assertRedirect(route('meetings.index'))->assertSessionMissing('error');
+            ->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form')->assertSessionMissing('error');
 
         $starts = CarbonImmutable::parse('2026-12-26 19:00', 'Asia/Manila');
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/555/live_videos') && $r['status'] === 'SCHEDULED_UNPUBLISHED'
@@ -94,7 +94,7 @@ class LivesAheadTest extends TestCase
         $channel = StreamDestination::factory()->for($free)->youtubeChannel()->create();
 
         $this->actingAs($free)->get(route('meetings.index'))->assertOk()->assertSee('Going live and scheduling lives is on the Starter plan.');
-        $this->post(route('meetings.store'), $this->form(['lives' => [$channel->id]]))->assertRedirect(route('meetings.index'));
+        $this->post(route('meetings.store'), $this->form(['lives' => [$channel->id]]))->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form');
 
         Http::assertNothingSent();
         $this->assertSame(0, SocialPost::count());
@@ -172,7 +172,7 @@ class LivesAheadTest extends TestCase
         ]);
 
         $this->actingAs($this->host)->post(route('meetings.store'), $this->form(['lives' => [$this->page->id, $this->channel->id]]))
-            ->assertRedirect(route('meetings.index'))->assertSessionHas('error', fn (string $said) => str_starts_with($said, 'The live video on Facebook (“Lia Bakes”) was not made ahead:'));
+            ->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form')->assertSessionHas('error', fn (string $said) => str_starts_with($said, 'The live video on Facebook (“Lia Bakes”) was not made ahead:'));
 
         $this->assertSame(1, MeetRoom::count());
         $this->assertSame(['failed', 'scheduled'], SocialPost::orderBy('platform')->pluck('status')->all());

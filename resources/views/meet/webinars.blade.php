@@ -78,7 +78,6 @@
         ];
     }
     $openOnLoad = $reopen ? 'reopen' : (request()->boolean('schedule') && ! $suspended ? 'new' : null);
-    $created = session('created') ? $upcoming->concat($recent)->firstWhere('code', session('created')) : null;
     $steps = [
         ['calendar-plus', 'Schedule it', 'You get one link. Send it to everyone you want there.'],
         ['mic', 'Get the stage ready', 'You and up to '.($seats - 1).' others can talk. Practising before you go on air is free.'],
@@ -100,7 +99,6 @@
         ]))"
         x-on:meeting-form.window="show($event.detail)">
 
-        @include('meet.partials.room-created')
 
         {{-- The balance --}}
         <div class="mb-6 flex flex-col gap-4 rounded-2xl p-5 ring-1 sm:flex-row sm:items-center sm:justify-between {{ $time['left'] > 0 ? 'bg-brand-50 text-brand-900 ring-brand-100' : 'bg-amber-50 text-amber-900 ring-amber-200' }}" data-webinar-time>

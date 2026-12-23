@@ -84,11 +84,14 @@
     }
     else $('mtPreNote').innerHTML = '<i class="bx bx-info-circle"></i> ' + (lobbyOn ? 'The host lets you in.' : 'You join right away.') + ' No account needed.'
         + ((C.settings || {}).muteOnEntry ? ' You join with your microphone off.' : '');
-    // the owner can set it up first, on its own page: its join form, e-mails, certificates and polls (MeetSetup)
+    // the owner sees what is set up before starting (MeetSetup): its join form, e-mails, certificates and polls
+    // (a pre-recorded webinar: Auto-pilot), each with what it holds now and a link to that step on its own page
     if (C.isOwner && C.setup && Array.isArray(C.setup.steps) && C.setup.steps.length) {
-        const links = C.setup.steps.map(([key, label]) => '<a href="' + esc(C.setup.url + '#' + key) + '" data-setup="' + esc(key) + '">' + esc(label.charAt(0).toLowerCase() + label.slice(1)) + '</a>');
-        const list = links.length > 1 ? links.slice(0, -1).join(', ') + ' and ' + links[links.length - 1] : links[0];
-        $('mtPreNote').insertAdjacentHTML('afterend', '<p class="mt-pre-setup" id="mtPreSetup"><i class="bx bx-list-check"></i> <span>Before you start, you can set up its ' + list + '.</span></p>');
+        const rows = C.setup.steps.map(([key, label, status, on], i) => '<li><a href="' + esc(C.setup.url + '#' + key) + '" data-setup="' + esc(key) + '"' + (on ? ' class="on"' : '') + '>'
+            + '<span class="mt-pre-setup-n">' + (on ? '<i class="bx bx-check"></i>' : i + 1) + '</span><span class="mt-pre-setup-l">' + esc(label) + '</span><small>' + esc(status || '') + '</small></a></li>');
+        const first = (C.setup.steps.find((s) => !s[3]) || C.setup.steps[0])[0];
+        $('mtPreNote').insertAdjacentHTML('afterend', '<div class="mt-pre-setup" id="mtPreSetup"><div class="mt-pre-setup-head"><span><i class="bx bx-list-check"></i> Set up before you start</span>'
+            + '<a href="' + esc(C.setup.url + '#' + first) + '" data-setup-open>Set it up <i class="bx bx-right-arrow-alt"></i></a></div><ol>' + rows.join('') + '</ol></div>');
     }
     if (C.hasPasscode) show('mtPassWrap', true);
     document.title = (C.title || 'Meeting') + ' · Meetly';

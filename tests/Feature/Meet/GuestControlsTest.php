@@ -117,7 +117,7 @@ class GuestControlsTest extends TestCase
             'guestsReact' => '0',
             'guestsRename' => '0',
             'guestsPrivate' => '0',
-        ])->assertRedirect(route('meetings.index'))->assertSessionHasNoErrors();
+        ])->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form')->assertSessionHasNoErrors();
 
         $settings = MeetRoom::where('usersId', $user->id)->sole()->settingsArray();
         $this->assertSame([false, true, true, false, false, false], array_map(fn ($k) => $settings[$k], self::CONTROLS));

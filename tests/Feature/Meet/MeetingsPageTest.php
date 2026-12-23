@@ -92,7 +92,7 @@ class MeetingsPageTest extends TestCase
             'passcode' => 'plan2027',
             'lobby' => '1',
             'muteOnEntry' => '1',
-        ])->assertRedirect(route('meetings.index'))->assertSessionHas('created');
+        ])->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form');
 
         $room = MeetRoom::where('usersId', $user->id)->sole();
         $this->assertSame('Quarterly planning', $room->title);
@@ -117,7 +117,7 @@ class MeetingsPageTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Open office hours'])
-            ->assertRedirect(route('meetings.index'));
+            ->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form');
 
         $room = MeetRoom::where('usersId', $user->id)->sole();
         $this->assertNull($room->scheduledAt);
@@ -139,14 +139,19 @@ class MeetingsPageTest extends TestCase
         $this->assertSame(0, MeetRoom::count());
     }
 
-    public function test_an_instant_meeting_opens_its_room(): void
+    public function test_an_instant_meeting_opens_its_set_up_before_its_room(): void
     {
         $user = User::factory()->create(['name' => 'Maria Santos']);
 
         $response = $this->actingAs($user)->post(route('meetings.instant'));
 
         $room = MeetRoom::where('usersId', $user->id)->sole();
-        $response->assertRedirect(route('room', $room->code));
+        $response->assertRedirect(route('meetings.show', $room->id).'#form')
+            ->assertSessionHas('success', 'Your meeting is ready. Set it up before it starts, or press Start to begin now.');
+        $this->actingAs($user)->get(route('meetings.show', $room->id))->assertOk()
+            ->assertSee('data-setup-bar="form"', false)
+            ->assertSee('Start the meeting now')
+            ->assertSee('href="'.route('room', $room->code).'"', false);
         $this->assertSame('p2p', $room->engine);
         $this->assertStringContainsString('Maria', $room->title);
     }

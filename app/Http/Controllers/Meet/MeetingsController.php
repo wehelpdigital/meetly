@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Meet;
 
 use App\Models\MeetRoom;
 use App\Services\Meet\MeetRooms;
+use App\Services\Meet\MeetSetup;
 use App\Services\Usage\UsageMeter;
 use App\Support\Plans;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,7 @@ use Illuminate\View\View;
  * bigger is a webinar, on its own page (WebinarsController).
  *
  *   index    upcoming (scheduled) and recent meetings, and who is in them now
- *   instant  a meeting named "{first name}'s meeting", straight into it
+ *   instant  a meeting named "{first name}'s meeting", opened at its set-up (MeetSetup), with Start right there
  *   store / update / destroy  see OwnedRoomsController
  */
 class MeetingsController extends OwnedRoomsController
@@ -59,7 +60,8 @@ class MeetingsController extends OwnedRoomsController
             'delete_status' => 'active',
         ]);
 
-        return redirect()->route('room', $room->code);
+        // set up before it starts (its Start button is right there for a quick call)
+        return MeetSetup::begin($room)->with('success', 'Your meeting is ready. Set it up before it starts, or press Start to begin now.');
     }
 
     protected function rules(): array

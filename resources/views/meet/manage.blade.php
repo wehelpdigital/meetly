@@ -28,7 +28,7 @@
     $emailErrors = $errors->getBag('emails');
     $hookErrors = $errors->getBag('webhook');
     $certTab = $errors->getBag('certificates')->any() || $errors->getBag('certificate')->any();
-    $firstTab = $errors->getBag('polls')->any() ? 'polls' : ($formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : ($certTab ? 'certificates' : ($report['ran'] ? 'report' : 'people')))));
+    $firstTab = $errors->getBag('polls')->any() ? 'polls' : ($formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : ($certTab ? 'certificates' : ($report['ran'] ? 'report' : array_key_first($setup))))));
     $oldForm = $formErrors->any() ? [
         'enabled' => (bool) old('enabled'),
         'intro' => (string) old('intro', ''),

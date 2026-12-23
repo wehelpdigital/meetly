@@ -70,7 +70,6 @@
     }
     $openOnLoad = $reopen ? 'reopen' : (request()->boolean('schedule') && ! $suspended ? 'new' : null);
     $durations = [15 => '15 minutes', 30 => '30 minutes', 45 => '45 minutes', 60 => '1 hour', 90 => '1½ hours', 120 => '2 hours', 180 => '3 hours', 240 => '4 hours', 360 => '6 hours', 480 => '8 hours', 720 => '12 hours'];
-    $created = session('created') ? $upcoming->concat($recent)->firstWhere('code', session('created')) : null;
 @endphp
 <x-layouts.app title="Meetings" heading="Meetings" subheading="Your meeting links. Each one works again and again — send it once, use it every week.">
     <x-slot:actions>
@@ -95,7 +94,6 @@
         x-init="dated = !!(form.date || form.time); @if ($openOnLoad) $nextTick(() => show(@js($openOnLoad === 'new' ? 'new' : 'keep'))); @endif"
         x-on:meeting-form.window="show($event.detail)">
 
-        @include('meet.partials.room-created')
         <x-plan-notice :minutes="$minutes" />
 
         {{-- What a meeting holds, and where bigger ones are made --}}

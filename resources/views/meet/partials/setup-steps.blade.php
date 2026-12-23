@@ -1,6 +1,6 @@
 {{-- Setting it up before it starts (App\Services\Meet\MeetSetup): the bar on top of each step's tab on the meeting's
      page (its join form, e-mails, certificates, polls), with what each step holds now and the way on.
-     $setup (MeetSetup::status), $here (this step), $what ("meeting" / "webinar"). --}}
+     $setup (MeetSetup::status), $here (this step), $what ("meeting" / "webinar"), $room (its Start link). --}}
 @php
     $setupKeys = array_keys($setup);
     $setupAt = (int) array_search($here, $setupKeys, true);
@@ -9,9 +9,13 @@
 <nav class="rounded-2xl bg-white p-3 shadow-soft ring-1 ring-ink-100" aria-label="Set it up before it starts" data-setup-bar="{{ $here }}">
     <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
         <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">Before the {{ $what }} · Step {{ $setupAt + 1 }} of {{ count($setupKeys) }}</p>
-        @if ($skipTo)
-            <a href="#{{ $skipTo }}" x-on:click="tab = '{{ $skipTo }}'" class="text-xs font-semibold text-brand-700 hover:underline" data-setup-skip>Skip to {{ $setup[$skipTo]['label'] }} <x-lucide-arrow-right class="inline size-3" /></a>
-        @endif
+        <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            @if ($skipTo)
+                <a href="#{{ $skipTo }}" x-on:click="tab = '{{ $skipTo }}'" class="text-xs font-semibold text-brand-700 hover:underline" data-setup-skip>Skip to {{ $setup[$skipTo]['label'] }} <x-lucide-arrow-right class="inline size-3" /></a>
+            @endif
+            {{-- the page's own Start is above, out of sight once a step is opened --}}
+            <a href="{{ route('room', $room->code) }}" class="text-xs font-semibold text-ink-600 hover:text-ink-900 hover:underline" data-setup-start>{{ $room->isRecordedWebinar() ? 'Open' : 'Start' }} the {{ $what }} now <x-lucide-play class="inline size-3" /></a>
+        </span>
     </div>
     <ol class="mt-2 flex gap-1.5 overflow-x-auto sm:grid {{ count($setupKeys) === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4' }}">
         @foreach ($setup as $key => $step)

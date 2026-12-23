@@ -16,7 +16,7 @@
                 <span class="absolute -top-10 -right-10 size-40 rounded-full bg-white/10 blur-2xl"></span>
                 <span class="grid size-12 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25"><x-lucide-video class="size-6" /></span>
                 <span class="mt-5 block text-lg font-bold">New meeting</span>
-                <span class="mt-1 block text-sm text-white/80">Start now and share the link</span>
+                <span class="mt-1 block text-sm text-white/80">Set it up, then start and share the link</span>
                 <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-white/70 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </button>
         </form>

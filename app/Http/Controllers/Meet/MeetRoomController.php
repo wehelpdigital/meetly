@@ -90,6 +90,7 @@ class MeetRoomController extends Controller
         $plan = $owner->currentPlan();
         $brand = $owner->brandSettings();
         $themes = MeetThemes::forOwner($owner);
+        $setup = $isOwner ? MeetSetup::status($room, MeetSetup::pollCounts([$room->id])[$room->id] ?? 0) : [];
 
         $config = [
             'code' => $room->code,
@@ -155,10 +156,11 @@ class MeetRoomController extends Controller
             'homeUrl' => url('/'),
             'upgradeUrl' => $isOwner ? route('billing.index').'#plans' : null,
             'webinarTimeUrl' => $isOwner ? route('billing.index').'#webinar-time' : null,
-            // the owner can set it up before starting: its join form, e-mails, certificates and polls, on its own page
+            // the owner sees what is set up before starting (its join form, e-mails, certificates and polls, or a
+            // pre-recorded webinar's Auto-pilot), each a link to that step on its own page: [key, label, status, on]
             'setup' => $isOwner ? [
                 'url' => route('meetings.show', $room->id),
-                'steps' => array_map(fn (string $key) => [$key, MeetSetup::STEPS[$key][0]], MeetSetup::steps($room)),
+                'steps' => array_map(fn (string $key, array $step) => [$key, $step['label'], $step['status'], $step['on']], array_keys($setup), $setup),
             ] : null,
         ];
 

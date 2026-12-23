@@ -63,7 +63,7 @@
 @endphp
 <div class="rounded-2xl p-4 ring-1 ring-ink-200" data-setup-steps>
     <p class="text-sm font-semibold text-ink-900">Set it up before it starts</p>
-    <p class="text-sm text-ink-600" x-text="form.id ? 'Saves your changes, then opens that step.' : 'Saves the {{ $noun }}, then opens that step. You can also do them later.'">Saves the {{ $noun }}, then opens that step.</p>
+    <p class="text-sm text-ink-600" x-text="form.id ? 'Saves your changes, then opens that step.' : 'Saving the {{ $noun }} opens these steps, before anyone can start it. Pick one to begin there.'">Saving the {{ $noun }} opens these steps, before anyone can start it.</p>
     <input type="hidden" name="next" value="">
     <div class="mt-3 grid gap-2 sm:grid-cols-2">
         @foreach (\App\Services\Meet\MeetSetup::STEPS as $stepKey => [$stepLabel, $stepIcon])
@@ -86,8 +86,8 @@
 {{-- a new one: "& set up" goes on to its join form; the plain button keeps the old way (back to the list) --}}
 <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
     <button type="button" class="btn btn-ghost order-1" x-on:click="$dispatch('close-modal', 'meeting-form')">Cancel</button>
-    <button type="submit" class="btn order-3" :class="form.id ? 'btn-primary' : 'btn-light'" x-on:click="$el.form.elements.namedItem('next').value = ''" data-save-only>
-        <x-lucide-check class="size-4" x-show="form.id" /> <span x-text="form.id ? 'Save changes' : (dated ? 'Schedule only' : 'Create link only')">Schedule only</span>
+    <button type="submit" class="btn btn-primary order-3" x-show="form.id" x-on:click="$el.form.elements.namedItem('next').value = ''" data-save-only>
+        <x-lucide-check class="size-4" /> Save changes
     </button>
     <button type="submit" class="btn btn-primary order-4" x-show="!form.id" x-on:click="$el.form.elements.namedItem('next').value = 'form'" data-save-setup>
         <span x-text="dated ? 'Schedule & set up' : 'Create & set up'">Schedule &amp; set up</span> <x-lucide-arrow-right class="size-4" />

@@ -13,8 +13,10 @@ use Illuminate\Support\Str;
  * Setting a meeting or webinar up before it starts, one step after another on its own page (/meetings/{room}):
  * its join form, its e-mails and reminders, its certificates, and then the polls it will launch, or, for a
  * pre-recorded webinar (nobody there to launch polls), its Auto-pilot: products, calls to action, comments and
- * banners at set moments of its video. The Schedule / Edit form saves and opens a step (OwnedRoomsController),
- * and each step's "Save and next" saves and opens the one after it: a form sends the step to open as "next".
+ * banners at set moments of its video. A new one opens its first step straight away, before anyone can start its
+ * Studio: "New meeting" (MeetingsController@instant) and the Schedule form (OwnedRoomsController@store) both
+ * go there; the Edit form saves and opens a step, and each step's "Save and next" saves and opens the one after
+ * it: a form sends the step to open as "next".
  */
 final class MeetSetup
 {
@@ -39,6 +41,12 @@ final class MeetSetup
         $next = $request->input('next');
 
         return is_string($next) && in_array($next, self::steps($room), true) ? $next : null;
+    }
+
+    /** A room just made: its page at its first step. */
+    public static function begin(MeetRoom $room): RedirectResponse
+    {
+        return self::open($room, self::steps($room)[0]);
     }
 
     /** The room's page at one of its tabs. */
