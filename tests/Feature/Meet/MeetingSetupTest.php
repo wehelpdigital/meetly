@@ -14,7 +14,8 @@ use Tests\TestCase;
 /**
  * Setting a meeting or webinar up before it starts (MeetSetup): the Schedule / Edit form saves and opens a step on
  * its own page (its join form, e-mails, certificates, polls), each step's "Save & next" opens the one after it,
- * and the page and the form say what each step holds. A pre-recorded webinar has no polls step.
+ * and the page and the form say what each step holds. Webinars have the same steps; a pre-recorded one ends with
+ * its Auto-pilot instead of polls.
  */
 class MeetingSetupTest extends TestCase
 {
@@ -155,20 +156,73 @@ class MeetingSetupTest extends TestCase
             ->assertSee('Set up &amp; people', false);
     }
 
-    public function test_a_pre_recorded_webinar_has_no_polls_step(): void
+    public function test_scheduling_a_webinar_and_setting_it_up_opens_its_join_form(): void
+    {
+        $user = User::factory()->create();
+        $form = ['title' => 'Product launch', 'maxPeople' => 200, 'duration' => 90, 'autoStage' => '1', 'date' => '2027-03-01', 'time' => '19:00'];
+
+        $made = $this->actingAs($user)->post(route('webinars.store'), $form + ['next' => 'form']);
+        $room = MeetRoom::where('usersId', $user->id)->sole();
+        $made->assertSessionHasNoErrors()->assertRedirect(route('meetings.show', $room->id).'#form')->assertSessionMissing('created')
+            ->assertSessionHas('success', 'Webinar scheduled. Set it up before it starts, then copy its link and send it to your guests.');
+        $this->assertSame('webinar', $room->mode);
+
+        $this->actingAs($user)->put(route('webinars.update', $room->id), ['title' => 'Big launch', 'next' => 'emails'] + $form)
+            ->assertSessionHasNoErrors()->assertRedirect(route('meetings.show', $room->id).'#emails')->assertSessionHas('success', 'Webinar saved.');
+        $this->assertSame('Big launch', $room->fresh()->title);
+        $this->actingAs($user)->put(route('webinars.update', $room->id), $form)->assertRedirect(route('webinars.index'));
+    }
+
+    public function test_a_live_webinar_has_the_same_four_steps_ending_with_its_polls(): void
+    {
+        $owner = User::factory()->onPlan('starter')->create();
+        $room = $this->webinarRoom($owner, ['title' => 'Town hall', 'scheduledAt' => now()->addDays(2), 'durationMinutes' => 90]);
+        $design = CertificateDesign::factory()->create(['user_id' => $owner->id]);
+        $this->actingAs($owner)->post(route('meetings.polls.store', $room->id), ['question' => 'Lunch?', 'options' => "Pizza\nSushi"])->assertSessionHasNoErrors();
+
+        $this->actingAs($owner)->put(route('meetings.certificates', $room->id), ['on' => 1, 'designId' => $design->id, 'rule' => 'minutes', 'minutes' => 30, 'next' => 'autopilot'])
+            ->assertRedirect(route('meetings.show', $room->id).'#certificates');
+        $this->actingAs($owner)->put(route('meetings.certificates', $room->id), ['on' => 1, 'designId' => $design->id, 'rule' => 'minutes', 'minutes' => 30, 'next' => 'polls'])
+            ->assertRedirect(route('meetings.show', $room->id).'#polls');
+
+        $this->actingAs($owner)->get(route('meetings.show', $room->id))->assertOk()
+            ->assertSee('Before the webinar · Step 1 of 4')
+            ->assertSee('Before the webinar · Step 4 of 4')
+            ->assertSee('data-setup-bar="polls"', false)
+            ->assertDontSee('data-setup-bar="autopilot"', false)
+            ->assertSee('Save &amp; next: Polls &amp; Q&amp;A', false)
+            ->assertSee('Start the webinar');
+        $this->actingAs($owner)->get(route('webinars.index'))->assertOk()
+            ->assertSee('data-setup-steps', false)
+            ->assertSee('Schedule &amp; set up', false)
+            ->assertSee('1 ready')
+            ->assertSee('Set up &amp; people', false);
+    }
+
+    public function test_a_pre_recorded_webinar_ends_with_its_auto_pilot_instead_of_polls(): void
     {
         $owner = User::factory()->onPlan('starter')->create();
         $room = $this->webinarRoom($owner, ['webinarKind' => 'recorded', 'scheduledAt' => now()->addDay(), 'durationMinutes' => 10]);
+        $room->forceFill(['autopilot' => [
+            ['id' => 'b1', 'k' => 'banner', 'at' => 5, 'dur' => 10, 'text' => 'Hello'],
+            ['id' => 'b2', 'k' => 'banner', 'at' => 90, 'dur' => 15, 'text' => 'Last chance'],
+        ]])->save();
         $design = CertificateDesign::factory()->create(['user_id' => $owner->id]);
 
         $this->actingAs($owner)->put(route('meetings.certificates', $room->id), ['on' => 1, 'designId' => $design->id, 'rule' => 'minutes', 'minutes' => 5, 'next' => 'polls'])
             ->assertRedirect(route('meetings.show', $room->id).'#certificates');
+        $this->actingAs($owner)->put(route('meetings.certificates', $room->id), ['on' => 1, 'designId' => $design->id, 'rule' => 'minutes', 'minutes' => 5, 'next' => 'autopilot'])
+            ->assertRedirect(route('meetings.show', $room->id).'#autopilot');
 
         $this->actingAs($owner)->get(route('meetings.show', $room->id))->assertOk()
-            ->assertSee('Before the webinar · Step 3 of 3')
+            ->assertSee('Before the webinar · Step 4 of 4')
+            ->assertSee('data-setup-bar="autopilot"', false)
             ->assertDontSee('data-setup-bar="polls"', false)
-            ->assertDontSee('Save &amp; next: Polls', false)
-            ->assertSee('Start the webinar');
+            ->assertSee('Save &amp; next: Auto-pilot', false)
+            ->assertSee('2 moments')
+            ->assertSee('It plays by itself at its time.')
+            ->assertSee('Open the webinar');
+        $this->actingAs($owner)->get(route('webinars.index'))->assertOk()->assertSee('2 moments');
     }
 
     public function test_only_the_owner_is_offered_the_steps_on_the_join_screen(): void

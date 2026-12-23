@@ -3,7 +3,7 @@
      the e-mails (confirmation, reminders at preset or custom times, after the meeting: each in the host's own words with
      merge fields, a preview and a test to themself), certificates of attendance, the webhook and the files shared in its chat;
      a repeating one's dates; a pre-recorded webinar's Auto-pilot (meet.partials.autopilot).
-     The join form, e-mails, certificates and polls are also the steps of setting it up before it starts (MeetSetup):
+     The join form, e-mails, certificates and polls (a pre-recorded webinar: Auto-pilot) are also the steps of setting it up before it starts (MeetSetup):
      a bar on top of each (meet.partials.setup-steps), "Save & next", and the end under the last (meet.partials.setup-done). --}}
 @php
     use App\Services\Meet\MeetEmails;
@@ -15,7 +15,9 @@
         + ($repeat ? ['dates' => ['Dates', 'repeat']] : [])
         + ['form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'certificates' => ['Certificates', 'award'], 'polls' => ['Polls & Q&A', 'vote'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
     if ($autopilot !== null) {
-        $tabs = array_slice($tabs, 0, 1, true) + ['autopilot' => ['Auto-pilot', 'wand-sparkles']] + $tabs;
+        // where a live one has its polls: the last step of setting it up (MeetSetup)
+        $at = array_search('certificates', array_keys($tabs), true) + 1;
+        $tabs = array_slice($tabs, 0, $at, true) + ['autopilot' => ['Auto-pilot', 'wand-sparkles']] + array_slice($tabs, $at, null, true);
     }
     $embedCode = '<iframe src="' . route('room.embed', $room->code) . '" title="' . e($room->title) . '" width="100%" height="720" style="border:0;border-radius:12px;max-width:1280px" allow="autoplay; fullscreen; camera; microphone; display-capture; clipboard-write" allowfullscreen></iframe>';
     $scheduled = $room->scheduledAt !== null;
@@ -832,8 +834,11 @@
 
             {{-- Auto-pilot: a pre-recorded webinar's products, calls to action, comments and banners at set moments --}}
             @if ($autopilot !== null)
-                <section id="autopilot" x-show="tab === 'autopilot'" x-cloak class="scroll-mt-24">
+                <section id="autopilot" x-show="tab === 'autopilot'" x-cloak class="scroll-mt-24 space-y-6">
+                    @include('meet.partials.setup-steps', ['here' => 'autopilot'])
                     @include('meet.partials.autopilot')
+                    {{-- the last step of setting it up: start it, or back to the list --}}
+                    @include('meet.partials.setup-done', ['here' => 'autopilot'])
                 </section>
             @endif
         </div>

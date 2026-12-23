@@ -32,8 +32,8 @@ use Illuminate\Validation\Validator as RoomValidator;
  *            waiting room, mute guests on entry, guests may share their screen, and the page's own fields)
  *   update   the same form for an existing one
  *
- * Either one can then open a step of setting it up on its own page ("next": its join form, e-mails, certificates or
- * polls, MeetSetup), so all of that is ready before it starts.
+ * Either one can then open a step of setting it up on its own page ("next": its join form, e-mails, certificates,
+ * polls, or a pre-recorded webinar's Auto-pilot: MeetSetup), so all of that is ready before it starts.
  *   destroy  delete (soft: delete_status); its link stops working, its recordings stay
  *
  * A dated one can have its live video made ahead on the owner's Facebook Pages and YouTube channels
@@ -148,7 +148,7 @@ abstract class OwnedRoomsController extends Controller
     {
         $rooms = MeetRoom::active()->forUser($user->id)->whereIn('mode', static::MODES)
             ->orderByDesc('lastActiveAt')->orderByDesc('id')->limit(200)
-            ->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'joinForm', 'reminders', 'certificates', 'bookingId', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'repeatRule', 'lastActiveAt', 'created_at', 'webinarKind', 'videoMediaId', 'videoSeconds']);
+            ->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'joinForm', 'reminders', 'certificates', 'bookingId', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'repeatRule', 'lastActiveAt', 'created_at', 'webinarKind', 'videoMediaId', 'videoSeconds', 'autopilot']);
         $ids = $rooms->pluck('id')->all();
         $present = $ids ? MeetParticipant::whereIn('roomId', $ids)->present()->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
         $recordings = $ids ? MeetRecording::active()->whereIn('roomId', $ids)->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];

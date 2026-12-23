@@ -58,6 +58,7 @@
         'emails' => 'Confirmation and reminders',
         'certificates' => 'For everyone who stayed',
         'polls' => 'Ready to launch',
+        'autopilot' => 'Products and banners on cue',
     ];
 @endphp
 <div class="rounded-2xl p-4 ring-1 ring-ink-200" data-setup-steps>
@@ -69,7 +70,7 @@
             <button type="button" data-setup-step="{{ $stepKey }}"
                 class="flex min-h-14 items-center gap-3 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-ink-200 transition hover:bg-brand-50 hover:ring-brand-300"
                 x-on:click="$el.form.elements.namedItem('next').value = '{{ $stepKey }}'; $el.form.requestSubmit()"
-                @if ($stepKey === 'polls') x-show="form.webinarKind !== 'recorded'" @endif>
+                @if ($stepKey === 'polls') x-show="form.webinarKind !== 'recorded'" @elseif ($stepKey === 'autopilot') x-show="form.webinarKind === 'recorded'" x-cloak @endif>
                 <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700"><x-dynamic-component :component="'lucide-' . $stepIcon" class="size-4" /></span>
                 <span class="min-w-0 flex-1">
                     <span class="block text-sm font-semibold text-ink-900">{{ $stepLabel }}</span>

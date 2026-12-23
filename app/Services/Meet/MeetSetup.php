@@ -11,9 +11,10 @@ use Illuminate\Support\Str;
 
 /**
  * Setting a meeting or webinar up before it starts, one step after another on its own page (/meetings/{room}):
- * its join form, its e-mails and reminders, its certificates, and the polls it will launch (a pre-recorded webinar
- * has no polls). The Schedule / Edit form saves and opens a step (OwnedRoomsController), and each step's
- * "Save and next" saves and opens the one after it: a form sends the step to open as "next".
+ * its join form, its e-mails and reminders, its certificates, and then the polls it will launch, or, for a
+ * pre-recorded webinar (nobody there to launch polls), its Auto-pilot: products, calls to action, comments and
+ * banners at set moments of its video. The Schedule / Edit form saves and opens a step (OwnedRoomsController),
+ * and each step's "Save and next" saves and opens the one after it: a form sends the step to open as "next".
  */
 final class MeetSetup
 {
@@ -23,14 +24,13 @@ final class MeetSetup
         'emails' => ['E-mails & reminders', 'mail'],
         'certificates' => ['Certificates', 'award'],
         'polls' => ['Polls & Q&A', 'vote'],
+        'autopilot' => ['Auto-pilot', 'wand-sparkles'],
     ];
 
     /** @return list<string> the room's steps, in order */
     public static function steps(MeetRoom $room): array
     {
-        $steps = array_keys(self::STEPS);
-
-        return $room->isRecordedWebinar() ? array_values(array_diff($steps, ['polls'])) : $steps;
+        return array_values(array_diff(array_keys(self::STEPS), [$room->isRecordedWebinar() ? 'polls' : 'autopilot']));
     }
 
     /** The step a form asks to open next ("next"), when it is one of the room's. */
@@ -65,6 +65,7 @@ final class MeetSetup
         $questions = count(array_filter($form['fields'], fn (array $field) => ! in_array($field['type'], MeetJoinForms::BLOCK_TYPES, true)));
         $reminders = count(MeetJoinForms::reminders($room)['offsets']);
         $certificates = Certificates::settings($room)['on'];
+        $moments = is_array($room->autopilot) ? count($room->autopilot) : 0;
         $status = [
             'form' => [$form['enabled'], $form['enabled'] ? 'On'.($questions ? ' · '.$questions.' '.Str::plural('question', $questions) : '') : 'Off'],
             'emails' => [$room->scheduledAt !== null && $reminders > 0, match (true) {
@@ -74,6 +75,7 @@ final class MeetSetup
             }],
             'certificates' => [$certificates, $certificates ? 'On' : 'Off'],
             'polls' => [$polls > 0, $polls > 0 ? $polls.' ready' : 'None yet'],
+            'autopilot' => [$moments > 0, $moments > 0 ? $moments.' '.Str::plural('moment', $moments) : 'None yet'],
         ];
         $out = [];
         foreach (self::steps($room) as $key) {

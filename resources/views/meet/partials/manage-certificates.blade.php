@@ -87,9 +87,6 @@
         </form>
     </x-ui.card>
 
-    {{-- the last step of setting it up: start it, or back to the list --}}
-    @include('meet.partials.setup-done', ['here' => 'certificates'])
-
     {{-- Given --}}
     <x-ui.card padding="p-0">
         <div class="flex flex-wrap items-center gap-3 border-b border-ink-100 px-5 py-4">
