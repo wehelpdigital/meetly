@@ -119,7 +119,7 @@ class StreamingController extends Controller
         $state = Str::random(40);
         $request->session()->put('streaming.state.'.$platform, $state);
 
-        return redirect()->away($this->streams->platform($platform)->connectUrl($app, route('streaming.callback', $platform), $state));
+        return redirect()->away($this->streams->platform($platform)->connectUrl($app, route('streaming.callback', $platform), $state, $request->boolean('videos')));
     }
 
     public function callback(Request $request, string $platform): RedirectResponse

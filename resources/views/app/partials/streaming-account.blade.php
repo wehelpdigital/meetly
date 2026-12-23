@@ -16,7 +16,12 @@
                 : 'Meetly starts the live video on your channel with the title you type, through a Google project that is your own. You set it up once, in about 15 minutes. A connected channel also takes the videos you make in the Video editor (Upload to YouTube), on every plan.' }}</p>
         </div>
         @if ($app)
-            <a href="{{ route('streaming.connect', $platform) }}" class="btn btn-primary btn-sm" data-connect="{{ $platform }}"><x-lucide-plug class="size-4" /> {{ $accounts->isEmpty() ? 'Connect '.$platformName : ($facebook ? 'Connect more Pages' : 'Connect another channel') }}</a>
+            <div class="flex flex-wrap gap-2">
+                @if ($facebook && $accounts->isNotEmpty())
+                    <a href="{{ route('streaming.connect', ['platform' => $platform, 'videos' => 1]) }}" class="btn btn-light btn-sm" data-connect-videos title="Only once your app has publish_video (step 4)"><x-lucide-clapperboard class="size-4" /> Allow posting videos</a>
+                @endif
+                <a href="{{ route('streaming.connect', $platform) }}" class="btn btn-primary btn-sm" data-connect="{{ $platform }}"><x-lucide-plug class="size-4" /> {{ $accounts->isEmpty() ? 'Connect '.$platformName : ($facebook ? 'Connect more Pages' : 'Connect another channel') }}</a>
+            </div>
         @endif
     </div>
 
@@ -47,7 +52,7 @@
         @if ($facebook && $accounts->contains(fn ($account) => $account->updated_at?->lt(\Illuminate\Support\Carbon::parse('2026-12-24'))))
             <p class="mt-3 flex items-start gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-ink-700 ring-1 ring-brand-100" data-reconnect-comments>
                 <x-lucide-message-square-text class="mt-0.5 size-4 shrink-0 text-brand-600" />
-                <span><b class="text-ink-900">New: comments in your meeting, and posting videos from the Video editor.</b> Add the new permissions in step 4 below (<code class="font-mono text-xs">pages_read_user_content</code>, <code class="font-mono text-xs">pages_manage_engagement</code> and <code class="font-mono text-xs">publish_video</code>), then press <b>Connect more Pages</b> once and allow everything Facebook asks.</span>
+                <span><b class="text-ink-900">New: comments in your meeting.</b> Add the new permissions in step 4 below (<code class="font-mono text-xs">pages_read_user_content</code> and <code class="font-mono text-xs">pages_manage_engagement</code>), then press <b>Connect more Pages</b> once and allow everything Facebook asks.</span>
             </p>
         @endif
     @endif
@@ -72,6 +77,7 @@
                     <li class="flex gap-4"><span class="step">4</span><div class="min-w-0 flex-1">
                         <b class="text-ink-900">Add these permissions.</b> In the dashboard open <b>Use cases</b>, press <b>Customize</b>, and in the list of permissions add each of these that is not added yet:
                         <span class="mt-1.5 flex flex-wrap gap-1.5">@foreach (\App\Services\Streaming\FacebookLive::SCOPES as $scope)<code class="rounded-lg bg-ink-50 px-2 py-0.5 font-mono text-xs text-ink-900 ring-1 ring-ink-200">{{ $scope }}</code>@endforeach</span>
+                        <span class="mt-2 block text-ink-600" data-video-permission><b class="text-ink-900">To post videos from the Video editor on your Page too</b> (going live doesn’t need this): press <b>Add use case</b>, add <b>Access the Live Video API</b>, and add <code class="font-mono text-xs">publish_video</code> in it. Once connected, press <b>Allow posting videos</b>. If Facebook doesn’t offer that use case, skip it.</span>
                     </div></li>
                     <li class="flex gap-4"><span class="step">5</span><div class="min-w-0 flex-1">
                         <b class="text-ink-900">Tell Facebook about Meetly.</b> Open <b>Facebook Login › Settings</b> and paste this address in <b>Valid OAuth Redirect URIs</b>, then save:

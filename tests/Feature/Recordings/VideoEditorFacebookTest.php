@@ -164,7 +164,7 @@ class VideoEditorFacebookTest extends TestCase
         Http::fake([self::VIDEOS => Http::response(['error' => ['code' => 200, 'message' => '(#200) Permissions error']], 403)]);
 
         $this->actingAs($page->user)->postJson(route('editor.facebook'), $this->start($page))
-            ->assertStatus(422)->assertJsonPath('message', 'Facebook did not let Meetly post videos on this Page. Add the publish_video permission to your Facebook app (Settings › Live streaming, step 4), then press Connect more Pages once and allow everything Facebook asks.');
+            ->assertStatus(422)->assertJsonPath('message', 'Facebook did not let Meetly post videos on this Page. In your Facebook app add the use case Access the Live Video API with publish_video, then press Allow posting videos in Settings › Live streaming.');
     }
 
     public function test_a_posted_video_gets_its_thumbnail(): void

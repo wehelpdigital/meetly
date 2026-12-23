@@ -13,8 +13,11 @@ use App\Models\User;
  */
 interface LivePlatform
 {
-    /** Where the browser goes to sign in and allow the app. */
-    public function connectUrl(StreamApp $app, string $redirect, string $state): string;
+    /**
+     * Where the browser goes to sign in and allow the app. $videos: also ask to post videos, where
+     * that is a permission of its own the app may not have (Facebook's publish_video).
+     */
+    public function connectUrl(StreamApp $app, string $redirect, string $state, bool $videos = false): string;
 
     /**
      * Trades the code the platform sent back for the Pages or channels it opens.

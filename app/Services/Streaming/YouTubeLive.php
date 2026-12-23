@@ -47,7 +47,8 @@ final class YouTubeLive implements LivePlatform, ReadsComments, SchedulesLives
     /** YouTube takes a thumbnail of up to 2 MB. */
     public const THUMBNAIL_BYTES = 2 * 1024 * 1024;
 
-    public function connectUrl(StreamApp $app, string $redirect, string $state): string
+    /** $videos changes nothing: the one scope already takes uploads. */
+    public function connectUrl(StreamApp $app, string $redirect, string $state, bool $videos = false): string
     {
         return 'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query([
             'client_id' => $app->client_id,

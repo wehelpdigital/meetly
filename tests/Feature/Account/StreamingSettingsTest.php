@@ -117,9 +117,23 @@ class StreamingSettingsTest extends TestCase
         $this->assertStringStartsWith('https://www.facebook.com/v27.0/dialog/oauth?', $target);
         $this->assertSame('123456789012345', $query['client_id']);
         $this->assertSame(route('streaming.callback', 'facebook'), $query['redirect_uri']);
-        $this->assertSame('pages_show_list,pages_read_engagement,pages_manage_posts,pages_read_user_content,pages_manage_engagement,publish_video', $query['scope']);
+        $this->assertSame('pages_show_list,pages_read_engagement,pages_manage_posts,pages_read_user_content,pages_manage_engagement', $query['scope']);
         $this->assertSame(session('streaming.state.facebook'), $query['state']);
         $this->assertStringNotContainsString('top-secret-value', $target);
+    }
+
+    public function test_posting_videos_is_asked_for_only_when_the_owner_allows_it(): void
+    {
+        $host = $this->host();
+        StreamApp::factory()->for($host)->create();
+
+        $this->actingAs($host)->get(route('streaming.index'))->assertDontSee('data-connect-videos', false);
+        StreamDestination::factory()->for($host)->facebookPage()->create();
+        $this->get(route('streaming.index'))->assertSee('data-connect-videos', false);
+
+        $target = $this->get(route('streaming.connect', ['platform' => 'facebook', 'videos' => 1]))->headers->get('Location');
+        parse_str((string) parse_url($target, PHP_URL_QUERY), $query);
+        $this->assertSame('pages_show_list,pages_read_engagement,pages_manage_posts,pages_read_user_content,pages_manage_engagement,publish_video', $query['scope']);
     }
 
     public function test_an_app_with_a_configuration_id_uses_it_instead_of_the_permissions(): void

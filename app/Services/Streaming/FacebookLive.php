@@ -32,8 +32,15 @@ use RuntimeException;
  */
 final class FacebookLive implements LivePlatform, ReadsComments, SchedulesLives
 {
-    /** Going live, reading the comments and answering them, and posting videos on the Page (publish_video). */
-    public const SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'pages_read_user_content', 'pages_manage_engagement', 'publish_video'];
+    /** Going live, reading the comments and answering them: all in the app's "Manage everything on your Page" use case. */
+    public const SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts', 'pages_read_user_content', 'pages_manage_engagement'];
+
+    /**
+     * Posting videos on the Page, asked for only when the owner presses Allow posting videos: Facebook keeps
+     * it in another use case (Access the Live Video API) that an app may not offer, and asking an app for a
+     * permission it lacks stops the app's own developer at "Invalid Scopes", so nothing connects at all.
+     */
+    public const VIDEO_SCOPE = 'publish_video';
 
     /** Facebook makes a scheduled live video at most this many days ahead. */
     public const AHEAD_DAYS = 7;
@@ -41,17 +48,18 @@ final class FacebookLive implements LivePlatform, ReadsComments, SchedulesLives
     /** A video can be scheduled from 10 minutes to this many days ahead. */
     public const VIDEO_DAYS = 30;
 
-    public const NO_VIDEOS = 'Facebook did not let Meetly post videos on this Page. Add the publish_video permission to your Facebook app (Settings › Live streaming, step 4), then press Connect more Pages once and allow everything Facebook asks.';
+    public const NO_VIDEOS = 'Facebook did not let Meetly post videos on this Page. In your Facebook app add the use case Access the Live Video API with publish_video, then press Allow posting videos in Settings › Live streaming.';
 
     /** Read the comments about this often (seconds): Facebook limits how often an app may ask. */
     public const CHAT_EVERY = 8;
 
     public const NO_COMMENTS = 'Facebook did not let Meetly read this Page’s comments. Connect Facebook again in Settings › Live streaming and allow everything it asks (reading comments is new).';
 
-    public function connectUrl(StreamApp $app, string $redirect, string $state): string
+    public function connectUrl(StreamApp $app, string $redirect, string $state, bool $videos = false): string
     {
+        $scopes = $videos ? [...self::SCOPES, self::VIDEO_SCOPE] : self::SCOPES;
         $query = ['client_id' => $app->client_id, 'redirect_uri' => $redirect, 'state' => $state, 'response_type' => 'code']
-            + ($app->config_id ? ['config_id' => $app->config_id] : ['scope' => implode(',', self::SCOPES), 'auth_type' => 'rerequest']);
+            + ($app->config_id ? ['config_id' => $app->config_id] : ['scope' => implode(',', $scopes), 'auth_type' => 'rerequest']);
 
         return 'https://www.facebook.com/'.$this->version().'/dialog/oauth?'.http_build_query($query);
     }
