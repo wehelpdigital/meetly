@@ -16,6 +16,7 @@ use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetPolls;
 use App\Services\Meet\MeetRepeats;
 use App\Services\Meet\MeetReport;
+use App\Services\Meet\MeetSetup;
 use App\Services\Meet\MeetWebhooks;
 use App\Services\Meet\RecordedWebinars;
 use App\Services\Selling\Products;
@@ -46,6 +47,7 @@ use Throwable;
  *   saveForm             the join form (on/off, intro, phone, questions and blocks), the thank-you link
  *                        (and reminder times, when sent: the booking-era form did)
  *   saveEmails           reminder times and the e-mails' own words: confirmation, each reminder, after the meeting
+ *                        (both, like the certificates, can go on to the next step of setting it up: MeetSetup)
  *   previewEmail         one e-mail as it would look, filled in with made-up answers (JSON: subject, html)
  *   sendTestEmail        the same e-mail to the signed-in owner, "[Test]" in the subject
  *   saveWebhook          the webhook URL (public https only) and its signing secret
@@ -67,6 +69,7 @@ class MeetingManageController extends Controller
         $emails = MeetEmails::config($model);
         $registrations = $model->registrations()->whereNull('cancelledAt')->orderByDesc('id')->limit(300)->get();
         $local = $model->scheduledAt?->copy()->timezone(MeetTime::HOME);
+        $polls = MeetPolls::page($model);
 
         return view('meet.manage', [
             'room' => $model,
@@ -94,7 +97,9 @@ class MeetingManageController extends Controller
             'livesAhead' => LivesAhead::forRoom($model),
             'autopilot' => $this->autopilotState($request, $model),
             'certificates' => MeetCertificatesController::forPage($model),
-            'polls' => MeetPolls::page($model),
+            'polls' => $polls,
+            // setting it up before it starts: the join form, e-mails, certificates and polls, one step after another
+            'setup' => MeetSetup::status($model, count($polls['drafts'])),
         ]);
     }
 
@@ -212,7 +217,7 @@ class MeetingManageController extends Controller
         }
         $model->forceFill($fields)->save();
 
-        return redirect()->to(route('meetings.show', $model->id).'#form')->with('success', $form['enabled'] ? 'Join form saved and switched on.' : 'Join form saved. It’s off: guests join without it.');
+        return MeetSetup::after($request, $model, 'form')->with('success', $form['enabled'] ? 'Join form saved and switched on.' : 'Join form saved. It’s off: guests join without it.');
     }
 
     public function saveEmails(Request $request, int $room): RedirectResponse
@@ -255,7 +260,7 @@ class MeetingManageController extends Controller
             ], $model, $offsets),
         ])->save();
 
-        return redirect()->to(route('meetings.show', $model->id).'#emails')->with('success', 'E-mails saved.');
+        return MeetSetup::after($request, $model, 'emails')->with('success', 'E-mails saved.');
     }
 
     public function previewEmail(Request $request, int $room): JsonResponse

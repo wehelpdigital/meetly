@@ -1,4 +1,5 @@
-{{-- The last part of the meeting / webinar form: passcode, waiting room, what guests may do, the buttons. --}}
+{{-- The last part of the meeting / webinar form: passcode, waiting room, what guests may do, setting it up before it
+     starts (MeetSetup: each step saves the form, then opens that step on its own page), the buttons. --}}
 <div>
     <label for="mf-pass" class="field-label">Passcode <span class="font-normal text-ink-500">(optional)</span></label>
     <input id="mf-pass" name="passcode" class="field font-mono" maxlength="20" autocomplete="off" x-model="form.passcode" placeholder="Letters and numbers, 4–20">
@@ -50,7 +51,44 @@
     </details>
 </div>
 
+{{-- Set it up before it starts: what each step holds now (an existing one), or what it is for (a new one) --}}
+@php
+    $setupHints = [
+        'form' => 'Questions before people join',
+        'emails' => 'Confirmation and reminders',
+        'certificates' => 'For everyone who stayed',
+        'polls' => 'Ready to launch',
+    ];
+@endphp
+<div class="rounded-2xl p-4 ring-1 ring-ink-200" data-setup-steps>
+    <p class="text-sm font-semibold text-ink-900">Set it up before it starts</p>
+    <p class="text-sm text-ink-600" x-text="form.id ? 'Saves your changes, then opens that step.' : 'Saves the {{ $noun }}, then opens that step. You can also do them later.'">Saves the {{ $noun }}, then opens that step.</p>
+    <input type="hidden" name="next" value="">
+    <div class="mt-3 grid gap-2 sm:grid-cols-2">
+        @foreach (\App\Services\Meet\MeetSetup::STEPS as $stepKey => [$stepLabel, $stepIcon])
+            <button type="button" data-setup-step="{{ $stepKey }}"
+                class="flex min-h-14 items-center gap-3 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-ink-200 transition hover:bg-brand-50 hover:ring-brand-300"
+                x-on:click="$el.form.elements.namedItem('next').value = '{{ $stepKey }}'; $el.form.requestSubmit()"
+                @if ($stepKey === 'polls') x-show="form.webinarKind !== 'recorded'" @endif>
+                <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700"><x-dynamic-component :component="'lucide-' . $stepIcon" class="size-4" /></span>
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-semibold text-ink-900">{{ $stepLabel }}</span>
+                    <span class="block truncate text-xs" :class="form.setup && form.setup.{{ $stepKey }} && form.setup.{{ $stepKey }}.on ? 'font-semibold text-emerald-700' : 'text-ink-500'"
+                        x-text="form.setup && form.setup.{{ $stepKey }} ? form.setup.{{ $stepKey }}.status : @js($setupHints[$stepKey])">{{ $setupHints[$stepKey] }}</span>
+                </span>
+                <x-lucide-chevron-right class="size-4 shrink-0 text-ink-400" />
+            </button>
+        @endforeach
+    </div>
+</div>
+
+{{-- a new one: "& set up" goes on to its join form; the plain button keeps the old way (back to the list) --}}
 <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-    <button type="button" class="btn btn-ghost" x-on:click="$dispatch('close-modal', 'meeting-form')">Cancel</button>
-    <button type="submit" class="btn btn-primary"><x-lucide-check class="size-4" /> <span x-text="form.id ? 'Save changes' : (dated ? 'Schedule' : 'Create link')">Schedule</span></button>
+    <button type="button" class="btn btn-ghost order-1" x-on:click="$dispatch('close-modal', 'meeting-form')">Cancel</button>
+    <button type="submit" class="btn order-3" :class="form.id ? 'btn-primary' : 'btn-light'" x-on:click="$el.form.elements.namedItem('next').value = ''" data-save-only>
+        <x-lucide-check class="size-4" x-show="form.id" /> <span x-text="form.id ? 'Save changes' : (dated ? 'Schedule only' : 'Create link only')">Schedule only</span>
+    </button>
+    <button type="submit" class="btn btn-primary order-4" x-show="!form.id" x-on:click="$el.form.elements.namedItem('next').value = 'form'" data-save-setup>
+        <span x-text="dated ? 'Schedule & set up' : 'Create & set up'">Schedule &amp; set up</span> <x-lucide-arrow-right class="size-4" />
+    </button>
 </div>

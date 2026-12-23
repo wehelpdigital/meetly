@@ -244,6 +244,10 @@ body.modal-open { overflow: hidden; }
 .mt-pre-form .form-control { margin-bottom: 12px; }
 .mt-pre-note { margin-top: 12px; font-size: 13px; color: var(--mt-sub); }
 .mt-pre-note i { color: #a99cff; }
+.mt-pre-setup { margin: 8px 0 0; font-size: 13px; color: var(--mt-sub); line-height: 1.5; }
+.mt-pre-setup i { color: #a99cff; }
+.mt-pre-setup a { color: var(--mt-text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.mt-pre-setup a:hover { color: #c9c1ff; }
 .mt-pre-code { margin-top: 18px; font-size: 12.5px; color: var(--mt-sub); }
 .mt-pre-code b { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; color: var(--mt-text); letter-spacing: .04em; }
 @media (max-width: 860px) {

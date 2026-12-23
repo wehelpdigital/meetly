@@ -11,6 +11,9 @@
     ] : null;
 @endphp
 <section id="polls" x-show="tab === 'polls'" x-cloak class="scroll-mt-24 space-y-6">
+    @if (isset($setup['polls']))
+        @include('meet.partials.setup-steps', ['here' => 'polls'])
+    @endif
     <x-ui.card>
         <div x-data="pollDrafts(@js($oldPoll), @js(route('meetings.polls.store', $room->id)), @js(url('/meetings/' . $room->id . '/polls')))">
             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -101,6 +104,9 @@
             @endif
         </div>
     </x-ui.card>
+
+    {{-- the last step of setting it up: start it, or back to the list --}}
+    @include('meet.partials.setup-done', ['here' => 'polls'])
 
     <x-ui.card padding="p-0">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-5 py-4">

@@ -84,6 +84,12 @@
     }
     else $('mtPreNote').innerHTML = '<i class="bx bx-info-circle"></i> ' + (lobbyOn ? 'The host lets you in.' : 'You join right away.') + ' No account needed.'
         + ((C.settings || {}).muteOnEntry ? ' You join with your microphone off.' : '');
+    // the owner can set it up first, on its own page: its join form, e-mails, certificates and polls (MeetSetup)
+    if (C.isOwner && C.setup && Array.isArray(C.setup.steps) && C.setup.steps.length) {
+        const links = C.setup.steps.map(([key, label]) => '<a href="' + esc(C.setup.url + '#' + key) + '" data-setup="' + esc(key) + '">' + esc(label.charAt(0).toLowerCase() + label.slice(1)) + '</a>');
+        const list = links.length > 1 ? links.slice(0, -1).join(', ') + ' and ' + links[links.length - 1] : links[0];
+        $('mtPreNote').insertAdjacentHTML('afterend', '<p class="mt-pre-setup" id="mtPreSetup"><i class="bx bx-list-check"></i> <span>Before you start, you can set up its ' + list + '.</span></p>');
+    }
     if (C.hasPasscode) show('mtPassWrap', true);
     document.title = (C.title || 'Meeting') + ' · Meetly';
 

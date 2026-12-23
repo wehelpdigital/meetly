@@ -2,7 +2,9 @@
      the join form builder (questions of every type, headings and text, phone, intro, thank-you link, a live preview),
      the e-mails (confirmation, reminders at preset or custom times, after the meeting: each in the host's own words with
      merge fields, a preview and a test to themself), certificates of attendance, the webhook and the files shared in its chat;
-     a repeating one's dates; a pre-recorded webinar's Auto-pilot (meet.partials.autopilot). --}}
+     a repeating one's dates; a pre-recorded webinar's Auto-pilot (meet.partials.autopilot).
+     The join form, e-mails, certificates and polls are also the steps of setting it up before it starts (MeetSetup):
+     a bar on top of each (meet.partials.setup-steps), "Save & next", and the end under the last (meet.partials.setup-done). --}}
 @php
     use App\Services\Meet\MeetEmails;
     use App\Services\Meet\MeetJoinForms;
@@ -11,12 +13,15 @@
     $what = $room->isWebinar() ? 'webinar' : 'meeting';
     $tabs = ['report' => ['Report', 'chart-column'], 'people' => ['People', 'users-round']]
         + ($repeat ? ['dates' => ['Dates', 'repeat']] : [])
-        + ['form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'certificates' => ['Certificates', 'award'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip'], 'polls' => ['Polls & Q&A', 'vote']];
+        + ['form' => ['Join form', 'clipboard-list'], 'emails' => ['E-mails & reminders', 'mail'], 'certificates' => ['Certificates', 'award'], 'polls' => ['Polls & Q&A', 'vote'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
     if ($autopilot !== null) {
         $tabs = array_slice($tabs, 0, 1, true) + ['autopilot' => ['Auto-pilot', 'wand-sparkles']] + $tabs;
     }
     $embedCode = '<iframe src="' . route('room.embed', $room->code) . '" title="' . e($room->title) . '" width="100%" height="720" style="border:0;border-radius:12px;max-width:1280px" allow="autoplay; fullscreen; camera; microphone; display-capture; clipboard-write" allowfullscreen></iframe>';
     $scheduled = $room->scheduledAt !== null;
+    // the step after one, for its "Save & next" (null: the last step)
+    $setupKeys = array_keys($setup);
+    $setupNext = fn (string $here) => in_array($here, $setupKeys, true) ? ($setupKeys[array_search($here, $setupKeys, true) + 1] ?? null) : null;
     $formErrors = $errors->getBag('form');
     $emailErrors = $errors->getBag('emails');
     $hookErrors = $errors->getBag('webhook');
@@ -358,7 +363,8 @@
             </section>
 
             {{-- Join form: the builder, with a live preview of what guests see --}}
-            <section id="form" x-show="tab === 'form'" x-cloak class="scroll-mt-24">
+            <section id="form" x-show="tab === 'form'" x-cloak class="scroll-mt-24 space-y-6">
+                @include('meet.partials.setup-steps', ['here' => 'form'])
                 <x-ui.card>
                     <form method="POST" action="{{ route('meetings.join-form', $room->id) }}" class="space-y-6"
                         x-data="joinFormBuilder(@js($formState), {{ MeetJoinForms::MAX_FIELDS }})">
@@ -545,14 +551,20 @@
 
                         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-5">
                             <a href="{{ route('room.register', $room->code) }}" target="_blank" rel="noopener" class="text-sm font-semibold text-brand-700 hover:underline" x-show="form.enabled">Preview the form <x-lucide-external-link class="inline size-3.5" /></a>
-                            <x-ui.button type="submit" icon="check" class="ml-auto">Save join form</x-ui.button>
+                            <div class="ml-auto flex flex-wrap gap-2">
+                                <x-ui.button type="submit" icon="check" :variant="$setupNext('form') ? 'light' : 'primary'">Save join form</x-ui.button>
+                                @if ($nextStep = $setupNext('form'))
+                                    <x-ui.button type="submit" name="next" value="{{ $nextStep }}" icon-right="arrow-right" data-save-next>Save &amp; next: {{ $setup[$nextStep]['label'] }}</x-ui.button>
+                                @endif
+                            </div>
                         </div>
                     </form>
                 </x-ui.card>
             </section>
 
             {{-- E-mails & reminders --}}
-            <section id="emails" x-show="tab === 'emails'" x-cloak class="scroll-mt-24">
+            <section id="emails" x-show="tab === 'emails'" x-cloak class="scroll-mt-24 space-y-6">
+                @include('meet.partials.setup-steps', ['here' => 'emails'])
                 <form method="POST" action="{{ route('meetings.emails', $room->id) }}" class="space-y-6"
                     x-data="meetEmails(@js($emailState), @js($emailDefaults), @js(['preview' => route('meetings.emails.preview', $room->id), 'test' => route('meetings.emails.test', $room->id)]))">
                     @csrf @method('PUT')
@@ -681,8 +693,11 @@
                         </div>
                     </x-ui.card>
 
-                    <div class="flex justify-end">
-                        <x-ui.button type="submit" icon="check">Save e-mails</x-ui.button>
+                    <div class="flex flex-wrap justify-end gap-2">
+                        <x-ui.button type="submit" icon="check" :variant="$setupNext('emails') ? 'light' : 'primary'">Save e-mails</x-ui.button>
+                        @if ($nextStep = $setupNext('emails'))
+                            <x-ui.button type="submit" name="next" value="{{ $nextStep }}" icon-right="arrow-right" data-save-next>Save &amp; next: {{ $setup[$nextStep]['label'] }}</x-ui.button>
+                        @endif
                     </div>
 
                     <x-ui.modal name="email-preview" title="E-mail preview" maxWidth="max-w-2xl">

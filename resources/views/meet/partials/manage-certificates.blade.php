@@ -1,6 +1,7 @@
 {{-- A meeting's or webinar's Certificates tab (MeetCertificatesController; every plan): who gets one (on, the design,
      at least N minutes or N% of the time, e-mail them), the certificates given (open, send again, take back, print all),
-     one given by hand, and certificates for a session that already ended. $room, $what, $certificates (forPage()). --}}
+     one given by hand, and certificates for a session that already ended. $room, $what, $certificates (forPage()).
+     It is also a step of setting it up before it starts ($setup, $setupNext: MeetSetup). --}}
 @php
     $cs = $certificates['settings'];
     $certErrors = $errors->getBag('certificates');
@@ -11,6 +12,7 @@
     $was = fn (string $key) => $certErrors->any() ? old($key, $cs[$key]) : $cs[$key];
 @endphp
 <section id="certificates" x-show="tab === 'certificates'" x-cloak class="scroll-mt-24 space-y-6">
+    @include('meet.partials.setup-steps', ['here' => 'certificates'])
     {{-- Who gets one --}}
     <x-ui.card>
         <form method="POST" action="{{ route('meetings.certificates', $room->id) }}" class="space-y-5"
@@ -75,12 +77,18 @@
                     <span><b>E-mail it to them.</b> <span class="text-ink-600">We use the e-mail from the join form, or their Meetly account. Everyone can also get theirs from you by link.</span></span>
                 </label>
                 <p class="text-xs text-ink-500">Only guests count: you and your co-hosts don’t get one. A session counts once it has ended for 3 minutes. Time in more than one visit adds up.</p>
-                <div class="flex justify-end">
-                    <button type="submit" class="btn btn-primary"><x-lucide-check class="size-4" /> Save</button>
+                <div class="flex flex-wrap justify-end gap-2">
+                    <button type="submit" class="btn {{ $setupNext('certificates') ? 'btn-light' : 'btn-primary' }}"><x-lucide-check class="size-4" /> Save</button>
+                    @if ($nextStep = $setupNext('certificates'))
+                        <button type="submit" name="next" value="{{ $nextStep }}" class="btn btn-primary" data-save-next>Save &amp; next: {{ $setup[$nextStep]['label'] }} <x-lucide-arrow-right class="size-4" /></button>
+                    @endif
                 </div>
             @endif
         </form>
     </x-ui.card>
+
+    {{-- the last step of setting it up: start it, or back to the list --}}
+    @include('meet.partials.setup-done', ['here' => 'certificates'])
 
     {{-- Given --}}
     <x-ui.card padding="p-0">

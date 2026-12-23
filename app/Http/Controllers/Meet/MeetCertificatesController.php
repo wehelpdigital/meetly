@@ -8,6 +8,7 @@ use App\Models\CertificateDesign;
 use App\Models\MeetRoom;
 use App\Models\MeetSession;
 use App\Services\Certificates\Certificates;
+use App\Services\Meet\MeetSetup;
 use App\Support\MeetTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -81,7 +82,7 @@ class MeetCertificatesController extends Controller
             'since' => $on ? ($before['on'] && $before['since'] ? $before['since'] : now()->toIso8601String()) : null,
         ]])->save();
 
-        return $this->back($model)->with('success', $on
+        return MeetSetup::after($request, $model, 'certificates')->with('success', $on
             ? 'Certificates are on: after each session, everyone who stayed long enough gets one.'
             : 'Certificates are off. The ones already given stay.');
     }

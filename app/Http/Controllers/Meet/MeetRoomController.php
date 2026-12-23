@@ -8,6 +8,7 @@ use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
+use App\Services\Meet\MeetSetup;
 use App\Services\Meet\MeetThemes;
 use App\Services\Meet\RecordedWebinars;
 use App\Services\Meet\WebinarStage;
@@ -154,6 +155,11 @@ class MeetRoomController extends Controller
             'homeUrl' => url('/'),
             'upgradeUrl' => $isOwner ? route('billing.index').'#plans' : null,
             'webinarTimeUrl' => $isOwner ? route('billing.index').'#webinar-time' : null,
+            // the owner can set it up before starting: its join form, e-mails, certificates and polls, on its own page
+            'setup' => $isOwner ? [
+                'url' => route('meetings.show', $room->id),
+                'steps' => array_map(fn (string $key) => [$key, MeetSetup::STEPS[$key][0]], MeetSetup::steps($room)),
+            ] : null,
         ];
 
         if ($isOwner) {

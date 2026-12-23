@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Bookings\BookingMaker;
 use App\Services\Meet\MeetRepeats;
 use App\Services\Meet\MeetRooms;
+use App\Services\Meet\MeetSetup;
 use App\Services\Streaming\LivesAhead;
 use App\Services\Streaming\LiveStreams;
 use Illuminate\Http\RedirectResponse;
@@ -30,6 +31,9 @@ use Illuminate\Validation\Validator as RoomValidator;
  *   store    make one (title, agenda, date/time in Asia/Manila, duration, how it repeats (MeetRepeats), passcode,
  *            waiting room, mute guests on entry, guests may share their screen, and the page's own fields)
  *   update   the same form for an existing one
+ *
+ * Either one can then open a step of setting it up on its own page ("next": its join form, e-mails, certificates or
+ * polls, MeetSetup), so all of that is ready before it starts.
  *   destroy  delete (soft: delete_status); its link stops working, its recordings stay
  *
  * A dated one can have its live video made ahead on the owner's Facebook Pages and YouTube channels
@@ -66,9 +70,13 @@ abstract class OwnedRoomsController extends Controller
             'delete_status' => 'active',
         ]);
 
-        return $this->livesAhead($request, $room, redirect()->route(static::AREA.'.index')
-            ->with('success', static::NOUN.($room->scheduledAt ? ' scheduled' : ' created').'. Copy its link and send it to your guests.')
-            ->with('created', $room->code));
+        $made = static::NOUN.($room->scheduledAt ? ' scheduled' : ' created').'.';
+        $next = MeetSetup::next($request, $room);
+        $to = $next
+            ? MeetSetup::open($room, $next)->with('success', $made.' Set it up before it starts, then copy its link and send it to your guests.')
+            : redirect()->route(static::AREA.'.index')->with('success', $made.' Copy its link and send it to your guests.')->with('created', $room->code);
+
+        return $this->livesAhead($request, $room, $to);
     }
 
     public function update(Request $request, int $room): RedirectResponse
@@ -84,7 +92,10 @@ abstract class OwnedRoomsController extends Controller
         }
         $model->forceFill($fields)->save();
 
-        return $this->livesAhead($request, $model, redirect()->route(static::AREA.'.index')->with('success', static::NOUN.' saved.'));
+        $next = MeetSetup::next($request, $model);
+        $to = $next ? MeetSetup::open($model, $next) : redirect()->route(static::AREA.'.index');
+
+        return $this->livesAhead($request, $model, $to->with('success', static::NOUN.' saved.'));
     }
 
     public function destroy(Request $request, int $room): RedirectResponse
@@ -137,12 +148,13 @@ abstract class OwnedRoomsController extends Controller
     {
         $rooms = MeetRoom::active()->forUser($user->id)->whereIn('mode', static::MODES)
             ->orderByDesc('lastActiveAt')->orderByDesc('id')->limit(200)
-            ->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'joinForm', 'bookingId', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'repeatRule', 'lastActiveAt', 'created_at', 'webinarKind', 'videoMediaId', 'videoSeconds']);
+            ->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'joinForm', 'reminders', 'certificates', 'bookingId', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'repeatRule', 'lastActiveAt', 'created_at', 'webinarKind', 'videoMediaId', 'videoSeconds']);
         $ids = $rooms->pluck('id')->all();
         $present = $ids ? MeetParticipant::whereIn('roomId', $ids)->present()->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
         $recordings = $ids ? MeetRecording::active()->whereIn('roomId', $ids)->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
         $lives = LivesAhead::chosen($ids);
-        $cards = $rooms->toBase()->map(fn (MeetRoom $r) => $this->card($r, (int) ($present[$r->id] ?? 0), (int) ($recordings[$r->id] ?? 0)))
+        $polls = MeetSetup::pollCounts($ids);
+        $cards = $rooms->toBase()->map(fn (MeetRoom $r) => $this->card($r, (int) ($present[$r->id] ?? 0), (int) ($recordings[$r->id] ?? 0), (int) ($polls[$r->id] ?? 0)))
             ->map(fn (array $c) => array_replace_recursive($c, ['form' => $lives[$c['id']] ?? ['lives' => [], 'livePrivacy' => 'public']]));
 
         return [
@@ -303,7 +315,7 @@ abstract class OwnedRoomsController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function card(MeetRoom $r, int $live, int $recordings): array
+    private function card(MeetRoom $r, int $live, int $recordings, int $polls): array
     {
         $settings = $r->settingsArray();
         $local = $r->scheduledAt ? $r->scheduledAt->copy()->timezone('Asia/Manila') : null;
@@ -354,6 +366,8 @@ abstract class OwnedRoomsController extends Controller
                 'guestsPrivate' => (bool) $settings['guestsPrivate'],
                 'booked' => $r->bookingId !== null,
                 'repeat' => MeetRepeats::formFields($r),
+                // what its join form, e-mails, certificates and polls hold now: the form's "Set up" steps
+                'setup' => MeetSetup::status($r, $polls),
                 'action' => route(static::AREA.'.update', $r->id),
             ],
         ];
