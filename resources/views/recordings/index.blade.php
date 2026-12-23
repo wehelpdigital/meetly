@@ -43,16 +43,20 @@
 
         @include('recordings.partials.online')
 
-        {{-- Play: a video online, or a recording's file on this computer (read in this browser, never uploaded) --}}
+        {{-- Play: a video online, or a recording's file on this computer (read in this browser, never uploaded); Take a
+             picture saves the moment it shows (meet-snap.js) --}}
         <template x-if="playing">
             <div class="fixed inset-0 z-50 m-0 flex items-center justify-center p-4 sm:p-8" role="dialog" aria-modal="true" :aria-label="playing.name" x-on:keydown.escape.window="stop()">
                 <div class="absolute inset-0 bg-ink-950/80 backdrop-blur-sm" x-on:click="stop()"></div>
                 <div class="relative w-full max-w-4xl">
                     <div class="mb-2 flex items-center justify-between gap-4 text-white">
                         <p class="truncate font-bold" x-text="playing.name"></p>
-                        <button type="button" class="rounded-lg p-1.5 hover:bg-white/10" x-on:click="stop()" aria-label="Close"><x-lucide-x class="size-5" /></button>
+                        <div class="flex shrink-0 items-center gap-1">
+                            <button type="button" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold hover:bg-white/10" x-on:click="snap($refs.playVideo)" title="Save the picture the video shows now" data-play-snap><x-lucide-camera class="size-4" /> Take a picture</button>
+                            <button type="button" class="rounded-lg p-1.5 hover:bg-white/10" x-on:click="stop()" aria-label="Close"><x-lucide-x class="size-5" /></button>
+                        </div>
                     </div>
-                    <video class="aspect-video w-full rounded-2xl bg-black" :src="playing.fileUrl" :poster="playing.thumb || ''" controls autoplay playsinline data-play-video></video>
+                    <video x-ref="playVideo" class="aspect-video w-full rounded-2xl bg-black" :src="playing.fileUrl" :poster="playing.thumb || ''" controls autoplay playsinline crossorigin="anonymous" data-play-video></video>
                     <p x-show="playing.local" class="mt-2 text-xs text-white/70">Playing <span x-text="playing.file ? '“' + playing.file + '”' : 'the file'"></span> from this computer. Nothing is uploaded.</p>
                 </div>
             </div>
@@ -200,6 +204,7 @@
 
     <x-slot:scripts>
         <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-rec-files.js') }}"></script>
+        <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-snap.js') }}"></script>
         <script src="{{ \App\Services\Media\MediaStorage::versioned('studio-app/js/studio-core.js') }}"></script>
         <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-online.js') }}"></script>
         <script>
@@ -262,6 +267,12 @@
                     stop() {
                         if (this.playing && this.playing.local) URL.revokeObjectURL(this.playing.fileUrl);
                         this.playing = null;
+                    },
+                    /** Take a picture: the moment the video shows, saved on this computer (meet-snap.js). */
+                    snap(video) {
+                        if (!video || !this.playing || !window.MeetlySnap) return;
+                        window.MeetlySnap.take(video, { name: String(this.playing.name).replace(/\.(mp4|m4v|mov|webm|mkv)$/i, '') + ' at ' + window.MeetlySnap.clock(video.currentTime), stamp: false, flash: video })
+                            .catch((e) => window.Meetly.toast(e.message, 'error'));
                     },
                     copyLink(v) {
                         window.Meetly.copy(v.watchUrl, 'Link copied');

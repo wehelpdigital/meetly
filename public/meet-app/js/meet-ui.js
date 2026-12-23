@@ -885,7 +885,7 @@
         } catch (e) { /* the server notices by itself */ }
     });
 
-    // keyboard: M mic, V camera, H hand, C chat
+    // keyboard: M mic, V camera, H hand, C chat, P picture
     document.addEventListener('keydown', (e) => {
         if (!entered || finished || e.ctrlKey || e.metaKey || e.altKey) return;
         const tag = (e.target.tagName || '').toLowerCase();
@@ -895,8 +895,54 @@
         else if (k === 'v') toggleCam();
         else if (k === 'h') setHand(!Meet.meta().hand);
         else if (k === 'c') toggleSide('chat');
+        else if (k === 'p') snapStage();
         else return;
         e.preventDefault();
+    });
+
+    // ------------------------------------------------------------------
+    // Pictures (meet-snap.js), saved on this computer: the stage (or the
+    // webinar's video I watch), a person on it (hosts, from its menu), my
+    // camera (before joining, and in Me)
+    // ------------------------------------------------------------------
+
+    const Snap = window.MeetlySnap;
+    /** My camera as the others see it (its background, beauty and filters; not mirrored), or null when it is off. */
+    function myCamera() {
+        const src = M.camOn && M.camRaw ? (M.proc.active() ? M.proc.out : M.proc.video) : null;
+        return src && (src.videoWidth || src.width > 2) ? src : null;
+    }
+    /** Where a picture on the stage is on the screen (for the flash). */
+    function onScreen(hit) {
+        const b = S.canvas.getBoundingClientRect(), [x, y, w, h] = hit.rect;
+        return { left: b.left + x / S.W * b.width, top: b.top + y / S.H * b.height, width: w / S.W * b.width, height: h / S.H * b.height };
+    }
+    function snap(src, opts) {
+        if (!Snap) return;
+        // in the room its card shows over the stage's top left, clear of the panel on the right and the bar
+        Snap.take(src, Object.assign({ place: entered ? 'top-left' : 'bottom' }, opts)).catch((e) => Meet.toast('error', e.message));
+    }
+    /** Picture: what I see in the middle, the stage, or the webinar's video while I watch it. */
+    function snapStage() {
+        const watching = Meet.watch && Meet.watch.active;
+        snap(watching ? Meet.watch.picture() : S.canvas, { name: C.title || (Meet.webinar ? 'Webinar' : 'Meeting'), flash: $('mtStageBox') });
+    }
+    function snapPerson(key) {
+        const hit = S.hitboxes.slice().reverse().find((h) => h.key === key);
+        if (!hit) return Meet.toast('info', 'That picture isn’t on the stage now.');
+        snap(S.canvas, { name: hit.name || C.title || 'Picture', crop: hit.rect, flash: onScreen(hit) });
+    }
+    function snapMe(flashOn) {
+        const src = myCamera();
+        if (!src) return Meet.toast('info', 'Turn your camera on first.');
+        const mine = entered && S.hitboxes.slice().reverse().find((h) => h.key === Meet.me.peerId && h.kind === 'cam');
+        snap(src, { name: Meet.me.name || $('mtName').value.trim() || 'Me', flash: mine ? onScreen(mine) : flashOn });
+    }
+    $('mtSnapBtn').onclick = snapStage;
+    $('mtPreSnap').onclick = () => snapMe(qs('.mt-preview-box'));
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-snap-me]');
+        if (b) snapMe($('mtStageBox'));
     });
 
     // ------------------------------------------------------------------
@@ -1729,6 +1775,10 @@
             Meet.chatTo(key, Meet.personName ? Meet.personName(key) : '');
             return;
         }
+        if (action === 'picture') {
+            snapPerson(key);
+            return;
+        }
         if (action === 'circle') {
             const hit = S.hitboxes.slice().reverse().find((h) => h.key === key);
             if (hit && Meet.arrange) Meet.arrange.circle(hit, !hit.circle);
@@ -1865,6 +1915,7 @@
         }
         // a camera the host moves (Free, or an extra camera): a circle, or back to a rectangle (meet-arrange.js)
         if (hit.free && S.canCircle(hit) && Meet.arrange) items.push(['circle', hit.circle ? 'Make it a rectangle' : 'Make it a circle', hit.circle ? 'bx-rectangle' : 'bx-circle']);
+        items.push(['picture', 'Take a picture', 'bx-camera']);
         menu.innerHTML = '<h6 class="dropdown-header">' + esc(hit.name || '') + '</h6>' + items.map(([a, l, i]) => '<button class="dropdown-item" type="button" data-person="' + a + '" data-peer="' + esc(hit.key) + '"><i class="bx ' + i + ' me-2"></i>' + esc(l) + '</button>').join('')
             + (Meet.expand && Meet.expand.can(hit) ? '<button class="dropdown-item" type="button" data-expand="' + esc(hit.key) + '"><i class="bx bx-expand me-2"></i>Expand (only you)</button>' : '');
         Meet.sheet(menu, true);
@@ -1900,11 +1951,12 @@
         }
         box.innerHTML = '<div class="mt-me-who"><span class="mt-ava" style="background:' + Meet.colorFor(Meet.me.peerId) + '">' + esc(Meet.initials(Meet.me.name)) + '</span><div class="flex-grow-1"><strong>' + esc(Meet.me.name) + '</strong><small>' + esc(Meet.me.headline || '') + '</small></div>'
             + '<button class="btn btn-sm btn-outline-light" type="button" data-person="rename" data-peer="' + esc(Meet.me.peerId) + '"><i class="bx bx-edit-alt me-1"></i>Edit</button></div>'
+            + '<button class="btn btn-sm btn-outline-light w-100 mb-3" type="button" data-snap-me><i class="bx bx-camera me-1"></i>Take a picture of me</button>'
             + '<div class="mt-sec-title" data-me-look>Beauty</div>' + lookControls()
             + '<div class="mt-sec-title mt-2">Background</div><div class="mt-bgpicker"></div>'
             + '<div class="mt-sec-title mt-2" data-me-fx>Fun filters</div><div class="mt-fxpicker"></div>'
             + '<div data-me-devices>' + devices + '</div>'
-            + '<div class="mt-sec-title">Shortcuts</div><div class="small text-secondary">M mic · V camera · H hand · C chat</div>';
+            + '<div class="mt-sec-title">Shortcuts</div><div class="small text-secondary">M mic · V camera · H hand · C chat · P picture</div>';
         renderBgPicker(qs('.mt-bgpicker', box));
         renderFxPicker(qs('.mt-fxpicker', box));
     }

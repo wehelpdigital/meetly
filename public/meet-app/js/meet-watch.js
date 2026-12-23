@@ -23,6 +23,7 @@
  * by the video's own time.
  *
  *   Meet.watch.active        am I watching now
+ *   Meet.watch.picture()     a canvas of what I watch now (its video and what is drawn over it), or null
  *   Meet.playOut(done)       (meet-core) the webinar ended at the server: true = wait, done() comes
  *                            once the rest has been seen
  *   my reactions             float over my video at once, and go to the stage a few at a time
@@ -388,6 +389,8 @@
             // hours before it starts, only its size and length; the picture from 2 minutes before
             video.preload = this.t() > -120 ? 'auto' : 'metadata';
             if (rec.poster) video.poster = rec.poster;
+            // the storage lets this site read it (CORS), so a picture of it can be taken (Picture, meet-snap.js)
+            video.crossOrigin = 'anonymous';
             video.src = rec.url;
         }
         /** Seconds into the video now (below 0: before it starts). */
@@ -826,6 +829,14 @@
         Over.hit = hit;
         Over.raf = requestAnimationFrame(paintOver);
     }
+    /** A picture of what I watch now (meet-snap.js): the video, with what is drawn over it; null before it plays. */
+    V.picture = function () {
+        if (!video || !video.videoWidth || video.readyState < 2 || !window.MeetlySnap) return null;
+        const c = window.MeetlySnap.grab(video);
+        if (Over.canvas && !Over.canvas.hidden) c.getContext('2d').drawImage(Over.canvas, 0, 0, c.width, c.height);
+        return c;
+    };
+
     /** The product under the pointer, in the stage's pixels, or null. */
     function overHit(e) {
         const h = Over.hit;

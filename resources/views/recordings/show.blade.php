@@ -4,7 +4,7 @@
     and never uploaded. The page plays the file from this computer: found in
     its folder (meet-rec-files.js, Chrome and Edge; the browser may ask first),
     or chosen here (any browser); either way it plays in the browser and
-    nothing is uploaded. It says where the file is, renames or deletes the
+    nothing is uploaded. Take a picture saves the moment it shows (meet-snap.js). It says where the file is, renames or deletes the
     entry, and refreshes from recordings.data every 8 seconds while the
     meeting is still being recorded or saved. One uploaded
     before recordings stayed on the computer can be downloaded while its file
@@ -48,7 +48,7 @@
         <div x-show="rec.state === 'local'" class="mt-6" data-rec-player>
             <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-ink-800 to-brand-950">
                 <template x-if="videoUrl">
-                    <video x-ref="video" :src="videoUrl" :poster="poster || ''" controls playsinline preload="metadata" class="block aspect-video w-full bg-black" data-rec-video></video>
+                    <video x-ref="video" :src="videoUrl" :poster="poster || ''" controls playsinline preload="metadata" crossorigin="anonymous" class="block aspect-video w-full bg-black" data-rec-video></video>
                 </template>
                 <div x-show="!videoUrl" class="relative grid aspect-video place-items-center px-6 text-center text-white">
                     <img x-show="poster" :src="poster || ''" alt="" class="absolute inset-0 size-full object-cover opacity-35">
@@ -71,8 +71,11 @@
                     </div>
                 </div>
             </div>
-            <p x-show="videoUrl && !fromOnline" x-cloak class="mt-2 text-xs text-ink-500">Playing <span x-text="where.name ? '“' + where.name + '”' : 'the file'"></span> from this computer. Nothing is uploaded.</p>
-            <p x-show="fromOnline" x-cloak class="mt-2 text-xs text-ink-500">Playing its copy online: its file isn’t on this computer. <button type="button" class="font-semibold text-brand-700 hover:underline" x-on:click="choose()">Play the file on this computer</button></p>
+            <div x-show="videoUrl" x-cloak class="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <p x-show="!fromOnline" class="text-xs text-ink-500">Playing <span x-text="where.name ? '“' + where.name + '”' : 'the file'"></span> from this computer. Nothing is uploaded.</p>
+                <p x-show="fromOnline" class="text-xs text-ink-500">Playing its copy online: its file isn’t on this computer. <button type="button" class="font-semibold text-brand-700 hover:underline" x-on:click="choose()">Play the file on this computer</button></p>
+                <button type="button" class="btn btn-light btn-sm" x-on:click="snap()" title="Save the picture the video shows now" data-rec-snap><x-lucide-camera class="size-4" /> Take a picture</button>
+            </div>
             <input type="file" x-ref="pickVideo" class="sr-only" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv" x-on:change="useChosen($event.target.files[0]); $event.target.value = ''" tabindex="-1" aria-hidden="true">
         </div>
 
@@ -177,6 +180,7 @@
     <x-slot:scripts>
         <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-cloud.js') }}"></script>
         <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-rec-files.js') }}"></script>
+        <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-snap.js') }}"></script>
         <script src="{{ \App\Services\Media\MediaStorage::versioned('studio-app/js/studio-core.js') }}"></script>
         <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-online.js') }}"></script>
         <script>
@@ -271,6 +275,13 @@
                         if (this.videoUrl) return this.startPlaying();
                         if (this.where.state === 'permission') return this.allow();
                         if (this.where.state !== 'checking') this.choose();
+                    },
+                    /** Take a picture: the moment the video shows, saved on this computer (meet-snap.js). */
+                    snap() {
+                        const v = this.$refs.video;
+                        if (!v || !window.MeetlySnap) return;
+                        window.MeetlySnap.take(v, { name: config.title + ' at ' + window.MeetlySnap.clock(v.currentTime), stamp: false, flash: v })
+                            .catch((e) => window.Meetly.toast(e.message, 'error'));
                     },
                     startPlaying() {
                         this.$nextTick(() => {

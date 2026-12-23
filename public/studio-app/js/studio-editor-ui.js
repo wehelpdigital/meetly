@@ -143,7 +143,7 @@
             + '<aside class="ed-panel" id="edPanel" aria-label="Things to add"></aside>'
             + '<section class="ed-mid"><div class="ed-stage" id="edStage"><div class="ed-box" id="edBox"><canvas id="edCanvas" width="1920" height="1080"></canvas><canvas id="edGuides"></canvas><div id="edHandles"></div></div><div id="edRead" class="ed-read" hidden></div></div>'
             + '<div class="ed-transport"><span class="tc" id="edTime">0:00.0 / 0:00.0</span><span class="sp"></span>' + btn('edPrev', 'skip-back', '', 'To the last cut (↑)') + btn('edBack', 'chevron-left', '', 'One frame back (←)') + btn('edPlay', 'play', '', 'Play (Space)', 'ed-play') + btn('edFwd', 'chevron-right', '', 'One frame on (→)') + btn('edNext', 'skip-forward', '', 'To the next cut (↓)')
-            + '<span class="sp"></span>' + btn('edBefore', 'square-split-horizontal', '', 'Hold: the video without filters and effects') + btn('edSnapPic', 'camera', '', 'Save this picture') + btn('edFull', 'maximize', '', 'Full screen (F)') + '</div></section>'
+            + '<span class="sp"></span>' + btn('edBefore', 'square-split-horizontal', '', 'Hold: the video without filters and effects') + btn('edSnapPic', 'camera', 'Take a picture', 'Save the picture at the playhead (P)') + btn('edFull', 'maximize', '', 'Full screen (F)') + '</div></section>'
             + '<aside class="ed-ins" id="edIns" aria-label="Settings"></aside></div>'
             + '<div class="ed-split" id="edSplitBar" role="separator" aria-orientation="horizontal" title="Drag: more room for the timeline"></div>'
             + '<div class="ed-bottom" id="edBottom"><div class="ed-tools" id="edTools">' + btn('edCut', 'scissors', 'Cut', 'Cut at the playhead (S)') + btn('edDel', 'trash-2', 'Delete', 'Delete what is selected (Del)') + btn('edDup', 'copy-plus', 'Copy', 'Duplicate (Ctrl D)')
@@ -673,11 +673,13 @@
     const env = () => ({ theme: E.theme, logo: E.logo, ready: E.assetsReady, length: E.length() });
     const fileName = () => X.cleanName(/edited/i.test(st.name) ? st.name : st.name + ' (edited)');
 
+    /** Take a picture: the finished video's picture at the playhead (its layers, filters and effects), into the folder. */
     async function picture() {
         const c = document.createElement('canvas');
         c.width = st.p.width;
         c.height = st.p.height;
         E.frame(c, Math.min(st.time, Math.max(0, E.length() - 0.001)));
+        if (window.MeetlySnap) window.MeetlySnap.flash($('edBox'));
         const dir = await savedFolder();
         const target = dir && (await allowed(dir, 'readwrite')) ? { dir } : null;
         try {
@@ -1052,7 +1054,7 @@
     // ------------------------------------------------------------------
 
     function help() {
-        const keys = [['Space', 'Play or pause'], ['S', 'Cut at the playhead'], ['Delete', 'Delete what is selected'], ['Ctrl Z / Ctrl Y', 'Undo / redo'], ['Q / W', 'Cut off everything before / after the playhead'], ['I / O', 'Mark where a part starts / ends'], ['← →', 'One frame (with Shift: one second)'], ['↑ ↓', 'To the last / next cut'], ['Ctrl C, Ctrl V, Ctrl D', 'Copy, paste, duplicate'], ['Shift click', 'Select several'], ['M', 'Marker'], ['+ − or Ctrl wheel', 'Zoom the timeline'], ['Shift Z', 'The whole video in view'], ['F', 'Full screen'], ['Alt while dragging', 'Without sticking to edges']];
+        const keys = [['Space', 'Play or pause'], ['S', 'Cut at the playhead'], ['Delete', 'Delete what is selected'], ['Ctrl Z / Ctrl Y', 'Undo / redo'], ['Q / W', 'Cut off everything before / after the playhead'], ['I / O', 'Mark where a part starts / ends'], ['← →', 'One frame (with Shift: one second)'], ['↑ ↓', 'To the last / next cut'], ['Ctrl C, Ctrl V, Ctrl D', 'Copy, paste, duplicate'], ['Shift click', 'Select several'], ['M', 'Marker'], ['+ − or Ctrl wheel', 'Zoom the timeline'], ['Shift Z', 'The whole video in view'], ['F', 'Full screen'], ['P', 'Take a picture (saved where your videos are saved)'], ['Alt while dragging', 'Without sticking to edges']];
         ui.dialog('<h2>How it works</h2><ol class="ed-how"><li><b>Open a video.</b> It lands on the bottom row of pictures, the <i>main video</i>. Clips there play one after another.</li>'
             + '<li><b>Cut.</b> Put the red line where you want and press <b>Cut</b>. Click the part you don’t want and press <b>Delete</b>: the rest closes up. Or pull the ends of a clip.</li>'
             + '<li><b>Add things on top.</b> Texts, stickers, pictures, a second video or a blur go on rows <i>above</i> the video. The higher the row, the more on top. Drag them on the picture to place them.</li>'
@@ -1098,6 +1100,7 @@
             case 'o': return run(() => E.mark('b'));
             case 'm': return run(E.addMarker);
             case 'f': return run(fullscreen);
+            case 'p': return E.length() > 0 ? run(picture) : undefined;
             case 'z': return e.shiftKey ? run(E.fitTimeline) : undefined;
             case '+': case '=': return run(() => E.setZoom(st.zoom * 1.4));
             case '-': case '_': return run(() => E.setZoom(st.zoom / 1.4));

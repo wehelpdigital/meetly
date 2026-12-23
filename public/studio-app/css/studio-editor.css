@@ -481,7 +481,7 @@ input[type=range]:disabled { opacity: .4; }
     .ed-ins { width: 236px; }
     .ed-saved, .ed-back span, #edHelp span, #edNew span { display: none; }
     .ed-grid.is-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .ed-tools .ed-t span { display: none; }
+    .ed-tools .ed-t span, .ed-transport .ed-t span { display: none; }
 }
 @media (max-width: 640px) {
     .ed-start .cards, .ed-keys { grid-template-columns: 1fr; }

@@ -8,7 +8,8 @@
      meet-emoji.js (its data, meet-emoji-data.js, loads on first open); YouTube music and sounds are meet-youtube.js;
      presentations are meet-slides.js (vendor/pdfjs, loaded when a deck goes on stage) and the "only me" full-size
      view of a share or deck is meet-expand.js, both styled by meet-present.css. A phone's screen over a USB cable is
-     meet-phone.js (meet-adb.js talks to the phone; vendor/scrcpy is the helper it sends it). No Vite here: the page stands
+     meet-phone.js (meet-adb.js talks to the phone; vendor/scrcpy is the helper it sends it). Picture (and the camera
+     button before joining) saves a picture of the stage, the webinar's video or my camera (meet-snap.js). No Vite here: the page stands
      on its own (public/meet-app/css). --}}
 @php
     use App\Services\Media\MediaStorage;
@@ -78,6 +79,7 @@
                     <button type="button" class="mt-round" id="mtPreBg" title="Background" aria-label="Background"><i class="bx bx-image-alt"></i></button>
                     <button type="button" class="mt-round" id="mtPreLook" title="Beauty: smooth skin, brighten" aria-label="Beauty"><i class="bx bxs-magic-wand"></i></button>
                     <button type="button" class="mt-round" id="mtPreFx" title="Fun filters" aria-label="Fun filters"><i class="bx bx-happy-beaming"></i></button>
+                    <button type="button" class="mt-round" id="mtPreSnap" title="Take a picture of yourself" aria-label="Take a picture of yourself"><i class="bx bx-camera"></i></button>
                     <div class="mt-meter" aria-hidden="true"><span id="mtPreMeter"></span></div>
                 </div>
             </div>
@@ -213,6 +215,7 @@
                 <div class="dropdown-menu mt-react-menu" id="mtReactMenu"></div>
             </div>
             <button type="button" class="mt-btn" id="mtHand" title="Raise hand (H)" aria-label="Raise your hand"><i class="bx bxs-hand"></i><span>Hand</span></button>
+            <button type="button" class="mt-btn" id="mtSnapBtn" title="Take a picture of the screen (P)" aria-label="Take a picture"><i class="bx bx-camera"></i><span>Picture</span></button>
             <div class="dropup mt-sfx-quick">
                 <button type="button" class="mt-btn" id="mtSfxBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="Sound effects" aria-label="Sound effects" aria-expanded="false"><i class="bx bx-music"></i><span>Sounds</span></button>
                 <div class="dropdown-menu mt-sfx-menu" id="mtSfxMenu"></div>
@@ -291,7 +294,7 @@
 @endforeach
 {{-- decks made in Meetly: their slides are drawn on the stage by deck-render.js (meet-decks.js) --}}
 <script src="{{ $v('deck-app/js/deck-render.js') }}"></script>
-@foreach (array_merge(['meet-core', 'meet-vision', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-onscreen', 'meet-products', 'meet-comments', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-ui', 'meet-cloud', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-decks', 'meet-expand', 'meet-adb', 'meet-phone', 'meet-links', 'meet-ink', 'meet-polls'], $webinar ? ['meet-cast', 'meet-watch', 'meet-replay', 'meet-autopilot'] : []) as $file)
+@foreach (array_merge(['meet-core', 'meet-vision', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-sponsors', 'meet-cta', 'meet-onscreen', 'meet-products', 'meet-comments', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-snap', 'meet-ui', 'meet-cloud', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-decks', 'meet-expand', 'meet-adb', 'meet-phone', 'meet-links', 'meet-ink', 'meet-polls'], $webinar ? ['meet-cast', 'meet-watch', 'meet-replay', 'meet-autopilot'] : []) as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

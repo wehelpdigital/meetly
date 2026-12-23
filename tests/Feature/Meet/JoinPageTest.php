@@ -187,6 +187,17 @@ class JoinPageTest extends TestCase
             ->assertSeeInOrder(['meet-app/js/meet-stage.js', 'meet-app/js/meet-sponsors.js', 'meet-app/js/meet-ui.js'], false);
     }
 
+    public function test_the_room_offers_a_picture_before_joining_and_inside(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+
+        $this->get(route('room', $room->code))
+            ->assertOk()
+            ->assertSee('id="mtPreSnap"', false)
+            ->assertSee('id="mtSnapBtn"', false)
+            ->assertSeeInOrder(['meet-app/js/meet-snap.js', 'meet-app/js/meet-ui.js'], false);
+    }
+
     public function test_the_room_offers_skin_smoothing_before_joining(): void
     {
         $room = $this->meetRoom(User::factory()->create());
