@@ -8,6 +8,7 @@ use App\Models\MeetPollVote;
 use App\Models\MeetQuestion;
 use App\Models\MeetRoom;
 use App\Services\Meet\MeetPolls;
+use App\Services\Meet\MeetSetup;
 use App\Support\MeetTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -149,7 +150,7 @@ class MeetingPollsController extends Controller
 
     private function back(MeetRoom $room, string $message): RedirectResponse
     {
-        return redirect()->to(route('meetings.show', $room->id).'#polls')->with('success', $message);
+        return MeetSetup::open($room, 'polls')->with('success', $message);
     }
 
     private function room(Request $request, int $id): MeetRoom

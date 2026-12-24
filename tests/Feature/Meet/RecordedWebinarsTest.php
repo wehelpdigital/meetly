@@ -94,7 +94,7 @@ class RecordedWebinarsTest extends TestCase
         $video = $this->makeMedia($user, ['name' => 'Launch talk.mp4', 'durationMs' => 2_536_400]);
 
         $this->actingAs($user)->post(route('webinars.store'), $this->recordedForm($video, ['lobby' => '1', 'duration' => 30]))
-            ->assertSessionHasNoErrors()->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form');
+            ->assertSessionHasNoErrors()->assertRedirect(route('room', MeetRoom::query()->latest('id')->value('code')));
 
         $room = MeetRoom::sole();
         $this->assertSame(['recorded', $video->id, 2537, 43], [$room->webinarKind, $room->videoMediaId, $room->videoSeconds, $room->durationMinutes]);

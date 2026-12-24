@@ -1,7 +1,9 @@
-@props(['title' => 'Dashboard', 'heading' => null, 'subheading' => null, 'area' => null, 'fill' => false])
+@props(['title' => 'Dashboard', 'heading' => null, 'subheading' => null, 'area' => null, 'fill' => false, 'bare' => false])
 {{-- area: the menu item a page belongs to when its route name doesn't say so (a webinar's own page is meetings.show) --}}
 {{-- fill: the page is one thing filling the space beside the menu and under the top bar, with no padding and no
      page scroll (app/editor-frame: an editor) --}}
+{{-- bare: the page alone, without the menu, the top bar or its heading (a step of setting a meeting up, in the
+     window over its start screen: meet.manage with ?frame=1) --}}
 @php
     $user = auth()->user();
     $plan = $user->currentPlan();
@@ -31,6 +33,11 @@
     {{ $head ?? '' }}
 </head>
 <body class="min-h-full bg-ink-50" x-data>
+    @if ($bare)
+    <main class="px-3 pt-4 pb-8 sm:px-6 sm:pt-6">
+        {{ $slot }}
+    </main>
+    @else
     <div class="min-h-full">
         {{-- Desktop sidebar --}}
         <aside class="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-ink-100 bg-white lg:flex">
@@ -169,6 +176,7 @@
             <button type="submit" class="flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-[15px] font-semibold text-red-600 hover:bg-red-50"><x-lucide-log-out class="size-5" /> Log out</button>
         </form>
     </x-ui.modal>
+    @endif
     <x-ui.toasts />
     <x-ui.confirm />
     {{ $scripts ?? '' }}

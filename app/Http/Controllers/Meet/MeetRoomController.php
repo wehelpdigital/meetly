@@ -157,10 +157,14 @@ class MeetRoomController extends Controller
             'upgradeUrl' => $isOwner ? route('billing.index').'#plans' : null,
             'webinarTimeUrl' => $isOwner ? route('billing.index').'#webinar-time' : null,
             // the owner sees what is set up before starting (its join form, e-mails, certificates and polls, or a
-            // pre-recorded webinar's Auto-pilot), each a link to that step on its own page: [key, label, status, on]
+            // pre-recorded webinar's Auto-pilot): [key, label, status, on]. Each opens in a window over the start
+            // screen (window: the step alone, &step=…); url: the room's own page, with every step as a tab
             'setup' => $isOwner ? [
                 'url' => route('meetings.show', $room->id),
+                'window' => MeetSetup::window($room),
                 'steps' => array_map(fn (string $key, array $step) => [$key, $step['label'], $step['status'], $step['on']], array_keys($setup), $setup),
+                // what the form that just made it said ("Meeting scheduled…", or a live video that wasn't made)
+                'notice' => array_filter(['success' => session('success'), 'error' => session('error')]),
             ] : null,
         ];
 

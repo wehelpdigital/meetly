@@ -4,7 +4,9 @@
      merge fields, a preview and a test to themself), certificates of attendance, the webhook and the files shared in its chat;
      a repeating one's dates; a pre-recorded webinar's Auto-pilot (meet.partials.autopilot).
      The join form, e-mails, certificates and polls (a pre-recorded webinar: Auto-pilot) are also the steps of setting it up before it starts (MeetSetup):
-     a bar on top of each (meet.partials.setup-steps), "Save & next", and the end under the last (meet.partials.setup-done). --}}
+     a bar on top of each (meet.partials.setup-steps), "Save & next", and the end under the last (meet.partials.setup-done).
+     $frame (?frame=1&step=…): that step alone, in the window over the start screen (meet-ui.js). The page tells the window which step
+     it shows and what each holds, keeps its forms coming back to it, and opens links to other pages in a new tab. --}}
 @php
     use App\Services\Meet\MeetEmails;
     use App\Services\Meet\MeetJoinForms;
@@ -28,7 +30,7 @@
     $emailErrors = $errors->getBag('emails');
     $hookErrors = $errors->getBag('webhook');
     $certTab = $errors->getBag('certificates')->any() || $errors->getBag('certificate')->any();
-    $firstTab = $errors->getBag('polls')->any() ? 'polls' : ($formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : ($certTab ? 'certificates' : ($report['ran'] ? 'report' : array_key_first($setup))))));
+    $firstTab = $errors->getBag('polls')->any() ? 'polls' : ($formErrors->any() ? 'form' : ($emailErrors->any() ? 'emails' : ($hookErrors->any() ? 'webhook' : ($certTab ? 'certificates' : ($frame ?? ($report['ran'] ? 'report' : array_key_first($setup)))))));
     $oldForm = $formErrors->any() ? [
         'enabled' => (bool) old('enabled'),
         'intro' => (string) old('intro', ''),
@@ -63,17 +65,21 @@
     }
     $typeIcons = ['text' => 'type', 'textarea' => 'align-left', 'email' => 'at-sign', 'phone' => 'phone', 'number' => 'hash', 'url' => 'globe', 'date' => 'calendar', 'select' => 'square-chevron-down', 'radio' => 'circle-dot', 'checkboxes' => 'list-checks', 'checkbox' => 'square-check', 'heading' => 'heading', 'info' => 'pilcrow'];
 @endphp
-<x-layouts.app :area="$area" :title="$room->title" :heading="$room->title" :subheading="($whenLabel ? ($repeat ? 'Next: ' : '') . $whenLabel . ' (Philippine time) · ' : '') . ($repeat ? $repeat['label'] . ' · ' : '') . $room->prettyCode()">
+<x-layouts.app :bare="$frame !== null" :area="$area" :title="$room->title" :heading="$room->title" :subheading="($whenLabel ? ($repeat ? 'Next: ' : '') . $whenLabel . ' (Philippine time) · ' : '') . ($repeat ? $repeat['label'] . ' · ' : '') . $room->prettyCode()">
     <x-slot:actions>
         <a href="{{ route($area . '.index') }}" class="btn btn-ghost"><x-lucide-arrow-left class="size-4" /> {{ ucfirst($area) }}</a>
         <button type="button" class="btn btn-light" x-on:click="Meetly.copy(@js($room->joinUrl()), 'Invite link copied')"><x-lucide-link class="size-4" /> Copy link</button>
         <a href="{{ route('room', $room->code) }}" class="btn btn-primary">Start <x-lucide-arrow-right class="size-4" /></a>
     </x-slot:actions>
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[230px_minmax(0,1fr)]"
+    <div @class(['grid grid-cols-1 gap-6', 'lg:grid-cols-[230px_minmax(0,1fr)]' => $frame === null, 'mx-auto max-w-5xl' => $frame !== null])
         x-data="{ tab: @js($firstTab) }"
-        x-init="if (@js(array_keys($tabs)).includes(location.hash.slice(1))) tab = location.hash.slice(1)">
-        <nav class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0" aria-label="Meeting sections">
+        @if ($frame !== null)
+            x-init="meetlySetupWindow(tab); $watch('tab', (t) => meetlySetupWindow(t))"
+        @else
+            x-init="if (@js(array_keys($tabs)).includes(location.hash.slice(1))) tab = location.hash.slice(1)"
+        @endif>
+        <nav @class(['-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:px-0', 'hidden' => $frame !== null]) aria-label="Meeting sections">
             @foreach ($tabs as $key => [$label, $icon])
                 <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" data-tab="{{ $key }}"
                     class="flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition"
@@ -553,7 +559,7 @@
 
                         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-5">
                             <a href="{{ route('room.register', $room->code) }}" target="_blank" rel="noopener" class="text-sm font-semibold text-brand-700 hover:underline" x-show="form.enabled">Preview the form <x-lucide-external-link class="inline size-3.5" /></a>
-                            <div class="ml-auto flex flex-wrap gap-2">
+                            <div class="grid w-full gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap">
                                 <x-ui.button type="submit" icon="check" :variant="$setupNext('form') ? 'light' : 'primary'">Save join form</x-ui.button>
                                 @if ($nextStep = $setupNext('form'))
                                     <x-ui.button type="submit" name="next" value="{{ $nextStep }}" icon-right="arrow-right" data-save-next>Save &amp; next: {{ $setup[$nextStep]['label'] }}</x-ui.button>
@@ -695,7 +701,7 @@
                         </div>
                     </x-ui.card>
 
-                    <div class="flex flex-wrap justify-end gap-2">
+                    <div class="grid gap-2 sm:flex sm:flex-wrap sm:justify-end">
                         <x-ui.button type="submit" icon="check" :variant="$setupNext('emails') ? 'light' : 'primary'">Save e-mails</x-ui.button>
                         @if ($nextStep = $setupNext('emails'))
                             <x-ui.button type="submit" name="next" value="{{ $nextStep }}" icon-right="arrow-right" data-save-next>Save &amp; next: {{ $setup[$nextStep]['label'] }}</x-ui.button>
@@ -845,6 +851,56 @@
     </div>
 
     <x-slot:scripts>
+        @if ($frame !== null)
+            <script>
+                /**
+                 * One step in the window over the start screen: the window hears which step this is and what each holds,
+                 * when a form is being sent, Esc, and "close", and asks meetlySetupChanged() before it closes. Forms come back
+                 * here (frame=1); links to other pages open in a new tab, and the room's own link closes the window.
+                 */
+                (() => {
+                    const steps = @js(array_map(fn (string $key, array $step) => [$key, $step['label'], $step['status'], $step['on']], array_keys($setup), $setup));
+                    const room = @js(route('room', $room->code));
+                    const tell = (d) => window.parent !== window && window.parent.postMessage({ meetlySetup: d }, location.origin);
+                    // what the forms hold, to see whether something is changed and not saved yet
+                    const held = () => Array.from(document.querySelectorAll('form')).filter((f) => String(f.method).toLowerCase() === 'post')
+                        .map((f) => new URLSearchParams(Array.from(new FormData(f)).filter(([k, v]) => k !== '_token' && typeof v === 'string')).toString()).join('&');
+                    let saved = null;
+                    window.meetlySetupWindow = (step) => {
+                        tell({ step, steps });
+                        if (saved === null) setTimeout(() => (saved = held()), 300); // once Alpine has drawn the questions
+                    };
+                    window.meetlySetupChanged = () => saved !== null && held() !== saved;
+                    document.addEventListener('submit', (e) => {
+                        const form = e.target;
+                        if (String(form.method).toLowerCase() === 'post' && !form.querySelector('input[name="frame"]')) {
+                            form.insertAdjacentHTML('beforeend', '<input type="hidden" name="frame" value="1">');
+                        }
+                        setTimeout(() => !e.defaultPrevented && tell({ busy: true }), 0);
+                    }, true);
+                    // Esc while typing here closes the window too, unless one of this page's own windows is open
+                    document.addEventListener('keydown', (e) => {
+                        if (e.key !== 'Escape' || e.defaultPrevented) return;
+                        const open = Array.from(document.querySelectorAll('[role="dialog"], dialog[open]')).some((el) => el.matches('dialog[open]') || getComputedStyle(el).display !== 'none');
+                        if (!open) tell({ esc: true });
+                    }, true);
+                    document.addEventListener('click', (e) => {
+                        const a = e.target.closest('a[href]');
+                        if (!a || e.defaultPrevented) return;
+                        const to = new URL(a.href, location.href);
+                        if (a.hasAttribute('data-setup-close') || to.href === room) {
+                            e.preventDefault();
+                            return tell({ close: true });
+                        }
+                        if (to.origin === location.origin && to.pathname === location.pathname && to.hash) return; // a tab of this page
+                        if (!a.target && !a.hasAttribute('download')) {
+                            a.target = '_blank';
+                            a.rel = 'noopener';
+                        }
+                    }, true);
+                })();
+            </script>
+        @endif
         <script>
             document.addEventListener('alpine:init', () => {
                 /** The join form builder: blocks to add, change, copy, move (arrows or drag) and delete, and the live preview. */

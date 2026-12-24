@@ -77,7 +77,7 @@
                     <span><b>E-mail it to them.</b> <span class="text-ink-600">We use the e-mail from the join form, or their Meetly account. Everyone can also get theirs from you by link.</span></span>
                 </label>
                 <p class="text-xs text-ink-500">Only guests count: you and your co-hosts don’t get one. A session counts once it has ended for 3 minutes. Time in more than one visit adds up.</p>
-                <div class="flex flex-wrap justify-end gap-2">
+                <div class="grid gap-2 sm:flex sm:flex-wrap sm:justify-end">
                     <button type="submit" class="btn {{ $setupNext('certificates') ? 'btn-light' : 'btn-primary' }}"><x-lucide-check class="size-4" /> Save</button>
                     @if ($nextStep = $setupNext('certificates'))
                         <button type="submit" name="next" value="{{ $nextStep }}" class="btn btn-primary" data-save-next>Save &amp; next: {{ $setup[$nextStep]['label'] }} <x-lucide-arrow-right class="size-4" /></button>

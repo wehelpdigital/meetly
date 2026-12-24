@@ -10,13 +10,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * Setting a meeting or webinar up before it starts, one step after another on its own page (/meetings/{room}):
- * its join form, its e-mails and reminders, its certificates, and then the polls it will launch, or, for a
- * pre-recorded webinar (nobody there to launch polls), its Auto-pilot: products, calls to action, comments and
- * banners at set moments of its video. A new one opens its first step straight away, before anyone can start its
- * Studio: "New meeting" (MeetingsController@instant) and the Schedule form (OwnedRoomsController@store) both
- * go there; the Edit form saves and opens a step, and each step's "Save and next" saves and opens the one after
- * it: a form sends the step to open as "next".
+ * Setting a meeting or webinar up before it starts, one step after another: its join form, its e-mails and
+ * reminders, its certificates, and then the polls it will launch, or, for a pre-recorded webinar (nobody there to
+ * launch polls), its Auto-pilot: products, calls to action, comments and banners at set moments of its video.
+ *
+ * A new one opens its start screen (camera, name, what you do: "New meeting", MeetingsController@instant, and the
+ * Schedule form, OwnedRoomsController@store). Its owner sees the steps there, and each opens in a window over
+ * the screen: the step alone, from its own page (/meetings/{room}?frame=1&step=…). The steps are also tabs of
+ * that page, which the Edit form opens. Each step's "Save and next" saves and opens the one after it (a form
+ * sends the step to open as "next"); a form sent from the window (frame=1) comes back into the window.
  */
 final class MeetSetup
 {
@@ -43,16 +45,26 @@ final class MeetSetup
         return is_string($next) && in_array($next, self::steps($room), true) ? $next : null;
     }
 
-    /** A room just made: its page at its first step. */
-    public static function begin(MeetRoom $room): RedirectResponse
+    /** A room just made: its start screen, where its steps open in a window ($step: that one's window, open at once). */
+    public static function begin(MeetRoom $room, ?string $step = null): RedirectResponse
     {
-        return self::open($room, self::steps($room)[0]);
+        return redirect()->to(route('room', $room->code).($step !== null ? '#setup-'.$step : ''));
     }
 
-    /** The room's page at one of its tabs. */
+    /** The room's page at one of its tabs; a step's form sent from the window on the start screen: that step in the window. */
     public static function open(MeetRoom $room, string $tab): RedirectResponse
     {
+        if (request()->boolean('frame') && in_array($tab, self::steps($room), true)) {
+            return redirect()->to(self::window($room, $tab));
+        }
+
         return redirect()->to(route('meetings.show', $room->id).'#'.$tab);
+    }
+
+    /** One step alone, for the window on the start screen (the room's page with ?frame=1; no step: the first). */
+    public static function window(MeetRoom $room, ?string $step = null): string
+    {
+        return route('meetings.show', ['room' => $room->id, 'frame' => 1] + ($step !== null ? ['step' => $step] : []));
     }
 
     /** Where a step's save goes: the step the form asked for next, else back to the tab it was saved on. */

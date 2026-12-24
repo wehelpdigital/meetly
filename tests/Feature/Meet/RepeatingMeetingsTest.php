@@ -71,7 +71,7 @@ class RepeatingMeetingsTest extends TestCase
         $this->actingAs($user)->post(route('meetings.store'), [
             'title' => 'Friday sync', 'date' => '2026-12-25', 'time' => '15:00', 'duration' => 60, 'mode' => 'meeting',
             'repeat' => ['freq' => 'weekly', 'days' => [5], 'ends' => 'count', 'count' => 6],
-        ])->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form');
+        ])->assertRedirect(route('room', MeetRoom::query()->latest('id')->value('code')));
 
         $room = MeetRoom::where('title', 'Friday sync')->firstOrFail();
         $this->assertSame('weekly', $room->repeatRule['freq']);

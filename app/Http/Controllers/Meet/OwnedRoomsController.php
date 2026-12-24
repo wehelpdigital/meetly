@@ -32,9 +32,10 @@ use Illuminate\Validation\Validator as RoomValidator;
  *            waiting room, mute guests on entry, guests may share their screen, and the page's own fields)
  *   update   the same form for an existing one
  *
- * A new one always opens its set-up on its own page (its join form, e-mails, certificates, polls, or a
- * pre-recorded webinar's Auto-pilot: MeetSetup), at the step the form picked ("next") or else the first, so all
- * of that is ready before it starts. An edit goes back to the list, or opens the step it picked.
+ * A new one opens its start screen (camera, name), where its owner sets it up before it starts (its join form,
+ * e-mails, certificates, polls, or a pre-recorded webinar's Auto-pilot: MeetSetup), each step in a window; the
+ * step the form picked ("next") opens there at once. An edit goes back to the list, or opens the step it picked
+ * on its own page.
  *   destroy  delete (soft: delete_status); its link stops working, its recordings stay
  *
  * A dated one can have its live video made ahead on the owner's Facebook Pages and YouTube channels
@@ -71,10 +72,9 @@ abstract class OwnedRoomsController extends Controller
             'delete_status' => 'active',
         ]);
 
-        // set up before it starts: the step the form picked, else the first one
-        $next = MeetSetup::next($request, $room);
-        $to = ($next ? MeetSetup::open($room, $next) : MeetSetup::begin($room))
-            ->with('success', static::NOUN.($room->scheduledAt ? ' scheduled' : ' created').'. Set it up before it starts, then copy its link and send it to your guests.');
+        // its start screen, with the step the form picked open in a window
+        $to = MeetSetup::begin($room, MeetSetup::next($request, $room))
+            ->with('success', static::NOUN.($room->scheduledAt ? ' scheduled' : ' created').'. Set it up here before it starts, then copy its link and send it to your guests.');
 
         return $this->livesAhead($request, $room, $to);
     }

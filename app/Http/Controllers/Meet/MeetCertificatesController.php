@@ -184,6 +184,6 @@ class MeetCertificatesController extends Controller
 
     private function back(MeetRoom $room): RedirectResponse
     {
-        return redirect()->to(route('meetings.show', $room->id).'#certificates');
+        return MeetSetup::open($room, 'certificates');
     }
 }

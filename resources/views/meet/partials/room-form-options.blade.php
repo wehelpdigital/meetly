@@ -1,5 +1,6 @@
 {{-- The last part of the meeting / webinar form: passcode, waiting room, what guests may do, setting it up before it
-     starts (MeetSetup: each step saves the form, then opens that step on its own page), the buttons. --}}
+     starts (MeetSetup: each step saves the form, then opens that step: a new one's in a window on its start screen,
+     a changed one's on its own page), the buttons. --}}
 <div>
     <label for="mf-pass" class="field-label">Passcode <span class="font-normal text-ink-500">(optional)</span></label>
     <input id="mf-pass" name="passcode" class="field font-mono" maxlength="20" autocomplete="off" x-model="form.passcode" placeholder="Letters and numbers, 4–20">
@@ -63,7 +64,7 @@
 @endphp
 <div class="rounded-2xl p-4 ring-1 ring-ink-200" data-setup-steps>
     <p class="text-sm font-semibold text-ink-900">Set it up before it starts</p>
-    <p class="text-sm text-ink-600" x-text="form.id ? 'Saves your changes, then opens that step.' : 'Saving the {{ $noun }} opens these steps, before anyone can start it. Pick one to begin there.'">Saving the {{ $noun }} opens these steps, before anyone can start it.</p>
+    <p class="text-sm text-ink-600" x-text="form.id ? 'Saves your changes, then opens that step.' : 'Saving the {{ $noun }} opens its start screen, where each of these opens in a window. Pick one to open it there right away.'">Saving the {{ $noun }} opens its start screen, where each of these opens in a window.</p>
     <input type="hidden" name="next" value="">
     <div class="mt-3 grid gap-2 sm:grid-cols-2">
         @foreach (\App\Services\Meet\MeetSetup::STEPS as $stepKey => [$stepLabel, $stepIcon])
@@ -83,13 +84,13 @@
     </div>
 </div>
 
-{{-- a new one: "& set up" goes on to its join form; the plain button keeps the old way (back to the list) --}}
+{{-- a new one: "& set up" goes on to its start screen, where its steps open in windows; an edit goes back to the list --}}
 <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
     <button type="button" class="btn btn-ghost order-1" x-on:click="$dispatch('close-modal', 'meeting-form')">Cancel</button>
     <button type="submit" class="btn btn-primary order-3" x-show="form.id" x-on:click="$el.form.elements.namedItem('next').value = ''" data-save-only>
         <x-lucide-check class="size-4" /> Save changes
     </button>
-    <button type="submit" class="btn btn-primary order-4" x-show="!form.id" x-on:click="$el.form.elements.namedItem('next').value = 'form'" data-save-setup>
+    <button type="submit" class="btn btn-primary order-4" x-show="!form.id" x-on:click="$el.form.elements.namedItem('next').value = ''" data-save-setup>
         <span x-text="dated ? 'Schedule & set up' : 'Create & set up'">Schedule &amp; set up</span> <x-lucide-arrow-right class="size-4" />
     </button>
 </div>

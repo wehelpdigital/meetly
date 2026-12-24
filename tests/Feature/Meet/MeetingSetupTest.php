@@ -31,7 +31,7 @@ class MeetingSetupTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-12-23 08:00', 'Asia/Manila'));
     }
 
-    public function test_scheduling_and_setting_up_opens_the_new_meetings_join_form(): void
+    public function test_scheduling_a_meeting_opens_its_start_screen(): void
     {
         $user = User::factory()->create();
 
@@ -39,43 +39,93 @@ class MeetingSetupTest extends TestCase
             'title' => 'Product launch',
             'date' => '2026-12-28',
             'time' => '10:00',
-            'next' => 'form',
+            'next' => '',
         ]);
 
         $room = MeetRoom::where('usersId', $user->id)->sole();
-        $response->assertSessionHasNoErrors()->assertRedirect(route('meetings.show', $room->id).'#form')->assertSessionMissing('created')
-            ->assertSessionHas('success', 'Meeting scheduled. Set it up before it starts, then copy its link and send it to your guests.');
+        $response->assertSessionHasNoErrors()->assertRedirect(route('room', $room->code))->assertSessionMissing('created')
+            ->assertSessionHas('success', 'Meeting scheduled. Set it up here before it starts, then copy its link and send it to your guests.');
         $this->assertSame('2026-12-28 10:00', $room->scheduledAt->copy()->timezone('Asia/Manila')->format('Y-m-d H:i'));
     }
 
-    public function test_the_form_opens_any_step_after_saving_a_new_or_changed_meeting(): void
+    public function test_the_start_screen_tells_its_owner_what_the_form_said(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Product launch']);
+        $room = MeetRoom::where('usersId', $user->id)->sole();
+
+        $setup = $this->actingAs($user)->get(route('room', $room->code))->assertOk()->viewData('config')['setup'];
+
+        $this->assertSame(['success' => 'Meeting created. Set it up here before it starts, then copy its link and send it to your guests.'], $setup['notice']);
+    }
+
+    public function test_a_step_picked_in_the_form_opens_in_a_window_on_the_start_screen_and_an_edit_opens_it_on_its_page(): void
     {
         $user = User::factory()->create();
 
         $made = $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Open office hours', 'next' => 'certificates']);
         $room = MeetRoom::where('usersId', $user->id)->sole();
-        $made->assertRedirect(route('meetings.show', $room->id).'#certificates')->assertSessionHas('success', 'Meeting created. Set it up before it starts, then copy its link and send it to your guests.');
+        $made->assertRedirect(route('room', $room->code).'#setup-certificates');
 
         $this->actingAs($user)->put(route('meetings.update', $room->id), ['title' => 'Office hours', 'next' => 'polls'])
             ->assertRedirect(route('meetings.show', $room->id).'#polls')->assertSessionHas('success', 'Meeting saved.');
         $this->assertSame('Office hours', $room->fresh()->title);
     }
 
-    public function test_a_new_one_opens_its_first_step_unless_it_picked_one_and_an_edit_without_one_goes_back_to_the_list(): void
+    public function test_a_step_that_is_not_one_opens_no_window_and_an_edit_without_one_goes_back_to_the_list(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Stand-up', 'next' => 'webhook'])
-            ->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form')
-            ->assertSessionHas('success', 'Meeting created. Set it up before it starts, then copy its link and send it to your guests.');
+            ->assertRedirect(route('room', MeetRoom::query()->latest('id')->value('code')));
         $this->actingAs($user)->post(route('meetings.store'), ['title' => 'Retro'])
-            ->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form');
+            ->assertRedirect(route('room', MeetRoom::query()->latest('id')->value('code')));
         $room = MeetRoom::where('usersId', $user->id)->where('title', 'Stand-up')->sole();
 
         $this->actingAs($user)->put(route('meetings.update', $room->id), ['title' => 'Stand-up', 'next' => ['form']])
             ->assertRedirect(route('meetings.index'));
         $this->actingAs($user)->put(route('meetings.update', $room->id), ['title' => 'Stand-up'])
             ->assertRedirect(route('meetings.index'));
+    }
+
+    public function test_one_step_alone_shows_in_the_window_without_the_menu_or_the_other_tabs(): void
+    {
+        $owner = User::factory()->create();
+        $room = $this->meetRoom($owner);
+
+        $page = $this->actingAs($owner)->get(route('meetings.show', ['room' => $room->id, 'frame' => 1, 'step' => 'emails']))->assertOk()
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertSee("tab: 'emails'", false)
+            ->assertSee('meetlySetupWindow', false)
+            ->assertDontSee('data-setup-bar', false)
+            ->assertDontSee('aria-label="App"', false);
+        $this->assertSame('emails', $page->viewData('frame'));
+
+        // no step, or one it doesn't have: the first; the page itself is not for a window
+        $this->actingAs($owner)->get(route('meetings.show', ['room' => $room->id, 'frame' => 1, 'step' => 'autopilot']))->assertOk()->assertViewHas('frame', 'form');
+        $this->actingAs($owner)->get(route('meetings.show', $room->id))->assertOk()->assertViewHas('frame', null)
+            ->assertHeaderMissing('X-Frame-Options')->assertSee('aria-label="App"', false)->assertDontSee('meetlySetupWindow', false);
+        $this->actingAs(User::factory()->create())->get(route('meetings.show', ['room' => $room->id, 'frame' => 1]))->assertNotFound();
+    }
+
+    public function test_a_step_saved_in_the_window_comes_back_into_the_window(): void
+    {
+        $owner = User::factory()->onPlan('starter')->create();
+        $room = $this->meetRoom($owner, ['scheduledAt' => now()->addDays(3), 'durationMinutes' => 60]);
+        $design = CertificateDesign::factory()->create(['user_id' => $owner->id]);
+        $window = fn (string $step) => route('meetings.show', ['room' => $room->id, 'frame' => 1, 'step' => $step]);
+
+        $this->actingAs($owner)->put(route('meetings.join-form', $room->id), ['enabled' => 1, 'phone' => 'off', 'next' => 'emails', 'frame' => 1])
+            ->assertSessionHasNoErrors()->assertRedirect($window('emails'));
+        $this->actingAs($owner)->put(route('meetings.emails', $room->id), ['reminders' => [['minutes' => 1440]], 'frame' => 1])
+            ->assertSessionHasNoErrors()->assertRedirect($window('emails'));
+        $this->actingAs($owner)->put(route('meetings.certificates', $room->id), ['on' => 1, 'designId' => $design->id, 'rule' => 'minutes', 'minutes' => 30, 'next' => 'polls', 'frame' => 1])
+            ->assertSessionHasNoErrors()->assertRedirect($window('polls'));
+        $this->actingAs($owner)->post(route('meetings.polls.store', $room->id), ['question' => 'Coffee or tea?', 'options' => "Coffee\nTea", 'frame' => 1])
+            ->assertRedirect($window('polls'));
+
+        // the last step's end closes the window instead of leaving the start screen
+        $this->actingAs($owner)->get($window('polls'))->assertOk()->assertSee('data-setup-close', false)->assertDontSee('Back to Meetings');
     }
 
     public function test_a_failed_save_reopens_the_form_instead_of_opening_the_step(): void
@@ -162,15 +212,15 @@ class MeetingSetupTest extends TestCase
             ->assertSee('Set up &amp; people', false);
     }
 
-    public function test_scheduling_a_webinar_and_setting_it_up_opens_its_join_form(): void
+    public function test_scheduling_a_webinar_opens_its_start_screen_with_the_step_it_picked(): void
     {
         $user = User::factory()->create();
         $form = ['title' => 'Product launch', 'maxPeople' => 200, 'duration' => 90, 'autoStage' => '1', 'date' => '2027-03-01', 'time' => '19:00'];
 
         $made = $this->actingAs($user)->post(route('webinars.store'), $form + ['next' => 'form']);
         $room = MeetRoom::where('usersId', $user->id)->sole();
-        $made->assertSessionHasNoErrors()->assertRedirect(route('meetings.show', $room->id).'#form')->assertSessionMissing('created')
-            ->assertSessionHas('success', 'Webinar scheduled. Set it up before it starts, then copy its link and send it to your guests.');
+        $made->assertSessionHasNoErrors()->assertRedirect(route('room', $room->code).'#setup-form')->assertSessionMissing('created')
+            ->assertSessionHas('success', 'Webinar scheduled. Set it up here before it starts, then copy its link and send it to your guests.');
         $this->assertSame('webinar', $room->mode);
 
         $this->actingAs($user)->put(route('webinars.update', $room->id), ['title' => 'Big launch', 'next' => 'emails'] + $form)
@@ -239,6 +289,7 @@ class MeetingSetupTest extends TestCase
 
         $config = $this->roomConfig($this->actingAs($owner)->get(route('room', $room->code))->assertOk()->getContent());
         $this->assertSame(route('meetings.show', $room->id), $config['setup']['url']);
+        $this->assertSame(route('meetings.show', ['room' => $room->id, 'frame' => 1]), $config['setup']['window']);
         $this->assertSame([
             ['form', 'Join form', 'On · 1 question', true],
             ['emails', 'E-mails & reminders', 'No date, no reminders', false],

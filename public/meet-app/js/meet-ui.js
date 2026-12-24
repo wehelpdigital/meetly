@@ -85,16 +85,146 @@
     else $('mtPreNote').innerHTML = '<i class="bx bx-info-circle"></i> ' + (lobbyOn ? 'The host lets you in.' : 'You join right away.') + ' No account needed.'
         + ((C.settings || {}).muteOnEntry ? ' You join with your microphone off.' : '');
     // the owner sees what is set up before starting (MeetSetup): its join form, e-mails, certificates and polls
-    // (a pre-recorded webinar: Auto-pilot), each with what it holds now and a link to that step on its own page
-    if (C.isOwner && C.setup && Array.isArray(C.setup.steps) && C.setup.steps.length) {
-        const rows = C.setup.steps.map(([key, label, status, on], i) => '<li><a href="' + esc(C.setup.url + '#' + key) + '" data-setup="' + esc(key) + '"' + (on ? ' class="on"' : '') + '>'
-            + '<span class="mt-pre-setup-n">' + (on ? '<i class="bx bx-check"></i>' : i + 1) + '</span><span class="mt-pre-setup-l">' + esc(label) + '</span><small>' + esc(status || '') + '</small></a></li>');
-        const first = (C.setup.steps.find((s) => !s[3]) || C.setup.steps[0])[0];
-        $('mtPreNote').insertAdjacentHTML('afterend', '<div class="mt-pre-setup" id="mtPreSetup"><div class="mt-pre-setup-head"><span><i class="bx bx-list-check"></i> Set up before you start</span>'
-            + '<a href="' + esc(C.setup.url + '#' + first) + '" data-setup-open>Set it up <i class="bx bx-right-arrow-alt"></i></a></div><ol>' + rows.join('') + '</ol></div>');
-    }
+    // (a pre-recorded webinar: Auto-pilot), each with what it holds now; each opens in a window over this screen
+    if (C.isOwner && C.setup && Array.isArray(C.setup.steps) && C.setup.steps.length) setupSteps();
     if (C.hasPasscode) show('mtPassWrap', true);
     document.title = (C.title || 'Meeting') + ' · Meetly';
+
+    /**
+     * Setting it up before it starts, on the start screen: the list of steps, and the window each opens in, over
+     * the screen (a sheet filling a phone). The window shows the step alone from the room's own page
+     * (C.setup.window + &step=…, meet.manage with ?frame=1), which tells it (postMessage { meetlySetup }) which
+     * step it shows and what each holds now, when a form is being sent, Esc, and "close"; before closing or going to
+     * another step, the window asks it whether something is changed and not saved yet (meetlySetupChanged).
+     * #setup-{step} in the address opens that step's window at once (a step picked in the Schedule form).
+     */
+    function setupSteps() {
+        let steps = C.setup.steps.slice(), dlg = null, frame = null, now = null, after = null;
+        const ICONS = { form: 'bx-clipboard', emails: 'bx-envelope', certificates: 'bx-award', polls: 'bx-poll', autopilot: 'bx-bot' };
+        const firstToDo = () => (steps.find((x) => !x[3]) || steps[0])[0];
+        function list() {
+            const rows = steps.map(([key, label, status, on], i) => '<li><a href="' + esc(C.setup.url + '#' + key) + '" data-setup="' + esc(key) + '"' + (on ? ' class="on"' : '') + '>'
+                + '<span class="mt-pre-setup-n">' + (on ? '<i class="bx bx-check"></i>' : i + 1) + '</span><span class="mt-pre-setup-l">' + esc(label) + '</span><small>' + esc(status || '') + '</small><i class="bx bx-chevron-right mt-pre-setup-go" aria-hidden="true"></i></a></li>').join('');
+            const html = '<div class="mt-pre-setup-head"><span><i class="bx bx-list-check"></i> Set up before you start</span>'
+                + '<a href="' + esc(C.setup.url + '#' + firstToDo()) + '" data-setup-open>Set it up <i class="bx bx-right-arrow-alt"></i></a></div><ol>' + rows + '</ol>';
+            const box = $('mtPreSetup');
+            if (box) box.innerHTML = html;
+            else $('mtPreNote').insertAdjacentHTML('afterend', '<div class="mt-pre-setup" id="mtPreSetup">' + html + '</div>');
+        }
+        function tabs() {
+            if (!dlg) return;
+            qs('.mt-setup-steps', dlg).innerHTML = steps.map(([key, label, status, on], i) => '<button type="button" role="tab" data-step="' + esc(key) + '" aria-selected="' + (key === now) + '"'
+                + ' class="' + (key === now ? 'is-on' : '') + (on ? ' is-done' : '') + '"><span class="mt-setup-n">' + (on && key !== now ? '<i class="bx bx-check"></i>' : i + 1) + '</span>'
+                + '<span class="mt-setup-t"><b><i class="bx ' + (ICONS[key] || 'bx-cog') + '"></i> ' + esc(label) + '</b><small>' + esc(status || '') + '</small></span></button>').join('');
+            const on = qs('.mt-setup-steps .is-on', dlg);
+            if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+        function build() {
+            dlg = document.createElement('dialog');
+            dlg.className = 'mt-setup';
+            dlg.id = 'mtSetupWin';
+            dlg.setAttribute('aria-labelledby', 'mtSetupTitle');
+            dlg.innerHTML = '<header class="mt-setup-head"><div class="mt-setup-top"><h2 id="mtSetupTitle"><i class="bx bx-list-check"></i> Set up before you start</h2>'
+                + '<button type="button" class="mt-setup-x" data-setup-x aria-label="Close" title="Close"><i class="bx bx-x"></i></button></div>'
+                + '<nav class="mt-setup-steps" role="tablist" aria-label="Steps"></nav></header>'
+                + '<div class="mt-setup-body"><iframe title="Set it up" name="mtSetupFrame"></iframe><div class="mt-setup-load"><span></span></div><div class="mt-setup-busy" hidden></div></div>'
+                + '<div class="mt-setup-unsaved" role="alert" hidden><i class="bx bx-error"></i><span>Your changes here are not saved yet.</span>'
+                + '<button type="button" class="btn btn-sm btn-outline-light" data-setup-keep>Keep editing</button><button type="button" class="btn btn-sm btn-danger" data-setup-leave>Leave without saving</button></div>';
+            document.body.appendChild(dlg);
+            frame = qs('iframe', dlg);
+            frame.addEventListener('load', () => {
+                qs('.mt-setup-load', dlg).hidden = true;
+                qs('.mt-setup-busy', dlg).hidden = true;
+            });
+            dlg.addEventListener('click', (e) => {
+                if (e.target.closest('[data-setup-x]')) return leave(close);
+                const tab = e.target.closest('[data-step]');
+                if (tab) return tab.getAttribute('data-step') !== now && leave(() => go(tab.getAttribute('data-step')));
+                if (e.target.closest('[data-setup-keep]')) return unsaved(false);
+                if (e.target.closest('[data-setup-leave]')) {
+                    const then = after;
+                    unsaved(false);
+                    return then && then();
+                }
+                // a click on the dimmed screen around it
+                if (e.target === dlg) {
+                    const r = dlg.getBoundingClientRect();
+                    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) leave(close);
+                }
+            });
+            dlg.addEventListener('cancel', (e) => {
+                e.preventDefault(); // Esc: the same as the close button
+                leave(close);
+            });
+        }
+        /** Something changed in the step and not saved: ask first (the bar at the bottom), then do it. */
+        function leave(then) {
+            let changed = false;
+            try {
+                changed = !!(frame.contentWindow && frame.contentWindow.meetlySetupChanged && frame.contentWindow.meetlySetupChanged());
+            } catch (e) { /* not the step's page */ }
+            if (!changed) return then();
+            after = then;
+            unsaved(true);
+        }
+        function unsaved(on) {
+            qs('.mt-setup-unsaved', dlg).hidden = !on;
+            if (!on) after = null;
+            else qs('[data-setup-keep]', dlg).focus();
+        }
+        function go(key) {
+            now = key;
+            tabs();
+            qs('.mt-setup-load', dlg).hidden = false;
+            frame.src = C.setup.window + (C.setup.window.includes('?') ? '&' : '?') + 'step=' + encodeURIComponent(key);
+        }
+        function open(key) {
+            if (!dlg) build();
+            unsaved(false);
+            go(steps.some((x) => x[0] === key) ? key : firstToDo());
+            if (!dlg.open) dlg.showModal();
+            document.documentElement.classList.add('mt-setup-open');
+            setTimeout(() => qs('.mt-setup-steps .is-on', dlg) && qs('.mt-setup-steps .is-on', dlg).focus({ preventScroll: true }), 50);
+        }
+        function close() {
+            unsaved(false);
+            if (dlg.open) dlg.close();
+            document.documentElement.classList.remove('mt-setup-open');
+            frame.src = 'about:blank';
+            now = null;
+            const name = $('mtName');
+            if (name && !name.value) name.focus({ preventScroll: true });
+        }
+        window.addEventListener('message', (e) => {
+            const d = e.origin === location.origin && frame && e.source === frame.contentWindow && e.data && e.data.meetlySetup;
+            if (!d) return;
+            if (Array.isArray(d.steps) && d.steps.length) {
+                steps = d.steps;
+                list();
+            }
+            if (d.step) now = d.step;
+            if (d.step || d.steps) tabs();
+            if (d.busy) qs('.mt-setup-busy', dlg).hidden = false;
+            if (d.esc && dlg.open) leave(close);
+            if (d.close) close();
+        });
+        list();
+        $('mtPreSetup').addEventListener('click', (e) => {
+            const a = e.target.closest('[data-setup], [data-setup-open]');
+            if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button > 0) return; // its own page in a new tab
+            e.preventDefault();
+            open(a.getAttribute('data-setup') || firstToDo());
+        });
+        // what the form that made it said, and a step it picked to open straight away
+        const said = C.setup.notice || {};
+        if (said.success) Meet.toast('success', said.success);
+        if (said.error) Meet.toast('error', said.error);
+        const asked = /^#setup-([a-z]+)$/.exec(location.hash);
+        if (asked) {
+            history.replaceState(null, '', location.pathname + location.search);
+            setTimeout(() => open(asked[1]), 250);
+        }
+    }
 
     const pre = { raf: 0 };
     function previewLoop() {

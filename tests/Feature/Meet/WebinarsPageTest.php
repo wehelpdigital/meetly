@@ -45,7 +45,7 @@ class WebinarsPageTest extends TestCase
             ->assertSee('Without it, a webinar holds 2 people.')
             ->assertSee('Buy webinar time');
 
-        $this->actingAs($user)->post(route('webinars.store'), self::FORM)->assertSessionHasNoErrors()->assertRedirect(route('meetings.show', MeetRoom::query()->latest('id')->value('id')).'#form');
+        $this->actingAs($user)->post(route('webinars.store'), self::FORM)->assertSessionHasNoErrors()->assertRedirect(route('room', MeetRoom::query()->latest('id')->value('code')));
 
         $room = MeetRoom::where('usersId', $user->id)->sole();
         $this->assertSame(['webinar', 90], [$room->mode, (int) $room->durationMinutes]);

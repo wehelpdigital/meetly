@@ -1,6 +1,8 @@
 {{-- Setting it up before it starts (App\Services\Meet\MeetSetup): the bar on top of each step's tab on the meeting's
      page (its join form, e-mails, certificates, polls), with what each step holds now and the way on.
-     $setup (MeetSetup::status), $here (this step), $what ("meeting" / "webinar"), $room (its Start link). --}}
+     $setup (MeetSetup::status), $here (this step), $what ("meeting" / "webinar"), $room (its Start link).
+     Not in the window over the start screen ($frame): the window shows the steps itself. --}}
+@if (! ($frame ?? null))
 @php
     $setupKeys = array_keys($setup);
     $setupAt = (int) array_search($here, $setupKeys, true);
@@ -38,3 +40,4 @@
         @endforeach
     </ol>
 </nav>
+@endif

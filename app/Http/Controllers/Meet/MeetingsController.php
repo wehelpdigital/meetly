@@ -19,7 +19,8 @@ use Illuminate\View\View;
  * bigger is a webinar, on its own page (WebinarsController).
  *
  *   index    upcoming (scheduled) and recent meetings, and who is in them now
- *   instant  a meeting named "{first name}'s meeting", opened at its set-up (MeetSetup), with Start right there
+ *   instant  a meeting named "{first name}'s meeting", opened at its start screen (camera, name; its set-up steps
+ *            open there in a window: MeetSetup)
  *   store / update / destroy  see OwnedRoomsController
  */
 class MeetingsController extends OwnedRoomsController
@@ -60,8 +61,8 @@ class MeetingsController extends OwnedRoomsController
             'delete_status' => 'active',
         ]);
 
-        // set up before it starts (its Start button is right there for a quick call)
-        return MeetSetup::begin($room)->with('success', 'Your meeting is ready. Set it up before it starts, or press Start to begin now.');
+        // its start screen: Start right there for a quick call, and the steps of setting it up, each in a window
+        return MeetSetup::begin($room);
     }
 
     protected function rules(): array

@@ -28,13 +28,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -42,7 +42,8 @@ use Throwable;
  * One meeting's or webinar's own page (/meetings/{room}, the owner's):
  *
  *   show                 People (who registered and who came in, by session), the join form, the e-mails, the webhook,
- *                        a repeating one's dates to come, and its certificates of attendance (MeetCertificatesController)
+ *                        a repeating one's dates to come, and its certificates of attendance (MeetCertificatesController);
+ *                        with ?frame=1&step=…, one step of setting it up alone, for the window on the start screen
  *   skipDate             leaves one date of a repeating one out (or brings it back)
  *   saveForm             the join form (on/off, intro, phone, questions and blocks), the thank-you link
  *                        (and reminder times, when sent: the booking-era form did)
@@ -61,7 +62,7 @@ use Throwable;
  */
 class MeetingManageController extends Controller
 {
-    public function show(Request $request, int $room): View
+    public function show(Request $request, int $room): Response
     {
         $model = $this->room($request, $room);
         $form = MeetJoinForms::config($model);
@@ -70,8 +71,12 @@ class MeetingManageController extends Controller
         $registrations = $model->registrations()->whereNull('cancelledAt')->orderByDesc('id')->limit(300)->get();
         $local = $model->scheduledAt?->copy()->timezone(MeetTime::HOME);
         $polls = MeetPolls::page($model);
+        $setup = MeetSetup::status($model, count($polls['drafts']));
+        // ?frame=1: one step alone, in the window over the start screen (MeetSetup::window)
+        $step = $request->query('step');
+        $frame = $request->boolean('frame') ? (is_string($step) && isset($setup[$step]) ? $step : array_key_first($setup)) : null;
 
-        return view('meet.manage', [
+        $page = response()->view('meet.manage', [
             'room' => $model,
             'whenLabel' => $local ? $local->format('D, M j, Y · g:i A').($model->durationMinutes ? ' · '.Plans::minutesLabel((int) $model->durationMinutes) : '') : null,
             'repeat' => MeetRepeats::repeats($model) ? [
@@ -99,8 +104,12 @@ class MeetingManageController extends Controller
             'certificates' => MeetCertificatesController::forPage($model),
             'polls' => $polls,
             // setting it up before it starts: the join form, e-mails, certificates and polls, one step after another
-            'setup' => MeetSetup::status($model, count($polls['drafts'])),
+            'setup' => $setup,
+            'frame' => $frame,
         ]);
+
+        // only Meetly's own start screen may show a step in a window
+        return $frame === null ? $page : $page->header('X-Frame-Options', 'SAMEORIGIN')->header('Content-Security-Policy', "frame-ancestors 'self'");
     }
 
     public function saveAutopilot(Request $request, int $room): JsonResponse
