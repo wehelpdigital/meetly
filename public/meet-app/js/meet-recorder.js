@@ -499,6 +499,35 @@
         } catch (e) { /* unknown */ }
     }
 
+    /**
+     * The sound the recorder takes: {track, done()}. Firefox keeps a page's
+     * sound at 48 kHz apart from the computer's own rate (44.1 kHz on many),
+     * and its recorder then puts the sound up to half a second off the
+     * picture after a pause. There the mix is handed on through a second
+     * sound context at the computer's own rate, which keeps them together.
+     */
+    async function recorderSound() {
+        const direct = { track: Meet.audio.rec.stream.getAudioTracks()[0], done() {} };
+        if (!/\bFirefox\//.test(navigator.userAgent)) return direct;
+        let bridge = null;
+        try {
+            bridge = new AudioContext();
+            if (bridge.sampleRate === Meet.audio.ctx.sampleRate) {
+                bridge.close().catch(() => null);
+                return direct;
+            }
+            await Promise.race([bridge.resume(), new Promise((resolve) => setTimeout(resolve, 1000))]);
+            if (bridge.state !== 'running') throw new Error('the second sound context did not start');
+            const out = bridge.createMediaStreamDestination();
+            bridge.createMediaStreamSource(Meet.audio.rec.stream).connect(out);
+            const ctx = bridge;
+            return { track: out.stream.getAudioTracks()[0], done: () => ctx.close().catch(() => null) };
+        } catch (e) {
+            if (bridge) bridge.close().catch(() => null);
+            return direct; // the sound as it is: in step until a pause
+        }
+    }
+
     /** opts: {quality: 720|1080, title?, folder?: the folder handle chosen for it (Folder.choose / Folder.use)} */
     Rec.start = async function (opts) {
         if (Rec.state !== 'idle') return;
@@ -554,7 +583,8 @@
 
             S.keepDrawing('rec', true); // in a background tab too
             const vTrack = S.canvas.captureStream(30).getVideoTracks()[0];
-            const aTrack = Meet.audio.rec.stream.getAudioTracks()[0];
+            Rec.sound = await recorderSound();
+            const aTrack = Rec.sound.track;
             // a keyframe every 2 s: the recorder hands its pieces out as it goes (to the disk), never all at Stop
             Rec.mr = new MediaRecorder(new MediaStream([vTrack, aTrack]), Object.assign({ videoBitsPerSecond: videoBits, audioBitsPerSecond: audioBits, videoKeyFrameIntervalDuration: 2000 }, mime ? { mimeType: mime } : {}));
             Rec.mr.ondataavailable = (e) => {
@@ -597,6 +627,8 @@
         } catch (e) {
             Rec.state = 'idle';
             Meet.stage.keepDrawing('rec', false);
+            if (Rec.sound) Rec.sound.done();
+            Rec.sound = null;
             if (Rec.fSink) {
                 Rec.fSink.failed = new Error('the recording did not start');
                 Rec.fSink.close().catch(() => null); // the empty file goes
@@ -642,6 +674,8 @@
         clearInterval(watchTimer);
         await stopped(Rec.mr);
         if (Rec.vTrack) Rec.vTrack.stop();
+        if (Rec.sound) Rec.sound.done();
+        Rec.sound = null;
         Meet.setMeta({ rec: false });
         Meet.stage.keepDrawing('rec', false); // a live video or a webinar may still need it
         let writeError = null;

@@ -758,7 +758,13 @@
         $('mtRecTime').textContent = Rec.state === 'recording' || Rec.state === 'paused' ? Meet.fmt(Rec.elapsed()) : '';
         const rb = $('mtRecBtn');
         rb.classList.toggle('mt-recording', Rec.state === 'recording' || Rec.state === 'paused');
+        rb.classList.toggle('mt-paused', Rec.state === 'paused');
         rb.querySelector('span').textContent = Rec.state === 'recording' || Rec.state === 'paused' ? Meet.fmt(Rec.elapsed()) : 'Record';
+        const ri = rb.querySelector('i');
+        const icon = Rec.state === 'paused' ? 'bx bx-pause-circle' : 'bx bx-radio-circle-marked';
+        if (ri && ri.className !== icon) ri.className = icon;
+        const tip = Rec.state === 'recording' ? 'Pause or stop the recording' : Rec.state === 'paused' ? 'Paused: resume or stop the recording' : 'Record this meeting';
+        if (rb.title !== tip) rb.title = tip;
         const recEl = $('mtRecElapsed');
         if (recEl) recEl.textContent = Meet.fmt(Rec.elapsed());
         const fpsEl = $('mtRecFps');
@@ -3341,14 +3347,39 @@
     }
     /** What happens at Stop: saved into the folder (keep the tab open meanwhile), or downloaded. */
     function stoppingNote(Rec) {
+        const kind = /vp8/i.test((Rec.info && Rec.info.mime) || '') ? 'WebM' : 'MP4'; // Firefox's VP8 stays a WebM (meet-recorder.js)
         return Rec.info && Rec.info.folder
-            ? 'The finished MP4 is saved in your folder “' + Rec.info.folder.name + '”. Keep this tab open until it says Saved (a long recording takes a minute or two).'
-            : 'The finished MP4 is downloaded to this computer.';
+            ? 'The finished ' + kind + ' is saved in your folder “' + Rec.info.folder.name + '”. Keep this tab open until it says Saved (a long recording takes a minute or two).'
+            : 'The finished ' + kind + ' is downloaded to this computer.';
     }
+    /** The bar's Record button: starts a recording; while one runs it asks Pause (Resume) or Stop, never stopping at once. */
     function recordToggle() {
         const Rec = Meet.recorder;
-        if (Rec.state === 'recording' || Rec.state === 'paused') recordStop();
+        if (Rec.state === 'recording' || Rec.state === 'paused') recordMenu();
         else recordStart();
+    }
+    async function recordMenu() {
+        const Rec = Meet.recorder;
+        const paused = Rec.state === 'paused';
+        const pick = await Meet.ask({
+            title: paused ? 'The recording is paused' : 'Pause or stop the recording?',
+            body: (paused ? 'Resume to carry on in the same video, or stop to save it.' : 'Pause to leave a part out: when you resume, it carries on in the same video. Stop to save the video.')
+                + '\n\nWhen you stop: ' + stoppingNote(Rec).replace(/^The/, 'the'),
+            cancel: paused ? 'Stay paused' : 'Keep recording',
+            choices: [
+                { value: 'stop', label: 'Stop and save', cls: 'btn-outline-danger' },
+                { value: 'pause', label: paused ? 'Resume' : 'Pause', cls: 'btn-primary' },
+            ],
+        });
+        if (pick === 'pause') {
+            // the state may have changed while the window was open (the Studio's buttons)
+            if (Rec.state === (paused ? 'paused' : 'recording')) Rec.pause();
+            if (Rec.state === 'paused') Meet.toast('info', 'Recording paused. Press the button again to resume or stop.');
+            renderRecState();
+        } else if (pick === 'stop' && (Rec.state === 'recording' || Rec.state === 'paused')) {
+            await Rec.stop();
+            renderRecState();
+        }
     }
     function renderRecState() {
         const el = $('mtRecState');

@@ -596,6 +596,8 @@ html.mt-setup-open, html.mt-setup-open body { overflow: hidden; }
 .mt-btn.mt-leave:hover { background: #ec3b2c; }
 .mt-btn.mt-recording { background: rgba(255, 92, 77, .2); color: #ff8a7e; font-variant-numeric: tabular-nums; }
 .mt-btn.mt-recording i { animation: mtBlink 1.2s infinite; }
+.mt-btn.mt-recording.mt-paused { background: rgba(255, 181, 71, .18); color: var(--mt-warn); }
+.mt-btn.mt-recording.mt-paused i { animation: none; }
 .mt-btn.mt-flash { box-shadow: 0 0 0 3px rgba(255, 181, 71, .6); }
 .mt-count { position: absolute; top: 4px; right: 6px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--mt-coral); color: #fff; font-size: 10px; font-style: normal; line-height: 18px; padding: 0 4px; }
 .mt-unlock { position: fixed; inset: 0; background: rgba(9, 10, 26, .6); display: flex; align-items: center; justify-content: center; z-index: 70; }
