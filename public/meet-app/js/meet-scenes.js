@@ -231,18 +231,43 @@
     /** The longest bumper, in seconds. */
     SC.BUMP_MAX = 30;
     /** When the live scene appeared (its clips and lower thirds start there): a bumper changes the scene partway through. */
-    SC.liveBase = function (sc) {
+    /**
+     * The last switch, unless it belongs to an earlier run of the room: when
+     * everyone left and came back the stage clock started again from 0, so a
+     * switch stored then looks like one far ahead (a real one is at most
+     * 0.4 s ahead). That one is over.
+     */
+    SC.lastSwitch = function (sc, t) {
         const tr = (sc || S.scene).tr;
+        if (!tr) return null;
+        return (Number(tr.at) || 0) > (t === undefined ? Meet.stageT() : t) + 2 ? null : tr;
+    };
+    SC.liveBase = function (sc) {
+        const tr = SC.lastSwitch(sc);
         if (!tr) return 0;
         return (Number(tr.at) || 0) + (tr.k === 'bump' ? Number(tr.c) || 0 : 0);
     };
     /** Seconds left of a bumper playing now (0: none). */
     SC.bumping = function (sc, t) {
-        const tr = (sc || S.scene).tr;
+        if (t === undefined) t = Meet.stageT();
+        const tr = SC.lastSwitch(sc, t);
         if (!tr || tr.k !== 'bump') return 0;
-        const left = (Number(tr.at) || 0) + (Number(tr.d) || 0) - (t === undefined ? Meet.stageT() : t);
+        const left = (Number(tr.at) || 0) + (Number(tr.d) || 0) - t;
         return left > 0 ? left : 0;
     };
+    /**
+     * A host's browser takes away a switch left from an earlier run of the
+     * room once it knows the room's clock, so it never plays again when the
+     * new clock reaches its time.
+     */
+    function dropOldSwitch() {
+        if (!Meet.epochMs || !Meet.isHost() || !Meet.editScene || !S.scene.tr || SC.lastSwitch(S.scene)) return;
+        Meet.editScene((sc) => {
+            if (sc.tr && !SC.lastSwitch(sc)) delete sc.tr;
+        });
+    }
+    Meet.on('epoch', () => setTimeout(dropOldSwitch, 500));
+    Meet.on('scene-applied', () => setTimeout(dropOldSwitch, 500));
 
     // ------------------------------------------------------------------
     // Each scene's own look, effects, music and media
@@ -1026,7 +1051,7 @@
         f.now = now;
         f.P = P;
         if (!cardFull) {
-            const live = SC.live(sc), tr = sc.tr;
+            const live = SC.live(sc), tr = SC.lastSwitch(sc, t);
             // a bumper (meet-bumpers.js draws it over everything) changes the scene partway through, with no fade
             const bump = !!tr && tr.k === 'bump';
             const liveBase = SC.liveBase(sc);

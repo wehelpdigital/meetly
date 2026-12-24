@@ -156,7 +156,7 @@
     /** Over everything on the stage (meet-stage.js S.render): the bumper playing now, if one is. */
     S.drawBumper = function (g, t) {
         drewAt = performance.now();
-        const tr = S.scene.tr;
+        const tr = SC.lastSwitch(S.scene, t);
         const b = tr && tr.k === 'bump' ? BU.byId(tr.b) : null;
         const d = b ? Number(tr.d) || 0 : 0;
         const el = b ? t - (Number(tr.at) || 0) : -1;
