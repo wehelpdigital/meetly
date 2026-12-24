@@ -4,7 +4,7 @@
  * and the stage editor: drag and resize handles drawn on a layer over the
  * stage (never in the recording), and the Studio mode's preview.
  *
- *   Scenes     switch with a Cut or a Fade (keys 1-9), add, duplicate,
+ *   Scenes     switch with a Cut, a Fade or a bumper video (keys 1-9), add, duplicate,
  *              rename, reorder, delete, save as a template, add from a template
  *   Sources    add People, cameras, screens, pictures, clips, text, colour
  *              blocks, lower thirds, the timer, banner and card; the layers
@@ -25,6 +25,7 @@
     const S = Meet.stage;
     const SC = Meet.scenes;
     const MX = Meet.mixer;
+    const BU = Meet.bumpers || null; // bumpers between scenes (meet-bumpers.js, loaded before this file)
     const M = Meet.media;
     const esc = Meet.esc;
     const clamp = Meet.clamp;
@@ -46,6 +47,8 @@
             return def;
         }
     })();
+    /** The Studio's transition: fade | cut | bump (a bumper video, meet-bumpers.js). */
+    const trNow = () => (prefs.tr === 'cut' || (prefs.tr === 'bump' && BU) ? prefs.tr : 'fade');
     function savePrefs() {
         try {
             localStorage.setItem(PREF, JSON.stringify(prefs));
@@ -153,10 +156,29 @@
         else commitSoon();
     }
 
-    function goLive(id, kind) {
+    let switching = false; // a bumper's video is getting ready
+    async function goLive(id, kind) {
         const before = liveId();
-        if (!id || id === before) return;
-        edit((sc) => SC.goLive(sc, id, kind || prefs.tr, prefs.dur), { noUndo: true });
+        if (!id || id === before || switching) return;
+        const left = SC.bumping();
+        if (left > 0) {
+            Meet.toast('info', 'A bumper is playing. Switch again in ' + Math.ceil(left) + ' s.');
+            return;
+        }
+        // the scene's own way in, else the Studio's transition (Fade, Cut or Bumper: meet-bumpers.js)
+        const how = kind ? { kind } : BU ? BU.into(SC.byId(S.scene, id), prefs.tr) : { kind: prefs.tr === 'cut' ? 'cut' : 'fade' };
+        if (how.missing) Meet.toast('info', 'No bumper video picked yet, so this switch faded. Pick one under Scenes › Bumper.');
+        if (how.kind === 'bump') {
+            switching = true;
+            const ok = await BU.ready(how.bump, 2500).finally(() => (switching = false));
+            if (liveId() !== before) return; // someone else switched meanwhile
+            if (!ok) {
+                Meet.toast('error', 'The bumper video didn’t load, so the scene changed with a fade.');
+                how.kind = 'fade';
+            }
+        }
+        const bump = how.kind === 'bump' ? { id: how.bump.id, d: how.bump.d, c: how.bump.c } : null;
+        edit((sc) => SC.goLive(sc, id, how.kind, prefs.dur, bump), { noUndo: true });
         // Studio mode: the scene that was live comes into the preview, ready to change
         ST.editId = prefs.studio ? before : id;
         if (ST.sel && !(edited().items || []).some((it) => it.id === ST.sel)) ST.sel = null;
@@ -386,7 +408,7 @@
     // on the server to load into any of the account's rooms
     // ------------------------------------------------------------------
 
-    /** This room's Studio setup as a preset: {v, live, scenes: [{n, items, st}], sponsors?, sponsorSet?, ctas?}. */
+    /** This room's Studio setup as a preset: {v, live, scenes: [{n, items, st, tin?}], sponsors?, sponsorSet?, ctas?, bumpers?, bump?}. */
     function presetOf() {
         const sc = S.scene, list = SC.list(sc), live = liveId();
         const out = {
@@ -396,9 +418,14 @@
                 const st = SC.ownCopy(sc, x.id) || {};
                 // effects that end by themselves (greetings) belong to this meeting
                 if (st.overlays) st.overlays = st.overlays.filter((o) => (Number(o.out) || 0) >= 1e5);
-                return { n: x.n, items: cleanCopy(x.items || []), st };
+                return Object.assign({ n: x.n, items: cleanCopy(x.items || []), st }, x.tin ? { tin: x.tin } : {});
             }),
         };
+        // bumpers between scenes (meet-bumpers.js): which ones, and the one the Bumper transition plays
+        if (Array.isArray(sc.bumpers) && sc.bumpers.length) {
+            out.bumpers = cleanCopy(sc.bumpers);
+            if (sc.bump) out.bump = sc.bump;
+        }
         if (Array.isArray(sc.sponsors) && sc.sponsors.length) out.sponsors = cleanCopy(sc.sponsors);
         if (sc.sponsorSet) out.sponsorSet = cleanCopy(sc.sponsorSet);
         // calls to action: their words, look and timing (not whether they run: that's this meeting's)
@@ -436,7 +463,7 @@
     async function savePreset() {
         const url = presetsUrl();
         if (!url) return;
-        const name = await Meet.ask({ title: 'Save the Studio as a preset', body: 'Every scene with its sources, look, effects, music and banner, and your sponsors’ logos. Load it in any of your rooms from Presets.', input: { label: 'Preset name', value: (Meet.room && Meet.room.title) || '', maxlength: 80 }, ok: 'Save preset' });
+        const name = await Meet.ask({ title: 'Save the Studio as a preset', body: 'Every scene with its sources, look, effects, music and banner, your bumpers and your sponsors’ logos. Load it in any of your rooms from Presets.', input: { label: 'Preset name', value: (Meet.room && Meet.room.title) || '', maxlength: 80 }, ok: 'Save preset' });
         if (name === null || !String(name).trim()) return;
         try {
             const res = await Studio.api('POST', url, { name: String(name).trim().slice(0, 80), preset: presetOf() });
@@ -457,6 +484,7 @@
             const made = { scenes: [] };
             for (const x of p.scenes.slice(0, SC.MAX_SCENES)) {
                 const copy = SC.copyScene({ n: x.n, items: x.items || [] }, made, x.n);
+                if (x.tin) copy.tin = String(x.tin).slice(0, 40);
                 const st = freshLook(x.st, t);
                 if (st) copy.st = st;
                 made.scenes.push(copy);
@@ -468,6 +496,11 @@
             if (live.st) SC.swapLook(sc, null, live, t);
             if (p.sponsors) sc.sponsors = cleanCopy(p.sponsors);
             if (p.sponsorSet) sc.sponsorSet = cleanCopy(p.sponsorSet);
+            if (Array.isArray(p.bumpers) && p.bumpers.length) {
+                sc.bumpers = cleanCopy(p.bumpers).slice(0, BU ? BU.MAX : 8);
+                if (p.bump) sc.bump = p.bump;
+                else delete sc.bump;
+            }
             if (Array.isArray(p.ctas)) sc.ctas = cleanCopy(p.ctas).slice(0, 12).map((c) => Object.assign(c, { id: Meet.uid('cta'), run: undefined, once: undefined }));
         });
         ST.editId = liveId();
@@ -953,16 +986,20 @@
                         + '<i class="mt-pro-ratio" style="width:' + bw + 'px;height:' + bh + 'px"></i><span>' + k + '</span></button>';
                 }).join('') + '</div>';
         }
+        const trKind = trNow();
+        const seg = (k, label, title) => '<button type="button" data-pro="tr" data-k="' + k + '" class="' + (trKind === k ? 'active' : '') + '" aria-pressed="' + (trKind === k) + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + label + '</button>';
         h += '<div class="mt-pro-row">'
-            + '<div class="mt-seg" role="group" aria-label="Transition"><button type="button" data-pro="tr" data-k="fade" class="' + (prefs.tr !== 'cut' ? 'active' : '') + '">Fade</button><button type="button" data-pro="tr" data-k="cut" class="' + (prefs.tr === 'cut' ? 'active' : '') + '">Cut</button></div>'
-            + (prefs.tr !== 'cut' ? '<select class="form-select form-select-sm mt-pro-dur" data-pro-dur aria-label="Fade length">' + [0.3, 0.6, 1, 1.5, 2].map((d) => '<option value="' + d + '"' + (Math.abs(prefs.dur - d) < 0.01 ? ' selected' : '') + '>' + d + ' s</option>').join('') + '</select>' : '')
+            + '<div class="mt-seg" role="group" aria-label="Transition">' + seg('fade', 'Fade') + seg('cut', 'Cut') + (BU ? seg('bump', 'Bumper', 'A short video plays over the stage between scenes') : '') + '</div>'
+            + (trKind === 'fade' ? '<select class="form-select form-select-sm mt-pro-dur" data-pro-dur aria-label="Fade length">' + [0.3, 0.6, 1, 1.5, 2].map((d) => '<option value="' + d + '"' + (Math.abs(prefs.dur - d) < 0.01 ? ' selected' : '') + '>' + d + ' s</option>').join('') + '</select>' : '')
             + (desk ? '<label class="form-check form-switch mt-pro-switch" title="Build a scene in a preview, then put it live"><input type="checkbox" class="form-check-input" data-pro-studio' + (studio ? ' checked' : '') + '><span>Studio mode</span></label>' : '')
-            + '</div><div class="mt-pro-scenes">';
+            + '</div>' + (trKind === 'bump' ? BU.card() : '') + '<div class="mt-pro-scenes">';
         list.forEach((s, i) => {
             const isLive = s.id === live, isEd = studio && s.id === ed;
+            const tin = BU ? BU.tinLabel(s) : '';
             h += '<div class="mt-pro-scene' + (isLive ? ' is-live' : '') + (isEd ? ' is-edit' : '') + '">'
                 + '<button type="button" class="mt-pro-scene-main" data-pro="scene-pick" data-id="' + esc(s.id) + '" title="' + (studio ? 'Show in the preview' : 'Put live') + (i < 9 ? ' (key ' + (i + 1) + ')' : '') + '">'
                 + '<span class="mt-pro-num">' + (i < 9 ? i + 1 : '·') + '</span><span class="mt-pro-sname">' + esc(s.n || 'Scene') + '</span>'
+                + (tin ? '<i class="bx ' + (/bumper/.test(tin) ? 'bx-film' : /cut/.test(tin) ? 'bx-cut' : 'bx-adjust') + ' mt-pro-tin" title="' + esc(tin) + '" aria-label="' + esc(tin) + '"></i>' : '')
                 + (isLive ? '<em class="mt-pro-badge is-live">Live</em>' : '') + (isEd && !isLive ? '<em class="mt-pro-badge is-pv">Preview</em>' : '') + '</button>'
                 + (studio && !isLive ? '<button type="button" class="mt-icon-btn" data-pro="scene-live" data-id="' + esc(s.id) + '" title="Put live now"><i class="bx bx-play-circle"></i></button>' : '')
                 + (desk ? '<button type="button" class="mt-icon-btn" data-pro="scene-menu" data-id="' + esc(s.id) + '" title="More" aria-label="More for this scene"><i class="bx bx-dots-horizontal-rounded"></i></button>' : '')
@@ -971,6 +1008,7 @@
                 h += '<div class="mt-pro-menu">'
                     + '<button type="button" data-pro="scene-rename" data-id="' + esc(s.id) + '"><i class="bx bx-rename"></i>Rename</button>'
                     + '<button type="button" data-pro="scene-dup" data-id="' + esc(s.id) + '"><i class="bx bx-duplicate"></i>Duplicate</button>'
+                    + (BU ? '<button type="button" data-pro="scene-tin" data-id="' + esc(s.id) + '"><i class="bx bx-film"></i>Comes in with…</button>' : '')
                     + '<button type="button" data-pro="scene-up" data-id="' + esc(s.id) + '"' + (i === 0 ? ' disabled' : '') + '><i class="bx bx-up-arrow-alt"></i>Up</button>'
                     + '<button type="button" data-pro="scene-down" data-id="' + esc(s.id) + '"' + (i === list.length - 1 ? ' disabled' : '') + '><i class="bx bx-down-arrow-alt"></i>Down</button>'
                     + (templatesUrl() ? '<button type="button" data-pro="tpl-save" data-id="' + esc(s.id) + '"><i class="bx bx-bookmark-plus"></i>Save as template</button>' : '')
@@ -1234,9 +1272,16 @@
         const a = b.dataset.pro, id = b.dataset.id;
         switch (a) {
             case 'tr':
-                prefs.tr = b.dataset.k === 'cut' ? 'cut' : 'fade';
+                prefs.tr = b.dataset.k === 'cut' || (b.dataset.k === 'bump' && BU) ? b.dataset.k : 'fade';
                 savePrefs();
                 renderScenes();
+                if (prefs.tr === 'bump' && !BU.list().length) BU.open(); // nothing to play yet: pick a video
+                break;
+            case 'bump-open': BU.open(); break;
+            case 'scene-tin':
+                ST.menuFor = null;
+                renderScenes();
+                BU.open({ scene: id, pref: trNow() });
                 break;
             case 'scene-pick': pickScene(id); break;
             case 'scene-live': goLive(id); break;
@@ -2190,7 +2235,7 @@
     // ------------------------------------------------------------------
 
     document.addEventListener('keydown', (e) => {
-        if (!inRoom || !Meet.isHost() || isTyping(e.target)) return;
+        if (!inRoom || !Meet.isHost() || isTyping(e.target) || document.body.classList.contains('modal-open')) return;
         const digit = /^(Digit|Numpad)([1-9])$/.exec(e.code || '');
         if (digit && !e.ctrlKey && !e.metaKey && !e.altKey) {
             const s = SC.list(S.scene)[Number(digit[2]) - 1];

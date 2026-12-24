@@ -8,9 +8,12 @@ namespace App\Services\Meet;
  * keys, rounded numbers, defaults left out; see public/meet-app/js/meet-scenes.js);
  * these checks only keep a room or an account from storing something huge.
  *
- *   room stage   {..., scenes: [{id, n, items: [{id, t, x, y, w, h, ...}]}], live, tr}
+ *   room stage   {..., scenes: [{id, n, items: [{id, t, x, y, w, h, ...}], tin?}], live, tr, bumpers?, bump?}
  *   template     {n, items: [{id, t, x, y, w, h, ...}], st?: the scene's own look}
- *   preset       {v, live, scenes: [{n, items, st}], sponsors?, sponsorSet?, ctas?}: a whole Studio setup
+ *   preset       {v, live, scenes: [{n, items, st, tin?}], sponsors?, sponsorSet?, ctas?, bumpers?, bump?}: a whole Studio setup
+ *
+ * Bumpers (short videos played between scenes, public/meet-app/js/meet-bumpers.js)
+ * are a few small objects counted in the same byte limits.
  *
  * Old stages (no `scenes`) stay valid: the browser turns them into one
  * scene with a People box on load.

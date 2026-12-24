@@ -1605,6 +1605,7 @@
         if (S.drawPoll && !(placed && placed.poll)) S.drawPoll(g, t); // polls and questions (meet-polls.js) unless a scene places them
         if (S.drawQuestion && !(placed && placed.qa)) S.drawQuestion(g, t);
         drawLogo(g);
+        if (S.drawBumper) S.drawBumper(g, t); // a bumper between scenes (meet-bumpers.js) covers all of the above
         drawReactions(g, now);
         if (S.drawInk) S.drawInk(g); // pointing and drawing while presenting (meet-ink.js), on top of everything
         g.restore();

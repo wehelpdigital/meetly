@@ -1,16 +1,21 @@
 /*
  * Meetly meeting room: the Studio's scenes (window.Meet.scenes). A host builds
  * named scenes out of sources placed freely on the 16:9 stage, and switches
- * between them with a Cut or a Fade. Every browser draws the live scene from
+ * between them with a Cut, a Fade or a bumper video (meet-bumpers.js). Every browser draws the live scene from
  * the same scene JSON and the room's stage clock, so a switch happens at the
  * same moment for everyone and the host's recording shows exactly that.
  *
- * The room's stage JSON (meet-stage.js) gains three keys; everything it had
+ * The room's stage JSON (meet-stage.js) gains these keys; everything it had
  * before keeps its meaning (layout, spotlight, banner, timer, card, music, ...):
  *
- *   scenes: [{id, n: name, items: [item, ...], st?: its own look while it is not live (SC.OWN)}]   at most 24 scenes, 40 items each
+ *   scenes: [{id, n: name, items: [item, ...], st?: its own look while it is not live (SC.OWN),
+ *             tin?: how it always comes in: cut | fade | a bumper's id (else the Studio's choice)}]   at most 24 scenes, 40 items each
  *   live:   id of the scene on air
- *   tr:     the last switch {f: from scene id, k: fade|cut, at: stage seconds, d: fade seconds, fa: when "from" went live}
+ *   tr:     the last switch {f: from scene id, k: fade|cut|bump, at: stage seconds, d: fade seconds (a bumper's length),
+ *           fa: when "from" went live, c?: (bump) seconds into the bumper when the scene changes, b?: (bump) the bumper's id}
+ *   bumpers: [{id, n, src, mid?, d: seconds, c: when the scene changes, snd?: 0 (no sound), vol?, sm?: 0 (no fade in
+ *            and out), fit?: contain}]  short videos played over the stage between scenes (meet-bumpers.js), at most 8
+ *   bump:   id of the bumper the Studio's "Bumper" transition plays
  *   slots:  {peerId: N} who sits in seat N ("Person N"): people take the lowest free seat as they join,
  *           so a scene can be laid out before they arrive (a host can move them; a seat frees 20 s after its person left)
  *
@@ -203,17 +208,40 @@
     /**
      * Puts a scene on air: everyone switches at the same stage moment (a
      * fraction of a second ahead, so the message arrives first).
-     * kind: fade | cut; dur: fade seconds.
+     * kind: fade | cut | bump; dur: fade seconds; bump: the bumper ({id, d, c}) a
+     * bump plays over the stage (the scene changes c seconds into it).
      */
-    SC.goLive = function (sc, id, kind, dur) {
+    SC.goLive = function (sc, id, kind, dur, bump) {
         SC.ensure(sc);
         if (!sc.scenes.some((x) => x.id === id) || sc.live === id) return false;
         const t = Meet.stageT();
-        const k = kind === 'cut' ? 'cut' : 'fade';
+        const k = kind === 'cut' ? 'cut' : kind === 'bump' && bump && Number(bump.d) > 0 ? 'bump' : 'fade';
+        const fa = SC.liveBase(sc);
         swapLook(sc, sc.scenes.find((x) => x.id === sc.live), sc.scenes.find((x) => x.id === id), t);
-        sc.tr = { f: sc.live, k, at: round(t + 0.25, 1000), d: k === 'cut' ? 0 : round(clamp(Number(dur) || 0.6, 0.1, 3), 100), fa: sc.tr ? sc.tr.at : 0 };
+        if (k === 'bump') {
+            // a little further ahead: everyone's player has a moment to start
+            const d = round(clamp(Number(bump.d), 0.2, SC.BUMP_MAX), 100);
+            sc.tr = { f: sc.live, k, at: round(t + 0.4, 1000), d, c: round(clamp(Number(bump.c) || 0, 0, d), 100), b: String(bump.id), fa };
+        } else {
+            sc.tr = { f: sc.live, k, at: round(t + 0.25, 1000), d: k === 'cut' ? 0 : round(clamp(Number(dur) || 0.6, 0.1, 3), 100), fa };
+        }
         sc.live = id;
         return true;
+    };
+    /** The longest bumper, in seconds. */
+    SC.BUMP_MAX = 30;
+    /** When the live scene appeared (its clips and lower thirds start there): a bumper changes the scene partway through. */
+    SC.liveBase = function (sc) {
+        const tr = (sc || S.scene).tr;
+        if (!tr) return 0;
+        return (Number(tr.at) || 0) + (tr.k === 'bump' ? Number(tr.c) || 0 : 0);
+    };
+    /** Seconds left of a bumper playing now (0: none). */
+    SC.bumping = function (sc, t) {
+        const tr = (sc || S.scene).tr;
+        if (!tr || tr.k !== 'bump') return 0;
+        const left = (Number(tr.at) || 0) + (Number(tr.d) || 0) - (t === undefined ? Meet.stageT() : t);
+        return left > 0 ? left : 0;
     };
 
     // ------------------------------------------------------------------
@@ -999,15 +1027,19 @@
         f.P = P;
         if (!cardFull) {
             const live = SC.live(sc), tr = sc.tr;
-            const from = tr && tr.f && live && tr.f !== live.id && t < (tr.at || 0) + (tr.k === 'cut' ? 0 : (tr.d || 0)) ? SC.byId(sc, tr.f) : null;
-            const liveBase = tr ? tr.at || 0 : 0;
+            // a bumper (meet-bumpers.js draws it over everything) changes the scene partway through, with no fade
+            const bump = !!tr && tr.k === 'bump';
+            const liveBase = SC.liveBase(sc);
+            const from = tr && tr.f && live && tr.f !== live.id && t < (bump ? liveBase : (tr.at || 0) + (tr.k === 'cut' ? 0 : (tr.d || 0))) ? SC.byId(sc, tr.f) : null;
             // the scene going out keeps its own look (backdrop, effects, ...) while it shows
             const fromScene = (gg, extra) => SC.withLook(from.st, () => {
                 if (from.st) S.backdrop(gg, S.W, S.H);
                 drawItems(gg, from, f, tr.fa || 0, extra);
                 S.drawOverlays(gg, t, P);
             });
-            if (from && t < tr.at) {
+            if (from && bump) {
+                fromScene(g, t >= tr.at ? { outgoing: true } : undefined); // its clips go quiet under the bumper
+            } else if (from && t < tr.at) {
                 fromScene(g);
             } else if (from) {
                 const k = S.ease(clamp((t - tr.at) / Math.max(0.05, tr.d || 0.6), 0, 1));
@@ -1060,7 +1092,7 @@
         }
         const live = SC.live();
         const isLive = !!live && live.id === scene.id;
-        const base = isLive ? (S.scene.tr ? S.scene.tr.at || 0 : 0) : pvBase;
+        const base = isLive ? SC.liveBase(S.scene) : pvBase;
         const f = newFrame(S.sources(), true);
         f.t = t;
         f.now = now;
@@ -1096,7 +1128,7 @@
         if (items.length) {
             const now = performance.now(), t = Meet.stageT();
             const live = SC.live(), isLive = !!live && live.id === scene.id;
-            const base = isLive ? (S.scene.tr ? S.scene.tr.at || 0 : 0) : pvScene === scene.id ? pvBase : t;
+            const base = isLive ? SC.liveBase(S.scene) : pvScene === scene.id ? pvBase : t;
             f.t = t;
             f.now = now;
             SC.withLook(isLive ? null : scene.st, () => {
@@ -1221,6 +1253,7 @@
             for (const c of Array.isArray(o.ctas) ? o.ctas : []) if (c && c.logoImg && c.logoImg.mid && c.logoImg.src) out.push([c.logoImg, 'src']);
         };
         look(sc);
+        for (const b of Array.isArray(sc.bumpers) ? sc.bumpers : []) if (b && b.mid && b.src) out.push([b, 'src']);
         for (const s of Array.isArray(sc.scenes) ? sc.scenes : []) {
             for (const it of s.items || []) if (it.mid && it.src) out.push([it, 'src']);
             look(s.st);

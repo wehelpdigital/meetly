@@ -149,6 +149,29 @@ class MeetSceneApiTest extends TestCase
             ->assertJsonPath('data.scene.scenes.1.items.2.w', 0.46);
     }
 
+    public function test_a_stage_keeps_its_bumpers_and_a_switch_that_plays_one(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+        $guest = $this->joinAsGuest($room, 'Ben');
+        $stage = $this->stage();
+        $stage['bumpers'] = [['id' => 'b1', 'n' => 'Intro sting', 'src' => 'https://meetly.test/media/public/12/sting.webm?expires=1&signature=x', 'mid' => 12, 'd' => 2.4, 'c' => 0.8, 'snd' => 0]];
+        $stage['bump'] = 'b1';
+        $stage['scenes'][0]['tin'] = 'b1';
+        $stage['tr'] = ['f' => 'main', 'k' => 'bump', 'at' => 12.5, 'd' => 2.4, 'c' => 0.8, 'b' => 'b1', 'fa' => 0];
+
+        $this->postJson(route('meet-api.scene'), ['scene' => $stage], $this->peerHeaders($host))->assertOk();
+
+        $this->poll($guest, ['sv' => 0])->assertOk()
+            ->assertJsonPath('data.scene.bumpers.0.mid', 12)
+            ->assertJsonPath('data.scene.bumpers.0.c', 0.8)
+            ->assertJsonPath('data.scene.bumpers.0.snd', 0)
+            ->assertJsonPath('data.scene.bump', 'b1')
+            ->assertJsonPath('data.scene.scenes.0.tin', 'b1')
+            ->assertJsonPath('data.scene.tr.k', 'bump')
+            ->assertJsonPath('data.scene.tr.b', 'b1');
+    }
+
     public function test_a_bigger_stage_than_before_fits(): void
     {
         $room = $this->meetRoom(User::factory()->create());
