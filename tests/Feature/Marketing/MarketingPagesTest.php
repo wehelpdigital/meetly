@@ -88,14 +88,15 @@ class MarketingPagesTest extends TestCase
 
     /**
      * Recordings are saved on the host's computer: no page may still promise AI
-     * transcripts, summaries or clips, editing a copy on Meetly, or share pages.
+     * transcripts or summaries, editing a copy on Meetly, or share pages. (AI clips
+     * came back in the video editor, working from the person's computer.)
      */
     #[DataProvider('pageRoutes')]
     public function test_no_page_promises_the_removed_recording_features(string $routeName): void
     {
         $text = strip_tags($this->get(route($routeName))->assertOk()->getContent());
 
-        $this->assertDoesNotMatchRegularExpression('/AI transcri|transcribe|AI summar|AI (clips|notes)|highlight clips?|edit a copy|share pages?|share links?/i', $text);
+        $this->assertDoesNotMatchRegularExpression('/AI transcri|transcribe|AI summar|AI notes|highlight clips?|edit a copy|share pages?|share links?/i', $text);
     }
 
     public function test_titles_are_different_on_every_page(): void
@@ -232,6 +233,16 @@ class MarketingPagesTest extends TestCase
         $this->get(route('refunds'))
             ->assertOk()
             ->assertSee('Webinar time you have not used can be refunded if you ask within 7 days of buying it');
+    }
+
+    public function test_the_privacy_policy_says_what_ai_clips_sends_and_to_whom(): void
+    {
+        $this->get(route('privacy'))
+            ->assertOk()
+            ->assertSee('Last updated: 26 December 2026')
+            ->assertSee('id="ai-clips"', false)
+            ->assertSee('the sound and the video stay there')
+            ->assertSee('Anthropic and Google, only when you use AI clips');
     }
 
     public function test_no_page_sells_meetings_of_more_than_ten_people(): void

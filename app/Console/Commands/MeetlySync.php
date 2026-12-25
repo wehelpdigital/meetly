@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Http\Controllers\App\SupportController;
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\Ai\AiRouter;
 use App\Services\Billing\Subscriptions;
 use App\Services\Mother\ClientSync;
 use App\Services\Mother\MotherClient;
@@ -18,6 +19,7 @@ use Throwable;
  *
  *   payments   re-reads open checkouts (a paid one is applied, expired/rejected recorded)
  *   support    sends tickets that were queued while DS AXIS was away
+ *   AI usage   what AI clips spent on Claude and Gemini this credit cycle (AiRouter::report)
  *   clients    (--clients) pushes every account seen in the last 2 days, every paying
  *              account and every plan that ended in the last day to the client registry
  */
@@ -25,7 +27,7 @@ use Throwable;
 #[Description('Sync open payments, queued support tickets and (optionally) clients with DS AXIS')]
 class MeetlySync extends Command
 {
-    public function handle(MotherClient $mother, Subscriptions $subscriptions, ClientSync $clients, SupportController $support): int
+    public function handle(MotherClient $mother, Subscriptions $subscriptions, ClientSync $clients, SupportController $support, AiRouter $ai): int
     {
         if (! $mother->configured()) {
             $this->warn('DS AXIS is not configured (MOTHER_API_TOKEN); nothing to sync.');
@@ -52,6 +54,13 @@ class MeetlySync extends Command
         $this->line("Payments changed: {$updated}");
 
         $this->line('Support tickets sent: '.$support->sendQueued());
+
+        try {
+            $sent = $mother->aiUsage($ai->report());
+            $this->line('AI usage reported: '.($sent['ok'] ? 'yes' : 'no ('.$sent['status'].')'));
+        } catch (Throwable $e) {
+            report($e);
+        }
 
         if ($this->option('clients')) {
             $pushed = 0;

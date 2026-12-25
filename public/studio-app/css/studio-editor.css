@@ -647,6 +647,48 @@ input[type=range]:disabled { opacity: .4; }
 .ed-partlist.is-saving li.is-now .ic { color: var(--brand-2); }
 .ed-partlist.is-saving li b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-partlist.is-saving li small { flex: none; }
+/* AI clips (studio-aiclips.js): the choices, the steps while it works, the clips found */
+.ed-aicols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ed-aiuse { display: flex; align-items: flex-start; gap: 8px; margin: 14px 0 6px; padding: 9px 11px; border-radius: 10px; background: var(--tint); color: var(--soft); }
+.ed-aiuse .ic { flex: none; margin-top: 2px; color: #c4b5fd; }
+.ed-aiuse b { color: var(--text); }
+.ed-steps { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.ed-steps li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 11px; border-radius: 10px; background: #0f1124; color: var(--faint); }
+.ed-steps li .ic { flex: none; }
+.ed-steps li b { font-weight: 650; }
+.ed-steps li small { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+.ed-steps li.is-now { color: var(--text); box-shadow: inset 3px 0 0 var(--brand-2); }
+.ed-steps li.is-now .ic { color: var(--brand-2); }
+.ed-steps li.is-done, .ed-steps li.is-skip { color: var(--soft); }
+.ed-steps li.is-done .ic, .ed-steps li.is-skip .ic { color: var(--green); }
+.ed-aiview .ed-cutside { min-height: 240px; }
+.ed-ailist { position: absolute; inset: 0; display: grid; align-content: start; gap: 8px; margin: 0; padding: 0 2px 0 0; overflow-y: auto; list-style: none; }
+.ed-aiclip { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 10px; padding: 8px; border-radius: 12px; background: #0f1124; border: 1px solid transparent; }
+.ed-aiclip.is-sel { border-color: var(--brand-2); background: #15183a; }
+.ed-aiclip.is-off .txt, .ed-aiclip.is-off .pic { opacity: .5; }
+.ed-aiclip .pic { position: relative; align-self: start; width: 100%; padding: 0; border-radius: 8px; overflow: hidden; background: #000; }
+.ed-dlg .ed-aiclip .pic canvas { display: block; width: 100%; height: 100%; margin: 0; border-radius: 0; background: #000; }
+.ed-aiclip .pic b { position: absolute; left: 4px; top: 4px; min-width: 20px; padding: 0 5px; border-radius: 6px; background: rgba(0, 0, 0, .7); color: #fff; font-size: 11px; text-align: center; }
+.ed-aiclip .txt { min-width: 0; }
+.ed-aiclip .top { display: flex; align-items: center; gap: 8px; }
+.ed-aiclip .top .ed-check { margin: 0; }
+.ed-aiclip .top .ed-in { height: 32px; font-weight: 650; }
+.ed-aiclip .score { flex: none; min-width: 34px; padding: 2px 7px; border-radius: 999px; background: var(--tint); color: #c4b5fd; font-size: 12px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.ed-aiclip .why { display: flex; gap: 5px; margin: 5px 0 0; color: var(--soft); font-size: 12px; }
+.ed-aiclip .why .ic { flex: none; width: 13px; height: 13px; margin-top: 3px; color: #c4b5fd; }
+.ed-aiclip .ends { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin-top: 6px; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ed-aiclip .ends b { min-width: 48px; color: var(--text); text-align: center; }
+.ed-aiclip .ends .ed-t { justify-content: center; width: 26px; height: 26px; padding: 0; }
+.ed-aiclip .ends .ed-t.is-on { background: var(--brand); color: #fff; }
+.ed-aiclip .ends small { margin-left: auto; margin-right: 4px; }
+.ed-aiclip .ed-inview { margin: 6px 0 0; font-size: 12px; }
+.ed-aiclip .cap { display: flex; align-items: flex-start; gap: 4px; margin-top: 6px; }
+.ed-aiclip .cap textarea { height: auto; min-height: 50px; padding: 6px 8px; font-size: 12.5px; resize: vertical; }
+@media (max-width: 620px) {
+    .ed-aicols { grid-template-columns: 1fr; }
+    .ed-ailist { position: relative; inset: auto; max-height: 380px; }
+    .ed-aiclip { grid-template-columns: 56px minmax(0, 1fr); }
+}
 @media (max-width: 620px) {
     .ed-bumps, .ed-labels { grid-template-columns: 1fr; }
     .ed-cutview { grid-template-columns: 1fr !important; }

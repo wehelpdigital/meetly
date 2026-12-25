@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Recordings\AiClipsController;
 use App\Http\Controllers\Recordings\OnlineVideoController;
 use App\Http\Controllers\Recordings\RecordingCloudController;
 use App\Http\Controllers\Recordings\RecordingController;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\Route;
  *   editor.cloud       POST /editor/cloud            the browser sends a finished video to the person's Google Drive or Dropbox (step)
  *   editor.youtube     POST /editor/youtube          the same to one of their YouTube channels (step)
  *   editor.facebook    POST /editor/facebook         the same to one of their Facebook Pages (step; the pieces pass through Meetly)
+ *   editor.ai-clips    POST /editor/ai-clips         AI clips: the AI reads the words said in the video (heard on the computer) and picks clips (step)
  *
  * Videos put online (a recording or an edited video uploaded into the library, counted toward the storage):
  *
@@ -49,6 +51,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/editor/cloud', [VideoEditorController::class, 'cloud'])->middleware('throttle:60,1')->name('editor.cloud');
     Route::post('/editor/youtube', [VideoEditorController::class, 'youtube'])->middleware('throttle:60,1')->name('editor.youtube');
     Route::post('/editor/facebook', [VideoEditorController::class, 'facebook'])->middleware('throttle:600,1')->name('editor.facebook');
+    Route::post('/editor/ai-clips', AiClipsController::class)->middleware('throttle:120,1')->name('editor.ai-clips');
     Route::post('/videos', [OnlineVideoController::class, 'store'])->name('videos.store');
     Route::delete('/videos/{id}', [OnlineVideoController::class, 'destroy'])->whereNumber('id')->name('videos.destroy');
 });

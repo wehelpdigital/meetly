@@ -106,6 +106,12 @@ class MotherClient
         return $this->post('/checkouts/'.rawurlencode($token).'/cancel', []);
     }
 
+    /** What AI clips spent this cycle of the Claude credits (AiRouter::report), for DS AXIS's Settings. */
+    public function aiUsage(array $report): array
+    {
+        return $this->post('/ai-usage', $report);
+    }
+
     public function payments(User $user): array
     {
         return $this->get('/clients/'.rawurlencode($user->axisRef()).'/payments');

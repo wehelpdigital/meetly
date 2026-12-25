@@ -21,6 +21,7 @@
  *   labelled(p, b, …)  the edit with a moving "Part 1 of 5" at the start of each part (a look from Text)
  *   open()             the window: choose, watch the parts beside the line of cuts (drag a cut
  *                      inside its window, zoom the line, play a part with its bumpers), save
+ *   bumper, folder     the bumpers and the folder, for AI clips (studio-aiclips.js) too
  *
  * The edit keeps its bumpers (project.parts = { intro: media id | null, outro: media id | 'same' | null });
  * this browser remembers the last ones (Store kv 'bumpers'), to offer them in other edits, and the
@@ -513,6 +514,11 @@
 
     let busy = false;
     P.busy = () => busy;
+
+    /** For AI clips (studio-aiclips.js): the bumpers, the folder and the talk map, as Auto cut has them. */
+    P.bumper = { edit: bumperEdit, choose: chooseBumper, remember, usable, lengthOf };
+    P.folder = { can: canFolder, saved: savedFolder, choose: chooseFolder, now: () => folder };
+    P.talkingAt = talkingAt;
 
     P.open = async function () {
         if (E.voice && (E.voice.state === 'counting' || E.voice.state === 'recording' || E.voice.state === 'saving')) return ui.toast('info', 'First stop recording your voice.');

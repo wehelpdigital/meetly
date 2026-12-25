@@ -8,8 +8,10 @@
     The scripts are plain files, in this order: the compositor the meeting
     room's Studio uses too, the editor's own layers, files, sound and export,
     then the editor itself (studio-voice.js records a voice over the video;
-    studio-parts.js cuts it into parts with bumpers; studio-editor-ui.js
-    starts it all). meet-snap.js gives
+    studio-parts.js cuts it into parts with bumpers; studio-aiclips.js lets the
+    AI pick clips for Shorts and Reels, hearing the words on the computer in a
+    worker, studio-whisper.js, with Transformers.js from jsDelivr;
+    studio-editor-ui.js starts it all). meet-snap.js gives
     Take a picture its flash.
 --}}
 @php
@@ -23,7 +25,9 @@
         // decks made in Meetly, as layers: the slide drawing, then the layer itself
         'deck-app/js/deck-render.js', 'studio-app/js/studio-decks.js',
         // Auto cut: parts at pauses, with bumpers, each saved as a video of its own
-        'studio-app/js/studio-parts.js', 'studio-app/js/studio-editor-ui.js',
+        'studio-app/js/studio-parts.js',
+        // AI clips: the AI picks the moments that work as Shorts and Reels (the words heard in studio-whisper.js)
+        'studio-app/js/studio-aiclips.js', 'studio-app/js/studio-editor-ui.js',
     ];
 @endphp
 <!DOCTYPE html>
@@ -56,6 +60,8 @@
         window.Studio = {
             mediabunnyUrl: @js($v('studio-app/vendor/mediabunny.min.js')),
             aacEncoderUrl: @js($v('studio-app/vendor/mediabunny-aac-encoder.min.js')),
+            whisperUrl: @js($v('studio-app/js/studio-whisper.js')),
+            transformersUrl: @js(\App\Services\Ai\AiClipFinder::LISTENER_LIBRARY),
         };
     </script>
     @foreach ($scripts as $script)

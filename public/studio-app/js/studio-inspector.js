@@ -222,7 +222,7 @@
         const job = (k, i, t, s, off) => '<button type="button" data-job="' + k + '"' + (off ? ' disabled' : '') + '>' + ic(i) + '<span><b>' + t + '</b><small>' + s + '</small></span></button>';
         box.innerHTML = '<div class="ed-ihead"><b>Your video</b></div><div class="ed-ibody"><div class="ed-list">'
             + job('silences', 'audio-waveform', 'Cut out silences', 'All the pauses, in one go', !main) + job('title', 'type', 'Add a title', 'At the playhead') + job('music', 'music', 'Add music', 'Softer while people talk')
-            + job('blur', 'scan-eye', 'Hide something', 'Blur a name, a face or a number', !has) + job('look', 'palette', 'Better colours', 'Filters, light and warmth', !main) + job('voice', 'mic', 'Talk over it', 'Record your voice', !has) + job('tall', 'smartphone', 'Make it tall', 'For Reels, TikTok and Shorts') + job('parts', 'scissors-line-dashed', 'Auto cut into parts', 'Short enough for Reels and Shorts, with bumpers', !has) + '</div>'
+            + job('blur', 'scan-eye', 'Hide something', 'Blur a name, a face or a number', !has) + job('look', 'palette', 'Better colours', 'Filters, light and warmth', !main) + job('voice', 'mic', 'Talk over it', 'Record your voice', !has) + job('tall', 'smartphone', 'Make it tall', 'For Reels, TikTok and Shorts') + job('parts', 'scissors-line-dashed', 'Auto cut into parts', 'Short enough for Reels and Shorts, with bumpers', !has) + job('aiclips', 'sparkles', 'AI clips', 'The AI picks the best moments for Shorts and Reels', !has) + '</div>'
             + '<div class="ed-facts"><span>Length<b>' + Studio.time(E.length(), true) + '</b></span><span>Size<b>' + st.p.width + ' × ' + st.p.height + '</b></span><span>Frames<b>' + st.p.fps + ' a second</b></span></div>'
             + '<label class="ed-slide">Loudness of everything<output></output><input type="range" id="edMaster" min="0" max="1.5" step="0.01" value="' + (st.p.masterVolume === undefined ? 1 : st.p.masterVolume) + '"></label>'
             + '<p class="ed-hint">Click anything on the timeline or on the picture to change it here.</p></div>';
@@ -231,7 +231,7 @@
         r.oninput = () => (E.begin(), (st.p.masterVolume = Number(r.value)), (o.textContent = FMT.pct(r.value)), E.sync());
         r.onchange = () => E.commit({ inspector: false });
         box.querySelectorAll('[data-job]').forEach((b) => (b.onclick = () => ({
-            silences: () => ui.silences(), parts: () => Studio.Parts.open(), title: () => P.use({ k: 'text', v: P.TEXTS.findIndex((p) => p.name === 'Clean') }), music: () => P.show('sound', 'music'), voice: () => P.show('sound', 'voice'), look: () => P.show('filters'),
+            silences: () => ui.silences(), parts: () => Studio.Parts.open(), aiclips: () => Studio.AiClips.open(), title: () => P.use({ k: 'text', v: P.TEXTS.findIndex((p) => p.name === 'Clean') }), music: () => P.show('sound', 'music'), voice: () => P.show('sound', 'voice'), look: () => P.show('filters'),
             blur: () => P.use({ k: 'area', v: 'blur' }),
             tall: () => {
                 const s = Math.min(st.p.width, st.p.height);

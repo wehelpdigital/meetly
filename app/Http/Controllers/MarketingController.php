@@ -120,7 +120,7 @@ class MarketingController extends Controller
 
     public function privacy(): View
     {
-        return $this->legal('privacy', 'Privacy policy');
+        return $this->legal('privacy', 'Privacy policy', '26 December 2026');
     }
 
     public function terms(): View
@@ -133,14 +133,14 @@ class MarketingController extends Controller
         return $this->legal('refunds', 'Refund policy');
     }
 
-    private function legal(string $page, string $label): View
+    private function legal(string $page, string $label, string $updated = '22 December 2026'): View
     {
         return view('marketing.'.$page, [
             'plans' => Plans::onSale(),
             'webinar' => WebinarTime::pricing(),
             'storagePacks' => StorageBoosts::packs(),
             'supportEmail' => Plans::payments()['supportEmail'] ?? config('meetly.support_email'),
-            'updated' => '22 December 2026',
+            'updated' => $updated,
             'schema' => [$this->breadcrumbs([$label => route($page)])],
         ]);
     }

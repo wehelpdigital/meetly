@@ -8,6 +8,7 @@ use App\Http\Controllers\Concerns\PageOrigin;
 use App\Http\Controllers\Controller;
 use App\Models\MeetRecording;
 use App\Models\User;
+use App\Services\Ai\AiClipFinder;
 use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
 use App\Services\Meet\MeetThemes;
@@ -47,6 +48,7 @@ use Throwable;
  *            start {page, title, description, publishAt?, bytes}, piece
  *            {start} with the bytes as the body, done, failed; pages; thumbnail
  * Both keep what they posted in the post calendar (PostCalendarController).
+ * AI clips (AiClipsController) is offered on the plans that have it.
  */
 class VideoEditorController extends Controller
 {
@@ -56,7 +58,7 @@ class VideoEditorController extends Controller
     public const ICONS = [
         'arrow-left', 'arrow-left-to-line', 'arrow-right-to-line', 'audio-lines', 'audio-waveform', 'badge-check', 'bell', 'blend', 'bold', 'brackets',
         'bring-to-front', 'camera', 'captions', 'case-upper', 'check', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
-        'circle-question-mark', 'clapperboard', 'clipboard', 'cloud-check', 'cloud-upload', 'copy', 'copy-plus', 'crop', 'crosshair', 'diamond', 'dices', 'download',
+        'circle', 'circle-question-mark', 'clapperboard', 'clock', 'clipboard', 'cloud-check', 'cloud-upload', 'copy', 'copy-plus', 'crop', 'crosshair', 'diamond', 'dices', 'download',
         'eye', 'eye-off', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'fold-horizontal', 'folder', 'folder-open', 'folder-search', 'frame', 'gallery-horizontal-end', 'globe', 'grid-3x3',
         'image', 'import', 'info', 'instagram', 'italic', 'layers', 'link', 'loader-circle', 'lock', 'lock-open', 'magnet', 'maximize', 'mic', 'minus', 'monitor',
         'move-horizontal', 'music', 'calendar-clock', 'facebook', 'paint-roller', 'paintbrush', 'palette', 'party-popper', 'pause', 'pencil', 'pipette', 'play', 'plus', 'proportions', 'redo-2',
@@ -65,7 +67,7 @@ class VideoEditorController extends Controller
         'text-align-start', 'trash-2', 'triangle-alert', 'type', 'undo-2', 'unlink', 'unplug', 'upload', 'volume-2', 'volume-x', 'x', 'youtube', 'zoom-in', 'zoom-out',
     ];
 
-    public function __construct(private CloudSave $cloud, private YouTubeUploads $youtube, private FacebookUploads $facebook, private SocialPosts $posts) {}
+    public function __construct(private CloudSave $cloud, private YouTubeUploads $youtube, private FacebookUploads $facebook, private SocialPosts $posts, private AiClipFinder $aiClips) {}
 
     public function show(Request $request, UsageMeter $usage, ?int $id = null): Response
     {
@@ -115,11 +117,15 @@ class VideoEditorController extends Controller
                 'plan' => (string) $plan['name'],
                 // the account's decks made in Meetly, to put on the video as layers (every plan)
                 'decks' => ['list' => route('decks.list'), 'page' => route('decks.index')],
+                // AI clips: the plan has them, the AI is set up, minutes of video left this month (studio-aiclips.js)
+                'aiClips' => $this->aiClips->forEditor($user),
                 'routes' => [
                     'back' => route('recordings.index'),
                     'cloud' => route('editor.cloud'),
                     'youtube' => route('editor.youtube'),
                     'facebook' => route('editor.facebook'),
+                    'aiClips' => route('editor.ai-clips'),
+                    'billing' => route('billing.index').'#plans',
                     'posts' => route('posts.index'),
                     // where Google Drive or Dropbox is connected (null: Meetly has neither set up), and YouTube
                     'connectCloud' => CloudSave::offered() ? route('cloud.index') : null,

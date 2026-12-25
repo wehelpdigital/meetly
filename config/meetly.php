@@ -30,6 +30,17 @@ return [
         'local_chunk_mb' => 2,
     ],
 
+    // AI clips in the video editor (App\Services\Ai): the keys are the operator's, set here only. Claude goes
+    // first, up to the budget set in DS AXIS (Meetly > Settings > AI clips, read from GET /site with the
+    // models), then Gemini. Each call has to answer inside the host's 20 s request time limit.
+    'ai' => [
+        'anthropic_key' => env('ANTHROPIC_API_KEY'),
+        'gemini_key' => env('GEMINI_API_KEY'),
+        // used until DS AXIS says otherwise
+        'claude_model' => env('MEETLY_CLAUDE_MODEL', 'claude-opus-5-6'),
+        'gemini_model' => env('MEETLY_GEMINI_MODEL', 'gemini-flash-latest'),
+    ],
+
     // Going live on other platforms (App\Services\Streaming), sent by Meetly Streamer, the Windows app.
     'streaming' => [
         'facebook_version' => env('FACEBOOK_GRAPH_VERSION', 'v27.0'),

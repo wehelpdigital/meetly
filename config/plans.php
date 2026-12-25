@@ -28,8 +28,8 @@
  *   monthlyMinutes        minutes of meeting a month while two or more people are in; 0 = no limit. A meeting
  *                         that started before they ran out can finish
  *   storageMb             the library: pictures, videos, music, logos and slides, and files shared in meetings
- *   transcriptionMinutes  no longer used (AI transcripts are gone); kept because DS AXIS syncs it
- *   aiClips               no longer used (AI clips are gone); kept because DS AXIS syncs it
+ *   transcriptionMinutes  minutes of video the AI may read for AI clips in the video editor each usage cycle
+ *   aiClips               AI clips in the video editor (App\Services\Ai\AiClipFinder)
  *   watermark             recordings and live streams carry a small Meetly mark
  *
  * Cost (Dec 2026): meetings connect the people in them directly, so they cost

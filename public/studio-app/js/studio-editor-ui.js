@@ -149,7 +149,7 @@
             + '<div class="ed-split" id="edSplitBar" role="separator" aria-orientation="horizontal" title="Drag: more room for the timeline"></div>'
             + '<div class="ed-bottom" id="edBottom"><div class="ed-tools" id="edTools">' + btn('edCut', 'scissors', 'Cut', 'Cut at the playhead (S)') + btn('edDel', 'trash-2', 'Delete', 'Delete what is selected (Del)') + btn('edDup', 'copy-plus', 'Copy', 'Duplicate (Ctrl D)')
             + btn('edTrimL', 'arrow-left-to-line', '', 'Cut off everything before the playhead (Q)') + btn('edTrimR', 'arrow-right-to-line', '', 'Cut off everything after the playhead (W)') + btn('edDetach', 'unplug', 'Detach audio', 'Put the sound of the selected video clip on a row of its own, to move, cut or delete it apart from the picture') + btn('edVoice', 'mic', 'Record voice', 'Talk over the video: a new voice layer, recorded from the playhead (R)') + '<i class="bar"></i>'
-            + btn('edMark', 'brackets', 'Mark a part', 'Mark a part of the video to cut out, keep, mute or save (I and O, or drag with Shift)') + btn('edSilence', 'audio-waveform', 'Cut silences', 'Find the quiet pauses and cut them out') + btn('edParts', 'scissors-line-dashed', 'Auto cut', 'Cut the video into parts at pauses (for Shorts, Reels or TikTok, or a length of your own), with a bumper before and after each, and save every part') + btn('edFlag', 'flag', '', 'Put a marker here (M)')
+            + btn('edMark', 'brackets', 'Mark a part', 'Mark a part of the video to cut out, keep, mute or save (I and O, or drag with Shift)') + btn('edSilence', 'audio-waveform', 'Cut silences', 'Find the quiet pauses and cut them out') + btn('edParts', 'scissors-line-dashed', 'Auto cut', 'Cut the video into parts at pauses (for Shorts, Reels or TikTok, or a length of your own), with a bumper before and after each, and save every part') + btn('edAiClips', 'sparkles', 'AI clips', 'The AI reads the whole video and picks the moments that work as Shorts, Reels or TikToks, each saved tall with your bumpers') + btn('edFlag', 'flag', '', 'Put a marker here (M)')
             + '<span class="sp"></span>' + btn('edGaps', 'fold-horizontal', 'Close gaps', 'On: when a part of the video is deleted or cut out, the clips after it move up. Off: they stay where they are and a gap is left') + btn('edLink', 'link', '', 'Layers and sounds move along when the video is cut') + btn('edMagnet', 'magnet', '', 'Stick to edges (hold Alt: not)') + '<i class="bar"></i>' + btn('edZoomOut', 'zoom-out', '', 'See more (−)') + '<input type="range" id="edZoom" min="0" max="1000" value="300" aria-label="Zoom of the timeline">' + btn('edZoomIn', 'zoom-in', '', 'See closer (+)') + btn('edFitTl', 'move-horizontal', 'All', 'The whole video in view (Shift Z)') + '</div>'
             + '<div class="ed-rangebar" id="edRange" hidden></div><div class="ed-tl" id="edTl"></div></div>'
             + '<div class="ed-start" id="edStart"></div><div class="ed-wait" id="edWait" hidden></div><div class="ed-drop" id="edDrop" hidden><div>' + ic('import') + '<p>Drop it here</p></div></div><div class="ed-toasts" id="edToasts" role="status" aria-live="polite"></div>';
@@ -190,6 +190,7 @@
         });
         click('edSilence', () => ui.silences());
         click('edParts', () => Studio.Parts.open());
+        click('edAiClips', () => Studio.AiClips.open());
         click('edFlag', () => E.addMarker());
         click('edLink', () => {
             const on = st.p.link === false;
@@ -304,7 +305,7 @@
         $('edUndo').disabled = !st.undo.length;
         $('edRedo').disabled = !st.redo.length;
         const has = E.length() > 0;
-        ['edExport', 'edCut', 'edMark', 'edSilence', 'edParts', 'edPlay', 'edSnapPic', 'edFlag'].forEach((id) => ($(id).disabled = !has));
+        ['edExport', 'edCut', 'edMark', 'edSilence', 'edParts', 'edAiClips', 'edPlay', 'edSnapPic', 'edFlag'].forEach((id) => ($(id).disabled = !has));
         const some = E.picked().length > 0;
         $('edDel').disabled = $('edDup').disabled = !some;
         // Detach audio, or Attach audio for a clip whose sound was detached (or that sound)
@@ -758,7 +759,7 @@
                     + (C.drive ? '<label class="ed-check"><input type="checkbox" id="edCloud"' + (o.cloud ? ' checked' : '') + '> Put a copy in my ' + esc(C.drive.name) + ' too</label>' : '')
                     + '<p class="ed-hint">A new MP4 is made (about ' + Studio.bytes(bytes) + '); your original stays as it is. Keep this tab open until it is done.</p>'
                     + (C.watermark ? '<p class="ed-hint" data-mark>' + ic('info') + '<span>On the ' + esc(C.plan) + ' plan, saved videos carry a small “Made with Meetly” mark.' + (C.routes.upgrade ? ' <a href="' + esc(C.routes.upgrade) + '" target="_blank" rel="noopener">Upgrade to remove it</a>.' : '') + '</span></p>' : '')
-                    + '<div class="ed-acts"><button type="button" class="ed-btn" data-a="sound" title="An M4A with only the sound">' + ic('audio-lines') + 'Only the sound</button><button type="button" class="ed-btn" data-a="parts" title="Auto cut: parts for Shorts, Reels or TikTok, cut at pauses, with your bumper before and after each">' + ic('scissors-line-dashed') + 'In parts</button><span class="sp"></span><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-a="go" autofocus>' + ic('download') + 'Save video</button></div>';
+                    + '<div class="ed-acts"><button type="button" class="ed-btn" data-a="sound" title="An M4A with only the sound">' + ic('audio-lines') + 'Only the sound</button><button type="button" class="ed-btn" data-a="parts" title="Auto cut: parts for Shorts, Reels or TikTok, cut at pauses, with your bumper before and after each">' + ic('scissors-line-dashed') + 'In parts</button><button type="button" class="ed-btn" data-a="aiclips" title="AI clips: the AI picks the best moments for Shorts, Reels or TikTok, each saved tall with your bumpers">' + ic('sparkles') + 'AI clips</button><span class="sp"></span><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-a="go" autofocus>' + ic('download') + 'Save video</button></div>';
             };
             const keepForm = () => {
                 const n = box.querySelector('#edOut'), c = box.querySelector('#edCloud');
@@ -1082,9 +1083,9 @@
                 }
                 if (k === 'go') run('video');
                 if (k === 'sound') run('sound');
-                if (k === 'parts') {
+                if (k === 'parts' || k === 'aiclips') {
                     d.close();
-                    setTimeout(() => Studio.Parts.open(), 0);
+                    setTimeout(() => (k === 'parts' ? Studio.Parts : Studio.AiClips).open(), 0);
                 }
                 if (k === 'stop' && stopper) {
                     stopper.aborted = true;
@@ -1108,7 +1109,8 @@
             + '<li><b>Add things on top.</b> Texts, stickers, pictures, a second video or a blur go on rows <i>above</i> the video. The higher the row, the more on top. Drag them on the picture to place them.</li>'
             + '<li><b>Change anything.</b> Click it, then use the settings on the right: colours, movement, sound.</li>'
             + '<li><b>Save video.</b> A new MP4 is made on your computer. The original is never changed.</li>'
-            + '<li><b>Auto cut</b> (on the bar over the timeline) makes parts for Shorts, Reels or TikTok: cut at pauses, short enough for where they go, with your bumper before and after each, all saved in one folder.</li></ol>'
+            + '<li><b>Auto cut</b> (on the bar over the timeline) makes parts for Shorts, Reels or TikTok: cut at pauses, short enough for where they go, with your bumper before and after each, all saved in one folder.</li>'
+            + '<li><b>AI clips</b> (beside it) lets the AI read the whole video and pick its best moments for Shorts, Reels or TikTok: a strong start, a complete thought, the right length. You check each one, then they are saved tall, with your bumpers. What is said is heard on your computer; only the words and a few small pictures go to the AI.</li></ol>'
             + '<h3>Keys</h3><dl class="ed-keys">' + keys.map(([k, t]) => '<dt><kbd>' + k + '</kbd></dt><dd>' + t + '</dd>').join('') + '</dl><div class="ed-acts"><button type="button" class="ed-btn is-main" data-close autofocus>Got it</button></div>', null, { wide: true });
     }
 

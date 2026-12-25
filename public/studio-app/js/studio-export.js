@@ -362,8 +362,9 @@
      *         mark (the Meetly mark, Free plan), onProgress({ p, label, left, speed }), signal,
      *         pieces: [{ project, from, to }] (instead of from and to: what goes into the file, one after
      *         another, such as a bumper, a part of the edit and a bumper again; each project in the
-     *         edit's size and frame rate; soft: its sound comes in and goes out over 30 ms, no click
-     *         where it was cut from the rest) }.
+     *         edit's frame rate; soft: its sound comes in and goes out over 30 ms, no click where it was
+     *         cut from the rest; a piece of another shape than width × height is fitted in by X.place,
+     *         with its fit ('cover': cropped, x: what stays in view across it; 'blur') and x) }.
      * Resolves with { file, name, handle, where, seconds, width, height }.
      */
     X.video = async function (project, env, opts) {
@@ -381,7 +382,7 @@
         const whole = env.length !== undefined ? env.length : R.duration(project);
         const pieces = (opts.pieces || [{ project, from: opts.from, to: opts.to }]).map((pc) => {
             const from = Math.max(0, pc.from || 0), to = Math.min(pc.project === project ? whole : R.duration(pc.project), pc.to || Infinity);
-            return { project: pc.project, from, soft: !!pc.soft, i0: Math.round(from * fps), total: to - from > 0.1 ? Math.max(1, Math.round((to - from) * fps)) : 0 };
+            return { project: pc.project, from, soft: !!pc.soft, fit: pc.fit, x: pc.x, i0: Math.round(from * fps), total: to - from > 0.1 ? Math.max(1, Math.round((to - from) * fps)) : 0 };
         });
         if (!pieces.some((pc) => pc.project === project && pc.total > 0)) throw new Error('There is nothing on the timeline to save yet.');
         const parts = pieces.filter((pc) => pc.total > 0);
@@ -423,18 +424,24 @@
         let output = null, done = false, readers = [], mix = null;
         const sink = targetOf(MB, out);
         try {
-            const canvas = document.createElement('canvas');
-            canvas.width = W;
-            canvas.height = H;
-            const ctx = canvas.getContext('2d', { alpha: false });
-            let small = canvas, sctx = null;
-            if (OW !== W || OH !== H) {
-                small = document.createElement('canvas');
-                small.width = OW;
-                small.height = OH;
-                sctx = small.getContext('2d', { alpha: false });
-                sctx.imageSmoothingQuality = 'high';
-            }
+            // the file's frame; a piece of another size or shape is drawn on a canvas of its own size first, then fitted in
+            const small = document.createElement('canvas');
+            small.width = OW;
+            small.height = OH;
+            const sctx = small.getContext('2d', { alpha: false });
+            sctx.imageSmoothingQuality = 'high';
+            const stages = new Map();
+            const stageOf = (p) => {
+                if (p.width === OW && p.height === OH) return null;
+                const key = p.width + 'x' + p.height;
+                if (!stages.has(key)) {
+                    const c = document.createElement('canvas');
+                    c.width = p.width;
+                    c.height = p.height;
+                    stages.set(key, { c, g: c.getContext('2d', { alpha: false }) });
+                }
+                return stages.get(key);
+            };
             output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: false }), target: sink.target });
             const video = new MB.CanvasSource(small, { codec: 'avc', bitrate, keyFrameInterval: 2 });
             output.addVideoTrack(video, { frameRate: fps });
@@ -454,6 +461,7 @@
             let told = 0, n = 0;
             for (const pc of parts) {
                 readers = readersOf(pc);
+                const stage = stageOf(pc.project);
                 // each piece's sound is exactly as long as its frames, so the next one starts with its picture
                 mix = audio ? Studio.Sound.mix(pc.project, { from: pc.from, to: pc.from + pc.total / fps, step: 5, signal }) : null;
                 let soundTo = 0, soundOver = !audio, next = 0, given = 0;
@@ -491,9 +499,9 @@
                             if (f) now.set(r.item.id, f);
                         }
                     }
-                    R.renderFrame(ctx, pc.project, t, view);
-                    if (sctx) sctx.drawImage(canvas, 0, 0, OW, OH);
-                    if (opts.mark) R.drawMeetlyMark(sctx || ctx, OW, OH);
+                    R.renderFrame(stage ? stage.g : sctx, pc.project, t, view);
+                    if (stage) X.place(sctx, stage.c, OW, OH, pc.fit, pc.x);
+                    if (opts.mark) R.drawMeetlyMark(sctx, OW, OH);
                     await feed(k / fps + 1);
                     await video.add(n / fps, 1 / fps);
                     if (sink.error()) throw sink.error();
@@ -576,8 +584,120 @@
     };
 
     /** The frame at t as a picture (a Blob). draw(ctx) paints it. */
-    X.picture = function (canvas, type) {
-        return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The picture could not be made.'))), type || 'image/png', 0.92));
+    X.picture = function (canvas, type, quality) {
+        return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The picture could not be made.'))), type || 'image/png', quality || 0.92));
+    };
+
+    /**
+     * Draws a picture (a canvas, video or image of its own size) into a frame of W × H. Of another shape:
+     * fit 'cover' crops it, keeping x across it in view (0 the left edge, 1 the right; 0.5 the middle) and y
+     * up and down; 'blur' shows all of it on a blurred, darker copy of itself. Of the same shape: scaled.
+     */
+    const soft = { a: null, b: null };
+    X.place = function (ctx, src, W, H, fit, x, y) {
+        const sw = src.videoWidth || src.naturalWidth || src.width, sh = src.videoHeight || src.naturalHeight || src.height;
+        if (!sw || !sh) return;
+        if (Math.abs(sw / sh - W / H) < 0.01) return ctx.drawImage(src, 0, 0, W, H);
+        const cover = Math.max(W / sw, H / sh), cw = W / cover, ch = H / cover;
+        if (fit !== 'blur') {
+            const sx = Studio.clamp((x === undefined || x === null ? 0.5 : x) * sw - cw / 2, 0, sw - cw);
+            const sy = Studio.clamp((y === undefined || y === null ? 0.5 : y) * sh - ch / 2, 0, sh - ch);
+            return ctx.drawImage(src, sx, sy, cw, ch, 0, 0, W, H);
+        }
+        // blurred: drawn very small, then larger, then over the whole frame (no canvas filter: Safari has none)
+        const a = soft.a || (soft.a = document.createElement('canvas')), b = soft.b || (soft.b = document.createElement('canvas'));
+        const k = 24 / Math.max(W, H);
+        a.width = Math.max(2, Math.round(W * k));
+        a.height = Math.max(2, Math.round(H * k));
+        b.width = a.width * 4;
+        b.height = a.height * 4;
+        const ga = a.getContext('2d'), gb = b.getContext('2d');
+        ga.imageSmoothingQuality = gb.imageSmoothingQuality = 'high';
+        ga.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, a.width, a.height);
+        gb.drawImage(a, 0, 0, b.width, b.height);
+        ctx.drawImage(b, 0, 0, W, H);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+        ctx.fillRect(0, 0, W, H);
+        const fitS = Math.min(W / sw, H / sh), dw = sw * fitS, dh = sh * fitS;
+        ctx.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    };
+
+    /**
+     * Small pictures of the edit at the times asked (s), as JPEGs, for the AI to look at (studio-aiclips.js).
+     * opts: { width (px across, 448), signal, onProgress(done, of) }. Resolves with [{ t, blob }] in time order.
+     */
+    X.stills = async function (project, env, times, opts) {
+        opts = opts || {};
+        const signal = opts.signal || { aborted: false };
+        const fps = project.fps || 30, W = project.width, H = project.height;
+        const OW = Math.max(2, Math.round(Math.min(W, opts.width || 448) / 2) * 2), OH = Math.max(2, Math.round((OW * H) / W / 2) * 2);
+        const frames = Array.from(new Set(times.map((t) => Math.max(0, Math.round(t * fps))))).sort((a, b) => a - b);
+        if (!frames.length) return [];
+        await env.ready();
+        for (const track of project.tracks) {
+            for (const item of track.items) if (item.type === 'image' && !track.hidden) await M.picture(item.mediaId).promise;
+        }
+        // every clip seen at one of those times reads its frames there, in order
+        const readers = [];
+        for (const track of R.drawOrder(project)) {
+            if (track.hidden) continue;
+            for (const item of track.items) {
+                if (item.type !== 'video') continue;
+                const r = new ClipReader(item, fps, frames[0], frames[frames.length - 1], track.type === 'main' ? R.tailOf(project, item) : 0);
+                const mine = frames.filter((i) => i >= r.first && i <= r.last);
+                if (!mine.length) continue;
+                r.mine = new Set(mine);
+                r.lastOne = mine[mine.length - 1];
+                r.times = function* () {
+                    for (const i of mine) yield this.sourceTime(i);
+                };
+                readers.push(r);
+            }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const small = document.createElement('canvas');
+        small.width = OW;
+        small.height = OH;
+        const sctx = small.getContext('2d', { alpha: false });
+        sctx.imageSmoothingQuality = 'high';
+        const now = new Map();
+        let t = 0;
+        const view = {
+            getSource: (item) => (item.type === 'video' ? now.get(item.id) || null : M.pictureAt(item.mediaId, t - item.start)),
+            theme: env.theme,
+            logo: env.logo,
+            bounds: null,
+        };
+        const out = [];
+        try {
+            for (let k = 0; k < frames.length; k++) {
+                if (signal.aborted) throw new Stop('Stopped');
+                const i = frames[k];
+                t = i / fps;
+                now.clear();
+                for (const r of readers) {
+                    if (r.over || !r.mine.has(i)) continue;
+                    const f = await r.frame(i);
+                    if (f) now.set(r.item.id, f);
+                }
+                R.renderFrame(ctx, project, t, view);
+                sctx.drawImage(canvas, 0, 0, OW, OH);
+                for (const r of readers) {
+                    if (!r.over && i >= r.lastOne) {
+                        r.over = true;
+                        await r.close();
+                    }
+                }
+                out.push({ t, blob: await X.picture(small, 'image/jpeg', 0.72) });
+                if (opts.onProgress) opts.onProgress(k + 1, frames.length);
+            }
+        } finally {
+            for (const r of readers) if (!r.over) await r.close();
+        }
+        return out;
     };
 
     /** Writes a finished blob (a picture) into the folder, or downloads it. Resolves with { name, where }. */
