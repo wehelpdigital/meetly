@@ -10,13 +10,19 @@
  * own, into a folder on the computer (Chrome and Edge; other browsers download
  * each one). The edit itself is not changed, and nothing is uploaded.
  *
+ * Meetly chooses the cuts itself, on the computer: it listens for the pauses (no
+ * service hears the video). The person can move any cut, as far as the limit lets it.
+ *
  *   PLATFORMS          the lengths to choose from (their limits, December 2026)
  *   listen(p, length)  where people talk in the edit, and its pauses
  *   plan(o)            where the cuts go: at pauses, as even as possible, never over the limit
- *   open()             the window: choose, look the parts over (drag a cut, hear it), save
+ *   labelled(p, b, …)  the edit with a moving "Part 1 of 5" at the start of each part (a look from Text)
+ *   open()             the window: choose, watch the parts beside the line of cuts (drag a cut
+ *                      inside its window, play a part with its bumpers), save
  *
  * The edit keeps its bumpers (project.parts = { intro: media id | null, outro: media id | 'same' | null });
- * this browser remembers the last ones (Store kv 'bumpers'), to offer them in other edits.
+ * this browser remembers the last ones (Store kv 'bumpers'), to offer them in other edits, and the
+ * choices of the window (localStorage meetly.editor.parts, with the part number's look).
  */
 (function () {
     'use strict';
@@ -333,6 +339,124 @@
     }
 
     // ------------------------------------------------------------------
+    // The part number on each part
+    // ------------------------------------------------------------------
+
+    /** The words: Part 1, Part 1 of 5, 1/5 (the person's own word for "Part"). */
+    P.WORDS = { n: (w, k) => w + ' ' + k, of: (w, k, N) => w + ' ' + k + ' of ' + N, slash: (w, k, N) => k + '/' + N };
+    const AT = { top: [0.13, 0.15], middle: [0.45, 0.42], bottom: [0.84, 0.76] }; // where it goes: [in a wide video, in a tall one]
+    const SIZES = { s: 0.75, m: 1, l: 1.3 };
+    const LABEL = { on: false, look: 'Label', words: 'of', word: 'Part', at: 'top', when: 'start', size: 'm' };
+    const FIRST = 4; // s: "the first seconds" of a part
+
+    /** The looks a part number can have: the editor's own text looks (Text, on the left), but the speech bubble and the fact card. */
+    const looks = () => ((Studio.Panels && Studio.Panels.TEXTS) || []).filter((p) => !p.group && p.variant !== 'bubble' && p.variant !== 'trivia');
+    const lookOf = (name) => {
+        const all = looks();
+        return all.find((p) => p.name === name) || all.find((p) => p.name === LABEL.look) || all[0] || null;
+    };
+    /** Does the look colour a word in stars? Then the number stands out. */
+    const colours = (p) => !!(p && ((p.text && p.text.hl) || (p.variant && p.variant !== 'free')));
+
+    P.words = function (lab, k, N, hl) {
+        const w = String(lab.word || '').replace(/\*/g, '').trim() || LABEL.word;
+        return (P.WORDS[lab.words] || P.WORDS.of)(w, hl ? '*' + k + '*' : String(k), N);
+    };
+    const tidyLabel = (x) => {
+        const lab = Object.assign({}, LABEL, x && typeof x === 'object' ? x : {});
+        lab.on = !!lab.on;
+        lab.word = String(lab.word || '').replace(/\*/g, '').slice(0, 30);
+        if (!P.WORDS[lab.words]) lab.words = LABEL.words;
+        if (!AT[lab.at]) lab.at = LABEL.at;
+        if (lab.when !== 'all') lab.when = 'start';
+        if (!SIZES[lab.size]) lab.size = LABEL.size;
+        const p = lookOf(lab.look);
+        lab.look = p ? p.name : LABEL.look;
+        return lab;
+    };
+
+    /** Part k of N's number, from start for len seconds: a text layer as E.addText makes it, not put on the timeline. */
+    function labelItem(lab, k, N, start, len, name) {
+        const p = lookOf(lab.look);
+        if (!p) return null;
+        const at = AT[lab.at] || AT.top, tall = st.p.height > st.p.width;
+        const item = E.addText(p, { quiet: true, time: start, len, at: { y: at[tall ? 1 : 0] } });
+        item.id = 'partno_' + k;
+        item.text.body = P.words(lab, k, N, colours(p));
+        if (item.text.variant === 'lower') item.text.label = name || '';
+        item.text.size = (Number(item.text.size) || 1) * SIZES[lab.size];
+        return item;
+    }
+
+    /** The edit with every part's number on a text track over everything. b: where the parts start and end. */
+    P.labelled = function (project, b, lab, name) {
+        const N = b.length - 1;
+        if (!lab.on || N < 2) return project;
+        const items = [];
+        for (let k = 0; k < N; k++) {
+            const start = b[k] + Math.min(0.3, (b[k + 1] - b[k]) * 0.1);
+            const left = b[k + 1] - start - 0.1; // gone just before the cut
+            const len = lab.when === 'all' ? left : Math.min(FIRST, left);
+            if (len < 0.8) continue;
+            const item = labelItem(lab, k + 1, N, start, len, name);
+            if (item) items.push(item);
+        }
+        return Object.assign({}, project, { tracks: [{ id: 't_partno', type: 'overlay', kind: 'text', name: 'Part numbers', items }].concat(project.tracks) });
+    };
+
+    /** A look's sample, as the Text panel shows it: big, in the middle of a small picture. */
+    function sampleLabel(p, lab, N, name) {
+        const v = p.variant || 'free';
+        return {
+            id: 'partno_look', type: 'text', start: 0, in: 0, out: 3.4, speed: 1, box: { x: 0.5, y: 0.5, w: v === 'lower' ? 0.7 : 0.92, rot: 0 },
+            enter: p.enter || { type: 'fade', dur: 0.4 }, exit: { type: 'fade', dur: 0.4 }, tanim: p.tanim, loop: p.loop,
+            text: Object.assign({ variant: v, themeId: st.p.themeId, label: v === 'lower' ? name || 'Your video' : '' }, p.text, { body: P.words(lab, 1, N, colours(p)), size: (v === 'free' ? 1.5 : 1.3) * ((p.text && p.text.size) || 1) }),
+        };
+    }
+    function paintSample(c, item, t) {
+        const g = c.getContext('2d'), W = 1280, H = Math.round((1280 * c.height) / c.width);
+        g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
+        g.clearRect(0, 0, W, H);
+        try {
+            R.drawText(g, item, t, { width: W, height: H, themeId: st.p.themeId }, { theme: E.theme, logo: () => null, bounds: null });
+        } catch (e) { /* only a preview */ }
+        g.setTransform(1, 0, 0, 1, 0, 0);
+    }
+
+    /** The window of looks for the part number. Resolves with a look's name, or null. */
+    function chooseLook(lab, N, name) {
+        return ui.dialog('<h2>How the part number looks</h2><p>Point at a look to see it move.</p><div class="ed-looks">'
+            + looks().map((p) => '<button type="button" class="ed-tile is-dark' + (p.name === lab.look ? ' is-on' : '') + '" data-look="' + esc(p.name) + '" title="' + esc(p.name) + '"><canvas width="240" height="135"></canvas><span>' + esc(p.name) + '</span></button>').join('')
+            + '</div><div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn" data-close>Cancel</button></div>', (d, close) => {
+            let raf = 0;
+            d.querySelectorAll('[data-look]').forEach((el) => {
+                const p = lookOf(el.getAttribute('data-look')), c = el.querySelector('canvas'), item = sampleLabel(p, lab, N, name);
+                const still = () => paintSample(c, item, 1.9);
+                still();
+                if (p.text && p.text.font) E.loadFont(p.text.font).then(() => el.isConnected && still());
+                el.onpointerenter = () => {
+                    cancelAnimationFrame(raf);
+                    const t0 = performance.now();
+                    const run = (now) => {
+                        paintSample(c, item, (Math.max(0, now - t0) / 1000) % 3.4);
+                        raf = requestAnimationFrame(run);
+                    };
+                    raf = requestAnimationFrame(run);
+                };
+                el.onpointerleave = () => {
+                    cancelAnimationFrame(raf);
+                    still();
+                };
+            });
+            d.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-look]');
+                if (b) close(b.getAttribute('data-look'));
+            });
+            d.addEventListener('close', () => cancelAnimationFrame(raf));
+        }, { wide: true });
+    }
+
+    // ------------------------------------------------------------------
     // The window
     // ------------------------------------------------------------------
 
@@ -383,11 +507,12 @@
             kind: P.PLATFORMS[was.kind] ? was.kind : 'own', own: P.OWN.includes(was.own) ? was.own : 180, even: was.even !== false, count: 0,
             size: 0, quality: X.QUALITY[quality] ? quality : 'good', name: ui.fileName(),
         };
+        const lab = tidyLabel(was.label);
         // the edit's bumpers; after an undo took them away, the last ones chosen when they are among its files
         const last = (await Store.get('kv', 'bumperPick').catch(() => null)) || null;
         const pick = Object.assign({ intro: null, outro: 'same' }, st.p.parts || (last && M.items.has(last.intro) ? last : {}));
         const L = () => E.length();
-        let talk = null, plan = null, hand = false, timer = null, stopper = null, peek = null;
+        let talk = null, plan = null, hand = false, timer = null, stopper = null;
 
         const intro = () => (usable(M.items.get(pick.intro)) ? M.items.get(pick.intro) : null);
         const outro = () => (pick.outro === 'same' ? intro() : usable(M.items.get(pick.outro)) ? M.items.get(pick.outro) : null);
@@ -396,6 +521,13 @@
         /** Seconds of the edit one part has room for. */
         const room = () => limit() - bumpers() - (o.kind === 'own' ? 0 : MARGIN);
         const bounds = () => (plan ? [0].concat(plan.cuts, [L()]) : [0, L()]);
+        /** The part t is in. */
+        const partAt = (t) => {
+            const b = bounds();
+            let k = 0;
+            while (k < b.length - 2 && t >= b[k + 1] - 1e-3) k++;
+            return k;
+        };
 
         const replan = () => {
             hand = false;
@@ -405,7 +537,7 @@
         };
         const keepPrefs = () => {
             try {
-                localStorage.setItem(KEY, JSON.stringify({ kind: o.kind, own: o.own, even: o.even, quality: o.quality }));
+                localStorage.setItem(KEY, JSON.stringify({ kind: o.kind, own: o.own, even: o.even, quality: o.quality, label: lab }));
             } catch (e) { /* asked again next time */ }
         };
         const keepPick = () => {
@@ -418,6 +550,7 @@
             d.classList.add('is-parts');
             const box = d.querySelector('#edPartsBox');
             const q = (sel) => box.querySelector(sel);
+            const seg = (g, list, on) => '<div class="ed-seg" data-g="' + g + '">' + list.map(([v, l]) => '<button type="button" data-v="' + v + '" class="' + (v === on ? 'is-on' : '') + '">' + esc(l) + '</button>').join('') + '</div>';
 
             const bumpCard = (which) => {
                 const m = which === 'intro' ? intro() : outro(), same = which === 'outro' && pick.outro === 'same';
@@ -427,21 +560,44 @@
                     + (m && !same ? '<button type="button" class="ed-t" data-a="nobump-' + which + '" title="No bumper ' + (which === 'intro' ? 'before' : 'after') + ' each part" aria-label="No bumper ' + (which === 'intro' ? 'before' : 'after') + ' each part">' + ic('x') + '</button>' : '') + '</div>';
             };
 
+            /** The part number: on or off, and how it looks, says, sits and lasts (the card shows it on the video, where it goes). */
+            const numberForm = (N) => {
+                const p = lookOf(lab.look), many = Math.max(2, N), side = 360 / Math.max(st.p.width, st.p.height);
+                return '<h3>Part number</h3><label class="ed-check"><input type="checkbox" id="edPartsLabel"' + (lab.on ? ' checked' : '') + '> Show the part number on each part, as a moving text</label>'
+                    + (!lab.on ? '' : '<div class="ed-labels"><button type="button" class="ed-lookcard" data-a="look" title="Choose how it looks"><canvas id="edPartsLook" width="' + Math.round(st.p.width * side) + '" height="' + Math.round(st.p.height * side) + '" aria-hidden="true"></canvas><span><b>' + esc(p ? p.name : '') + '</b><small>' + ic('palette') + 'Choose how it looks</small></span></button><div class="ed-labelopts">'
+                        + seg('lwords', Object.keys(P.WORDS).map((k) => [k, P.words(Object.assign({}, lab, { words: k }), 1, many, false)]), lab.words)
+                        + '<label class="ed-row">The word<input class="ed-in" id="edPartsWord" maxlength="30" value="' + esc(lab.word) + '" placeholder="Part"></label>'
+                        + seg('lat', [['top', 'At the top'], ['middle', 'In the middle'], ['bottom', 'At the bottom']], lab.at)
+                        + seg('lwhen', [['start', 'The first ' + FIRST + ' seconds'], ['all', 'The whole part']], lab.when)
+                        + seg('lsize', [['s', 'Small'], ['m', 'Medium'], ['l', 'Big']], lab.size)
+                        + '</div></div>' + (N < 2 ? '<p class="ed-hint">' + ic('info') + 'In one part there is no number to show.</p>' : ''));
+            };
+
+            let look = null; // the look card's number: part 1's, coming in again and again
             const form = () => {
+                stopPlay();
                 const plat = P.PLATFORMS[o.kind], sizes = X.sizes(st.p.width, st.p.height), s = sizes[o.size] || sizes[0];
-                const wide = st.p.width > st.p.height * 1.05;
+                const wide = st.p.width > st.p.height * 1.05, tall = st.p.height > st.p.width * 1.05;
                 const count = bounds().length - 1, own = P.OWN.indexOf(o.own);
-                box.innerHTML = '<h2>Auto cut and bumpers</h2><p>Cuts the video into parts at pauses, puts your bumper before and after each part, and saves every part as a video of its own.</p>'
+                const counting = o.even && plan && P.mostParts(L(), room()) > P.fewestParts(L(), room()), chosen = !hand && !o.count;
+                // the picture: about 270 px high (340 when tall), as wide as its shape makes it
+                const picW = Math.round(Math.min(470, ((tall ? 340 : 270) * st.p.width) / st.p.height));
+                box.innerHTML = '<h2>Auto cut and bumpers</h2><p>Meetly listens for the pauses and cuts the video there, into parts short enough for where they go. Your bumper plays before and after each part, and every part is saved as a video of its own.</p>'
                     + '<h3>Where the parts go</h3><div class="ed-seg ed-plats" data-g="kind">' + Object.entries(P.PLATFORMS).map(([k, x]) => '<button type="button" data-v="' + k + '" class="' + (o.kind === k ? 'is-on' : '') + '">' + ic(x.icon) + '<span>' + esc(x.label) + '</span><small>' + (x.most ? 'up to ' + Studio.time(x.most) : 'at most ' + Studio.time(o.own)) + '</small></button>').join('') + '</div>'
                     + (o.kind === 'own' ? '<label class="ed-slide">Each part at most<output>' + Studio.time(o.own) + '</output><input type="range" id="edPartsOwn" min="0" max="' + (P.OWN.length - 1) + '" step="1" value="' + own + '"></label>' : '')
                     + '<p class="ed-hint">' + ic('info') + esc(plat.hint) + '</p>'
                     + (plat.tall && wide ? '<p class="ed-warn">' + ic('smartphone') + '<span>Reels are tall, and this video is wide: on a phone it shows small, with bars. <button type="button" class="ed-btn is-small" data-a="tall">Make the video tall</button></span></p>' : '')
-                    + '<h3>Bumpers</h3><div class="ed-bumps">' + bumpCard('intro') + bumpCard('outro') + '</div>'
                     + '<h3>The parts</h3><div class="ed-seg" data-g="even"><button type="button" data-v="1" class="' + (o.even ? 'is-on' : '') + '">Even parts</button><button type="button" data-v="" class="' + (o.even ? '' : 'is-on') + '">Each as long as it can be</button></div>'
-                    + '<div class="ed-strip"><canvas id="edPartsStrip" width="1400" height="120" aria-label="The video and where it is cut"></canvas><canvas id="edPartsPeek" class="ed-peek" width="320" height="180" hidden></canvas></div>'
+                    + '<div class="ed-cutview" style="grid-template-columns:' + picW + 'px minmax(0,1fr)"><div class="ed-cutpic" style="--pw:' + picW + 'px"><div class="pic" style="aspect-ratio:' + st.p.width + ' / ' + st.p.height + '">'
+                    + '<canvas id="edPartsPic" width="' + picW * 2 + '" height="' + Math.round((picW * 2 * st.p.height) / st.p.width) + '" aria-label="The video where the line below is"></canvas><video id="edPartsBump" playsinline hidden></video><span class="tag" id="edPartsTag" hidden></span></div>'
+                    + '<div class="ed-cutbar"><button type="button" class="ed-btn is-small" data-a="play" id="edPartsPlay" title="Play to the end of this part">' + ic('play') + '<span>Play</span></button><span id="edPartsNow"></span></div></div>'
+                    + '<div class="ed-cutside"><ol class="ed-partlist" id="edPartsList"></ol></div></div>'
+                    + '<div class="ed-strip"><canvas id="edPartsStrip" width="1400" height="120" aria-label="The video and where it is cut: drag a cut to move it, click to see a moment"></canvas><div class="ed-striptip" id="edPartsTip" hidden></div></div>'
                     + '<div class="ed-found" id="edPartsSay" role="status"></div>'
-                    + (o.even && plan && P.mostParts(L(), room()) > P.fewestParts(L(), room()) ? '<div class="ed-partcount"><span>Parts</span><button type="button" class="ed-t" data-a="fewer" title="Fewer, longer parts" aria-label="Fewer parts"' + (count <= P.fewestParts(L(), room()) ? ' disabled' : '') + '>' + ic('minus') + '</button><b>' + count + '</b><button type="button" class="ed-t" data-a="more" title="More, shorter parts" aria-label="More parts"' + (count >= P.mostParts(L(), room()) ? ' disabled' : '') + '>' + ic('plus') + '</button>' + (o.count || hand ? '<button type="button" class="ed-btn is-small" data-a="auto">' + ic('rotate-ccw') + 'As it was found</button>' : '') + '</div>' : '')
-                    + '<ol class="ed-partlist" id="edPartsList"></ol>'
+                    + (plan ? '<div class="ed-partcount">' + (counting ? '<span>Parts</span><button type="button" class="ed-t" data-a="fewer" title="Fewer, longer parts" aria-label="Fewer parts"' + (count <= P.fewestParts(L(), room()) ? ' disabled' : '') + '>' + ic('minus') + '</button><b>' + count + '</b><button type="button" class="ed-t" data-a="more" title="More, shorter parts" aria-label="More parts"' + (count >= P.mostParts(L(), room()) ? ' disabled' : '') + '>' + ic('plus') + '</button>' : '')
+                        + '<span class="sp"></span>' + (chosen ? '<span class="ed-chosen">' + ic('sparkles') + 'Meetly chose these cuts</span>' : '<button type="button" class="ed-btn is-small" data-a="auto" title="Meetly finds the pauses again and puts the cuts there">' + ic('sparkles') + 'Let Meetly choose</button>') + '</div>' : '')
+                    + '<h3>Bumpers</h3><div class="ed-bumps">' + bumpCard('intro') + bumpCard('outro') + '</div>'
+                    + numberForm(count)
                     + '<h3>Saving</h3><label class="ed-row">Name<input class="ed-in" id="edPartsName" maxlength="100" value="' + esc(o.name) + '"></label>'
                     + '<div class="ed-seg" data-g="size">' + sizes.map((z, i) => '<button type="button" data-v="' + i + '" class="' + (o.size === i ? 'is-on' : '') + '">' + X.sizeName(z.w, z.h) + '<small>' + z.w + ' × ' + z.h + '</small></button>').join('') + '</div>'
                     + '<div class="ed-seg" data-g="quality">' + Object.entries(X.QUALITY).map(([k, x]) => '<button type="button" data-v="' + k + '" class="' + (o.quality === k ? 'is-on' : '') + '">' + x.label + '<small>about ' + Studio.bytes(X.bytes(s.w, s.h, st.p.fps, k, Math.min(limit(), L() + bumpers()))) + ' a part</small></button>').join('') + '</div>'
@@ -454,8 +610,8 @@
                     r.oninput = () => {
                         o.own = P.OWN[Number(r.value)];
                         r.parentNode.querySelector('output').textContent = Studio.time(o.own);
-                        const own = box.querySelector('[data-g="kind"] [data-v="own"] small');
-                        if (own) own.textContent = 'at most ' + Studio.time(o.own);
+                        const mine = box.querySelector('[data-g="kind"] [data-v="own"] small');
+                        if (mine) mine.textContent = 'at most ' + Studio.time(o.own);
                         o.count = 0;
                         replan();
                         shown();
@@ -468,10 +624,26 @@
                 q('#edPartsName').oninput = (e) => {
                     o.name = e.target.value;
                 };
+                const on = q('#edPartsLabel');
+                on.onchange = () => {
+                    lab.on = on.checked;
+                    keepPrefs();
+                    form();
+                    showNumber();
+                };
+                const word = q('#edPartsWord');
+                if (word) {
+                    word.oninput = () => {
+                        lab.word = word.value.replace(/\*/g, '').slice(0, 30);
+                        keepPrefs();
+                        box.querySelectorAll('[data-g="lwords"] [data-v]').forEach((el) => (el.textContent = P.words(Object.assign({}, lab, { words: el.getAttribute('data-v') }), 1, Math.max(2, count), false)));
+                        look = labelItem(lab, 1, Math.max(2, count), 0, 3, o.name);
+                    };
+                }
+                look = lab.on ? labelItem(lab, 1, Math.max(2, count), 0, 3, o.name) : null;
                 wireStrip();
                 shown();
-                // the strip is as wide as the window once it shows
-                requestAnimationFrame(paint);
+                drawnAt = NaN;
             };
 
             /** The plan: the line under the strip, the list of parts and the Save button. */
@@ -508,36 +680,33 @@
                 const span = n > 1 ? Studio.time(Math.min(...lens)) + (Math.round(Math.min(...lens)) === Math.round(Math.max(...lens)) ? '' : ' to ' + Studio.time(Math.max(...lens))) : Studio.time(lens[0]);
                 say.innerHTML = n === 1 ? '<b>The whole video fits in one part</b> (' + span + (bump ? ' with the bumpers' : '') + ').'
                     : '<b>' + n + ' parts</b> of ' + span + (bump ? ' each, with the bumpers' : ' each') + '. '
-                    + (!talk.any ? (talk.failed ? 'The sound of this video could not be read' : 'There is no talking to find pauses in') + ': the parts are cut where the clips meet, or at even times.' : rough ? (rough === 1 ? 'One cut is' : rough + ' cuts are') + ' where someone may be talking (no pause near): hear it, or drag it on the line above.' : 'Every cut is in a pause. Drag a cut on the line above to move it.');
-                list.innerHTML = lens.map((len, i) => '<li' + (plan.rough[i] ? ' class="is-rough"' : '') + '><b>Part ' + (i + 1) + '</b><span>' + Studio.time(b[i]) + ' – ' + Studio.time(b[i + 1]) + '</span><small>' + Studio.time(len) + (bump ? ' with the bumpers' : '') + '</small>'
-                    + (i < n - 1 ? (plan.rough[i] ? '<em>' + ic('triangle-alert') + 'May cut a word</em>' : '') + '<button type="button" class="ed-btn is-small" data-hear="' + i + '" title="Hear how part ' + (i + 1) + ' ends and part ' + (i + 2) + ' starts">' + ic('play') + 'Hear the cut</button>' : '') + '</li>').join('');
+                    + (!talk.any ? (talk.failed ? 'The sound of this video could not be read' : 'There is no talking to find pauses in') + ': the parts are cut where the clips meet, or at even times.' : rough ? (rough === 1 ? 'One cut is' : rough + ' cuts are') + ' where someone may be talking (no pause near): play that part, or drag its cut on the line above.' : 'Every cut is in a pause. Drag a cut on the line above to move it: it goes no further than a part may last.');
+                list.innerHTML = lens.map((len, i) => '<li data-part="' + i + '"' + (plan.rough[i] ? ' class="is-rough"' : '') + '><button type="button" class="ed-t" data-play="' + i + '" title="Play part ' + (i + 1) + (bump ? ', with its bumpers' : '') + '" aria-label="Play part ' + (i + 1) + '">' + ic('play') + '</button>'
+                    + '<button type="button" class="ed-partgo" data-seek="' + i + '" title="See where part ' + (i + 1) + ' starts"><b>Part ' + (i + 1) + '</b><span>' + Studio.time(b[i]) + ' – ' + Studio.time(b[i + 1]) + '</span>' + (plan.rough[i] ? '<em>' + ic('triangle-alert') + 'May cut a word at its end</em>' : '') + '</button>'
+                    + '<small' + (bump ? ' title="With the bumpers"' : '') + '>' + Studio.time(len) + '</small></li>').join('');
                 go.disabled = false;
                 go.querySelector('span').textContent = n === 1 ? 'Save it' : 'Save the ' + n + ' parts';
+                mark();
+                where(true);
             };
 
-            /** The strip: the sound of the edit, the parts in turn, and the cuts (drag them). */
-            const paint = () => {
-                const c = q('#edPartsStrip');
-                if (!c) return;
-                const w = Math.max(200, Math.round(c.clientWidth * (window.devicePixelRatio || 1))), h = Math.round(84 * (window.devicePixelRatio || 1));
-                if (c.width !== w || c.height !== h) {
-                    c.width = w;
-                    c.height = h;
-                }
-                const g = c.getContext('2d'), len = L(), b = bounds(), k = w / Math.max(0.001, len), top = h * 0.24;
-                g.clearRect(0, 0, w, h);
-                for (let i = 0; i < b.length - 1; i++) {
-                    g.fillStyle = i % 2 ? 'rgba(139,120,255,.16)' : 'rgba(139,120,255,.28)';
-                    g.fillRect(b[i] * k, top, (b[i + 1] - b[i]) * k, h - top);
-                    g.fillStyle = '#e8eaf6';
-                    g.font = '600 ' + Math.round(h * 0.15) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
-                    g.textBaseline = 'middle';
-                    g.textAlign = 'center';
-                    if ((b[i + 1] - b[i]) * k > 30) g.fillText(String(i + 1), ((b[i] + b[i + 1]) / 2) * k, top / 2);
-                }
+            // ---- the strip: the sound of the edit, the parts in turn, the cuts (drag them) and where the picture is
+
+            let drag = null, hover = -1, wave = null, hatch = null;
+            /** Where cut i may go: between its neighbours, and no part longer than it may last. */
+            const windowOf = (i) => {
+                const b = bounds(), most = room(), prev = b[i], next = b[i + 2];
+                return { i, prev, next, lo: Math.max(prev + 1, next - most), hi: Math.min(next - 1, prev + most), loLimit: next - most >= prev + 1, hiLimit: prev + most <= next - 1, edge: null };
+            };
+            const waveOf = (w, h, top) => {
+                const key = w + 'x' + h + ':' + (talk && talk.ready ? talk.n : 0);
+                if (wave && wave.key === key) return wave.c;
+                const c = document.createElement('canvas');
+                c.width = w;
+                c.height = h;
                 if (talk && talk.ready) {
+                    const g = c.getContext('2d'), per = talk.n / w;
                     g.fillStyle = '#7dd3fc';
-                    const per = talk.n / w;
                     for (let x = 0; x < w; x++) {
                         let most = 0;
                         for (let i = Math.floor(x * per), e = Math.max(i + 1, Math.floor((x + 1) * per)); i < e && i < talk.n; i++) if (talk.level[i] > most) most = talk.level[i];
@@ -545,22 +714,121 @@
                         g.fillRect(x, top + (h - top - bar) / 2, 1, bar);
                     }
                 }
-                if (!plan) return;
-                plan.cuts.forEach((t, i) => {
-                    const x = Math.round(t * k);
-                    g.fillStyle = plan.rough[i] ? '#fbbf24' : '#ffffff';
-                    g.fillRect(x - 1, top - 4, 2, h - top + 4);
-                    g.beginPath();
-                    g.arc(x, top - 4, Math.max(5, h * 0.07), 0, Math.PI * 2);
-                    g.fill();
-                });
+                wave = { key, c };
+                return c;
+            };
+            const hatched = (g) => {
+                if (!hatch) {
+                    hatch = document.createElement('canvas');
+                    hatch.width = hatch.height = 10;
+                    const x = hatch.getContext('2d');
+                    x.fillStyle = 'rgba(8,9,22,.66)';
+                    x.fillRect(0, 0, 10, 10);
+                    x.strokeStyle = 'rgba(248,113,113,.8)';
+                    x.lineWidth = 2.5;
+                    x.beginPath();
+                    x.moveTo(-2, 12);
+                    x.lineTo(12, -2);
+                    x.moveTo(8, 12);
+                    x.lineTo(12, 8);
+                    x.moveTo(-2, 2);
+                    x.lineTo(2, -2);
+                    x.stroke();
+                }
+                return g.createPattern(hatch, 'repeat');
+            };
+            const paint = () => {
+                const c = q('#edPartsStrip');
+                if (!c) return;
+                const dpr = window.devicePixelRatio || 1;
+                const w = Math.max(200, Math.round(c.clientWidth * dpr)), h = Math.round(84 * dpr);
+                if (c.width !== w || c.height !== h) {
+                    c.width = w;
+                    c.height = h;
+                }
+                const g = c.getContext('2d'), len = L(), b = bounds(), k = w / Math.max(0.001, len), top = h * 0.24, bump = bumpers();
+                g.clearRect(0, 0, w, h);
+                g.font = '600 ' + Math.round(h * 0.14) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+                g.textBaseline = 'middle';
+                g.textAlign = 'center';
+                for (let i = 0; i < b.length - 1; i++) {
+                    const x = b[i] * k, wd = (b[i + 1] - b[i]) * k;
+                    g.fillStyle = i % 2 ? 'rgba(139,120,255,.16)' : 'rgba(139,120,255,.28)';
+                    g.fillRect(x, top, wd, h - top);
+                    g.fillStyle = '#e8eaf6';
+                    const label = wd > 96 * dpr ? i + 1 + ' · ' + Studio.time(b[i + 1] - b[i] + bump) : wd > 30 ? String(i + 1) : '';
+                    if (label) g.fillText(label, x + wd / 2, top / 2);
+                }
+                g.drawImage(waveOf(w, h, top), 0, 0);
+                if (plan) {
+                    // while a cut is moved (or pointed at): where it may go, and no further
+                    const win = drag || (hover >= 0 && hover < plan.cuts.length ? windowOf(hover) : null);
+                    if (win && win.lo <= win.hi) {
+                        g.fillStyle = drag ? hatched(g) : 'rgba(8,9,22,.42)';
+                        g.fillRect(win.prev * k, top, (win.lo - win.prev) * k, h - top);
+                        g.fillRect(win.hi * k, top, (win.next - win.hi) * k, h - top);
+                        for (const [t, side] of [[win.lo, 'lo'], [win.hi, 'hi']]) {
+                            g.fillStyle = drag && drag.edge === side ? '#f87171' : drag ? '#34d399' : 'rgba(52,211,153,.6)';
+                            g.fillRect(Math.round(t * k) - dpr, top, 2 * dpr, h - top);
+                        }
+                        g.fillStyle = drag ? 'rgba(52,211,153,.9)' : 'rgba(52,211,153,.45)';
+                        g.fillRect(win.lo * k, h - 3 * dpr, (win.hi - win.lo) * k, 3 * dpr);
+                    }
+                    plan.cuts.forEach((t, i) => {
+                        const x = Math.round(t * k), now = (drag && drag.i === i) || (!drag && hover === i);
+                        g.fillStyle = drag && drag.i === i && drag.edge ? '#f87171' : plan.rough[i] ? '#fbbf24' : '#ffffff';
+                        g.fillRect(x - (now ? 1.5 : 1) * dpr, top - 4, (now ? 3 : 2) * dpr, h - top + 4);
+                        g.beginPath();
+                        g.arc(x, top - 4, Math.max(5, h * (now ? 0.09 : 0.07)), 0, Math.PI * 2);
+                        g.fill();
+                    });
+                }
+                // where the picture above is
+                const x = Math.round(Math.min(st.time, len) * k);
+                g.fillStyle = '#f472b6';
+                g.fillRect(x - dpr, top, 2 * dpr, h - top);
+                g.beginPath();
+                g.moveTo(x - 5 * dpr, top);
+                g.lineTo(x + 5 * dpr, top);
+                g.lineTo(x, top + 7 * dpr);
+                g.fill();
             };
 
-            /** Dragging a cut: it stays between its neighbours and under the limit, and sticks to a pause near it. */
+            /** Over the strip, at cut i: its time, the two parts' lengths, and why it goes no further. */
+            const tipAt = (i, t, edge) => {
+                const tip = q('#edPartsTip'), c = q('#edPartsStrip');
+                if (!tip || !c || !plan) return;
+                const win = windowOf(i), bump = bumpers(), cap = Studio.time(limit());
+                let why = 'Each part at most ' + cap + (bump ? ', with the bumpers' : '');
+                if (edge === 'hi') why = win.hiLimit ? 'Part ' + (i + 1) + ' can’t be longer than ' + cap : 'Part ' + (i + 2) + ' needs at least a second';
+                if (edge === 'lo') why = win.loLimit ? 'Part ' + (i + 2) + ' can’t be longer than ' + cap : 'Part ' + (i + 1) + ' needs at least a second';
+                tip.innerHTML = '<b>' + Studio.time(t) + '</b><span>Part ' + (i + 1) + ' · ' + Studio.time(t - win.prev + bump) + '</span><span>Part ' + (i + 2) + ' · ' + Studio.time(win.next - t + bump) + '</span><small>' + (edge ? ic('triangle-alert') : '') + esc(why) + '</small>';
+                tip.classList.toggle('is-bad', !!edge);
+                tip.hidden = false;
+                tip.style.left = clamp((t / L()) * c.clientWidth, 130, Math.max(130, c.clientWidth - 130)) + 'px';
+            };
+            const untip = () => {
+                const tip = q('#edPartsTip');
+                if (tip) tip.hidden = true;
+            };
+
+            // the picture follows the pointer: a seek at most every 80 ms
+            let seekTo = null, seekTimer = 0;
+            const seekSoon = (t) => {
+                seekTo = t;
+                if (seekTimer) return;
+                seekTimer = setTimeout(() => {
+                    seekTimer = 0;
+                    if (seekTo !== null) E.seek(seekTo);
+                    seekTo = null;
+                }, 80);
+            };
+
+            /** Dragging a cut: it stays inside its window (both parts no longer than allowed), and sticks to a pause near it. Elsewhere: the picture goes there. */
             const wireStrip = () => {
                 const c = q('#edPartsStrip');
                 if (!c) return;
-                const timeAt = (e) => ((e.clientX - c.getBoundingClientRect().left) / c.clientWidth) * L();
+                const timeAt = (e) => clamp(((e.clientX - c.getBoundingClientRect().left) / c.clientWidth) * L(), 0, L());
                 const near = (e) => {
                     if (!plan) return -1;
                     const t = timeAt(e), px = L() / c.clientWidth;
@@ -574,22 +842,45 @@
                     return best;
                 };
                 c.onpointermove = (e) => {
-                    if (!c.hasPointerCapture(e.pointerId)) c.style.cursor = near(e) >= 0 ? 'ew-resize' : '';
+                    const i = near(e);
+                    c.style.cursor = i >= 0 ? 'ew-resize' : 'pointer';
+                    if (i !== hover) {
+                        hover = i;
+                        paint();
+                    }
+                    if (i >= 0) tipAt(i, plan.cuts[i], null);
+                    else untip();
+                };
+                c.onpointerleave = () => {
+                    if (drag) return;
+                    hover = -1;
+                    untip();
+                    paint();
                 };
                 c.onpointerdown = (e) => {
-                    const i = near(e);
-                    if (i < 0) return;
                     e.preventDefault();
+                    stopPlay();
                     c.setPointerCapture(e.pointerId);
-                    const most = room(), px = L() / c.clientWidth;
+                    const i = near(e);
+                    if (i < 0) {
+                        seekSoon(timeAt(e));
+                        c.onpointermove = (ev) => seekSoon(timeAt(ev));
+                        c.onpointerup = c.onpointercancel = () => {
+                            c.onpointerup = c.onpointercancel = null;
+                            wireStrip();
+                        };
+                        return;
+                    }
+                    const win = windowOf(i);
+                    if (win.lo > win.hi) return;
+                    drag = win;
+                    const px = L() / c.clientWidth;
                     const move = (ev) => {
-                        const b = bounds(), prev = b[i], next = b[i + 2];
-                        const lo = Math.max(prev + 1, next - most), hi = Math.min(next - 1, prev + most);
-                        if (lo > hi) return;
-                        let t = clamp(timeAt(ev), lo, hi), stuck = false;
-                        let best = 8 * px;
+                        const raw = timeAt(ev);
+                        let t = clamp(raw, win.lo, win.hi), stuck = false, best = 8 * px;
+                        win.edge = raw < win.lo - px ? 'lo' : raw > win.hi + px ? 'hi' : null;
                         for (const p of talk.pauses) {
-                            if (p.at >= lo && p.at <= hi && Math.abs(p.at - t) < best) {
+                            if (p.at >= win.lo && p.at <= win.hi && Math.abs(p.at - t) < best) {
                                 best = Math.abs(p.at - t);
                                 t = p.at;
                                 stuck = true;
@@ -599,74 +890,225 @@
                         plan.rough[i] = !stuck && talkingAt(talk, t);
                         hand = true;
                         shown();
+                        tipAt(i, t, win.edge);
+                        seekSoon(t);
                     };
+                    paint();
+                    tipAt(i, plan.cuts[i], null);
+                    seekSoon(plan.cuts[i]);
                     c.onpointermove = move;
                     c.onpointerup = c.onpointercancel = () => {
                         c.onpointerup = c.onpointercancel = null;
-                        wireStrip();
+                        drag = null;
+                        hover = -1;
+                        untip();
                         form();
+                        E.seek(plan.cuts[i]);
                     };
                 };
             };
 
-            /** Hear a cut: the end of one part, a breath, the start of the next (with the picture small beside it). */
-            let heard = 0;
-            const hear = async (i) => {
-                const t = plan.cuts[i], me = ++heard;
-                const pv = q('#edPartsPeek');
-                const playTo = (a, b) => new Promise((done) => {
-                    E.seek(a);
-                    E.play(b);
-                    const wait = () => (heard !== me || !st.playing ? done() : setTimeout(wait, 60));
-                    setTimeout(wait, 60);
-                });
-                if (pv) {
-                    pv.hidden = false;
-                    cancelAnimationFrame(peek);
-                    const g = pv.getContext('2d'), src = E.canvas();
-                    pv.height = Math.round((pv.width * st.p.height) / st.p.width);
-                    const draw = () => {
-                        if (heard !== me) return;
-                        try {
-                            g.drawImage(src, 0, 0, pv.width, pv.height);
-                        } catch (e) { /* not drawn yet */ }
-                        peek = requestAnimationFrame(draw);
-                    };
-                    draw();
-                }
-                await playTo(Math.max(0, t - 3), t);
-                if (heard !== me) return;
-                await Studio.sleep(500);
-                if (heard !== me) return;
-                await playTo(t, Math.min(L(), t + 2));
-                if (heard !== me) return;
-                heard++;
-                cancelAnimationFrame(peek);
-                if (pv) pv.hidden = true;
+            // ---- the picture: the editor's own, copied; the part numbers drawn over it
+
+            const view = { me: 0, part: null };
+            let raf = 0, drawnAt = NaN, numbered = { key: '', p: null }, atPart = -1;
+            /** The edit with its part numbers, while the plan stays as it is. */
+            const numberedNow = () => {
+                if (!lab.on || !plan) return st.p;
+                const b = bounds();
+                if (b.length < 3) return st.p;
+                const key = b.join(',') + '|' + JSON.stringify(lab) + '|' + o.name + '|' + st.p.width + 'x' + st.p.height + '|' + st.p.themeId;
+                if (numbered.key !== key || numbered.base !== st.p) numbered = { key, base: st.p, p: P.labelled(st.p, b, lab, o.name) };
+                return numbered.p;
             };
-            const quiet = () => {
-                heard++;
-                cancelAnimationFrame(peek);
+            const numbers = (g, pic) => {
+                const p = numberedNow();
+                if (p === st.p) return;
+                const W = st.p.width, H = st.p.height, t = st.time;
+                g.setTransform(pic.width / W, 0, 0, pic.height / H, 0, 0);
+                for (const item of p.tracks[0].items) {
+                    if (!R.isActive(item, t)) continue;
+                    try {
+                        R.drawText(g, item, t, { width: W, height: H, themeId: st.p.themeId }, { theme: E.theme, logo: E.logo, bounds: null });
+                    } catch (e) { /* only a preview */ }
+                }
+                g.setTransform(1, 0, 0, 1, 0, 0);
+            };
+            /** Which part the picture is in, under it and in the list. */
+            const where = (again) => {
+                const el = q('#edPartsNow');
+                if (!el) return;
+                const b = bounds(), n = b.length - 1, k = partAt(st.time);
+                el.textContent = (n > 1 ? 'Part ' + (k + 1) + ' of ' + n + ' · ' : '') + Studio.time(st.time - b[k]) + ' of ' + Studio.time(b[k + 1] - b[k]);
+                if (k === atPart && !again) return;
+                atPart = k;
+                const list = q('#edPartsList');
+                if (!list) return;
+                list.querySelectorAll(':scope > li').forEach((li, i) => li.classList.toggle('is-at', i === k));
+                const li = list.children[k];
+                if (li && (li.offsetTop < list.scrollTop || li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = li.offsetTop - list.clientHeight / 2 + li.offsetHeight / 2;
+            };
+            const tick = () => {
+                raf = requestAnimationFrame(tick);
+                const pic = q('#edPartsPic');
+                if (!pic) return;
+                const v = q('#edPartsBump');
+                if (!v || v.hidden) {
+                    const g = pic.getContext('2d');
+                    try {
+                        g.drawImage(E.canvas(), 0, 0, pic.width, pic.height);
+                    } catch (e) { /* not drawn yet */ }
+                    numbers(g, pic);
+                }
+                if (st.time !== drawnAt) {
+                    drawnAt = st.time;
+                    paint();
+                    where();
+                }
+                const lc = q('#edPartsLook');
+                if (lc && look) {
+                    const g = lc.getContext('2d'), W = st.p.width, H = st.p.height;
+                    g.setTransform(1, 0, 0, 1, 0, 0);
+                    try {
+                        g.drawImage(E.canvas(), 0, 0, lc.width, lc.height);
+                    } catch (e) { /* not drawn yet */ }
+                    g.setTransform(lc.width / W, 0, 0, lc.height / H, 0, 0);
+                    try {
+                        R.drawText(g, look, (performance.now() / 1000) % 3.6, { width: W, height: H, themeId: st.p.themeId }, { theme: E.theme, logo: E.logo, bounds: null });
+                    } catch (e) { /* only a preview */ }
+                    g.setTransform(1, 0, 0, 1, 0, 0);
+                }
+            };
+            /** Seeks to where the part number shows, when it is not seen now. */
+            const showNumber = () => {
+                if (!lab.on || !plan || bounds().length < 3) return;
+                const b = bounds(), k = partAt(st.time), seen = lab.when === 'all' ? b[k + 1] - b[k] - 0.5 : FIRST - 0.4;
+                if (!(st.time > b[k] + 1 && st.time < b[k] + seen)) E.seek(b[k] + Math.min(1.5, (b[k + 1] - b[k]) / 2));
+            };
+
+            // ---- playing: a part as it will be saved (its bumper, the part, its bumper), or on to the end of a part
+
+            const mark = () => {
+                const now = view.part;
+                box.querySelectorAll('[data-play]').forEach((el) => {
+                    const i = Number(el.getAttribute('data-play')), on = i === now;
+                    if (el.classList.contains('is-on') === on) return;
+                    el.classList.toggle('is-on', on);
+                    el.innerHTML = ic(on ? 'pause' : 'play');
+                    el.title = on ? 'Stop' : 'Play part ' + (i + 1) + (bumpers() ? ', with its bumpers' : '');
+                });
+                const p = q('#edPartsPlay'), playing = now !== null;
+                if (p && p.classList.contains('is-on') !== playing) {
+                    p.classList.toggle('is-on', playing);
+                    p.innerHTML = ic(playing ? 'pause' : 'play') + '<span>' + (playing ? 'Pause' : 'Play') + '</span>';
+                }
+            };
+            const stopPlay = () => {
+                view.me++;
+                view.part = null;
+                const v = q('#edPartsBump'), tag = q('#edPartsTag');
+                if (v && !v.hidden) {
+                    v.pause();
+                    v.hidden = true;
+                }
+                if (tag) tag.hidden = true;
                 E.pause();
+                mark();
+            };
+            const playTo = (a, z, me) => new Promise((done) => {
+                E.seek(a);
+                E.play(z);
+                const wait = () => (view.me !== me || !st.playing ? done() : setTimeout(wait, 60));
+                setTimeout(wait, 60);
+            });
+            /** A bumper over the picture, as it will play before or after the part. */
+            const bumpPlay = (m, me, say) => new Promise((done) => {
+                const v = q('#edPartsBump'), tag = q('#edPartsTag');
+                if (!v || !M.has(m.id)) return done();
+                let over = false, watch = 0;
+                const end = () => {
+                    if (over) return;
+                    over = true;
+                    clearInterval(watch);
+                    v.onended = v.onerror = null;
+                    v.pause();
+                    v.hidden = true;
+                    if (tag) tag.hidden = true;
+                    done();
+                };
+                const fits = m.width && m.height && Math.abs(m.width / m.height - st.p.width / st.p.height) <= 0.02;
+                v.classList.toggle('is-cover', !!fits);
+                if (v.getAttribute('data-id') !== m.id) {
+                    v.src = M.url(m.id);
+                    v.setAttribute('data-id', m.id);
+                }
+                v.hidden = false;
+                if (tag) {
+                    tag.textContent = say;
+                    tag.hidden = false;
+                }
+                const stopAt = lengthOf(m);
+                watch = setInterval(() => {
+                    if (view.me !== me || !v.isConnected || v.currentTime >= stopAt - 0.04) end();
+                }, 50);
+                v.onended = v.onerror = end;
+                v.currentTime = 0;
+                v.play().catch(end);
+            });
+            const playPart = async (k) => {
+                stopPlay();
+                const me = ++view.me, b = bounds(), first = intro(), after = outro();
+                view.part = k;
+                mark();
+                if (first) await bumpPlay(first, me, 'Bumper before part ' + (k + 1));
+                if (view.me === me) await playTo(b[k], b[k + 1], me);
+                if (view.me === me && after) await bumpPlay(after, me, 'Bumper after part ' + (k + 1));
+                if (view.me !== me) return;
+                view.part = null;
+                mark();
+            };
+            const playOn = async () => {
+                stopPlay();
+                const from = st.time >= L() - 0.05 ? 0 : st.time, k = partAt(from), me = ++view.me;
+                view.part = k;
+                mark();
+                await playTo(from, bounds()[k + 1], me);
+                if (view.me !== me) return;
+                view.part = null;
+                mark();
             };
 
             /** Saving every part, one after another. from: the first part to save (the others are there already). */
             const done = [];
             const run = async (from) => {
-                quiet();
+                stopPlay();
+                cancelAnimationFrame(raf);
                 o.name = (q('#edPartsName') ? q('#edPartsName').value : o.name).trim() || ui.fileName();
                 keepPrefs();
                 let target = null;
                 if (canFolder) {
                     if (!folder) await chooseFolder();
-                    if (!folder) return;
-                    if (!(await ui.allowed(folder, 'readwrite'))) return ui.toast('error', 'The browser did not let Meetly write in “' + folder.name + '”. Choose the folder again, or allow it.');
+                    if (!folder) return (raf = requestAnimationFrame(tick));
+                    if (!(await ui.allowed(folder, 'readwrite'))) {
+                        raf = requestAnimationFrame(tick);
+                        return ui.toast('error', 'The browser did not let Meetly write in “' + folder.name + '”. Choose the folder again, or allow it.');
+                    }
                     target = { dir: folder };
                 }
                 const first = intro(), last = outro();
-                for (const m of [first, last]) if (m && !M.has(m.id)) return ui.toast('error', 'First find the bumper “' + m.name + '” (Media, on the left).');
-                const project = JSON.parse(JSON.stringify(st.p)), env = ui.exportEnv();
-                const b = bounds(), n = b.length - 1, sizes = X.sizes(project.width, project.height), s = sizes[o.size] || sizes[0];
+                for (const m of [first, last]) {
+                    if (m && !M.has(m.id)) {
+                        raf = requestAnimationFrame(tick);
+                        return ui.toast('error', 'First find the bumper “' + m.name + '” (Media, on the left).');
+                    }
+                }
+                const b = bounds(), n = b.length - 1;
+                if (lab.on) {
+                    const p = lookOf(lab.look);
+                    if (p && p.text && p.text.font) await E.loadFont(p.text.font);
+                }
+                const project = JSON.parse(JSON.stringify(P.labelled(st.p, b, lab, o.name))), env = ui.exportEnv();
+                const sizes = X.sizes(project.width, project.height), s = sizes[o.size] || sizes[0];
                 const base = X.cleanName(o.name);
                 const lens = b.slice(1).map((t, i) => t - b[i] + lengthOf(first) + lengthOf(last));
                 const all = lens.reduce((x, y) => x + y, 0);
@@ -716,33 +1158,55 @@
 
             const result = (n, lens, target, failed, stopped) => {
                 const count = done.filter(Boolean).length, all = count === n;
-                const where = target ? 'the folder “' + esc(target.dir.name) + '”' : 'your Downloads';
+                const place = target ? 'the folder “' + esc(target.dir.name) + '”' : 'your Downloads';
                 box.innerHTML = '<div class="ed-done">' + ic(all ? 'circle-check' : 'triangle-alert') + '<h2>' + (all ? (n === 1 ? 'It’s saved' : 'All ' + n + ' parts are saved') : stopped ? 'Stopped' : 'A part was not saved') + '</h2>'
-                    + '<p>' + (all ? 'In ' + where + '.' : count ? count + ' of ' + n + ' parts are in ' + where + '.' : 'Nothing was saved.') + '</p></div>'
+                    + '<p>' + (all ? 'In ' + place + '.' : count ? count + ' of ' + n + ' parts are in ' + place + '.' : 'Nothing was saved.') + '</p></div>'
                     + (failed ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(failed) + '</span></p>' : '')
                     + '<ol class="ed-partlist is-saving">' + lens.map((x, k) => '<li class="is-' + (done[k] ? 'done' : 'wait') + '">' + ic(done[k] ? 'circle-check' : 'film') + '<b>' + esc(done[k] ? done[k].name : 'Part ' + (k + 1)) + '</b><small>' + Studio.time(x) + (done[k] ? ' · ' + Studio.bytes(done[k].file.size) : ' · not saved') + '</small></li>').join('') + '</ol>'
                     + '<div class="ed-acts">' + (all ? '' : '<button type="button" class="ed-btn" data-a="rest">' + ic('repeat') + (count ? 'Save the rest' : 'Try again') + '</button>') + '<span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
             };
 
             d.addEventListener('click', async (e) => {
-                const g = e.target.closest('[data-g] [data-v]'), a = e.target.closest('[data-a]'), h = e.target.closest('[data-hear]');
-                if (h) return hear(Number(h.getAttribute('data-hear')));
+                const g = e.target.closest('[data-g] [data-v]'), a = e.target.closest('[data-a]'), pl = e.target.closest('[data-play]'), sk = e.target.closest('[data-seek]');
+                if (pl) {
+                    const i = Number(pl.getAttribute('data-play'));
+                    return view.part === i ? stopPlay() : playPart(i);
+                }
+                if (sk) {
+                    stopPlay();
+                    return E.seek(bounds()[Number(sk.getAttribute('data-seek'))]);
+                }
                 if (g) {
-                    quiet();
                     const k = g.closest('[data-g]').getAttribute('data-g'), v = g.getAttribute('data-v');
                     if (k === 'kind') o.kind = v;
                     if (k === 'even') o.even = !!v;
                     if (k === 'size') o.size = Number(v);
                     if (k === 'quality') o.quality = v;
+                    if (k === 'lwords') lab.words = v;
+                    if (k === 'lat') lab.at = v;
+                    if (k === 'lwhen') lab.when = v;
+                    if (k === 'lsize') lab.size = v;
                     if (k === 'kind' || k === 'even') {
                         o.count = 0;
                         replan();
                     }
                     keepPrefs();
-                    return form();
+                    form();
+                    if (k[0] === 'l') showNumber();
+                    return;
                 }
                 const k = a && a.getAttribute('data-a');
                 if (!k) return;
+                if (k === 'play') return view.part !== null ? stopPlay() : playOn();
+                if (k === 'look') {
+                    stopPlay();
+                    const v = await chooseLook(lab, Math.max(2, bounds().length - 1), o.name);
+                    if (!v) return;
+                    lab.look = v;
+                    keepPrefs();
+                    form();
+                    return showNumber();
+                }
                 if (k === 'tall') {
                     const s = Math.min(st.p.width, st.p.height);
                     E.resize(Math.round(s / 2) * 2, Math.round((s * 16) / 9 / 2) * 2);
@@ -752,7 +1216,7 @@
                 }
                 if (k === 'bump-intro' || k === 'bump-outro') {
                     const which = k.slice(5);
-                    quiet();
+                    stopPlay();
                     const v = await chooseBumper(which, which === 'intro' ? pick.intro : pick.outro);
                     if (v === null) return;
                     pick[which] = v || null;
@@ -794,10 +1258,13 @@
             });
             d.addEventListener('close', () => {
                 clearTimeout(timer);
-                quiet();
+                clearTimeout(seekTimer);
+                cancelAnimationFrame(raf);
+                stopPlay();
             });
             replan();
             form();
+            raf = requestAnimationFrame(tick);
         }, { wide: true, stay: () => busy });
     };
 })();

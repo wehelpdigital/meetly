@@ -558,7 +558,7 @@ input[type=range]:disabled { opacity: .4; }
 .ed-tube [hidden] { display: none !important; }
 
 /* ---------- Auto cut: parts at pauses, with bumpers (studio-parts.js) ---------- */
-.ed-dlg.is-parts { width: min(760px, calc(100vw - 32px)); }
+.ed-dlg.is-parts { width: min(920px, calc(100vw - 32px)); }
 .ed-dlg .ed-seg + .ed-seg { margin-top: 8px; }
 .ed-plats button { flex: 1 1 118px; gap: 2px; min-height: 62px; }
 .ed-plats button .ic { width: 18px; height: 18px; }
@@ -576,20 +576,56 @@ input[type=range]:disabled { opacity: .4; }
 .ed-bumptile .pic { width: 100%; margin-bottom: 3px; }
 .ed-bumptile:hover { background: var(--raise-2); }
 .ed-bumptile.is-on { border-color: var(--brand-2); background: var(--tint); }
-.ed-strip { margin-top: 10px; }
+/* the picture beside the list of parts, the line of cuts under them */
+.ed-cutview { display: grid; gap: 12px; margin-top: 10px; }
+.ed-cutpic { min-width: 0; }
+.ed-cutpic .pic { position: relative; width: 100%; border-radius: 10px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--line); }
+.ed-dlg .ed-cutpic canvas, .ed-dlg .ed-cutpic video { display: block; width: 100%; height: 100%; max-height: none; margin: 0; border-radius: 0; background: #000; }
+.ed-dlg .ed-cutpic video { position: absolute; inset: 0; object-fit: contain; }
+.ed-dlg .ed-cutpic video.is-cover { object-fit: cover; }
+.ed-dlg .ed-cutpic video[hidden], .ed-cutpic .tag[hidden], .ed-striptip[hidden] { display: none; }
+.ed-cutpic .tag { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .66); color: #fff; font-size: 11.5px; font-weight: 650; }
+.ed-cutbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 7px; color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ed-cutbar .ed-btn.is-on, .ed-partlist li .ed-t.is-on { background: var(--brand); color: #fff; }
+.ed-cutside { position: relative; min-width: 0; min-height: 140px; }
+.ed-cutside .ed-partlist { position: absolute; inset: 0; margin: 0; overflow-y: auto; align-content: start; padding-right: 2px; }
+.ed-strip { position: relative; margin-top: 10px; }
 .ed-dlg .ed-strip canvas { display: block; height: 84px; margin: 0; touch-action: none; }
-.ed-dlg .ed-strip canvas.ed-peek { width: 240px; height: auto; margin: 10px auto 0; background: #000; box-shadow: 0 0 0 1px var(--line); }
-.ed-partcount { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--soft); }
-.ed-partcount > span { margin-right: 4px; }
+.ed-striptip { position: absolute; bottom: calc(100% + 6px); z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 1px 10px; width: max-content; max-width: 260px; padding: 6px 10px; border-radius: 9px; background: #1d2044; box-shadow: 0 10px 28px rgba(0, 0, 0, .55), 0 0 0 1px var(--line); color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; transform: translateX(-50%); }
+.ed-striptip b { color: var(--text); }
+.ed-striptip small { flex-basis: 100%; display: flex; align-items: center; justify-content: center; gap: 4px; color: var(--faint); text-align: center; }
+.ed-striptip small .ic { width: 13px; height: 13px; }
+.ed-striptip.is-bad { background: #4c1424; }
+.ed-striptip.is-bad small { color: #fecaca; }
+.ed-partcount { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--soft); }
+.ed-partcount > span:first-child { margin-right: 4px; }
 .ed-partcount b { min-width: 26px; text-align: center; color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
-.ed-partcount .ed-btn { margin-left: auto; }
+.ed-chosen { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; color: var(--soft); font-size: 12px; font-weight: 600; }
+.ed-chosen .ic, .ed-partcount .ed-btn .ic { width: 15px; height: 15px; color: #c4b5fd; }
 .ed-partlist { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
-.ed-partlist li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: 9px; background: #0f1124; }
+.ed-partlist li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 10px 4px 4px; border-radius: 9px; background: #0f1124; }
+.ed-partlist li .ed-t { flex: none; justify-content: center; width: 32px; padding: 0; }
 .ed-partlist li b { min-width: 52px; }
 .ed-partlist li span { color: var(--soft); font-variant-numeric: tabular-nums; }
-.ed-partlist li small { flex: 1; color: var(--faint); font-variant-numeric: tabular-nums; }
+.ed-partlist li small { flex: none; color: var(--faint); font-variant-numeric: tabular-nums; }
 .ed-partlist li em { display: flex; align-items: center; gap: 4px; color: var(--amber); font-size: 12px; font-style: normal; font-weight: 600; }
+.ed-partlist li em .ic { width: 13px; height: 13px; }
+.ed-partlist li.is-at { background: #1b1e40; }
 .ed-partlist li.is-rough { box-shadow: inset 3px 0 0 var(--amber); }
+.ed-partgo { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 3px 0; text-align: left; color: inherit; }
+.ed-partgo:hover b { color: #fff; text-decoration: underline; }
+.ed-partgo em { flex-basis: 100%; }
+/* the part number on each part */
+.ed-labels { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; align-items: start; margin-top: 4px; }
+.ed-lookcard { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px 6px 8px; border-radius: 12px; background: var(--raise); border: 1px solid var(--line); text-align: left; }
+.ed-lookcard:hover { background: var(--raise-2); border-color: var(--brand-2); }
+.ed-dlg .ed-lookcard canvas { display: block; align-self: center; width: auto; max-width: 100%; height: auto; max-height: 220px; margin: 0; border-radius: 8px; background: #000; }
+.ed-lookcard b { display: block; font-weight: 650; }
+.ed-lookcard small { display: flex; align-items: center; gap: 5px; color: var(--soft); }
+.ed-lookcard small .ic { width: 14px; height: 14px; }
+.ed-labelopts .ed-row { margin: 8px 0; }
+.ed-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px; margin: 10px 0; }
+.ed-dlg .ed-looks canvas { height: auto; margin: 0; }
 .ed-partlist.is-saving li .ic { flex: none; color: var(--faint); }
 .ed-partlist.is-saving li.is-done .ic { color: var(--green); }
 .ed-partlist.is-saving li.is-now { box-shadow: inset 3px 0 0 var(--brand-2); }
@@ -597,6 +633,10 @@ input[type=range]:disabled { opacity: .4; }
 .ed-partlist.is-saving li b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-partlist.is-saving li small { flex: none; }
 @media (max-width: 620px) {
-    .ed-bumps { grid-template-columns: 1fr; }
+    .ed-bumps, .ed-labels { grid-template-columns: 1fr; }
+    .ed-cutview { grid-template-columns: 1fr !important; }
+    .ed-cutpic { justify-self: center; width: min(100%, var(--pw, 300px)); }
+    .ed-cutside { min-height: 0; }
+    .ed-cutside .ed-partlist { position: relative; inset: auto; max-height: 260px; }
     .ed-partlist li { flex-wrap: wrap; }
 }
