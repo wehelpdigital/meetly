@@ -52,7 +52,7 @@ class VideoEditorTest extends TestCase
             ->assertOk()
             ->assertSee('studio-app/js/studio-editor-ui.js', false)
             ->assertSee('studio-app/css/studio-editor.css', false)
-            ->assertSeeInOrder(['meet-app/js/meet-snap.js', 'studio-app/js/studio-editor-ui.js'], false);
+            ->assertSeeInOrder(['studio-app/js/studio-export.js', 'meet-app/js/meet-snap.js', 'studio-app/js/studio-parts.js', 'studio-app/js/studio-editor-ui.js'], false);
 
         $config = $response->viewData('config');
         $this->assertSame(['Coaching session'], array_column($config['recordings'], 'title'));

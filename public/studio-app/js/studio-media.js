@@ -69,6 +69,8 @@
         await S.remove('projects', id);
         const used = new Set();
         for (const p of (await S.all('projects')) || []) (p.media || []).forEach((m) => used.add(m));
+        // bumpers Auto cut remembers for other edits (studio-parts.js)
+        ((await S.get('kv', 'bumpers').catch(() => null)) || []).forEach((m) => used.add(m));
         for (const m of (await S.all('media')) || []) if (!used.has(m.id) && !M.items.has(m.id)) await S.remove('media', m.id);
     };
 

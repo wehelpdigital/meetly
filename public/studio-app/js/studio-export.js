@@ -333,6 +333,20 @@
         return { target: new MB.StreamTarget(ws, { chunked: true, chunkSize: 8 * 1024 * 1024 }), error: () => failed };
     }
 
+    /** The first and last `edge` samples of a piece of `samples` go up from and down to nothing (buf starts at `at`). */
+    function fadeEdges(buf, at, samples, edge) {
+        const n = buf.length;
+        if (at >= edge && at + n <= samples - edge) return;
+        for (let c = 0; c < buf.numberOfChannels; c++) {
+            const d = buf.getChannelData(c);
+            for (let i = 0; i < n; i++) {
+                const s = at + i;
+                if (s < edge) d[i] *= s / edge;
+                else if (s >= samples - edge) d[i] *= Math.max(0, (samples - s) / edge);
+            }
+        }
+    }
+
     async function lengthOf(file) {
         const input = await M.input(file);
         try {
@@ -345,7 +359,11 @@
     /**
      * Makes the MP4. env: { theme(id), logo(theme), ready() (fonts, logos) }.
      * opts: { from, to (part of the edit, s), width, height, quality, name, target: { dir } | null,
-     *         mark (the Meetly mark, Free plan), onProgress({ p, label, left, speed }), signal }.
+     *         mark (the Meetly mark, Free plan), onProgress({ p, label, left, speed }), signal,
+     *         pieces: [{ project, from, to }] (instead of from and to: what goes into the file, one after
+     *         another, such as a bumper, a part of the edit and a bumper again; each project in the
+     *         edit's size and frame rate; soft: its sound comes in and goes out over 30 ms, no click
+     *         where it was cut from the rest) }.
      * Resolves with { file, name, handle, where, seconds, width, height }.
      */
     X.video = async function (project, env, opts) {
@@ -360,41 +378,49 @@
         const MB = await Studio.mediabunny();
         const W = project.width, H = project.height, fps = project.fps || 30;
         const OW = opts.width || W, OH = opts.height || H;
-        const from = Math.max(0, opts.from || 0), to = Math.min(env.length !== undefined ? env.length : R.duration(project), opts.to || Infinity);
-        const seconds = to - from;
-        if (!(seconds > 0.1)) throw new Error('There is nothing on the timeline to save yet.');
+        const whole = env.length !== undefined ? env.length : R.duration(project);
+        const pieces = (opts.pieces || [{ project, from: opts.from, to: opts.to }]).map((pc) => {
+            const from = Math.max(0, pc.from || 0), to = Math.min(pc.project === project ? whole : R.duration(pc.project), pc.to || Infinity);
+            return { project: pc.project, from, soft: !!pc.soft, i0: Math.round(from * fps), total: to - from > 0.1 ? Math.max(1, Math.round((to - from) * fps)) : 0 };
+        });
+        if (!pieces.some((pc) => pc.project === project && pc.total > 0)) throw new Error('There is nothing on the timeline to save yet.');
+        const parts = pieces.filter((pc) => pc.total > 0);
+        const total = parts.reduce((n, pc) => n + pc.total, 0);
 
         say({ p: 0, label: 'Getting ready…' });
         const bitrate = X.bitrate(OW, OH, fps, opts.quality);
         if (!(await MB.canEncodeVideo('avc', { width: OW, height: OH, frameRate: fps, bitrate }).catch(() => false))) {
             throw new Error('This computer can’t make an MP4 of ' + OW + ' × ' + OH + '. Choose a smaller size, or update the browser.');
         }
-        const sounds = Studio.Sound.any(project);
+        const sounds = parts.some((pc) => Studio.Sound.any(pc.project));
         if (sounds) await ensureAac(MB);
         await env.ready();
-        for (const track of project.tracks) {
-            for (const item of track.items) if (item.type === 'image' && !track.hidden) await M.picture(item.mediaId).promise;
+        for (const pc of parts) {
+            for (const track of pc.project.tracks) {
+                for (const item of track.items) if (item.type === 'image' && !track.hidden) await M.picture(item.mediaId).promise;
+            }
         }
         check();
 
-        const i0 = Math.round(from * fps), total = Math.max(1, Math.round(seconds * fps));
-        const readers = [];
-        for (const track of R.drawOrder(project)) {
-            if (track.hidden) continue;
-            for (const item of track.items) {
-                if (item.type !== 'video') continue;
-                const r = new ClipReader(item, fps, i0, i0 + total - 1, track.type === 'main' ? R.tailOf(project, item) : 0);
-                if (r.last >= r.first) readers.push(r);
+        /** The clips of a piece, in the order they start. */
+        const readersOf = (pc) => {
+            const list = [];
+            for (const track of R.drawOrder(pc.project)) {
+                if (track.hidden) continue;
+                for (const item of track.items) {
+                    if (item.type !== 'video') continue;
+                    const r = new ClipReader(item, fps, pc.i0, pc.i0 + pc.total - 1, track.type === 'main' ? R.tailOf(pc.project, item) : 0);
+                    if (r.last >= r.first) list.push(r);
+                }
             }
-        }
-        readers.sort((a, b) => a.first - b.first);
+            return list.sort((a, b) => a.first - b.first);
+        };
 
         const out = await openFile(opts.target, clean(opts.name), 'mp4').catch((e) => {
             throw writeError(e, opts.target && opts.target.dir ? opts.target.dir.name : 'this browser');
         });
         const release = await awake();
-        let output = null, done = false;
-        const mix = sounds ? Studio.Sound.mix(project, { from, to: from + total / fps, step: 5, signal }) : null;
+        let output = null, done = false, readers = [], mix = null;
         const sink = targetOf(MB, out);
         try {
             const canvas = document.createElement('canvas');
@@ -417,61 +443,73 @@
             await output.start();
 
             const now = new Map();
-            let t = from;
+            let t = 0;
             const view = {
                 getSource: (item) => (item.type === 'video' ? now.get(item.id) || null : M.pictureAt(item.mediaId, t - item.start)),
                 theme: env.theme,
                 logo: env.logo,
                 bounds: null,
             };
-            let soundTo = 0, soundOver = !audio;
-            const feed = async (until) => {
-                while (!soundOver && soundTo < until) {
-                    const got = await mix.next();
-                    if (got.done) {
-                        soundOver = true;
-                        break;
-                    }
-                    await audio.add(got.value);
-                    soundTo += got.value.duration;
-                }
-            };
             const started = performance.now();
-            let told = 0, next = 0;
-            const open = [];
-            for (let n = 0; n < total; n++) {
-                check();
-                const i = i0 + n;
-                t = i / fps;
-                // a clip's file opens a second before it is needed, and closes after its last frame
-                while (next < readers.length && readers[next].first <= i + fps) {
-                    readers[next].open().catch(() => null);
-                    open.push(readers[next++]);
-                }
-                now.clear();
-                for (const r of open.slice()) {
-                    if (i > r.last) {
-                        open.splice(open.indexOf(r), 1);
-                        await r.close();
-                    } else if (i >= r.first) {
-                        const f = await r.frame(i);
-                        if (f) now.set(r.item.id, f);
+            let told = 0, n = 0;
+            for (const pc of parts) {
+                readers = readersOf(pc);
+                // each piece's sound is exactly as long as its frames, so the next one starts with its picture
+                mix = audio ? Studio.Sound.mix(pc.project, { from: pc.from, to: pc.from + pc.total / fps, step: 5, signal }) : null;
+                let soundTo = 0, soundOver = !audio, next = 0, given = 0;
+                const edge = pc.soft ? Math.round(0.03 * Studio.Sound.RATE) : 0, samples = Math.round((pc.total / fps) * Studio.Sound.RATE);
+                const feed = async (until) => {
+                    while (!soundOver && soundTo < until) {
+                        const got = await mix.next();
+                        if (got.done) {
+                            soundOver = true;
+                            break;
+                        }
+                        if (edge) fadeEdges(got.value, given, samples, edge);
+                        given += got.value.length;
+                        await audio.add(got.value);
+                        soundTo += got.value.duration;
+                    }
+                };
+                const open = [];
+                for (let k = 0; k < pc.total; k++, n++) {
+                    check();
+                    const i = pc.i0 + k;
+                    t = i / fps;
+                    // a clip's file opens a second before it is needed, and closes after its last frame
+                    while (next < readers.length && readers[next].first <= i + fps) {
+                        readers[next].open().catch(() => null);
+                        open.push(readers[next++]);
+                    }
+                    now.clear();
+                    for (const r of open.slice()) {
+                        if (i > r.last) {
+                            open.splice(open.indexOf(r), 1);
+                            await r.close();
+                        } else if (i >= r.first) {
+                            const f = await r.frame(i);
+                            if (f) now.set(r.item.id, f);
+                        }
+                    }
+                    R.renderFrame(ctx, pc.project, t, view);
+                    if (sctx) sctx.drawImage(canvas, 0, 0, OW, OH);
+                    if (opts.mark) R.drawMeetlyMark(sctx || ctx, OW, OH);
+                    await feed(k / fps + 1);
+                    await video.add(n / fps, 1 / fps);
+                    if (sink.error()) throw sink.error();
+                    const at = performance.now();
+                    if (at - told > 200 || n === total - 1) {
+                        told = at;
+                        const took = (at - started) / 1000, speed = (n + 1) / fps / Math.max(0.001, took);
+                        say({ p: 0.99 * ((n + 1) / total), label: 'Saving your video…', left: (total - n - 1) / fps / Math.max(0.001, speed), speed, took });
                     }
                 }
-                R.renderFrame(ctx, project, t, view);
-                if (sctx) sctx.drawImage(canvas, 0, 0, OW, OH);
-                if (opts.mark) R.drawMeetlyMark(sctx || ctx, OW, OH);
-                await feed(n / fps + 1);
-                await video.add(n / fps, 1 / fps);
-                if (sink.error()) throw sink.error();
-                const at = performance.now();
-                if (at - told > 200 || n === total - 1) {
-                    told = at;
-                    const took = (at - started) / 1000, speed = (n + 1) / fps / Math.max(0.001, took);
-                    say({ p: 0.99 * ((n + 1) / total), label: 'Saving your video…', left: (total - n - 1) / fps / Math.max(0.001, speed), speed, took });
-                }
+                await feed(Infinity);
+                if (mix && mix.return) await mix.return().catch(() => null);
+                mix = null;
+                for (const r of readers) await r.close();
+                readers = [];
             }
-            await feed(Infinity);
             check();
             say({ p: 0.99, label: 'Finishing the file…' });
             await output.finalize();
