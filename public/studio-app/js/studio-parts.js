@@ -11,14 +11,16 @@
  * each one). The edit itself is not changed, and nothing is uploaded.
  *
  * Meetly chooses the cuts itself, on the computer: it listens for the pauses (no
- * service hears the video). The person can move any cut, as far as the limit lets it.
+ * service hears the video), and Choose again shows its other good ways to cut. The
+ * person can move any cut, as far as the limit lets it, on a line they can zoom.
  *
  *   PLATFORMS          the lengths to choose from (their limits, December 2026)
  *   listen(p, length)  where people talk in the edit, and its pauses
  *   plan(o)            where the cuts go: at pauses, as even as possible, never over the limit
+ *   choices(o)         the plan, then other good ways to cut (longest pauses, most even, more parts)
  *   labelled(p, b, …)  the edit with a moving "Part 1 of 5" at the start of each part (a look from Text)
  *   open()             the window: choose, watch the parts beside the line of cuts (drag a cut
- *                      inside its window, play a part with its bumpers), save
+ *                      inside its window, zoom the line, play a part with its bumpers), save
  *
  * The edit keeps its bumpers (project.parts = { intro: media id | null, outro: media id | 'same' | null });
  * this browser remembers the last ones (Store kv 'bumpers'), to offer them in other edits, and the
@@ -150,7 +152,8 @@
 
     /**
      * Where the cuts go. o: { length (the edit's), most (s of the edit one part may hold), even (as even as
-     * possible, else each as long as allowed), count (that many parts, when it can be), talk (listen()) }.
+     * possible, else each as long as allowed), count (that many parts, when it can be), talk (listen()),
+     * loose (optional: over 1, a longer pause counts for more than being near the even time; under 1, less) }.
      * Returns { cuts: [t], rough: [someone may be talking there] }, or null when no part can be short enough.
      */
     P.plan = function (o) {
@@ -158,7 +161,7 @@
         if (!(most > 0) || !(L > 0)) return null;
         const least = Math.min(5, most / 4);
         const fewest = Math.max(1, Math.ceil(L / most - 1e-9));
-        const tol = Math.max(3, most * 0.08);
+        const tol = Math.max(3, most * 0.08) * (o.loose > 0 ? o.loose : 1);
         // with no pause in reach: the nearest quiet moment
         const quietNear = (target, lo, hi) => {
             const c = Math.round(target / STEP);
@@ -228,6 +231,30 @@
             if (!roughs(out)) break;
         }
         return out;
+    };
+    /**
+     * Good ways to cut, for Choose again: the plan first, then the same at the longest pauses or nearest to even
+     * (or the limit), and, for even parts Meetly counts itself, one or two more parts; none with more cuts where
+     * someone may be talking, each different. One part (the whole video fits) has no other. Returns [{ cuts, rough, why }].
+     */
+    P.choices = function (o) {
+        const best = P.plan(o);
+        if (!best) return [];
+        const roughs = (x) => x.rough.filter(Boolean).length, keyOf = (x) => x.cuts.map((t) => Math.round(t * 4)).join(',');
+        const n = best.cuts.length + 1, top = P.mostParts(o.length, o.most);
+        const ways = [[1, ''], [3, 'at the longest pauses'], [0.3, o.even ? 'nearest to even lengths' : 'as near the limit as can be']];
+        // one part (the whole video fits): no other way; parts Meetly counts itself: one or two more too
+        const counts = n < 2 ? [] : o.even && !o.count ? [n, n + 1, n + 2].filter((x) => x <= top) : [o.count || 0];
+        const seen = new Set([keyOf(best)]), more = [];
+        counts.forEach((count, c) => ways.forEach(([loose, how], w) => {
+            const x = P.plan(Object.assign({}, o, { count, loose }));
+            if (!x || seen.has(keyOf(x)) || roughs(x) > roughs(best)) return;
+            seen.add(keyOf(x));
+            const parts = x.cuts.length + 1;
+            more.push(Object.assign(x, { why: [parts > n ? parts + ' shorter parts' : '', how].filter(Boolean).join(', ') || 'other pauses', rank: [roughs(x), c, w] }));
+        }));
+        more.sort((x, y) => x.rank[0] - y.rank[0] || x.rank[1] - y.rank[1] || x.rank[2] - y.rank[2]);
+        return [Object.assign({ why: '' }, best)].concat(more.slice(0, 5).map(({ cuts, rough, why }) => ({ cuts, rough, why })));
     };
     P.fewestParts = (L, most) => Math.max(1, Math.ceil(L / most - 1e-9));
     P.mostParts = (L, most) => Math.max(P.fewestParts(L, most), Math.min(99, Math.floor(L / Math.max(3, Math.min(5, most / 4)))));
@@ -513,6 +540,8 @@
         const pick = Object.assign({ intro: null, outro: 'same' }, st.p.parts || (last && M.items.has(last.intro) ? last : {}));
         const L = () => E.length();
         let talk = null, plan = null, hand = false, timer = null, stopper = null;
+        let choices = null, choice = 0; // Choose again: Meetly's other ways to cut, and which one shows
+        const zoom = { span: 0, from: 0 }; // the line: s across (0: the whole video), from where
 
         const intro = () => (usable(M.items.get(pick.intro)) ? M.items.get(pick.intro) : null);
         const outro = () => (pick.outro === 'same' ? intro() : usable(M.items.get(pick.outro)) ? M.items.get(pick.outro) : null);
@@ -531,6 +560,8 @@
 
         const replan = () => {
             hand = false;
+            choices = null;
+            choice = 0;
             // the edit does not change while the window is open: once heard, it is heard
             if (!talk || !talk.ready) talk = P.listen(st.p, L());
             plan = talk.ready ? P.plan({ length: L(), most: room(), even: o.even, count: o.count, talk }) : null;
@@ -592,10 +623,13 @@
                     + '<canvas id="edPartsPic" width="' + picW * 2 + '" height="' + Math.round((picW * 2 * st.p.height) / st.p.width) + '" aria-label="The video where the line below is"></canvas><video id="edPartsBump" playsinline hidden></video><span class="tag" id="edPartsTag" hidden></span></div>'
                     + '<div class="ed-cutbar"><button type="button" class="ed-btn is-small" data-a="play" id="edPartsPlay" title="Play to the end of this part">' + ic('play') + '<span>Play</span></button><span id="edPartsNow"></span></div></div>'
                     + '<div class="ed-cutside"><ol class="ed-partlist" id="edPartsList"></ol></div></div>'
-                    + '<div class="ed-strip"><canvas id="edPartsStrip" width="1400" height="120" aria-label="The video and where it is cut: drag a cut to move it, click to see a moment"></canvas><div class="ed-striptip" id="edPartsTip" hidden></div></div>'
+                    + '<div class="ed-strip"><canvas id="edPartsStrip" width="1400" height="120" aria-label="The video and where it is cut: drag a cut to move it, click to see a moment, Ctrl and the wheel to zoom"></canvas><div class="ed-striptip" id="edPartsTip" hidden></div></div>'
+                    + '<div class="ed-stripzoom"><canvas id="edPartsNav" width="800" height="40" aria-label="The whole video: drag the light box to see another stretch"></canvas><small id="edPartsHint">' + ic('info') + 'Zoom in to place a cut closely: Ctrl and the wheel over the line, or double-click a part</small>'
+                    + '<button type="button" class="ed-t" data-a="zoomout" title="See more of the video" aria-label="See more of the video">' + ic('zoom-out') + '</button><input type="range" id="edPartsZoom" min="0" max="1000" step="1" value="0" aria-label="Zoom of the line"><button type="button" class="ed-t" data-a="zoomin" title="See closer" aria-label="See closer">' + ic('zoom-in') + '</button>'
+                    + '<button type="button" class="ed-t" data-a="zoomall" title="The whole video on the line">' + ic('move-horizontal') + 'All</button></div>'
                     + '<div class="ed-found" id="edPartsSay" role="status"></div>'
                     + (plan ? '<div class="ed-partcount">' + (counting ? '<span>Parts</span><button type="button" class="ed-t" data-a="fewer" title="Fewer, longer parts" aria-label="Fewer parts"' + (count <= P.fewestParts(L(), room()) ? ' disabled' : '') + '>' + ic('minus') + '</button><b>' + count + '</b><button type="button" class="ed-t" data-a="more" title="More, shorter parts" aria-label="More parts"' + (count >= P.mostParts(L(), room()) ? ' disabled' : '') + '>' + ic('plus') + '</button>' : '')
-                        + '<span class="sp"></span>' + (chosen ? '<span class="ed-chosen">' + ic('sparkles') + 'Meetly chose these cuts</span>' : '<button type="button" class="ed-btn is-small" data-a="auto" title="Meetly finds the pauses again and puts the cuts there">' + ic('sparkles') + 'Let Meetly choose</button>') + '</div>' : '')
+                        + '<span class="sp"></span>' + (chosen ? '<button type="button" class="ed-btn is-small ed-chosen" data-a="again" title="Meetly looks for another good way to cut it">' + ic('sparkles') + '<span>Meetly chose these cuts</span><small>' + (choices && choices.length > 1 ? 'Choice ' + (choice + 1) + ' of ' + choices.length + ' · ' : '') + 'Choose again</small></button>' : '<button type="button" class="ed-btn is-small" data-a="auto" title="Meetly finds the pauses again and puts the cuts there">' + ic('sparkles') + 'Let Meetly choose</button>') + '</div>' : '')
                     + '<h3>Bumpers</h3><div class="ed-bumps">' + bumpCard('intro') + bumpCard('outro') + '</div>'
                     + numberForm(count)
                     + '<h3>Saving</h3><label class="ed-row">Name<input class="ed-in" id="edPartsName" maxlength="100" value="' + esc(o.name) + '"></label>'
@@ -641,6 +675,12 @@
                     };
                 }
                 look = lab.on ? labelItem(lab, 1, Math.max(2, count), 0, 3, o.name) : null;
+                const zs = q('#edPartsZoom');
+                zs.oninput = () => {
+                    stopPlay();
+                    setView(L() * Math.pow(leastSpan() / L(), Number(zs.value) / 1000), undefined, undefined, true);
+                };
+                zoomShown();
                 wireStrip();
                 shown();
                 drawnAt = NaN;
@@ -680,7 +720,8 @@
                 const span = n > 1 ? Studio.time(Math.min(...lens)) + (Math.round(Math.min(...lens)) === Math.round(Math.max(...lens)) ? '' : ' to ' + Studio.time(Math.max(...lens))) : Studio.time(lens[0]);
                 say.innerHTML = n === 1 ? '<b>The whole video fits in one part</b> (' + span + (bump ? ' with the bumpers' : '') + ').'
                     : '<b>' + n + ' parts</b> of ' + span + (bump ? ' each, with the bumpers' : ' each') + '. '
-                    + (!talk.any ? (talk.failed ? 'The sound of this video could not be read' : 'There is no talking to find pauses in') + ': the parts are cut where the clips meet, or at even times.' : rough ? (rough === 1 ? 'One cut is' : rough + ' cuts are') + ' where someone may be talking (no pause near): play that part, or drag its cut on the line above.' : 'Every cut is in a pause. Drag a cut on the line above to move it: it goes no further than a part may last.');
+                    + (!talk.any ? (talk.failed ? 'The sound of this video could not be read' : 'There is no talking to find pauses in') + ': the parts are cut where the clips meet, or at even times.' : rough ? (rough === 1 ? 'One cut is' : rough + ' cuts are') + ' where someone may be talking (no pause near): play that part, or drag its cut on the line above.' : 'Every cut is in a pause. Drag a cut on the line above to move it: it goes no further than a part may last.')
+                    + (!hand && choices && choice > 0 ? ' <span class="ed-why">' + ic('sparkles') + 'Meetly’s choice ' + (choice + 1) + ' of ' + choices.length + ': ' + esc(choices[choice].why) + '.</span>' : '');
                 list.innerHTML = lens.map((len, i) => '<li data-part="' + i + '"' + (plan.rough[i] ? ' class="is-rough"' : '') + '><button type="button" class="ed-t" data-play="' + i + '" title="Play part ' + (i + 1) + (bump ? ', with its bumpers' : '') + '" aria-label="Play part ' + (i + 1) + '">' + ic('play') + '</button>'
                     + '<button type="button" class="ed-partgo" data-seek="' + i + '" title="See where part ' + (i + 1) + ' starts"><b>Part ' + (i + 1) + '</b><span>' + Studio.time(b[i]) + ' – ' + Studio.time(b[i + 1]) + '</span>' + (plan.rough[i] ? '<em>' + ic('triangle-alert') + 'May cut a word at its end</em>' : '') + '</button>'
                     + '<small' + (bump ? ' title="With the bumpers"' : '') + '>' + Studio.time(len) + '</small></li>').join('');
@@ -693,23 +734,87 @@
             // ---- the strip: the sound of the edit, the parts in turn, the cuts (drag them) and where the picture is
 
             let drag = null, hover = -1, wave = null, hatch = null;
+            const RULER = 16, BAND = 84; // px of the strip: the time ruler under the parts
+            // ---- zoom: the strip shows a stretch of the video, at the closest 4 s across
+            const leastSpan = () => Math.min(L(), 4);
+            const span = () => (zoom.span > 0 ? clamp(zoom.span, leastSpan(), L()) : L());
+            const left = () => clamp(zoom.from, 0, Math.max(0, L() - span()));
+            const zoomed = () => span() < L() - 1e-6;
+            /** s across the strip, kept where `at` is (by default the playhead when it is seen, else the middle); frac: where at stays, 0..1. */
+            const setView = (s, at, frac, fromSlider) => {
+                const len = L(), old = span(), f0 = left();
+                s = clamp(s, leastSpan(), len);
+                if (at === undefined) at = st.time >= f0 && st.time <= f0 + old ? st.time : f0 + old / 2;
+                if (frac === undefined) frac = clamp((at - f0) / old, 0, 1);
+                zoom.span = s >= len - 1e-6 ? 0 : s;
+                zoom.from = clamp(at - frac * s, 0, Math.max(0, len - s));
+                zoomShown(fromSlider);
+                paint();
+            };
+            /** The stretch from a to z, as the strip can show it: { s (across), f (from) }. */
+            const spanOf = (a, z) => {
+                const s = clamp(z - a, leastSpan(), L());
+                return { s, f: clamp(a, 0, Math.max(0, L() - s)) };
+            };
+            const showSpan = (a, z) => {
+                const { s, f } = spanOf(a, z);
+                zoom.span = s >= L() - 1e-6 ? 0 : s;
+                zoom.from = f;
+                zoomShown();
+                paint();
+            };
+            const panBy = (dt) => {
+                zoom.from = clamp(left() + dt, 0, Math.max(0, L() - span()));
+                paint();
+            };
+            const zoomShown = (fromSlider) => {
+                const zs = q('#edPartsZoom'), nav = q('#edPartsNav'), hint = q('#edPartsHint');
+                if (!zs) return;
+                const most = L() / leastSpan(), now = L() / span(), on = zoomed();
+                if (!fromSlider) zs.value = String(most > 1 ? Math.round((Math.log(now) / Math.log(most)) * 1000) : 0);
+                zs.disabled = most <= 1.01;
+                box.querySelector('[data-a="zoomin"]').disabled = span() <= leastSpan() + 1e-6;
+                box.querySelector('[data-a="zoomout"]').disabled = box.querySelector('[data-a="zoomall"]').disabled = !on;
+                nav.hidden = !on;
+                hint.hidden = on;
+            };
+            /** The wheel over the strip or the overview: with Ctrl (or a pinch), zoom where the pointer is; sideways (or with Shift), move along. */
+            const wheel = (e, c, overview) => {
+                let dx = e.deltaX, dy = e.deltaY;
+                if (e.deltaMode === 1) {
+                    dx *= 33;
+                    dy *= 33;
+                }
+                const r = c.getBoundingClientRect(), frac = clamp((e.clientX - r.left) / r.width, 0, 1);
+                if (e.ctrlKey || e.metaKey) {
+                    e.preventDefault();
+                    const at = overview ? frac * L() : left() + frac * span();
+                    setView(span() * clamp(Math.exp(dy * 0.01), 1 / 1.25, 1.25), at, overview ? undefined : frac);
+                    return;
+                }
+                if (!zoomed()) return;
+                const d = Math.abs(dx) > Math.abs(dy) ? dx : e.shiftKey || overview ? dy : 0;
+                if (!d) return;
+                e.preventDefault();
+                panBy((d / r.width) * (overview ? L() * 0.25 : span()));
+            };
             /** Where cut i may go: between its neighbours, and no part longer than it may last. */
             const windowOf = (i) => {
                 const b = bounds(), most = room(), prev = b[i], next = b[i + 2];
                 return { i, prev, next, lo: Math.max(prev + 1, next - most), hi: Math.min(next - 1, prev + most), loLimit: next - most >= prev + 1, hiLimit: prev + most <= next - 1, edge: null };
             };
-            const waveOf = (w, h, top) => {
-                const key = w + 'x' + h + ':' + (talk && talk.ready ? talk.n : 0);
+            const waveOf = (w, h, top, f, s) => {
+                const key = w + 'x' + h + ':' + (talk && talk.ready ? talk.n : 0) + ':' + f.toFixed(4) + ':' + s.toFixed(4);
                 if (wave && wave.key === key) return wave.c;
-                const c = document.createElement('canvas');
+                const c = wave && wave.c.width === w && wave.c.height === h ? wave.c : document.createElement('canvas');
                 c.width = w;
                 c.height = h;
                 if (talk && talk.ready) {
-                    const g = c.getContext('2d'), per = talk.n / w;
+                    const g = c.getContext('2d'), per = s / STEP / w, i0 = f / STEP;
                     g.fillStyle = '#7dd3fc';
                     for (let x = 0; x < w; x++) {
                         let most = 0;
-                        for (let i = Math.floor(x * per), e = Math.max(i + 1, Math.floor((x + 1) * per)); i < e && i < talk.n; i++) if (talk.level[i] > most) most = talk.level[i];
+                        for (let i = Math.floor(i0 + x * per), e = Math.max(i + 1, Math.floor(i0 + (x + 1) * per)); i < e && i < talk.n; i++) if (talk.level[i] > most) most = talk.level[i];
                         const bar = Math.max(1, (most / 255) * (h - top) * 0.9);
                         g.fillRect(x, top + (h - top - bar) / 2, 1, bar);
                     }
@@ -741,41 +846,46 @@
                 const c = q('#edPartsStrip');
                 if (!c) return;
                 const dpr = window.devicePixelRatio || 1;
-                const w = Math.max(200, Math.round(c.clientWidth * dpr)), h = Math.round(84 * dpr);
-                if (c.width !== w || c.height !== h) {
+                const w = Math.max(200, Math.round(c.clientWidth * dpr)), h = Math.round(BAND * dpr), full = Math.round((BAND + RULER) * dpr);
+                if (c.width !== w || c.height !== full) {
                     c.width = w;
-                    c.height = h;
+                    c.height = full;
                 }
-                const g = c.getContext('2d'), len = L(), b = bounds(), k = w / Math.max(0.001, len), top = h * 0.24, bump = bumpers();
-                g.clearRect(0, 0, w, h);
+                const g = c.getContext('2d'), len = L(), b = bounds(), f = left(), s = span(), k = w / Math.max(0.001, s), top = h * 0.24, bump = bumpers();
+                const X = (t) => (t - f) * k;
+                g.clearRect(0, 0, w, full);
                 g.font = '600 ' + Math.round(h * 0.14) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
                 g.textBaseline = 'middle';
                 g.textAlign = 'center';
                 for (let i = 0; i < b.length - 1; i++) {
-                    const x = b[i] * k, wd = (b[i + 1] - b[i]) * k;
+                    const x = X(b[i]), wd = (b[i + 1] - b[i]) * k;
+                    if (x > w || x + wd < 0) continue;
                     g.fillStyle = i % 2 ? 'rgba(139,120,255,.16)' : 'rgba(139,120,255,.28)';
                     g.fillRect(x, top, wd, h - top);
+                    // its label in the middle of what is seen of it
+                    const xa = Math.max(0, x), xb = Math.min(w, x + wd);
                     g.fillStyle = '#e8eaf6';
-                    const label = wd > 96 * dpr ? i + 1 + ' · ' + Studio.time(b[i + 1] - b[i] + bump) : wd > 30 ? String(i + 1) : '';
-                    if (label) g.fillText(label, x + wd / 2, top / 2);
+                    const label = xb - xa > 96 * dpr ? i + 1 + ' · ' + Studio.time(b[i + 1] - b[i] + bump) : xb - xa > 30 ? String(i + 1) : '';
+                    if (label) g.fillText(label, (xa + xb) / 2, top / 2);
                 }
-                g.drawImage(waveOf(w, h, top), 0, 0);
+                g.drawImage(waveOf(w, h, top, f, s), 0, 0);
                 if (plan) {
                     // while a cut is moved (or pointed at): where it may go, and no further
                     const win = drag || (hover >= 0 && hover < plan.cuts.length ? windowOf(hover) : null);
                     if (win && win.lo <= win.hi) {
                         g.fillStyle = drag ? hatched(g) : 'rgba(8,9,22,.42)';
-                        g.fillRect(win.prev * k, top, (win.lo - win.prev) * k, h - top);
-                        g.fillRect(win.hi * k, top, (win.next - win.hi) * k, h - top);
+                        g.fillRect(X(win.prev), top, (win.lo - win.prev) * k, h - top);
+                        g.fillRect(X(win.hi), top, (win.next - win.hi) * k, h - top);
                         for (const [t, side] of [[win.lo, 'lo'], [win.hi, 'hi']]) {
                             g.fillStyle = drag && drag.edge === side ? '#f87171' : drag ? '#34d399' : 'rgba(52,211,153,.6)';
-                            g.fillRect(Math.round(t * k) - dpr, top, 2 * dpr, h - top);
+                            g.fillRect(Math.round(X(t)) - dpr, top, 2 * dpr, h - top);
                         }
                         g.fillStyle = drag ? 'rgba(52,211,153,.9)' : 'rgba(52,211,153,.45)';
-                        g.fillRect(win.lo * k, h - 3 * dpr, (win.hi - win.lo) * k, 3 * dpr);
+                        g.fillRect(X(win.lo), h - 3 * dpr, (win.hi - win.lo) * k, 3 * dpr);
                     }
                     plan.cuts.forEach((t, i) => {
-                        const x = Math.round(t * k), now = (drag && drag.i === i) || (!drag && hover === i);
+                        const x = Math.round(X(t)), now = (drag && drag.i === i) || (!drag && hover === i);
+                        if (x < -20 || x > w + 20) return;
                         g.fillStyle = drag && drag.i === i && drag.edge ? '#f87171' : plan.rough[i] ? '#fbbf24' : '#ffffff';
                         g.fillRect(x - (now ? 1.5 : 1) * dpr, top - 4, (now ? 3 : 2) * dpr, h - top + 4);
                         g.beginPath();
@@ -783,8 +893,19 @@
                         g.fill();
                     });
                 }
+                // the time ruler: a mark at least 64 px apart
+                const every = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200].find((x) => x * k >= 64 * dpr) || 7200;
+                g.font = '500 ' + Math.round(10 * dpr) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+                g.textAlign = 'left';
+                for (let t = Math.ceil(f / every - 1e-9) * every; t <= f + s + 1e-9; t += every) {
+                    const x = Math.round(X(t));
+                    g.fillStyle = 'rgba(232,234,246,.35)';
+                    g.fillRect(x, h, dpr, 5 * dpr);
+                    g.fillStyle = 'rgba(232,234,246,.6)';
+                    if (x < w - 30 * dpr) g.fillText(Studio.time(t), x + 3 * dpr, h + RULER * 0.55 * dpr);
+                }
                 // where the picture above is
-                const x = Math.round(Math.min(st.time, len) * k);
+                const x = Math.round(X(Math.min(st.time, len)));
                 g.fillStyle = '#f472b6';
                 g.fillRect(x - dpr, top, 2 * dpr, h - top);
                 g.beginPath();
@@ -792,6 +913,36 @@
                 g.lineTo(x + 5 * dpr, top);
                 g.lineTo(x, top + 7 * dpr);
                 g.fill();
+                paintNav();
+            };
+            /** Under the strip, when zoomed: the whole video, and the light box of the stretch the strip shows. */
+            const paintNav = () => {
+                const c = q('#edPartsNav');
+                if (!c || c.hidden) return;
+                const dpr = window.devicePixelRatio || 1;
+                const w = Math.max(100, Math.round(c.clientWidth * dpr)), h = Math.round(22 * dpr);
+                if (c.width !== w || c.height !== h) {
+                    c.width = w;
+                    c.height = h;
+                }
+                const g = c.getContext('2d'), len = L(), b = bounds(), k = w / Math.max(0.001, len), a = left() * k, z = (left() + span()) * k;
+                g.clearRect(0, 0, w, h);
+                for (let i = 0; i < b.length - 1; i++) {
+                    g.fillStyle = i % 2 ? 'rgba(139,120,255,.22)' : 'rgba(139,120,255,.4)';
+                    g.fillRect(b[i] * k, 0, (b[i + 1] - b[i]) * k, h);
+                }
+                if (plan) {
+                    g.fillStyle = '#ffffff';
+                    for (const t of plan.cuts) g.fillRect(Math.round(t * k) - dpr / 2, 0, dpr, h);
+                }
+                g.fillStyle = '#f472b6';
+                g.fillRect(Math.round(Math.min(st.time, len) * k) - dpr / 2, 0, 1.5 * dpr, h);
+                g.fillStyle = 'rgba(8,9,22,.6)';
+                g.fillRect(0, 0, a, h);
+                g.fillRect(z, 0, w - z, h);
+                g.strokeStyle = '#e8eaf6';
+                g.lineWidth = 1.5 * dpr;
+                g.strokeRect(a + dpr, dpr, Math.max(4 * dpr, z - a - 2 * dpr), h - 2 * dpr);
             };
 
             /** Over the strip, at cut i: its time, the two parts' lengths, and why it goes no further. */
@@ -805,7 +956,7 @@
                 tip.innerHTML = '<b>' + Studio.time(t) + '</b><span>Part ' + (i + 1) + ' · ' + Studio.time(t - win.prev + bump) + '</span><span>Part ' + (i + 2) + ' · ' + Studio.time(win.next - t + bump) + '</span><small>' + (edge ? ic('triangle-alert') : '') + esc(why) + '</small>';
                 tip.classList.toggle('is-bad', !!edge);
                 tip.hidden = false;
-                tip.style.left = clamp((t / L()) * c.clientWidth, 130, Math.max(130, c.clientWidth - 130)) + 'px';
+                tip.style.left = clamp(((t - left()) / span()) * c.clientWidth, 130, Math.max(130, c.clientWidth - 130)) + 'px';
             };
             const untip = () => {
                 const tip = q('#edPartsTip');
@@ -828,10 +979,10 @@
             const wireStrip = () => {
                 const c = q('#edPartsStrip');
                 if (!c) return;
-                const timeAt = (e) => clamp(((e.clientX - c.getBoundingClientRect().left) / c.clientWidth) * L(), 0, L());
+                const timeAt = (e) => clamp(left() + ((e.clientX - c.getBoundingClientRect().left) / c.clientWidth) * span(), left(), left() + span());
                 const near = (e) => {
                     if (!plan) return -1;
-                    const t = timeAt(e), px = L() / c.clientWidth;
+                    const t = timeAt(e), px = span() / c.clientWidth;
                     let best = -1, d = 10 * px;
                     plan.cuts.forEach((x, i) => {
                         if (Math.abs(x - t) < d) {
@@ -857,6 +1008,34 @@
                     untip();
                     paint();
                 };
+                c.onwheel = (e) => wheel(e, c, false);
+                // a double-click on a part: that part, closer; again: the whole video
+                c.ondblclick = (e) => {
+                    if (near(e) >= 0) return;
+                    const b = bounds(), k = partAt(timeAt(e)), pad = Math.min(2, (b[k + 1] - b[k]) * 0.03), to = spanOf(b[k] - pad, b[k + 1] + pad);
+                    if (zoomed() && Math.abs(left() - to.f) < 0.05 && Math.abs(span() - to.s) < 0.05) setView(L());
+                    else showSpan(b[k] - pad, b[k + 1] + pad);
+                };
+                const nav = q('#edPartsNav');
+                if (nav) {
+                    nav.onwheel = (e) => wheel(e, nav, true);
+                    nav.onpointerdown = (e) => {
+                        e.preventDefault();
+                        stopPlay();
+                        nav.setPointerCapture(e.pointerId);
+                        const at = (ev) => clamp((ev.clientX - nav.getBoundingClientRect().left) / nav.clientWidth, 0, 1) * L();
+                        const t0 = at(e), inside = t0 >= left() && t0 <= left() + span(), grab = inside ? t0 - left() : span() / 2;
+                        zoom.from = clamp(t0 - grab, 0, Math.max(0, L() - span()));
+                        paint();
+                        nav.onpointermove = (ev) => {
+                            zoom.from = clamp(at(ev) - grab, 0, Math.max(0, L() - span()));
+                            paint();
+                        };
+                        nav.onpointerup = nav.onpointercancel = () => {
+                            nav.onpointermove = nav.onpointerup = nav.onpointercancel = null;
+                        };
+                    };
+                }
                 c.onpointerdown = (e) => {
                     e.preventDefault();
                     stopPlay();
@@ -874,8 +1053,24 @@
                     const win = windowOf(i);
                     if (win.lo > win.hi) return;
                     drag = win;
-                    const px = L() / c.clientWidth;
-                    const move = (ev) => {
+                    // held near an edge of the strip while zoomed: the strip moves along, and the cut with it
+                    let edge = 0, last = null;
+                    const along = () => {
+                        edge = 0;
+                        if (!drag || !last || !zoomed()) return;
+                        const r = c.getBoundingClientRect(), x = last.clientX - r.left, zone = 24;
+                        const over = x < zone ? x - zone : x > r.width - zone ? x - (r.width - zone) : 0;
+                        // no further than the cut may go, and a little past it: where it can't go is seen, hatched
+                        if (!over || (over > 0 && left() + span() >= drag.hi + span() * 0.15) || (over < 0 && left() <= drag.lo - span() * 0.15)) return;
+                        const was = left();
+                        panBy((clamp(over, -60, 60) / r.width) * span() * 0.15);
+                        if (left() !== was) move(last, true);
+                        edge = requestAnimationFrame(along);
+                    };
+                    const move = (ev, again) => {
+                        last = ev;
+                        if (!again && !edge) edge = requestAnimationFrame(along);
+                        const px = span() / c.clientWidth;
                         const raw = timeAt(ev);
                         let t = clamp(raw, win.lo, win.hi), stuck = false, best = 8 * px;
                         win.edge = raw < win.lo - px ? 'lo' : raw > win.hi + px ? 'hi' : null;
@@ -899,6 +1094,7 @@
                     c.onpointermove = move;
                     c.onpointerup = c.onpointercancel = () => {
                         c.onpointerup = c.onpointercancel = null;
+                        cancelAnimationFrame(edge);
                         drag = null;
                         hover = -1;
                         untip();
@@ -962,6 +1158,10 @@
                 }
                 if (st.time !== drawnAt) {
                     drawnAt = st.time;
+                    if (zoomed() && !drag) {
+                        const f = left(), s = span();
+                        if (st.time < f || st.time > f + s) zoom.from = clamp(st.time - s * (view.part !== null || st.playing ? 0.05 : 0.5), 0, Math.max(0, L() - s));
+                    }
                     paint();
                     where();
                 }
@@ -1244,6 +1444,27 @@
                     replan();
                     return form();
                 }
+                if (k === 'again') {
+                    stopPlay();
+                    if (!choices) choices = P.choices({ length: L(), most: room(), even: o.even, count: o.count, talk });
+                    if (choices.length < 2) return ui.toast('info', 'Meetly found no other good way to cut this video: these cuts are its best.');
+                    choice = (choice + 1) % choices.length;
+                    plan = { cuts: choices[choice].cuts.slice(), rough: choices[choice].rough.slice() };
+                    hand = false;
+                    form();
+                    const strip = q('.ed-strip');
+                    if (strip) {
+                        strip.classList.remove('is-new');
+                        void strip.offsetWidth;
+                        strip.classList.add('is-new');
+                    }
+                    return;
+                }
+                if (k === 'zoomin' || k === 'zoomout') {
+                    stopPlay();
+                    return setView(span() * (k === 'zoomin' ? 1 / 1.6 : 1.6));
+                }
+                if (k === 'zoomall') return setView(L());
                 if (k === 'folder') {
                     await chooseFolder();
                     return form();
