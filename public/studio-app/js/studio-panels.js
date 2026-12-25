@@ -674,9 +674,16 @@
             html += '<p class="ed-hint">Click to put one at the playhead.</p><div class="ed-chips is-big">' + Object.keys(Studio.SFX).map((k) => '<button type="button" draggable="true" data-use="' + esc(JSON.stringify({ k: 'sfx', v: k })) + '">' + ic('bell') + esc(Studio.SFX[k].label) + '</button>').join('') + '</div>'
                 + '<button type="button" class="ed-btn is-wide" id="edSong">' + ic('folder-open') + 'A sound from my computer</button>';
         } else {
-            html += '<p class="ed-hint">Talk over the video. The recording starts at the playhead.</p><label class="ed-row">Microphone<select id="edMic"><option value="">The usual one</option></select></label>'
-                + '<label class="ed-check"><input type="checkbox" id="edVoPlay" checked> Play the video while I talk (use headphones)</label><label class="ed-check"><input type="checkbox" id="edVoMute"> Mute the video’s own sound there</label>'
-                + '<div class="ed-meter"><i></i></div><button type="button" class="ed-btn is-red is-wide" id="edVo">' + ic('mic') + 'Start recording</button><p class="ed-hint" id="edVoSay" role="status"></p>';
+            const V = E.voice, o = V.opts, rows = st.p.tracks.filter((t) => t.type === 'audio');
+            html += '<p class="ed-hint">Talk over the video, to fill a part with your own words. Put the red line where your voice should start, then record.</p>'
+                + '<h3>Put it on</h3><div class="ed-seg is-col" id="edVoTo"><button type="button" data-to="">' + ic('square-plus') + 'A new voice layer</button>'
+                + rows.map((t) => '<button type="button" data-to="' + esc(t.id) + '"' + (t.locked ? ' disabled title="Locked"' : '') + '>' + ic(t.items.some((i) => i.role === 'voice') ? 'mic' : 'music') + esc(t.name) + '</button>').join('') + '</div>'
+                + '<label class="ed-row">Microphone<select id="edMic"><option value="">The usual one</option></select></label>'
+                + '<label class="ed-check"><input type="checkbox" id="edVoPlay"' + (o.play ? ' checked' : '') + '> Play the video while I talk</label>'
+                + '<label class="ed-check is-sub"><input type="checkbox" id="edVoHear"' + (o.hear ? ' checked' : '') + (o.play ? '' : ' disabled') + '> Hear its sound too (with headphones)</label>'
+                + '<label class="ed-check"><input type="checkbox" id="edVoMute"' + (o.mute ? ' checked' : '') + '> Mute the video’s own sound where I talk</label>'
+                + '<div class="ed-meter"><i></i></div><button type="button" class="ed-btn is-red is-wide" id="edVo"></button><p class="ed-hint" id="edVoSay" role="status"></p>'
+                + '<p class="ed-hint">Afterwards drag the voice clip to move it, and pull its ends to cut it shorter. <kbd>R</kbd> records and stops; <kbd>Esc</kbd> stops too.</p>';
         }
         box.innerHTML = html;
         on('#edSong', () => ui.pick('audio', { role: sub === 'music' ? 'music' : 'sound' }));
@@ -742,104 +749,60 @@
         b.textContent = 'Use';
     }
 
-    let vo = null;
+    /** Sound › Record voice: where it goes, the microphone, and the button (the recording itself is studio-voice.js). */
     function voice() {
-        const go = box.querySelector('#edVo');
+        const V = E.voice;
         if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
             navigator.mediaDevices.enumerateDevices().then((l) => {
                 const sel = box.querySelector('#edMic');
-                if (sel) l.filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default').forEach((d, i) => sel.add(new Option(d.label || 'Microphone ' + (i + 1), d.deviceId)));
+                if (!sel) return;
+                l.filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default').forEach((d, i) => sel.add(new Option(d.label || 'Microphone ' + (i + 1), d.deviceId)));
+                sel.value = Array.from(sel.options).some((x) => x.value === V.opts.mic) ? V.opts.mic : '';
             }).catch(() => null);
         }
-        go.onclick = () => (vo ? stopVoice() : startVoice());
-        if (vo) recording();
+        box.querySelector('#edMic').onchange = (e) => V.setOpt('mic', e.target.value);
+        box.querySelector('#edVoPlay').onchange = (e) => {
+            V.setOpt('play', e.target.checked);
+            box.querySelector('#edVoHear').disabled = !e.target.checked;
+        };
+        box.querySelector('#edVoHear').onchange = (e) => V.setOpt('hear', e.target.checked);
+        box.querySelector('#edVoMute').onchange = (e) => V.setOpt('mute', e.target.checked);
+        each('#edVoTo [data-to]', (b) => (b.onclick = () => V.arm(b.getAttribute('data-to') || null)));
+        box.querySelector('#edVo').onclick = () => V.toggle();
+        voiceShown();
     }
-    const say = (html) => {
-        const el = box.querySelector('#edVoSay');
-        if (el) el.innerHTML = html;
-    };
-    function recording() {
-        const go = box.querySelector('#edVo');
+    /** The panel follows the recording. */
+    function voiceShown() {
+        const V = E.voice, go = box && box.querySelector('#edVo');
         if (!go) return;
-        go.innerHTML = vo ? ic('square') + 'Stop' : ic('mic') + 'Start recording';
-        go.classList.toggle('is-red', !vo);
-    }
-    async function startVoice() {
-        const id = box.querySelector('#edMic').value, play = box.querySelector('#edVoPlay').checked, mute = box.querySelector('#edVoMute').checked;
-        try {
-            vo = { waiting: true };
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: Object.assign({ echoCancellation: true, noiseSuppression: true }, id ? { deviceId: { exact: id } } : {}) });
-            const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
-            const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 160000 } : undefined), chunks = [];
-            rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-            const ctx = E.audioCtx(), an = ctx.createAnalyser(), src = ctx.createMediaStreamSource(stream), buf = new Uint8Array(512);
-            await ctx.resume();
-            an.fftSize = 512;
-            src.connect(an);
-            E.pause();
-            vo = { stream, rec, chunks, src, mute, start: st.time };
-            recording();
-            for (let n = 3; n > 0; n--) {
-                say('<b class="ed-count">' + n + '</b>');
-                await Studio.sleep(700);
-                if (!vo) return;
-            }
-            rec.start(500);
-            vo.t0 = performance.now();
-            if (play && E.length() > 0) E.play();
-            const tick = () => {
-                if (!vo) return;
-                an.getByteTimeDomainData(buf);
-                let top = 0;
-                for (const v of buf) top = Math.max(top, Math.abs(v - 128));
-                const bar = box.querySelector('.ed-meter i');
-                if (bar) bar.style.width = Math.min(100, top / 1.28) + '%';
-                say('<i class="ed-dot"></i> Recording ' + Studio.time((performance.now() - vo.t0) / 1000));
-                requestAnimationFrame(tick);
-            };
-            tick();
-        } catch (e) {
-            if (vo && vo.stream) vo.stream.getTracks().forEach((t) => t.stop());
-            vo = null;
-            recording();
-            say(esc(e.name === 'NotAllowedError' ? 'The browser was not allowed to use the microphone. Allow it at the left of the address bar.' : e.name === 'NotFoundError' ? 'No microphone was found.' : e.message));
+        const live = V.live() || { count: 3, seconds: 0 }, on = V.state === 'counting' || V.state === 'recording';
+        const face = on ? ic('square') + 'Stop' : V.state === 'saving' ? ic('loader-circle', 'spin') + 'Saving…' : '<i class="vo-dot"></i>Start recording';
+        if (go.getAttribute('data-face') !== V.state) { // not written again while it is being clicked
+            go.setAttribute('data-face', V.state);
+            go.innerHTML = face;
         }
-    }
-    function stopVoice() {
-        const v = vo;
-        vo = null;
-        E.pause();
-        recording();
+        go.disabled = V.state === 'saving';
+        go.classList.toggle('is-red', !on);
+        go.classList.toggle('is-stop', on);
+        each('#edVoTo [data-to]', (b) => b.classList.toggle('is-on', (b.getAttribute('data-to') || null) === (V.track() ? V.target : null)));
+        const say = box.querySelector('#edVoSay');
+        const words = V.state === 'counting' ? 'Get ready: <b>' + live.count + '</b>'
+            : V.state === 'recording' ? '<i class="ed-dot"></i> Recording ' + Studio.time(live.seconds || 0) + ' onto ' + esc(V.rowName())
+                : V.state === 'saving' ? 'Putting your voice on the timeline…'
+                    : V.state === 'armed' ? 'Ready: it starts at ' + Studio.time(st.time, true) + ' on ' + esc(V.rowName()) + '.'
+                        : '';
+        if (say.innerHTML !== words) say.innerHTML = words;
         const bar = box.querySelector('.ed-meter i');
-        if (bar) bar.style.width = 0;
-        if (!v || !v.rec) return;
-        const end = () => {
-            v.stream.getTracks().forEach((t) => t.stop());
-            v.src.disconnect();
-        };
-        if (v.rec.state === 'inactive') return end(), say('');
-        v.rec.onstop = async () => {
-            end();
-            say(ic('loader-circle', 'spin') + ' One moment…');
-            try {
-                const at = new Date();
-                const file = await Studio.Export.voice(new Blob(v.chunks, { type: v.rec.mimeType || 'audio/webm' }), 'Voice ' + String(at.getHours()).padStart(2, '0') + '.' + String(at.getMinutes()).padStart(2, '0') + '.' + String(at.getSeconds()).padStart(2, '0'));
-                const m = await M.add(file, null);
-                E.change(() => {
-                    const item = { id: Studio.uid(), type: 'audio', mediaId: m.id, role: 'voice', start: v.start, in: 0, out: m.duration, speed: 1, volume: 1 };
-                    E.trackFor(item).items.push(item);
-                    if (v.mute) st.p.tracks.forEach((t) => t.items.forEach((i) => i.type === 'video' && E.overlaps(i, item) && (i.muted = true)));
-                    st.sel = item.id;
-                    st.also.clear();
-                });
-                ui.media();
-                say(ic('check') + ' Your voice is on the timeline.');
-            } catch (e) {
-                say(esc(e.message));
-            }
-        };
-        v.rec.stop();
+        if (bar) bar.style.width = (on ? Math.round(Math.min(1, V.level * 1.6) * 100) : 0) + '%';
     }
+    E.voice.on('change', () => {
+        if (P.tab === 'sound' && subs.sound === 'voice') {
+            // the rows to choose from may have changed (a new voice layer)
+            if (keyNow() !== key) P.draw();
+            else voiceShown();
+        }
+    });
+    E.voice.on('tick', () => P.tab === 'sound' && subs.sound === 'voice' && voiceShown());
 
     // ------------------------------------------------------------------
     // Frame: the shape of the video, its background, guides
@@ -1025,6 +988,7 @@
         case 'text': return subs.text + (subs.text === 'letters' && f ? f.item.id : '') + st.p.themeId;
         case 'frame': return st.p.width + 'x' + st.p.height + st.p.fps;
         case 'elements': return subs.elements + (st.p.height > st.p.width);
+        case 'sound': return subs.sound + (subs.sound === 'voice' ? st.p.tracks.filter((t) => t.type === 'audio').map((t) => t.id + t.name + (t.locked ? 1 : 0)).join() : '');
         default: return subs[P.tab] || '';
         }
     }
@@ -1051,6 +1015,7 @@
             }
             el.classList.toggle('is-on', is);
         });
+        if (P.tab === 'sound' && subs.sound === 'voice') voiceShown(); // where the playhead is now
     }
 
     P.init = function (el) {

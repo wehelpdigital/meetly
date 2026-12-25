@@ -7,7 +7,8 @@
 
     The scripts are plain files, in this order: the compositor the meeting
     room's Studio uses too, the editor's own layers, files, sound and export,
-    then the editor itself (studio-editor-ui.js starts it). meet-snap.js gives
+    then the editor itself (studio-voice.js records a voice over the video;
+    studio-editor-ui.js starts it all). meet-snap.js gives
     Take a picture its flash.
 --}}
 @php
@@ -17,7 +18,7 @@
         'studio-app/js/studio-decor.js', 'studio-app/js/studio-fun.js', 'studio-app/js/studio-calendar.js', 'studio-app/js/studio-occasions.js', 'studio-app/js/studio-grade.js',
         'studio-app/js/studio-layers.js', 'studio-app/js/studio-media.js', 'studio-app/js/studio-sound.js', 'studio-app/js/studio-export.js',
         'studio-app/js/studio-beats.js', 'meet-app/js/meet-cloud.js', 'meet-app/js/meet-online.js', 'meet-app/js/meet-snap.js', 'studio-app/js/studio-editor.js', 'studio-app/js/studio-timeline.js',
-        'studio-app/js/studio-panels.js', 'studio-app/js/studio-inspector.js',
+        'studio-app/js/studio-voice.js', 'studio-app/js/studio-panels.js', 'studio-app/js/studio-inspector.js',
         // decks made in Meetly, as layers: the slide drawing, then the layer itself
         'deck-app/js/deck-render.js', 'studio-app/js/studio-decks.js', 'studio-app/js/studio-editor-ui.js',
     ];

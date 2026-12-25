@@ -141,14 +141,14 @@
             + btn('edExport', 'download', 'Save video', 'Make the finished video', 'ed-btn is-main') + '</header>'
             + '<div class="ed-main"><nav class="ed-tabs" role="tablist" aria-label="Things to add">' + Object.entries(P.TABS).map(([k, [l, i]]) => '<button type="button" role="tab" data-tab="' + k + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '</nav>'
             + '<aside class="ed-panel" id="edPanel" aria-label="Things to add"></aside>'
-            + '<section class="ed-mid"><div class="ed-stage" id="edStage"><div class="ed-box" id="edBox"><canvas id="edCanvas" width="1920" height="1080"></canvas><canvas id="edGuides"></canvas><div id="edHandles"></div></div><div id="edRead" class="ed-read" hidden></div>'
+            + '<section class="ed-mid"><div class="ed-stage" id="edStage"><div class="ed-box" id="edBox"><canvas id="edCanvas" width="1920" height="1080"></canvas><canvas id="edGuides"></canvas><div id="edHandles"></div></div><div id="edRead" class="ed-read" hidden></div><div id="edVoOver" class="ed-vo" hidden role="status"></div>'
             + '<div id="edCropBar" class="ed-cropbar" hidden>' + ic('crop') + '<span>Drag the edges to cut parts away. Drag inside to move the picture.</span><button type="button" class="ed-btn is-small" data-cropbar="whole">Whole picture</button><button type="button" class="ed-btn is-small is-main" data-cropbar="done">' + ic('check') + 'Done</button></div></div>'
             + '<div class="ed-transport"><span class="tc" id="edTime">0:00.0 / 0:00.0</span><span class="sp"></span>' + btn('edPrev', 'skip-back', '', 'To the last cut (↑)') + btn('edBack', 'chevron-left', '', 'One frame back (←)') + btn('edPlay', 'play', '', 'Play (Space)', 'ed-play') + btn('edFwd', 'chevron-right', '', 'One frame on (→)') + btn('edNext', 'skip-forward', '', 'To the next cut (↓)')
             + '<span class="sp"></span>' + btn('edBefore', 'square-split-horizontal', '', 'Hold: the video without filters and effects') + btn('edSnapPic', 'camera', 'Take a picture', 'Save the picture at the playhead (P)') + btn('edFull', 'maximize', '', 'Full screen (F)') + '</div></section>'
             + '<aside class="ed-ins" id="edIns" aria-label="Settings"></aside></div>'
             + '<div class="ed-split" id="edSplitBar" role="separator" aria-orientation="horizontal" title="Drag: more room for the timeline"></div>'
             + '<div class="ed-bottom" id="edBottom"><div class="ed-tools" id="edTools">' + btn('edCut', 'scissors', 'Cut', 'Cut at the playhead (S)') + btn('edDel', 'trash-2', 'Delete', 'Delete what is selected (Del)') + btn('edDup', 'copy-plus', 'Copy', 'Duplicate (Ctrl D)')
-            + btn('edTrimL', 'arrow-left-to-line', '', 'Cut off everything before the playhead (Q)') + btn('edTrimR', 'arrow-right-to-line', '', 'Cut off everything after the playhead (W)') + btn('edDetach', 'unplug', 'Detach audio', 'Put the sound of the selected video clip on a row of its own, to move, cut or delete it apart from the picture') + '<i class="bar"></i>'
+            + btn('edTrimL', 'arrow-left-to-line', '', 'Cut off everything before the playhead (Q)') + btn('edTrimR', 'arrow-right-to-line', '', 'Cut off everything after the playhead (W)') + btn('edDetach', 'unplug', 'Detach audio', 'Put the sound of the selected video clip on a row of its own, to move, cut or delete it apart from the picture') + btn('edVoice', 'mic', 'Record voice', 'Talk over the video: a new voice layer, recorded from the playhead (R)') + '<i class="bar"></i>'
             + btn('edMark', 'brackets', 'Mark a part', 'Mark a part of the video to cut out, keep, mute or save (I and O, or drag with Shift)') + btn('edSilence', 'audio-waveform', 'Cut silences', 'Find the quiet pauses and cut them out') + btn('edFlag', 'flag', '', 'Put a marker here (M)')
             + '<span class="sp"></span>' + btn('edGaps', 'fold-horizontal', 'Close gaps', 'On: when a part of the video is deleted or cut out, the clips after it move up. Off: they stay where they are and a gap is left') + btn('edLink', 'link', '', 'Layers and sounds move along when the video is cut') + btn('edMagnet', 'magnet', '', 'Stick to edges (hold Alt: not)') + '<i class="bar"></i>' + btn('edZoomOut', 'zoom-out', '', 'See more (−)') + '<input type="range" id="edZoom" min="0" max="1000" value="300" aria-label="Zoom of the timeline">' + btn('edZoomIn', 'zoom-in', '', 'See closer (+)') + btn('edFitTl', 'move-horizontal', 'All', 'The whole video in view (Shift Z)') + '</div>'
             + '<div class="ed-rangebar" id="edRange" hidden></div><div class="ed-tl" id="edTl"></div></div>'
@@ -174,6 +174,9 @@
         click('edTrimL', () => E.trimHere(-1));
         click('edTrimR', () => E.trimHere(1));
         click('edDetach', () => (attachable() ? E.attach() : E.detach()));
+        click('edVoice', () => (E.voice.state === 'idle' ? voiceLayer() : E.voice.toggle()));
+        E.voice.on('change', voiceShown);
+        E.voice.on('tick', voiceShown);
         click('edGaps', () => {
             const on = !E.closing();
             E.setCloseGaps(on);
@@ -229,6 +232,41 @@
                 } catch (err) { /* this visit only */ }
             };
         };
+    }
+
+    // ------------------------------------------------------------------
+    // A voice over the video (studio-voice.js)
+    // ------------------------------------------------------------------
+
+    /** A new voice layer, ready at the bottom of the timeline, with Sound › Record voice open. */
+    function voiceLayer() {
+        E.voice.arm(null);
+        if (E.voice.state !== 'armed') return;
+        ui.voicePanel();
+        const tl = $('edTl');
+        tl.scrollTop = tl.scrollHeight;
+    }
+    ui.voicePanel = () => P.show('sound', 'voice');
+    let voiceFace = '';
+    /** The bar's button and the sign on the picture follow the recording. */
+    function voiceShown() {
+        const V = E.voice, s = V.state, live = V.live() || { count: 3, seconds: 0 }, b = $('edVoice'), over = $('edVoOver');
+        const time = Studio.time(live.seconds || 0);
+        const face = s === 'counting' || s === 'recording' ? ic('square') + '<span>Stop' + (s === 'recording' ? ' ' + time : '') + '</span>'
+            : s === 'saving' ? ic('loader-circle', 'spin') + '<span>Saving…</span>'
+                : s === 'armed' ? '<i class="vo-dot"></i><span>Start recording</span>' : ic('mic') + '<span>Record voice</span>';
+        const sign = s === 'counting' ? '<b>' + live.count + '</b><span>Get ready to talk</span>'
+            : s === 'recording' ? '<i class="ed-dot"></i><span>Recording ' + time + '</span><small>R or Esc to stop</small>'
+                : s === 'saving' ? ic('loader-circle', 'spin') + '<span>Saving your voice…</span>' : '';
+        if (face + sign + s === voiceFace) return;
+        voiceFace = face + sign + s;
+        b.innerHTML = face;
+        b.title = s === 'armed' ? 'Start recording your voice at the playhead (R)' : s === 'counting' || s === 'recording' ? 'Stop recording (R or Esc)' : s === 'saving' ? 'Saving your voice' : 'Talk over the video: a new voice layer, recorded from the playhead (R)';
+        b.classList.toggle('is-rec', s !== 'idle');
+        b.disabled = s === 'saving';
+        over.hidden = !sign;
+        over.className = 'ed-vo is-' + s;
+        over.innerHTML = sign;
     }
 
     /** The edit as it was filmed: no filters, colours or effects (to compare). */
@@ -1055,7 +1093,7 @@
     // ------------------------------------------------------------------
 
     function help() {
-        const keys = [['Space', 'Play or pause'], ['S', 'Cut at the playhead'], ['Double-click', 'A picture or video on top: crop it (Enter or Esc when done)'], ['Delete', 'Delete what is selected'], ['Ctrl Z / Ctrl Y', 'Undo / redo'], ['Q / W', 'Cut off everything before / after the playhead'], ['I / O', 'Mark where a part starts / ends'], ['← →', 'One frame (with Shift: one second)'], ['↑ ↓', 'To the last / next cut'], ['Ctrl C, Ctrl V, Ctrl D', 'Copy, paste, duplicate'], ['Shift click', 'Select several'], ['M', 'Marker'], ['+ − or Ctrl wheel', 'Zoom the timeline'], ['Shift Z', 'The whole video in view'], ['F', 'Full screen'], ['P', 'Take a picture (saved where your videos are saved)'], ['Alt while dragging', 'Without sticking to edges']];
+        const keys = [['Space', 'Play or pause'], ['S', 'Cut at the playhead'], ['Double-click', 'A picture or video on top: crop it (Enter or Esc when done)'], ['Delete', 'Delete what is selected'], ['Ctrl Z / Ctrl Y', 'Undo / redo'], ['Q / W', 'Cut off everything before / after the playhead'], ['I / O', 'Mark where a part starts / ends'], ['← →', 'One frame (with Shift: one second)'], ['↑ ↓', 'To the last / next cut'], ['Ctrl C, Ctrl V, Ctrl D', 'Copy, paste, duplicate'], ['Shift click', 'Select several'], ['M', 'Marker'], ['R', 'Record your voice at the playhead (R or Esc again: stop)'], ['+ − or Ctrl wheel', 'Zoom the timeline'], ['Shift Z', 'The whole video in view'], ['F', 'Full screen'], ['P', 'Take a picture (saved where your videos are saved)'], ['Alt while dragging', 'Without sticking to edges']];
         ui.dialog('<h2>How it works</h2><ol class="ed-how"><li><b>Open a video.</b> It lands on the bottom row of pictures, the <i>main video</i>. Clips there play one after another.</li>'
             + '<li><b>Cut.</b> Put the red line where you want and press <b>Cut</b>. Click the part you don’t want and press <b>Delete</b>: the rest closes up. Or pull the ends of a clip.</li>'
             + '<li><b>Add things on top.</b> Texts, stickers, pictures, a second video or a blur go on rows <i>above</i> the video. The higher the row, the more on top. Drag them on the picture to place them.</li>'
@@ -1080,6 +1118,10 @@
                 fn();
             };
             if (E.cropping() && (k === 'Escape' || k === 'Enter') && !mod) return run(E.cropDone);
+            // a voice being recorded: Space, R or Esc stop it; Esc gives up a voice layer made ready
+            const V = E.voice;
+            if (!mod && (V.state === 'counting' || V.state === 'recording') && (k === ' ' || k === 'r' || k === 'Escape')) return run(V.stop);
+            if (!mod && V.state === 'armed' && k === 'Escape') return run(V.disarm);
             if (mod) {
                 if (k === 'z') return run(e.shiftKey ? E.redo : E.undo);
                 if (k === 'y') return run(E.redo);
@@ -1101,6 +1143,10 @@
             case 'i': return run(() => E.mark('a'));
             case 'o': return run(() => E.mark('b'));
             case 'm': return run(E.addMarker);
+            case 'r': return run(() => {
+                if (V.state === 'idle') voiceLayer();
+                V.start();
+            });
             case 'f': return run(fullscreen);
             case 'p': return E.length() > 0 ? run(picture) : undefined;
             case 'z': return e.shiftKey ? run(E.fitTimeline) : undefined;

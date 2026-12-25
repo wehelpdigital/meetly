@@ -60,7 +60,12 @@
     let tl = null, inner = null;
     let dragging = null; // while a clip is dragged: { swap, floating }
 
-    const laneWidth = () => Math.max((tl ? tl.clientWidth : 900) - HEAD, (E.length() + Math.max(4, 200 / st.zoom)) * st.zoom);
+    /** Where a voice being recorded ends (studio-voice.js), so the lanes are long enough for it. */
+    const voiceEnd = () => {
+        const live = E.voice && E.voice.live();
+        return live ? (live.start !== undefined ? live.start : live.want) + (live.seconds || 0) : 0;
+    };
+    const laneWidth = () => Math.max((tl ? tl.clientWidth : 900) - HEAD, (Math.max(E.length(), voiceEnd()) + Math.max(4, 200 / st.zoom)) * st.zoom);
     const X = (t) => t * st.zoom;
 
     // ------------------------------------------------------------------
@@ -88,15 +93,24 @@
         if (!st.p) return;
         const width = laneWidth(), left = tl.scrollLeft, top = tl.scrollTop;
         let html = '<div class="tl-row tl-rulerow"><div class="tl-head tl-corner">' + (E.length() > 0 ? '<span>' + Studio.time(E.length()) + '</span>' : '') + '</div><div class="tl-ruler" id="edRulerBox" style="width:' + width + 'px"><canvas id="edRuler" height="' + RULER + '"></canvas></div></div>';
+        const V = E.voice, voiceOn = V && V.state !== 'idle', voiceRow = voiceOn ? V.track() : null;
         for (const track of st.p.tracks) {
             const main = track.type === 'main', kind = main ? 'main' : track.type === 'audio' ? 'audio' : track.kind;
             const btn = (act, on, a, b, titleOn, titleOff) => '<button type="button" class="tb' + (on ? ' on' : '') + '" data-tact="' + act + '" title="' + (on ? titleOn : titleOff) + '">' + ic(on ? a : b) + '</button>';
-            html += '<div class="tl-row is-' + (kind || 'pic') + (track.locked ? ' is-locked' : '') + '" data-track="' + track.id + '" style="height:' + heightOf(track) + 'px">'
+            const armed = voiceRow === track;
+            html += '<div class="tl-row is-' + (kind || 'pic') + (track.locked ? ' is-locked' : '') + (armed ? ' is-armed' : '') + '" data-track="' + track.id + '" style="height:' + heightOf(track) + 'px">'
                 + '<div class="tl-head"' + (track.type === 'overlay' ? ' data-grab title="Drag up or down: what is higher lies on top"' : '') + '>' + ic(ICONS[kind] || 'layers') + '<span class="nm" title="' + esc(track.name) + ' (double-click to rename)">' + esc(track.name) + '</span><span class="tbs">'
+                + (track.type === 'audio' ? voiceButton(armed, 'tact', 'voice', 'Record your voice on this row') : '')
                 + (track.type !== 'overlay' || track.kind === 'pic' ? btn('mute', track.muted, 'volume-x', 'volume-2', 'Unmute', 'Mute') : '')
                 + (track.type !== 'audio' ? btn('hide', track.hidden, 'eye-off', 'eye', 'Show', 'Hide') : '')
                 + btn('lock', track.locked, 'lock', 'lock-open', 'Unlock', 'Lock: nothing on it can be changed')
                 + '</span></div><div class="tl-lane' + (track.hidden ? ' is-hidden' : '') + '" style="width:' + width + 'px"></div></div>';
+        }
+        // a new voice layer, ready for a recording (studio-voice.js)
+        if (voiceOn && !voiceRow) {
+            html += '<div class="tl-row is-audio is-armed is-ghost" data-ghost style="height:' + heightOf({ type: 'audio' }) + 'px"><div class="tl-head">' + ic('mic') + '<span class="nm">New voice layer</span><span class="tbs">'
+                + voiceButton(true, 'vo', 'go', '') + (V.state === 'armed' ? '<button type="button" class="tb" data-vo="off" title="No new voice layer (Esc)">' + ic('x') + '</button>' : '') + '</span></div>'
+                + '<div class="tl-lane" style="width:' + width + 'px">' + (V.state === 'armed' ? '<div class="tl-vohint"><i class="vo-dot"></i>Your voice goes on this new layer, from the red line. Press the red dot or R to record.</div>' : '') + '</div></div>';
         }
         html += '<div class="tl-foot"></div><div class="tl-range" id="edRangeBand" hidden></div><div class="tl-snap" id="edSnap" hidden></div><div class="tl-newrow" id="edNewRow" hidden><span>New layer</span></div><div class="tl-play" id="edPlayhead"><b></b></div>';
         inner.style.width = width + HEAD + 'px';
@@ -107,7 +121,71 @@
         drawRuler();
         E.renderPlayhead();
         drawRange();
+        paintVoice();
     }
+
+    /** A sound row's microphone, or the new voice layer's button: ready (a red dot), recording (a square), or not yet (a microphone). */
+    function voiceButton(armed, attr, act, idleTitle) {
+        const V = E.voice;
+        if (!V) return '';
+        const state = armed ? V.state : 'idle';
+        const title = state === 'armed' ? 'Start recording your voice here (R)' : state === 'counting' || state === 'recording' ? 'Stop recording (R)' : state === 'saving' ? 'Saving your voice…' : idleTitle;
+        const face = state === 'armed' ? '<i class="vo-dot"></i>' : state === 'counting' || state === 'recording' ? ic('square') : state === 'saving' ? ic('loader-circle', 'spin') : ic('mic');
+        return '<button type="button" class="tb tb-vo' + (state !== 'idle' ? ' on' : '') + '" data-' + attr + '="' + act + '" title="' + esc(title) + '" aria-label="' + esc(title) + '">' + face + '</button>';
+    }
+
+    /** The voice being recorded (studio-voice.js) grows on its row, with the levels of the voice. */
+    function paintVoice() {
+        const V = E.voice, live = V && V.state !== 'armed' && V.state !== 'idle' ? V.live() : null;
+        let el = inner.querySelector('.tl-rec');
+        const row = live ? (V.track() ? rowOf(V.track()) : inner.querySelector('.tl-row[data-ghost]')) : null;
+        const lane = row && row.querySelector('.tl-lane');
+        if (!lane) {
+            if (el) el.remove();
+            return;
+        }
+        if (!el || el.parentNode !== lane) {
+            if (el) el.remove();
+            el = document.createElement('div');
+            el.className = 'tl-rec';
+            el.innerHTML = '<canvas></canvas><div class="lb"><i class="vo-dot"></i><span></span></div>';
+            lane.appendChild(el);
+        }
+        const start = live.start !== undefined ? live.start : live.want, secs = live.seconds || 0;
+        const x = X(start), w = Math.max(4, X(secs));
+        // longer than the lanes: they grow (laneWidth counts the recording)
+        if (x + w + 30 > lane.offsetWidth) return render();
+        el.style.left = x + 'px';
+        el.style.width = w + 'px';
+        el.classList.toggle('is-saving', V.state === 'saving');
+        el.querySelector('span').textContent = V.state === 'counting' ? 'Starts here' : V.state === 'saving' ? 'Saving…' : 'Recording ' + Studio.time(secs);
+        const c = el.querySelector('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1), h = el.clientHeight;
+        const a = Math.max(0, tl.scrollLeft - x - 40), b = Math.min(w, tl.scrollLeft + tl.clientWidth - x);
+        if (b - a < 1 || !live.levels.length) {
+            c.width = 1;
+            return;
+        }
+        c.style.left = a + 'px';
+        c.style.width = b - a + 'px';
+        c.width = Math.max(1, Math.round((b - a) * dpr));
+        c.height = Math.max(1, Math.round(h * dpr));
+        const g = c.getContext('2d');
+        g.scale(dpr, dpr);
+        g.fillStyle = 'rgba(255,255,255,.7)';
+        for (let px = 0; px < b - a; px += 2) {
+            const t0 = (a + px) / st.zoom, t1 = (a + px + 2) / st.zoom;
+            let top = 0;
+            for (let i = Math.floor(t0 * V.PER_SECOND), e = Math.max(i + 1, Math.ceil(t1 * V.PER_SECOND)); i < e && i < live.levels.length; i++) top = Math.max(top, live.levels[i]);
+            const bh = Math.max(1, Math.min(1, top * 1.6) * (h - 6));
+            g.fillRect(px, (h - bh) / 2, 1.4, bh);
+        }
+        // the playhead stands still: the end of the recording stays in view
+        if (V.state === 'recording' && !st.playing) {
+            const end = x + w, view = tl.clientWidth - HEAD;
+            if (end > tl.scrollLeft + view - 30) tl.scrollLeft = end - view + 120;
+        }
+    }
+    E.paintVoice = paintVoice;
 
     let filled = { a: 0, b: 0 };
     /** The clips between the edges of what is seen (and a little beyond). */
@@ -753,9 +831,20 @@
                 if (ui.transitions) ui.transitions();
                 return;
             }
+            // the new voice layer: record or stop, or no new layer
+            const vo = e.target.closest('[data-vo]');
+            if (vo && E.voice) return vo.getAttribute('data-vo') === 'off' ? E.voice.disarm() : E.voice.toggle();
             const btn = e.target.closest('[data-tact]');
             if (!btn) return;
             const track = st.p.tracks.find((t) => t.id === btn.closest('[data-track]').getAttribute('data-track'));
+            if (track && btn.getAttribute('data-tact') === 'voice' && E.voice) {
+                // a sound row's microphone: this row gets the recording; pressed again, it records (or stops)
+                const V = E.voice;
+                if (V.state !== 'idle' && V.target === track.id) return V.toggle();
+                V.arm(track.id);
+                if (V.state === 'armed' && ui.voicePanel) ui.voicePanel();
+                return;
+            }
             const key = { mute: 'muted', hide: 'hidden', lock: 'locked' }[btn.getAttribute('data-tact')];
             if (track && key) E.change(() => (track[key] = !track[key]));
         });
@@ -846,6 +935,10 @@
         });
 
         new ResizeObserver(() => st.p && render()).observe(tl);
+        if (E.voice) {
+            E.voice.on('change', () => st.p && render());
+            E.voice.on('tick', () => st.p && paintVoice());
+        }
     };
     const edgeAt = (t) => {
         const list = E.main().items, i = E.indexAt(t);

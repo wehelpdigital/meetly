@@ -606,7 +606,8 @@
                 p.gain.gain.setTargetAtTime(g, actx.currentTime, 0.012);
             }
         }
-        if (master && actx) master.gain.setTargetAtTime(st.p.masterVolume === undefined ? 1 : Number(st.p.masterVolume), actx.currentTime, 0.02);
+        // E.hush: the video plays without being heard (a voice being recorded over it, studio-voice.js)
+        if (master && actx) master.gain.setTargetAtTime(E.hush ? 0 : st.p.masterVolume === undefined ? 1 : Number(st.p.masterVolume), actx.currentTime, 0.02);
     };
     function quiet(p) {
         if (!p.el.paused) p.el.pause();
@@ -1967,19 +1968,24 @@
     /** Silence between two times: the clips are cut there and that part muted. */
     E.muteRange = function (a, b) {
         E.change(() => {
-            for (const track of st.p.tracks) {
-                if (track.type === 'audio') continue;
-                for (const t of [a, b]) {
-                    const item = track.items.find((i) => i.type === 'video' && t > i.start + 0.04 && t < R.end(i) - 0.04);
-                    if (item) cut(track, item, t);
-                }
-                track.items.forEach((i) => {
-                    if (i.type === 'video' && i.start >= a - 0.05 && R.end(i) <= b + 0.05) i.muted = true;
-                });
-            }
+            muteBetween(a, b);
             st.range = null;
         });
     };
+    /** The videos' own sound between two times, cut there and muted (inside a change). */
+    function muteBetween(a, b) {
+        for (const track of st.p.tracks) {
+            if (track.type === 'audio') continue;
+            for (const t of [a, b]) {
+                const item = track.items.find((i) => i.type === 'video' && t > i.start + 0.04 && t < R.end(i) - 0.04);
+                if (item) cut(track, item, t);
+            }
+            track.items.forEach((i) => {
+                if (i.type === 'video' && i.start >= a - 0.05 && R.end(i) <= b + 0.05) i.muted = true;
+            });
+        }
+    }
+    E.muteBetween = muteBetween;
 
     /** In and out marks. */
     E.mark = function (side, t) {
