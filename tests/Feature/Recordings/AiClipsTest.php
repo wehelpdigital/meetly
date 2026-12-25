@@ -249,6 +249,25 @@ class AiClipsTest extends TestCase
         $this->actingAs($user)->postJson(route('editor.ai-clips'), ['step' => 'status'])->assertJsonPath('data.left', 120);
     }
 
+    public function test_a_very_long_heard_line_is_cut_down_instead_of_stopping_the_search(): void
+    {
+        $this->axis();
+        Http::fake(['api.anthropic.com/*' => Http::response($this->claudeSays([$this->clip()]))]);
+        $user = User::factory()->onPlan('starter')->create();
+        $run = $this->start($user)->json('data.run');
+        $long = str_repeat('Salamat po sa inyong lahat. ', 80); // about 2,200 characters: Whisper repeating itself
+
+        $this->window($user, $run, ['lines' => [[0, 11.5, 'Hello and welcome back.'], [12.0, 52.5, $long]]])
+            ->assertOk()->assertJsonPath('data.clips.0.title', 'Why most videos lose people');
+
+        Http::assertSent(function (Request $request) {
+            $text = $request->data()['messages'][0]['content'][0]['text'];
+            preg_match('/^\[12\.0–52\.5\] (.*)$/mu', $text, $line);
+
+            return isset($line[1]) && mb_strlen($line[1]) <= 500 && str_ends_with($line[1], '…');
+        });
+    }
+
     public function test_a_window_without_words_asks_nobody(): void
     {
         $this->axis();

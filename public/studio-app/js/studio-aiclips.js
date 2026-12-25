@@ -40,7 +40,45 @@
     const LANGS = [['', 'Find out'], ['en', 'English'], ['tl', 'Filipino']];
     const FILLS = [['follow', 'Follow the speaker'], ['middle', 'Crop the middle'], ['blur', 'Whole picture, blurred edges']];
 
+    const LINE_MOST = 240; // characters in one line sent to the AI: a longer one is split, its time shared out
+
     const conf = () => C.aiClips || { plan: false, ready: false, cap: 0, left: 0, renews: '', window: 240 };
+
+    /** The same words three times or more in a row (Whisper lost its way in noise or music): once. */
+    const unloop = (text) => text.replace(/(\S.{0,58}?)(?:[\s,.;:!?-]+\1){2,}/gu, '$1');
+    const tenth = (s) => Math.round(s * 10) / 10;
+
+    /**
+     * One heard line as lines of LINE_MOST characters at most, split between words, each with its share of
+     * the time (by its length): [[start, end, words]]. Lines heard before (kept on this computer) go through
+     * it too.
+     */
+    function fitLine(a, b, words) {
+        const text = unloop(String(words || '').replace(/\s+/g, ' ').trim());
+        if (!text) return [];
+        if (text.length <= LINE_MOST) return [[a, b, text]];
+        const parts = [];
+        let now = '';
+        for (const w of text.split(' ')) {
+            if (now && now.length + 1 + w.length > LINE_MOST) {
+                parts.push(now);
+                now = w;
+            } else now = now ? now + ' ' + w : w;
+        }
+        if (now) parts.push(now);
+        // a run without spaces (some scripts) is cut where it must be
+        const pieces = parts.flatMap((x) => (x.length > LINE_MOST ? x.match(new RegExp('.{1,' + LINE_MOST + '}', 'gu')) : [x]));
+        const chars = pieces.reduce((n, x) => n + x.length, 0);
+        let at = a;
+        return pieces.map((x) => {
+            const to = at + (b - a) * x.length / chars;
+            const line = [tenth(at), tenth(to), x];
+            at = to;
+            return line;
+        });
+    }
+    const fitLines = (lines) => lines.flatMap((l) => (Array.isArray(l) ? fitLine(Number(l[0]) || 0, Number(l[1]) || 0, l[2]) : []));
+    A.fitLines = fitLines;
     const prefs = () => {
         try {
             return JSON.parse(localStorage.getItem(KEY)) || {};
@@ -457,7 +495,7 @@
                     const subject = await fingerprint(st.p, L);
                     const cacheKey = 'aiwords:' + subject + ':' + o.lang;
                     const kept = await Store.get('kv', cacheKey).catch(() => null);
-                    lines = kept && Array.isArray(kept.lines) ? kept.lines : null;
+                    lines = kept && Array.isArray(kept.lines) ? fitLines(kept.lines) : null;
                     let loading = null;
                     if (lines) mark('ready', 'skip', 'Heard before: not needed');
                     else {
@@ -546,7 +584,7 @@
                                 if (failure) throw failure;
                                 const audio = await sound.take(p.a, p.b);
                                 const chunks = audio.length > HZ * 0.3 ? await hearPiece(audio, o.lang) : [];
-                                for (const ch of chunks) heard.push([Math.round((p.a + ch.a) * 10) / 10, Math.round((p.a + ch.b) * 10) / 10, ch.text]);
+                                for (const ch of chunks) heard.push(...fitLine(tenth(p.a + ch.a), tenth(p.a + ch.b), ch.text));
                                 done += p.b - p.a;
                                 heardTo = p.b;
                                 lines = heard;

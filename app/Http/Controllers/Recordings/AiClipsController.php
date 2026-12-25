@@ -57,7 +57,8 @@ class AiClipsController extends Controller
                 'lines.*' => 'array|size:3',
                 'lines.*.0' => 'numeric|min:0',
                 'lines.*.1' => 'numeric|min:0',
-                'lines.*.2' => 'string|max:600',
+                // the editor sends lines of 240 characters at most; a longer one is cut down here (AiClipFinder), not refused
+                'lines.*.2' => 'string|max:5000',
                 'pictures' => 'nullable|array|max:10',
                 'pictures.*.t' => 'required|numeric|min:0',
                 'pictures.*.jpeg' => 'required|string|max:200000',
