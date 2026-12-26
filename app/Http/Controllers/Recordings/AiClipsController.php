@@ -18,6 +18,7 @@ use Illuminate\Validation\Rule;
  *
  *   status  the plan has them, the AI is set up, the minutes left this month
  *   start   {seconds, subject, platform, min, max, count, language} → {run, minutes, left}
+ *           (count 0: every clip good enough to post; the editor then sends the pick a few clips at a time)
  *   window  {run, from, to, lines: [[start, end, words]], pictures: [{t, jpeg}]} → {clips}
  *   pick    {run, candidates: [{id, start, end, score, title, hook, why, says}]} → {clips}
  *
@@ -46,7 +47,7 @@ class AiClipsController extends Controller
                 'platform' => ['required', Rule::in(array_keys(AiClipFinder::PLATFORMS))],
                 'min' => 'required|integer|min:5|max:595',
                 'max' => 'required|integer|min:10|max:600',
-                'count' => 'required|integer|min:1|max:'.AiClipFinder::MOST_CLIPS,
+                'count' => 'required|integer|min:'.AiClipFinder::ALL_CLIPS.'|max:'.AiClipFinder::MOST_CLIPS,
                 'language' => ['nullable', Rule::in(array_keys(AiClipFinder::LANGUAGES))],
             ],
             'window' => [

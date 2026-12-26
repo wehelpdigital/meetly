@@ -324,6 +324,34 @@ class AiClipsTest extends TestCase
         $this->assertSame('clips.pick', AiUsage::sole()->purpose);
     }
 
+    public function test_asking_for_every_good_clip_reads_more_in_each_part_and_keeps_all_the_ai_keeps(): void
+    {
+        $this->axis();
+        Http::fake(['api.anthropic.com/*' => Http::sequence()
+            ->push($this->claudeSays([$this->clip()]))
+            ->push($this->claudeSays([
+                ['id' => 2, 'title' => 'Why most videos lose people', 'caption' => 'Three seconds. #shorts', 'why' => 'A bold claim.'],
+                ['id' => 5, 'title' => 'The fix', 'caption' => 'Step by step. #tips', 'why' => 'A clear takeaway.'],
+                ['id' => 9, 'title' => 'One more', 'caption' => 'And then some. #video', 'why' => 'A story.'],
+            ]))]);
+        $user = User::factory()->onPlan('starter')->create();
+        $this->start($user, ['count' => -1])->assertUnprocessable();
+
+        $run = $this->start($user, ['count' => 0])->assertOk()->assertJsonPath('data.settings.count', 0)->json('data.run');
+        // 3 windows of 4 minutes, and the pick asked once for each few clips found in them
+        $this->assertSame(16, AiClipRun::where('token', $run)->value('calls_allowed'));
+        $this->window($user, $run)->assertOk();
+        $candidates = collect([2, 5, 9])->map(fn (int $id) => ['id' => $id, 'start' => $id * 40, 'end' => $id * 40 + 30, 'score' => 70, 'title' => 'Clip '.$id, 'says' => 'Words.'])->all();
+        $clips = $this->actingAs($user)->postJson(route('editor.ai-clips'), ['step' => 'pick', 'run' => $run, 'candidates' => $candidates])
+            ->assertOk()->json('data.clips');
+
+        $this->assertSame([2, 5, 9], array_column($clips, 'id'));
+        $sent = collect(Http::recorded())->map(fn ($pair) => $pair[0]->data());
+        $this->assertStringContainsString('Find every clip good enough to post that starts and ends inside this part, at most 8.', $sent[0]['messages'][0]['content'][0]['text']);
+        $this->assertStringContainsString('you keep every one good enough to post as YouTube Shorts', $sent[1]['system']);
+        $this->assertStringContainsString('Keep every clip here that is good enough to post as YouTube Shorts', $sent[1]['messages'][0]['content'][0]['text']);
+    }
+
     public function test_meetly_sync_reports_the_cycles_ai_spending_to_ds_axis(): void
     {
         $this->axis(['renewDay' => 15]);

@@ -14,7 +14,8 @@
  *   3 ask    about 4 minutes at a time, the words with their times and those pictures go to
  *            Meetly (editor.ai-clips, step window), which asks the AI (Claude, then Gemini);
  *            while it reads one part, the next is being heard. Then all the clips found go
- *            back once more (step pick): the best of them, with a title and a caption each.
+ *            back once more (step pick): the best of them, with a title and a caption each. For
+ *            every good clip (count ALL), they go back 8 at a time, in the order of the video.
  *   4 save   each clip snapped to the pauses; the person nudges its ends, keeps the speaker
  *            in view, plays it with its bumpers, and every ticked one is saved as an MP4 of its
  *            own into a folder (Parts.folder), with their titles and captions in a text file.
@@ -36,7 +37,11 @@
     const MARGIN = 1; // s kept free under a platform's limit
     /** How long each clip may be: [shortest, longest] s. */
     const LENGTHS = [[15, 30], [20, 60], [45, 90], [60, 180], [120, 300], [180, 600]];
-    const COUNTS = [3, 5, 8, 12];
+    const ALL = 0; // the count that keeps every clip good enough to post (AiClipFinder::ALL_CLIPS)
+    const COUNTS = [3, 5, 8, 12, ALL];
+    const AT_ONCE = 8; // clips the AI weighs in one pick when every good one is kept (AiClipFinder::ALL_AT_ONCE)
+    const GOOD = 60; // the AI's score of a good clip: kept when the AI could not weigh it
+    const SHARED = 0.25; // of the shorter clip, what two kept clips may share: neighbours meet at a pause, or share a line
     const LANGS = [['', 'Find out'], ['en', 'English'], ['tl', 'Filipino']];
     const FILLS = [['follow', 'Follow the speaker'], ['middle', 'Crop the middle'], ['blur', 'Whole picture, blurred edges']];
 
@@ -323,6 +328,15 @@
         return out;
     }
 
+    /** Every good clip, in the order of the video: of two that show much the same moment, the better one stays. */
+    function apart(list) {
+        const out = [];
+        for (const c of list.slice().sort((x, y) => y.score - x.score)) {
+            if (!out.some((o) => Math.min(o.end, c.end) - Math.max(o.start, c.start) > SHARED * Math.min(o.end - o.start, c.end - c.start))) out.push(c);
+        }
+        return out.sort((x, y) => x.start - y.start);
+    }
+
     /** 15–30 s, 20 s – 1 min, 45 s – 1:30, 1–3 min. */
     const spanName = ([a, b]) => {
         const one = (s) => (s < 60 ? s + ' s' : s % 60 ? Studio.time(s) : s / 60 + ' min');
@@ -447,7 +461,8 @@
                     + '<h3>How long each clip</h3>' + (list.length ? seg('len', list.map((l, i) => [i, spanName(l)]), o.len) : '<p class="ed-warn">' + ic('triangle-alert') + '<span>The bumpers leave no room for a clip here: choose shorter bumpers.</span></p>')
                     + (list.length && L < lo ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>This video is shorter than one clip of ' + lo + ' s: choose shorter clips.</span></p>' : '')
                     + '<p class="ed-hint">' + ic('info') + '<span>' + esc(plat.hint) + (bumpers() ? ' Each clip is ' + lo + ' to ' + hi + ' s, so that with its bumpers it stays within ' + Studio.time(most()) + '.' : '') + '</span></p>'
-                    + '<div class="ed-aicols"><div><h3>How many clips</h3>' + seg('count', COUNTS.map((n) => [n, 'Up to ' + n]), o.count) + '</div>'
+                    + '<div class="ed-aicols"><div><h3>How many clips</h3>' + seg('count', COUNTS.map((n) => [n, n === ALL ? 'All good ones' : 'Up to ' + n]), o.count)
+                    + (o.count === ALL ? '<p class="ed-hint">' + ic('info') + '<span>The AI keeps every clip good enough to post, however many there are, in the order they come in the video. A long video can give many.</span></p>' : '') + '</div>'
                     + '<div><h3>Spoken in</h3>' + seg('lang', LANGS, o.lang) + '</div></div>'
                     + '<h3>The shape</h3>' + seg('shape', [['tall', ic('smartphone') + 'Tall', '9:16'], ['square', ic('square') + 'Square', '1:1'], ['same', ic('monitor') + 'As the video', W + ' × ' + H]], o.shape)
                     + (reshaped() ? '<div class="ed-seg" data-g="fill" style="margin-top:8px">' + FILLS.map(([v, l]) => '<button type="button" data-v="' + v + '" class="' + (o.fill === v ? 'is-on' : '') + '">' + l + '</button>').join('') + '</div>'
@@ -464,7 +479,7 @@
             const STEPS = [['ready', 'Getting the listener ready'], ['look', 'Looking at the video'], ['hear', 'Hearing what is said'], ['ask', 'The AI reads it'], ['pick', 'Choosing the best clips']];
             const state = {};
             const working = () => {
-                box.innerHTML = '<h2>' + ic('sparkles') + ' Finding clips</h2><ol class="ed-steps">' + STEPS.map(([k, l]) => '<li data-s="' + k + '">' + ic('circle') + '<b>' + l + '</b><small></small></li>').join('') + '</ol>'
+                box.innerHTML = '<h2>' + ic('sparkles') + ' Finding clips</h2><ol class="ed-steps">' + STEPS.map(([k, l]) => '<li data-s="' + k + '">' + ic('circle') + '<b>' + (k === 'pick' && o.count === ALL ? 'Keeping the good clips' : l) + '</b><small></small></li>').join('') + '</ol>'
                     + '<div class="ed-bar"><i></i></div><p class="ed-hint">' + ic('info') + '<span>Keep this tab open. You can work in other windows meanwhile. The video stays on your computer.</span></p>'
                     + '<div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn" data-a="stop">Stop</button></div>';
             };
@@ -616,18 +631,43 @@
                     mark('pick', 'now', list.length + ' clips found');
                     let chosen = [];
                     if (list.length) {
-                        try {
-                            const best = list.length > 120 ? list.slice().sort((x, y) => y.score - x.score).slice(0, 120) : list;
-                            const got = await ask({ step: 'pick', run, candidates: best.map((c) => ({ id: c.id, start: c.start, end: c.end, score: c.score, title: c.title, hook: c.hook || '', why: c.why || '', says: saysOf(lines, c.start, c.end) })) }, signal);
-                            chosen = (got.clips || []).map((p) => {
-                                const c = list.find((x) => x.id === p.id);
-                                return c ? Object.assign({}, c, { title: p.title || c.title, caption: p.caption || '', why: p.why || c.why }) : null;
-                            }).filter(Boolean);
-                        } catch (e) {
-                            if (e instanceof X.Stop || signal.aborted) throw e;
-                            console.warn('AI clips: chosen by score instead', e);
-                        }
-                        if (!chosen.length) chosen = bestOf(list, o.count).map((c) => Object.assign({ caption: '' }, c));
+                        const best = list.length > 120 ? list.slice().sort((x, y) => y.score - x.score).slice(0, 120) : list;
+                        /** The AI's pick of some clips, with its titles and captions; null when it gave no answer. */
+                        const weigh = async (some) => {
+                            try {
+                                const got = await ask({ step: 'pick', run, candidates: some.map((c) => ({ id: c.id, start: c.start, end: c.end, score: c.score, title: c.title, hook: c.hook || '', why: c.why || '', says: saysOf(lines, c.start, c.end) })) }, signal);
+                                return (got.clips || []).map((p) => {
+                                    const c = some.find((x) => x.id === p.id);
+                                    return c ? Object.assign({}, c, { title: p.title || c.title, caption: p.caption || '', why: p.why || c.why }) : null;
+                                }).filter(Boolean);
+                            } catch (e) {
+                                if (e instanceof X.Stop || signal.aborted) throw e;
+                                console.warn('AI clips: chosen by score instead', e);
+                                return null;
+                            }
+                        };
+                        if (o.count === ALL) {
+                            // a few at a time, in the order of the video, two asked at once: each answer comes inside the request limit
+                            const inOrder = best.slice().sort((x, y) => x.start - y.start), groups = [];
+                            for (let i = 0; i < inOrder.length; i += AT_ONCE) groups.push(inOrder.slice(i, i + AT_ONCE));
+                            let next = 0, weighed = 0;
+                            const lane = async () => {
+                                while (next < groups.length) {
+                                    if (signal.aborted) throw new X.Stop('Stopped');
+                                    const some = groups[next++];
+                                    const got = await weigh(some);
+                                    chosen.push(...(got || some.filter((c) => c.score >= GOOD).map((c) => Object.assign({ caption: '' }, c))));
+                                    weighed++;
+                                    progress.pick = weighed / groups.length;
+                                    mark('pick', 'now', list.length + ' clips found · ' + Math.min(list.length, weighed * AT_ONCE) + ' weighed');
+                                    total();
+                                }
+                            };
+                            await Promise.all([lane(), lane()]);
+                            // clips of neighbouring groups may overlap
+                            chosen = apart(chosen);
+                        } else chosen = (await weigh(best)) || [];
+                        if (!chosen.length) chosen = bestOf(list, o.count === ALL ? 3 : o.count).map((c) => Object.assign({ caption: '' }, c));
                     }
                     clips = chosen.map((c) => Object.assign(c, { keep: true, x: c.focus === undefined ? 0.5 : c.focus }));
                     progress.pick = 1;
@@ -696,7 +736,7 @@
                 const z = out(), picH = 380, picW = Math.round(Math.min(430, (picH * z.w) / z.h));
                 const folder = P.folder.now();
                 box.innerHTML = '<h2>' + ic('sparkles') + ' ' + clips.length + (clips.length === 1 ? ' clip' : ' clips') + ' for ' + esc(P.PLATFORMS[o.kind].label) + '</h2>'
-                    + '<p>Best first. Watch each one, move its start or end if you like, and untick any you don’t want.' + (used ? ' This used ' + used.minutes + (used.minutes === 1 ? ' minute' : ' minutes') + ' of AI clips (' + used.left + ' left this month).' : '') + '</p>'
+                    + '<p>' + (o.count === ALL ? 'In the order they come in the video.' : 'Best first.') + ' Watch each one, move its start or end if you like, and untick any you don’t want.' + (used ? ' This used ' + used.minutes + (used.minutes === 1 ? ' minute' : ' minutes') + ' of AI clips (' + used.left + ' left this month).' : '') + '</p>'
                     + '<div class="ed-cutview ed-aiview" style="grid-template-columns:' + picW + 'px minmax(0,1fr)"><div class="ed-cutpic" style="--pw:' + picW + 'px"><div class="pic" style="aspect-ratio:' + z.w + ' / ' + z.h + '">'
                     + '<canvas id="edAiPic" width="' + picW * 2 + '" height="' + Math.round((picW * 2 * z.h) / z.w) + '" aria-label="The clip"></canvas><video id="edAiBump" playsinline hidden></video><span class="tag" id="edAiTag" hidden></span></div>'
                     + '<div class="ed-cutbar"><button type="button" class="ed-btn is-small" data-a="play" id="edAiPlay">' + ic('play') + '<span>Play</span></button><span id="edAiNow"></span></div></div>'

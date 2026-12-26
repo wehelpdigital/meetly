@@ -49,6 +49,12 @@ class AiClipFinder
 
     public const MOST_CLIPS = 20;
 
+    /** The count that asks for every clip good enough to post, however many: the editor sends them to pick() a few at a time. */
+    public const ALL_CLIPS = 0;
+
+    /** Clips one window call may give, and one pick() call may keep, when every good clip is asked for: its answer must come inside the request limit. */
+    public const ALL_AT_ONCE = 8;
+
     /**
      * The library that hears the words in the browser (Transformers.js, Apache-2.0), pinned: jsDelivr
      * already serves the runtime it loads. Not kept in the repository: GitHub's secret scanning takes
@@ -130,7 +136,7 @@ class AiClipFinder
     }
 
     /**
-     * A new run for a video of $in['seconds'] (its fingerprint $in['subject']).
+     * A new run for a video of $in['seconds'] (its fingerprint $in['subject']). A count of ALL_CLIPS keeps every good clip.
      *
      * @param  array{seconds: float|int, subject: string, platform: string, min: int, max: int, count: int, language?: string|null}  $in
      *
@@ -168,6 +174,7 @@ class AiClipFinder
         }
 
         $windows = (int) ceil($seconds / self::WINDOW);
+        $all = (int) $in['count'] === self::ALL_CLIPS;
 
         return AiClipRun::create([
             'user_id' => $user->id,
@@ -176,12 +183,13 @@ class AiClipFinder
             'seconds' => $seconds,
             'minutes' => $minutes,
             'calls' => 0,
-            'calls_allowed' => $windows * 2 + 4,
+            // every good clip: the pick is asked once for each few clips found, at most 120 of them
+            'calls_allowed' => $windows * 2 + 4 + ($all ? 2 * min((int) ceil(120 / self::ALL_AT_ONCE), $windows) : 0),
             'platform' => $platform,
             'settings' => [
                 'min' => $min,
                 'max' => $max,
-                'count' => max(1, min(self::MOST_CLIPS, (int) $in['count'])),
+                'count' => $all ? self::ALL_CLIPS : max(1, min(self::MOST_CLIPS, (int) $in['count'])),
                 'language' => array_key_exists((string) ($in['language'] ?? ''), self::LANGUAGES) ? (string) ($in['language'] ?? '') : '',
             ],
         ]);
@@ -217,10 +225,11 @@ class AiClipFinder
         $s = $run->settings;
         [$where] = self::PLATFORMS[$run->platform];
         $windows = max(1, (int) ceil($run->seconds / self::WINDOW));
-        $most = max(2, min(6, (int) ceil(2 * $s['count'] / $windows) + 1));
+        $all = $s['count'] === self::ALL_CLIPS;
+        $most = $all ? self::ALL_AT_ONCE : max(2, min(6, (int) ceil(2 * $s['count'] / $windows) + 1));
         $text = 'Where they go: '.$where.'. Each clip '.$s['min'].' to '.$s['max'].' seconds long.'."\n"
             .'The whole video is '.self::clock($run->seconds).' long. This part runs from '.self::clock($from).' ('.round($from).' s) to '.self::clock($to).' ('.round($to).' s).'."\n"
-            .'Find at most '.$most.' clips that start and end inside this part.'."\n\n"
+            .($all ? 'Find every clip good enough to post that starts and ends inside this part, at most '.$most.'.' : 'Find at most '.$most.' clips that start and end inside this part.')."\n\n"
             .'What is said (start and end in seconds from the start of the whole video, then the words):'."\n";
         foreach ($lines as [$a, $b, $words]) {
             $text .= '['.number_format($a, 1, '.', '').'–'.number_format($b, 1, '.', '').'] '.$words."\n";
@@ -274,7 +283,8 @@ class AiClipFinder
     {
         $s = $run->settings;
         $known = [];
-        $text = 'The whole video is '.self::clock($run->seconds).' long. Choose the '.$s['count'].' best clips to post as '.self::PLATFORMS[$run->platform][0].".\n\nThe clips found in it:\n";
+        $all = $s['count'] === self::ALL_CLIPS;
+        $text = 'The whole video is '.self::clock($run->seconds).' long. '.($all ? 'Keep every clip here that is good enough to post as ' : 'Choose the '.$s['count'].' best clips to post as ').self::PLATFORMS[$run->platform][0].".\n\n".($all ? 'Some of the clips found in it:' : 'The clips found in it:')."\n";
         foreach ($candidates as $c) {
             $id = (int) $c['id'];
             $known[$id] = true;
@@ -303,7 +313,7 @@ class AiClipFinder
                 'caption' => self::words((string) ($clip['caption'] ?? ''), 300),
                 'why' => self::words((string) ($clip['why'] ?? ''), 220),
             ];
-            if (count($chosen) >= $s['count']) {
+            if (! $all && count($chosen) >= $s['count']) {
                 break;
             }
         }
@@ -367,8 +377,13 @@ class AiClipFinder
         $s = $run->settings;
         $where = self::PLATFORMS[$run->platform][0];
 
-        return 'You are a video editor for social media. From the clips found in one video, you choose the '.$s['count'].' best to post as '.$where.'.'."\n"
-            .'Choose clips that do not overlap in time (clips found in neighbouring parts can: keep the better one), that show different moments or topics, and that would each make someone stop scrolling. Put the best first. Choose fewer when the rest are weak.'."\n"
+        $choose = $s['count'] === self::ALL_CLIPS
+            ? 'From clips found in one video, you keep every one good enough to post as '.$where.'.'."\n"
+                .'Keep each clip that would make someone stop scrolling and works on its own. Leave out the weak ones (most clips scored under 50 are) and, where two overlap in time (clips found in neighbouring parts can), the worse one. Give the ones you keep in the order they come in the video; give none when none is good enough.'
+            : 'From the clips found in one video, you choose the '.$s['count'].' best to post as '.$where.'.'."\n"
+                .'Choose clips that do not overlap in time (clips found in neighbouring parts can: keep the better one), that show different moments or topics, and that would each make someone stop scrolling. Put the best first. Choose fewer when the rest are weak.';
+
+        return 'You are a video editor for social media. '.$choose."\n"
             .'For each one give: its id (the number after #); a title of at most 60 characters in '.self::LANGUAGES[$s['language']].', better than the one it has if you can (no hashtags, no quotation marks around it); a caption for the post of at most 150 characters in the same language, then 2 to 4 fitting hashtags; and why it was chosen, in one short English sentence.';
     }
 
