@@ -1,7 +1,7 @@
 {{-- Products › Reports (ProductReportsController, App\Services\Selling\ProductReports): clicks on the products'
      buttons and codes typed in a chat or a comment, by day, product, where they came from and meeting, and who did
-     it when Meetly knows them. One time range, product and meeting for everything on the page.
-     Colours: clicks brand-600 (#5b45f2), codes accent-600 (#ec3b2c), checked for colour blindness on white. --}}
+     it when LemonJuice knows them. One time range, product and meeting for everything on the page.
+     Colours: clicks brand-800 (#1a5a2a, dark leaf), codes accent-600 (#ec3b2c): told apart by lightness too, for colour blindness. --}}
 @php
     use App\Services\Selling\ProductReports;
     $period = $report['period'];
@@ -22,7 +22,7 @@
         ['Clicks', $totals['clicks'], $before['clicks'] ?? null, 'mouse-pointer-click', 'On a product’s button, wherever it was'],
         ['People who clicked', $totals['people'], $before['people'] ?? null, 'users-round', 'One browser counted once a day'],
         ['Typed the code', $totals['codes'], $before['codes'] ?? null, 'message-square-text', 'In the chat or a Facebook or YouTube comment'],
-        ['People Meetly knows', $totals['known'], $before['known'] ?? null, 'id-card', 'Who clicked or asked, by name'],
+        ['People LemonJuice knows', $totals['known'], $before['known'] ?? null, 'id-card', 'Who clicked or asked, by name'],
     ];
     $chosenProduct = $filters['product'] ? $productChoices->firstWhere('id', $filters['product']) : null;
     $chosenRoom = $filters['room'] ? $roomChoices->firstWhere('id', $filters['room']) : null;
@@ -108,7 +108,7 @@
                         <p class="text-sm text-ink-600">Point at a {{ $unit }} to see its numbers.</p>
                     </div>
                     <div class="flex items-center gap-4 text-xs font-semibold text-ink-700" aria-hidden="true">
-                        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-brand-600"></span> Clicks</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-brand-800"></span> Clicks</span>
                         <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-accent-600"></span> Typed the code</span>
                     </div>
                 </div>
@@ -136,7 +136,7 @@
                                                     <div class="shrink-0 rounded-t bg-accent-600 {{ $s['clicks'] ? '' : 'flex-1' }}" style="{{ $s['clicks'] ? 'height: ' . round($s['codes'] / $sum * 100, 2) . '%; min-height: 2px' : '' }}"></div>
                                                 @endif
                                                 @if ($s['clicks'])
-                                                    <div class="min-h-0.5 flex-1 bg-brand-600 {{ $s['codes'] ? 'mt-0.5' : 'rounded-t' }}"></div>
+                                                    <div class="min-h-0.5 flex-1 bg-brand-800 {{ $s['codes'] ? 'mt-0.5' : 'rounded-t' }}"></div>
                                                 @endif
                                             </div>
                                         @endif
@@ -185,7 +185,7 @@
                             <p class="text-sm text-ink-600">Most clicked first. Pick one to see only its numbers.</p>
                         </div>
                         <div class="flex items-center gap-3 text-xs font-semibold text-ink-700" aria-hidden="true">
-                            <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-brand-600"></span> Clicks</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-brand-800"></span> Clicks</span>
                             <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-accent-600"></span> Codes</span>
                         </div>
                     </div>
@@ -201,7 +201,7 @@
                                     </span>
                                 </div>
                                 <div class="mt-1.5 space-y-0.5" role="img" aria-label="{{ $p['name'] }}: {{ ProductReports::plural($p['clicks'], 'click', 'clicks') }}, {{ ProductReports::plural($p['codes'], 'code typed', 'codes typed') }}">
-                                    @foreach ([['clicks', 'bg-brand-600'], ['codes', 'bg-accent-600']] as [$key, $colour])
+                                    @foreach ([['clicks', 'bg-brand-800'], ['codes', 'bg-accent-600']] as [$key, $colour])
                                         <div class="flex h-3 items-center gap-1.5">
                                             @if ($p[$key] > 0)<div class="h-2.5 rounded-r {{ $colour }}" style="width: {{ round($p[$key] / $productMax * 85, 2) }}%; min-width: 3px"></div>@endif
                                             <span class="text-xs font-bold text-ink-800 tabular-nums">{{ number_format($p[$key]) }}</span>
@@ -220,7 +220,7 @@
                 <x-ui.card data-report-sources>
                     <h2 class="text-base font-bold text-ink-900">Where they came from</h2>
                     <p class="text-sm text-ink-600">Where people clicked a product’s button, and where they typed its code.</p>
-                    @foreach ([['clicks', 'Clicks', 'bg-brand-600', 'No clicks in this time.'], ['codes', 'Codes typed in', 'bg-accent-600', 'No codes typed in this time.']] as [$key, $title, $colour, $none])
+                    @foreach ([['clicks', 'Clicks', 'bg-brand-800', 'No clicks in this time.'], ['codes', 'Codes typed in', 'bg-accent-600', 'No codes typed in this time.']] as [$key, $title, $colour, $none])
                         @php($list = $report['sources'][$key])
                         @php($most = max(1, ...array_column($list ?: [['n' => 0]], 'n')))
                         <h3 class="mt-5 text-xs font-bold tracking-wide text-ink-500 uppercase">{{ $title }}</h3>
@@ -252,7 +252,7 @@
                             <p class="text-sm text-ink-600">Every time a meeting ran counts together. Its own Report tab has who came and how long they stayed.</p>
                         </div>
                         <div class="flex items-center gap-3 text-xs font-semibold text-ink-700" aria-hidden="true">
-                            <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-brand-600"></span> Clicks</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-brand-800"></span> Clicks</span>
                             <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-accent-600"></span> Codes</span>
                         </div>
                     </div>
@@ -268,7 +268,7 @@
                                     @if ($r['url'])<a href="{{ $r['url'] }}" class="shrink-0 text-xs font-semibold text-brand-700 hover:underline">Its report</a>@endif
                                 </div>
                                 <div class="mt-1.5 space-y-0.5" role="img" aria-label="{{ $r['title'] }}: {{ ProductReports::plural($r['clicks'], 'click', 'clicks') }}, {{ ProductReports::plural($r['codes'], 'code typed', 'codes typed') }}">
-                                    @foreach ([['clicks', 'bg-brand-600'], ['codes', 'bg-accent-600']] as [$key, $colour])
+                                    @foreach ([['clicks', 'bg-brand-800'], ['codes', 'bg-accent-600']] as [$key, $colour])
                                         <div class="flex h-3 items-center gap-1.5">
                                             @if ($r[$key] > 0)<div class="h-2.5 rounded-r {{ $colour }}" style="width: {{ round($r[$key] / $roomMax * 85, 2) }}%; min-width: 3px"></div>@endif
                                             <span class="text-xs font-bold text-ink-800 tabular-nums">{{ number_format($r[$key]) }}</span>
@@ -288,9 +288,9 @@
             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-ink-100 px-5 py-4 sm:px-6">
                 <div class="min-w-0">
                     <h2 class="text-base font-bold text-ink-900">Who clicked or typed a code</h2>
-                    <p class="text-sm text-ink-600">When Meetly knows them: a guest in your meeting, someone who registered, a commenter’s name. One row per person and product.</p>
+                    <p class="text-sm text-ink-600">When LemonJuice knows them: a guest in your meeting, someone who registered, a commenter’s name. One row per person and product.</p>
                     @if ($report['anonymous'])
-                        <p class="mt-1 text-xs text-ink-500">{{ ProductReports::plural($report['anonymous'], 'click', 'clicks') }} came from people Meetly can’t name (from a live video’s reply, a shared link, or a webinar viewer who didn’t register).</p>
+                        <p class="mt-1 text-xs text-ink-500">{{ ProductReports::plural($report['anonymous'], 'click', 'clicks') }} came from people LemonJuice can’t name (from a live video’s reply, a shared link, or a webinar viewer who didn’t register).</p>
                     @endif
                 </div>
                 @if ($people->total())
@@ -320,10 +320,10 @@
                 </div>
                 <x-admin.pager :page="$people->currentPage()" :pages="$people->lastPage()" :total="$people->total()" />
             @else
-                <p class="px-5 py-6 text-sm text-ink-500 sm:px-6">Nobody Meetly knows by name yet in this time. People show up here when they click in a meeting, come from a reminder e-mail, or type a code in the chat or a comment.</p>
+                <p class="px-5 py-6 text-sm text-ink-500 sm:px-6">Nobody LemonJuice knows by name yet in this time. People show up here when they click in a meeting, come from a reminder e-mail, or type a code in the chat or a comment.</p>
             @endif
         </x-ui.card>
 
-        <p class="text-xs text-ink-500">A product’s link goes to your shop, so Meetly can’t see who bought. These are the clicks and codes it can see. Your own clicks count too.</p>
+        <p class="text-xs text-ink-500">A product’s link goes to your shop, so LemonJuice can’t see who bought. These are the clicks and codes it can see. Your own clicks count too.</p>
     </div>
 </x-layouts.app>

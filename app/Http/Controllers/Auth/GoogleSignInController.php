@@ -85,7 +85,7 @@ class GoogleSignInController extends Controller
         }
 
         return SignIn::complete($request, $user, true, 'google', route('dashboard'))
-            ->with('success', 'Welcome to Meetly, '.$user->firstName().'! Start your first meeting in one click.');
+            ->with('success', 'Welcome to LemonJuice, '.$user->firstName().'! Start your first meeting in one click.');
     }
 
     public function showLink(Request $request): View|RedirectResponse

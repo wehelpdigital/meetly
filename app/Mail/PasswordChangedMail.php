@@ -21,8 +21,8 @@ class PasswordChangedMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your Meetly password was changed',
-            replyTo: [new Address((string) config('meetly.support_email'), 'Meetly support')],
+            subject: 'Your LemonJuice password was changed',
+            replyTo: [new Address((string) config('meetly.support_email'), 'LemonJuice support')],
         );
     }
 

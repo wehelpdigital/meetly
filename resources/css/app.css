@@ -10,26 +10,42 @@
 }
 
 /*
- * Meetly design tokens.
- *   brand   indigo-violet (primary actions, links, focus)
- *   accent  coral "live" (recording dots, live badges, highlights)
- *   ink     midnight navy (dark sections, the meeting room, footer)
+ * LemonJuice.io design tokens ("Fresh lemon").
+ *   lemon   the main colour: main buttons (with dark text, never white), highlights, the logo
+ *   brand   leaf green: links, focus, active states, checkboxes (readable on white)
+ *   accent  coral "live" (recording dots, live badges)
+ *   ink     warm olive-black neutrals (text, lines, dark sections, the footer)
+ *   cream   the warm page background
  */
 @theme {
-    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
 
-    --color-brand-50: #f2f0ff;
-    --color-brand-100: #e6e2ff;
-    --color-brand-200: #cfc8ff;
-    --color-brand-300: #ada1ff;
-    --color-brand-400: #8b78ff;
-    --color-brand-500: #6e5bff;
-    --color-brand-600: #5b45f2;
-    --color-brand-700: #4b36d1;
-    --color-brand-800: #3d2ca8;
-    --color-brand-900: #302485;
-    --color-brand-950: #1d1552;
+    --color-cream: #fffdf5;
+
+    --color-lemon-50: #fffceb;
+    --color-lemon-100: #fff6c4;
+    --color-lemon-200: #ffec94;
+    --color-lemon-300: #ffe15e;
+    --color-lemon-400: #ffd43b;
+    --color-lemon-500: #fcc419;
+    --color-lemon-600: #f0ad00;
+    --color-lemon-700: #c98a00;
+    --color-lemon-800: #9c6a00;
+    --color-lemon-900: #7a5300;
+    --color-lemon-950: #473000;
+
+    --color-brand-50: #eefaf0;
+    --color-brand-100: #d6f3dc;
+    --color-brand-200: #ade6b9;
+    --color-brand-300: #7cd391;
+    --color-brand-400: #4dbb68;
+    --color-brand-500: #2f9e44;
+    --color-brand-600: #278a3b;
+    --color-brand-700: #1f7032;
+    --color-brand-800: #1a5a2a;
+    --color-brand-900: #164a24;
+    --color-brand-950: #0a2912;
 
     --color-accent-50: #fff3f1;
     --color-accent-100: #ffe3df;
@@ -42,21 +58,22 @@
     --color-accent-800: #a4281e;
     --color-accent-900: #87271f;
 
-    --color-ink-50: #f5f6fb;
-    --color-ink-100: #e9ebf5;
-    --color-ink-200: #d3d6e8;
-    --color-ink-300: #aeb3d0;
-    --color-ink-400: #8389ad;
-    --color-ink-500: #5f6590;
-    --color-ink-600: #474c74;
-    --color-ink-700: #33375a;
-    --color-ink-800: #1f2240;
-    --color-ink-900: #0f1024;
-    --color-ink-950: #090a1a;
+    --color-ink-50: #f8f8f2;
+    --color-ink-100: #efefe5;
+    --color-ink-200: #dfdecf;
+    --color-ink-300: #c3c1ad;
+    --color-ink-400: #97947f;
+    --color-ink-500: #6f6c5a;
+    --color-ink-600: #555344;
+    --color-ink-700: #3e3d32;
+    --color-ink-800: #2a2a22;
+    --color-ink-900: #1c1d16;
+    --color-ink-950: #12130e;
 
-    --shadow-soft: 0 1px 2px rgb(15 16 36 / 0.04), 0 8px 24px -8px rgb(15 16 36 / 0.12);
-    --shadow-lift: 0 2px 4px rgb(15 16 36 / 0.05), 0 24px 48px -16px rgb(48 36 133 / 0.28);
-    --shadow-glow: 0 0 0 1px rgb(110 91 255 / 0.15), 0 20px 60px -20px rgb(110 91 255 / 0.55);
+    --shadow-soft: 0 1px 2px rgb(28 29 22 / 0.04), 0 8px 24px -8px rgb(28 29 22 / 0.1);
+    --shadow-lift: 0 2px 4px rgb(28 29 22 / 0.05), 0 24px 48px -16px rgb(122 83 0 / 0.22);
+    --shadow-glow: 0 0 0 1px rgb(252 196 25 / 0.25), 0 20px 60px -20px rgb(240 173 0 / 0.55);
+    --shadow-pop: 0 1px 0 rgb(28 29 22 / 0.06), 0 10px 24px -10px rgb(240 173 0 / 0.75);
 
     --radius-4xl: 2rem;
 
@@ -102,17 +119,16 @@
         scroll-behavior: smooth;
     }
     body {
-        @apply bg-white text-ink-900 antialiased;
-        font-feature-settings: 'ss01', 'cv11';
+        @apply bg-cream text-ink-900 antialiased;
     }
     ::selection {
-        @apply bg-brand-200 text-brand-950;
+        @apply bg-lemon-200 text-ink-950;
     }
     [x-cloak] {
         display: none !important;
     }
     :focus-visible {
-        @apply outline-2 outline-offset-2 outline-brand-500;
+        @apply outline-2 outline-offset-2 outline-brand-600;
     }
     @media (prefers-reduced-motion: reduce) {
         html {
@@ -140,13 +156,16 @@
         @apply rounded-lg px-3 py-1.5 text-xs;
     }
     .btn-primary {
-        @apply bg-brand-600 text-white shadow-[0_8px_20px_-8px_rgb(91_69_242/0.7)] hover:bg-brand-700 active:bg-brand-800;
+        @apply bg-lemon-400 text-ink-950 shadow-pop ring-1 ring-lemon-500/60 ring-inset hover:bg-lemon-300 active:bg-lemon-500;
+    }
+    .btn-leaf {
+        @apply bg-brand-600 text-white shadow-[0_8px_20px_-8px_rgb(39_138_59/0.6)] hover:bg-brand-700 active:bg-brand-800;
     }
     .btn-accent {
         @apply bg-accent-500 text-white shadow-[0_8px_20px_-8px_rgb(255_92_77/0.7)] hover:bg-accent-600;
     }
     .btn-dark {
-        @apply bg-ink-900 text-white hover:bg-ink-800;
+        @apply bg-ink-900 text-cream hover:bg-ink-800;
     }
     .btn-light {
         @apply bg-white text-ink-900 ring-1 ring-ink-200 hover:bg-ink-50 hover:ring-ink-300;
@@ -158,7 +177,7 @@
         @apply bg-red-600 text-white hover:bg-red-700;
     }
     .btn-white {
-        @apply bg-white text-brand-700 hover:bg-brand-50;
+        @apply bg-white text-ink-900 hover:bg-lemon-50;
     }
 
     /* Forms ------------------------------------------------------------------ */
@@ -183,23 +202,27 @@
 
     /* Surfaces --------------------------------------------------------------- */
     .card {
-        @apply rounded-2xl bg-white shadow-soft ring-1 ring-ink-100;
+        @apply rounded-3xl bg-white shadow-soft ring-1 ring-ink-100;
     }
     .badge {
         @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap;
     }
     .eyebrow {
-        @apply inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold tracking-wide text-brand-700 uppercase ring-1 ring-brand-100;
+        @apply inline-flex items-center gap-2 rounded-full bg-lemon-100 px-3 py-1 text-xs font-bold tracking-wide text-ink-800 uppercase ring-1 ring-lemon-300;
     }
     /* The number of a step in a list of instructions */
     .step {
-        @apply grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-extrabold text-brand-700 ring-1 ring-brand-100;
+        @apply grid size-7 shrink-0 place-items-center rounded-full bg-lemon-200 text-xs font-extrabold text-ink-900 ring-1 ring-lemon-300;
     }
     .live-dot {
         @apply inline-block size-2 animate-pulse-dot rounded-full bg-accent-500;
     }
+    /* A word marked as with a lemon highlighter (it was a gradient: yellow text would not read on white) */
     .text-gradient {
-        @apply bg-gradient-to-r from-brand-600 via-brand-500 to-accent-500 bg-clip-text text-transparent;
+        background-image: linear-gradient(transparent 58%, var(--color-lemon-300) 58%, var(--color-lemon-300) 92%, transparent 92%);
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
+        padding-inline: 0.12em;
     }
     .container-page {
         @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;

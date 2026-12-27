@@ -310,9 +310,9 @@
         if (!e.status) {
             message = 'The connection dropped while uploading' + at + '. Check the internet connection.' + again;
         } else if (e.status === 401 || e.status === 419) {
-            message = 'Your Meetly sign-in expired while uploading' + at + '. Sign in again in another tab.' + again;
+            message = 'Your LemonJuice sign-in expired while uploading' + at + '. Sign in again in another tab.' + again;
         } else if (e.status >= 500 || e.status === 429 || e.status === 408) {
-            message = 'Meetly’s storage did not answer while uploading' + at + ' (' + String(e.message || e.status).replace(/\.$/, '') + '). Wait a minute.' + again;
+            message = 'LemonJuice’s storage did not answer while uploading' + at + ' (' + String(e.message || e.status).replace(/\.$/, '') + '). Wait a minute.' + again;
         } else {
             return e; // the server's own words (the library is full, the file is too big...)
         }

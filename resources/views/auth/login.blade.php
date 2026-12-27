@@ -1,4 +1,4 @@
-<x-layouts.auth title="Log in" description="Log in to Meetly to start or schedule a meeting, open your recordings and manage your plan.">
+<x-layouts.auth title="Log in" description="Log in to LemonJuice to start or schedule a meeting, open your recordings and manage your plan.">
     <h1 class="text-3xl font-extrabold tracking-tight text-ink-900">Welcome back</h1>
     <p class="mt-2 text-ink-600">Log in to start a meeting or open your recordings.</p>
 
@@ -40,5 +40,5 @@
     <div class="mt-8 rounded-2xl bg-ink-50 p-4 text-center text-sm text-ink-700 ring-1 ring-ink-100">
         Joining someone's meeting? You don't need an account — <a href="{{ route('join') }}" class="font-bold text-brand-700 hover:underline">enter the meeting code</a>.
     </div>
-    <p class="mt-6 text-center text-sm text-ink-600">New to Meetly? <a href="{{ route('register') }}" class="font-bold text-brand-700 hover:underline">Create a free account</a></p>
+    <p class="mt-6 text-center text-sm text-ink-600">New to LemonJuice? <a href="{{ route('register') }}" class="font-bold text-brand-700 hover:underline">Create a free account</a></p>
 </x-layouts.auth>

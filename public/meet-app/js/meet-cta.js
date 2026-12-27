@@ -46,7 +46,7 @@
         like: { label: 'Like', icon: 'bx-like', colour: '#1a73e8', min: 5, dur: 7, pos: 'bl' },
         comment: { label: 'Comment', icon: 'bx-comment-dots', colour: '#14b8a6', min: 5, dur: 8, pos: 'bl' },
         follow: { label: 'Follow us', icon: 'bx-user-plus', colour: '#d62976', min: 5, dur: 9, pos: 'br' },
-        website: { label: 'Website', icon: 'bx-globe', colour: '#6e5bff', min: 5, dur: 8, pos: 'bc' },
+        website: { label: 'Website', icon: 'bx-globe', colour: '#2f9e44', min: 5, dur: 8, pos: 'bc' },
         custom: { label: 'Your own', icon: 'bx-star', colour: '#f59e0b', min: 5, dur: 8, pos: 'bl' },
     };
     const NETS = {
@@ -59,7 +59,7 @@
         twitch: ['Twitch', '#9146ff'],
         spotify: ['Spotify', '#1db954'],
         podcasts: ['Apple Podcasts', '#a23fd6'],
-        web: ['Website', '#6e5bff'],
+        web: ['Website', '#2f9e44'],
     };
     const POS = [['bl', 'Bottom left'], ['bc', 'Bottom centre'], ['br', 'Bottom right'], ['tl', 'Top left'], ['tc', 'Top centre'], ['tr', 'Top right'], ['c', 'Centre']];
     const SIZES = { s: 0.8, m: 1, l: 1.25 };
@@ -147,18 +147,18 @@
         const n = parseInt(m[1], 16);
         const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
         const l = 0.2126 * lin((n >> 16 & 255) / 255) + 0.7152 * lin((n >> 8 & 255) / 255) + 0.0722 * lin((n & 255) / 255);
-        return l > 0.45 ? '#0f1024' : '#ffffff';
+        return l > 0.45 ? '#1c1d16' : '#ffffff';
     }
     function palette(look) {
-        const b = Meet.brandColors ? Meet.brandColors() : { primary: '#6e5bff', accent: '#ff5c4d' };
-        const primary = b.primary || '#6e5bff';
-        if (look === 'dark') return { card: 'rgba(17,19,40,0.95)', ink: '#ffffff', sub: '#b4b8d6', soft: 'rgba(255,255,255,0.12)', accent: primary, accentText: '#ffffff', primary, onPrimary: inkOn(primary), edge: 'rgba(255,255,255,0.10)', doneBg: '#363a58', doneInk: '#ffffff', webTile: primary };
+        const b = Meet.brandColors ? Meet.brandColors() : { primary: '#ffd43b', accent: '#ff5c4d' };
+        const primary = b.primary || '#ffd43b';
+        if (look === 'dark') return { card: 'rgba(26,27,20,0.95)', ink: '#ffffff', sub: '#c3c1ad', soft: 'rgba(255,255,255,0.12)', accent: primary, accentText: '#ffffff', primary, onPrimary: inkOn(primary), edge: 'rgba(255,255,255,0.10)', doneBg: '#3e3f33', doneInk: '#ffffff', webTile: primary };
         if (look === 'brand') {
             const ink = inkOn(primary);
             const dark = ink !== '#ffffff';
-            return { card: primary, ink, sub: dark ? 'rgba(15,16,36,0.72)' : 'rgba(255,255,255,0.82)', soft: dark ? 'rgba(15,16,36,0.10)' : 'rgba(255,255,255,0.20)', accent: ink, accentText: ink, primary: dark ? '#0f1024' : '#ffffff', onPrimary: dark ? '#ffffff' : primary, edge: 'rgba(255,255,255,0.18)', doneBg: '#ffffff', doneInk: '#0f1024', webTile: '#0f1024' };
+            return { card: primary, ink, sub: dark ? 'rgba(28,29,22,0.72)' : 'rgba(255,255,255,0.82)', soft: dark ? 'rgba(28,29,22,0.10)' : 'rgba(255,255,255,0.20)', accent: ink, accentText: ink, primary: dark ? '#1c1d16' : '#ffffff', onPrimary: dark ? '#ffffff' : primary, edge: 'rgba(255,255,255,0.18)', doneBg: '#ffffff', doneInk: '#1c1d16', webTile: '#1c1d16' };
         }
-        return { card: '#ffffff', ink: '#0f1024', sub: '#5f6590', soft: '#eef0f7', accent: primary, accentText: primary, primary, onPrimary: inkOn(primary), edge: 'rgba(15,16,36,0.06)', doneBg: '#e6e8f0', doneInk: '#0f1024', webTile: primary };
+        return { card: '#ffffff', ink: '#1c1d16', sub: '#6f6c5a', soft: '#efefe5', accent: primary, accentText: primary, primary, onPrimary: inkOn(primary), edge: 'rgba(28,29,22,0.06)', doneBg: '#e6e5da', doneInk: '#1c1d16', webTile: primary };
     }
     function fit(g, text, max) {
         text = String(text || '');
@@ -259,7 +259,7 @@
         g.fill();
         g.restore();
         if (b.bg === P.card) {
-            g.strokeStyle = 'rgba(15,16,36,0.10)';
+            g.strokeStyle = 'rgba(28,29,22,0.10)';
             g.lineWidth = 1;
             g.stroke();
         }

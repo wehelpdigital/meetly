@@ -37,12 +37,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="theme-color" content="#0c0d1c">
+    <meta name="theme-color" content="#11120d">
     <title>Video editor · {{ config('app.name') }}</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
     <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
     <link rel="stylesheet" href="{{ $fontsUrl }}">
+    <link href="https://fonts.bunny.net/css?family=outfit:400,500,600,700,800&display=swap" rel="stylesheet">{{-- LemonJuice.io type --}}
     <link rel="stylesheet" href="{{ $v('studio-app/css/studio-editor.css') }}">
     <link rel="stylesheet" href="{{ $v('studio-app/css/studio-decks.css') }}">
     <script src="{{ $v('meet-app/js/meet-choices.js') }}" defer></script>{{-- every dropdown opens a window of its choices --}}

@@ -383,7 +383,7 @@
             card('open');
             const conn = await ADB.connect(device, {
                 signal: ctl.signal,
-                name: 'Meetly@' + location.hostname,
+                name: 'LemonJuice@' + location.hostname,
                 onAuth: () => {
                     card('allow');
                     authTimer = setTimeout(() => {

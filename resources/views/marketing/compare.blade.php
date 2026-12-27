@@ -7,11 +7,11 @@
     $maxWebinar = $webinar['maxPeople'];
     $offer = WebinarTime::offer();
     $onFree = Plans::peopleLabel($free['maxParticipants']) . ', ' . lcfirst(Plans::monthlyLabel($free['monthlyMinutes']));
-    $columns = ['meetly' => 'Meetly', 'zoom' => 'Zoom Workplace', 'meet' => 'Google Meet', 'teams' => 'Microsoft Teams', 'messenger' => 'Messenger'];
+    $columns = ['meetly' => 'LemonJuice', 'zoom' => 'Zoom Workplace', 'meet' => 'Google Meet', 'teams' => 'Microsoft Teams', 'messenger' => 'Messenger'];
     $rows = [
         [
             'label' => 'Free plan',
-            'meetly' => $onFree . ', no cut-off in the middle of a call. <strong>Studio, recording, webinars, join forms and booking pages included</strong>; a small Meetly mark on meetings and recordings. Live streaming comes with ' . $starter['name'] . ' (' . Plans::money($starter['price']) . '/month)',
+            'meetly' => $onFree . ', no cut-off in the middle of a call. <strong>Studio, recording, webinars, join forms and booking pages included</strong>; a small LemonJuice mark on meetings and recordings. Live streaming comes with ' . $starter['name'] . ' (' . Plans::money($starter['price']) . '/month)',
             'zoom' => 'Basic: up to 100 participants, 40 min per meeting',
             'meet' => 'Up to 100 participants; 60 min when 3+ people join (1:1 calls up to 24 h)',
             'teams' => 'Teams (free): up to 100 participants for 60 min; for personal use',
@@ -59,7 +59,7 @@
         ],
         [
             'label' => 'Recording',
-            'meetly' => '<strong>Every plan</strong>, in the browser, with studio effects. Saved as an MP4 on your own computer, not in the cloud; a small Meetly mark on ' . $free['name'],
+            'meetly' => '<strong>Every plan</strong>, in the browser, with studio effects. Saved as an MP4 on your own computer, not in the cloud; a small LemonJuice mark on ' . $free['name'],
             'zoom' => 'Basic: local only. Pro: local + 10 GB cloud',
             'meet' => 'Business Standard and up',
             'teams' => 'Teams Essentials includes recordings and transcripts',
@@ -183,22 +183,22 @@
     ];
 @endphp
 <x-layouts.marketing
-    title="Meetly vs Zoom, Google Meet, Teams & Messenger"
-    description="A fair comparison of Meetly with Zoom, Google Meet, Teams and Messenger: prices, webinars, recording, a studio, whiteboard, branding and booking pages."
+    title="LemonJuice.io vs Zoom, Google Meet, Teams & Messenger"
+    description="A fair comparison of LemonJuice with Zoom, Google Meet, Teams and Messenger: prices, webinars, recording, a studio, whiteboard, branding and booking pages."
     :canonical="route('compare')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Compare" eyebrow="Compare"
-        title="Meetly vs Zoom, Google Meet, Teams and Messenger"
-        lead="Looking for a cheap Zoom alternative in the Philippines? Here is an honest side-by-side: where Meetly is ahead, and where the big names are stronger.">
+        title="LemonJuice vs Zoom, Google Meet, Teams and Messenger"
+        lead="Looking for a cheap Zoom alternative in the Philippines? Here is an honest side-by-side: where LemonJuice is ahead, and where the big names are stronger.">
         <a href="#table" class="btn btn-lg btn-primary">See the comparison <x-lucide-arrow-down class="size-5" /></a>
-        <a href="{{ route('pricing') }}" class="btn btn-lg btn-light">Meetly pricing</a>
+        <a href="{{ route('pricing') }}" class="btn btn-lg btn-light">LemonJuice pricing</a>
     </x-marketing.page-hero>
 
-    {{-- Where Meetly wins --}}
+    {{-- Where LemonJuice wins --}}
     <section class="pb-8" aria-labelledby="wins-title">
         <div class="container-page">
-            <h2 id="wins-title" class="sr-only">Where Meetly is ahead</h2>
+            <h2 id="wins-title" class="sr-only">Where LemonJuice is ahead</h2>
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
                     ['coins', 'Priced in pesos', Plans::money($starter['price']) . ' a month for unlimited meetings of up to ' . $starter['maxParticipants'] . ' people, and ' . $offer . ' of webinars for up to ' . $maxWebinar . '.'],
@@ -224,7 +224,7 @@
             <p class="mt-6 text-center text-xs font-semibold text-ink-500 md:hidden">Swipe the table sideways to see every app <x-lucide-arrow-right class="inline size-3.5" /></p>
             <div class="mt-6 overflow-x-auto rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 md:mt-12">
                 <table class="w-full min-w-[66rem] text-left text-sm">
-                    <caption class="sr-only">Meetly compared with Zoom Workplace, Google Meet, Microsoft Teams and Messenger</caption>
+                    <caption class="sr-only">LemonJuice compared with Zoom Workplace, Google Meet, Microsoft Teams and Messenger</caption>
                     <thead>
                         <tr class="border-b border-ink-100">
                             <th scope="col" class="sticky left-0 z-10 w-32 bg-white px-4 py-5 text-xs font-bold tracking-wide text-ink-500 uppercase sm:w-44 sm:px-5">What we compared</th>
@@ -238,7 +238,7 @@
                     <tbody class="divide-y divide-ink-100">
                         @foreach ($rows as $row)
                             <tr class="align-top">
-                                <th scope="row" class="sticky left-0 z-10 bg-white px-4 py-4 font-bold text-ink-900 shadow-[1px_0_0_rgb(15_16_36/0.06)] sm:px-5">{{ $row['label'] }}</th>
+                                <th scope="row" class="sticky left-0 z-10 bg-white px-4 py-4 font-bold text-ink-900 shadow-[1px_0_0_rgb(28_29_22/0.06)] sm:px-5">{{ $row['label'] }}</th>
                                 @foreach ($columns as $key => $name)
                                     <td class="px-5 py-4 leading-6 {{ $key === 'meetly' ? 'bg-brand-50 text-ink-800 [&_strong]:text-brand-800' : 'text-ink-600' }}">{!! $row[$key] !!}</td>
                                 @endforeach
@@ -259,7 +259,7 @@
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Being fair" id="fair-title"
                 title="Where the others are stronger"
-                lead="We would rather you pick the right tool than the wrong one. Here is where Zoom, Meet, Teams and Messenger beat Meetly today." />
+                lead="We would rather you pick the right tool than the wrong one. Here is where Zoom, Meet, Teams and Messenger beat LemonJuice today." />
             <div class="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2">
                 @foreach ([
                     ['Zoom Workplace', 'Much bigger meetings (300 on Business, up to 1,000 with the Large Meetings add-on), webinars, phone dial-in, breakout rooms, whiteboards and desktop apps.'],
@@ -274,8 +274,8 @@
                 @endforeach
             </div>
             <div class="mt-5 rounded-3xl bg-ink-950 p-6 text-white sm:p-8">
-                <h3 class="text-lg font-extrabold">And Meetly's own limits</h3>
-                <p class="mt-2 leading-7 text-ink-300">Meetly is a new product. It runs in the browser rather than as a desktop app, and meetings top out at {{ $starter['maxParticipants'] }} people and webinars at {{ $maxWebinar }}, where {{ WebinarStage::SEATS }} people talk at a time. Our {{ $free['name'] }} plan is for {{ $onFree }}; the free plans of Zoom, Google Meet and Teams let up to 100 people in. If you need free group calls, a meeting where 50 people talk, town halls of 1,000 or a dial-in phone number, one of the tools above is the better choice. If you meet in small groups, run webinars of up to {{ $maxWebinar }} and want great-looking recordings for less, try Meetly.</p>
+                <h3 class="text-lg font-extrabold">And LemonJuice's own limits</h3>
+                <p class="mt-2 leading-7 text-ink-300">LemonJuice is a new product. It runs in the browser rather than as a desktop app, and meetings top out at {{ $starter['maxParticipants'] }} people and webinars at {{ $maxWebinar }}, where {{ WebinarStage::SEATS }} people talk at a time. Our {{ $free['name'] }} plan is for {{ $onFree }}; the free plans of Zoom, Google Meet and Teams let up to 100 people in. If you need free group calls, a meeting where 50 people talk, town halls of 1,000 or a dial-in phone number, one of the tools above is the better choice. If you meet in small groups, run webinars of up to {{ $maxWebinar }} and want great-looking recordings for less, try LemonJuice.</p>
             </div>
         </div>
     </section>
@@ -287,7 +287,7 @@
         <div class="container-page">
             <div class="rounded-3xl bg-ink-50 p-6 ring-1 ring-ink-100 sm:p-8">
                 <h2 id="sources-title" class="text-base font-extrabold text-ink-900">Sources</h2>
-                <p class="mt-1 text-xs text-ink-500">Checked on 8 December 2026. Product names and trademarks belong to their owners; Meetly is not affiliated with them.</p>
+                <p class="mt-1 text-xs text-ink-500">Checked on 8 December 2026. Product names and trademarks belong to their owners; LemonJuice is not affiliated with them.</p>
                 <ul class="mt-4 grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
                     @foreach ($sources as [$label, $url])
                         <li><a href="{{ $url }}" rel="nofollow noopener" target="_blank" class="inline-flex items-start gap-1.5 text-ink-600 hover:text-brand-700"><x-lucide-external-link class="mt-0.5 size-3.5 shrink-0" /> {{ $label }}</a></li>

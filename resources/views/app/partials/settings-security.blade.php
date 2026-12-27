@@ -19,7 +19,7 @@
                     <button type="button" class="btn btn-light btn-sm" x-on:click="navigator.clipboard.writeText(codes.join('\n')).then(() => { copied = true; setTimeout(() => copied = false, 2000) })">
                         <x-lucide-copy class="size-4" /> <span x-text="copied ? 'Copied' : 'Copy them'">Copy them</span>
                     </button>
-                    <a class="btn btn-light btn-sm" download="meetly-recovery-codes.txt" :href="'data:text/plain;charset=utf-8,' + encodeURIComponent('Meetly recovery codes for {{ $user->email }}\n\n' + codes.join('\n'))">
+                    <a class="btn btn-light btn-sm" download="meetly-recovery-codes.txt" :href="'data:text/plain;charset=utf-8,' + encodeURIComponent('LemonJuice recovery codes for {{ $user->email }}\n\n' + codes.join('\n'))">
                         <x-lucide-download class="size-4" /> Download
                     </a>
                 </div>
@@ -33,7 +33,7 @@
                 <h2 class="flex items-center gap-2 text-lg font-bold text-ink-900">Two-step sign-in
                     @if ($on)<x-ui.badge color="green">On</x-ui.badge>@else<x-ui.badge color="gray">Off</x-ui.badge>@endif
                 </h2>
-                <p class="mt-1 max-w-2xl text-sm text-ink-600">After your password, Meetly asks for a 6-digit code from your phone or your e-mail. Someone who learns your password still can't get in. Good for paid accounts.</p>
+                <p class="mt-1 max-w-2xl text-sm text-ink-600">After your password, LemonJuice asks for a 6-digit code from your phone or your e-mail. Someone who learns your password still can't get in. Good for paid accounts.</p>
             </div>
         </div>
 
@@ -43,7 +43,7 @@
                 @if ($security['appOn'])<x-ui.badge color="green">On</x-ui.badge>@endif
             </h3>
             @if ($security['appOn'])
-                <p class="mt-1 text-sm text-ink-600">Your app makes a new code every 30 seconds. Meetly asks for it when you sign in.</p>
+                <p class="mt-1 text-sm text-ink-600">Your app makes a new code every 30 seconds. LemonJuice asks for it when you sign in.</p>
                 <div x-data="{ open: @js($errors->getBag('off-app')->any()) }" class="mt-4">
                     <button type="button" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50" x-show="!open" x-on:click="open = true"><x-lucide-trash-2 class="size-4" /> Remove the app</button>
                     <form method="POST" action="{{ route('security.app.destroy') }}" class="flex flex-wrap items-end gap-3" x-show="open" x-cloak>
@@ -66,7 +66,7 @@
                         </p>
                         <form method="POST" action="{{ route('security.app.confirm') }}" class="space-y-3">
                             @csrf @method('PUT')
-                            <p><b class="text-ink-900">2.</b> Type the 6-digit code the app shows for Meetly.</p>
+                            <p><b class="text-ink-900">2.</b> Type the 6-digit code the app shows for LemonJuice.</p>
                             <div class="flex flex-wrap items-start gap-3">
                                 <x-ui.input name="code" id="app-code" bag="app" required inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="123456" class="w-40" />
                                 @include('app.partials.security-password', ['bag' => 'app', 'class' => 'w-56'])
@@ -135,7 +135,7 @@
                 @if ($security['googleLinked'])<x-ui.badge color="green">Linked</x-ui.badge>@endif
             </h2>
             @if ($security['googleLinked'])
-                <p class="mt-1 text-sm text-ink-600">Your Google account signs in to Meetly in one click{{ $on ? ', then Meetly asks for your code' : '' }}.</p>
+                <p class="mt-1 text-sm text-ink-600">Your Google account signs in to LemonJuice in one click{{ $on ? ', then LemonJuice asks for your code' : '' }}.</p>
                 @if ($user->password_unset)
                     <p class="mt-3 text-sm text-ink-600">To stop using Google, first <a href="#password" x-on:click="tab = 'password'" class="font-semibold text-brand-700 hover:underline">choose a password</a>.</p>
                 @else

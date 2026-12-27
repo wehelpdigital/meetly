@@ -8,16 +8,18 @@
     $offer = WebinarTime::offer();
 @endphp
 <x-layouts.marketing
-    title="Meetly — Video Meeting App Philippines, Zoom Alternative"
+    title="LemonJuice.io — Video Meetings Philippines, Zoom Alternative"
     description="Zoom-style video meetings, better and cheaper: live studio effects, webinars and browser recording. Free for 1-on-1 calls. Pay with GCash or PayPal."
     :canonical="route('home')"
     :schema="$schema">
 
     {{-- Hero --}}
     <section class="relative isolate overflow-hidden">
-        <div aria-hidden="true" class="absolute inset-0 -z-20 bg-gradient-to-b from-brand-50 via-white to-white"></div>
-        <div aria-hidden="true" class="absolute inset-0 -z-10 bg-[radial-gradient(rgb(110_91_255/0.10)_1px,transparent_1px)] [mask-image:linear-gradient(to_bottom,black_20%,transparent_70%)] bg-[size:22px_22px]"></div>
-        <div aria-hidden="true" class="absolute -top-40 left-1/2 -z-10 h-[36rem] w-[64rem] -translate-x-1/2 rounded-full bg-gradient-to-tr from-brand-300/40 via-brand-100/50 to-accent-200/40 blur-3xl"></div>
+        <div aria-hidden="true" class="absolute inset-0 -z-20 bg-gradient-to-b from-lemon-100/70 via-cream to-cream"></div>
+        <x-brand.slice class="absolute -top-24 -left-28 -z-10 size-72 rotate-12 opacity-90 sm:size-96 lg:-left-20" />
+        <x-brand.slice class="absolute top-56 -right-24 -z-10 hidden size-56 -rotate-12 opacity-80 md:block lg:size-72" />
+        <div aria-hidden="true" class="absolute inset-0 -z-10 bg-[radial-gradient(rgb(201_138_0/0.14)_1px,transparent_1px)] [mask-image:linear-gradient(to_bottom,black_20%,transparent_70%)] bg-[size:22px_22px]"></div>
+        <div aria-hidden="true" class="absolute -top-40 left-1/2 -z-10 h-[36rem] w-[64rem] -translate-x-1/2 rounded-full bg-gradient-to-tr from-lemon-300/50 via-lemon-100/60 to-brand-100/50 blur-3xl"></div>
 
         <div class="container-page pt-10 pb-16 sm:pt-16 lg:pt-20 lg:pb-24">
             <div class="mx-auto max-w-4xl text-center">
@@ -28,10 +30,10 @@
                 </a>
                 <h1 class="mt-7 text-[2.6rem] leading-[1.04] font-extrabold tracking-[-0.035em] text-balance text-ink-900 sm:text-6xl lg:text-7xl">
                     Zoom-style meetings.
-                    <span class="text-gradient block pb-1">Better, cheaper, easier.</span>
+                    <span class="block pb-1"><span class="text-gradient">Better, cheaper, easier.</span></span>
                 </h1>
                 <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-pretty text-ink-600 sm:text-xl">
-                    Meetly is the video meeting app made for the Philippines. Host HD calls and webinars with a live studio, and record the show straight to your computer.
+                    LemonJuice is the video meeting app made for the Philippines. Host HD calls and webinars with a live studio, and record the show straight to your computer.
                     Free for 1-on-1 calls with the studio and recording included, {{ Plans::money($starter['price']) }}/month for up to {{ $starter['maxParticipants'] }} people.
                 </p>
                 <div class="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
@@ -56,7 +58,7 @@
     </section>
 
     {{-- Works on --}}
-    <section class="border-y border-ink-100 bg-ink-50/50" aria-label="Where Meetly works">
+    <section class="border-y border-lemon-200/70 bg-lemon-50" aria-label="Where LemonJuice works">
         <div class="container-page flex flex-col items-center justify-between gap-5 py-7 text-sm font-semibold text-ink-600 md:flex-row">
             <p class="text-ink-500">Runs in the browser you already have</p>
             <ul class="flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
@@ -68,22 +70,22 @@
         </div>
     </section>
 
-    {{-- Why Meetly --}}
+    {{-- Why LemonJuice --}}
     <section class="py-20 sm:py-28" aria-labelledby="why-title">
         <div class="container-page">
-            <x-marketing.section-heading eyebrow="Why Meetly" id="why-title"
+            <x-marketing.section-heading eyebrow="Why LemonJuice" id="why-title"
                 title="Everything you like about Zoom. <span class='text-gradient'>Plus a studio.</span>"
                 lead="We kept what works: HD video, screen sharing and chat. Then we added what's missing: a live studio, webinars and recording in the browser, priced in pesos." />
 
             <div class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3">
                 <article class="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
-                    <span class="grid size-12 place-items-center rounded-2xl bg-brand-600 text-white shadow-glow"><x-lucide-wand-sparkles class="size-6" /></span>
+                    <span class="grid size-12 place-items-center rounded-2xl bg-lemon-400 text-ink-950 shadow-glow"><x-lucide-wand-sparkles class="size-6" /></span>
                     <h3 class="mt-6 text-2xl font-extrabold tracking-tight text-ink-900">Better</h3>
                     <p class="mt-3 leading-7 text-ink-600">Every meeting has a live studio: layouts, lower thirds, banners, music and effects. The recording looks exactly like the meeting, and it is saved on your own computer.</p>
                     <a href="{{ route('studio') }}" class="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:gap-2.5">Meet the Live Studio <x-lucide-arrow-right class="size-4" /></a>
                 </article>
                 <article class="group relative overflow-hidden rounded-3xl bg-ink-950 p-7 text-white shadow-lift sm:p-8">
-                    <div aria-hidden="true" class="absolute -top-20 -right-16 size-56 rounded-full bg-accent-500/30 blur-3xl"></div>
+                    <div aria-hidden="true" class="absolute -top-20 -right-16 size-56 rounded-full bg-lemon-400/25 blur-3xl"></div>
                     <span class="relative grid size-12 place-items-center rounded-2xl bg-accent-500 text-white"><x-lucide-coins class="size-6" /></span>
                     <h3 class="relative mt-6 text-2xl font-extrabold tracking-tight">Cheaper</h3>
                     <p class="relative mt-3 leading-7 text-ink-300">Free for 1-on-1 meetings, {{ lcfirst(Plans::monthlyLabel($free['monthlyMinutes'])) }}. {{ Plans::money($starter['price']) }} a month (about {{ $perDay }} a day) for unlimited meetings of up to {{ $starter['maxParticipants'] }} people. The studio, recording and webinars are on both; live streaming comes with {{ $starter['name'] }}. Only the host needs a plan; guests join free. Pay with GCash or PayPal, and nothing renews by itself.</p>
@@ -109,10 +111,10 @@
             <div class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-6">
                 {{-- Live Studio --}}
                 <article class="relative overflow-hidden rounded-3xl bg-ink-950 p-7 text-white shadow-lift sm:p-9 lg:col-span-4">
-                    <div aria-hidden="true" class="absolute -bottom-24 -left-20 size-72 rounded-full bg-brand-600/40 blur-3xl"></div>
+                    <div aria-hidden="true" class="absolute -bottom-24 -left-20 size-72 rounded-full bg-lemon-400/25 blur-3xl"></div>
                     <div class="relative grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center">
                         <div>
-                            <p class="flex items-center gap-2 text-sm font-bold text-brand-300"><x-lucide-wand-sparkles class="size-4" /> Live Studio</p>
+                            <p class="flex items-center gap-2 text-sm font-bold text-lemon-300"><x-lucide-wand-sparkles class="size-4" /> Live Studio</p>
                             <h3 class="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">Replace OBS, right in the call</h3>
                             <p class="mt-3 leading-7 text-ink-300">Scenes, sources, layers and an audio mixer inside the meeting. No streaming software, no virtual camera. Everything is recorded exactly as you see it.</p>
                             <ul class="mt-5 flex flex-wrap gap-2 text-xs font-semibold">
@@ -127,7 +129,7 @@
                                 <span class="w-1.5 bg-accent-500"></span>
                                 <div class="bg-gradient-to-r from-brand-700 to-brand-500 px-3 py-1.5">
                                     <p class="text-xs font-extrabold">Ep. 12 · Kwentuhan</p>
-                                    <p class="text-[10px] font-semibold text-brand-100">Live with Bea & Carla</p>
+                                    <p class="text-[10px] font-semibold text-lemon-100">Live with Bea & Carla</p>
                                 </div>
                             </div>
                             <span class="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-accent-500 px-2 py-0.5 text-[10px] font-extrabold tracking-wider"><span class="size-1.5 animate-pulse-dot rounded-full bg-white"></span> REC</span>
@@ -137,7 +139,7 @@
 
                 {{-- HD meetings --}}
                 <article class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8 lg:col-span-2">
-                    <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-lucide-video class="size-5" /></span>
+                    <span class="grid size-11 place-items-center rounded-2xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-lucide-video class="size-5" /></span>
                     <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">HD meetings</h3>
                     <p class="mt-2 leading-7 text-ink-600">Crisp video for up to {{ $starter['maxParticipants'] }} people, with all the basics built in and no cut-off in the middle of a call.</p>
                     <ul class="mt-5 space-y-2.5 text-sm font-medium text-ink-700">
@@ -153,10 +155,10 @@
                         <div>
                             <span class="grid size-11 place-items-center rounded-2xl bg-accent-50 text-accent-600 ring-1 ring-accent-100"><x-lucide-circle-dot class="size-5" /></span>
                             <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">Recording in the browser</h3>
-                            <p class="mt-2 leading-7 text-ink-600">Press record and Meetly captures the stage exactly as everyone sees it, with every voice, the music and the effects. It is written to a folder you choose on your computer as it records, so a closed tab costs you seconds, not the whole meeting. Meetly never uploads it.</p>
+                            <p class="mt-2 leading-7 text-ink-600">Press record and LemonJuice captures the stage exactly as everyone sees it, with every voice, the music and the effects. It is written to a folder you choose on your computer as it records, so a closed tab costs you seconds, not the whole meeting. LemonJuice never uploads it.</p>
                         </div>
                         <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100" aria-hidden="true">
-                            <p class="flex items-center gap-2 text-xs font-semibold text-ink-500"><x-lucide-folder-open class="size-4 text-brand-600" /> Videos › Meetly</p>
+                            <p class="flex items-center gap-2 text-xs font-semibold text-ink-500"><x-lucide-folder-open class="size-4 text-brand-600" /> Videos › LemonJuice</p>
                             <ul class="mt-3 space-y-2">
                                 @foreach ([['Q4 kick-off 14.05.mp4', '1 hr 12 min · 1.4 GB'], ['Kwentuhan ep. 12 19.30.mp4', '42 min · 860 MB']] as [$file, $meta])
                                     <li class="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-ink-100">
@@ -192,8 +194,8 @@
 
     {{-- Webinars --}}
     <section id="webinars" class="relative isolate overflow-hidden bg-ink-950 py-20 text-white sm:py-28" aria-labelledby="webinars-title">
-        <div aria-hidden="true" class="absolute -top-32 -left-24 -z-10 size-[30rem] rounded-full bg-brand-600/30 blur-3xl"></div>
-        <div aria-hidden="true" class="absolute -right-24 -bottom-40 -z-10 size-[26rem] rounded-full bg-accent-500/20 blur-3xl"></div>
+        <div aria-hidden="true" class="absolute -top-32 -left-24 -z-10 size-[30rem] rounded-full bg-lemon-400/20 blur-3xl"></div>
+        <div aria-hidden="true" class="absolute -right-24 -bottom-40 -z-10 size-[26rem] rounded-full bg-lemon-400/15 blur-3xl"></div>
         <div class="container-page grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
             <div>
                 <x-marketing.section-heading dark align="left" eyebrow="Webinars" id="webinars-title"
@@ -212,7 +214,7 @@
                     ['message-square', 'An audience that talks back', 'The audience watches a few seconds behind, with chat and reactions, and no microphones getting in the way.'],
                 ] as [$icon, $title, $text])
                     <li class="rounded-3xl bg-white/5 p-6 ring-1 ring-white/10">
-                        <x-dynamic-component :component="'lucide-' . $icon" class="size-6 text-brand-300" />
+                        <x-dynamic-component :component="'lucide-' . $icon" class="size-6 text-lemon-300" />
                         <h3 class="mt-4 font-extrabold">{{ $title }}</h3>
                         <p class="mt-1.5 text-sm leading-6 text-ink-300">{{ $text }}</p>
                     </li>
@@ -226,14 +228,14 @@
         <div class="container-page">
             <x-marketing.section-heading eyebrow="How it works" id="how-title" title="From sign-up to your first meeting in a minute" />
             <ol class="relative mt-14 grid grid-cols-1 gap-6 md:grid-cols-3">
-                <div aria-hidden="true" class="absolute top-8 right-[16%] left-[16%] hidden h-px bg-gradient-to-r from-brand-200 via-brand-400 to-brand-200 md:block"></div>
+                <div aria-hidden="true" class="absolute top-8 right-[16%] left-[16%] hidden h-px bg-gradient-to-r from-lemon-200 via-lemon-500 to-lemon-200 md:block"></div>
                 @foreach ([
                     ['user-plus', 'Create your free account', 'Sign up with your e-mail. No card, nothing to download.'],
                     ['send', 'Start a meeting, share the link', 'Start now or schedule for later. Guests join from the link on any device.'],
                     ['clapperboard', 'Go live and record', 'Turn on the studio, pick a scene and hit record. The video is saved on your computer.'],
                 ] as $i => [$icon, $title, $text])
                     <li class="relative rounded-3xl bg-white p-7 text-center shadow-soft ring-1 ring-ink-100">
-                        <span class="relative mx-auto grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow">
+                        <span class="relative mx-auto grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-lemon-300 to-lemon-500 text-ink-950 shadow-glow">
                             <x-dynamic-component :component="'lucide-' . $icon" class="size-7" />
                             <span class="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full bg-accent-500 text-xs font-extrabold text-white ring-4 ring-white">{{ $i + 1 }}</span>
                         </span>
@@ -250,17 +252,17 @@
         <div class="container-page grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-center">
             <div>
                 <x-marketing.section-heading dark align="left" eyebrow="Compare" id="compare-title"
-                    title="A fair look at Meetly vs Zoom and Google Meet"
+                    title="A fair look at LemonJuice vs Zoom and Google Meet"
                     lead="Zoom and Meet are great tools. Their free plans hold more people than ours. Ours has no 40-minute cut-off like Zoom's and leaves no feature out, and {{ $starter['name'] }} is cheaper for small groups. Here is how the plans compare." />
                 <a href="{{ route('compare') }}" class="btn btn-lg btn-white mt-8">See the full comparison <x-lucide-arrow-right class="size-5" /></a>
             </div>
             <div class="overflow-x-auto rounded-3xl bg-white/5 ring-1 ring-white/10">
                 <table class="w-full min-w-[34rem] text-left text-sm">
-                    <caption class="sr-only">Meetly compared with Zoom and Google Meet</caption>
+                    <caption class="sr-only">LemonJuice compared with Zoom and Google Meet</caption>
                     <thead>
                         <tr class="border-b border-white/10 text-xs tracking-wide text-ink-300 uppercase">
                             <th scope="col" class="px-5 py-4 font-bold"><span class="sr-only">Feature</span></th>
-                            <th scope="col" class="bg-brand-600/20 px-5 py-4 font-extrabold text-white">Meetly</th>
+                            <th scope="col" class="bg-lemon-400/15 px-5 py-4 font-extrabold text-white">LemonJuice</th>
                             <th scope="col" class="px-5 py-4 font-bold">Zoom</th>
                             <th scope="col" class="px-5 py-4 font-bold">Google Meet</th>
                         </tr>
@@ -268,31 +270,31 @@
                     <tbody class="divide-y divide-white/10 text-ink-200">
                         <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Free plan</th>
-                            <td class="bg-brand-600/10 px-5 py-4">{{ Plans::peopleLabel($free['maxParticipants']) }}, {{ lcfirst(Plans::monthlyLabel($free['monthlyMinutes'])) }}, {{ lcfirst(Plans::meetingLengthLabel($free['maxMeetingMinutes'])) }} on a meeting</td>
+                            <td class="bg-lemon-400/10 px-5 py-4">{{ Plans::peopleLabel($free['maxParticipants']) }}, {{ lcfirst(Plans::monthlyLabel($free['monthlyMinutes'])) }}, {{ lcfirst(Plans::meetingLengthLabel($free['maxMeetingMinutes'])) }} on a meeting</td>
                             <td class="px-5 py-4">100 people, 40 min</td>
                             <td class="px-5 py-4">100 people, 60 min (3+ people)</td>
                         </tr>
                         <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Entry paid plan</th>
-                            <td class="bg-brand-600/10 px-5 py-4"><span class="font-bold text-white">{{ Plans::money($starter['price']) }}/month</span>, {{ $starter['maxParticipants'] }} people</td>
+                            <td class="bg-lemon-400/10 px-5 py-4"><span class="font-bold text-white">{{ Plans::money($starter['price']) }}/month</span>, {{ $starter['maxParticipants'] }} people</td>
                             <td class="px-5 py-4">US$16.99/user/month, 100 people</td>
                             <td class="px-5 py-4">US$7/user/month (1-year plan), 100 people</td>
                         </tr>
                         <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Recording on the entry plan</th>
-                            <td class="bg-brand-600/10 px-5 py-4">Yes, saved on your computer</td>
+                            <td class="bg-lemon-400/10 px-5 py-4">Yes, saved on your computer</td>
                             <td class="px-5 py-4">Yes, 10 GB cloud</td>
                             <td class="px-5 py-4">No (Business Standard+)</td>
                         </tr>
                         <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Studio effects in the call</th>
-                            <td class="bg-brand-600/10 px-5 py-4">Scenes, layers, overlays, audio mixer</td>
+                            <td class="bg-lemon-400/10 px-5 py-4">Scenes, layers, overlays, audio mixer</td>
                             <td class="px-5 py-4">Backgrounds, filters, Immersive View</td>
                             <td class="px-5 py-4">Backgrounds, blur, filters</td>
                         </tr>
                         <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Webinars</th>
-                            <td class="bg-brand-600/10 px-5 py-4">On any plan: {{ $offer }}, up to {{ $webinar['maxPeople'] }} people</td>
+                            <td class="bg-lemon-400/10 px-5 py-4">On any plan: {{ $offer }}, up to {{ $webinar['maxPeople'] }} people</td>
                             <td class="px-5 py-4">Separate plan, from US$89/month</td>
                             <td class="px-5 py-4">Live streaming on Enterprise editions</td>
                         </tr>
@@ -312,7 +314,7 @@
             <x-marketing.plan-cards :plans="$plans" compact class="mt-14" />
             <div class="mx-auto mt-6 flex max-w-4xl flex-col items-start gap-4 rounded-3xl bg-ink-950 p-6 text-white shadow-lift sm:flex-row sm:items-center sm:justify-between sm:p-7">
                 <div class="flex items-start gap-4">
-                    <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-600"><x-lucide-presentation class="size-5" /></span>
+                    <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-lemon-400 text-ink-950"><x-lucide-presentation class="size-5" /></span>
                     <div>
                         <p class="font-extrabold">More than {{ $starter['maxParticipants'] }} people? Run a webinar.</p>
                         <p class="mt-1 text-sm leading-6 text-ink-300">{{ $offer }}, for up to {{ $webinar['maxPeople'] }} people, on any plan. What you don't use stays for next time.</p>

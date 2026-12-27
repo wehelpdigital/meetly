@@ -26,7 +26,7 @@ body.mt-audience .mt-bar { justify-content: center; }
 body.mt-audience .mt-bar-group:last-child { margin-left: 0; position: static; padding: 0; background: none; }
 
 /* The stage: backstage or on the air, and how many watch (meet-cast.js) */
-.mt-castbar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; margin: 0 16px 8px; padding: 7px 12px; border-radius: 12px; background: rgba(110, 91, 255, .14); border: 1px solid rgba(110, 91, 255, .4); font-size: 13.5px; }
+.mt-castbar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; margin: 0 16px 8px; padding: 7px 12px; border-radius: 12px; background: rgba(255, 212, 59, .14); border: 1px solid rgba(255, 212, 59, .4); font-size: 13.5px; }
 .mt-castbar[hidden] { display: none; }
 .mt-castbar.is-live { background: rgba(224, 54, 42, .12); border-color: rgba(224, 54, 42, .45); }
 .mt-castbar .btn { flex: none; }
@@ -45,9 +45,9 @@ body.mt-watching #mtStage { display: none; }
 /* a pre-recorded webinar: the product and the comment on the screen, over the picture (meet-watch.js Over) */
 .mt-watch-over { position: absolute; z-index: 1; pointer-events: none; }
 .mt-watch-over[hidden] { display: none; }
-.mt-watch-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 20px; text-align: center; background: radial-gradient(closest-side, rgba(46, 38, 110, .72), rgba(9, 10, 26, .8)); }
+.mt-watch-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 20px; text-align: center; background: radial-gradient(closest-side, rgba(60, 52, 18, .72), rgba(14, 15, 10, .8)); }
 .mt-watch-screen[hidden] { display: none; }
-.mt-watch-screen i { font-size: 40px; color: #9d90ff; }
+.mt-watch-screen i { font-size: 40px; color: #ffe066; }
 .mt-watch-screen strong { font-size: clamp(18px, 2.4vw, 28px); color: #fff; line-height: 1.25; }
 .mt-watch-screen span { max-width: 520px; font-size: 14.5px; color: #c9cdea; }
 .mt-watch-sound { position: absolute; left: 50%; top: 50%; z-index: 3; transform: translate(-50%, -50%); box-shadow: 0 12px 34px -8px rgba(0, 0, 0, .8); }
@@ -69,11 +69,11 @@ body.mt-watching #mtStage { display: none; }
 .mt-stage-box:fullscreen { width: 100vw !important; height: 100vh !important; border-radius: 0; }
 
 /* Invited on stage */
-.mt-invite { position: fixed; inset: 0; z-index: 1060; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(9, 10, 26, .6); backdrop-filter: blur(3px); }
-.mt-invite-card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(420px, 100%); padding: 24px 20px; border-radius: 20px; text-align: center; background: var(--mt-panel, #14162e); border: 1px solid rgba(110, 91, 255, .45); box-shadow: 0 24px 60px -16px rgba(0, 0, 0, .8); }
-.mt-invite-card > i { font-size: 40px; color: var(--mt-accent, #6e5bff); }
+.mt-invite { position: fixed; inset: 0; z-index: 1060; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(14, 15, 10, .6); backdrop-filter: blur(3px); }
+.mt-invite-card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(420px, 100%); padding: 24px 20px; border-radius: 20px; text-align: center; background: var(--mt-panel, #1c1d15); border: 1px solid rgba(255, 212, 59, .45); box-shadow: 0 24px 60px -16px rgba(0, 0, 0, .8); }
+.mt-invite-card > i { font-size: 40px; color: var(--mt-accent, #ffd43b); }
 .mt-invite-card strong { font-size: 18px; color: #fff; }
-.mt-invite-card > span { font-size: 14px; color: var(--mt-sub, #a4a9c9); }
+.mt-invite-card > span { font-size: 14px; color: var(--mt-sub, #b5b29d); }
 .mt-invite-card .form-check { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 14px; cursor: pointer; }
 .mt-invite-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; width: 100%; }
 .mt-invite-actions .btn { flex: 1 1 140px; }
@@ -84,7 +84,7 @@ body.mt-watching #mtStage { display: none; }
 .mt-stage-btn + .mt-stage-btn { margin-left: 4px; }
 .mt-stage-btn.mt-stage-icon span { display: none; }
 .mt-person .mt-pname { min-width: 84px; }
-.mt-empty { margin: 0 0 8px; padding: 2px 4px 6px; font-size: 13px; color: var(--mt-sub, #a4a9c9); }
+.mt-empty { margin: 0 0 8px; padding: 2px 4px 6px; font-size: 13px; color: var(--mt-sub, #b5b29d); }
 
 /* The time left: webinar time, or the month's free minutes (hosts) */
 .mt-timeleft { text-decoration: none; }

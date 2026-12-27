@@ -11,7 +11,7 @@ Your **{{ $title }}** with {{ $hostName }} is confirmed.
 @if ($hostTime)
 <br>{{ $hostTime }}
 @endif
-<br>{{ $lengthLabel }}, online on Meetly
+<br>{{ $lengthLabel }}, online on LemonJuice
 </x-mail::panel>
 
 <x-mail::button :url="$joinUrl">

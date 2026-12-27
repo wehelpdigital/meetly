@@ -117,7 +117,7 @@ class MarketingPagesTest extends TestCase
 
         $this->assertNotNull($app);
         $offers = collect($app['offers']);
-        $this->assertSame(['Meetly Free', 'Meetly Starter', 'Meetly webinar time'], $offers->pluck('name')->all());
+        $this->assertSame(['LemonJuice.io Free', 'LemonJuice.io Starter', 'LemonJuice.io webinar time'], $offers->pluck('name')->all());
         $this->assertSame([0.0, 199.0, 150.0], $offers->pluck('price')->map(fn ($price) => (float) $price)->all());
         $this->assertSame(['PHP'], $offers->pluck('priceCurrency')->unique()->values()->all());
         $this->assertStringContainsString('2 hours of webinars for up to 200 people', $offers->last()['description']);
@@ -161,8 +161,8 @@ class MarketingPagesTest extends TestCase
         foreach ($features as $feature) {
             $this->assertSame(2, substr_count($response->getContent(), '<span>'.e($feature).'</span>'), $feature.' should be on both plan cards.');
         }
-        $response->assertSee('Small Meetly mark on meetings, recordings & edited videos', false)
-            ->assertSee('No Meetly mark on meetings, recordings or live streams')
+        $response->assertSee('Small LemonJuice mark on meetings, recordings & edited videos', false)
+            ->assertSee('No LemonJuice mark on meetings, recordings or live streams')
             ->assertSee('Go live on Facebook, YouTube, TikTok & more, with their comments on screen', false)
             ->assertSee('No live streaming to Facebook, YouTube or TikTok')
             ->assertSee('Products on screen with links & comment codes', false)
@@ -224,7 +224,7 @@ class MarketingPagesTest extends TestCase
     {
         $this->get(route('terms'))
             ->assertOk()
-            ->assertSee('Last updated: 22 December 2026')
+            ->assertSee('Last updated: 28 December 2026')
             ->assertSee('id="webinar-time"', false)
             ->assertSee('1 credit = 8 minutes')
             ->assertSee('Accounts made before December 22, 2026')
@@ -239,7 +239,7 @@ class MarketingPagesTest extends TestCase
     {
         $this->get(route('privacy'))
             ->assertOk()
-            ->assertSee('Last updated: 26 December 2026')
+            ->assertSee('Last updated: 28 December 2026')
             ->assertSee('id="ai-clips"', false)
             ->assertSee('the sound and the video stay there')
             ->assertSee('Anthropic and Google, only when you use AI clips');

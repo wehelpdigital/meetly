@@ -47,7 +47,7 @@
                     <h2 class="text-lg font-bold text-ink-900">Put it on your website</h2>
                     <button type="button" class="-m-1.5 rounded-lg p-1.5 text-ink-500 hover:bg-ink-100 hover:text-ink-900" x-on:click="embedding = null" aria-label="Close"><x-lucide-x class="size-5" /></button>
                 </div>
-                <p class="text-sm text-ink-600">Paste this code where the video should show. It plays from Meetly, with no sign-in.</p>
+                <p class="text-sm text-ink-600">Paste this code where the video should show. It plays from LemonJuice, with no sign-in.</p>
                 <div class="mt-4 space-y-2">
                     <label class="flex items-start gap-3">
                         <input type="radio" value="responsive" class="mt-0.5" x-model="embedSize">

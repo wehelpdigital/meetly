@@ -28,9 +28,9 @@
  *          comment, social: a comment from the live video or the chat on screen, and the host's comment settings:
  *                what shows by itself, its look, the banned words, comments into the chat (meet-comments.js)}
  *
- * Meetly: the fallback look is Meetly's (violet #6E5BFF, coral #FF5C4D, ink
- * #0F1024, Plus Jakarta Sans); a meeting of a Free plan carries a small
- * "Made with Meetly" mark (C.watermark, from the room page and every poll):
+ * LemonJuice: the fallback look is LemonJuice's (lemon #FFD43B with dark text, coral #FF5C4D, ink
+ * #1C1D16, Plus Jakarta Sans); a meeting of a Free plan carries a small
+ * "Made with LemonJuice" mark (C.watermark, from the room page and every poll):
  * on everyone's stage, and so in its recordings, live videos and webinar
  * broadcast. It is drawn last, over every layer, effect and pop-up of the
  * scene. A webinar on bought webinar time has none, whatever the plan.
@@ -99,7 +99,7 @@
     const themes = new Map((C.themes || []).map((t) => [Number(t.id), t]));
     S.theme = function (id) {
         return themes.get(Number(id)) || themes.get(Number(S.scene.themeId)) || themes.get(Number(C.themeId)) || (C.themes || [])[0] || {
-            id: 0, colors: { primary: '#6E5BFF', accent: '#FF5C4D', text: '#ffffff', card: '#ffffff', cardText: '#0F1024', label: '#FF5C4D', labelText: '#ffffff', stroke: '#0F1024' },
+            id: 0, colors: { primary: '#FFD43B', accent: '#FF5C4D', text: '#1C1D16', card: '#ffffff', cardText: '#1C1D16', label: '#FF5C4D', labelText: '#ffffff', stroke: '#1C1D16' },
             headingFont: 'Plus Jakarta Sans', bodyFont: 'Plus Jakarta Sans', style: {},
         };
     };
@@ -124,7 +124,7 @@
     Meet.brandColors = function () {
         const t = S.theme();
         const c = t.colors || {};
-        return { primary: c.primary || '#6E5BFF', accent: c.accent || '#FF5C4D', name: (C.brand && C.brand.name) || '', logo: brandLogo && brandLogo.complete && brandLogo.naturalWidth ? brandLogo : null };
+        return { primary: c.primary || '#FFD43B', accent: c.accent || '#FF5C4D', name: (C.brand && C.brand.name) || '', logo: brandLogo && brandLogo.complete && brandLogo.naturalWidth ? brandLogo : null };
     };
     const env = { getSource: () => null, theme: (id) => S.theme(id), logo: (t) => themeLogo(t), bounds: null };
     S.env = env; // Studio's text renderer's view of the room (meet-scenes.js draws lower thirds with it)
@@ -711,7 +711,7 @@
         g.shadowBlur = Math.round(W / 90);
         g.shadowOffsetY = Math.round(W / 400);
         outline();
-        g.fillStyle = '#1c2230';
+        g.fillStyle = '#25261c';
         g.fill();
         g.restore();
         g.save();
@@ -727,8 +727,8 @@
         } else if (src.kind === 'cam') {
             const col = Meet.colorFor(src.key);
             const gr = g.createLinearGradient(x, y, x + w, y + h);
-            gr.addColorStop(0, '#232a3a');
-            gr.addColorStop(1, '#161b26');
+            gr.addColorStop(0, '#2a2b21');
+            gr.addColorStop(1, '#17180f');
             g.fillStyle = gr;
             g.fillRect(x, y, w, h);
             const ar = Math.min(w, h) * 0.2;
@@ -920,7 +920,7 @@
         const k = bannerPhase(b, t);
         if (k === null) return;
         const th = S.theme(), c = th.colors || {};
-        const primary = c.primary || '#6E5BFF', accent = c.accent || '#FF5C4D';
+        const primary = c.primary || '#FFD43B', accent = c.accent || '#FF5C4D';
         const style = b.style || 'solid', anim = b.anim || 'rise', loop = b.loop || 'none';
         const pill = style === 'pill' && !box;
         let x0 = box ? box[0] : 0, W = box ? box[2] : S.W;
@@ -1015,13 +1015,13 @@
             g.fillStyle = gr;
         } else if (style === 'light') {
             g.fillStyle = '#ffffff';
-            ink = '#0f1024';
+            ink = '#1c1d16';
         } else if (style === 'glass' || style === 'neon') {
-            g.fillStyle = 'rgba(12,13,30,0.82)';
+            g.fillStyle = 'rgba(20,21,15,0.82)';
             ink = '#ffffff';
         } else if (style === 'news') {
             g.fillStyle = '#ffffff';
-            ink = '#0f1024';
+            ink = '#1c1d16';
         } else g.fillStyle = primary;
         g.fill();
         g.restore();
@@ -1058,7 +1058,7 @@
         if (tag) {
             g.font = font(800, bh * 0.36, th.headingFont);
             const tw = g.measureText(tag).width + bh * 0.7;
-            g.fillStyle = style === 'gradient' || style === 'solid' ? (style === 'gradient' ? '#0f1024' : accent) : accent;
+            g.fillStyle = style === 'gradient' || style === 'solid' ? (style === 'gradient' ? '#1c1d16' : accent) : accent;
             if (pill) {
                 rr(g, x0 + bh * 0.14, y + bh * 0.14, tw, bh * 0.72, bh * 0.36);
                 g.fill();
@@ -1137,7 +1137,7 @@
     const filmed = () => (Meet.live && Meet.live.running()) || (Meet.cast && Meet.cast.running()) || (Meet.recorder && ['starting', 'recording', 'paused'].includes(Meet.recorder.state));
 
     /**
-     * "Made with Meetly" (Free plan), bottom right, all the time: drawn after
+     * "Made with LemonJuice" (Free plan), bottom right, all the time: drawn after
      * everything else, from a clean drawing state, so no layer, effect or
      * pop-up of a scene can cover, hide or change it.
      */
@@ -1195,11 +1195,11 @@
         g.textAlign = 'left';
         if (label) {
             g.font = font(600, px * 0.6, th.bodyFont);
-            g.fillStyle = warn ? '#1b1f2e' : 'rgba(255,255,255,.85)';
+            g.fillStyle = warn ? '#1c1d16' : 'rgba(255,255,255,.85)';
             g.fillText(label, x + px * 0.7, y + bh / 2 + px * 0.04);
         }
         g.font = font(800, px, th.headingFont);
-        g.fillStyle = warn ? '#1b1f2e' : '#ffffff';
+        g.fillStyle = warn ? '#1c1d16' : '#ffffff';
         g.fillText(txt, x + px * 0.7 + lw, y + bh / 2 + px * 0.04);
         g.restore();
         if (!tm._rang && left <= 0 && left > -2) {
@@ -1301,8 +1301,8 @@
             const left = d === 'bold' || d === 'split';
             const lines = [];
             if (sh.brand && brandName()) lines.push({ text: brandName().toUpperCase(), f: font(800, H * 0.026, th.bodyFont), col: d === 'bold' ? 'rgba(255,255,255,.8)' : c.accent || '#FF5C4D', h: H * 0.05, spacing: 1 });
-            for (const line of wrap(g, title, font(800, H * 0.095, th.headingFont), left ? W * (d === 'split' ? 0.44 : 0.78) : W * 0.82, 2)) lines.push({ text: line, f: font(800, H * 0.095, th.headingFont), col: light ? '#0f1024' : '#ffffff', h: H * 0.11, glow: d === 'neon' ? c.accent || '#FF5C4D' : null });
-            if (sub) lines.push({ text: sub, f: font(500, H * 0.036, th.bodyFont), col: light ? 'rgba(15,16,36,.72)' : 'rgba(255,255,255,.82)', h: H * 0.07, gap: H * 0.02 });
+            for (const line of wrap(g, title, font(800, H * 0.095, th.headingFont), left ? W * (d === 'split' ? 0.44 : 0.78) : W * 0.82, 2)) lines.push({ text: line, f: font(800, H * 0.095, th.headingFont), col: light ? '#1c1d16' : '#ffffff', h: H * 0.11, glow: d === 'neon' ? c.accent || '#FF5C4D' : null });
+            if (sub) lines.push({ text: sub, f: font(500, H * 0.036, th.bodyFont), col: light ? 'rgba(28,29,22,.72)' : 'rgba(255,255,255,.82)', h: H * 0.07, gap: H * 0.02 });
             if (cd.until && sh.count) lines.push({ text: countdown(cd), f: font(800, H * 0.08, th.headingFont), col: d === 'bold' ? '#ffffff' : c.accent || '#FF5C4D', h: H * 0.11, gap: H * 0.02, glow: d === 'neon' ? c.accent || '#FF5C4D' : null });
             const total = lines.reduce((sum, l) => sum + l.h + (l.gap || 0), 0);
             let y = H * 0.5 - total / 2;
@@ -1353,7 +1353,7 @@
         if (sh.web && cd.web) foot.push(String(cd.web));
         if (foot.length) {
             g.font = font(600, H * 0.026, th.bodyFont);
-            g.fillStyle = lightText ? 'rgba(15,16,36,.6)' : 'rgba(255,255,255,.72)';
+            g.fillStyle = lightText ? 'rgba(28,29,22,.6)' : 'rgba(255,255,255,.72)';
             g.textAlign = d === 'bold' || d === 'split' ? 'left' : 'center';
             g.fillText(foot.join('   ·   '), d === 'bold' || d === 'split' ? W * 0.08 : W / 2, H * 0.92, W * 0.84);
         }
@@ -1391,7 +1391,7 @@
     }
     /** The card's background in its design. */
     function cardBackground(g, d, W, H, t, c, pic) {
-        const primary = c.primary || '#6E5BFF', accent = c.accent || '#FF5C4D', ink = c.stroke || '#111827';
+        const primary = c.primary || '#FFD43B', accent = c.accent || '#FF5C4D', ink = c.stroke || '#111827';
         if (d === 'photo' && pic) {
             drawFit(g, pic, 0, 0, W, H, 'cover');
             const gr = g.createLinearGradient(0, 0, 0, H);

@@ -36,7 +36,7 @@
                             @endif
                         </div>
                         <button type="button" class="btn btn-ghost btn-sm" x-on:click="edit(@js(['id' => $key->id, 'name' => $key->name, 'server' => (string) $key->server_url]))">Change</button>
-                        <form method="POST" action="{{ route('streaming.destinations.destroy', $key->id) }}" data-confirm="Remove “{{ $key->name }}”?" data-confirm-body="Meetly forgets this stream key." data-confirm-ok="Remove">
+                        <form method="POST" action="{{ route('streaming.destinations.destroy', $key->id) }}" data-confirm="Remove “{{ $key->name }}”?" data-confirm-body="LemonJuice forgets this stream key." data-confirm-ok="Remove">
                             @csrf @method('DELETE')
                             <button type="submit" class="btn btn-ghost btn-sm" aria-label="Remove {{ $key->name }}"><x-lucide-trash-2 class="size-4" /></button>
                         </form>

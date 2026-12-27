@@ -1,5 +1,5 @@
 {{-- The player alone (VideoPageController@embed, /embed/v/{token}), for an <iframe> on any website: the video fills the
-     frame, its title shows at the top while it is paused, and links to its page on Meetly. Plain CSS (no app bundle),
+     frame, its title shows at the top while it is paused, and links to its page on LemonJuice. Plain CSS (no app bundle),
      so it stays light on other people's pages. --}}
 <!DOCTYPE html>
 <html lang="en-PH">

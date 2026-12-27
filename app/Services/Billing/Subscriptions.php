@@ -43,7 +43,7 @@ class Subscriptions
             'credits' => $type === 'credits' ? max(0, (int) ($item['credits'] ?? 0)) : null,
             'storage_pack' => $type === 'storage' ? (string) ($item['pack'] ?? '') : null,
             'storage_mb' => $type === 'storage' ? max(0, (int) ($item['mb'] ?? 0)) : null,
-            'title' => (string) ($data['title'] ?? 'Meetly'),
+            'title' => (string) ($data['title'] ?? 'LemonJuice'),
             'amount' => (float) ($data['amount'] ?? 0),
             'currency' => (string) ($data['currency'] ?? 'PHP'),
             'status' => (string) ($data['status'] ?? 'pending'),
@@ -168,7 +168,7 @@ class Subscriptions
             'starts_at' => now(),
             'ends_at' => $plan === 'free' ? null : $user->plan_ends_at,
             'source' => 'admin',
-            'note' => $reason ? mb_substr($reason, 0, 250) : 'Set by Meetly support',
+            'note' => $reason ? mb_substr($reason, 0, 250) : 'Set by LemonJuice support',
         ]);
     }
 
@@ -191,7 +191,7 @@ class Subscriptions
         if ($minutes < 0) {
             return -WebinarMinutes::remove($user, -$minutes);
         }
-        WebinarMinutes::add($user, $minutes, $validDays, 'admin', $reason ?: 'Added by Meetly support');
+        WebinarMinutes::add($user, $minutes, $validDays, 'admin', $reason ?: 'Added by LemonJuice support');
 
         return $minutes;
     }

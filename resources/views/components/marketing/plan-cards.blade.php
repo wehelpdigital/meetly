@@ -2,7 +2,7 @@
 {{--
     The plans on sale (Plans::onSale(): Free and Starter; retired plans are
     skipped), with a monthly/yearly switch (Alpine). They differ in people,
-    monthly minutes, the Meetly mark, storage, and what only paid plans have
+    monthly minutes, the LemonJuice mark, storage, and what only paid plans have
     (live streaming, products on screen, pre-recorded webinars); the rest is
     listed on both. Guests go to sign-up with the plan pre-picked; signed-in
     users go to Billing.
@@ -51,7 +51,7 @@
                     [true, $plan['monthlyMinutes'] > 0 ? Plans::monthlyLabel($plan['monthlyMinutes']) . ', counted only while you are both in' : '<strong>' . Plans::monthlyLabel($plan['monthlyMinutes']) . '</strong>'],
                     [true, Plans::meetingLengthLabel($plan['maxMeetingMinutes']) . ' on a meeting'],
                     [true, Plans::storageLabel($plan['storageMb']) . ' storage for your library'],
-                    [! $plan['watermark'], $plan['watermark'] ? 'Small Meetly mark on meetings, recordings & edited videos' : 'No Meetly mark on meetings, recordings or live streams'],
+                    [! $plan['watermark'], $plan['watermark'] ? 'Small LemonJuice mark on meetings, recordings & edited videos' : 'No LemonJuice mark on meetings, recordings or live streams'],
                     [$paid, $paid ? 'Go live on Facebook, YouTube, TikTok & more, with their comments on screen' : 'No live streaming to Facebook, YouTube or TikTok'],
                     [$paid, $paid ? 'Products on screen with links & comment codes' : 'No products on screen'],
                     [$paid, $paid ? 'Pre-recorded webinars that play by themselves' : 'No pre-recorded webinars'],

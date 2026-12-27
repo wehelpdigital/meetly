@@ -17,7 +17,7 @@ class TwoFactorCodeMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: $this->code.' is your Meetly code');
+        return new Envelope(subject: $this->code.' is your LemonJuice code');
     }
 
     public function content(): Content

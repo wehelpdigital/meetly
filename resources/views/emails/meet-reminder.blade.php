@@ -24,5 +24,5 @@ This is your reminder: **{{ $title }}**, hosted by {{ $hostName }}, starts {{ $s
 No download needed: the link opens in your browser.
 @endif
 
-{{ $forHost ? 'Meetly' : $hostName }}
+{{ $forHost ? 'LemonJuice' : $hostName }}
 </x-mail::message>

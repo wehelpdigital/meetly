@@ -10,7 +10,7 @@
         x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 translate-y-6 sm:translate-y-0 sm:scale-95"
         class="relative w-full max-w-md rounded-t-3xl bg-white p-6 shadow-lift sm:rounded-3xl">
         <div class="flex items-start gap-4">
-            <span class="grid size-11 shrink-0 place-items-center rounded-2xl" :class="danger ? 'bg-red-50 text-red-600' : 'bg-brand-50 text-brand-700'">
+            <span class="grid size-11 shrink-0 place-items-center rounded-2xl" :class="danger ? 'bg-red-50 text-red-600' : 'bg-lemon-100 text-ink-900'">
                 <template x-if="danger"><x-lucide-triangle-alert class="size-5" /></template>
                 <template x-if="!danger"><x-lucide-circle-help class="size-5" /></template>
             </span>

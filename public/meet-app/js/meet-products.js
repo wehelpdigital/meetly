@@ -107,7 +107,7 @@
     const soldOut = (p) => counted(p) && Number(p.stock) <= 0;
     const stockText = (n) => (n <= 3 ? 'Only ' + n + ' left!' : n + ' left');
     const SALE_RED = '#e11d48';
-    const OFF_BG = '#fde047', OFF_INK = '#0f1024';
+    const OFF_BG = '#fde047', OFF_INK = '#1c1d16';
 
     function layout(g, p, k, t) {
         const style = p.style || 'card';

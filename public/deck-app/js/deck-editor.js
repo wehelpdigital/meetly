@@ -611,7 +611,7 @@
             E.deck.name = data.data.name;
             // only this rename moved the version on (another window's save is still found when this one saves)
             if (data.data.version === before + 1) E.version = data.data.version;
-            document.title = E.deck.name + ' · Decks · Meetly';
+            document.title = E.deck.name + ' · Decks · LemonJuice.io';
             return E.deck.name;
         } catch (e) {
             E.emit('status', { warn: e.message });

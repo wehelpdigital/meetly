@@ -44,7 +44,7 @@
             'icon' => 'calendar-check',
             'eyebrow' => 'Freelancers & meetups',
             'title' => 'Let clients book a call in their own time zone',
-            'text' => 'Share your booking page instead of trading messages about schedules. A client in Sydney or New York picks a free slot in their own time; Meetly makes the meeting and puts it on your list in Philippine time, so nobody misses a call by an hour.',
+            'text' => 'Share your booking page instead of trading messages about schedules. A client in Sydney or New York picks a free slot in their own time; LemonJuice makes the meeting and puts it on your list in Philippine time, so nobody misses a call by an hour.',
             'points' => ['Booking pages with your weekly hours, breaks between calls and notice time', 'Times shown in each client’s zone and saved in yours', 'Your logo and colours on the booking and join pages', 'E-mail reminders for both of you, and a webhook to your CRM'],
             'plan' => $p['free']['name'] . ' to start, with booking pages, branding and reminders; ' . $p['starter']['name'] . ' when the calls add up',
             'img' => 'freelancer-client-call',
@@ -57,7 +57,7 @@
             'title' => 'Record a remote podcast that looks like a studio show',
             'text' => 'Invite guests with a link, put everyone side by side with lower thirds, play your intro music and soundboard stingers live, and record the whole show as an MP4 on your computer, ready for your editing app.',
             'points' => ['Side-by-side and speaker layouts with your frame and banner', 'Intro music, applause and stingers mixed into the recording', 'Long episodes are fine: the file is written to your disk as you record', 'Nothing uploaded: the recording stays on your computer'],
-            'plan' => $p['starter']['name'] . ' (no Meetly mark on recordings) for most shows',
+            'plan' => $p['starter']['name'] . ' (no LemonJuice mark on recordings) for most shows',
             'img' => 'podcast-two-hosts',
             'alt' => 'Two podcast hosts laughing as they talk into studio microphones',
         ],
@@ -97,14 +97,14 @@
     ];
 @endphp
 <x-layouts.marketing
-    title="Use Cases: Teams, Classes, Coaches & Podcasts · Meetly"
-    description="How teams, teachers, coaches, freelancers, podcasters, churches, sellers and families holding online wakes in the Philippines use Meetly."
+    title="Use Cases: Teams, Classes, Coaches, Podcasts · LemonJuice.io"
+    description="How teams, teachers, coaches, freelancers, podcasters, churches, sellers and families holding online wakes in the Philippines use LemonJuice."
     :canonical="route('use-cases')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Use cases" eyebrow="Use cases"
         title="One meeting app, <span class='text-gradient'>many kinds of rooms</span>"
-        lead="From a 1-on-1 client call to an online Mass for {{ $bigWebinar }} people, here is how people use Meetly's meetings, studio and recordings.">
+        lead="From a 1-on-1 client call to an online Mass for {{ $bigWebinar }} people, here is how people use LemonJuice's meetings, studio and recordings.">
         <x-slot:below>
             <nav aria-label="Use cases" class="mx-auto mt-10 flex max-w-4xl flex-wrap justify-center gap-2">
                 @foreach ($cases as $case)

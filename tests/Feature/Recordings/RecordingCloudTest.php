@@ -254,7 +254,7 @@ class RecordingCloudTest extends TestCase
             'slashes and colons' => ['Q1/Q2: review?.mp4', 'Q1 Q2 review.mp4'],
             'no extension' => ['Sunday Mass', 'Sunday Mass.mp4'],
             'webm stays webm' => ['Talk.WEBM', 'Talk.webm'],
-            'nothing left' => ['///.mp4', 'Meetly recording.mp4'],
+            'nothing left' => ['///.mp4', 'LemonJuice recording.mp4'],
         ];
     }
 

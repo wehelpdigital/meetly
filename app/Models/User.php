@@ -179,8 +179,8 @@ class User extends Authenticatable implements MustVerifyEmail
         return array_merge([
             'name' => $this->name,
             'tagline' => null,
-            'primary' => '#6E5BFF',
-            'accent' => '#FF5C4D',
+            'primary' => '#FFD43B',
+            'accent' => '#2F9E44',
             'logoPath' => null,
             'theme' => 'meetly',
             'pageStyle' => 'light',

@@ -58,7 +58,7 @@ class DemoUsersSeeder extends Seeder
     {
         $paidAt = now()->subDays(2);
         $hours = 2 * WebinarTime::pricing()['hours'];
-        $title = 'Meetly webinar time — '.$hours.' hours';
+        $title = 'LemonJuice webinar time — '.$hours.' hours';
         Payment::updateOrCreate(['token' => self::DEMO_TIME_TOKEN], [
             'user_id' => $user->id,
             'item_type' => 'hours',
@@ -97,10 +97,10 @@ class DemoUsersSeeder extends Seeder
             'ref' => $user->axisRef(),
             'status' => 'pending',
             'item' => ['type' => 'plan', 'plan' => 'starter', 'months' => 1],
-            'title' => 'Meetly Starter — 1 month',
+            'title' => 'LemonJuice Starter — 1 month',
             'amount' => Plans::get('starter')['price'],
             'currency' => 'PHP',
-            'gcash' => ['accountName' => 'Meetly PH', 'accountNumber' => '0917 000 0000', 'qrUrl' => null, 'note' => 'Use "Send Money" in GCash.'],
+            'gcash' => ['accountName' => 'LemonJuice PH', 'accountNumber' => '0917 000 0000', 'qrUrl' => null, 'note' => 'Use "Send Money" in GCash.'],
             'paypalEnabled' => true,
             'createdAt' => now()->toIso8601String(),
             'expiresAt' => now()->addDays(2)->toIso8601String(),

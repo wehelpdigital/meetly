@@ -24,8 +24,8 @@
         .toolbar a, .toolbar button { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 12px; padding: 9px 14px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; }
         .toolbar .back { background: transparent; color: #374151; }
         .toolbar .back:hover { background: #f3f4f6; }
-        .toolbar .print { background: #5b45f2; color: #fff; }
-        .toolbar .print:hover { background: #4a35d9; }
+        .toolbar .print { background: #ffd43b; color: #1c1d16; }
+        .toolbar .print:hover { background: #ffe15e; }
         .toolbar svg { width: 16px; height: 16px; }
         .sheets { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px 16px 48px; }
         .sheet-wrap { width: 100%; }

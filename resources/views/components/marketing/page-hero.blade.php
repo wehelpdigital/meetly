@@ -1,8 +1,9 @@
 @props(['eyebrow' => null, 'title', 'lead' => null, 'crumb' => null, 'align' => 'center'])
 {{-- Inner-page hero: breadcrumb, eyebrow, the page's one <h1>, lead, actions (slot). --}}
-<section class="relative isolate overflow-hidden bg-gradient-to-b from-brand-50/70 via-white to-white">
+<section class="relative isolate overflow-hidden bg-gradient-to-b from-lemon-100/60 via-cream to-cream">
+    <x-brand.slice class="absolute -top-28 -right-24 -z-10 size-64 -rotate-12 opacity-80 sm:size-80" />
     <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 -top-40 -z-10 flex justify-center">
-        <div class="h-[28rem] w-[56rem] rounded-full bg-gradient-to-tr from-brand-200/60 via-brand-100/40 to-accent-100/50 blur-3xl"></div>
+        <div class="h-[28rem] w-[56rem] rounded-full bg-gradient-to-tr from-lemon-200/70 via-lemon-100/50 to-brand-100/40 blur-3xl"></div>
     </div>
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(rgb(110_91_255/0.09)_1px,transparent_1px)] [mask-image:linear-gradient(to_bottom,black,transparent_75%)] bg-[size:22px_22px]"></div>
     <div class="container-page pt-8 pb-14 sm:pt-10 sm:pb-20 lg:pb-24">

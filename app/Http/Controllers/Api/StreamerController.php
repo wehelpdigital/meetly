@@ -43,7 +43,7 @@ class StreamerController extends Controller
         $device = $v->validated();
         $done = $this->licenses->activate($device['code'], $device);
         if (! $done) {
-            return $this->fail('That licence code isn’t right. Copy it again from Meetly, Settings › Live streaming.');
+            return $this->fail('That licence code isn’t right. Copy it again from LemonJuice, Settings › Live streaming.');
         }
         if ($no = $this->notAllowed($done['license'])) {
             $this->licenses->disconnect($done['license']);
@@ -146,13 +146,13 @@ class StreamerController extends Controller
     private function license(Request $request): StreamLicense|JsonResponse
     {
         return $this->licenses->byToken($request->bearerToken())
-            ?? $this->fail('This computer is no longer connected to Meetly. Type your licence code again.', 401);
+            ?? $this->fail('This computer is no longer connected to LemonJuice. Type your licence code again.', 401);
     }
 
     /** The account is on hold. */
     private function notAllowed(StreamLicense $license): ?JsonResponse
     {
-        return $license->user->isSuspended() ? $this->fail('Your Meetly account is on hold, so you can’t go live right now.', 403) : null;
+        return $license->user->isSuspended() ? $this->fail('Your LemonJuice account is on hold, so you can’t go live right now.', 403) : null;
     }
 
     /**

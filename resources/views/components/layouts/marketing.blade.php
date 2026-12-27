@@ -14,8 +14,8 @@
     <x-seo :title="$title" :description="$description" :canonical="$canonical" :image="$image" :noindex="$noindex" :schema="$schema" />
     {{ $head ?? '' }}
 </head>
-<body class="min-h-screen bg-white">
-    <a href="#main" class="sr-only z-[70] rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
+<body class="min-h-screen bg-cream">
+    <a href="#main" class="sr-only z-[70] rounded-lg bg-lemon-400 px-4 py-2 font-semibold text-ink-950 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
 
     @include('partials.marketing-header', ['dark' => $headerDark])
 

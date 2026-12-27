@@ -120,7 +120,7 @@ class MarketingController extends Controller
 
     public function privacy(): View
     {
-        return $this->legal('privacy', 'Privacy policy', '26 December 2026');
+        return $this->legal('privacy', 'Privacy policy');
     }
 
     public function terms(): View
@@ -133,7 +133,7 @@ class MarketingController extends Controller
         return $this->legal('refunds', 'Refund policy');
     }
 
-    private function legal(string $page, string $label, string $updated = '22 December 2026'): View
+    private function legal(string $page, string $label, string $updated = '28 December 2026'): View
     {
         return view('marketing.'.$page, [
             'plans' => Plans::onSale(),
@@ -156,7 +156,7 @@ class MarketingController extends Controller
         foreach (Plans::onSale() as $plan) {
             $offers[] = [
                 '@type' => 'Offer',
-                'name' => 'Meetly '.$plan['name'],
+                'name' => 'LemonJuice.io '.$plan['name'],
                 'description' => Plans::peopleLabel($plan['maxParticipants']).', '.lcfirst(Plans::monthlyLabel($plan['monthlyMinutes'])).($plan['price'] > 0 ? ', every feature, live streaming included, paid by the month or the year' : ', the studio, recording and webinars, free forever'),
                 'price' => number_format($plan['price'], 2, '.', ''),
                 'priceCurrency' => 'PHP',
@@ -169,7 +169,7 @@ class MarketingController extends Controller
         if ($webinar['enabled']) {
             $offers[] = [
                 '@type' => 'Offer',
-                'name' => 'Meetly webinar time',
+                'name' => 'LemonJuice.io webinar time',
                 'description' => Plans::minutesLabel($webinar['hours'] * 60).' of webinars for up to '.$webinar['maxPeople'].' people, one price whatever the size of the audience. On any plan, valid '.WebinarTime::validityLabel().'.',
                 'price' => number_format($webinar['price'], 2, '.', ''),
                 'priceCurrency' => 'PHP',
@@ -181,7 +181,7 @@ class MarketingController extends Controller
         return [
             '@type' => 'SoftwareApplication',
             '@id' => url('/').'#app',
-            'name' => 'Meetly',
+            'name' => 'LemonJuice.io',
             'applicationCategory' => 'BusinessApplication',
             'applicationSubCategory' => 'CommunicationApplication',
             'operatingSystem' => 'Web',
@@ -249,16 +249,16 @@ class MarketingController extends Controller
 
         return [
             [
-                'q' => 'Is Meetly a good Zoom alternative in the Philippines?',
-                'a' => 'Yes. Meetly gives you Zoom-style video meetings and webinars in your browser, with prices in pesos and payment by GCash or PayPal. Every plan has the Live Studio, browser recording and webinars; live streaming comes with '.$starter['name'].'. Zoom still offers things Meetly does not, such as bigger meetings, very large webinars and phone dial-in. Our compare page lists both sides.',
+                'q' => 'Is LemonJuice a good Zoom alternative in the Philippines?',
+                'a' => 'Yes. LemonJuice gives you Zoom-style video meetings and webinars in your browser, with prices in pesos and payment by GCash or PayPal. Every plan has the Live Studio, browser recording and webinars; live streaming comes with '.$starter['name'].'. Zoom still offers things LemonJuice does not, such as bigger meetings, very large webinars and phone dial-in. Our compare page lists both sides.',
             ],
             [
-                'q' => 'Is Meetly free?',
+                'q' => 'Is LemonJuice free?',
                 'a' => 'Yes. The '.$free['name'].' plan is for 1-on-1 meetings, you and one guest, with '.Plans::monthlyLabel($free['monthlyMinutes']).', no time limit on a meeting, and the studio, recording and webinars included. No card needed. '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people.',
             ],
             [
                 'q' => 'Do my guests need an account or an app?',
-                'a' => 'No. Guests join from your meeting link in a modern browser (Chrome, Edge, Safari or Firefox) on a phone, tablet or computer. Only the host needs a Meetly account.',
+                'a' => 'No. Guests join from your meeting link in a modern browser (Chrome, Edge, Safari or Firefox) on a phone, tablet or computer. Only the host needs a LemonJuice account.',
             ],
             [
                 'q' => 'How do I pay?',
@@ -266,21 +266,21 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Can I record my meetings?',
-                'a' => 'Yes, on every plan. The host records the meeting in the browser, exactly as everyone sees it, studio scenes and effects included. The recording is saved as an MP4 on your own computer, in a folder you choose before you press Record. Meetly does not upload it to its servers or keep a copy.'
+                'a' => 'Yes, on every plan. The host records the meeting in the browser, exactly as everyone sees it, studio scenes and effects included. The recording is saved as an MP4 on your own computer, in a folder you choose before you press Record. LemonJuice does not upload it to its servers or keep a copy.'
                     .(CloudSave::offered() ? ' Connect your Google Drive or Dropbox and a copy goes there too, straight from your browser.' : '')
-                    .' On '.$free['name'].', it shows a small Meetly mark.',
+                    .' On '.$free['name'].', it shows a small LemonJuice mark.',
             ],
             [
                 'q' => 'What is the difference between a meeting and a webinar?',
                 'a' => 'In a meeting everyone sees, hears and talks to everyone: 2 people on '.$free['name'].', up to '.$starter['maxParticipants'].' on '.$starter['name'].'. A webinar has an audience: up to '.$webinar['maxPeople'].' people can join, '.WebinarStage::SEATS.' at a time are on the stage and can talk, and the rest watch a few seconds behind, chat, react and raise a hand.',
             ],
             [
-                'q' => 'Can I run webinars on Meetly?',
-                'a' => 'Yes, on any plan, '.$free['name'].' included. For an audience of up to '.$webinar['maxPeople'].' people you buy webinar time: '.WebinarTime::offer().', one price however many people watch. What you do not use stays for next time. A webinar with no more people than your plan holds needs none. A webinar on webinar time shows no Meetly mark, on either plan.',
+                'q' => 'Can I run webinars on LemonJuice?',
+                'a' => 'Yes, on any plan, '.$free['name'].' included. For an audience of up to '.$webinar['maxPeople'].' people you buy webinar time: '.WebinarTime::offer().', one price however many people watch. What you do not use stays for next time. A webinar with no more people than your plan holds needs none. A webinar on webinar time shows no LemonJuice mark, on either plan.',
             ],
             [
                 'q' => 'Can I stream to Facebook, YouTube or TikTok?',
-                'a' => 'Yes, on '.$starter['name'].'. You can send a meeting or a webinar live to Facebook, YouTube, TikTok and other platforms, and it needs no webinar time. You need a Windows computer with our small app, Meetly Streamer. Facebook and YouTube comments come into the meeting, where you can read them and put them on screen.',
+                'a' => 'Yes, on '.$starter['name'].'. You can send a meeting or a webinar live to Facebook, YouTube, TikTok and other platforms, and it needs no webinar time. You need a Windows computer with our small app, LemonJuice Streamer. Facebook and YouTube comments come into the meeting, where you can read them and put them on screen.',
             ],
         ];
     }
@@ -295,7 +295,7 @@ class MarketingController extends Controller
         return [
             [
                 'q' => 'What is the difference between '.$free['name'].' and '.$starter['name'].'?',
-                'a' => $free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', and puts a small Meetly mark on your meetings, recordings and edited videos. '.$starter['name'].' holds up to '.$starter['maxParticipants'].' people, has no monthly limit and no mark, and comes with '.Plans::storageLabel($starter['storageMb']).' of storage instead of '.Plans::storageLabel($free['storageMb']).'. Only '.$starter['name'].' has live streaming to Facebook, YouTube and TikTok, products on screen and pre-recorded webinars.',
+                'a' => $free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', and puts a small LemonJuice mark on your meetings, recordings and edited videos. '.$starter['name'].' holds up to '.$starter['maxParticipants'].' people, has no monthly limit and no mark, and comes with '.Plans::storageLabel($starter['storageMb']).' of storage instead of '.Plans::storageLabel($free['storageMb']).'. Only '.$starter['name'].' has live streaming to Facebook, YouTube and TikTok, products on screen and pre-recorded webinars.',
             ],
             [
                 'q' => 'How do the '.number_format($free['monthlyMinutes']).' free minutes work?',
@@ -331,7 +331,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Do I need webinar time to stream to Facebook or YouTube?',
-                'a' => 'No. Live streaming to Facebook, YouTube, TikTok and other platforms comes with '.$starter['name'].' and uses no webinar time. You need a Windows computer with our small app, Meetly Streamer.',
+                'a' => 'No. Live streaming to Facebook, YouTube, TikTok and other platforms comes with '.$starter['name'].' and uses no webinar time. You need a Windows computer with our small app, LemonJuice Streamer.',
             ],
             [
                 'q' => 'How much storage do I get?',
@@ -374,7 +374,7 @@ class MarketingController extends Controller
 
         return [
             [
-                'q' => 'Can Meetly replace OBS?',
+                'q' => 'Can LemonJuice replace OBS?',
                 'a' => 'For meetings, shows, classes and webinars, yes. The Live Studio has scenes with cut and fade transitions, sources you place anywhere on the stage (cameras, screens, images, logos, text and video clips), layers and an audio mixer. It all runs inside the meeting in your browser, so there is nothing to install and no virtual camera to set up.',
             ],
             [
@@ -383,11 +383,11 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Where is my recording saved?',
-                'a' => 'On your own computer. In Chrome or Edge you choose a folder before you press Record, and the MP4 is written there as it records; other browsers download the file when you stop. Meetly does not upload it or keep a copy. Your Recordings page lists each one with its meeting, date and length, so you can tell which file is which.',
+                'a' => 'On your own computer. In Chrome or Edge you choose a folder before you press Record, and the MP4 is written there as it records; other browsers download the file when you stop. LemonJuice does not upload it or keep a copy. Your Recordings page lists each one with its meeting, date and length, so you can tell which file is which.',
             ],
             [
                 'q' => 'Can I edit my recordings?',
-                'a' => 'Yes, on every plan. Press Edit on a recording, or open the Video editor, to cut and trim, add titles, music, pictures and logos, blur part of the picture, change the colours and stack layers. It works in your browser on a computer, best in Chrome or Edge: the video opens from your computer and the finished MP4 is saved back there. Meetly does not upload it. On '.$free['name'].', saved videos carry a small Meetly mark.',
+                'a' => 'Yes, on every plan. Press Edit on a recording, or open the Video editor, to cut and trim, add titles, music, pictures and logos, blur part of the picture, change the colours and stack layers. It works in your browser on a computer, best in Chrome or Edge: the video opens from your computer and the finished MP4 is saved back there. LemonJuice does not upload it. On '.$free['name'].', saved videos carry a small LemonJuice mark.',
             ],
             [
                 'q' => 'Can I add more microphones or cameras?',
@@ -395,7 +395,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Is the Live Studio included on the Free plan?',
-                'a' => 'Yes. The Live Studio and recording come with every plan, including Free. On Free, the meeting and its recordings show a small Meetly mark.',
+                'a' => 'Yes. The Live Studio and recording come with every plan, including Free. On Free, the meeting and its recordings show a small LemonJuice mark.',
             ],
             [
                 'q' => 'What happens if my browser crashes while recording?',
@@ -418,24 +418,24 @@ class MarketingController extends Controller
 
         return [
             [
-                'q' => 'Is Meetly cheaper than Zoom?',
-                'a' => 'For small groups, usually yes. Meetly '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people, priced in pesos. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked on 8 December 2026. Zoom Pro allows 100 participants in a meeting. A Meetly meeting holds '.$starter['maxParticipants'].'; for more people you run a webinar of up to '.$webinar['maxPeople'].', where '.WebinarStage::SEATS.' at a time can talk.',
+                'q' => 'Is LemonJuice cheaper than Zoom?',
+                'a' => 'For small groups, usually yes. LemonJuice '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people, priced in pesos. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked on 8 December 2026. Zoom Pro allows 100 participants in a meeting. A LemonJuice meeting holds '.$starter['maxParticipants'].'; for more people you run a webinar of up to '.$webinar['maxPeople'].', where '.WebinarStage::SEATS.' at a time can talk.',
             ],
             [
                 'q' => 'Is the free plan better than Zoom\'s?',
-                'a' => 'It depends on how you meet. Zoom\'s free plan holds up to 100 people, but each meeting stops after 40 minutes. Meetly '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', with no cut-off in the middle of a call, and the studio and recording included. If you need free calls for a group, Zoom, Google Meet or Teams is the better choice.',
+                'a' => 'It depends on how you meet. Zoom\'s free plan holds up to 100 people, but each meeting stops after 40 minutes. LemonJuice '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', with no cut-off in the middle of a call, and the studio and recording included. If you need free calls for a group, Zoom, Google Meet or Teams is the better choice.',
             ],
             [
                 'q' => 'Do I pay a monthly fee for webinars?',
                 'a' => 'No. You can run webinars on any plan, and buy webinar time only when you need it: '.WebinarTime::offer().' for up to '.$webinar['maxPeople'].' people. Zoom sells webinars as a separate plan, listed from US$89 a month (billed monthly) when we checked on 8 December 2026.',
             ],
             [
-                'q' => 'Can I use Meetly instead of Google Meet or Microsoft Teams?',
+                'q' => 'Can I use LemonJuice instead of Google Meet or Microsoft Teams?',
                 'a' => 'Yes, for meetings, classes, coaching, webinars and shows. If your organisation lives in Google Workspace or Microsoft 365 and needs their calendars, files and admin tools, those suites may suit you better.',
             ],
             [
                 'q' => 'Why not just use Messenger for group calls?',
-                'a' => 'Messenger is great for quick, free calls with friends and family. Meetly adds what Messenger does not document: recording, a live studio, webinars, a whiteboard, and a meeting link guests can open in a browser without an account.',
+                'a' => 'Messenger is great for quick, free calls with friends and family. LemonJuice adds what Messenger does not document: recording, a live studio, webinars, a whiteboard, and a meeting link guests can open in a browser without an account.',
             ],
         ];
     }

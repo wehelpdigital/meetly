@@ -77,7 +77,7 @@ final class GoogleSignIn
             ]);
             if (! $tokens->successful() || ! is_string($tokens->json('access_token'))) {
                 throw new RuntimeException(in_array($tokens->json('error'), ['invalid_client', 'unauthorized_client', 'redirect_uri_mismatch'], true)
-                    ? 'Signing in with Google is not set up correctly at Meetly yet. Log in with your e-mail and password.'
+                    ? 'Signing in with Google is not set up correctly at LemonJuice yet. Log in with your e-mail and password.'
                     : 'Google did not finish the sign-in. Try again.');
             }
             $info = Http::acceptJson()->connectTimeout(8)->timeout(20)->withToken((string) $tokens->json('access_token'))

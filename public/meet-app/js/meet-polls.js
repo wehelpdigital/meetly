@@ -936,7 +936,7 @@
             eased.set(p.id, shown);
             if (eased.size > 20) eased.delete(eased.keys().next().value);
         }
-        const brand = (Meet.brandColors && Meet.brandColors().primary) || '#6e5bff';
+        const brand = (Meet.brandColors && Meet.brandColors().primary) || '#ffd43b';
         p.o.forEach((o, i) => {
             const y = L.optTop + i * (L.rowH + L.gap), x = pad, w = L.w - pad * 2;
             const target = p.res && p.c && total ? (p.c[i] || 0) / total : 0;
@@ -1056,7 +1056,7 @@
         g.translate(-w / 2, -h / 2);
         const Pal = O.palette('light');
         O.panel(g, w, h, 22, Pal);
-        const brand = (Meet.brandColors && Meet.brandColors().primary) || '#6e5bff';
+        const brand = (Meet.brandColors && Meet.brandColors().primary) || '#ffd43b';
         g.fillStyle = brand;
         S.rr(g, 0, 0, 8, h, 4);
         g.fill();

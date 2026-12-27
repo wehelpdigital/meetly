@@ -48,12 +48,12 @@ final class FacebookLive implements LivePlatform, ReadsComments, SchedulesLives
     /** A video can be scheduled from 10 minutes to this many days ahead. */
     public const VIDEO_DAYS = 30;
 
-    public const NO_VIDEOS = 'Facebook did not let Meetly post videos on this Page. In your Facebook app add the use case Access the Live Video API with publish_video, then press Allow posting videos in Settings › Live streaming.';
+    public const NO_VIDEOS = 'Facebook did not let LemonJuice post videos on this Page. In your Facebook app add the use case Access the Live Video API with publish_video, then press Allow posting videos in Settings › Live streaming.';
 
     /** Read the comments about this often (seconds): Facebook limits how often an app may ask. */
     public const CHAT_EVERY = 8;
 
-    public const NO_COMMENTS = 'Facebook did not let Meetly read this Page’s comments. Connect Facebook again in Settings › Live streaming and allow everything it asks (reading comments is new).';
+    public const NO_COMMENTS = 'Facebook did not let LemonJuice read this Page’s comments. Connect Facebook again in Settings › Live streaming and allow everything it asks (reading comments is new).';
 
     public function connectUrl(StreamApp $app, string $redirect, string $state, bool $videos = false): string
     {
@@ -519,10 +519,10 @@ final class FacebookLive implements LivePlatform, ReadsComments, SchedulesLives
         $code = (int) ($error['code'] ?? 0);
         $said = trim((string) (($error['error_user_msg'] ?? null) ?: ($error['message'] ?? '')));
         if ($code === 190 || $code === 102) {
-            throw new RuntimeException('Facebook signed Meetly out of this Page. Connect Facebook again in Settings › Live streaming.');
+            throw new RuntimeException('Facebook signed LemonJuice out of this Page. Connect Facebook again in Settings › Live streaming.');
         }
         if (in_array($code, [4, 17, 32, 613], true)) {
-            throw new RuntimeException('Facebook says Meetly asked too often. It tries again in a minute.');
+            throw new RuntimeException('Facebook says LemonJuice asked too often. It tries again in a minute.');
         }
         if (($code === 10 || ($code >= 200 && $code < 300)) && $noPermission !== null) {
             throw new RuntimeException($noPermission);

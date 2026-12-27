@@ -43,7 +43,7 @@
             </div>
         @endif
         @if (collect($livePlaces)->contains('platform', 'facebook'))
-            <p class="field-hint">Facebook takes a scheduled live at most a week ahead: for a later date Meetly makes it when the day is near. The links show on the {{ $noun }}’s page and in the Post calendar.</p>
+            <p class="field-hint">Facebook takes a scheduled live at most a week ahead: for a later date LemonJuice makes it when the day is near. The links show on the {{ $noun }}’s page and in the Post calendar.</p>
         @else
             <p class="field-hint">Its link shows on the {{ $noun }}’s page and in the Post calendar.</p>
         @endif

@@ -100,9 +100,9 @@
             const b = Meet.brandColors ? Meet.brandColors() : {};
             g.beginPath();
             g.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2);
-            g.fillStyle = b.primary || '#6e5bff';
+            g.fillStyle = b.primary || '#ffd43b';
             g.fill();
-            g.fillStyle = O.inkOn(b.primary || '#6e5bff');
+            g.fillStyle = O.inkOn(b.primary || '#ffd43b');
             S.rr(g, x + d * 0.24, y + d * 0.27, d * 0.52, d * 0.36, d * 0.1);
             g.fill();
             g.beginPath();
@@ -523,7 +523,7 @@
         } else if (d.cm === 'hide') hide();
         else if (d.cm === 'pop') {
             const w = window.open(cfg.window, 'meetly-comments-' + C.code, 'popup,width=520,height=820');
-            if (!w) Meet.toast('warning', 'Your browser blocked the window. Allow pop-ups for Meetly, then try again.');
+            if (!w) Meet.toast('warning', 'Your browser blocked the window. Allow pop-ups for LemonJuice, then try again.');
             popout = Date.now();
             schedule();
         }

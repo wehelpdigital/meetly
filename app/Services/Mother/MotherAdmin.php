@@ -164,7 +164,7 @@ class MotherAdmin
     private function send(callable $send): array
     {
         if (! $this->configured()) {
-            return ['ok' => false, 'status' => 503, 'data' => null, 'message' => 'Meetly is not linked to DS AXIS (MOTHER_API_TOKEN), so this is not available.'];
+            return ['ok' => false, 'status' => 503, 'data' => null, 'message' => 'LemonJuice is not linked to DS AXIS (MOTHER_API_TOKEN), so this is not available.'];
         }
 
         try {

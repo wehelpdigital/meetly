@@ -385,8 +385,8 @@ class DecksController extends Controller
 
         return [
             'name' => (string) ($brand['name'] ?? $user->name),
-            'primary' => (string) ($brand['primary'] ?? '#6E5BFF'),
-            'accent' => (string) ($brand['accent'] ?? '#FF5C4D'),
+            'primary' => (string) ($brand['primary'] ?? '#FFD43B'),
+            'accent' => (string) ($brand['accent'] ?? '#2F9E44'),
             'logo' => $this->logoSrc($user, $brand['logoPath'] ?? null),
         ];
     }

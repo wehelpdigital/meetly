@@ -55,7 +55,7 @@ final class ProductReports
         'watch' => 'Webinar video',
         'popup' => 'Chat answer',
         'email' => 'E-mail',
-        'chat' => 'Meetly chat',
+        'chat' => 'LemonJuice chat',
         'facebook' => 'Facebook',
         'youtube' => 'YouTube',
         'page' => 'Page',

@@ -52,7 +52,7 @@ final class GoogleDrive implements CloudProvider
             throw new RuntimeException('Google did not give lasting access. Connect again and allow everything it asks.');
         }
         if (! in_array(self::SCOPE, explode(' ', (string) ($tokens['scope'] ?? self::SCOPE)), true)) {
-            throw new RuntimeException('Meetly needs your permission to save files in your Google Drive. Connect again and tick that box.');
+            throw new RuntimeException('LemonJuice needs your permission to save files in your Google Drive. Connect again and tick that box.');
         }
         $token = (string) $tokens['access_token'];
         $user = (array) $this->call($token, 'GET', 'about', ['fields' => 'user(displayName,emailAddress)'])->json('user');
@@ -181,7 +181,7 @@ final class GoogleDrive implements CloudProvider
 
         throw new RuntimeException(match ($response->json('error')) {
             'invalid_grant' => 'Google’s sign-in for your Drive has ended. Connect Google Drive again in Settings › Recordings.',
-            'invalid_client', 'unauthorized_client', 'redirect_uri_mismatch' => 'Saving to Google Drive is not set up correctly at Meetly. Please tell us through Help & support.',
+            'invalid_client', 'unauthorized_client', 'redirect_uri_mismatch' => 'Saving to Google Drive is not set up correctly at LemonJuice. Please tell us through Help & support.',
             default => 'Google did not finish the sign-in. Try again in a moment.',
         });
     }
@@ -213,10 +213,10 @@ final class GoogleDrive implements CloudProvider
         $reason = (string) $response->json('error.errors.0.reason');
 
         throw new RuntimeException(match (true) {
-            $response->status() === 401 => 'Google signed Meetly out of your Drive. Connect Google Drive again in Settings › Recordings.',
+            $response->status() === 401 => 'Google signed LemonJuice out of your Drive. Connect Google Drive again in Settings › Recordings.',
             $reason === 'storageQuotaExceeded' => 'Your Google Drive is full. Make room in it, then send the recording again.',
-            in_array($reason, ['accessNotConfigured', 'SERVICE_DISABLED'], true) => 'Saving to Google Drive is not switched on at Meetly yet. Please tell us through Help & support.',
-            in_array($reason, ['insufficientPermissions', 'insufficientFilePermissions'], true) => 'Google did not give Meetly permission to save in your Drive. Connect Google Drive again and allow it.',
+            in_array($reason, ['accessNotConfigured', 'SERVICE_DISABLED'], true) => 'Saving to Google Drive is not switched on at LemonJuice yet. Please tell us through Help & support.',
+            in_array($reason, ['insufficientPermissions', 'insufficientFilePermissions'], true) => 'Google did not give LemonJuice permission to save in your Drive. Connect Google Drive again and allow it.',
             in_array($reason, ['rateLimitExceeded', 'userRateLimitExceeded', 'quotaExceeded', 'dailyLimitExceeded'], true) || $response->status() === 429 => 'Google Drive is busy. Try again in a few minutes.',
             default => 'Google Drive had a problem ('.$response->status().'). Try again in a moment.',
         });

@@ -1,6 +1,6 @@
 <x-layouts.marketing
-    title="Contact Meetly Support & Sales"
-    description="Questions about Meetly, billing, GCash or PayPal payments, your account or a partnership? Send us a message and a real person will get back to you."
+    title="Contact LemonJuice.io Support & Sales"
+    description="Questions about LemonJuice, billing, GCash or PayPal payments, your account or a partnership? Send us a message and a real person will get back to you."
     :canonical="route('contact')"
     :schema="$schema">
 
@@ -88,7 +88,7 @@
                     <ul class="mt-3 space-y-2 text-sm">
                         <li><a href="{{ route('pricing') }}#webinar-time" class="text-ink-300 hover:text-white">How webinar time works →</a></li>
                         <li><a href="{{ route('refunds') }}" class="text-ink-300 hover:text-white">Refund policy →</a></li>
-                        <li><a href="{{ route('compare') }}" class="text-ink-300 hover:text-white">Meetly vs Zoom and others →</a></li>
+                        <li><a href="{{ route('compare') }}" class="text-ink-300 hover:text-white">LemonJuice vs Zoom and others →</a></li>
                     </ul>
                 </div>
             </aside>

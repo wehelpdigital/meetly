@@ -95,7 +95,7 @@ final class MeetTime
         $lines = array_merge([
             'BEGIN:VCALENDAR',
             'VERSION:2.0',
-            'PRODID:-//Meetly//Meetings//EN',
+            'PRODID:-//LemonJuice.io//Meetings//EN',
             'CALSCALE:GREGORIAN',
             'METHOD:PUBLISH',
         ], $zone, [

@@ -40,18 +40,18 @@
         const n = parseInt(m[1], 16);
         const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
         const l = 0.2126 * lin((n >> 16 & 255) / 255) + 0.7152 * lin((n >> 8 & 255) / 255) + 0.0722 * lin((n & 255) / 255);
-        return l > 0.45 ? '#0f1024' : '#ffffff';
+        return l > 0.45 ? '#1c1d16' : '#ffffff';
     }
     /** card, ink, sub (quieter words), soft (a tinted strip), pill + onPill (the price), edge. */
     function palette(look) {
-        const b = Meet.brandColors ? Meet.brandColors() : { primary: '#6e5bff', accent: '#ff5c4d' };
-        const primary = b.primary || '#6e5bff', accent = b.accent || '#ff5c4d';
-        if (look === 'dark') return { card: 'rgba(17,19,40,0.94)', ink: '#ffffff', sub: '#b4b8d6', soft: 'rgba(255,255,255,0.10)', pill: accent, onPill: inkOn(accent), tag: primary, onTag: inkOn(primary), edge: 'rgba(255,255,255,0.12)' };
+        const b = Meet.brandColors ? Meet.brandColors() : { primary: '#ffd43b', accent: '#ff5c4d' };
+        const primary = b.primary || '#ffd43b', accent = b.accent || '#ff5c4d';
+        if (look === 'dark') return { card: 'rgba(26,27,20,0.94)', ink: '#ffffff', sub: '#c3c1ad', soft: 'rgba(255,255,255,0.10)', pill: accent, onPill: inkOn(accent), tag: primary, onTag: inkOn(primary), edge: 'rgba(255,255,255,0.12)' };
         if (look === 'brand') {
             const ink = inkOn(primary), dark = ink !== '#ffffff';
-            return { card: primary, ink, sub: dark ? 'rgba(15,16,36,0.72)' : 'rgba(255,255,255,0.84)', soft: dark ? 'rgba(15,16,36,0.10)' : 'rgba(255,255,255,0.18)', pill: dark ? '#0f1024' : '#ffffff', onPill: dark ? '#ffffff' : primary, tag: accent, onTag: inkOn(accent), edge: 'rgba(255,255,255,0.20)' };
+            return { card: primary, ink, sub: dark ? 'rgba(28,29,22,0.72)' : 'rgba(255,255,255,0.84)', soft: dark ? 'rgba(28,29,22,0.10)' : 'rgba(255,255,255,0.18)', pill: dark ? '#1c1d16' : '#ffffff', onPill: dark ? '#ffffff' : primary, tag: accent, onTag: inkOn(accent), edge: 'rgba(255,255,255,0.20)' };
         }
-        return { card: '#ffffff', ink: '#0f1024', sub: '#5f6590', soft: '#f1f2f8', pill: primary, onPill: inkOn(primary), tag: accent, onTag: inkOn(accent), edge: 'rgba(15,16,36,0.07)' };
+        return { card: '#ffffff', ink: '#1c1d16', sub: '#6f6c5a', soft: '#f3f3ec', pill: primary, onPill: inkOn(primary), tag: accent, onTag: inkOn(accent), edge: 'rgba(28,29,22,0.07)' };
     }
 
     /** $text cut with … to fit $max pixels (the font already set). */
@@ -110,9 +110,9 @@
             g.clip();
             S.drawFit(g, img, x, y, d, d, 'cover');
         } else {
-            g.fillStyle = colour || '#6e5bff';
+            g.fillStyle = colour || '#ffd43b';
             g.fill();
-            g.fillStyle = inkOn(colour || '#6e5bff');
+            g.fillStyle = inkOn(colour || '#ffd43b');
             g.font = S.font(800, d * 0.46);
             g.textAlign = 'center';
             g.textBaseline = 'middle';

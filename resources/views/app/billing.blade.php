@@ -56,7 +56,7 @@
                 <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
                     <p class="flex items-center gap-2 text-sm font-semibold text-ink-700"><x-lucide-hourglass class="size-4 text-brand-600" /> Webinar time</p>
                     <p class="mt-2 text-2xl font-extrabold text-ink-900">{{ $webinar['left'] > 0 ? Plans::minutesLabel($webinar['left']) : 'None' }} @if ($webinar['left'] > 0)<span class="text-sm font-semibold text-ink-500">left</span>@endif</p>
-                    <p class="mt-2 text-xs text-ink-500">{{ $webinar['used'] > 0 ? Plans::minutesLabel($webinar['used']) . ' used this month' : 'For webinars with an audience inside Meetly' }}</p>
+                    <p class="mt-2 text-xs text-ink-500">{{ $webinar['used'] > 0 ? Plans::minutesLabel($webinar['used']) . ' used this month' : 'For webinars with an audience inside LemonJuice' }}</p>
                     <a href="#webinar-time" class="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline">Buy webinar time <x-lucide-arrow-down class="size-3.5" /></a>
                 </div>
                 <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
@@ -132,9 +132,9 @@
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage for your library</span></li>
                         <li class="flex gap-2">
                             @if ($plan['watermark'])
-                                <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-300" /> <span class="text-ink-500">Meetings, recordings and edited videos show a small Meetly mark (webinars on webinar time don’t)</span>
+                                <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-300" /> <span class="text-ink-500">Meetings, recordings and edited videos show a small LemonJuice mark (webinars on webinar time don’t)</span>
                             @else
-                                <x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>No Meetly mark on meetings, recordings, edited videos or live streams</span>
+                                <x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>No LemonJuice mark on meetings, recordings, edited videos or live streams</span>
                             @endif
                         </li>
                     </ul>
@@ -172,7 +172,7 @@
         }">
         <div>
             <h2 class="text-xl font-extrabold text-ink-900">Webinar time</h2>
-            <p class="mt-1 max-w-3xl text-sm text-ink-600">For webinars with up to {{ $pricing['maxPeople'] }} people watching inside Meetly, on any plan. <strong class="text-ink-800">{{ WebinarTime::offer() }}</strong>, the same for any number of people. It counts only while you are on air with more people than your plan holds. Practising is free, and so is streaming to Facebook, YouTube and others.</p>
+            <p class="mt-1 max-w-3xl text-sm text-ink-600">For webinars with up to {{ $pricing['maxPeople'] }} people watching inside LemonJuice, on any plan. <strong class="text-ink-800">{{ WebinarTime::offer() }}</strong>, the same for any number of people. It counts only while you are on air with more people than your plan holds. Practising is free, and so is streaming to Facebook, YouTube and others.</p>
         </div>
 
         <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -191,7 +191,7 @@
                                 </span>
                                 <div class="min-w-0">
                                     <p class="font-semibold text-ink-900">{{ Plans::minutesLabel($lot['left']) }} left <span class="font-normal text-ink-500">of {{ Plans::minutesLabel($lot['minutes']) }}</span></p>
-                                    <p class="text-xs text-ink-500">Use it by {{ $lot['expiresAt']->format('M j, Y') }}{{ $lot['source'] === 'admin' ? ' · added by Meetly' : '' }}</p>
+                                    <p class="text-xs text-ink-500">Use it by {{ $lot['expiresAt']->format('M j, Y') }}{{ $lot['source'] === 'admin' ? ' · added by LemonJuice' : '' }}</p>
                                 </div>
                             </li>
                         @endforeach
@@ -243,7 +243,7 @@
     <section id="storage" class="mt-10 scroll-mt-24">
         <div>
             <h2 class="text-xl font-extrabold text-ink-900">Storage</h2>
-            <p class="mt-1 max-w-3xl text-sm text-ink-600">Everything in your library counts: pictures, videos, music, logos and slides for the Studio, files shared in your meetings, and any older recordings uploaded to Meetly. New recordings are saved on your computer{{ \App\Services\Cloud\CloudSave::offered() ? ', or in your own Google Drive or Dropbox,' : '' }} and don't count. {{ Plans::get('free')['name'] }} has {{ Plans::storageLabel(Plans::get('free')['storageMb']) }}, {{ $starter['name'] }} {{ Plans::storageLabel($starter['storageMb']) }}. Need more? Add a pack: it works as soon as it is paid and lasts {{ collect($storagePacks)->first()['days'] ?? 30 }} days.</p>
+            <p class="mt-1 max-w-3xl text-sm text-ink-600">Everything in your library counts: pictures, videos, music, logos and slides for the Studio, files shared in your meetings, and any older recordings uploaded to LemonJuice. New recordings are saved on your computer{{ \App\Services\Cloud\CloudSave::offered() ? ', or in your own Google Drive or Dropbox,' : '' }} and don't count. {{ Plans::get('free')['name'] }} has {{ Plans::storageLabel(Plans::get('free')['storageMb']) }}, {{ $starter['name'] }} {{ Plans::storageLabel($starter['storageMb']) }}. Need more? Add a pack: it works as soon as it is paid and lasts {{ collect($storagePacks)->first()['days'] ?? 30 }} days.</p>
         </div>
         <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
             <x-ui.card>

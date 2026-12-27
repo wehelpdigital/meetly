@@ -98,7 +98,7 @@
 
     function writeError(e, where) {
         if (e && (e.name === 'QuotaExceededError' || /quota|space/i.test(e.message || ''))) return new Error('The disk is full: there is no room for the video. Free some space, then save it again.');
-        if (e && e.name === 'NotAllowedError') return new Error('The browser did not let Meetly write in “' + where + '”. Choose the folder again.');
+        if (e && e.name === 'NotAllowedError') return new Error('The browser did not let LemonJuice write in “' + where + '”. Choose the folder again.');
         return e;
     }
 

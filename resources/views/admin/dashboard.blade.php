@@ -41,7 +41,7 @@
                 :hint="'Last month ' . Plans::money($stats['revenueLastMonth']) . ($change !== null ? ' · ' . ($change >= 0 ? '+' : '') . $change . '%' : '')"
                 :icon="$change !== null && $change < 0 ? 'trending-down' : 'trending-up'" tone="green" :href="route('admin.sales')" />
             <x-admin.stat label="Webinar time sold this month" :value="Plans::minutesLabel($stats['minutesSold'])" hint="From paid checkouts" icon="hourglass" tone="amber" />
-            <x-admin.stat label="Webinar time used this month" :value="Plans::minutesLabel($stats['minutesUsed'])" hint="On air, with an audience inside Meetly" icon="activity" />
+            <x-admin.stat label="Webinar time used this month" :value="Plans::minutesLabel($stats['minutesUsed'])" hint="On air, with an audience inside LemonJuice" icon="activity" />
             <x-admin.stat label="Webinar time not used yet" :value="Plans::minutesLabel($stats['minutesLeft'])" hint="Sold or given, still valid" icon="wallet" tone="ink" />
         </div>
     </section>

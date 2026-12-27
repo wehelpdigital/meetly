@@ -8,7 +8,7 @@
 @php
     $v = fn (string $path) => \App\Services\Media\MediaStorage::versioned($path);
 @endphp
-<x-layouts.app title="Decks" heading="Decks" subheading="Make slides in Meetly and show them in your meetings, webinars, live videos and edited videos.">
+<x-layouts.app title="Decks" heading="Decks" subheading="Make slides in LemonJuice and show them in your meetings, webinars, live videos and edited videos.">
     <div x-data="decksPage(@js(['decks' => $decks, 'sizes' => $sizes, 'max' => $max, 'urls' => ['store' => route('decks.store'), 'one' => url('/decks')]]))" class="space-y-6">
         <x-ui.card>
             <div class="flex flex-wrap items-start justify-between gap-4">

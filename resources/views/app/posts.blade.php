@@ -4,7 +4,7 @@
 @php
     $setup = ['posts' => $posts, 'today' => now('Asia/Manila')->format('Y-m-d'), 'urls' => ['refresh' => route('posts.refresh'), 'one' => url('/posts')]];
 @endphp
-<x-layouts.app title="Post calendar" heading="Post calendar" subheading="Videos you post on Facebook and YouTube from Meetly, and the live videos you scheduled for your meetings.">
+<x-layouts.app title="Post calendar" heading="Post calendar" subheading="Videos you post on Facebook and YouTube from LemonJuice, and the live videos you scheduled for your meetings.">
     <x-slot:actions>
         <a href="{{ route('editor') }}" class="btn btn-light"><x-lucide-scissors class="size-4" /> Video editor</a>
         <a href="{{ route('meetings.index', ['schedule' => 1]) }}" class="btn btn-primary"><x-lucide-calendar-plus class="size-4" /> Schedule a meeting</a>

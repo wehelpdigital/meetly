@@ -74,7 +74,7 @@
                 <label class="flex items-start gap-3 text-sm text-ink-800">
                     <input type="hidden" name="email" value="0">
                     <input type="checkbox" name="email" value="1" class="checkbox mt-0.5" @checked($was('email'))>
-                    <span><b>E-mail it to them.</b> <span class="text-ink-600">We use the e-mail from the join form, or their Meetly account. Everyone can also get theirs from you by link.</span></span>
+                    <span><b>E-mail it to them.</b> <span class="text-ink-600">We use the e-mail from the join form, or their LemonJuice account. Everyone can also get theirs from you by link.</span></span>
                 </label>
                 <p class="text-xs text-ink-500">Only guests count: you and your co-hosts don’t get one. A session counts once it has ended for 3 minutes. Time in more than one visit adds up.</p>
                 <div class="grid gap-2 sm:flex sm:flex-wrap sm:justify-end">

@@ -11,7 +11,7 @@ class EnsureUserIsAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        abort_unless($request->user()?->isAdmin(), 403, 'This page is for Meetly admins.');
+        abort_unless($request->user()?->isAdmin(), 403, 'This page is for LemonJuice admins.');
 
         return $next($request);
     }

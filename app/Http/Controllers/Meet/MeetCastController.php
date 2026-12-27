@@ -70,7 +70,7 @@ class MeetCastController extends Controller
                 default => $this->fail('Unknown action.'),
             };
         } catch (Throwable $e) {
-            return $this->fail(SafeErrors::say($e, 'Meetly could not get the broadcast ready. Try again in a moment.'), 500);
+            return $this->fail(SafeErrors::say($e, 'LemonJuice could not get the broadcast ready. Try again in a moment.'), 500);
         }
     }
 

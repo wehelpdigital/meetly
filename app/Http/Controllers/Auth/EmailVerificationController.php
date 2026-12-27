@@ -24,7 +24,7 @@ class EmailVerificationController extends Controller
             event(new Verified($user));
         }
 
-        return redirect()->route('dashboard')->with('success', 'Your e-mail is confirmed. Welcome to Meetly!');
+        return redirect()->route('dashboard')->with('success', 'Your e-mail is confirmed. Welcome to LemonJuice!');
     }
 
     public function send(Request $request): RedirectResponse

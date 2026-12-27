@@ -2895,19 +2895,20 @@
     }
 
     // ------------------------------------------------------------------
-    // The Meetly mark
+    // The LemonJuice mark (the function keeps its old name: the meeting room and the editor call it)
     // ------------------------------------------------------------------
 
     /**
-     * "Made with Meetly", bottom right of a W×H picture: what a Free plan's
+     * "Made with LemonJuice", bottom right of a W×H picture: what a Free plan's
      * meetings (meet-stage.js) and edited videos (the video editor) carry.
      * lift raises it (px), over a banner along the bottom. It starts from a
      * clean drawing state, so nothing drawn before can turn, blend or blur it.
+     * The mark is public/brand/lemonjuice-mark.svg (64 × 64), drawn here.
      */
     R.drawMeetlyMark = function (g, W, H, lift) {
         const u = Math.min(W, H);
         const px = u * 0.024, m = u * 0.03;
-        const label = 'Made with Meetly';
+        const label = 'Made with LemonJuice';
         g.save();
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = 'source-over';
@@ -2917,39 +2918,60 @@
         g.shadowOffsetX = g.shadowOffsetY = 0;
         g.setLineDash([]);
         if ('letterSpacing' in g) g.letterSpacing = '0px';
-        g.font = font(700, px, 'Plus Jakarta Sans');
+        g.font = font(700, px, 'Outfit');
         const tw = g.measureText(label).width;
         const ic = px * 1.35, pad = px * 0.55;
         const bw = pad + ic + px * 0.5 + tw + pad * 1.2, bh = ic + pad * 1.1;
         const x = W - m - bw, y = H - m - bh - (lift || 0);
         g.globalAlpha = 0.88;
-        g.fillStyle = 'rgba(15,16,36,.72)';
+        g.fillStyle = 'rgba(28,29,22,.72)';
         roundRect(g, x, y, bw, bh, bh / 2);
         g.fill();
-        // the mark: a violet squircle with an "m" and a coral dot
+        // the mark: a lemon-yellow squircle with a lemon slice and a green leaf, in its own 64-unit box
         const ix = x + pad, iy = y + (bh - ic) / 2;
-        const gr = g.createLinearGradient(ix, iy, ix + ic, iy + ic);
-        gr.addColorStop(0, '#8B78FF');
-        gr.addColorStop(1, '#5B45F2');
+        g.save();
+        g.translate(ix, iy);
+        g.scale(ic / 64, ic / 64);
+        const gr = g.createLinearGradient(8, 4, 56, 60);
+        gr.addColorStop(0, '#FFE45C');
+        gr.addColorStop(0.6, '#FFD43B');
+        gr.addColorStop(1, '#FCC419');
         g.fillStyle = gr;
-        roundRect(g, ix, iy, ic, ic, ic * 0.28);
+        roundRect(g, 0, 0, 64, 64, 18);
         g.fill();
-        g.strokeStyle = '#ffffff';
-        g.lineWidth = ic * 0.1;
+        const disc = (r, c) => {
+            g.fillStyle = c;
+            g.beginPath();
+            g.arc(30, 36, r, 0, Math.PI * 2);
+            g.fill();
+        };
+        disc(20.5, '#F59F00');
+        disc(18.6, '#FFFDF0');
+        disc(15.4, '#FFDD57');
+        g.strokeStyle = '#FFFDF0';
+        g.lineWidth = 2.6;
         g.lineCap = 'round';
         g.beginPath();
-        g.moveTo(ix + ic * 0.26, iy + ic * 0.7);
-        g.lineTo(ix + ic * 0.26, iy + ic * 0.5);
-        g.arc(ix + ic * 0.38, iy + ic * 0.5, ic * 0.12, Math.PI, 0);
-        g.lineTo(ix + ic * 0.5, iy + ic * 0.7);
-        g.moveTo(ix + ic * 0.5, iy + ic * 0.5);
-        g.arc(ix + ic * 0.62, iy + ic * 0.5, ic * 0.12, Math.PI, 0);
-        g.lineTo(ix + ic * 0.74, iy + ic * 0.7);
+        for (const [ex, ey] of [[30, 21], [43, 43.5], [17, 43.5], [43, 28.5], [17, 28.5], [30, 51]]) {
+            g.moveTo(30, 36);
+            g.lineTo(ex, ey);
+        }
         g.stroke();
-        g.fillStyle = '#FF5C4D';
+        disc(2.8, '#FFFDF0');
+        g.fillStyle = '#2F9E44';
         g.beginPath();
-        g.arc(ix + ic * 0.76, iy + ic * 0.24, ic * 0.1, 0, Math.PI * 2);
+        g.moveTo(43.5, 19.5);
+        g.bezierCurveTo(43.5, 12.1, 48.7, 7.5, 56, 7.5);
+        g.bezierCurveTo(56, 14.9, 50.8, 19.5, 43.5, 19.5);
+        g.closePath();
         g.fill();
+        g.strokeStyle = '#B2F2BB';
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(44.5, 18.5);
+        g.bezierCurveTo(47.5, 15.3, 50.5, 12.9, 54, 10.5);
+        g.stroke();
+        g.restore();
         g.fillStyle = '#ffffff';
         g.textAlign = 'left';
         g.textBaseline = 'middle';

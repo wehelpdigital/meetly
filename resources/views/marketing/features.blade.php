@@ -8,14 +8,14 @@
     $smallestPack = collect($storagePacks)->sortBy('mb')->first();
 @endphp
 <x-layouts.marketing
-    title="Features: Meetings, Webinars, Studio & Recording · Meetly"
+    title="Meetings, Webinars, Studio & Recording · LemonJuice.io"
     description="Video meetings and webinars, a studio that replaces OBS, recording to your computer, a whiteboard, join forms and booking pages, all in your browser."
     :canonical="route('features')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Features" eyebrow="Features"
         title="Meet, present and record <span class='text-gradient'>in one place</span>"
-        lead="Meetly covers the whole meeting: the invite and the join form, the live call, the studio effects and the recording you keep on your own computer. Nearly all of it is on every plan, {{ $free['name'] }} included; live streaming, products on screen and pre-recorded webinars come with {{ $starter['name'] }}.">
+        lead="LemonJuice covers the whole meeting: the invite and the join form, the live call, the studio effects and the recording you keep on your own computer. Nearly all of it is on every plan, {{ $free['name'] }} included; live streaming, products on screen and pre-recorded webinars come with {{ $starter['name'] }}.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Start free <x-lucide-arrow-right class="size-5" /></a>
         <a href="{{ route('studio') }}" class="btn btn-lg btn-light"><x-lucide-wand-sparkles class="size-5 text-brand-600" /> See the Live Studio</a>
         <x-slot:below>
@@ -53,7 +53,7 @@
                         ['users', 'Up to ' . $standardMax . ' people', 'Everyone sees and hears everyone. ' . $free['name'] . ' is for 1-on-1 meetings, ' . Plans::monthlyLabel($free['monthlyMinutes']) . '; ' . $starter['name'] . ' holds ' . $starter['maxParticipants'] . ', with no monthly limit.'],
                     ] as [$icon, $title, $text])
                         <li class="flex gap-3">
-                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
+                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
                             <span><span class="block font-bold text-ink-900">{{ $title }}</span><span class="mt-0.5 block text-sm leading-6 text-ink-600">{{ $text }}</span></span>
                         </li>
                     @endforeach
@@ -75,7 +75,7 @@
                     ['paperclip', 'File sharing', 'Send a PDF, a deck or a photo in the chat, up to 25 MB. Files are kept with the meeting, so you can download or delete them later.'],
                 ] as [$icon, $title, $text])
                     <li class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
-                        <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
+                        <span class="grid size-11 place-items-center rounded-2xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
                         <h3 class="mt-4 font-extrabold text-ink-900">{{ $title }}</h3>
                         <p class="mt-2 text-sm leading-6 text-ink-600">{{ $text }}</p>
                     </li>
@@ -104,7 +104,7 @@
                     ['code-xml', 'On your own website', 'Put the webinar, with its join form, on your website with a few lines of code.'],
                 ] as [$icon, $title, $text])
                     <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
-                        <span class="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
+                        <span class="grid size-10 place-items-center rounded-xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
                         <h3 class="mt-4 font-bold text-ink-900">{{ $title }}</h3>
                         <p class="mt-1 text-sm leading-6 text-ink-600">{{ $text }}</p>
                     </li>
@@ -113,7 +113,7 @@
         </div>
         <div class="container-page mt-16">
             <h3 class="text-center text-2xl font-extrabold tracking-tight text-balance text-ink-900">Should it be a meeting or a webinar?</h3>
-            <p class="mx-auto mt-3 max-w-2xl text-center leading-7 text-ink-600">Each has its own page in Meetly, so you always know which one you are making.</p>
+            <p class="mx-auto mt-3 max-w-2xl text-center leading-7 text-ink-600">Each has its own page in LemonJuice, so you always know which one you are making.</p>
             <x-marketing.meeting-or-webinar class="mx-auto mt-8 max-w-5xl" />
         </div>
     </section>
@@ -129,7 +129,7 @@
                 </div>
                 <ul class="space-y-3 text-ink-700">
                     <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Comes with {{ $starter['name'] }}, and it needs no webinar time</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Runs through Meetly Streamer, a small app for your Windows computer</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Runs through LemonJuice Streamer, a small app for your Windows computer</li>
                     <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Facebook and YouTube comments come into the meeting: read them as they arrive, put one on screen, keep banned words off</li>
                     <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Show a product with its price and a link people can click; anyone who comments its code gets the link</li>
                 </ul>
@@ -139,14 +139,14 @@
 
     {{-- Live Studio --}}
     <section id="studio" class="relative isolate overflow-hidden bg-ink-950 py-16 text-white sm:py-24" aria-labelledby="studio-title">
-        <div aria-hidden="true" class="absolute -top-40 -right-20 -z-10 size-[32rem] rounded-full bg-brand-600/30 blur-3xl"></div>
+        <div aria-hidden="true" class="absolute -top-40 -right-20 -z-10 size-[32rem] rounded-full bg-lemon-400/20 blur-3xl"></div>
         <div class="container-page">
             <div class="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end">
                 <div>
-                    <p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-brand-200 uppercase ring-1 ring-white/15"><x-lucide-wand-sparkles class="size-3.5" /> Live Studio</p>
+                    <p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-lemon-200 uppercase ring-1 ring-white/15"><x-lucide-wand-sparkles class="size-3.5" /> Live Studio</p>
                     <h2 id="studio-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">A studio that replaces OBS</h2>
                 </div>
-                <p class="text-lg leading-8 text-ink-300">Scenes, sources, layers and an audio mixer, right inside the meeting. Everyone sees the same show, and the recording looks exactly like it. No OBS, no virtual camera, nothing to install. <a href="{{ route('studio') }}" class="font-bold text-white underline decoration-brand-400 underline-offset-4 hover:decoration-white">Tour the Live Studio</a></p>
+                <p class="text-lg leading-8 text-ink-300">Scenes, sources, layers and an audio mixer, right inside the meeting. Everyone sees the same show, and the recording looks exactly like it. No OBS, no virtual camera, nothing to install. <a href="{{ route('studio') }}" class="font-bold text-white underline decoration-lemon-400 underline-offset-4 hover:decoration-white">Tour the Live Studio</a></p>
             </div>
             <ul class="mt-12 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
                 @foreach ([
@@ -162,7 +162,7 @@
                     ['party-popper', 'Effects & sound', 'Soundboard, music, confetti, frames and Philippine occasion packs'],
                 ] as [$icon, $title, $text])
                     <li class="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 sm:p-5">
-                        <x-dynamic-component :component="'lucide-' . $icon" class="size-6 text-brand-300" />
+                        <x-dynamic-component :component="'lucide-' . $icon" class="size-6 text-lemon-300" />
                         <p class="mt-3 font-bold">{{ $title }}</p>
                         <p class="mt-1 text-sm leading-6 text-ink-400">{{ $text }}</p>
                     </li>
@@ -183,16 +183,16 @@
             <div class="lg:order-1">
                 <p class="eyebrow"><x-lucide-circle-dot class="size-3.5" /> Recording</p>
                 <h2 id="recording-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Online meetings with recording, right in your browser</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">The host presses record and Meetly captures the stage exactly as everyone sees it, studio effects included, with every voice, the music and the sound effects mixed in. The video is saved on your own computer.</p>
+                <p class="mt-4 text-lg leading-8 text-ink-600">The host presses record and LemonJuice captures the stage exactly as everyone sees it, studio effects included, with every voice, the music and the sound effects mixed in. The video is saved on your own computer.</p>
                 <ul class="mt-6 space-y-3 text-ink-700">
-                    <li class="flex gap-3"><x-lucide-folder-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Saved as an MP4 in a folder you choose before you press Record. Meetly never uploads it or keeps a copy.</li>
+                    <li class="flex gap-3"><x-lucide-folder-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Saved as an MP4 in a folder you choose before you press Record. LemonJuice never uploads it or keeps a copy.</li>
                     @if (\App\Services\Cloud\CloudSave::offered())
                         <li class="flex gap-3" data-cloud-feature><x-lucide-cloud-upload class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Connect your Google Drive or Dropbox and a copy goes there too, straight from your browser.</li>
                     @endif
                     <li class="flex gap-3"><x-lucide-shield-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Written to your computer as it records: a crash or a closed tab costs seconds, not the meeting.</li>
                     <li class="flex gap-3"><x-lucide-list-video class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your Recordings page lists each one with its meeting, date and length, so you can tell which file is which.</li>
-                    <li class="flex gap-3"><x-lucide-scissors class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Edit it in the video editor, in your browser: cut and trim, add titles, music and logos, change the colours, stack layers. The finished MP4 is saved back on your computer, and can go on to your own YouTube channel, Google Drive or Dropbox; on {{ $free['name'] }} it carries the small Meetly mark too.</li>
-                    <li class="flex gap-3"><x-lucide-badge-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Included in every plan. On {{ $free['name'] }} the video shows a small Meetly mark; on {{ $starter['name'] }} it does not.</li>
+                    <li class="flex gap-3"><x-lucide-scissors class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Edit it in the video editor, in your browser: cut and trim, add titles, music and logos, change the colours, stack layers. The finished MP4 is saved back on your computer, and can go on to your own YouTube channel, Google Drive or Dropbox; on {{ $free['name'] }} it carries the small LemonJuice mark too.</li>
+                    <li class="flex gap-3"><x-lucide-badge-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Included in every plan. On {{ $free['name'] }} the video shows a small LemonJuice mark; on {{ $starter['name'] }} it does not.</li>
                 </ul>
             </div>
         </div>
@@ -204,7 +204,7 @@
             <div>
                 <p class="eyebrow"><x-lucide-palette class="size-3.5" /> Your brand</p>
                 <h2 id="branding-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Your logo and colours, from the invite to the meeting</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">People who join your meetings and webinars see your business, not ours. Add your logo once, pick a colour theme or your own two colours, and Meetly uses them everywhere a guest looks.</p>
+                <p class="mt-4 text-lg leading-8 text-ink-600">People who join your meetings and webinars see your business, not ours. Add your logo once, pick a colour theme or your own two colours, and LemonJuice uses them everywhere a guest looks.</p>
                 <ul class="mt-6 space-y-3 text-ink-700">
                     <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> The join screen, registration form and thank-you page</li>
                     <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your booking pages and the e-mails guests get</li>
@@ -224,7 +224,7 @@
                     <div class="h-10 rounded-xl bg-ink-50 ring-1 ring-ink-200"></div>
                     <div class="h-10 rounded-xl bg-ink-50 ring-1 ring-ink-200"></div>
                     <span class="flex h-11 items-center justify-center rounded-xl bg-[#0F766E] text-sm font-bold text-white">Register</span>
-                    <p class="text-center text-xs text-ink-400">Meetings by Meetly</p>
+                    <p class="text-center text-xs text-ink-400">Meetings by LemonJuice</p>
                 </div>
             </div>
         </div>
@@ -243,10 +243,10 @@
                     ['external-link', 'Your thank-you link', 'Send people to your own page after they register, such as a welcome video, a payment page or a group chat.'],
                     ['users-round', 'Who joined', 'See everyone who registered and everyone who came in, with join and leave times for each session.'],
                     ['file-spreadsheet', 'Export to CSV', 'Download registrations, with every answer as a column, and attendance, ready for Excel or Google Sheets.'],
-                    ['webhook', 'Webhooks', 'Send each registration and each person who joins to Zapier, Make, n8n or your own app, signed so you know it came from Meetly.'],
+                    ['webhook', 'Webhooks', 'Send each registration and each person who joins to Zapier, Make, n8n or your own app, signed so you know it came from LemonJuice.'],
                 ] as [$icon, $title, $text])
                     <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
-                        <span class="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
+                        <span class="grid size-10 place-items-center rounded-xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
                         <h3 class="mt-4 font-bold text-ink-900">{{ $title }}</h3>
                         <p class="mt-1 text-sm leading-6 text-ink-600">{{ $text }}</p>
                     </li>
@@ -262,7 +262,7 @@
             <div class="lg:order-2">
                 <p class="eyebrow"><x-lucide-calendar-check class="size-3.5" /> Booking pages</p>
                 <h2 id="bookings-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Let people book you, in their time. See it in yours.</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">Share one link. Clients see your free times in their own time zone and pick one; Meetly creates the meeting and puts it on your list in Philippine time. No more "is that your 3 PM or mine?"</p>
+                <p class="mt-4 text-lg leading-8 text-ink-600">Share one link. Clients see your free times in their own time zone and pick one; LemonJuice creates the meeting and puts it on your list in Philippine time. No more "is that your 3 PM or mine?"</p>
                 <ul class="mt-6 space-y-3 text-ink-700">
                     <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your weekly hours, breaks between calls, notice time and how far ahead people can book</li>
                     <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> No double bookings: taken times and your other meetings are skipped</li>
@@ -294,7 +294,7 @@
             <div id="devices" class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-10">
                 <p class="eyebrow"><x-lucide-smartphone class="size-3.5" /> Any device</p>
                 <h2 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">Phones, tablets, laptops. No app needed.</h2>
-                <p class="mt-3 leading-7 text-ink-600">Meetly runs in modern browsers. Guests open your link and join without creating an account. Hosts can run a meeting from a phone, too.</p>
+                <p class="mt-3 leading-7 text-ink-600">LemonJuice runs in modern browsers. Guests open your link and join without creating an account. Hosts can run a meeting from a phone, too.</p>
                 <div class="mt-8 grid grid-cols-3 gap-3 text-center text-sm font-semibold text-ink-700">
                     <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100"><x-lucide-smartphone class="mx-auto size-7 text-brand-600" /><p class="mt-2">Phone</p></div>
                     <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100"><x-lucide-tablet class="mx-auto size-7 text-brand-600" /><p class="mt-2">Tablet</p></div>
@@ -302,8 +302,8 @@
                 </div>
             </div>
             <div id="payments" class="relative overflow-hidden rounded-3xl bg-ink-950 p-7 text-white shadow-lift sm:p-10">
-                <div aria-hidden="true" class="absolute -right-16 -bottom-24 size-72 rounded-full bg-accent-500/25 blur-3xl"></div>
-                <p class="relative inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-brand-200 uppercase ring-1 ring-white/15"><x-lucide-wallet class="size-3.5" /> Payments</p>
+                <div aria-hidden="true" class="absolute -right-16 -bottom-24 size-72 rounded-full bg-lemon-400/20 blur-3xl"></div>
+                <p class="relative inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-lemon-200 uppercase ring-1 ring-white/15"><x-lucide-wallet class="size-3.5" /> Payments</p>
                 <h2 class="relative mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">Pay with GCash or PayPal, in pesos</h2>
                 <p class="relative mt-3 leading-7 text-ink-300">Buy a month or a year and you're done. Nothing renews by itself, so you are never charged by surprise. When a plan ends, your account simply goes back to Free.</p>
                 <div class="relative mt-8 grid grid-cols-2 gap-3">

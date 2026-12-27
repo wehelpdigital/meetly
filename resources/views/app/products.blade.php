@@ -24,7 +24,7 @@
                         <li><b class="text-ink-900">1.</b> Add a product: a picture, its name, price, a few words, the link where people buy it, and a short code (like <code class="rounded bg-ink-100 px-1">SHOES1</code>).</li>
                         <li><b class="text-ink-900">2.</b> In a meeting, open <b>Studio › Sell</b> and press <b>Show</b> next to a product. It slides onto the screen with its button (<b>Buy now</b>, or your own words): people in the meeting click it, webinar viewers too. The link itself never shows.</li>
                         <li><b class="text-ink-900">3.</b> Anyone who types the code in the chat, or in a comment on your Facebook or YouTube live video, gets the link back by themselves.</li>
-                        <li><b class="text-ink-900">4.</b> See how each one did in <a href="{{ route('products.reports') }}" class="font-semibold text-brand-700 hover:underline">Reports</a>: clicks and codes by day, by meeting and by where they came from, and who clicked when Meetly knows them.</li>
+                        <li><b class="text-ink-900">4.</b> See how each one did in <a href="{{ route('products.reports') }}" class="font-semibold text-brand-700 hover:underline">Reports</a>: clicks and codes by day, by meeting and by where they came from, and who clicked when LemonJuice knows them.</li>
                     </ol>
                 </div>
                 <button type="button" class="btn btn-primary" x-on:click="edit(null)" :disabled="!paid"><x-lucide-plus class="size-4" /> Add a product</button>
@@ -64,7 +64,7 @@
                         <span class="rounded-lg bg-ink-50 px-2 py-1 font-semibold text-ink-700 ring-1 ring-ink-100" x-text="p.codes + (p.codes === 1 ? ' asked by code' : ' asked by code')"></span>
                     </div>
                     <div class="mt-auto flex items-center gap-2 border-t border-ink-100 px-5 py-3">
-                        <button type="button" class="btn btn-ghost btn-sm" x-on:click="Meetly.copy(p.url, 'Link copied')" title="Copy its link through Meetly (clicks are counted)"><x-lucide-link class="size-3.5" /> Copy link</button>
+                        <button type="button" class="btn btn-ghost btn-sm" x-on:click="Meetly.copy(p.url, 'Link copied')" title="Copy its link through LemonJuice (clicks are counted)"><x-lucide-link class="size-3.5" /> Copy link</button>
                         <a class="btn btn-ghost btn-sm" :href="reportsUrl + '?range=all&product=' + p.id" title="Its clicks and codes, with charts, and who clicked" data-product-report><x-lucide-chart-column class="size-3.5" /> Report</a>
                         <span class="flex-1"></span>
                         <button type="button" class="btn btn-ghost btn-sm" x-on:click="edit(p)" :disabled="!paid"><x-lucide-pencil class="size-3.5" /> Change</button>

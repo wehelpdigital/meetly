@@ -90,7 +90,7 @@
         const s = document.createElement('style');
         s.textContent = '.msnap-flash{position:fixed;z-index:2147483646;background:#fff;pointer-events:none;animation:msnap-flash .45s ease-out forwards}'
             + '@keyframes msnap-flash{0%{opacity:.92}100%{opacity:0}}'
-            + '.msnap-card{position:fixed;right:16px;bottom:16px;z-index:2147483647;display:flex;align-items:center;gap:12px;box-sizing:border-box;width:min(360px,calc(100vw - 32px));padding:10px 36px 10px 10px;border-radius:16px;background:#14162b;color:#fff;box-shadow:0 18px 50px rgba(9,10,26,.45),0 0 0 1px rgba(255,255,255,.08);font:500 13px/1.35 "Plus Jakarta Sans",system-ui,sans-serif;text-align:left;animation:msnap-in .22s ease-out}'
+            + '.msnap-card{position:fixed;right:16px;bottom:16px;z-index:2147483647;display:flex;align-items:center;gap:12px;box-sizing:border-box;width:min(360px,calc(100vw - 32px));padding:10px 36px 10px 10px;border-radius:16px;background:#1a1b14;color:#fff;box-shadow:0 18px 50px rgba(14,15,10,.45),0 0 0 1px rgba(255,255,255,.08);font:500 13px/1.35 "Outfit","Plus Jakarta Sans",system-ui,sans-serif;text-align:left;animation:msnap-in .22s ease-out}'
             + '.msnap-card.is-top,.msnap-card.is-top-left{top:72px;bottom:auto}.msnap-card.is-top-left{right:auto;left:16px}'
             + '.msnap-card img{display:block;width:112px;height:70px;flex:none;border-radius:10px;background:#000;object-fit:contain}'
             + '.msnap-body{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}'

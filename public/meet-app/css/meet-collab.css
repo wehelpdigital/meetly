@@ -9,7 +9,7 @@ body.mt-board-draw #mtStage { touch-action: none; }
     position: absolute; z-index: 25; top: 10px; left: 50%; transform: translateX(-50%);
     display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
     max-width: calc(100% - 20px); padding: 6px 8px; border-radius: 14px;
-    background: rgba(20, 22, 46, .92); border: 1px solid rgba(255, 255, 255, .12);
+    background: rgba(28, 29, 21, .92); border: 1px solid rgba(255, 255, 255, .12);
     box-shadow: 0 14px 34px -12px rgba(0, 0, 0, .7); color: var(--mt-text); font-size: 12px;
     -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
@@ -24,7 +24,7 @@ body.mt-board-draw #mtStage { touch-action: none; }
 }
 .mt-bb i { font-size: 18px; }
 .mt-bb:hover { background: rgba(255, 255, 255, .1); }
-.mt-bb.mt-sel { background: var(--mt-accent-2); color: #fff; }
+.mt-bb.mt-sel { background: var(--mt-accent-2); color: var(--mt-on-accent); }
 .mt-bb-color {
     width: 20px; height: 20px; margin: 0 2px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .25);
     background: var(--c); cursor: pointer;
@@ -76,8 +76,8 @@ body.mt-board-draw #mtStage { touch-action: none; }
 .mt-ink-stickers { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; width: 100%; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, .1); }
 .mt-ink-st { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; font-size: 19px; line-height: 1; cursor: pointer; }
 .mt-ink-st:hover { background: rgba(255, 255, 255, .1); }
-.mt-ink-st.mt-sel { background: var(--mt-accent-2); }
-.mt-ink-type { position: absolute; z-index: 22; min-width: 160px; max-width: 60%; padding: 4px 8px; border: 2px dashed rgba(255, 255, 255, .8); border-radius: 8px; background: rgba(15, 16, 36, .55); font: 800 18px "Plus Jakarta Sans", "Segoe UI", sans-serif; outline: none; }
+.mt-ink-st.mt-sel { background: var(--mt-accent-2); color: var(--mt-on-accent); }
+.mt-ink-type { position: absolute; z-index: 22; min-width: 160px; max-width: 60%; padding: 4px 8px; border: 2px dashed rgba(255, 255, 255, .8); border-radius: 8px; background: rgba(21, 22, 15, .55); font: 800 18px "Plus Jakarta Sans", "Segoe UI", sans-serif; outline: none; }
 @media (max-width: 720px) {
     .mt-inkbar { bottom: 6px; }
     .mt-ink-st { width: 26px; height: 26px; font-size: 16px; }

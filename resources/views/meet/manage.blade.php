@@ -173,7 +173,7 @@
                             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-ink-100 px-5 py-4">
                                 <div class="min-w-0">
                                     <h2 class="text-base font-bold text-ink-900">Products</h2>
-                                    <p class="text-sm text-ink-600">Clicks on the products you showed, and who clicked or typed the code when Meetly knows them (from the join form or the meeting).</p>
+                                    <p class="text-sm text-ink-600">Clicks on the products you showed, and who clicked or typed the code when LemonJuice knows them (from the join form or the meeting).</p>
                                 </div>
                                 <a href="{{ route('products.reports', ['room' => $room->id, 'range' => 'all']) }}" class="btn btn-light btn-sm" data-product-report-link><x-lucide-chart-column class="size-3.5" /> Charts and who clicked</a>
                             </div>
@@ -582,7 +582,7 @@
 
                     <x-ui.card>
                         <h2 class="text-lg font-bold text-ink-900">E-mails to the people who register</h2>
-                        <p class="mt-1 text-sm text-ink-600">Write them in your own words, or leave them as they are to send Meetly’s standard e-mails. Click a detail like <span class="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">First name</span> to add it: each person gets their own.</p>
+                        <p class="mt-1 text-sm text-ink-600">Write them in your own words, or leave them as they are to send LemonJuice’s standard e-mails. Click a detail like <span class="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">First name</span> to add it: each person gets their own.</p>
                         @if (! $scheduled)
                             <p class="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200"><x-lucide-calendar-clock class="mt-0.5 size-4 shrink-0" /> These go out once this {{ $what }} has a date and time ({{ ucfirst($area) }} &gt; Edit). You can set them up now.</p>
                         @endif
@@ -751,7 +751,7 @@
             <section id="webhook" x-show="tab === 'webhook'" x-cloak class="scroll-mt-24">
                 <x-ui.card>
                     <h2 class="text-lg font-bold text-ink-900">Webhook</h2>
-                    <p class="mt-1 text-sm text-ink-600">When someone registers or comes into this meeting, Meetly sends their details as JSON to your URL — Zapier, Make, n8n, your CRM or your own app.</p>
+                    <p class="mt-1 text-sm text-ink-600">When someone registers or comes into this meeting, LemonJuice sends their details as JSON to your URL — Zapier, Make, n8n, your CRM or your own app.</p>
                     <form method="POST" action="{{ route('meetings.webhook', $room->id) }}" class="mt-5 space-y-4">
                         @csrf @method('PUT')
                         <div>
@@ -790,8 +790,8 @@
                     @endif
 
                     <details class="mt-6 rounded-2xl bg-ink-50 p-4 text-sm ring-1 ring-ink-100">
-                        <summary class="cursor-pointer font-semibold text-ink-900">What Meetly sends</summary>
-                        <p class="mt-3 text-ink-600">A POST with JSON. Events: <code>registration.created</code>, <code>participant.joined</code>{{ $room->bookingId ? ', booking.created, booking.cancelled' : '' }} and <code>test</code>. Check it came from Meetly: <code>X-Meetly-Signature</code> is <code>sha256=</code> + HMAC-SHA256 of <code>"{X-Meetly-Timestamp}.{body}"</code> with your secret.</p>
+                        <summary class="cursor-pointer font-semibold text-ink-900">What LemonJuice sends</summary>
+                        <p class="mt-3 text-ink-600">A POST with JSON. Events: <code>registration.created</code>, <code>participant.joined</code>{{ $room->bookingId ? ', booking.created, booking.cancelled' : '' }} and <code>test</code>. Check it came from LemonJuice: <code>X-Meetly-Signature</code> is <code>sha256=</code> + HMAC-SHA256 of <code>"{X-Meetly-Timestamp}.{body}"</code> with your secret.</p>
                         <pre class="mt-3 overflow-x-auto rounded-xl bg-ink-950 p-3 text-xs text-ink-100">{
   "id": "6f1c…",
   "event": "participant.joined",
@@ -1009,7 +1009,7 @@
                         return String(state.subject || '').trim() !== d.subject || String(state.body || '').replace(/\r/g, '').trim() !== d.body;
                     },
                     async reset(state, kind) {
-                        const ok = await Meetly.confirm({ title: 'Use Meetly’s standard e-mail?', body: 'Your own words for this e-mail will be replaced.', ok: 'Use the standard', danger: false });
+                        const ok = await Meetly.confirm({ title: 'Use LemonJuice’s standard e-mail?', body: 'Your own words for this e-mail will be replaced.', ok: 'Use the standard', danger: false });
                         if (!ok) return;
                         state.subject = this.defaults[kind].subject;
                         state.body = this.defaults[kind].body;

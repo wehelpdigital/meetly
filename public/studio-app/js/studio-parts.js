@@ -619,7 +619,7 @@
                 const counting = o.even && plan && P.mostParts(L(), room()) > P.fewestParts(L(), room()), chosen = !hand && !o.count;
                 // the picture: about 270 px high (340 when tall), as wide as its shape makes it
                 const picW = Math.round(Math.min(470, ((tall ? 340 : 270) * st.p.width) / st.p.height));
-                box.innerHTML = '<h2>Auto cut and bumpers</h2><p>Meetly listens for the pauses and cuts the video there, into parts short enough for where they go. Your bumper plays before and after each part, and every part is saved as a video of its own.</p>'
+                box.innerHTML = '<h2>Auto cut and bumpers</h2><p>LemonJuice listens for the pauses and cuts the video there, into parts short enough for where they go. Your bumper plays before and after each part, and every part is saved as a video of its own.</p>'
                     + '<h3>Where the parts go</h3><div class="ed-seg ed-plats" data-g="kind">' + Object.entries(P.PLATFORMS).map(([k, x]) => '<button type="button" data-v="' + k + '" class="' + (o.kind === k ? 'is-on' : '') + '">' + ic(x.icon) + '<span>' + esc(x.label) + '</span><small>' + (x.most ? 'up to ' + Studio.time(x.most) : 'at most ' + Studio.time(o.own)) + '</small></button>').join('') + '</div>'
                     + (o.kind === 'own' ? '<label class="ed-slide">Each part at most<output>' + Studio.time(o.own) + '</output><input type="range" id="edPartsOwn" min="0" max="' + (P.OWN.length - 1) + '" step="1" value="' + own + '"></label>' : '')
                     + '<p class="ed-hint">' + ic('info') + esc(plat.hint) + '</p>'
@@ -635,7 +635,7 @@
                     + '<button type="button" class="ed-t" data-a="zoomall" title="The whole video on the line">' + ic('move-horizontal') + 'All</button></div>'
                     + '<div class="ed-found" id="edPartsSay" role="status"></div>'
                     + (plan ? '<div class="ed-partcount">' + (counting ? '<span>Parts</span><button type="button" class="ed-t" data-a="fewer" title="Fewer, longer parts" aria-label="Fewer parts"' + (count <= P.fewestParts(L(), room()) ? ' disabled' : '') + '>' + ic('minus') + '</button><b>' + count + '</b><button type="button" class="ed-t" data-a="more" title="More, shorter parts" aria-label="More parts"' + (count >= P.mostParts(L(), room()) ? ' disabled' : '') + '>' + ic('plus') + '</button>' : '')
-                        + '<span class="sp"></span>' + (chosen ? '<button type="button" class="ed-btn is-small ed-chosen" data-a="again" title="Meetly looks for another good way to cut it">' + ic('sparkles') + '<span>Meetly chose these cuts</span><small>' + (choices && choices.length > 1 ? 'Choice ' + (choice + 1) + ' of ' + choices.length + ' · ' : '') + 'Choose again</small></button>' : '<button type="button" class="ed-btn is-small" data-a="auto" title="Meetly finds the pauses again and puts the cuts there">' + ic('sparkles') + 'Let Meetly choose</button>') + '</div>' : '')
+                        + '<span class="sp"></span>' + (chosen ? '<button type="button" class="ed-btn is-small ed-chosen" data-a="again" title="LemonJuice looks for another good way to cut it">' + ic('sparkles') + '<span>LemonJuice chose these cuts</span><small>' + (choices && choices.length > 1 ? 'Choice ' + (choice + 1) + ' of ' + choices.length + ' · ' : '') + 'Choose again</small></button>' : '<button type="button" class="ed-btn is-small" data-a="auto" title="LemonJuice finds the pauses again and puts the cuts there">' + ic('sparkles') + 'Let LemonJuice choose</button>') + '</div>' : '')
                     + '<h3>Bumpers</h3><div class="ed-bumps">' + bumpCard('intro') + bumpCard('outro') + '</div>'
                     + numberForm(count)
                     + '<h3>Saving</h3><label class="ed-row">Name<input class="ed-in" id="edPartsName" maxlength="100" value="' + esc(o.name) + '"></label>'
@@ -643,7 +643,7 @@
                     + '<div class="ed-seg" data-g="quality">' + Object.entries(X.QUALITY).map(([k, x]) => '<button type="button" data-v="' + k + '" class="' + (o.quality === k ? 'is-on' : '') + '">' + x.label + '<small>about ' + Studio.bytes(X.bytes(s.w, s.h, st.p.fps, k, Math.min(limit(), L() + bumpers()))) + ' a part</small></button>').join('') + '</div>'
                     + '<div class="ed-where">' + ic('folder') + '<span>' + (canFolder ? (folder ? 'The folder “<b>' + esc(folder.name) + '</b>”' : '<b>Choose the folder</b> the parts go in') : 'Your <b>Downloads</b>, one part after another') + '</span>' + (canFolder ? '<button type="button" class="ed-btn is-small" data-a="folder">' + (folder ? 'Another folder' : 'Choose a folder') + '</button>' : '') + '</div>'
                     + '<p class="ed-hint">Each part is named “' + esc(X.cleanName(o.name)) + ' - Part 1 of ' + count + '” and so on. Your edit stays as it is.' + (canFolder ? '' : ' The browser may ask to allow several downloads.') + '</p>'
-                    + (C.watermark ? '<p class="ed-hint">' + ic('info') + '<span>On the ' + esc(C.plan) + ' plan, saved videos carry a small “Made with Meetly” mark.' + (C.routes.upgrade ? ' <a href="' + esc(C.routes.upgrade) + '" target="_blank" rel="noopener">Upgrade to remove it</a>.' : '') + '</span></p>' : '')
+                    + (C.watermark ? '<p class="ed-hint">' + ic('info') + '<span>On the ' + esc(C.plan) + ' plan, saved videos carry a small “Made with LemonJuice” mark.' + (C.routes.upgrade ? ' <a href="' + esc(C.routes.upgrade) + '" target="_blank" rel="noopener">Upgrade to remove it</a>.' : '') + '</span></p>' : '')
                     + '<div class="ed-acts"><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-a="go" id="edPartsGo">' + ic('download') + '<span>Save the parts</span></button></div>';
                 const r = q('#edPartsOwn');
                 if (r) {
@@ -727,7 +727,7 @@
                 say.innerHTML = n === 1 ? '<b>The whole video fits in one part</b> (' + span + (bump ? ' with the bumpers' : '') + ').'
                     : '<b>' + n + ' parts</b> of ' + span + (bump ? ' each, with the bumpers' : ' each') + '. '
                     + (!talk.any ? (talk.failed ? 'The sound of this video could not be read' : 'There is no talking to find pauses in') + ': the parts are cut where the clips meet, or at even times.' : rough ? (rough === 1 ? 'One cut is' : rough + ' cuts are') + ' where someone may be talking (no pause near): play that part, or drag its cut on the line above.' : 'Every cut is in a pause. Drag a cut on the line above to move it: it goes no further than a part may last.')
-                    + (!hand && choices && choice > 0 ? ' <span class="ed-why">' + ic('sparkles') + 'Meetly’s choice ' + (choice + 1) + ' of ' + choices.length + ': ' + esc(choices[choice].why) + '.</span>' : '');
+                    + (!hand && choices && choice > 0 ? ' <span class="ed-why">' + ic('sparkles') + 'LemonJuice’s choice ' + (choice + 1) + ' of ' + choices.length + ': ' + esc(choices[choice].why) + '.</span>' : '');
                 list.innerHTML = lens.map((len, i) => '<li data-part="' + i + '"' + (plan.rough[i] ? ' class="is-rough"' : '') + '><button type="button" class="ed-t" data-play="' + i + '" title="Play part ' + (i + 1) + (bump ? ', with its bumpers' : '') + '" aria-label="Play part ' + (i + 1) + '">' + ic('play') + '</button>'
                     + '<button type="button" class="ed-partgo" data-seek="' + i + '" title="See where part ' + (i + 1) + ' starts"><b>Part ' + (i + 1) + '</b><span>' + Studio.time(b[i]) + ' – ' + Studio.time(b[i + 1]) + '</span>' + (plan.rough[i] ? '<em>' + ic('triangle-alert') + 'May cut a word at its end</em>' : '') + '</button>'
                     + '<small' + (bump ? ' title="With the bumpers"' : '') + '>' + Studio.time(len) + '</small></li>').join('');
@@ -866,11 +866,11 @@
                 for (let i = 0; i < b.length - 1; i++) {
                     const x = X(b[i]), wd = (b[i + 1] - b[i]) * k;
                     if (x > w || x + wd < 0) continue;
-                    g.fillStyle = i % 2 ? 'rgba(139,120,255,.16)' : 'rgba(139,120,255,.28)';
+                    g.fillStyle = i % 2 ? 'rgba(255,224,102,.16)' : 'rgba(255,224,102,.28)';
                     g.fillRect(x, top, wd, h - top);
                     // its label in the middle of what is seen of it
                     const xa = Math.max(0, x), xb = Math.min(w, x + wd);
-                    g.fillStyle = '#e8eaf6';
+                    g.fillStyle = '#eeede2';
                     const label = xb - xa > 96 * dpr ? i + 1 + ' · ' + Studio.time(b[i + 1] - b[i] + bump) : xb - xa > 30 ? String(i + 1) : '';
                     if (label) g.fillText(label, (xa + xb) / 2, top / 2);
                 }
@@ -934,7 +934,7 @@
                 const g = c.getContext('2d'), len = L(), b = bounds(), k = w / Math.max(0.001, len), a = left() * k, z = (left() + span()) * k;
                 g.clearRect(0, 0, w, h);
                 for (let i = 0; i < b.length - 1; i++) {
-                    g.fillStyle = i % 2 ? 'rgba(139,120,255,.22)' : 'rgba(139,120,255,.4)';
+                    g.fillStyle = i % 2 ? 'rgba(255,224,102,.22)' : 'rgba(255,224,102,.4)';
                     g.fillRect(b[i] * k, 0, (b[i + 1] - b[i]) * k, h);
                 }
                 if (plan) {
@@ -946,7 +946,7 @@
                 g.fillStyle = 'rgba(8,9,22,.6)';
                 g.fillRect(0, 0, a, h);
                 g.fillRect(z, 0, w - z, h);
-                g.strokeStyle = '#e8eaf6';
+                g.strokeStyle = '#eeede2';
                 g.lineWidth = 1.5 * dpr;
                 g.strokeRect(a + dpr, dpr, Math.max(4 * dpr, z - a - 2 * dpr), h - 2 * dpr);
             };
@@ -1297,7 +1297,7 @@
                     if (!folder) return (raf = requestAnimationFrame(tick));
                     if (!(await ui.allowed(folder, 'readwrite'))) {
                         raf = requestAnimationFrame(tick);
-                        return ui.toast('error', 'The browser did not let Meetly write in “' + folder.name + '”. Choose the folder again, or allow it.');
+                        return ui.toast('error', 'The browser did not let LemonJuice write in “' + folder.name + '”. Choose the folder again, or allow it.');
                     }
                     target = { dir: folder };
                 }
@@ -1453,7 +1453,7 @@
                 if (k === 'again') {
                     stopPlay();
                     if (!choices) choices = P.choices({ length: L(), most: room(), even: o.even, count: o.count, talk });
-                    if (choices.length < 2) return ui.toast('info', 'Meetly found no other good way to cut this video: these cuts are its best.');
+                    if (choices.length < 2) return ui.toast('info', 'LemonJuice found no other good way to cut this video: these cuts are its best.');
                     choice = (choice + 1) % choices.length;
                     plan = { cuts: choices[choice].cuts.slice(), rough: choices[choice].rough.slice() };
                     hand = false;

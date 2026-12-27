@@ -64,7 +64,7 @@
         const n = parseInt(m[1], 16);
         const lin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
         const l = 0.2126 * lin((n >> 16 & 255) / 255) + 0.7152 * lin((n >> 8 & 255) / 255) + 0.0722 * lin((n & 255) / 255);
-        return l > 0.45 ? '#0f1024' : '#ffffff';
+        return l > 0.45 ? '#1c1d16' : '#ffffff';
     }
     const hexRgb = (hex) => {
         const n = parseInt(String(hex).replace('#', ''), 16) || 0;
@@ -88,7 +88,7 @@
         const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
         return rgbHex([(r1 + m) * 255, (g1 + m) * 255, (b1 + m) * 255]);
     }
-    const colourOf = (it) => (/^#[0-9a-f]{6}$/i.test(it.c || '') ? it.c : ((Meet.brandColors && Meet.brandColors().primary) || '#6e5bff'));
+    const colourOf = (it) => (/^#[0-9a-f]{6}$/i.test(it.c || '') ? it.c : ((Meet.brandColors && Meet.brandColors().primary) || '#ffd43b'));
     const fontOf = (w, px) => w + ' ' + Math.max(6, Math.round(px)) + 'px "Plus Jakarta Sans", "Segoe UI", Arial, sans-serif';
     function fitFont(g, text, weight, px, max) {
         g.font = fontOf(weight, px);
@@ -179,7 +179,7 @@
         g.translate(x, y + press * s * 0.12);
         g.rotate(-0.35);
         g.fillStyle = '#ffffff';
-        g.strokeStyle = '#0f1024';
+        g.strokeStyle = '#1c1d16';
         g.lineWidth = Math.max(1.5, s * 0.06);
         g.beginPath();
         S.rr(g, -s * 0.13, -s * 0.5, s * 0.26, s * 0.62, s * 0.13); // the finger
@@ -291,9 +291,9 @@
         }
 
         // the body
-        let fill = colour, ink = inkOn(colour), sub = ink === '#ffffff' ? 'rgba(255,255,255,.82)' : 'rgba(15,16,36,.7)', border = null;
+        let fill = colour, ink = inkOn(colour), sub = ink === '#ffffff' ? 'rgba(255,255,255,.82)' : 'rgba(28,29,22,.7)', border = null;
         if (look === 'outline') {
-            fill = 'rgba(15,16,36,.62)';
+            fill = 'rgba(28,29,22,.62)';
             ink = '#ffffff';
             sub = 'rgba(255,255,255,.78)';
             border = colour;
@@ -309,15 +309,15 @@
             border = colour;
         } else if (look === 'card') {
             fill = '#ffffff';
-            ink = '#0f1024';
-            sub = '#5f6590';
+            ink = '#1c1d16';
+            sub = '#6f6c5a';
         } else if (look === 'gradient') {
             const to = hueShift(colour, 48);
             fill = g.createLinearGradient(x, y, x + bw, y + bh);
             fill.addColorStop(0, colour);
             fill.addColorStop(1, to);
             ink = inkOn(mix(colour, to, 0.5));
-            sub = ink === '#ffffff' ? 'rgba(255,255,255,.85)' : 'rgba(15,16,36,.7)';
+            sub = ink === '#ffffff' ? 'rgba(255,255,255,.85)' : 'rgba(28,29,22,.7)';
         } else if (look === 'soft') {
             // a light tint of the colour, the words in a deep shade of it
             fill = mix(colour, '#ffffff', 0.84);
@@ -692,7 +692,7 @@
                 + H.colour('c', 'Colour', colourOf(it))
                 + '<div class="mt-pro-grid2">' + H.select('an', 'Comes in', it.an || 'pop', INS) + H.select('lp', 'While it shows', it.lp || 'pulse', LOOPS) + '</div>'
                 + '<div class="mt-pro-sub">Quick spot</div><div class="mt-pro-row mt-pro-quick">' + SPOTS.map(([k, l]) => '<button type="button" data-pro="lk-spot" data-k="' + k + '">' + l + '</button>').join('') + '<button type="button" data-pro="lk-again">Play it again</button></div>'
-                + '<div class="mt-pro-note">Everyone watching on Meetly can click it, in meetings and webinars. In a live video on Facebook, YouTube and the rest it shows, but people cannot click it there. Drag it on the stage to put it anywhere.</div>';
+                + '<div class="mt-pro-note">Everyone watching on LemonJuice can click it, in meetings and webinars. In a live video on Facebook, YouTube and the rest it shows, but people cannot click it there. Drag it on the stage to put it anywhere.</div>';
         },
         setField(it, key, raw) {
             if (key === 'url') {

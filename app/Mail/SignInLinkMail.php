@@ -19,7 +19,7 @@ class SignInLinkMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Your Meetly sign-in link');
+        return new Envelope(subject: 'Your LemonJuice sign-in link');
     }
 
     public function content(): Content

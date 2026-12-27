@@ -286,7 +286,7 @@
         '@speed': { get: (i) => 0.5 + Math.log10(i.speed || 1) / 2, set: (i, v) => (i.speed = Math.abs(v - 0.5) < 0.012 ? 1 : Math.round(clamp(Math.pow(10, (v - 0.5) * 2), 0.1, 10) * 100) / 100), out: (i) => FMT.x(i.speed || 1) },
         '@bg': { get: (i) => (!i.text.bg || i.text.bgA === 0 ? 'none' : i.text.bgMode === 'lines' ? 'lines' : 'box'), set(i, v) {
             if (v === 'none') return delete i.text.bg;
-            i.text.bg = i.text.bg || '#0f1024';
+            i.text.bg = i.text.bg || '#1c1d16';
             if (i.text.bgA === 0) delete i.text.bgA;
             i.text.bgMode = v === 'lines' ? 'lines' : 'box';
         } },

@@ -9,7 +9,7 @@
 @endphp
 <div {{ $attributes->merge(['class' => 'grid grid-cols-1 gap-5 md:grid-cols-2']) }}>
     <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
-        <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-lucide-video class="size-5" /></span>
+        <span class="grid size-11 place-items-center rounded-2xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-lucide-video class="size-5" /></span>
         <h3 class="mt-4 text-xl font-extrabold text-ink-900">Meeting: everyone talks</h3>
         <p class="mt-2 leading-7 text-ink-600">For calls, classes and team meetings. Everyone sees and hears everyone, with hardly any delay.</p>
         <ul class="mt-5 space-y-2.5 text-sm text-ink-700">

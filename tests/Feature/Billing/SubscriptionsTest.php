@@ -94,7 +94,7 @@ class SubscriptionsTest extends TestCase
         $this->assertSame(90, $this->subscriptions->grantHours($user, 1.5, 30, null));
 
         $lot = HourCredit::sole();
-        $this->assertSame(['admin', 'Added by Meetly support'], [$lot->source, $lot->note]);
+        $this->assertSame(['admin', 'Added by LemonJuice support'], [$lot->source, $lot->note]);
         $this->assertTrue($lot->expires_at->equalTo(now()->addDays(30)));
 
         $this->assertSame(-30, $this->subscriptions->grantHours($user, -0.5, 365, 'Granted by mistake'));

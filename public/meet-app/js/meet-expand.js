@@ -10,7 +10,7 @@
  * A screen share plays its own live video; a deck draws the current slide at
  * the size of the screen and follows the presenter's slide changes.
  * Esc, the Close button or leaving full screen closes it. A Free plan's
- * meeting shows its "Made with Meetly" mark here too, as on the stage
+ * meeting shows its "Made with LemonJuice" mark here too, as on the stage
  * (C.watermark, which a webinar on webinar time turns off).
  */
 (function () {
@@ -82,11 +82,12 @@
     // ------------------------------------------------------------------
 
     let viewEl = null, videoEl = null, canvasEl = null, nameEl = null, navEl = null, posEl = null;
-    /** The Meetly mark (resources/views/components/brand/mark.blade.php) and its words, bottom right. */
-    const MARK = '<div class="mt-expand-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><defs><linearGradient id="mtExpandMarkG" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">'
-        + '<stop stop-color="#8B78FF"/><stop offset=".55" stop-color="#5B45F2"/><stop offset="1" stop-color="#3D2CA8"/></linearGradient></defs>'
-        + '<rect width="64" height="64" rx="18" fill="url(#mtExpandMarkG)"/><path d="M16.5 45V31.75a7.75 7.75 0 0 1 15.5 0V45M32 31.75a7.75 7.75 0 0 1 15.5 0V45" fill="none" stroke="#fff" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>'
-        + '<circle cx="48.5" cy="15.5" r="6.5" fill="#FF5C4D" stroke="#fff" stroke-width="2.6"/></svg>Made with Meetly</div>';
+    /** The LemonJuice mark (public/brand/lemonjuice-mark.svg) and its words, bottom right. */
+    const MARK = '<div class="mt-expand-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><defs><linearGradient id="mtExpandMarkG" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">'
+        + '<stop stop-color="#FFE45C"/><stop offset=".6" stop-color="#FFD43B"/><stop offset="1" stop-color="#FCC419"/></linearGradient></defs>'
+        + '<rect width="64" height="64" rx="18" fill="url(#mtExpandMarkG)"/><circle cx="30" cy="36" r="20.5" fill="#F59F00"/><circle cx="30" cy="36" r="18.6" fill="#FFFDF0"/><circle cx="30" cy="36" r="15.4" fill="#FFDD57"/>'
+        + '<path d="M30 36V21M30 36l13 7.5M30 36l-13 7.5M30 36l13-7.5M30 36l-13-7.5M30 36v15" fill="none" stroke="#FFFDF0" stroke-width="2.6" stroke-linecap="round"/><circle cx="30" cy="36" r="2.8" fill="#FFFDF0"/>'
+        + '<path d="M43.5 19.5c0-7.4 5.2-12 12.5-12 0 7.4-5.2 12-12.5 12z" fill="#2F9E44"/></svg>Made with LemonJuice</div>';
 
     function ensureView() {
         if (viewEl) return viewEl;

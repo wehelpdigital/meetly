@@ -3,7 +3,7 @@
 
 Hi {{ $firstName }},
 
-{{ $staffName }} from Meetly support wrote{{ $number ? ' about ticket ' . $number : '' }}:
+{{ $staffName }} from LemonJuice support wrote{{ $number ? ' about ticket ' . $number : '' }}:
 
 <x-mail::panel>
 {!! nl2br(e($body)) !!}
@@ -20,5 +20,5 @@ Just reply to this e-mail if you have more questions.
 @endif
 
 Thanks,<br>
-The Meetly team
+The LemonJuice team
 </x-mail::message>

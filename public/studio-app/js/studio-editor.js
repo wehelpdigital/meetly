@@ -1746,7 +1746,7 @@
         const color = theme ? theme.colors.accent : '#ff5c4d';
         const item = {
             id: Studio.uid(), type: 'shape', start, in: 0, out: span(start, 5), speed: 1,
-            shape: { key, fill: def.fill || (def.line ? color : theme ? theme.colors.primary : '#6e5bff'), stroke: '#ffffff', sw: def.line ? 12 : 0, radius: key === 'rect' ? 0.15 : key === 'timer' ? 0.5 : 0 },
+            shape: { key, fill: def.fill || (def.line ? color : theme ? theme.colors.primary : '#ffd43b'), stroke: '#ffffff', sw: def.line ? 12 : 0, radius: key === 'rect' ? 0.15 : key === 'timer' ? 0.5 : 0 },
             box: { x: 0.5, y: key === 'progress' ? 0.985 : 0.5, w, h, rot: 0 },
             enter: { type: def.line ? 'none' : 'pop', dur: 0.4 }, exit: { type: 'fade', dur: 0.3 },
         };

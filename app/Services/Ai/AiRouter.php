@@ -195,7 +195,7 @@ class AiRouter
         }
         if ($order === []) {
             throw new AiUnavailable($this->key(self::CLAUDE) === null && $this->key(self::GEMINI) === null
-                ? 'AI clips are not set up yet: the Meetly team has been told.'
+                ? 'AI clips are not set up yet: the LemonJuice team has been told.'
                 : 'The AI can’t take more work just now. Try again later.', false);
         }
 

@@ -26,23 +26,23 @@
     $initials = collect(explode(' ', trim($user->name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
 @endphp
 <!DOCTYPE html>
-<html lang="en-PH" class="h-full bg-ink-50">
+<html lang="en-PH" class="h-full bg-cream">
 <head>
     @include('partials.head')
     <x-seo :title="$title" noindex />
     {{ $head ?? '' }}
 </head>
-<body class="min-h-full bg-ink-50" x-data>
+<body class="min-h-full bg-cream" x-data>
     @if ($bare)
     <main class="px-3 pt-4 pb-8 sm:px-6 sm:pt-6">
         {{ $slot }}
     </main>
     @else
     <div class="min-h-full">
-        {{-- Desktop sidebar --}}
-        <aside class="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-ink-100 bg-white lg:flex">
+        {{-- Desktop sidebar: a dark rail floating beside the page, the lemon marking where you are --}}
+        <aside class="fixed inset-y-3 left-3 z-30 hidden w-64 flex-col overflow-hidden rounded-[1.75rem] bg-ink-900 text-ink-100 shadow-lift lg:flex">
             <div class="flex h-16 items-center px-5">
-                <a href="{{ route('dashboard') }}" class="rounded-lg" aria-label="Meetly dashboard"><x-brand.logo size="size-8" text="text-xl" /></a>
+                <a href="{{ route('dashboard') }}" class="rounded-lg" aria-label="LemonJuice.io dashboard"><x-brand.logo dark size="size-8" text="text-xl" /></a>
             </div>
             <div class="px-4 pt-2 pb-4">
                 <form method="POST" action="{{ route('meetings.instant') }}">
@@ -50,49 +50,49 @@
                     <button type="submit" class="btn btn-primary w-full py-3"><x-lucide-video class="size-4" /> New meeting</button>
                 </form>
             </div>
-            <nav class="flex-1 space-y-1 overflow-y-auto px-3" aria-label="App">
+            <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 [scrollbar-color:var(--color-ink-700)_transparent]" aria-label="App">
                 @foreach ($nav as [$label, $route, $icon, $pattern])
                     @php($active = $isIn($pattern))
                     <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ $active ? 'bg-brand-50 text-brand-700' : 'text-ink-600 hover:bg-ink-50 hover:text-ink-900' }}">
-                        <x-dynamic-component :component="'lucide-' . $icon" class="size-5 {{ $active ? 'text-brand-600' : 'text-ink-400 group-hover:text-ink-600' }}" />
+                        class="group flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition {{ $active ? 'bg-lemon-400 text-ink-950' : 'text-ink-200 hover:bg-white/6 hover:text-white' }}">
+                        <x-dynamic-component :component="'lucide-' . $icon" class="size-5 {{ $active ? 'text-ink-950' : 'text-ink-400 group-hover:text-lemon-300' }}" />
                         {{ $label }}
                     </a>
                 @endforeach
             </nav>
-            <div class="m-4 rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-4 text-white shadow-glow">
+            <div class="m-3 rounded-3xl bg-white/6 p-4 ring-1 ring-white/10">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold tracking-wide text-white/75 uppercase">Your plan</span>
-                    <span class="rounded-full bg-white/15 px-2 py-0.5 text-xs font-bold">{{ $plan['name'] }}</span>
+                    <span class="text-xs font-bold tracking-wide text-lemon-300 uppercase">Your plan</span>
+                    <span class="rounded-full bg-lemon-400 px-2 py-0.5 text-xs font-bold text-ink-950">{{ $plan['name'] }}</span>
                 </div>
-                <p class="mt-2 text-sm text-white/90">{{ \App\Support\Plans::peopleLabel((int) $plan['maxParticipants']) }}<br>{{ \App\Support\Plans::monthlyLabel((int) $plan['monthlyMinutes']) }}</p>
+                <p class="mt-2 text-sm text-ink-100">{{ \App\Support\Plans::peopleLabel((int) $plan['maxParticipants']) }}<br>{{ \App\Support\Plans::monthlyLabel((int) $plan['monthlyMinutes']) }}</p>
                 @if ($user->planEndsAt())
-                    <p class="mt-1 text-xs text-white/70">Renews by {{ $user->planEndsAt()->format('M j, Y') }}</p>
+                    <p class="mt-1 text-xs text-ink-300">Renews by {{ $user->planEndsAt()->format('M j, Y') }}</p>
                 @endif
                 @if ($plan['key'] === 'free')
-                    <a href="{{ route('billing.index') }}#plans" class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Upgrade <x-lucide-arrow-right class="size-4" /></a>
+                    <a href="{{ route('billing.index') }}#plans" class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-lemon-300 hover:underline">Upgrade <x-lucide-arrow-right class="size-4" /></a>
                 @else
-                    <a href="{{ route('billing.index') }}#webinar-time" class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Buy webinar time <x-lucide-arrow-right class="size-4" /></a>
+                    <a href="{{ route('billing.index') }}#webinar-time" class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-lemon-300 hover:underline">Buy webinar time <x-lucide-arrow-right class="size-4" /></a>
                 @endif
             </div>
         </aside>
 
-        <div @class(['lg:pl-64', 'flex h-dvh flex-col' => $fill])>
+        <div @class(['lg:pl-[17.5rem]', 'flex h-dvh flex-col' => $fill])>
             {{-- Top bar --}}
-            <header class="sticky top-0 z-20 border-b border-ink-100 bg-white/85 backdrop-blur-xl">
+            <header class="sticky top-0 z-20 border-b border-ink-100/80 bg-cream/85 backdrop-blur-xl lg:border-transparent">
                 <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                    <a href="{{ route('dashboard') }}" class="rounded-lg lg:hidden" aria-label="Meetly dashboard"><x-brand.logo size="size-8" text="text-xl" /></a>
+                    <a href="{{ route('dashboard') }}" class="rounded-lg lg:hidden" aria-label="LemonJuice.io dashboard"><x-brand.logo size="size-8" text="text-xl" /></a>
                     <div class="hidden min-w-0 lg:block">
                         <p class="truncate text-sm font-semibold text-ink-500">{{ $title }}</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <a href="{{ route('join') }}" class="btn btn-ghost hidden sm:inline-flex"><x-lucide-log-in class="size-4" /> Join</a>
                         {{-- the account's menu opens as a window (account-menu, at the end of the page: the blurred top bar would hold it in) --}}
-                        <button type="button" class="flex items-center gap-2 rounded-full p-0.5 pr-2 hover:bg-ink-100" x-on:click="$dispatch('open-modal', 'account-menu')" aria-haspopup="dialog" aria-label="Account menu">
+                        <button type="button" class="flex items-center gap-2 rounded-full bg-white p-0.5 pr-2 ring-1 ring-ink-100 hover:ring-ink-200" x-on:click="$dispatch('open-modal', 'account-menu')" aria-haspopup="dialog" aria-label="Account menu">
                             @if ($user->avatarUrl())
                                 <img src="{{ $user->avatarUrl() }}" alt="" class="size-9 rounded-full object-cover">
                             @else
-                                <span class="grid size-9 place-items-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">{{ $initials }}</span>
+                                <span class="grid size-9 place-items-center rounded-full bg-lemon-300 text-sm font-bold text-ink-950">{{ $initials }}</span>
                             @endif
                             <x-lucide-chevron-down class="hidden size-4 text-ink-500 sm:block" />
                         </button>
@@ -125,20 +125,20 @@
         </div>
 
         {{-- Phone bottom bar --}}
-        <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-ink-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden" aria-label="App">
+        <nav class="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl border-t border-ink-100 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgb(28_29_22/0.15)] backdrop-blur-xl lg:hidden" aria-label="App">
             <div class="mx-auto grid max-w-lg grid-cols-5 items-end px-2">
                 @foreach ([['Meetings', 'meetings.index', 'video', 'meetings.*'], ['Webinars', 'webinars.index', 'presentation', 'webinars.*']] as [$label, $route, $icon, $pattern])
-                    <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ $isIn($pattern) ? 'text-brand-700' : 'text-ink-500' }}">
-                        <x-dynamic-component :component="'lucide-' . $icon" class="size-6" />{{ $label }}
+                    <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ $isIn($pattern) ? 'text-ink-950' : 'text-ink-500' }}">
+                        <span class="grid h-7 w-12 place-items-center rounded-full {{ $isIn($pattern) ? 'bg-lemon-300' : '' }}"><x-dynamic-component :component="'lucide-' . $icon" class="size-6" /></span>{{ $label }}
                     </a>
                 @endforeach
                 <form method="POST" action="{{ route('meetings.instant') }}" class="flex justify-center">
                     @csrf
-                    <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-brand-600 text-white shadow-glow" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
+                    <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-lemon-400 text-ink-950 shadow-pop ring-4 ring-cream" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
                 </form>
                 @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|cloud.*|billing.*|support.*|bookings.*|products.*|posts.*|certificates.*|decks.*']] as [$label, $route, $icon, $pattern])
-                    <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ $isIn($pattern) ? 'text-brand-700' : 'text-ink-500' }}">
-                        <x-dynamic-component :component="'lucide-' . $icon" class="size-6" />{{ $label }}
+                    <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ $isIn($pattern) ? 'text-ink-950' : 'text-ink-500' }}">
+                        <span class="grid h-7 w-12 place-items-center rounded-full {{ $isIn($pattern) ? 'bg-lemon-300' : '' }}"><x-dynamic-component :component="'lucide-' . $icon" class="size-6" /></span>{{ $label }}
                     </a>
                 @endforeach
             </div>
@@ -151,7 +151,7 @@
             @if ($user->avatarUrl())
                 <img src="{{ $user->avatarUrl() }}" alt="" class="size-10 rounded-full object-cover">
             @else
-                <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">{{ $initials }}</span>
+                <span class="grid size-10 shrink-0 place-items-center rounded-full bg-lemon-300 text-sm font-bold text-ink-950">{{ $initials }}</span>
             @endif
             <div class="min-w-0">
                 <p class="truncate text-sm font-bold text-ink-900">{{ $user->name }}</p>
@@ -169,7 +169,7 @@
             @if ($user->isAdmin())
                 <a href="{{ route('admin.dashboard') }}" class="{{ $accountLink }}"><x-lucide-shield-check class="size-5 text-ink-400" /> Admin</a>
             @endif
-            <a href="{{ route('home') }}" class="{{ $accountLink }}"><x-lucide-globe class="size-5 text-ink-400" /> Meetly website</a>
+            <a href="{{ route('home') }}" class="{{ $accountLink }}"><x-lucide-globe class="size-5 text-ink-400" /> LemonJuice.io website</a>
         </nav>
         <form method="POST" action="{{ route('logout') }}" class="mt-2 border-t border-ink-100 pt-2">
             @csrf

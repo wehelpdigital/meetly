@@ -155,7 +155,7 @@
             }
             // on a light card the words take the theme's colour; on a dark or bright one, white or ink, whichever reads
             const card = hex(it.cardColor), light = lightness(card);
-            g.fillStyle = !it.card ? '#ffffff' : light > 0.75 ? (theme.primary || '#6E5BFF') : light > 0.4 ? '#0f1024' : '#ffffff';
+            g.fillStyle = !it.card ? '#ffffff' : light > 0.75 ? (lightness(theme.primary) < 0.4 ? theme.primary : '#1c1d16') : light > 0.4 ? '#1c1d16' : '#ffffff';
             g.fillText(text.toUpperCase(), 0, y + px * 0.55, cw - pad);
             g.restore();
             y += lh;
@@ -261,7 +261,7 @@
     async function remove(id) {
         const logo = logos().find((l) => l.id === id);
         if (!logo) return;
-        const yes = await Meet.ask({ title: 'Remove ' + (logo.n || 'this sponsor') + '?', body: 'The logo leaves this room’s list. It stays in your Meetly library.', ok: 'Remove', danger: true });
+        const yes = await Meet.ask({ title: 'Remove ' + (logo.n || 'this sponsor') + '?', body: 'The logo leaves this room’s list. It stays in your LemonJuice library.', ok: 'Remove', danger: true });
         if (!yes) return;
         Meet.editScene((sc) => {
             sc.sponsors = (sc.sponsors || []).filter((l) => l.id !== id);
@@ -313,14 +313,14 @@
         const input = $('mtSpCardColor');
         if (input) input.value = c;
         document.querySelectorAll('[data-sp-swatch]').forEach((b) => b.classList.toggle('is-on', b.dataset.spSwatch === c));
-        document.querySelectorAll('#mtSpGrid .mt-sp-logo').forEach((el) => (el.style.background = set().card ? c : '#3a3d5c'));
+        document.querySelectorAll('#mtSpGrid .mt-sp-logo').forEach((el) => (el.style.background = set().card ? c : '#3e3f33'));
     }
     const opt = (list, cur, dict) => list.map((k) => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(dict ? label(dict, k) : k) + '</option>').join('');
     function panel() {
         const o = set();
         const list = logos();
         let h = '<div class="mt-sp-grid" id="mtSpGrid">' + list.map((l) => '<div class="mt-sp-tile" data-sp-id="' + esc(l.id) + '">'
-            + '<div class="mt-sp-logo" style="background:' + esc(o.card ? hex(o.cardColor) : '#3a3d5c') + '"><img src="' + esc(l.src) + '" alt="' + esc(l.n || 'Sponsor') + '" crossorigin="anonymous" loading="lazy"></div>'
+            + '<div class="mt-sp-logo" style="background:' + esc(o.card ? hex(o.cardColor) : '#3e3f33') + '"><img src="' + esc(l.src) + '" alt="' + esc(l.n || 'Sponsor') + '" crossorigin="anonymous" loading="lazy"></div>'
             + '<div class="mt-sp-name" title="' + esc(l.n || '') + '">' + esc(l.n || 'Sponsor') + '</div>'
             + '<div class="mt-sp-acts"><button type="button" class="btn btn-sm btn-primary" data-sp-show="' + esc(l.id) + '"><i class="bx bx-play"></i> Show</button>'
             + '<button type="button" class="mt-icon-btn" data-sp-remove="' + esc(l.id) + '" title="Remove from this room" aria-label="Remove ' + esc(l.n || 'sponsor') + '"><i class="bx bx-trash"></i></button></div></div>').join('')

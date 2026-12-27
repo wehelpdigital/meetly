@@ -28,7 +28,7 @@ class VerifyAxisSignature
             }
 
             return response()->json(
-                ['ok' => false, 'error' => $refusal, 'message' => $refusal === 'not_configured' ? 'Meetly is not linked to DS AXIS yet (MOTHER_API_TOKEN).' : 'Unauthenticated.'],
+                ['ok' => false, 'error' => $refusal, 'message' => $refusal === 'not_configured' ? 'LemonJuice is not linked to DS AXIS yet (MOTHER_API_TOKEN).' : 'Unauthenticated.'],
                 $refusal === 'not_configured' ? 503 : 401,
             );
         }

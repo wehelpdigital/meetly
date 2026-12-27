@@ -54,46 +54,46 @@
     }
 
     const STYLE = `
-.mc-dlg{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:16px;border:0;background:transparent;color:#0f1024;
- font:500 15px/1.4 'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased;color-scheme:light;overflow:hidden;box-sizing:border-box}
+.mc-dlg{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:16px;border:0;background:transparent;color:#1c1d16;
+ font:500 15px/1.4 'Outfit','Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased;color-scheme:light;overflow:hidden;box-sizing:border-box}
 .mc-dlg[open]{display:flex;align-items:center;justify-content:center}
-.mc-dlg::backdrop{background:rgba(9,10,26,.55)}
+.mc-dlg::backdrop{background:rgba(18,19,14,.55)}
 .mc-dlg *,.mc-dlg *::before,.mc-dlg *::after{box-sizing:border-box}
 .mc-dlg [hidden]{display:none!important}
 .mc-card{display:flex;flex-direction:column;width:min(440px,100%);max-height:min(640px,calc(100dvh - 32px));margin:0;padding:0;border-radius:20px;background:#fff;
- box-shadow:0 0 0 1px rgba(15,16,36,.06),0 30px 70px -20px rgba(15,16,36,.45);overflow:hidden;animation:mc-in .16s ease-out}
+ box-shadow:0 0 0 1px rgba(28,29,22,.06),0 30px 70px -20px rgba(28,29,22,.45);overflow:hidden;animation:mc-in .16s ease-out}
 .mc-head{display:flex;align-items:flex-start;gap:12px;margin:0;padding:18px 14px 10px 20px}
 .mc-title{flex:1;min-width:0;margin:0;padding:3px 0 0;font:inherit;font-size:16px;font-weight:800;line-height:1.35;letter-spacing:-.01em;color:inherit;overflow-wrap:anywhere}
-.mc-x{display:grid;place-items:center;flex:none;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:10px;background:transparent;color:#5f6590;cursor:pointer}
-.mc-x:hover{background:#f5f6fb;color:#0f1024}
+.mc-x{display:grid;place-items:center;flex:none;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:10px;background:transparent;color:#6f6c5a;cursor:pointer}
+.mc-x:hover{background:#f8f8f2;color:#1c1d16}
 .mc-x svg{width:18px;height:18px;display:block}
 .mc-find{position:relative;margin:0;padding:0 14px 8px}
-.mc-find svg{position:absolute;left:27px;top:12px;width:17px;height:17px;color:#8389ad;pointer-events:none;display:block}
-.mc-find input{display:block;width:100%;height:42px;margin:0;padding:0 12px 0 38px;border:1px solid #d3d6e8;border-radius:12px;background:#fff;color:inherit;font:inherit;font-size:16px;outline:none;box-shadow:none;-webkit-appearance:none;appearance:none}
-.mc-find input:focus{border-color:#6e5bff;box-shadow:0 0 0 3px rgba(110,91,255,.2)}
+.mc-find svg{position:absolute;left:27px;top:12px;width:17px;height:17px;color:#97947f;pointer-events:none;display:block}
+.mc-find input{display:block;width:100%;height:42px;margin:0;padding:0 12px 0 38px;border:1px solid #dfdecf;border-radius:12px;background:#fff;color:inherit;font:inherit;font-size:16px;outline:none;box-shadow:none;-webkit-appearance:none;appearance:none}
+.mc-find input:focus{border-color:#2f9e44;box-shadow:0 0 0 3px rgba(47,158,68,.2)}
 .mc-list{flex:1;min-height:0;margin:0;padding:2px 8px 10px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.mc-group{margin:0;padding:12px 12px 4px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8389ad}
+.mc-group{margin:0;padding:12px 12px 4px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#97947f}
 .mc-opt{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;margin:0;padding:10px 12px;border:0;border-radius:12px;background:transparent;color:inherit;
  font:inherit;font-weight:600;text-align:left;text-transform:none;letter-spacing:normal;cursor:pointer;box-shadow:none;outline:none}
-.mc-opt:hover:not(:disabled),.mc-opt:focus-visible{background:#f5f6fb}
-.mc-opt:focus-visible{box-shadow:inset 0 0 0 2px #6e5bff}
-.mc-opt[aria-selected=true]{background:#f2f0ff;color:#4b36d1}
+.mc-opt:hover:not(:disabled),.mc-opt:focus-visible{background:#f8f8f2}
+.mc-opt:focus-visible{box-shadow:inset 0 0 0 2px #2f9e44}
+.mc-opt[aria-selected=true]{background:#eefaf0;color:#1f7032}
 .mc-opt:disabled{opacity:.42;cursor:default}
 .mc-opt span{flex:1;min-width:0;overflow-wrap:anywhere}
-.mc-opt svg{flex:none;width:18px;height:18px;display:block;color:#5b45f2;visibility:hidden}
+.mc-opt svg{flex:none;width:18px;height:18px;display:block;color:#278a3b;visibility:hidden}
 .mc-opt[aria-selected=true] svg{visibility:visible}
-.mc-none{margin:0;padding:22px 12px;text-align:center;color:#5f6590;font-size:14px}
-.mc-dlg.is-dark{color:#e8eaf6;color-scheme:dark}
-.mc-dlg.is-dark::backdrop{background:rgba(3,4,12,.65)}
-.mc-dlg.is-dark .mc-card{background:#14162b;box-shadow:0 0 0 1px #262a4c,0 30px 80px -20px rgba(0,0,0,.8)}
-.mc-dlg.is-dark .mc-x{color:#a3a8cc}
-.mc-dlg.is-dark .mc-x:hover{background:#1d2040;color:#fff}
-.mc-dlg.is-dark .mc-find input{background:#0f1124;border-color:#2e3360}
-.mc-dlg.is-dark .mc-find input:focus{border-color:#8b78ff}
-.mc-dlg.is-dark .mc-opt:hover:not(:disabled),.mc-dlg.is-dark .mc-opt:focus-visible{background:#1d2040}
-.mc-dlg.is-dark .mc-opt[aria-selected=true]{background:rgba(110,91,255,.22);color:#d4ccff}
-.mc-dlg.is-dark .mc-opt svg{color:#a99bff}
-.mc-dlg.is-dark .mc-group,.mc-dlg.is-dark .mc-none{color:#8a90b8}
+.mc-none{margin:0;padding:22px 12px;text-align:center;color:#6f6c5a;font-size:14px}
+.mc-dlg.is-dark{color:#eeede2;color-scheme:dark}
+.mc-dlg.is-dark::backdrop{background:rgba(5,5,3,.65)}
+.mc-dlg.is-dark .mc-card{background:#1a1b14;box-shadow:0 0 0 1px #34352a,0 30px 80px -20px rgba(0,0,0,.8)}
+.mc-dlg.is-dark .mc-x{color:#b5b29d}
+.mc-dlg.is-dark .mc-x:hover{background:#25261c;color:#fff}
+.mc-dlg.is-dark .mc-find input{background:#15160f;border-color:#3e3f33}
+.mc-dlg.is-dark .mc-find input:focus{border-color:#ffe066}
+.mc-dlg.is-dark .mc-opt:hover:not(:disabled),.mc-dlg.is-dark .mc-opt:focus-visible{background:#25261c}
+.mc-dlg.is-dark .mc-opt[aria-selected=true]{background:rgba(255,212,59,.2);color:#ffe066}
+.mc-dlg.is-dark .mc-opt svg{color:#ffd43b}
+.mc-dlg.is-dark .mc-group,.mc-dlg.is-dark .mc-none{color:#8a8772}
 @media (max-width:640px){
  .mc-dlg{padding:0}
  .mc-dlg[open]{align-items:flex-end}

@@ -1,10 +1,10 @@
 @props(['priority' => false])
 {{-- The Live Studio: the stage (what everyone sees and what gets recorded) and the host's studio panel. --}}
 <figure {{ $attributes->merge(['class' => 'relative']) }}>
-    <figcaption class="sr-only">The Meetly Live Studio: two hosts side by side with lower thirds, a gold frame, falling stars from a Christmas occasion pack, a scrolling banner, and the studio panel with layouts, overlays, soundboard and music.</figcaption>
-    <div aria-hidden="true" class="absolute -inset-6 -z-10 rounded-[3rem] bg-gradient-to-tr from-brand-500/25 via-accent-300/20 to-amber-300/25 blur-2xl"></div>
+    <figcaption class="sr-only">The LemonJuice Live Studio: two hosts side by side with lower thirds, a gold frame, falling stars from a Christmas occasion pack, a scrolling banner, and the studio panel with layouts, overlays, soundboard and music.</figcaption>
+    <div aria-hidden="true" class="absolute -inset-6 -z-10 rounded-[3rem] bg-gradient-to-tr from-lemon-400/20 via-accent-300/20 to-amber-300/25 blur-2xl"></div>
 
-    <div class="grid grid-cols-1 overflow-hidden rounded-[1.4rem] bg-ink-900 shadow-[0_30px_80px_-20px_rgb(29_21_82/0.55)] ring-1 ring-ink-900/10 lg:grid-cols-[minmax(0,1fr)_17rem]">
+    <div class="grid grid-cols-1 overflow-hidden rounded-[1.4rem] bg-ink-900 shadow-[0_30px_80px_-20px_rgb(28_29_22/0.45)] ring-1 ring-ink-900/10 lg:grid-cols-[minmax(0,1fr)_17rem]">
         {{-- Stage --}}
         <div class="relative bg-ink-950 p-2.5 sm:p-4">
             <div class="relative aspect-video overflow-hidden rounded-xl bg-gradient-to-br from-brand-900 via-ink-900 to-brand-950 p-[3px]">
@@ -49,7 +49,7 @@
         {{-- Studio panel --}}
         <div class="border-t border-white/5 bg-ink-900 p-4 text-white lg:border-t-0 lg:border-l">
             <div class="flex items-center justify-between">
-                <p class="flex items-center gap-2 text-sm font-extrabold"><x-lucide-wand-sparkles class="size-4 text-brand-300" /> Studio</p>
+                <p class="flex items-center gap-2 text-sm font-extrabold"><x-lucide-wand-sparkles class="size-4 text-lemon-300" /> Studio</p>
                 <span class="rounded-full bg-accent-500/15 px-2 py-0.5 text-[10px] font-bold text-accent-300 ring-1 ring-accent-500/30">REC 08:21</span>
             </div>
 
@@ -74,7 +74,7 @@
 
             <p class="mt-4 text-[11px] font-bold tracking-wide text-ink-400 uppercase">Soundboard</p>
             <div class="mt-2 grid grid-cols-4 gap-1.5 text-[11px] font-bold lg:grid-cols-2">
-                <span class="rounded-lg bg-brand-500/20 px-2 py-1.5 text-center text-brand-200 ring-1 ring-brand-400/30">Applause</span>
+                <span class="rounded-lg bg-lemon-400/15 px-2 py-1.5 text-center text-lemon-200 ring-1 ring-brand-400/30">Applause</span>
                 <span class="rounded-lg bg-accent-500/20 px-2 py-1.5 text-center text-accent-200 ring-1 ring-accent-400/30">Drumroll</span>
                 <span class="rounded-lg bg-amber-500/20 px-2 py-1.5 text-center text-amber-200 ring-1 ring-amber-400/30">Ta-da!</span>
                 <span class="rounded-lg bg-emerald-500/20 px-2 py-1.5 text-center text-emerald-200 ring-1 ring-emerald-400/30">Cheer</span>

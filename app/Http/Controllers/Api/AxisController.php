@@ -53,7 +53,7 @@ class AxisController extends Controller
         $known = ['payment.updated', 'client.plan', 'client.status', 'client.hours', 'client.credits'];
 
         if (in_array($type, $known, true) && ! $user) {
-            return response()->json(['ok' => false, 'message' => 'No Meetly account has the ref "'.$ref.'".'], 404);
+            return response()->json(['ok' => false, 'message' => 'No LemonJuice account has the ref "'.$ref.'".'], 404);
         }
 
         try {
@@ -115,7 +115,7 @@ class AxisController extends Controller
     {
         $user = User::findByAxisRef($ref);
         if (! $user) {
-            return response()->json(['message' => 'No Meetly account has that ref.'], 404);
+            return response()->json(['message' => 'No LemonJuice account has that ref.'], 404);
         }
 
         $summary = $this->usage->summary($user);

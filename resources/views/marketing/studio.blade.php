@@ -1,12 +1,12 @@
 <x-layouts.marketing
-    title="Live Studio: Replace OBS in Your Browser · Meetly"
+    title="Live Studio: Replace OBS in Your Browser · LemonJuice.io"
     description="Scenes with cut and fade, freely placed sources, layers, an audio mixer and a branding kit in every meeting. Recorded as you see it. No OBS to install."
     :canonical="route('studio')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Live Studio" eyebrow="Live Studio"
         title="Your meeting is <span class='text-gradient'>the studio</span>"
-        lead="Scenes, sources, layers and an audio mixer, live inside every Meetly meeting. Everything OBS did for your calls, with nothing to install. Record it exactly as everyone sees it, straight to your computer.">
+        lead="Scenes, sources, layers and an audio mixer, live inside every LemonJuice meeting. Everything OBS did for your calls, with nothing to install. Record it exactly as everyone sees it, straight to your computer.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Try it free <x-lucide-arrow-right class="size-5" /></a>
         <a href="#replace-obs" class="btn btn-lg btn-light">Why you can drop OBS</a>
         <x-slot:below>
@@ -21,7 +21,7 @@
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Replace OBS" id="obs-title"
                 title="Everything you used OBS for, inside the meeting"
-                lead="No streaming software, no virtual camera, no audio routing apps. Build your scenes in Meetly and the whole room sees them, live." />
+                lead="No streaming software, no virtual camera, no audio routing apps. Build your scenes in LemonJuice and the whole room sees them, live." />
 
             <div class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
@@ -52,7 +52,7 @@
                     </ol>
                 </div>
                 <div class="rounded-3xl bg-ink-950 p-6 text-white shadow-lift sm:p-8">
-                    <h3 class="text-lg font-extrabold">With Meetly</h3>
+                    <h3 class="text-lg font-extrabold">With LemonJuice</h3>
                     <ol class="mt-4 space-y-3 text-sm leading-6 text-ink-300">
                         @foreach (['Open your meeting in the browser', 'Pick a scene template or build your own', 'Set your levels in the mixer', 'Press record. What they see is what you get'] as $step)
                             <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-400" /> {{ $step }}</li>
@@ -126,7 +126,7 @@
                 <div class="absolute right-3 -bottom-6 w-64 rounded-2xl bg-white p-4 shadow-lift ring-1 ring-ink-100 sm:-right-6">
                     <p class="flex items-center gap-2 text-xs font-bold tracking-wide text-ink-500 uppercase"><x-lucide-circle-dot class="size-4 text-accent-500" /> Recording</p>
                     <div class="mt-3 space-y-2 text-sm">
-                        <p class="flex items-center justify-between"><span class="text-ink-600">Saving to Videos › Meetly</span><x-lucide-circle-check class="size-4 text-emerald-600" /></p>
+                        <p class="flex items-center justify-between"><span class="text-ink-600">Saving to Videos › LemonJuice</span><x-lucide-circle-check class="size-4 text-emerald-600" /></p>
                         <p class="flex items-center justify-between"><span class="text-ink-600">Recorded so far</span><span class="font-mono text-xs font-bold text-brand-700">24:10</span></p>
                     </div>
                 </div>
@@ -137,9 +137,9 @@
                 <p class="mt-4 text-lg leading-8 text-ink-600">The recording is the host's stage: the layout, lower thirds, frames and effects, with every voice, the music, the soundboard and any shared-tab audio mixed in. No editing needed to make it look good.</p>
                 <ol class="mt-8 space-y-5">
                     @foreach ([
-                        ['Pick a folder', 'Choose where the video goes on your computer. Meetly remembers the folder for next time.'],
+                        ['Pick a folder', 'Choose where the video goes on your computer. LemonJuice remembers the folder for next time.'],
                         ['Press record', 'Recording happens in your browser and is written to that folder as it goes, so a crash or a closed tab loses only seconds.'],
-                        ['Stop and keep it', 'The video is saved as a regular MP4 on your computer. Meetly never uploads it or keeps a copy.'],
+                        ['Stop and keep it', 'The video is saved as a regular MP4 on your computer. LemonJuice never uploads it or keeps a copy.'],
                     ] as $i => [$title, $text])
                         <li class="flex gap-4">
                             <span class="grid size-9 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-extrabold text-white">{{ $i + 1 }}</span>

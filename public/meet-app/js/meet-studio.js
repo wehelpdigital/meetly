@@ -865,7 +865,7 @@
             case 's': it.s = round(clamp(n / 100, 0.01, 0.6), 1000); break;
             case 'wt': it.wt = clamp(Math.round(n) || 700, 300, 900); break;
             case 'c': case 'c2': case 'bg': if (HEX.test(raw)) it[key] = raw.toLowerCase(); break;
-            case 'bgOn': if (checked) it.bg = it.bg || '#0f1024'; else delete it.bg; break;
+            case 'bgOn': if (checked) it.bg = it.bg || '#1c1d16'; else delete it.bg; break;
             case 'grad': if (checked) it.c2 = it.c2 || Meet.brandColors().accent; else delete it.c2; break;
             case 'sh': if (checked) it.sh = 1; else delete it.sh; break;
             case 'al': it.al = raw === 'l' || raw === 'r' ? raw : 'c'; break;
@@ -1182,7 +1182,7 @@
     const select = (key, label, v, opts) => '<label class="mt-pro-sel"><span>' + label + '</span><select class="form-select form-select-sm" data-pro-f="' + key + '">' + opts.map(([k, l]) => '<option value="' + esc(k) + '"' + (String(k) === String(v === undefined || v === null ? '' : v) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select></label>';
     function colour(key, label, v) {
         const b = Meet.brandColors();
-        const sw = [[b.primary, 'Brand colour'], [b.accent, 'Brand accent'], ['#ffffff', 'White'], ['#0f1024', 'Ink'], ['#000000', 'Black']];
+        const sw = [[b.primary, 'Brand colour'], [b.accent, 'Brand accent'], ['#ffffff', 'White'], ['#1c1d16', 'Ink'], ['#000000', 'Black']];
         return '<div class="mt-pro-colour"><span>' + label + '</span><input type="color" data-pro-f="' + key + '" value="' + esc(HEX.test(v || '') ? v : '#ffffff') + '" aria-label="' + esc(label) + '">'
             + sw.map(([c, l]) => '<button type="button" class="mt-pro-sw" style="background:' + esc(c) + '" data-pro="swatch" data-f="' + key + '" data-c="' + esc(c) + '" title="' + esc(l) + '"></button>').join('') + '</div>';
     }
@@ -1743,7 +1743,7 @@
         g.beginPath();
         if (it.cir) g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
         else S.rr(g, x, y, w, h, Math.min(w, h) * (it.rad !== undefined ? Number(it.rad) : 0.045));
-        g.fillStyle = 'rgba(110,91,255,.20)';
+        g.fillStyle = 'rgba(255,212,59,.20)';
         g.fill();
         g.setLineDash([7 * dpr, 5 * dpr]);
         g.lineWidth = 2 * dpr;
@@ -1789,13 +1789,13 @@
         const minor = major / (major % 25 === 0 && major !== 50 ? 5 : 2);
         const top = oy - T, left = ox - T;
         g.save();
-        g.fillStyle = 'rgba(17,18,40,.96)';
+        g.fillStyle = 'rgba(26,27,20,.96)';
         g.fillRect(ox, top, SW, T);
         g.fillRect(left, oy, T, SH);
         g.fillRect(left, top, T, T); // the corner where they meet
         if (sel) {
             // the chosen source's place, kept to the rulers' length when it reaches past the edges
-            g.fillStyle = 'rgba(139,120,255,.6)';
+            g.fillStyle = 'rgba(255,224,102,.6)';
             const x0 = Math.max(0, sel.x), x1 = Math.min(1, sel.x + sel.w), y0 = Math.max(0, sel.y), y1 = Math.min(1, sel.y + sel.h);
             if (x1 > x0) g.fillRect(ox + x0 * SW, top, (x1 - x0) * SW, T);
             if (y1 > y0) g.fillRect(left, oy + y0 * SH, T, (y1 - y0) * SH);
@@ -1927,7 +1927,7 @@
         g.font = '700 ' + Math.round(10.5 * dpr) + 'px "Plus Jakarta Sans", "Segoe UI", sans-serif';
         const th = 19 * dpr, tw = Math.min(SW, g.measureText(txt).width + 16 * dpr);
         const lx = ox + SW - tw, ly = Math.min(ch - th - 3 * dpr, oy + SH + 6 * dpr);
-        g.fillStyle = 'rgba(17,18,40,.92)';
+        g.fillStyle = 'rgba(26,27,20,.92)';
         g.beginPath();
         S.rr(g, lx, ly, tw, th, th / 2);
         g.fill();
@@ -1964,7 +1964,7 @@
             if (missing.has(it.id)) {
                 if (it.t === 'cam' && SC.slotOf(it.who)) drawGhost(g, it, r, dpr);
                 else {
-                    g.fillStyle = 'rgba(110,91,255,.14)';
+                    g.fillStyle = 'rgba(255,212,59,.14)';
                     g.fillRect(r[0], r[1], r[2], r[3]);
                     g.fillStyle = 'rgba(255,255,255,.75)';
                     g.textAlign = 'center';
@@ -1986,7 +1986,7 @@
         let tag = null;
         if (sel) {
             const r = [ox + sel.x * SW, oy + sel.y * SH, sel.w * SW, sel.h * SH];
-            g.strokeStyle = '#8b78ff';
+            g.strokeStyle = '#ffd43b';
             g.lineWidth = 2 * dpr;
             g.strokeRect(r[0], r[1], r[2], r[3]);
             if (sel.cir) {
@@ -2006,7 +2006,7 @@
                 for (const k of HANDLES) {
                     const [hx, hy] = pts[k];
                     g.fillStyle = '#ffffff';
-                    g.strokeStyle = '#5b45f2';
+                    g.strokeStyle = '#f0ad00';
                     g.lineWidth = 1.5 * dpr;
                     g.fillRect(ox + hx * SW - s / 2, oy + hy * SH - s / 2, s, s);
                     g.strokeRect(ox + hx * SW - s / 2, oy + hy * SH - s / 2, s, s);
@@ -2033,9 +2033,9 @@
         if (tag) {
             g.textAlign = 'left';
             g.textBaseline = 'middle';
-            g.fillStyle = '#5b45f2';
+            g.fillStyle = '#ffd43b';
             g.fillRect(tag.x, tag.y, tag.tw, tag.th);
-            g.fillStyle = '#ffffff';
+            g.fillStyle = '#1c1d16';
             g.fillText(tag.label, tag.x + 6 * dpr, tag.y + tag.th / 2);
         }
     }

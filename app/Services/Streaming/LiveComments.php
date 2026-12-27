@@ -173,7 +173,7 @@ final class LiveComments
             $destination = StreamDestination::where('user_id', $stream->user_id)->find($target['destinationId']);
             $app = StreamApp::where('user_id', $stream->user_id)->where('platform', $target['platform'])->first();
             if (! $destination || ! $app) {
-                $state[$target['id']] = ['error' => 'It was disconnected from Meetly.', 'next' => now()->getTimestamp() + 600] + $mine;
+                $state[$target['id']] = ['error' => 'It was disconnected from LemonJuice.', 'next' => now()->getTimestamp() + 600] + $mine;
 
                 continue;
             }
@@ -220,7 +220,7 @@ final class LiveComments
         foreach ($comments as $c) {
             $body = MeetRooms::clean($c['body'], 2000, true);
             if ($known->has($c['id']) || $body === '' || ($c['own'] && str_contains($body, '/go/'))) {
-                continue; // read before, empty, or one of Meetly's own answers
+                continue; // read before, empty, or one of LemonJuice's own answers
             }
             $author = MeetRooms::clean($c['author'], 120) ?: 'Viewer';
             $hidden = $settings['banned'] && (self::hasBanned($body, $settings['banned']) || self::hasBanned($author, $settings['banned']));

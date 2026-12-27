@@ -25,7 +25,7 @@ class PasswordResetController extends Controller
         Password::sendResetLink(['email' => strtolower((string) $request->input('email'))]);
 
         // The same answer whether or not the account exists.
-        return back()->with('status', 'If that e-mail has a Meetly account, a reset link is on its way.');
+        return back()->with('status', 'If that e-mail has a LemonJuice account, a reset link is on its way.');
     }
 
     public function reset(Request $request, string $token): View

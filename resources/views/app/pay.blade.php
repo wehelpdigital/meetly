@@ -42,7 +42,7 @@
                 <x-ui.card class="text-center">
                     <div class="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-600"><x-lucide-party-popper class="size-8" /></div>
                     <h2 class="mt-4 text-2xl font-extrabold text-ink-900">Payment received — thank you!</h2>
-                    <p class="mx-auto mt-2 max-w-md text-ink-600" x-text="applied ? 'It\'s all set on your account. Enjoy Meetly!' : 'We\'re adding it to your account now. This takes a few seconds.'"></p>
+                    <p class="mx-auto mt-2 max-w-md text-ink-600" x-text="applied ? 'It\'s all set on your account. Enjoy LemonJuice!' : 'We\'re adding it to your account now. This takes a few seconds.'"></p>
                     <div class="mt-6 flex flex-wrap justify-center gap-3">
                         <x-ui.button :href="route('dashboard')" icon="layout-dashboard">Go to dashboard</x-ui.button>
                         <x-ui.button variant="light" :href="route('billing.index')">See my plan</x-ui.button>
@@ -128,7 +128,7 @@
                                                 </div>
                                                 @if (! empty($gcash['qrUrl']))
                                                     <figure class="mx-auto text-center">
-                                                        <img src="{{ $gcash['qrUrl'] }}" alt="GCash QR code for {{ $gcash['accountName'] ?? 'Meetly' }}" class="size-40 rounded-2xl bg-white object-contain p-2 ring-1 ring-ink-200" loading="lazy">
+                                                        <img src="{{ $gcash['qrUrl'] }}" alt="GCash QR code for {{ $gcash['accountName'] ?? 'LemonJuice' }}" class="size-40 rounded-2xl bg-white object-contain p-2 ring-1 ring-ink-200" loading="lazy">
                                                         <figcaption class="mt-1 text-xs text-ink-500">Or scan with GCash</figcaption>
                                                     </figure>
                                                 @endif

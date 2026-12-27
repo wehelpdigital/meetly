@@ -1,10 +1,10 @@
-<x-layouts.auth title="Create your free account" description="Sign up for Meetly — free video meetings for up to 3 people, with a live studio and recording built in.">
+<x-layouts.auth title="Create your free account" description="Sign up for LemonJuice — free 1-on-1 video meetings, with a live studio and recording built in.">
     <h1 class="text-3xl font-extrabold tracking-tight text-ink-900">Create your free account</h1>
     <p class="mt-2 text-ink-600">
         @if ($plan && $plan['key'] !== 'free')
             You picked <strong class="text-ink-900">{{ $plan['name'] }}</strong>. Create your account, then pay with GCash or PayPal.
         @else
-            Free forever for meetings of up to 3 people. No card needed.
+            Free forever for 1-on-1 meetings, {{ number_format(\App\Support\Plans::get('free')['monthlyMinutes']) }} minutes a month. No card needed.
         @endif
     </p>
 

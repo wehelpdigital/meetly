@@ -259,10 +259,10 @@ class AccountActions
 
         $email = $target->email;
         $this->audit->record($by, 'account.deleted', $target, ['email' => $email, 'name' => $target->name]);
-        $this->deletion->delete($target, 'Deleted by '.($by->via === 'axis' ? 'DS AXIS' : 'a Meetly admin').' on '.now()->toDateString());
+        $this->deletion->delete($target, 'Deleted by '.($by->via === 'axis' ? 'DS AXIS' : 'a LemonJuice admin').' on '.now()->toDateString());
 
         if ($by->via !== 'axis' && $this->mother->configured()) {
-            $this->mother->clientStatus($target->axisRef(), 'suspended', 'Account deleted in Meetly admin', $by);
+            $this->mother->clientStatus($target->axisRef(), 'suspended', 'Account deleted in LemonJuice admin', $by);
         }
 
         return 'The account '.$email.' was deleted.';

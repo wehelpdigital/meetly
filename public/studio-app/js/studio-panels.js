@@ -209,10 +209,10 @@
         { name: 'Retro game', body: 'LEVEL UP', text: { size: 1.1, font: 'Press Start 2P', color: '#a3ff12', fxShadow: 'hard', shadowColor: '#14532d' }, tanim: { in: 'typewriter', inDur: 1, out: 'none', outDur: 0.5, speed: 1, amount: 1 } },
         { name: 'Gold', body: 'Golden', text: { size: 1.9, font: 'Abril Fatface', color: '#f6d365', fxShadow: 'hard', shadowColor: '#7a4a00' } },
         { group: 'With a background' },
-        { name: 'Strip', body: 'On a dark strip', text: { size: 1.1, font: 'Inter', weight: 700, color: '#ffffff', bg: '#0f1024', bgA: 0.85, bgMode: 'lines', radius: 0.16 } },
+        { name: 'Strip', body: 'On a dark strip', text: { size: 1.1, font: 'Inter', weight: 700, color: '#ffffff', bg: '#1c1d16', bgA: 0.85, bgMode: 'lines', radius: 0.16 } },
         { name: 'Highlighter', body: 'Highlighted text', text: { size: 1.2, font: 'Inter', weight: 800, color: '#111111', bg: '#ffe600', bgMode: 'lines', radius: 0.04, pad: 0.22 } },
         { name: 'Label', body: 'NEW', text: { size: 1.1, font: 'Poppins', weight: 800, color: '#ffffff', bg: '#ef4444', radius: 0.5, pad: 0.42, ls: 0.06 }, enter: { type: 'pop', dur: 0.4 } },
-        { name: 'White card', body: 'On a white card', text: { size: 1.1, font: 'Poppins', weight: 700, color: '#0f1024', bg: '#ffffff', radius: 0.3, pad: 0.5 } },
+        { name: 'White card', body: 'On a white card', text: { size: 1.1, font: 'Poppins', weight: 700, color: '#1c1d16', bg: '#ffffff', radius: 0.3, pad: 0.5 } },
         { name: 'Breaking news', body: 'Breaking news', text: { size: 1.2, font: 'Oswald', weight: 700, color: '#ffffff', bg: '#b91c1c', bgMode: 'lines', radius: 0, upper: true }, box: { x: 0.32, y: 0.84, w: 0.56 }, enter: { type: 'wipe', dur: 0.5 }, align: 'left' },
         { group: 'Captions' },
         { name: 'Bold caption', body: 'Say it *loud*', box: { x: 0.5, y: 0.82, w: 0.86 }, len: 3, text: { size: 1.1, font: 'Montserrat', weight: 800, color: '#ffffff', hl: '#22d3ee', stroke: '#000000', strokeW: 0.4 } },
@@ -376,7 +376,7 @@
         let w = Math.min(0.74, def.w === 1 ? 0.8 : 0.74), h = (w * W) / def.ratio / H;
         if (h > 0.7) (w *= 0.7 / h, (h = 0.7));
         h = Math.max(h, 0.08);
-        const s = { key: k, fill: def.fill || (def.line ? '#ff5c4d' : k === 'timer' ? '#0f1024' : '#7c6bff'), stroke: '#ffffff', sw: def.line ? 26 : 0, radius: k === 'rect' ? 0.15 : 0.5 };
+        const s = { key: k, fill: def.fill || (def.line ? '#ff5c4d' : k === 'timer' ? '#1c1d16' : '#ffd43b'), stroke: '#ffffff', sw: def.line ? 26 : 0, radius: k === 'rect' ? 0.15 : 0.5 };
         if (def.line) s.drawIn = 0.7;
         R.layers.drawShape(g, { type: 'shape', start: 0, in: 0, out: 10, speed: 1, shape: s, box: { x: 0.5, y: 0.5, w, h, rot: 0 } }, def.special === 'progress' ? 3 + t : t, W, H, { bounds: null });
     }

@@ -14,8 +14,8 @@ use Illuminate\Console\Command;
  * Makes an existing account a Meetly admin (how the first admin is made), or
  * takes it back with --revoke (never the last admin). Audited like /admin.
  */
-#[Signature('meetly:admin {email : The e-mail of an existing Meetly account} {--revoke : Take admin rights away instead}')]
-#[Description('Make an account a Meetly admin (or revoke it with --revoke)')]
+#[Signature('meetly:admin {email : The e-mail of an existing LemonJuice account} {--revoke : Take admin rights away instead}')]
+#[Description('Make an account a LemonJuice admin (or revoke it with --revoke)')]
 class MeetlyAdmin extends Command
 {
     public function handle(AccountActions $actions): int
@@ -23,7 +23,7 @@ class MeetlyAdmin extends Command
         $email = mb_strtolower(trim((string) $this->argument('email')));
         $user = User::query()->where('email', $email)->first();
         if (! $user) {
-            $this->error('No Meetly account uses '.$email.'. Sign up first, then run this again.');
+            $this->error('No LemonJuice account uses '.$email.'. Sign up first, then run this again.');
 
             return self::FAILURE;
         }

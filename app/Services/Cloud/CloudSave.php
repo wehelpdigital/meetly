@@ -32,7 +32,7 @@ final class CloudSave
     public const PROVIDERS = ['google' => 'Google Drive', 'dropbox' => 'Dropbox'];
 
     /** Google's folder for the recordings (Dropbox keeps them in the app's own folder). */
-    public const FOLDER = 'Meetly recordings';
+    public const FOLDER = 'LemonJuice recordings';
 
     public const MAX_BYTES = 100 * 1024 * 1024 * 1024;
 
@@ -296,7 +296,7 @@ final class CloudSave
         $base = (string) preg_replace('/\.(mp4|webm)$/i', '', trim($name));
         $base = trim((string) preg_replace('/\s+/u', ' ', $base), ' .');
 
-        return (mb_substr($base, 0, 150) ?: 'Meetly recording').'.'.$ext;
+        return (mb_substr($base, 0, 150) ?: 'LemonJuice recording').'.'.$ext;
     }
 
     /** Meetly's app for an upload of so many bytes, or why it can't be sent. */

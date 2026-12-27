@@ -56,7 +56,7 @@ return [
         'name' => env('MEETLY_SELLER_NAME', 'Dragon Scale Web Company'),
         'address' => env('MEETLY_SELLER_ADDRESS', 'Philippines'),
         'tin' => env('MEETLY_SELLER_TIN'),
-        'note' => env('MEETLY_RECEIPT_NOTE', 'This receipt confirms your payment to Meetly. It is not a BIR official receipt.'),
+        'note' => env('MEETLY_RECEIPT_NOTE', 'This receipt confirms your payment to LemonJuice.io. It is not a BIR official receipt.'),
     ],
 
     // Ask new accounts to confirm their e-mail before using the app. Leave off until mail is set up

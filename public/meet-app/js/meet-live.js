@@ -57,8 +57,8 @@
     // Meetly Streamer, on this computer
     // ------------------------------------------------------------------
 
-    const APP_AWAY = 'Meetly Streamer isn’t answering on this computer. Open it from the Start menu and try again.';
-    const BLOCKED = 'Your browser keeps Meetly away from the apps on this device, so it can’t reach Meetly Streamer. Click the icon at the left of the address bar, allow access to apps on this device (or the local network), and try again.';
+    const APP_AWAY = 'LemonJuice Streamer isn’t answering on this computer. Open it from the Start menu and try again.';
+    const BLOCKED = 'Your browser keeps LemonJuice away from the apps on this device, so it can’t reach LemonJuice Streamer. Click the icon at the left of the address bar, allow access to apps on this device (or the local network), and try again.';
 
     /** May this page reach an app on this computer? Chrome and Edge ask the host the first time: granted | prompt | denied. */
     async function reach() {
@@ -93,7 +93,7 @@
             }
             ws.binaryType = 'arraybuffer';
             ws.onerror = () => reach().then((state) => fail(state === 'denied' ? BLOCKED : APP_AWAY));
-            ws.onclose = () => setTimeout(() => fail('Meetly Streamer closed the connection. Check that it is open on this computer and try again.'), 500); // an error says more
+            ws.onclose = () => setTimeout(() => fail('LemonJuice Streamer closed the connection. Check that it is open on this computer and try again.'), 500); // an error says more
             ws.onmessage = (e) => {
                 let m = null;
                 try {
@@ -101,7 +101,7 @@
                 } catch (err) { /* not ours */ }
                 if (!m || done) return;
                 if (m.type === 'error') {
-                    fail(m.message || 'Meetly Streamer could not start the live video.');
+                    fail(m.message || 'LemonJuice Streamer could not start the live video.');
                     return;
                 }
                 done = true;
@@ -211,8 +211,8 @@
         try {
             if (!Live.supported()) throw new Error('Going live works in Chrome or Edge on a Windows computer.');
             await setup();
-            if (!setupData || !setupData.app.ready) throw new Error('Meetly Streamer isn’t running on this computer. Open it from the Start menu, then try again.');
-            if ((await reach()) === 'prompt') Meet.toast('info', 'Your browser asks to let Meetly reach apps on this device. That is Meetly Streamer: choose Allow.', 'Choose Allow');
+            if (!setupData || !setupData.app.ready) throw new Error('LemonJuice Streamer isn’t running on this computer. Open it from the Start menu, then try again.');
+            if ((await reach()) === 'prompt') Meet.toast('info', 'Your browser asks to let LemonJuice reach apps on this device. That is LemonJuice Streamer: choose Allow.', 'Choose Allow');
             const hello = await dial(setupData.app.port);
             hello.ws.close();
 
@@ -237,7 +237,7 @@
                     if (typeof e.data === 'string') hear(JSON.parse(e.data));
                 } catch (err) { /* not ours */ }
             };
-            ws.onclose = () => over(Live.ending || 'Meetly Streamer closed the connection, so the live video ended.');
+            ws.onclose = () => over(Live.ending || 'LemonJuice Streamer closed the connection, so the live video ended.');
             if (!recording()) S.resize(size.w, size.h);
             S.keepDrawing('live', true); // in a background tab too
             feed = new Feed(ws, size);
@@ -365,7 +365,7 @@
             try {
                 const row = (await Studio.retry(() => Studio.api('POST', L.url + '/' + stream.id + '/stop', {}))).data;
                 Live.targets = row.targets;
-            } catch (e) { /* the app told Meetly, or meet:prune ends it */ }
+            } catch (e) { /* the app told LemonJuice, or meet:prune ends it */ }
         }
         setState('off');
         keepAwake();
@@ -433,10 +433,10 @@
 
     function appRow() {
         const a = setupData.app;
-        if (a.ready) return '<div class="mt-live-app is-ready"><i class="bx bx-check-circle"></i><span>Meetly Streamer is ready' + (a.device ? ' on ' + esc(a.device) : '') + '.</span></div>';
+        if (a.ready) return '<div class="mt-live-app is-ready"><i class="bx bx-check-circle"></i><span>LemonJuice Streamer is ready' + (a.device ? ' on ' + esc(a.device) : '') + '.</span></div>';
         return '<div class="mt-live-app"><i class="bx bx-desktop"></i><span>' + (a.connected
-            ? '<b>Open Meetly Streamer on this computer.</b> It’s in the Start menu, and it starts by itself with Windows. This page notices by itself.'
-            : '<b>First, set up Meetly Streamer</b>, the small Windows app that sends your video to the platforms.')
+            ? '<b>Open LemonJuice Streamer on this computer.</b> It’s in the Start menu, and it starts by itself with Windows. This page notices by itself.'
+            : '<b>First, set up LemonJuice Streamer</b>, the small Windows app that sends your video to the platforms.')
             + '</span><a class="btn btn-sm btn-outline-light" href="' + esc(L.settingsUrl) + '" target="_blank" rel="noopener">' + (a.connected ? 'Help' : 'Set it up') + '</a></div>';
     }
 
@@ -446,7 +446,7 @@
             return '<div class="mt-recstate"><span class="mt-recdot"></span> Live <b id="mtLiveElapsed">' + Meet.fmt(Live.elapsed()) + '</b></div>'
                 + '<div id="mtLiveTargets" class="mt-live-targets">' + Live.targets.map(targetRow).join('') + '</div>'
                 + '<button type="button" class="btn btn-danger btn-sm w-100 mt-2" data-live="stop"' + (Live.state === 'stopping' ? ' disabled' : '') + '><i class="bx bx-stop"></i> ' + (Live.state === 'stopping' ? 'Ending…' : 'Stop the live video') + '</button>'
-                + '<div class="small text-secondary mt-2">Keep this tab and Meetly Streamer open. You can use other windows. Viewers are some seconds behind you.</div>'
+                + '<div class="small text-secondary mt-2">Keep this tab and LemonJuice Streamer open. You can use other windows. Viewers are some seconds behind you.</div>'
                 + (Meet.comments ? '<button type="button" class="btn btn-sm btn-outline-light w-100 mt-2" data-live="comments"><i class="bx bx-comment-detail"></i> Read the comments</button>' : '');
         }
         if (setupData && setupData.paid === false) {

@@ -24,12 +24,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="theme-color" content="#090a1a">
-    <title>{{ $config['title'] ?? 'Meeting' }} · Meetly</title>
+    <meta name="theme-color" content="#0e0f0a">
+    <title>{{ $config['title'] ?? 'Meeting' }} · LemonJuice.io</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="{{ $fontsUrl }}" rel="stylesheet">
+    <link href="https://fonts.bunny.net/css?family=outfit:400,500,600,700,800&display=swap" rel="stylesheet">{{-- LemonJuice.io type --}}
     <link href="{{ $v('meet-app/vendor/boxicons/boxicons.min.css') }}" rel="stylesheet">
     <link href="{{ $v('meet-app/css/meet.css') }}" rel="stylesheet">
     <link href="{{ $v('meet-app/css/meet-webinar.css') }}" rel="stylesheet">
@@ -60,7 +61,7 @@
         @if ($jb)
             <span class="mt-brand-top">@if ($jb['logoUrl'])<img src="{{ $jb['logoUrl'] }}" alt="{{ $jb['name'] }}">@else<b class="mt-brand-chip">{{ mb_strtoupper(mb_substr($jb['name'], 0, 1)) }}</b>@endif<span>{{ $jb['name'] }}</span></span>
         @else
-            <a href="{{ $config['homeUrl'] }}" class="mt-logo" aria-label="Meetly"><x-brand.mark /><span>meetly</span></a>
+            <a href="{{ $config['homeUrl'] }}" class="mt-logo" aria-label="LemonJuice.io"><x-brand.mark /><span>LemonJuice<em>.io</em></span></a>
         @endif
         @if (! empty($config['roomsUrl']))
             <a href="{{ $config['roomsUrl'] }}" class="btn btn-outline-light btn-sm"><i class="bx bx-arrow-back"></i> My meetings</a>
@@ -130,7 +131,7 @@
 <section id="mtRoom" class="mt-room" hidden>
     <header class="mt-top">
         <div class="mt-top-left">
-            <a href="{{ $config['homeUrl'] }}" class="mt-logo" target="_blank" rel="noopener" aria-label="Meetly (opens in a new tab)"><x-brand.mark /></a>
+            <a href="{{ $config['homeUrl'] }}" class="mt-logo" target="_blank" rel="noopener" aria-label="LemonJuice.io (opens in a new tab)"><x-brand.mark /></a>
             <span class="mt-room-title" id="mtTitle"></span>
             <span class="mt-badge mt-rec" id="mtRecBadge" hidden><i class="bx bxs-circle"></i> REC <span id="mtRecTime"></span></span>
             <span class="mt-badge mt-live" id="mtLiveBadge" hidden><i class="bx bx-broadcast"></i> LIVE</span>
@@ -259,7 +260,7 @@
         </div>
         <div id="mtEndSaving" class="mt-end-saving" hidden></div>
         <div id="mtEndCloud" class="mt-end-saving mt-cloud-list" hidden></div>
-        <p class="mt-end-brand">Meetings by <a href="{{ $config['homeUrl'] }}" target="_blank" rel="noopener">Meetly</a></p>
+        <p class="mt-end-brand">Meetings by <a href="{{ $config['homeUrl'] }}" target="_blank" rel="noopener">LemonJuice.io</a></p>
     </div>
 </section>
 

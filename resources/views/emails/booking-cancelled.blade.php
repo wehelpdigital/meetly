@@ -11,7 +11,7 @@ Hi {{ $firstName }},
 See your bookings
 </x-mail::button>
 
-Meetly
+LemonJuice
 @else
 {{ $hostName }} cancelled your **{{ $title }}** on {{ $when }}. Sorry for the change.
 

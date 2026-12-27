@@ -51,7 +51,7 @@ class SecuritySettingsTest extends TestCase
         $secret = $this->openSecurity($user);
 
         $this->assertMatchesRegularExpression('/^[A-Z2-7]{32}$/', $secret);
-        $this->get(route('settings.index'))->assertSee(TwoFactor::spaced($secret))->assertSee('otpauth://totp/Meetly', false);
+        $this->get(route('settings.index'))->assertSee(TwoFactor::spaced($secret))->assertSee('otpauth://totp/LemonJuice.io', false);
         $this->assertSame($secret, session(SecurityController::SETUP_SECRET));
     }
 

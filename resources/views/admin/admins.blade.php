@@ -28,7 +28,7 @@
 
         <x-ui.card>
             <h2 class="text-base font-bold text-ink-900">Make someone an admin</h2>
-            <p class="mt-1 text-sm text-ink-600">They need a Meetly account first.</p>
+            <p class="mt-1 text-sm text-ink-600">They need a LemonJuice account first.</p>
             <form method="POST" action="{{ route('admin.admins.store') }}" class="mt-4 space-y-3">
                 @csrf
                 <x-ui.input name="email" type="email" label="Their e-mail" bag="grant" required maxlength="190" placeholder="name@example.com" />

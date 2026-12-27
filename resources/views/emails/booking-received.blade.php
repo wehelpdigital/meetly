@@ -34,5 +34,5 @@ Open the meeting
 
 It’s on your [Bookings]({{ $bookingsUrl }}) page. Reply to this e-mail to write to {{ $name }}.
 
-Meetly
+LemonJuice
 </x-mail::message>

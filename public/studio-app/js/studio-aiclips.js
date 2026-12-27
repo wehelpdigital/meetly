@@ -744,7 +744,7 @@
                     + '<h3>Saving</h3><div class="ed-seg" data-g="quality">' + Object.entries(X.QUALITY).map(([k, x]) => '<button type="button" data-v="' + k + '" class="' + (o.quality === k ? 'is-on' : '') + '">' + x.label + '<small>' + z.w + ' × ' + z.h + '</small></button>').join('') + '</div>'
                     + '<div class="ed-where">' + ic('folder') + '<span>' + (P.folder.can ? (folder ? 'The folder “<b>' + esc(folder.name) + '</b>”' : '<b>Choose the folder</b> the clips go in') : 'Your <b>Downloads</b>, one clip after another') + '</span>' + (P.folder.can ? '<button type="button" class="ed-btn is-small" data-a="folder">' + (folder ? 'Another folder' : 'Choose a folder') + '</button>' : '') + '</div>'
                     + '<p class="ed-hint">Each clip is named by its title; the titles and captions go in a text file beside them. Your edit stays as it is.</p>'
-                    + (C.watermark ? '<p class="ed-hint">' + ic('info') + '<span>On the ' + esc(C.plan) + ' plan, saved videos carry a small “Made with Meetly” mark.' + (C.routes.upgrade ? ' <a href="' + esc(C.routes.upgrade) + '" target="_blank" rel="noopener">Upgrade to remove it</a>.' : '') + '</span></p>' : '')
+                    + (C.watermark ? '<p class="ed-hint">' + ic('info') + '<span>On the ' + esc(C.plan) + ' plan, saved videos carry a small “Made with LemonJuice” mark.' + (C.routes.upgrade ? ' <a href="' + esc(C.routes.upgrade) + '" target="_blank" rel="noopener">Upgrade to remove it</a>.' : '') + '</span></p>' : '')
                     + '<div class="ed-acts"><button type="button" class="ed-btn" data-a="back">' + ic('chevron-left') + 'Other choices</button><span class="sp"></span><button type="button" class="ed-btn" data-close>Close</button><button type="button" class="ed-btn is-main" data-a="save" id="edAiGo">' + ic('download') + '<span></span></button></div>';
                 box.querySelectorAll('.ed-aiclip').forEach((li) => drawThumb(li.querySelector('canvas'), clips[Number(li.getAttribute('data-k'))]));
                 counted();
@@ -888,7 +888,7 @@
                     if (!folder) return (raf = requestAnimationFrame(tick));
                     if (!(await ui.allowed(folder, 'readwrite'))) {
                         raf = requestAnimationFrame(tick);
-                        return ui.toast('error', 'The browser did not let Meetly write in “' + folder.name + '”. Choose the folder again, or allow it.');
+                        return ui.toast('error', 'The browser did not let LemonJuice write in “' + folder.name + '”. Choose the folder again, or allow it.');
                     }
                     target = { dir: folder };
                 }
@@ -980,7 +980,7 @@
                         await navigator.clipboard.writeText(c.title + (c.caption ? '\n\n' + c.caption : ''));
                         ui.toast('success', 'The title and caption are copied.');
                     } catch (err) {
-                        ui.toast('error', 'The browser did not let Meetly copy it.');
+                        ui.toast('error', 'The browser did not let LemonJuice copy it.');
                     }
                     return;
                 }

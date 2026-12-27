@@ -88,7 +88,7 @@ class ProductReportsTest extends TestCase
         $this->assertSame(['clicks' => 3, 'people' => 1, 'codes' => 1, 'known' => 2], $report['totals']); // one browser here, counted once
         $this->assertSame([['Running shoes', 2, 1], ['Woven bag', 1, 0]], array_map(fn ($p) => [$p['name'], $p['clicks'], $p['codes']], $report['products']));
         $this->assertEqualsCanonicalizing([['In the meeting', 1], ['E-mail', 1], ['Facebook', 1]], array_map(fn ($s) => [$s['name'], $s['n']], $report['sources']['clicks']));
-        $this->assertSame([['Meetly chat', 1]], array_map(fn ($s) => [$s['name'], $s['n']], $report['sources']['codes']));
+        $this->assertSame([['LemonJuice chat', 1]], array_map(fn ($s) => [$s['name'], $s['n']], $report['sources']['codes']));
         $this->assertSame([['Friday live sale', 2, 1], ['Outside a meeting (a shared link)', 1, 0]], array_map(fn ($r) => [$r['title'], $r['clicks'], $r['codes']], $report['rooms']));
         $this->assertSame(1, $report['anonymous']);
         $this->assertCount(30, $report['series']);
@@ -146,7 +146,7 @@ class ProductReportsTest extends TestCase
         $this->assertSame([
             ['=HYPERLINK("x")', 'Woven bag', 1, 0, ['E-mail']],
             ['Carla Cruz', 'Woven bag', 1, 0, ['E-mail']],
-            ['Bea', 'Running shoes', 1, 1, ['Meetly chat', 'In the meeting']],
+            ['Bea', 'Running shoes', 1, 1, ['LemonJuice chat', 'In the meeting']],
         ], $rows);
 
         $csv = $this->actingAs($this->seller)->get(route('products.reports.export'))->assertOk()->assertHeader('content-type', 'text/csv; charset=utf-8')->streamedContent();

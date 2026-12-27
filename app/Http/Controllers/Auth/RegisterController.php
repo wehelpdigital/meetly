@@ -36,7 +36,7 @@ class RegisterController extends Controller
             'password' => ['required', 'confirmed', Password::min(8)],
             'terms' => ['accepted'],
         ], [
-            'email.unique' => 'There is already a Meetly account with this e-mail. Try logging in.',
+            'email.unique' => 'There is already a LemonJuice account with this e-mail. Try logging in.',
             'terms.accepted' => 'Please agree to the Terms and Privacy Policy.',
         ]);
 
@@ -59,9 +59,9 @@ class RegisterController extends Controller
 
         $plan = $request->session()->pull('signup.plan');
         if ($plan && Plans::exists($plan)) {
-            return redirect()->to(route('billing.index', ['plan' => $plan]).'#plans')->with('success', 'Welcome to Meetly! Choose how you want to pay for '.Plans::get($plan)['name'].'.');
+            return redirect()->to(route('billing.index', ['plan' => $plan]).'#plans')->with('success', 'Welcome to LemonJuice! Choose how you want to pay for '.Plans::get($plan)['name'].'.');
         }
 
-        return redirect()->route('dashboard')->with('success', 'Welcome to Meetly, '.$user->firstName().'! Start your first meeting in one click.');
+        return redirect()->route('dashboard')->with('success', 'Welcome to LemonJuice, '.$user->firstName().'! Start your first meeting in one click.');
     }
 }

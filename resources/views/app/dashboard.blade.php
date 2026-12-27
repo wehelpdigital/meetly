@@ -12,12 +12,12 @@
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <form method="POST" action="{{ route('meetings.instant') }}" class="contents">
             @csrf
-            <button type="submit" class="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-500 via-brand-600 to-brand-800 p-6 text-left text-white shadow-glow transition hover:-translate-y-0.5">
-                <span class="absolute -top-10 -right-10 size-40 rounded-full bg-white/10 blur-2xl"></span>
-                <span class="grid size-12 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25"><x-lucide-video class="size-6" /></span>
-                <span class="mt-5 block text-lg font-bold">New meeting</span>
-                <span class="mt-1 block text-sm text-white/80">Check your camera, set it up and start</span>
-                <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-white/70 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            <button type="submit" class="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-lemon-300 via-lemon-400 to-lemon-500 p-6 text-left text-ink-950 shadow-glow transition hover:-translate-y-0.5">
+                <x-brand.slice class="absolute -right-10 -bottom-12 size-36 rotate-12 opacity-60" />
+                <span class="relative grid size-12 place-items-center rounded-2xl bg-white/50 ring-1 ring-ink-950/10"><x-lucide-video class="size-6" /></span>
+                <span class="relative mt-5 block text-lg font-bold">New meeting</span>
+                <span class="relative mt-1 block text-sm text-ink-800">Check your camera, set it up and start</span>
+                <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-ink-800 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </button>
         </form>
         <a href="{{ route('meetings.index', ['schedule' => 1]) }}" class="group relative rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100 transition hover:-translate-y-0.5 hover:shadow-lift">
@@ -152,7 +152,7 @@
                     <div x-data="recentRecordings(@js($recordingFiles))" x-init="start()" class="@container">
                         <div x-show="asking.length" x-cloak class="mt-4 flex items-center gap-3 rounded-xl bg-brand-50 px-3 py-2 text-sm text-ink-700 ring-1 ring-brand-100" data-files-ask>
                             <x-lucide-folder-lock class="size-4 shrink-0 text-brand-700" />
-                            <p class="flex-1">Your browser needs your OK before Meetly can show your recordings from “<span x-text="asking.length ? asking[0].name : ''"></span>”.</p>
+                            <p class="flex-1">Your browser needs your OK before LemonJuice can show your recordings from “<span x-text="asking.length ? asking[0].name : ''"></span>”.</p>
                             <button type="button" class="btn btn-primary btn-sm shrink-0" x-on:click="allow()" data-files-allow><x-lucide-folder-open class="size-4" /> Allow</button>
                         </div>
                         <div class="mt-4 grid grid-cols-2 gap-3 @min-[36rem]:grid-cols-3 @min-[56rem]:grid-cols-4" data-rec-grid>
@@ -265,8 +265,8 @@
             </x-ui.card>
 
             <div class="relative overflow-hidden rounded-3xl bg-ink-900 p-6 text-white">
-                <div class="absolute -right-8 -bottom-8 size-32 rounded-full bg-brand-500/30 blur-2xl"></div>
-                <span class="inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold ring-1 ring-white/15"><x-lucide-wand-sparkles class="size-3.5" /> Studio tip</span>
+                <div class="absolute -right-8 -bottom-8 size-32 rounded-full bg-lemon-400/25 blur-2xl"></div>
+                <span class="inline-flex items-center gap-2 rounded-full bg-lemon-400 px-2.5 py-1 text-xs font-bold text-ink-950"><x-lucide-wand-sparkles class="size-3.5" /> Studio tip</span>
                 <p class="mt-3 font-bold">Make every meeting look like a show</p>
                 <p class="mt-1 text-sm text-white/75">Open <strong>Studio</strong> in a meeting to add your logo, lower thirds, frames, music and sound effects — live, for everyone.</p>
                 <a href="{{ route('settings.index') }}#brand" class="mt-4 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Set up your brand <x-lucide-arrow-right class="size-4" /></a>

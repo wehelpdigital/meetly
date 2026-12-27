@@ -78,7 +78,7 @@
                             @foreach ($ticket->messages as $message)
                                 @if ($message->isStaff())
                                     <div class="rounded-2xl border border-brand-100 bg-brand-50 p-4 sm:mr-10">
-                                        <p class="text-xs font-semibold text-brand-700">{{ $message->name ?: 'Meetly support' }} · Meetly support · {{ $message->created_at->format('M j, g:i A') }}</p>
+                                        <p class="text-xs font-semibold text-brand-700">{{ $message->name ?: 'LemonJuice support' }} · LemonJuice support · {{ $message->created_at->format('M j, g:i A') }}</p>
                                         <p class="mt-1 whitespace-pre-line break-words text-sm text-ink-800">{{ $message->body }}</p>
                                     </div>
                                 @else

@@ -50,7 +50,7 @@ final class Dropbox implements CloudProvider
             throw new RuntimeException('Dropbox did not give lasting access. Connect again.');
         }
         if (isset($tokens['scope']) && ! in_array(self::UPLOAD_SCOPE, explode(' ', (string) $tokens['scope']), true)) {
-            throw new RuntimeException('Saving to Dropbox is not set up correctly at Meetly (it needs the files.content.write permission). Please tell us through Help & support.');
+            throw new RuntimeException('Saving to Dropbox is not set up correctly at LemonJuice (it needs the files.content.write permission). Please tell us through Help & support.');
         }
         $token = (string) $tokens['access_token'];
         $account = (array) $this->rpc($token, 'users/get_current_account')->json();
@@ -154,8 +154,8 @@ final class Dropbox implements CloudProvider
 
         throw new RuntimeException(match ($response->json('error')) {
             'invalid_grant' => 'Dropbox’s sign-in has ended. Connect Dropbox again in Settings › Recordings.',
-            'invalid_scope' => 'Saving to Dropbox is not set up correctly at Meetly (it needs the files.content.write permission). Please tell us through Help & support.',
-            'invalid_client', 'unauthorized_client' => 'Saving to Dropbox is not set up correctly at Meetly. Please tell us through Help & support.',
+            'invalid_scope' => 'Saving to Dropbox is not set up correctly at LemonJuice (it needs the files.content.write permission). Please tell us through Help & support.',
+            'invalid_client', 'unauthorized_client' => 'Saving to Dropbox is not set up correctly at LemonJuice. Please tell us through Help & support.',
             default => 'Dropbox did not finish the sign-in. Try again in a moment.',
         });
     }
@@ -188,8 +188,8 @@ final class Dropbox implements CloudProvider
         $summary = (string) $response->json('error_summary');
 
         throw new RuntimeException(match (true) {
-            $this->missingScope($response) => 'Saving to Dropbox is not set up correctly at Meetly (a permission is missing). Please tell us through Help & support.',
-            $response->status() === 401 => 'Dropbox signed Meetly out. Connect Dropbox again in Settings › Recordings.',
+            $this->missingScope($response) => 'Saving to Dropbox is not set up correctly at LemonJuice (a permission is missing). Please tell us through Help & support.',
+            $response->status() === 401 => 'Dropbox signed LemonJuice out. Connect Dropbox again in Settings › Recordings.',
             str_contains($summary, 'insufficient_space') => 'Your Dropbox is full. Make room in it, then send the recording again.',
             $response->status() === 429 => 'Dropbox is busy. Try again in a few minutes.',
             default => 'Dropbox had a problem ('.$response->status().'). Try again in a moment.',

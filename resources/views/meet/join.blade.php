@@ -1,6 +1,6 @@
 {{-- Join a meeting (/join, MeetRoomController@join): type the code (abc-defg-hjk, with or without dashes)
      or paste the whole link; a code that works goes straight to the room. --}}
-<x-layouts.marketing title="Join a meeting" description="Join a Meetly meeting with its code or link. No download, no account needed." :canonical="route('join')">
+<x-layouts.marketing title="Join a meeting" description="Join a LemonJuice meeting with its code or link. No download, no account needed." :canonical="route('join')">
     <section class="relative overflow-hidden bg-ink-950 text-white">
         <div class="pointer-events-none absolute -top-40 left-1/2 size-[44rem] -translate-x-1/2 rounded-full bg-brand-600/30 blur-3xl"></div>
         <div class="pointer-events-none absolute -right-24 bottom-0 size-80 rounded-full bg-accent-500/20 blur-3xl"></div>

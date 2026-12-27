@@ -27,7 +27,7 @@ use Symfony\Component\HttpFoundation\Cookie as HttpCookie;
  */
 final class TwoFactor
 {
-    public const ISSUER = 'Meetly';
+    public const ISSUER = 'LemonJuice.io';
 
     public const STEP = 30;
 

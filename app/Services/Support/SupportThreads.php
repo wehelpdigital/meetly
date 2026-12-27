@@ -50,7 +50,7 @@ class SupportThreads
         $ticket = $this->localTicket($data);
         $reply = $ticket->messages()->create([
             'author' => 'staff',
-            'name' => mb_substr(trim((string) ($message['name'] ?? '')) ?: 'Meetly support', 0, 150),
+            'name' => mb_substr(trim((string) ($message['name'] ?? '')) ?: 'LemonJuice support', 0, 150),
             'body' => mb_substr($body, 0, 10000),
             'axis_id' => $axisId,
             'status' => 'sent',

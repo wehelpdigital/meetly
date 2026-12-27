@@ -64,9 +64,9 @@ class TwoFactorSignInTest extends TestCase
         $this->assertCount(57, QrCode::matrix(str_repeat('x', 213)));
         $user = User::factory()->make(['email' => 'juan@example.com']);
         $url = TwoFactor::otpauthUrl($user, self::SECRET);
-        $this->assertSame('otpauth://totp/Meetly:juan%40example.com?secret='.self::SECRET.'&issuer=Meetly&digits=6&period=30', $url);
+        $this->assertSame('otpauth://totp/LemonJuice.io:juan%40example.com?secret='.self::SECRET.'&issuer=LemonJuice.io&digits=6&period=30', $url);
         $this->assertStringStartsWith('<svg', TwoFactor::qrSvg($user, self::SECRET));
-        $this->assertStringStartsWith('otpauth://totp/Meetly?', TwoFactor::otpauthUrl(User::factory()->make(['email' => str_repeat('a', 150).'@example.com']), self::SECRET));
+        $this->assertStringStartsWith('otpauth://totp/LemonJuice.io?', TwoFactor::otpauthUrl(User::factory()->make(['email' => str_repeat('a', 150).'@example.com']), self::SECRET));
 
         $this->expectException(InvalidArgumentException::class);
         QrCode::matrix(str_repeat('x', 214));

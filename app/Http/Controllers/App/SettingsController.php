@@ -184,7 +184,7 @@ class SettingsController extends Controller
         if ($request->boolean('reset')) {
             $user->forceFill(['chat_banned_words' => null])->save();
 
-            return $back->with('success', 'Back to Meetly’s starter list of banned words.');
+            return $back->with('success', 'Back to LemonJuice’s starter list of banned words.');
         }
 
         $typed = array_filter(array_map('trim', preg_split('/[\r\n,]+/u', (string) ($data['banned_words'] ?? '')) ?: []));

@@ -58,7 +58,7 @@ class CloudSaveController extends Controller
         }
         $code = $request->query('code');
         if (! is_string($code) || $code === '') {
-            return $this->back()->with('error', $name.' was not connected: Meetly needs your permission to save your recordings there.');
+            return $this->back()->with('error', $name.' was not connected: LemonJuice needs your permission to save your recordings there.');
         }
         try {
             $drive = $this->cloud->connect($request->user(), $provider, $code, route('cloud.callback', $provider));

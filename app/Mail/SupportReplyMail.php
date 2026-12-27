@@ -23,7 +23,7 @@ class SupportReplyMail extends Mailable implements ShouldQueue
     {
         return new Envelope(
             subject: 'Re: '.$this->ticket->subject.($this->ticket->number ? ' ['.$this->ticket->number.']' : ''),
-            replyTo: [new Address((string) config('meetly.support_email'), 'Meetly support')],
+            replyTo: [new Address((string) config('meetly.support_email'), 'LemonJuice support')],
         );
     }
 
@@ -35,7 +35,7 @@ class SupportReplyMail extends Mailable implements ShouldQueue
             markdown: 'emails.support-reply',
             with: [
                 'firstName' => explode(' ', trim($this->ticket->name))[0] ?: 'there',
-                'staffName' => $this->reply->name ?: 'Meetly support',
+                'staffName' => $this->reply->name ?: 'LemonJuice support',
                 'body' => $this->reply->body,
                 'ticketUrl' => $hasAccount ? route('support.index', ['ticket' => $this->ticket->id]).'#ticket-'.$this->ticket->id : null,
                 'number' => $this->ticket->number,

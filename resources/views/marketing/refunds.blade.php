@@ -1,19 +1,19 @@
 @use('App\Support\WebinarTime')
 <x-layouts.marketing
-    title="Refund Policy · Meetly"
-    description="When Meetly refunds a GCash or PayPal payment: duplicates, payments not applied, service problems, first plans and unused webinar time within 7 days."
+    title="Refund Policy · LemonJuice.io"
+    description="When LemonJuice.io refunds a GCash or PayPal payment: duplicates, payments not applied, service problems, first plans and unused webinar time in 7 days."
     :canonical="route('refunds')"
     :schema="$schema">
 
     <x-marketing.legal title="Refund policy" crumb="Refunds" :updated="$updated"
-        lead="Meetly plans, webinar time and storage are prepaid and never renew by themselves, so you are never charged by surprise. If something goes wrong with a payment, here is how we make it right."
+        lead="LemonJuice.io plans, webinar time and storage are prepaid and never renew by themselves, so you are never charged by surprise. If something goes wrong with a payment, here is how we make it right."
         :toc="['basics' => 'The basics', 'eligible' => 'When we refund', 'not' => 'When we usually do not', 'how' => 'How to ask', 'paid' => 'How you get paid back', 'contact' => 'Contact']">
 
         <h2 id="basics">The basics</h2>
         <ul>
             <li>You pay once for one month or one year with GCash or PayPal. Nothing renews automatically. When your plan ends, your account goes back to the Free plan.</li>
             <li>Webinar time, for webinars with more people than your plan holds, is bought separately on any plan and lasts {{ WebinarTime::validityLabel() }}.</li>
-            <li>You can try Meetly on the Free plan before you pay, for as long as you like.</li>
+            <li>You can try LemonJuice.io on the Free plan before you pay, for as long as you like.</li>
             <li>Payments and refunds are handled by <strong>Dragon Scale Web Company</strong> through its own admin system.</li>
         </ul>
 
@@ -22,7 +22,7 @@
             <li><strong>Duplicate payments.</strong> If you paid twice for the same thing by mistake, we refund the extra payment in full.</li>
             <li><strong>A payment that was not applied.</strong> If your money was sent but your plan, webinar time or storage never arrived, we either apply the payment or refund it, whichever you prefer.</li>
             <li><strong>The service did not work for you.</strong> If a problem on our side stopped you from using the features you paid for, and we could not fix it, we refund the unused part of your plan.</li>
-            <li><strong>Your first purchase.</strong> If Meetly turns out not to be right for you, contact us within 7 days of your first paid plan. We review each request and usually refund it, especially if you have not used much of the plan.</li>
+            <li><strong>Your first purchase.</strong> If LemonJuice.io turns out not to be right for you, contact us within 7 days of your first paid plan. We review each request and usually refund it, especially if you have not used much of the plan.</li>
             <li><strong>Unused webinar time.</strong> Webinar time you have not used can be refunded if you ask within 7 days of buying it. If you have used some, we refund the part you have not used. Webinar time that came from credits you bought earlier follows the same 7 days, counted from the day you bought the credits.</li>
             <li><strong>A feature taken away.</strong> If we remove something important from a plan you have already paid for, you can ask for a refund for the unused time.</li>
         </ul>
@@ -38,7 +38,7 @@
         </ul>
 
         <h2 id="how">How to ask</h2>
-        <p>Contact us from the e-mail address on your Meetly account and include:</p>
+        <p>Contact us from the e-mail address on your LemonJuice.io account and include:</p>
         <ul>
             <li>the <strong>reference number</strong> of the payment (the GCash reference number or the PayPal transaction ID);</li>
             <li>the date and amount you paid;</li>

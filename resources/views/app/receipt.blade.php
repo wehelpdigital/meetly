@@ -7,7 +7,7 @@
 <html lang="en-PH">
 <head>
     @include('partials.head')
-    <title>Receipt {{ $number }} · Meetly</title>
+    <title>Receipt {{ $number }} · LemonJuice.io</title>
     <meta name="robots" content="noindex, nofollow">
     <style>
         @media print {
@@ -28,7 +28,7 @@
         <header class="flex flex-wrap items-start justify-between gap-6 border-b border-ink-100 pb-6">
             <div>
                 <x-brand.logo />
-                <p class="mt-3 text-sm text-ink-600">{{ $seller['name'] ?? 'Meetly' }}<br>{{ $seller['address'] ?? '' }}</p>
+                <p class="mt-3 text-sm text-ink-600">{{ $seller['name'] ?? 'LemonJuice' }}<br>{{ $seller['address'] ?? '' }}</p>
                 @if (! empty($seller['tin']))<p class="text-sm text-ink-600">TIN {{ $seller['tin'] }}</p>@endif
                 <p class="text-sm text-ink-600">{{ $supportEmail }}</p>
             </div>

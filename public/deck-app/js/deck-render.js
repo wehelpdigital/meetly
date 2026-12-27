@@ -972,22 +972,22 @@
     D.drawFit = drawFit;
     function placeholder(g, x, y, w, h, label) {
         g.save();
-        g.fillStyle = 'rgba(110,91,255,0.08)';
+        g.fillStyle = 'rgba(201,138,0,0.08)';
         g.fillRect(x, y, w, h);
-        g.strokeStyle = 'rgba(110,91,255,0.55)';
+        g.strokeStyle = 'rgba(201,138,0,0.55)';
         g.lineWidth = Math.max(2, Math.min(w, h) * 0.008);
         g.setLineDash([Math.max(6, Math.min(w, h) * 0.03), Math.max(5, Math.min(w, h) * 0.02)]);
         g.strokeRect(x + g.lineWidth / 2, y + g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
         g.setLineDash([]);
         const s = Math.min(w, h);
-        g.fillStyle = 'rgba(110,91,255,0.8)';
+        g.fillStyle = 'rgba(201,138,0,0.8)';
         g.font = '600 ' + Math.max(10, s * 0.075) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         // a small picture sign: a frame with a hill and a sun
         const iw = s * 0.22, ih = iw * 0.76, ix = x + w / 2 - iw / 2, iy = y + h / 2 - ih / 2 - s * 0.06;
         g.lineWidth = Math.max(1.5, s * 0.012);
-        g.strokeStyle = 'rgba(110,91,255,0.8)';
+        g.strokeStyle = 'rgba(201,138,0,0.8)';
         g.beginPath();
         rr(g, ix, iy, iw, ih, iw * 0.12);
         g.stroke();

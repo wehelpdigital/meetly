@@ -112,7 +112,7 @@ class AdminDeskTest extends TestCase
 
         // DS AXIS down: the page says so; the CSV goes back with an error.
         config(['meetly.mother.token' => null]);
-        $this->actingAs($this->admin)->get(route('admin.sales'))->assertOk()->assertSee('Meetly is not linked to DS AXIS');
+        $this->actingAs($this->admin)->get(route('admin.sales'))->assertOk()->assertSee('LemonJuice is not linked to DS AXIS');
         $this->actingAs($this->admin)->get(route('admin.sales.export'))->assertRedirect()->assertSessionHas('error');
     }
 

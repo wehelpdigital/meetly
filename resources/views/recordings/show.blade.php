@@ -58,7 +58,7 @@
                         </template>
                         <template x-if="where.state === 'permission'">
                             <div class="flex flex-col items-center gap-3">
-                                <p class="text-sm text-white/85">Your browser needs your OK before Meetly can open “<span x-text="where.folder"></span>” on this computer. Nothing is uploaded.</p>
+                                <p class="text-sm text-white/85">Your browser needs your OK before LemonJuice can open “<span x-text="where.folder"></span>” on this computer. Nothing is uploaded.</p>
                                 <button type="button" class="btn btn-primary" x-on:click="allow()" data-rec-allow><x-lucide-play class="size-4" /> Allow and play</button>
                             </div>
                         </template>
@@ -88,15 +88,15 @@
                 <p class="flex items-start gap-2"><x-lucide-loader-circle class="mt-0.5 size-4 shrink-0 animate-spin" /><span><strong>Saving.</strong> The recording is being saved on the host’s computer. Keep that tab open until it finishes.</span></p>
             </template>
             <template x-if="rec.state === 'local'">
-                <p class="flex items-start gap-2"><x-lucide-hard-drive class="mt-0.5 size-4 shrink-0" /><span><strong>Saved on your computer.</strong> This recording is an MP4 file on the computer that recorded it, in the folder chosen there. Meetly does not keep a copy. <span x-text="rec.error || ''"></span></span></p>
+                <p class="flex items-start gap-2"><x-lucide-hard-drive class="mt-0.5 size-4 shrink-0" /><span><strong>Saved on your computer.</strong> This recording is an MP4 file on the computer that recorded it, in the folder chosen there. LemonJuice does not keep a copy. <span x-text="rec.error || ''"></span></span></p>
             </template>
             <template x-if="rec.state === 'failed'">
                 <p class="flex items-start gap-2"><x-lucide-circle-alert class="mt-0.5 size-4 shrink-0" /><span><strong>This recording did not finish saving.</strong> <span x-text="rec.error || ''"></span></span></p>
             </template>
             <template x-if="rec.state === 'uploaded'">
                 <p class="flex items-start gap-2"><x-lucide-info class="mt-0.5 size-4 shrink-0" />
-                    <span x-show="rec.download"><strong>Uploaded before recordings stayed on your computer.</strong> Its video is still in your Meetly storage: download it to keep it.</span>
-                    <span x-show="!rec.download"><strong>Uploaded before recordings stayed on your computer.</strong> Meetly no longer has its video.</span>
+                    <span x-show="rec.download"><strong>Uploaded before recordings stayed on your computer.</strong> Its video is still in your LemonJuice storage: download it to keep it.</span>
+                    <span x-show="!rec.download"><strong>Uploaded before recordings stayed on your computer.</strong> LemonJuice no longer has its video.</span>
                 </p>
             </template>
         </div>
@@ -127,7 +127,7 @@
             <template x-if="drive && !sending && !(rec.cloud && rec.cloud.status === 'saved')">
                 <div class="mt-3">
                     <button type="button" class="btn btn-primary btn-sm" x-on:click="$refs.file.click()" data-cloud-send><x-lucide-cloud-upload class="size-4" /> <span x-text="(rec.cloud ? 'Send again to ' : 'Send to ') + drive.name"></span></button>
-                    <p class="mt-2 text-xs text-ink-500">You pick the video on this computer<span x-show="rec.cloud && rec.cloud.file">: “<span x-text="rec.cloud && rec.cloud.file"></span>”</span>, in the folder you chose when you recorded. It goes straight to your <span x-text="drive.name"></span>, not through Meetly.</p>
+                    <p class="mt-2 text-xs text-ink-500">You pick the video on this computer<span x-show="rec.cloud && rec.cloud.file">: “<span x-text="rec.cloud && rec.cloud.file"></span>”</span>, in the folder you chose when you recorded. It goes straight to your <span x-text="drive.name"></span>, not through LemonJuice.</p>
                 </div>
             </template>
             <input type="file" x-ref="file" class="sr-only" accept="video/mp4,video/webm,.mp4,.webm" x-on:change="send($event.target.files[0]); $event.target.value = ''" tabindex="-1" aria-hidden="true">
@@ -152,7 +152,7 @@
             </template>
             <template x-if="!online && putting === null && found">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <p class="flex flex-1 items-start gap-2"><x-lucide-globe class="mt-0.5 size-4 shrink-0" /><span>Share it with a link anyone can watch, or show it on your website. It is uploaded to your Meetly storage (<span x-text="window.MeetlyOnline.bytes(put.cap - put.used)"></span> left).</span></p>
+                    <p class="flex flex-1 items-start gap-2"><x-lucide-globe class="mt-0.5 size-4 shrink-0" /><span>Share it with a link anyone can watch, or show it on your website. It is uploaded to your LemonJuice storage (<span x-text="window.MeetlyOnline.bytes(put.cap - put.used)"></span> left).</span></p>
                     <button type="button" class="btn btn-primary btn-sm shrink-0" x-on:click="putOnline()" data-put-online><x-lucide-globe class="size-4" /> Put online</button>
                 </div>
             </template>

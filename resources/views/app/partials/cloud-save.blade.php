@@ -5,8 +5,8 @@
 @php
     use App\Services\Cloud\CloudSave;
     $sees = [
-        'google' => 'Meetly sees only the files it saves there, in a folder called “'.CloudSave::FOLDER.'”. Nothing else in your Drive.',
-        'dropbox' => 'Meetly gets only its own folder in your Dropbox (in Apps). Nothing else in your Dropbox.',
+        'google' => 'LemonJuice sees only the files it saves there, in a folder called “'.CloudSave::FOLDER.'”. Nothing else in your Drive.',
+        'dropbox' => 'LemonJuice gets only its own folder in your Dropbox (in Apps). Nothing else in your Dropbox.',
     ];
 @endphp
 <div class="grid max-w-4xl gap-6" data-cloud-settings-panel>
@@ -39,7 +39,7 @@
                 <noscript><button type="submit" class="btn btn-light btn-sm mt-3">Save</button></noscript>
             </form>
 
-            <p class="mt-4 text-sm text-ink-600">{{ $sees[$drive->provider] ?? '' }} Recordings use the space in your {{ $drive->label() }}, not your Meetly storage.</p>
+            <p class="mt-4 text-sm text-ink-600">{{ $sees[$drive->provider] ?? '' }} Recordings use the space in your {{ $drive->label() }}, not your LemonJuice storage.</p>
 
             <form method="POST" action="{{ route('cloud.destroy') }}" class="mt-4 border-t border-ink-100 pt-4" data-confirm="Disconnect {{ $drive->label() }}?" data-confirm-body="New recordings stay on your computer only. Recordings already in your {{ $drive->label() }} stay there." data-confirm-ok="Disconnect">
                 @csrf @method('DELETE')
@@ -87,7 +87,7 @@
         <h2 class="text-lg font-bold text-ink-900">How it works</h2>
         <ol class="mt-4 space-y-4 text-sm leading-6 text-ink-700">
             <li class="flex gap-4"><span class="step">1</span><div>Press <b class="text-ink-900">Record</b> in a meeting. When you stop, the recording is saved on your computer as an MP4, as always.</div></li>
-            <li class="flex gap-4"><span class="step">2</span><div>Then your browser sends a copy to your Google Drive or Dropbox. It goes straight there: Meetly never holds your video.</div></li>
+            <li class="flex gap-4"><span class="step">2</span><div>Then your browser sends a copy to your Google Drive or Dropbox. It goes straight there: LemonJuice never holds your video.</div></li>
             <li class="flex gap-4"><span class="step">3</span><div>While other people are still in the meeting, it waits until the meeting ends, so your call stays smooth. You can also press <b class="text-ink-900">Send now</b>.</div></li>
             <li class="flex gap-4"><span class="step">4</span><div>Keep the meeting tab open until it says <b class="text-ink-900">Saved</b>. If the tab closes first, open the recording in <a href="{{ route('recordings.index') }}" class="font-semibold text-brand-700 hover:underline">Recordings</a> and send it from there: you pick the file on your computer.</div></li>
         </ol>

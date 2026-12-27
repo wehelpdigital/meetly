@@ -92,8 +92,8 @@ class AdminAccessTest extends TestCase
         config(['meetly.mother.token' => null]);
         $admin = User::factory()->admin()->create();
 
-        $this->actingAs($admin)->get(route('admin.orders.index'))->assertOk()->assertSee('Meetly is not linked to DS AXIS');
-        $this->actingAs($admin)->get(route('admin.tickets.index'))->assertOk()->assertSee('Meetly is not linked to DS AXIS');
+        $this->actingAs($admin)->get(route('admin.orders.index'))->assertOk()->assertSee('LemonJuice is not linked to DS AXIS');
+        $this->actingAs($admin)->get(route('admin.tickets.index'))->assertOk()->assertSee('LemonJuice is not linked to DS AXIS');
         $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertSee('Payment reviews and tickets are not shown.');
     }
 }

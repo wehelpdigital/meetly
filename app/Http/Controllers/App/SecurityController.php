@@ -37,21 +37,21 @@ class SecurityController extends Controller
 
         $step = $secret !== '' ? TwoFactor::matchStep($secret, (string) $request->input('code')) : null;
         if ($step === null) {
-            throw ValidationException::withMessages(['code' => 'That code isn’t right. Check the app shows “Meetly”, then type the 6 digits it shows now.'])->errorBag('app');
+            throw ValidationException::withMessages(['code' => 'That code isn’t right. Check the app shows “LemonJuice.io”, then type the 6 digits it shows now.'])->errorBag('app');
         }
 
         $first = ! $user->hasTwoFactor();
         $user->forceFill(['two_factor_secret' => $secret, 'two_factor_confirmed_at' => now(), 'two_factor_last_step' => $step])->save();
         $request->session()->forget(self::SETUP_SECRET);
 
-        return $this->done($user, $first, 'Your authenticator app is set up. Meetly asks for its code each time you sign in.');
+        return $this->done($user, $first, 'Your authenticator app is set up. LemonJuice asks for its code each time you sign in.');
     }
 
     public function sendEmailCode(Request $request): RedirectResponse
     {
         $user = $request->user();
         if (! TwoFactor::emailAvailable()) {
-            return $this->back()->with('error', 'Meetly can’t send e-mail just now. Use an authenticator app instead.');
+            return $this->back()->with('error', 'LemonJuice can’t send e-mail just now. Use an authenticator app instead.');
         }
         $this->checkPassword($request, 'email');
         $limit = 'two-factor-setup-mail:'.$user->id;
@@ -116,7 +116,7 @@ class SecurityController extends Controller
         $this->checkPassword($request, 'google');
         $user->forceFill(['google_id' => null])->save();
 
-        return $this->back()->with('success', 'Google no longer signs in to your Meetly account. Use your e-mail and password.');
+        return $this->back()->with('success', 'Google no longer signs in to your LemonJuice account. Use your e-mail and password.');
     }
 
     private function turnOff(Request $request, string $method): RedirectResponse

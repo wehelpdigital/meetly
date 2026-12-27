@@ -219,7 +219,7 @@
             fetchList().then(() => P().tab === 'decks' && K.panel(box));
             return;
         }
-        html += '<p class="ed-hint">Slides you made in Meetly. Click one to put it on the video at the playhead, or drag it onto the timeline. Then pick its slides on the right.</p>';
+        html += '<p class="ed-hint">Slides you made in LemonJuice. Click one to put it on the video at the playhead, or drag it onto the timeline. Then pick its slides on the right.</p>';
         if (failed && !(list && list.length)) {
             html += '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(failed) + '</span></p><button type="button" class="ed-btn is-wide" data-dk-refresh>' + ic('repeat') + 'Try again</button>';
         } else if (!list.length) {

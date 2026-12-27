@@ -105,7 +105,7 @@ class OrdersController extends Controller
         $by = AdminActor::fromRequest($request);
 
         return $this->after($this->mother->reject($token, $data['note'], $data['admin_note'] ?? null, $by), $by, 'order.rejected', $token,
-            'Rejected. The customer sees your note in Meetly.', ['note' => $data['note']]);
+            'Rejected. The customer sees your note in LemonJuice.', ['note' => $data['note']]);
     }
 
     public function recheck(Request $request, string $token): RedirectResponse

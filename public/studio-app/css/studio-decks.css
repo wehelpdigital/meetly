@@ -9,7 +9,7 @@
 
 .ed-dk-slides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 2px; max-height: 280px; overflow-y: auto; padding: 2px; }
 .ed-dk-slide { position: relative; display: block; min-width: 0; border-radius: 7px; opacity: .42; box-shadow: inset 0 0 0 1px var(--line); transition: opacity .15s, box-shadow .15s; }
-.ed-dk-slide canvas { display: block; width: 100%; height: auto; border-radius: 6px; background: #23264a; }
+.ed-dk-slide canvas { display: block; width: 100%; height: auto; border-radius: 6px; background: #2a2b21; }
 .ed-dk-slide b { position: absolute; left: 4px; top: 4px; min-width: 18px; padding: 1px 5px; border-radius: 6px; font-size: 10.5px; line-height: 16px; text-align: center; background: rgba(12, 13, 28, .78); color: #fff; }
 .ed-dk-slide:hover { opacity: .8; }
 .ed-dk-slide.is-on { opacity: 1; box-shadow: 0 0 0 2px var(--brand); }

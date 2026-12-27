@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 /**
- * Renders public/favicon.ico (16, 32 and 48 px PNGs in one ICO) from the SVG mark.
- * (The PNG icons and og-image in public/brand were rendered with the marketing pages.)
+ * Renders the LemonJuice.io brand files in public/ from the SVG mark (public/brand/lemonjuice-mark.svg):
+ *   favicon.svg, favicon.ico (16, 32 and 48 px PNGs in one ICO), brand/lemonjuice-mark-192.png and -512.png,
+ *   brand/lemonjuice-maskable-512.png (full bleed, the slice inside the safe zone), brand/apple-touch-icon.png,
+ *   brand/lemonjuice-logo.png and -logo-white.png (mark + wordmark, 2x, for e-mails) and brand/og-image.png (1200 × 630).
+ * The wordmark is set in Outfit, loaded from Bunny Fonts, so the machine needs the internet.
  *
- *   QA_CHROME=<path to chrome-headless-shell> node qa/brand-assets.mjs
+ *   QA_CHROME=<path to chrome or chrome-headless-shell> node qa/brand-assets.mjs
  */
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -12,36 +15,80 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pub = (p) => path.join(root, 'public', p);
-const mark = fs.readFileSync(pub('brand/meetly-mark.svg'), 'utf8');
+const mark = fs.readFileSync(pub('brand/lemonjuice-mark.svg'), 'utf8');
+const sized = (svg, size) => svg.replace('<svg ', `<svg width="${size}" height="${size}" `);
+/** The slice and leaf alone (no squircle), for icons that sit on a full yellow square. */
+const inner = mark.replace(/<rect[^>]*\/>/, '').replace(/<defs>[\s\S]*?<\/defs>/, '');
+const font = '<link rel="stylesheet" href="https://fonts.bunny.net/css?family=outfit:600,800">';
 
 const browser = await chromium.launch(process.env.QA_CHROME ? { executablePath: process.env.QA_CHROME } : {});
 const page = await browser.newPage({ deviceScaleFactor: 1 });
 
-async function svgPng(svg, size) {
-    await page.setViewportSize({ width: size, height: size });
-    await page.setContent(`<html><body style="margin:0;background:transparent">${svg.replace('<svg ', `<svg width="${size}" height="${size}" `)}</body></html>`);
-    return page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
+async function shot(html, width, height, scale = 1, transparent = true) {
+    if (scale === 1) await page.setViewportSize({ width, height });
+    const p = scale === 1 ? page : await browser.newPage({ deviceScaleFactor: scale, viewport: { width, height } });
+    await p.setContent(`<html><head>${font}</head><body style="margin:0;background:transparent">${html}</body></html>`, { waitUntil: 'networkidle' });
+    await p.evaluate(() => document.fonts.ready);
+    const png = await p.screenshot({ omitBackground: transparent, clip: { x: 0, y: 0, width, height } });
+    if (p !== page) await p.close();
+    return png;
 }
 
+const write = (file, data) => {
+    fs.writeFileSync(pub(file), data);
+    console.log('wrote public/' + file);
+};
+
+// the mark itself
+write('favicon.svg', mark);
+write('brand/lemonjuice-mark-192.png', await shot(sized(mark, 192), 192, 192));
+write('brand/lemonjuice-mark-512.png', await shot(sized(mark, 512), 512, 512));
+
+// full-bleed icons: yellow to the edges, the slice small enough for any mask (maskable safe zone: the middle 80%)
+const bleed = (size, k) => `<div style="width:${size}px;height:${size}px;background:linear-gradient(160deg,#FFE45C,#FFD43B 60%,#FCC419);display:grid;place-items:center">`
+    + `<svg width="${Math.round(size * k)}" height="${Math.round(size * k)}" viewBox="4.75 4 56 56">${inner.replace(/^<svg[^>]*>|<\/svg>\s*$/g, '')}</svg></div>`;
+write('brand/lemonjuice-maskable-512.png', await shot(bleed(512, 0.7), 512, 512, 1, false));
+write('brand/apple-touch-icon.png', await shot(bleed(180, 0.86), 180, 180, 1, false));
+
+// the logo for e-mails: mark + wordmark, twice the size it is shown at (256 × 48)
+const logo = (text, io) => `<div style="display:inline-flex;align-items:center;gap:9px;padding:4px 2px;font:800 30px/1 Outfit,sans-serif;letter-spacing:-0.035em">`
+    + `${sized(mark, 40)}<span style="color:${text}">LemonJuice<span style="color:${io}">.io</span></span></div>`;
+write('brand/lemonjuice-logo.png', await shot(logo('#1C1D16', '#278A3B'), 256, 48, 2));
+write('brand/lemonjuice-logo-white.png', await shot(logo('#FFFDF5', '#FFE15E'), 256, 48, 2));
+
+// the picture shared links show (1200 × 630)
+const slice = (size, x, y, rot, opacity) => `<svg style="position:absolute;left:${x}px;top:${y}px;transform:rotate(${rot}deg);opacity:${opacity}" width="${size}" height="${size}" viewBox="0 0 100 100">`
+    + '<circle cx="50" cy="50" r="48" fill="#F59F00"/><circle cx="50" cy="50" r="44" fill="#FFFDF0"/><circle cx="50" cy="50" r="37" fill="#FFDD57"/>'
+    + '<path d="M50 50V14M50 50l31.2 18M50 50l-31.2 18M50 50l31.2-18M50 50l-31.2-18M50 50v36" fill="none" stroke="#FFFDF0" stroke-width="3.6" stroke-linecap="round"/><circle cx="50" cy="50" r="5" fill="#FFFDF0"/></svg>';
+const og = `<div style="position:relative;width:1200px;height:630px;overflow:hidden;background:#FFFDF5;font-family:Outfit,sans-serif">`
+    + `<div style="position:absolute;inset:0;background:radial-gradient(circle at 85% 10%,#FFF6C4 0,transparent 45%),radial-gradient(circle at 10% 100%,#FFEC94 0,transparent 40%)"></div>`
+    + slice(420, 930, -190, 14, 1) + slice(230, 990, 430, -18, 0.9) + slice(160, -50, 470, 10, 0.75)
+    + `<div style="position:absolute;left:88px;top:92px;display:flex;align-items:center;gap:18px;font-weight:800;font-size:56px;letter-spacing:-0.035em;color:#1C1D16">${sized(mark, 84)}<span>LemonJuice<span style="color:#278A3B">.io</span></span></div>`
+    + `<div style="position:absolute;left:88px;top:236px;width:900px;font-weight:800;font-size:72px;line-height:1.04;letter-spacing:-0.035em;color:#1C1D16">Zoom-style meetings.<br><span style="background:linear-gradient(transparent 58%,#FFE15E 58%,#FFE15E 92%,transparent 92%);padding:0 6px">Better, cheaper, easier.</span></div>`
+    + `<div style="position:absolute;left:88px;top:420px;font-weight:600;font-size:28px;color:#555344">HD calls, webinars, a live studio and recording · prices in pesos</div></div>`;
+write('brand/og-image.png', await shot(og, 1200, 630, 1, false));
+
+// favicon.ico: 16, 32 and 48 px PNGs in one ICO
 const sizes = [16, 32, 48];
 const pngs = [];
-for (const s of sizes) pngs.push(await svgPng(mark, s));
+for (const s of sizes) pngs.push(await shot(sized(mark, s), s, s));
 const header = Buffer.alloc(6 + 16 * pngs.length);
 header.writeUInt16LE(0, 0);
 header.writeUInt16LE(1, 2);
 header.writeUInt16LE(pngs.length, 4);
 let offset = header.length;
 pngs.forEach((png, i) => {
-    const e = 6 + i * 16;
-    header.writeUInt8(sizes[i], e);
-    header.writeUInt8(sizes[i], e + 1);
+    const e = 6 + 16 * i;
+    header.writeUInt8(sizes[i] % 256, e);
+    header.writeUInt8(sizes[i] % 256, e + 1);
+    header.writeUInt8(0, e + 2);
+    header.writeUInt8(0, e + 3);
     header.writeUInt16LE(1, e + 4);
     header.writeUInt16LE(32, e + 6);
     header.writeUInt32LE(png.length, e + 8);
     header.writeUInt32LE(offset, e + 12);
     offset += png.length;
 });
-fs.writeFileSync(pub('favicon.ico'), Buffer.concat([header, ...pngs]));
+write('favicon.ico', Buffer.concat([header, ...pngs]));
 
 await browser.close();
-console.log('favicon.ico written.');

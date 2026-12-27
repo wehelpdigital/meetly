@@ -37,20 +37,20 @@
                         <ol class="mt-5 space-y-5 text-sm leading-6 text-ink-700" data-steps="{{ $provider }}">
                             @if ($google)
                                 <li class="flex gap-4"><span class="step">1</span><div class="min-w-0 flex-1">
-                                    <b class="text-ink-900">Make a Google project.</b> Open the {{ $link('https://console.cloud.google.com/projectcreate', 'Google Cloud console') }} with Meetly’s Google account, name the project “Meetly” and press <b>Create</b>.
+                                    <b class="text-ink-900">Make a Google project.</b> Open the {{ $link('https://console.cloud.google.com/projectcreate', 'Google Cloud console') }} with LemonJuice’s Google account, name the project “LemonJuice” and press <b>Create</b>.
                                 </div></li>
                                 <li class="flex gap-4"><span class="step">2</span><div class="min-w-0 flex-1">
-                                    <b class="text-ink-900">Switch on the Drive API.</b> Open {{ $link('https://console.cloud.google.com/apis/library/drive.googleapis.com', 'Google Drive API') }} (check the project at the top says Meetly) and press <b>Enable</b>.
+                                    <b class="text-ink-900">Switch on the Drive API.</b> Open {{ $link('https://console.cloud.google.com/apis/library/drive.googleapis.com', 'Google Drive API') }} (check the project at the top says LemonJuice) and press <b>Enable</b>.
                                 </div></li>
                                 <li class="flex gap-4"><span class="step">3</span><div class="min-w-0 flex-1">
-                                    <b class="text-ink-900">Say who the app is.</b> Open {{ $link('https://console.cloud.google.com/auth/branding', 'Branding') }} and press <b>Get started</b>: app name <b>Meetly</b>, your support e-mail, audience <b>External</b>, then <b>Create</b>. Back in Branding, add the home page, privacy policy and terms, and the authorised domain:
+                                    <b class="text-ink-900">Say who the app is.</b> Open {{ $link('https://console.cloud.google.com/auth/branding', 'Branding') }} and press <b>Get started</b>: app name <b>LemonJuice.io</b>, your support e-mail, audience <b>External</b>, then <b>Create</b>. Back in Branding, add the home page, privacy policy and terms, and the authorised domain:
                                     @include('app.partials.streaming-copy', ['text' => url('/'), 'done' => 'Copied'])
                                     @include('app.partials.streaming-copy', ['text' => route('privacy'), 'done' => 'Copied'])
                                     @include('app.partials.streaming-copy', ['text' => route('terms'), 'done' => 'Copied'])
                                     @include('app.partials.streaming-copy', ['text' => $host, 'done' => 'Copied'])
                                 </div></li>
                                 <li class="flex gap-4"><span class="step">4</span><div class="min-w-0 flex-1">
-                                    <b class="text-ink-900">Ask for the one permission.</b> Open {{ $link('https://console.cloud.google.com/auth/scopes', 'Data Access') }}, press <b>Add or remove scopes</b>, tick <code class="rounded bg-ink-100 px-1">{{ \App\Services\Cloud\GoogleDrive::SCOPE }}</code> (“See, edit, create and delete only the specific Google Drive files you use with this app”), then <b>Update</b> and <b>Save</b>. It lets Meetly see only the files it saves, and it is one of Google’s non-sensitive permissions, so no security review is needed.
+                                    <b class="text-ink-900">Ask for the one permission.</b> Open {{ $link('https://console.cloud.google.com/auth/scopes', 'Data Access') }}, press <b>Add or remove scopes</b>, tick <code class="rounded bg-ink-100 px-1">{{ \App\Services\Cloud\GoogleDrive::SCOPE }}</code> (“See, edit, create and delete only the specific Google Drive files you use with this app”), then <b>Update</b> and <b>Save</b>. It lets LemonJuice see only the files it saves, and it is one of Google’s non-sensitive permissions, so no security review is needed.
                                 </div></li>
                                 <li class="flex gap-4"><span class="step">5</span><div class="min-w-0 flex-1">
                                     <b class="text-ink-900">Publish it.</b> Open {{ $link('https://console.cloud.google.com/auth/audience', 'Audience') }} and press <b>Publish app</b>, so it says <b>In production</b>. In <b>Testing</b>, only test users can connect and Google disconnects them every 7 days.
@@ -62,13 +62,13 @@
                                 </div></li>
                             @else
                                 <li class="flex gap-4"><span class="step">1</span><div class="min-w-0 flex-1">
-                                    <b class="text-ink-900">Create the app.</b> Open the {{ $link('https://www.dropbox.com/developers/apps/create', 'Dropbox App Console') }} with Meetly’s Dropbox account. Choose <b>Scoped access</b>, then <b>App folder</b>, and give it a name customers will recognise, such as “Meetly Recordings” (it must be unused in Dropbox). Their recordings go into <b>Apps › that name</b> in their Dropbox. Press <b>Create app</b>.
+                                    <b class="text-ink-900">Create the app.</b> Open the {{ $link('https://www.dropbox.com/developers/apps/create', 'Dropbox App Console') }} with LemonJuice’s Dropbox account. Choose <b>Scoped access</b>, then <b>App folder</b>, and give it a name customers will recognise, such as “LemonJuice Recordings” (it must be unused in Dropbox). Their recordings go into <b>Apps › that name</b> in their Dropbox. Press <b>Create app</b>.
                                 </div></li>
                                 <li class="flex gap-4"><span class="step">2</span><div class="min-w-0 flex-1">
                                     <b class="text-ink-900">Give it its permissions.</b> On the <b>Permissions</b> tab, tick <code class="rounded bg-ink-100 px-1">files.metadata.read</code> and <code class="rounded bg-ink-100 px-1">files.content.write</code> (<code class="rounded bg-ink-100 px-1">account_info.read</code> is ticked already), then press <b>Submit</b>.
                                 </div></li>
                                 <li class="flex gap-4"><span class="step">3</span><div class="min-w-0 flex-1">
-                                    <b class="text-ink-900">Add Meetly’s address.</b> On the <b>Settings</b> tab, under <b>OAuth 2 › Redirect URIs</b>, add this address and press <b>Add</b>:
+                                    <b class="text-ink-900">Add LemonJuice’s address.</b> On the <b>Settings</b> tab, under <b>OAuth 2 › Redirect URIs</b>, add this address and press <b>Add</b>:
                                     @include('app.partials.streaming-copy', ['text' => $callback, 'done' => 'Address copied'])
                                     <span class="mt-2 block">On the same tab, copy the <b>App key</b> and the <b>App secret</b> (press <b>Show</b>).</span>
                                 </div></li>
@@ -114,7 +114,7 @@
             @else
                 <ol class="mt-5 space-y-5 text-sm leading-6 text-ink-700">
                     <li class="flex gap-4"><span class="step">1</span><div class="min-w-0 flex-1">
-                        <b class="text-ink-900">Add a second address.</b> Open {{ $link('https://console.cloud.google.com/auth/clients', 'Clients') }}, open the Meetly client, and under <b>Authorized redirect URIs</b> press <b>Add URI</b> and paste this address, then <b>Save</b>:
+                        <b class="text-ink-900">Add a second address.</b> Open {{ $link('https://console.cloud.google.com/auth/clients', 'Clients') }}, open the LemonJuice client, and under <b>Authorized redirect URIs</b> press <b>Add URI</b> and paste this address, then <b>Save</b>:
                         @include('app.partials.streaming-copy', ['text' => \App\Services\Account\GoogleSignIn::redirectUri(), 'done' => 'Address copied'])
                         <span class="mt-2 block">No new permission is needed: name and e-mail are Google's basic ones.</span>
                     </div></li>

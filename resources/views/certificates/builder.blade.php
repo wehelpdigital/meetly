@@ -10,9 +10,9 @@
             .cert-builder .cert-el { cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
             .cert-builder .cert-el.is-locked { cursor: default; }
             .cert-builder .cert-el img { -webkit-user-drag: none; user-select: none; pointer-events: none; }
-            .cert-builder .cert-el:hover { outline: 1px dashed rgb(91 69 242 / 0.55); outline-offset: 0; }
+            .cert-builder .cert-el:hover { outline: 1px dashed rgb(39 138 59 / 0.6); outline-offset: 0; }
             .cert-builder .cert-ph { position: absolute; inset: 0; display: grid; place-items: center; border: 1px dashed rgb(107 114 128 / 0.7); border-radius: 4px; background: rgb(243 244 246 / 0.6); color: #6b7280; font: 600 11px/1.2 'Plus Jakarta Sans', system-ui, sans-serif; text-align: center; padding: 2px; }
-            .cert-handle { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 3px; background: #fff; border: 2px solid #5b45f2; pointer-events: auto; touch-action: none; }
+            .cert-handle { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 3px; background: #fff; border: 2px solid #278a3b; pointer-events: auto; touch-action: none; }
             @media (pointer: coarse) { .cert-handle { width: 20px; height: 20px; margin: -10px 0 0 -10px; } }
         </style>
     </x-slot:head>

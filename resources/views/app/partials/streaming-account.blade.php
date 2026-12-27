@@ -12,8 +12,8 @@
         <div>
             <h2 class="text-lg font-bold text-ink-900">{{ $facebook ? 'Your Facebook Pages' : 'Your YouTube channels' }}</h2>
             <p class="mt-1 max-w-2xl text-sm text-ink-600">{{ $facebook
-                ? 'Meetly starts the live video on your Page with the title you type, through a Facebook app that is your own. You set it up once, in about 15 minutes. A connected Page also takes the videos you make in the Video editor (Post to Facebook), on every plan.'
-                : 'Meetly starts the live video on your channel with the title you type, through a Google project that is your own. You set it up once, in about 15 minutes. A connected channel also takes the videos you make in the Video editor (Upload to YouTube), on every plan.' }}</p>
+                ? 'LemonJuice starts the live video on your Page with the title you type, through a Facebook app that is your own. You set it up once, in about 15 minutes. A connected Page also takes the videos you make in the Video editor (Post to Facebook), on every plan.'
+                : 'LemonJuice starts the live video on your channel with the title you type, through a Google project that is your own. You set it up once, in about 15 minutes. A connected channel also takes the videos you make in the Video editor (Upload to YouTube), on every plan.' }}</p>
         </div>
         @if ($app)
             <div class="flex flex-wrap gap-2">
@@ -42,7 +42,7 @@
                             <p class="text-xs text-ink-500">{{ $account->last_used_at ? 'Last live '.$account->last_used_at->diffForHumans() : 'Ready to go live' }}</p>
                         @endif
                     </div>
-                    <form method="POST" action="{{ route('streaming.destinations.destroy', $account->id) }}" data-confirm="Remove “{{ $account->name }}”?" data-confirm-body="Meetly forgets its access to it. Your {{ $facebook ? 'Page' : 'channel' }} itself is not changed." data-confirm-ok="Remove">
+                    <form method="POST" action="{{ route('streaming.destinations.destroy', $account->id) }}" data-confirm="Remove “{{ $account->name }}”?" data-confirm-body="LemonJuice forgets its access to it. Your {{ $facebook ? 'Page' : 'channel' }} itself is not changed." data-confirm-ok="Remove">
                         @csrf @method('DELETE')
                         <button type="submit" class="btn btn-ghost btn-sm" aria-label="Remove {{ $account->name }}"><x-lucide-trash-2 class="size-4" /></button>
                     </form>
@@ -83,11 +83,11 @@
                     <li class="flex gap-4"><span class="step">4</span><div class="min-w-0 flex-1">
                         <b class="text-ink-900">Add these permissions and the Live Video API.</b> In the dashboard open <b>Use cases</b>, press <b>Customize</b>, and in its list add each of these that is not added yet:
                         <span class="mt-1.5 flex flex-wrap gap-1.5">@foreach (\App\Services\Streaming\FacebookLive::SCOPES as $scope)<code class="rounded-lg bg-ink-50 px-2 py-0.5 font-mono text-xs text-ink-900 ring-1 ring-ink-200">{{ $scope }}</code>@endforeach</span>
-                        <span class="mt-2 block text-ink-600" data-live-feature>Also add the feature <b class="text-ink-900">Live Video API</b> from the same list. It is what lets Meetly start the live video on your Page.</span>
+                        <span class="mt-2 block text-ink-600" data-live-feature>Also add the feature <b class="text-ink-900">Live Video API</b> from the same list. It is what lets LemonJuice start the live video on your Page.</span>
                         <span class="mt-2 block text-ink-600" data-video-permission><b class="text-ink-900">To post videos from the Video editor on your Page too</b> (going live doesn’t need this): press <b>Add use case</b>, add <b>Access the Live Video API</b>, and add <code class="font-mono text-xs">publish_video</code> in it. Once connected, press <b>Allow posting videos</b>. If Facebook doesn’t offer that use case, skip it.</span>
                     </div></li>
                     <li class="flex gap-4"><span class="step">5</span><div class="min-w-0 flex-1">
-                        <b class="text-ink-900">Tell Facebook about Meetly.</b> In the dashboard’s left menu open <b>Facebook Login for Business › Settings</b> (on some apps it is <b>Facebook Login › Settings</b>). Check that <b>Client OAuth login</b> and <b>Web OAuth login</b> are on, paste this address in <b>Valid OAuth Redirect URIs</b> exactly as it is, then press <b>Save changes</b>:
+                        <b class="text-ink-900">Tell Facebook about LemonJuice.</b> In the dashboard’s left menu open <b>Facebook Login for Business › Settings</b> (on some apps it is <b>Facebook Login › Settings</b>). Check that <b>Client OAuth login</b> and <b>Web OAuth login</b> are on, paste this address in <b>Valid OAuth Redirect URIs</b> exactly as it is, then press <b>Save changes</b>:
                         @include('app.partials.streaming-copy', ['text' => $callback, 'done' => 'Address copied'])
                     </div></li>
                     <li class="flex gap-4"><span class="step">6</span><div class="min-w-0 flex-1">
@@ -111,10 +111,10 @@
                         <b class="text-ink-900">Fill in the sign-in screen.</b> Open {{ $link('https://console.cloud.google.com/auth/overview', 'Google Auth Platform') }} and press <b>Get started</b>. Type an app name and your e-mail, choose <b>External</b> as the audience, then finish.
                     </div></li>
                     <li class="flex gap-4"><span class="step">5</span><div class="min-w-0 flex-1">
-                        <b class="text-ink-900">Publish it.</b> Open {{ $link('https://console.cloud.google.com/auth/audience', 'Audience') }} and press <b>Publish app</b>, so it says <b>In production</b>. If it stays in <b>Testing</b>, Google disconnects Meetly every 7 days.
+                        <b class="text-ink-900">Publish it.</b> Open {{ $link('https://console.cloud.google.com/auth/audience', 'Audience') }} and press <b>Publish app</b>, so it says <b>In production</b>. If it stays in <b>Testing</b>, Google disconnects LemonJuice every 7 days.
                     </div></li>
                     <li class="flex gap-4"><span class="step">6</span><div class="min-w-0 flex-1">
-                        <b class="text-ink-900">Create the keys for Meetly.</b> Open {{ $link('https://console.cloud.google.com/auth/clients', 'Clients') }}, press <b>Create client</b>, choose <b>Web application</b>, and under <b>Authorized redirect URIs</b> add this address:
+                        <b class="text-ink-900">Create the keys for LemonJuice.</b> Open {{ $link('https://console.cloud.google.com/auth/clients', 'Clients') }}, press <b>Create client</b>, choose <b>Web application</b>, and under <b>Authorized redirect URIs</b> add this address:
                         @include('app.partials.streaming-copy', ['text' => $callback, 'done' => 'Address copied'])
                         <span class="mt-2 block">Press <b>Create</b>, then copy the <b>Client ID</b> and the <b>Client secret</b> straight away: Google shows the secret only once.</span>
                     </div></li>
@@ -137,9 +137,9 @@
             </ol>
             <p class="mt-5 text-xs text-ink-500">{{ $facebook ? 'Facebook' : 'Google' }} changes these screens now and then, so a button may have a slightly different name.</p>
             @if ($app)
-                <form method="POST" action="{{ route('streaming.apps.destroy', $platform) }}" class="mt-4 border-t border-ink-100 pt-4" data-confirm="Disconnect {{ $platformName }}?" data-confirm-body="Meetly forgets your app’s details and all {{ $platformName }} {{ $things }} connected through it. Stream keys stay." data-confirm-ok="Disconnect">
+                <form method="POST" action="{{ route('streaming.apps.destroy', $platform) }}" class="mt-4 border-t border-ink-100 pt-4" data-confirm="Disconnect {{ $platformName }}?" data-confirm-body="LemonJuice forgets your app’s details and all {{ $platformName }} {{ $things }} connected through it. Stream keys stay." data-confirm-ok="Disconnect">
                     @csrf @method('DELETE')
-                    <button type="submit" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50 hover:text-red-700"><x-lucide-unplug class="size-4" /> Disconnect {{ $platformName }} from Meetly</button>
+                    <button type="submit" class="btn btn-ghost btn-sm text-red-600 hover:bg-red-50 hover:text-red-700"><x-lucide-unplug class="size-4" /> Disconnect {{ $platformName }} from LemonJuice</button>
                 </form>
             @endif
         </div>

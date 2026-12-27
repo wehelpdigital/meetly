@@ -4,6 +4,7 @@ namespace App\Services\Meet;
 
 use App\Models\User;
 use App\Services\Media\MediaStorage;
+use App\Support\JoinBrand;
 
 /**
  * The looks the meeting room's Studio draws its lower thirds, cards, banner
@@ -32,20 +33,20 @@ final class MeetThemes
     /** @return array<int, array> */
     public static function forOwner(?User $owner): array
     {
-        $brand = $owner ? $owner->brandSettings() : ['name' => 'Meetly', 'primary' => '#6E5BFF', 'accent' => '#FF5C4D', 'logoPath' => null];
-        $primary = self::hex($brand['primary'] ?? null, '#6E5BFF');
-        $accent = self::hex($brand['accent'] ?? null, '#FF5C4D');
+        $brand = $owner ? $owner->brandSettings() : ['name' => 'LemonJuice', 'primary' => '#FFD43B', 'accent' => '#2F9E44', 'logoPath' => null];
+        $primary = self::hex($brand['primary'] ?? null, '#FFD43B');
+        $accent = self::hex($brand['accent'] ?? null, '#2F9E44');
         $logo = MediaStorage::assetUrl($brand['logoPath'] ?? null);
 
         return [
             self::theme(1, 'brand', 'Your brand', [
-                'primary' => $primary, 'accent' => $accent, 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#0f1024',
-                'label' => $accent, 'labelText' => '#ffffff', 'stroke' => '#0f1024',
+                'primary' => $primary, 'accent' => $accent, 'text' => JoinBrand::inkOn($primary), 'card' => '#ffffff', 'cardText' => '#1c1d16',
+                'label' => $accent, 'labelText' => JoinBrand::inkOn($accent), 'stroke' => '#1c1d16',
             ], 'Plus Jakarta Sans', 'Plus Jakarta Sans', 26, ['card' => 'glass', 'emoji' => '✨', 'shadow' => true, 'cardOpacity' => 0.96, 'showLogo' => (bool) $logo], $logo),
-            self::theme(2, 'meetly', 'Meetly violet', [
-                'primary' => '#5B45F2', 'accent' => '#FF5C4D', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#0f1024',
-                'label' => '#FF5C4D', 'labelText' => '#ffffff', 'stroke' => '#0f1024',
-            ], 'Plus Jakarta Sans', 'Inter', 24, ['card' => 'pro', 'emoji' => '💜', 'shadow' => true, 'cardOpacity' => 1]),
+            self::theme(2, 'meetly', 'LemonJuice', [
+                'primary' => '#FFD43B', 'accent' => '#2F9E44', 'text' => '#1c1d16', 'card' => '#ffffff', 'cardText' => '#1c1d16',
+                'label' => '#2F9E44', 'labelText' => '#ffffff', 'stroke' => '#1c1d16',
+            ], 'Plus Jakarta Sans', 'Inter', 24, ['card' => 'pro', 'emoji' => '🍋', 'shadow' => true, 'cardOpacity' => 1]),
             self::theme(3, 'midnight', 'Midnight', [
                 'primary' => '#1f2240', 'accent' => '#22d3ee', 'text' => '#ffffff', 'card' => '#0f1024', 'cardText' => '#ffffff',
                 'label' => '#22d3ee', 'labelText' => '#0f1024', 'stroke' => '#090a1a',

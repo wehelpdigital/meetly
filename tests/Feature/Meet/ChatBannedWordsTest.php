@@ -69,14 +69,14 @@ class ChatBannedWordsTest extends TestCase
 
         $this->actingAs($user)->get(route('settings.index'))->assertOk()
             ->assertSee('id="chat"', false)
-            ->assertSee('Meetly’s starter list')
+            ->assertSee('LemonJuice’s starter list')
             ->assertSee('putangina');
 
         $this->actingAs($user)->put(route('settings.chat'), ['banned_words' => "Spam Link, buy now\nbuy now\n".str_repeat('x', 41)])
             ->assertRedirect(route('settings.index').'#chat')
             ->assertSessionHas('success', 'Banned words saved (2). 1 left out: longer than '.BannedWords::LENGTH.' letters, or over '.BannedWords::MAX.' in all.');
         $this->assertSame(['spam link', 'buy now'], $user->fresh()->chat_banned_words);
-        $this->actingAs($user)->get(route('settings.index'))->assertOk()->assertDontSee('Meetly’s starter list')->assertSee('Reset to the starter list');
+        $this->actingAs($user)->get(route('settings.index'))->assertOk()->assertDontSee('LemonJuice’s starter list')->assertSee('Reset to the starter list');
 
         $this->actingAs($user)->put(route('settings.chat'), ['banned_words' => ''])->assertSessionHas('success', 'No banned words now: the chat shows everything.');
         $this->assertSame([], $user->fresh()->chat_banned_words);

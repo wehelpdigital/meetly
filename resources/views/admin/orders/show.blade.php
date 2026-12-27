@@ -44,7 +44,7 @@
                         @endif
                         <div><dt class="text-xs text-ink-500">Paid</dt><dd class="font-semibold text-ink-900">{{ $when($payment['paidAt'] ?? null) }}</dd></div>
                         <div><dt class="text-xs text-ink-500">Reviewed</dt><dd class="font-semibold text-ink-900">{{ $when($payment['reviewedAt'] ?? null) }}{{ ! empty($payment['reviewedBy']) ? ' · ' . $payment['reviewedBy'] : '' }}</dd></div>
-                        <div><dt class="text-xs text-ink-500">Told Meetly</dt><dd class="font-semibold text-ink-900">{{ ['delivered' => 'Yes', 'pending' => 'Trying again', 'failed' => 'Failed'][$payment['callbackStatus'] ?? ''] ?? '—' }}</dd></div>
+                        <div><dt class="text-xs text-ink-500">Told LemonJuice</dt><dd class="font-semibold text-ink-900">{{ ['delivered' => 'Yes', 'pending' => 'Trying again', 'failed' => 'Failed'][$payment['callbackStatus'] ?? ''] ?? '—' }}</dd></div>
                     </dl>
                     @if (! empty($payment['note']))
                         <p class="mt-4 rounded-xl bg-ink-50 p-3 text-sm text-ink-700"><span class="font-semibold">The customer reads:</span> {{ $payment['note'] }}</p>
@@ -94,7 +94,7 @@
 
                 @if (! empty($events))
                     <x-ui.card padding="p-0">
-                        <h2 class="px-5 pt-5 text-base font-bold text-ink-900 sm:px-6">Sent to Meetly</h2>
+                        <h2 class="px-5 pt-5 text-base font-bold text-ink-900 sm:px-6">Sent to LemonJuice</h2>
                         <ul class="mt-3 divide-y divide-ink-100">
                             @foreach ($events as $event)
                                 <li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm sm:px-6">

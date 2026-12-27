@@ -1,6 +1,6 @@
 @props(['title', 'crumb', 'updated', 'lead' => null, 'toc' => []])
 {{-- Legal pages: a compact hero, a table of contents (desktop) and readable prose. --}}
-<section class="relative isolate overflow-hidden border-b border-ink-100 bg-gradient-to-b from-brand-50/60 to-white">
+<section class="relative isolate overflow-hidden border-b border-ink-100 bg-gradient-to-b from-lemon-50/70 to-white">
     <div class="container-page pt-8 pb-12 sm:pt-10 sm:pb-14">
         <nav aria-label="Breadcrumb">
             <ol class="flex items-center gap-1.5 text-sm text-ink-500">

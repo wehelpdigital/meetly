@@ -448,7 +448,7 @@ final class YouTubeLive implements LivePlatform, ReadsComments, SchedulesLives
         throw new RuntimeException(match ($response->json('error')) {
             'invalid_grant' => 'Google’s sign-in for this channel has ended. Connect YouTube again in Settings › Live streaming. (While your Google project is still in “Testing”, Google ends it every 7 days: publish the app to stop that.)',
             'invalid_client', 'unauthorized_client' => 'Google does not know this Client ID and secret. Copy both again from your Google project.',
-            'redirect_uri_mismatch' => 'The redirect address in your Google project is not the one Meetly uses. Copy it again from Settings › Live streaming.',
+            'redirect_uri_mismatch' => 'The redirect address in your Google project is not the one LemonJuice uses. Copy it again from Settings › Live streaming.',
             default => 'Google did not finish the sign-in. Try connecting again.',
         });
     }
@@ -487,7 +487,7 @@ final class YouTubeLive implements LivePlatform, ReadsComments, SchedulesLives
             $reason === 'liveStreamingNotEnabled' => 'YouTube hasn’t switched on live streaming for this channel yet. A verified phone alone doesn’t do it: on this channel, open YouTube Studio and press Create › Go live once to ask for it, then wait up to 24 hours (youtube.com/features then says Live streaming: Enabled). Meant another of your channels? Connect it in Settings › Live streaming.',
             $reason === 'accessNotConfigured' => 'YouTube Data API v3 is not switched on in your Google project. Switch it on, wait a few minutes, then try again.',
             in_array($reason, ['quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRequestsExceedRateLimit'], true) => 'Your Google project has used up what YouTube allows for now. Try again later.',
-            $response->status() === 401 => 'Google signed Meetly out of this channel. Connect YouTube again in Settings › Live streaming.',
+            $response->status() === 401 => 'Google signed LemonJuice out of this channel. Connect YouTube again in Settings › Live streaming.',
             $reason === 'insufficientPermissions' => 'Google did not give permission to go live on this channel. Connect YouTube again and allow everything it asks.',
             $said !== '' => 'YouTube said: '.mb_substr($said, 0, 300),
             default => 'YouTube had a problem ('.$response->status().'). Try again in a moment.',

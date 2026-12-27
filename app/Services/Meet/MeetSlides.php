@@ -190,7 +190,7 @@ final class MeetSlides
 
     private static function privateMessage(): string
     {
-        return 'This deck is private, so Meetly can’t open it. In Google Slides choose Share › General access › “Anyone with the link” (Viewer), then paste the link again. Or download it as a PDF (File › Download › PDF) and upload that.';
+        return 'This deck is private, so LemonJuice can’t open it. In Google Slides choose Share › General access › “Anyone with the link” (Viewer), then paste the link again. Or download it as a PDF (File › Download › PDF) and upload that.';
     }
 
     private static function tooBigMessage(): string

@@ -455,9 +455,9 @@
                 range('Softness', fx.sh.b || 20, 0, R(120 * k) || 120, 1, (v) => set('fx.sh.b', v), px),
                 range('Down', fx.sh.y === undefined ? 10 : fx.sh.y, R(-80 * k), R(80 * k) || 80, 1, (v) => set('fx.sh.y', v), px),
                 range('Across', fx.sh.x || 0, R(-80 * k), R(80 * k) || 80, 1, (v) => set('fx.sh.x', v), px)) : null,
-            check('Glow', !!(fx.gl && fx.gl.c), (on) => { E.set('fx.gl', on ? { c: '#8b78ff', b: R(40 * k) } : undefined); E.set('fx.sh', undefined); E.emit('select'); }),
+            check('Glow', !!(fx.gl && fx.gl.c), (on) => { E.set('fx.gl', on ? { c: '#ffd43b', b: R(40 * k) } : undefined); E.set('fx.sh', undefined); E.emit('select'); }),
             fx.gl && fx.gl.c ? h('div.dk-sub', null,
-                row('Colour', colour(toHex(fx.gl.c) || '#8b78ff', (c) => set('fx.gl.c', c))),
+                row('Colour', colour(toHex(fx.gl.c) || '#ffd43b', (c) => set('fx.gl.c', c))),
                 range('Size', fx.gl.b || 30, 2, R(160 * k) || 160, 1, (v) => set('fx.gl.b', v), px)) : null,
             range('Blur', fx.bl || 0, 0, R(40 * k) || 40, 0.5, (v) => set('fx.bl', v || undefined), px));
     }

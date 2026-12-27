@@ -9,35 +9,36 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="theme-color" content="#090a1a">
+    <meta name="theme-color" content="#0e0f0a">
     <title>Comments · {{ $room->title }}</title>
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link href="https://fonts.bunny.net/css?family=outfit:400,600,700,800&display=swap" rel="stylesheet">
     <link href="{{ $v('meet-app/vendor/boxicons/boxicons.min.css') }}" rel="stylesheet">
     <style>
         :root { color-scheme: dark; --size: 20px; }
         * { box-sizing: border-box; }
-        body { margin: 0; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; background: #090a1a; color: #f4f4fb; }
-        header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; background: rgba(9, 10, 26, .94); border-bottom: 1px solid #23244a; backdrop-filter: blur(10px); }
+        body { margin: 0; font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; background: #0e0f0a; color: #f4f3ea; }
+        header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; background: rgba(14, 15, 10, .94); border-bottom: 1px solid #34352a; backdrop-filter: blur(10px); }
         header h1 { margin: 0; font-size: 16px; font-weight: 800; flex: 1; min-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: #17183a; font-size: 13px; font-weight: 700; }
+        .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: #25261c; font-size: 13px; font-weight: 700; }
         .pill.live { background: #e11d48; }
         .tools { display: flex; gap: 6px; flex-wrap: wrap; }
-        button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; padding: 7px 11px; background: #1d1e45; color: inherit; font-size: 13px; font-weight: 700; }
-        button:hover { background: #2a2c63; }
-        button[aria-pressed="true"] { background: #6e5bff; }
+        button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; padding: 7px 11px; background: #25261c; color: inherit; font-size: 13px; font-weight: 700; }
+        button:hover { background: #34352a; }
+        button[aria-pressed="true"] { background: #ffd43b; color: #1c1d16; }
         main { padding: 12px 16px 80px; }
         .note { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #2a1d12; color: #fcd9a6; font-size: 14px; }
-        .c { display: flex; gap: 12px; align-items: flex-start; padding: 12px; margin-bottom: 8px; border-radius: 16px; background: #121335; }
+        .c { display: flex; gap: 12px; align-items: flex-start; padding: 12px; margin-bottom: 8px; border-radius: 16px; background: #1c1d15; }
         .c.hidden-word { opacity: .45; }
-        .c img, .c .av { width: calc(var(--size) * 2); height: calc(var(--size) * 2); border-radius: 50%; flex: none; object-fit: cover; background: #2a2c63; display: grid; place-items: center; font-weight: 800; }
+        .c img, .c .av { width: calc(var(--size) * 2); height: calc(var(--size) * 2); border-radius: 50%; flex: none; object-fit: cover; background: #34352a; display: grid; place-items: center; font-weight: 800; }
         .c .who { font-size: calc(var(--size) * .7); font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .c .who i { font-size: calc(var(--size) * .85); }
         .c .who small { font-weight: 600; opacity: .6; }
         .c .txt { font-size: var(--size); line-height: 1.35; margin-top: 2px; overflow-wrap: anywhere; }
-        .c .tag { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: #3b2a7a; }
+        .c .tag { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: #4a3f12; color: #ffe066; }
         .c .tag.warn { background: #7a2a2a; }
         .c .act { margin-left: auto; flex: none; }
-        .yt { color: #ff4d4d; } .fb { color: #4d8dff; } .mt { color: #a89bff; }
+        .yt { color: #ff4d4d; } .fb { color: #4d8dff; } .mt { color: #ffd43b; }
         .empty { text-align: center; opacity: .6; padding: 40px 10px; font-size: 16px; }
         .viewers { display: flex; gap: 6px; flex-wrap: wrap; }
     </style>

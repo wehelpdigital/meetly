@@ -1,16 +1,16 @@
 @props(['title', 'brand' => null, 'description' => null, 'width' => 'max-w-2xl'])
 {{-- A page guests see before a meeting (join form, registration done, booking pages): the host's brand when their
-     plan includes it (App\Support\JoinBrand: logo, name, colours, page style light | dark | brand), Meetly's look
+     plan includes it (App\Support\JoinBrand: logo, name, colours, page style light | dark | brand), LemonJuice's look
      otherwise. Never in search. The content sits on a white card whatever the style. --}}
 @php
     $style = $brand['style'] ?? 'light';
-    $primary = $brand['primary'] ?? '#5B45F2';
-    $vars = '--brand: ' . $primary . '; --brand-ink: ' . ($brand['primaryInk'] ?? '#FFFFFF') . '; --brand-accent: ' . ($brand['accent'] ?? '#FF5C4D') . '; --brand-accent-ink: ' . ($brand['accentInk'] ?? '#FFFFFF') . ';';
+    $primary = $brand['primary'] ?? '#FFD43B';
+    $vars = '--brand: ' . $primary . '; --brand-ink: ' . ($brand['primaryInk'] ?? '#1C1D16') . '; --brand-accent: ' . ($brand['accent'] ?? '#2F9E44') . '; --brand-accent-ink: ' . ($brand['accentInk'] ?? '#FFFFFF') . ';';
     $onDark = in_array($style, ['dark', 'brand'], true);
     $page = match ($style) {
         'dark' => 'bg-ink-950',
         'brand' => 'bg-(--brand)',
-        default => 'bg-ink-50',
+        default => 'bg-cream',
     };
     $headText = $style === 'brand' ? 'text-(--brand-ink)' : ($onDark ? 'text-white' : 'text-ink-900');
 @endphp
@@ -19,7 +19,7 @@
 <head>
     @include('partials.head')
     <meta name="robots" content="noindex, nofollow">
-    <title>{{ $title }}{{ $brand ? ' · ' . $brand['name'] : ' · Meetly' }}</title>
+    <title>{{ $title }}{{ $brand ? ' · ' . $brand['name'] : ' · LemonJuice.io' }}</title>
     @if ($description)<meta name="description" content="{{ $description }}">@endif
     {{ $head ?? '' }}
 </head>
@@ -46,7 +46,7 @@
                         @if ($brand['tagline'])<span class="block truncate text-sm {{ $onDark ? 'opacity-75' : 'text-ink-500' }} {{ $headText }}">{{ $brand['tagline'] }}</span>@endif
                     </span>
                 @else
-                    <a href="{{ url('/') }}" aria-label="Meetly"><x-brand.logo :dark="$onDark" size="size-9" text="text-2xl" /></a>
+                    <a href="{{ url('/') }}" aria-label="LemonJuice.io"><x-brand.logo :dark="$onDark" size="size-9" text="text-2xl" /></a>
                 @endif
             </header>
 
@@ -55,7 +55,7 @@
             </main>
 
             <footer class="mt-10 text-center text-xs {{ $onDark ? 'opacity-70' : 'text-ink-500' }} {{ $headText }}">
-                Meetings by <a href="{{ url('/') }}" class="font-semibold underline-offset-2 hover:underline" target="_blank" rel="noopener">Meetly</a>
+                Meetings by <a href="{{ url('/') }}" class="font-semibold underline-offset-2 hover:underline" target="_blank" rel="noopener">LemonJuice</a>
             </footer>
         </div>
     </div>

@@ -55,7 +55,7 @@
             {{-- The Windows app --}}
             <section x-show="tab === 'app'" @if ($opened) x-cloak @endif class="space-y-6" data-section="app">
                 <x-ui.card>
-                    <h2 class="text-lg font-bold text-ink-900">Meetly Streamer for Windows</h2>
+                    <h2 class="text-lg font-bold text-ink-900">LemonJuice Streamer for Windows</h2>
                     <p class="mt-1 max-w-2xl text-sm text-ink-600">A browser can’t send video to Facebook, YouTube or TikTok by itself. This small app does it, from the computer you host on.</p>
 
                     <ol class="mt-6 space-y-6">
@@ -73,7 +73,7 @@
                             <span class="step">2</span>
                             <div class="min-w-0 flex-1" x-data="{ show: false }">
                                 <h3 class="font-bold text-ink-900">Type your licence code</h3>
-                                <p class="mt-1 text-sm text-ink-600">It connects the app to your Meetly account. Keep it private. It works on one computer at a time.</p>
+                                <p class="mt-1 text-sm text-ink-600">It connects the app to your LemonJuice account. Keep it private. It works on one computer at a time.</p>
                                 <div class="mt-3 flex flex-wrap items-center gap-2">
                                     <code class="rounded-xl bg-ink-50 px-3.5 py-2.5 font-mono text-sm font-semibold tracking-wide text-ink-900 ring-1 ring-ink-200" x-text="show ? @js($license->code) : 'MTLY-•••••-•••••-•••••-•••••'" data-licence>MTLY-•••••-•••••-•••••-•••••</code>
                                     <button type="button" class="btn btn-light btn-sm" x-on:click="show = !show"><x-lucide-eye class="size-4" /> <span x-text="show ? 'Hide' : 'Show'">Show</span></button>
@@ -117,7 +117,7 @@
                             <span class="step">4</span>
                             <div class="min-w-0 flex-1">
                                 <h3 class="font-bold text-ink-900">Go live from your meeting</h3>
-                                <p class="mt-1 text-sm text-ink-600">Open your meeting in Chrome or Edge on the same computer, and choose <b>Studio › Go live</b>. Meetly Streamer is already running in the background, so there’s nothing to press in it. The first time, your browser asks to let Meetly reach apps on this device: choose <b>Allow</b>.</p>
+                                <p class="mt-1 text-sm text-ink-600">Open your meeting in Chrome or Edge on the same computer, and choose <b>Studio › Go live</b>. LemonJuice Streamer is already running in the background, so there’s nothing to press in it. The first time, your browser asks to let LemonJuice reach apps on this device: choose <b>Allow</b>.</p>
                             </div>
                         </li>
                     </ol>
@@ -147,7 +147,7 @@
             <section x-show="tab === 'soon'" x-cloak class="space-y-6" data-section="soon">
                 <x-ui.card>
                     <h2 class="text-lg font-bold text-ink-900">Shopee Live and Lazada Live: coming soon</h2>
-                    <p class="mt-1 max-w-2xl text-sm text-ink-600">We are working on going live on Shopee and Lazada straight from Meetly, with your products and their codes.</p>
+                    <p class="mt-1 max-w-2xl text-sm text-ink-600">We are working on going live on Shopee and Lazada straight from LemonJuice, with your products and their codes.</p>
                     <div class="mt-5 grid gap-4 sm:grid-cols-2">
                         @foreach (\App\Support\StreamPlatforms::SOON as $key => $soon)
                             <div class="flex items-center gap-3 rounded-2xl p-4 ring-1 ring-ink-200" data-soon="{{ $key }}">

@@ -88,7 +88,7 @@
     // (a pre-recorded webinar: Auto-pilot), each with what it holds now; each opens in a window over this screen
     if (C.isOwner && C.setup && Array.isArray(C.setup.steps) && C.setup.steps.length) setupSteps();
     if (C.hasPasscode) show('mtPassWrap', true);
-    document.title = (C.title || 'Meeting') + ' · Meetly';
+    document.title = (C.title || 'Meeting') + ' · LemonJuice.io';
 
     /**
      * Setting it up before it starts, on the start screen: the list of steps, and the window each opens in, over
@@ -242,7 +242,7 @@
             g.restore();
             show('mtPreviewOff', false);
         } else {
-            g.fillStyle = '#151a24';
+            g.fillStyle = '#17180f';
             g.fillRect(0, 0, cv.width, cv.height);
             show('mtPreviewOff', true);
             const label = $('mtPreviewOff').lastElementChild; // "Starting your camera…" until the first try is over
@@ -1594,7 +1594,7 @@
         chime: ['bxs-bell-ring', '#c084fc'], click: ['bx-pointer', '#94a3b8'], boom: ['bxs-bolt', '#f97316'], tick: ['bx-time', '#38bdf8'],
     };
     const sfxIcon = (key, fallback) => {
-        const [bx, c] = SFX_LOOK[key] || fallback || ['bxs-volume-full', '#6e5bff'];
+        const [bx, c] = SFX_LOOK[key] || fallback || ['bxs-volume-full', '#f0ad00'];
         return '<b class="mt-sfx-ic" style="--c:' + c + '"><i class="bx ' + bx + '"></i></b>';
     };
     function sfxList() {
@@ -1624,7 +1624,7 @@
             html += '<div class="mt-sfx-head">' + esc(label) + '</div><div class="mt-sfx-grid">' + list.filter((s) => s.group === g).map(btn).join('') + '</div>';
         }
         if (custom.length) {
-            html += '<div class="mt-sfx-head">My sounds</div><div class="mt-sfx-grid">' + custom.map((s, i) => '<button type="button" class="mt-sfx" ' + (s.yt ? 'data-sfx-yt="' + i + '"' : 'data-sfx-url="' + esc(s.url) + '"') + ' title="' + esc(s.title) + '">' + sfxIcon('', s.yt ? ['bxl-youtube', '#ff0033'] : ['bxs-music', '#6e5bff']) + '<span>' + esc(s.title) + '</span>' + (compact ? '' : '<i class="bx bx-x mt-sfx-del" data-sfx-del="' + i + '" title="Remove"></i>') + '</button>').join('') + '</div>';
+            html += '<div class="mt-sfx-head">My sounds</div><div class="mt-sfx-grid">' + custom.map((s, i) => '<button type="button" class="mt-sfx" ' + (s.yt ? 'data-sfx-yt="' + i + '"' : 'data-sfx-url="' + esc(s.url) + '"') + ' title="' + esc(s.title) + '">' + sfxIcon('', s.yt ? ['bxl-youtube', '#ff0033'] : ['bxs-music', '#f0ad00']) + '<span>' + esc(s.title) + '</span>' + (compact ? '' : '<i class="bx bx-x mt-sfx-del" data-sfx-del="' + i + '" title="Remove"></i>') + '</button>').join('') + '</div>';
         }
         return html;
     }
@@ -2419,7 +2419,7 @@
                 + '<button class="btn btn-danger btn-sm flex-fill" type="button" data-rec="start"><i class="bx bx-radio-circle-marked"></i> Start recording</button>'
                 + '<button class="btn btn-outline-light btn-sm" type="button" data-rec="pause"><i class="bx bx-pause"></i> Pause</button>'
                 + '<button class="btn btn-outline-light btn-sm" type="button" data-rec="stop"><i class="bx bx-stop"></i> Stop</button></div>'
-                + '<div class="small text-secondary mt-2">Records the stage with every voice, music and sound effect. Before it starts you choose a folder on this computer: it is written there as it records, and the finished MP4 is saved there when you stop (the browser keeps a copy too while it records, safe if the tab closes). Recordings stay on your computer: nothing is uploaded. Long ones are fine; the disk needs about twice the recording’s size free while it is saved.' + (C.watermark ? ' On the Free plan the video carries a small “Made with Meetly” mark.' : '') + '</div>'
+                + '<div class="small text-secondary mt-2">Records the stage with every voice, music and sound effect. Before it starts you choose a folder on this computer: it is written there as it records, and the finished MP4 is saved there when you stop (the browser keeps a copy too while it records, safe if the tab closes). Recordings stay on your computer: nothing is uploaded. Long ones are fine; the disk needs about twice the recording’s size free while it is saved.' + (C.watermark ? ' On the Free plan the video carries a small “Made with LemonJuice” mark.' : '') + '</div>'
                 + '<div id="mtRecProgress" class="mt-2"></div><div id="mtCloud" class="mt-cloud-list mt-2"></div><div id="mtLeftovers" class="mt-2"></div></div>';
         } else if (isAdmin) {
             rec = '<div class="small text-secondary">Recording needs Chrome or Edge on a computer.</div>';

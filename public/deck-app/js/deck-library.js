@@ -28,15 +28,19 @@
     // Looks
     // ------------------------------------------------------------------
 
-    const brand = window.MEETLY_DECK_BRAND || { primary: '#6E5BFF', accent: '#FF5C4D' };
+    const brand = window.MEETLY_DECK_BRAND || { primary: '#FFD43B', accent: '#2F9E44' };
+    // a light main colour (such as the lemon) fills the section slides; words and marks on white use the accent
+    const brandLight = D.isLight(brand.primary);
+    const brandAcc = brandLight ? brand.accent : brand.primary;
+    const brandAcc2 = brandLight ? shade(brand.accent, -0.25) : brand.accent;
     /**
      * A theme: its backgrounds (bg: most slides, bg2: section and closing slides), ink (words), sub (quieter words),
      * acc and acc2 (accents), card + cardInk (boxes), hf / bf (heading and body fonts), hw (heading weight),
      * cs ('u': headings in capitals), rad (corners), deco (its decoration), tr (how its slides come in), an (its words).
      */
     const THEMES = L.THEMES = [
-        { key: 'brand', name: 'Your brand', bg: { t: 'color', c: '#ffffff' }, bg2: { t: 'grad', c: brand.primary, c2: shade(brand.primary, -0.35), ang: 135 }, ink: '#0f1024', sub: '#5f6590', acc: brand.primary, acc2: brand.accent, card: '#f4f3ff', cardInk: '#0f1024', hf: 'Plus Jakarta Sans', bf: 'Inter', hw: 800, rad: 28, deco: 'blobs', tr: 'fade', an: 'rise' },
-        { key: 'violet', name: 'Meetly violet', bg: { t: 'grad', c: '#f7f5ff', c2: '#ece8ff', ang: 160 }, bg2: { t: 'grad', c: '#5b45f2', c2: '#2a1d8f', ang: 135 }, ink: '#1a1442', sub: '#5a5585', acc: '#6e5bff', acc2: '#ff5c4d', card: '#ffffff', cardInk: '#1a1442', hf: 'Plus Jakarta Sans', bf: 'Plus Jakarta Sans', hw: 800, rad: 32, deco: 'circles', tr: 'push-l', an: 'rise' },
+        { key: 'brand', name: 'Your brand', bg: { t: 'color', c: '#ffffff' }, bg2: { t: 'grad', c: brand.primary, c2: shade(brand.primary, brandLight ? -0.12 : -0.35), ang: 135 }, ink: '#1c1d16', sub: '#6f6c5a', acc: brandAcc, acc2: brandAcc2, card: '#f8f8f2', cardInk: '#1c1d16', hf: 'Plus Jakarta Sans', bf: 'Inter', hw: 800, rad: 28, deco: 'blobs', tr: 'fade', an: 'rise' },
+        { key: 'violet', name: 'Violet', bg: { t: 'grad', c: '#f7f5ff', c2: '#ece8ff', ang: 160 }, bg2: { t: 'grad', c: '#5b45f2', c2: '#2a1d8f', ang: 135 }, ink: '#1a1442', sub: '#5a5585', acc: '#6e5bff', acc2: '#ff5c4d', card: '#ffffff', cardInk: '#1a1442', hf: 'Plus Jakarta Sans', bf: 'Plus Jakarta Sans', hw: 800, rad: 32, deco: 'circles', tr: 'push-l', an: 'rise' },
         { key: 'midnight', name: 'Midnight', bg: { t: 'grad', c: '#0b0d22', c2: '#1b1f45', ang: 150 }, bg2: { t: 'anim', a: 'stars', c: '#070817', c2: '#22d3ee' }, ink: '#ffffff', sub: '#a7adda', acc: '#22d3ee', acc2: '#a78bfa', card: 'rgba(255,255,255,0.08)', cardInk: '#ffffff', hf: 'Montserrat', bf: 'Inter', hw: 800, rad: 24, deco: 'glow', tr: 'zoom-in', an: 'blur' },
         { key: 'fiesta', name: 'Fiesta', bg: { t: 'color', c: '#fff7ed' }, bg2: { t: 'grad', c: '#f97316', c2: '#ec4899', ang: 120 }, ink: '#2b1a12', sub: '#7c5a48', acc: '#f97316', acc2: '#ec4899', card: '#ffffff', cardInk: '#2b1a12', hf: 'Lilita One', bf: 'Fredoka', hw: 400, rad: 30, deco: 'confetti', tr: 'spin', an: 'pop' },
         { key: 'forest', name: 'Forest', bg: { t: 'color', c: '#f3f7f1' }, bg2: { t: 'grad', c: '#166534', c2: '#14532d', ang: 160 }, ink: '#14281d', sub: '#4b6455', acc: '#15803d', acc2: '#eab308', card: '#ffffff', cardInk: '#14281d', hf: 'Poppins', bf: 'Poppins', hw: 700, rad: 22, deco: 'leaves', tr: 'wipe-l', an: 'rise' },

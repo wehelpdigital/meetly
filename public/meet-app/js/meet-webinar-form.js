@@ -147,7 +147,7 @@
                 let seconds = Number(video.seconds) || 0;
                 if (!seconds && video.url) seconds = (await readLength(video.url)) || 0;
                 if (!seconds) {
-                    this.videoError = 'Meetly could not read how long that video is. Try another one, or upload it again as an MP4.';
+                    this.videoError = 'LemonJuice could not read how long that video is. Try another one, or upload it again as an MP4.';
                     return;
                 }
                 video.seconds = seconds;

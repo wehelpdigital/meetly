@@ -1,7 +1,7 @@
 {{-- GoogleSignInController@showLink: an account with this Google account's e-mail already exists; its password links them once. --}}
 <x-layouts.auth title="Link your Google account" :noindex="true">
     <h1 class="text-3xl font-extrabold tracking-tight text-ink-900">You already have an account</h1>
-    <p class="mt-2 text-ink-600">There is a Meetly account for <strong class="text-ink-900">{{ $email }}</strong>. Type its password once, and from now on you can sign in with Google in one click.</p>
+    <p class="mt-2 text-ink-600">There is a LemonJuice account for <strong class="text-ink-900">{{ $email }}</strong>. Type its password once, and from now on you can sign in with Google in one click.</p>
 
     <form method="POST" action="{{ route('auth.google.link') }}" class="mt-8 space-y-5" x-data="{ busy: false }" x-on:submit="busy = true">
         @csrf

@@ -108,7 +108,7 @@
                     <p class="text-sm font-semibold">Webinar time left</p>
                     <p class="text-2xl font-extrabold tabular-nums">{{ $time['left'] > 0 ? Plans::minutesLabel($time['left']) : 'None yet' }}</p>
                     <p class="mt-1 max-w-2xl text-sm">
-                        {{ WebinarTime::offer() }}, for up to {{ $time['maxPeople'] }} people. It counts only while you are on air with an audience inside Meetly, so a 90-minute webinar leaves the other 30 minutes for next time. Without it, a webinar holds {{ $people }} people.
+                        {{ WebinarTime::offer() }}, for up to {{ $time['maxPeople'] }} people. It counts only while you are on air with an audience inside LemonJuice, so a 90-minute webinar leaves the other 30 minutes for next time. Without it, a webinar holds {{ $people }} people.
                     </p>
                 </div>
             </div>

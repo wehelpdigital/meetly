@@ -509,7 +509,7 @@
                 return;
             } catch (e) {
                 if ([401, 403, 409].includes(e.status)) return;
-                if (i === 1) Meet.toast('warning', 'The audience’s page could not be prepared yet. Meetly keeps trying.', 'Webinar');
+                if (i === 1) Meet.toast('warning', 'The audience’s page could not be prepared yet. LemonJuice keeps trying.', 'Webinar');
                 await Meet.sleep(Math.min(10000, 2000 * (i + 1)));
             }
         }

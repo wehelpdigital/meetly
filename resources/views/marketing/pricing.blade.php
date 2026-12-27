@@ -52,7 +52,7 @@
             ['Live streaming to Facebook, YouTube, TikTok and more', $paidOnly],
             ['Live video comments on screen, with banned words kept off', $paidOnly],
             ['Products on screen with a link, and codes people type in the chat', $paidOnly],
-            ['Meetly mark on meetings, recordings, edited videos and live streams', fn ($p) => $p['watermark'] ? 'Small mark' : 'No mark'],
+            ['LemonJuice mark on meetings, recordings, edited videos and live streams', fn ($p) => $p['watermark'] ? 'Small mark' : 'No mark'],
             ['Storage (Studio library and shared files)', fn ($p) => Plans::storageLabel($p['storageMb'])],
         ],
         'Your brand, sign-ups & bookings' => [
@@ -66,8 +66,8 @@
     ];
 @endphp
 <x-layouts.marketing
-    title="Pricing: Free, or {{ Plans::money($starter['price']) }}/Month for {{ $starter['maxParticipants'] }} People · Meetly"
-    description="Meetly in pesos: Free for 1-on-1 calls, {{ $starter['name'] }} {{ Plans::money($starter['price']) }}/month for {{ $starter['maxParticipants'] }} people, webinars for {{ $webinar['maxPeople'] }} at {{ $offer }}. GCash or PayPal."
+    title="Pricing: Free, or {{ Plans::money($starter['price']) }}/Month for {{ $starter['maxParticipants'] }} People · LemonJuice.io"
+    description="LemonJuice in pesos: Free for 1-on-1 calls, {{ $starter['name'] }} {{ Plans::money($starter['price']) }}/month for {{ $starter['maxParticipants'] }} people, webinars for {{ $webinar['maxPeople'] }} at {{ $offer }}. GCash or PayPal."
     :canonical="route('pricing')"
     :schema="$schema">
 
@@ -93,7 +93,7 @@
                 <div class="rounded-3xl bg-ink-950 p-7 text-white shadow-lift">
                     <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white"><x-lucide-users class="size-5" /></span>
                     <h3 class="mt-4 font-extrabold">One price, any audience</h3>
-                    <p class="mt-2 text-sm leading-6 text-ink-300">You pay the same for 20 people or {{ $webinar['maxPeople'] }}. {{ WebinarStage::SEATS }} at a time are on the stage and can talk. The rest watch a few seconds behind, chat, react and raise a hand. No Meetly mark, on either plan.</p>
+                    <p class="mt-2 text-sm leading-6 text-ink-300">You pay the same for 20 people or {{ $webinar['maxPeople'] }}. {{ WebinarStage::SEATS }} at a time are on the stage and can talk. The rest watch a few seconds behind, chat, react and raise a hand. No LemonJuice mark, on either plan.</p>
                 </div>
                 <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
                     <span class="grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"><x-lucide-hourglass class="size-5" /></span>
@@ -121,7 +121,7 @@
             <div class="mx-auto mt-10 grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-3">
                 @foreach ($examples as $example)
                     <div class="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-soft ring-1 ring-ink-100">
-                        <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-dynamic-component :component="'lucide-' . $example['icon']" class="size-5" /></span>
+                        <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-dynamic-component :component="'lucide-' . $example['icon']" class="size-5" /></span>
                         <div>
                             <p class="text-sm font-bold text-ink-900">{{ $example['label'] }}, {{ $example['length'] }}</p>
                             <p class="text-sm text-ink-600"><strong class="text-ink-900">{{ Plans::money($example['cost']) }}</strong> · {{ $example['left'] }}</p>
@@ -137,9 +137,9 @@
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Meeting or webinar?" id="rooms-title"
                 title="Two kinds of rooms, each with its own page"
-                lead="Meetings are for talking together. Webinars are for speaking to an audience. You find them side by side in your Meetly menu." />
+                lead="Meetings are for talking together. Webinars are for speaking to an audience. You find them side by side in your LemonJuice menu." />
             <x-marketing.meeting-or-webinar class="mx-auto mt-12 max-w-5xl" />
-            <p class="mx-auto mt-6 max-w-3xl text-center text-sm leading-6 text-ink-500">Streaming to Facebook, YouTube, TikTok and other platforms is included in both plans and needs no webinar time. It works through Meetly Streamer, our small app for Windows computers.</p>
+            <p class="mx-auto mt-6 max-w-3xl text-center text-sm leading-6 text-ink-500">Streaming to Facebook, YouTube, TikTok and other platforms is included in both plans and needs no webinar time. It works through LemonJuice Streamer, our small app for Windows computers.</p>
         </div>
     </section>
 
@@ -193,9 +193,9 @@
         <div class="container-page grid grid-cols-1 gap-5 lg:grid-cols-3">
             <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-7 text-white shadow-glow sm:p-8">
                 <div aria-hidden="true" class="absolute -right-10 -bottom-16 size-48 rounded-full bg-white/10 blur-2xl"></div>
-                <p class="relative text-xs font-bold tracking-wide text-brand-100 uppercase">No surprises</p>
+                <p class="relative text-xs font-bold tracking-wide text-lemon-100 uppercase">No surprises</p>
                 <p class="relative mt-3 text-3xl font-extrabold tracking-tight">Nothing renews by itself</p>
-                <p class="relative mt-4 text-sm leading-6 text-brand-100">Pay for a month or a year, and buy webinar time or storage when you need it. When a plan ends, your account goes back to {{ $free['name'] }}. Your webinar time stays until it expires.</p>
+                <p class="relative mt-4 text-sm leading-6 text-lemon-100">Pay for a month or a year, and buy webinar time or storage when you need it. When a plan ends, your account goes back to {{ $free['name'] }}. Your webinar time stays until it expires.</p>
             </div>
             <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
                 <p class="text-2xl font-extrabold text-[#0b6cff]">GCash</p>
@@ -203,7 +203,7 @@
             </div>
             <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
                 <p class="text-2xl font-extrabold text-[#003087]">Pay<span class="text-[#009cde]">Pal</span></p>
-                <p class="mt-3 text-sm leading-6 text-ink-600">Pay with your PayPal balance or a card through PayPal's secure checkout. You're sent back to Meetly as soon as it's done.</p>
+                <p class="mt-3 text-sm leading-6 text-ink-600">Pay with your PayPal balance or a card through PayPal's secure checkout. You're sent back to LemonJuice as soon as it's done.</p>
             </div>
         </div>
     </section>
@@ -212,15 +212,15 @@
     <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="table-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Compare plans" id="table-title" title="{{ $free['name'] }} and {{ $starter['name'] }}, side by side"
-                lead="Most features are on both plans. They differ in people, minutes, the Meetly mark and storage, and {{ $starter['name'] }} adds live streaming, products on screen and pre-recorded webinars." />
+                lead="Most features are on both plans. They differ in people, minutes, the LemonJuice mark and storage, and {{ $starter['name'] }} adds live streaming, products on screen and pre-recorded webinars." />
             <div class="mx-auto mt-12 max-w-4xl overflow-x-auto rounded-3xl bg-white shadow-soft ring-1 ring-ink-100">
                 <table class="w-full min-w-[32rem] text-sm">
-                    <caption class="sr-only">Meetly plan comparison</caption>
+                    <caption class="sr-only">LemonJuice plan comparison</caption>
                     <thead>
                         <tr class="border-b border-ink-100">
                             <th scope="col" class="w-1/2 bg-white px-5 py-5 text-left text-xs font-bold tracking-wide text-ink-500 uppercase">Plan</th>
                             @foreach ($plans as $plan)
-                                <th scope="col" class="px-4 py-5 text-center {{ $plan['key'] === 'starter' ? 'bg-brand-50/70' : '' }}">
+                                <th scope="col" class="px-4 py-5 text-center {{ $plan['key'] === 'starter' ? 'bg-lemon-50' : '' }}">
                                     <span class="block text-base font-extrabold text-ink-900">{{ $plan['name'] }}</span>
                                     <span class="mt-0.5 block text-xs font-semibold text-ink-500">{{ $plan['price'] > 0 ? Plans::money($plan['price']) . '/month' : 'Free' }}</span>
                                 </th>
@@ -236,7 +236,7 @@
                                 <tr>
                                     <th scope="row" class="bg-white px-5 py-3.5 text-left font-semibold text-ink-800">{{ $label }}</th>
                                     @foreach ($plans as $plan)
-                                        <td class="px-4 py-3.5 text-center text-ink-700 {{ $plan['key'] === 'starter' ? 'bg-brand-50/40' : '' }}">{!! $value($plan) !!}</td>
+                                        <td class="px-4 py-3.5 text-center text-ink-700 {{ $plan['key'] === 'starter' ? 'bg-lemon-50/60' : '' }}">{!! $value($plan) !!}</td>
                                     @endforeach
                                 </tr>
                             @endforeach
@@ -244,7 +244,7 @@
                     @endforeach
                 </table>
             </div>
-            <p class="mt-4 text-center text-xs text-ink-500">Webinar time: {{ $offer }}, on either plan, for webinars with more people than the plan holds; they show no Meetly mark. Live streaming needs a Windows computer with Meetly Streamer.</p>
+            <p class="mt-4 text-center text-xs text-ink-500">Webinar time: {{ $offer }}, on either plan, for webinars with more people than the plan holds; they show no LemonJuice mark. Live streaming needs a Windows computer with LemonJuice Streamer.</p>
         </div>
     </section>
 

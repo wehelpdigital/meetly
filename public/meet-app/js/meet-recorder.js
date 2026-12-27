@@ -255,14 +255,14 @@
         const name = 'meetly-check-' + Date.now() + '.txt';
         const fh = await dir.getFileHandle(name, { create: true });
         const w = await fh.createWritable();
-        await w.write('Meetly checks that recordings can be saved here. This file deletes itself.');
+        await w.write('LemonJuice checks that recordings can be saved here. This file deletes itself.');
         await w.close();
         await dir.removeEntry(name).catch(() => null);
     }
 
     function folderError(e, dir) {
         const why = e && e.name === 'NotAllowedError' ? 'the browser did not allow it' : e && e.name === 'QuotaExceededError' ? 'the disk is full' : (e && e.message) || 'it refused';
-        return new Error('Meetly cannot save in “' + (dir ? dir.name : 'that folder') + '”: ' + why + '.');
+        return new Error('LemonJuice cannot save in “' + (dir ? dir.name : 'that folder') + '”: ' + why + '.');
     }
 
     Folder.saved = async function () {
@@ -292,7 +292,7 @@
 
     /** The folder chosen before (needs a click when the browser asks again); checked like a new one. */
     Folder.use = async function (dir) {
-        if (!(await permitted(dir, true))) throw new Error('Meetly was not allowed to save in “' + dir.name + '”. Choose the folder again.');
+        if (!(await permitted(dir, true))) throw new Error('LemonJuice was not allowed to save in “' + dir.name + '”. Choose the folder again.');
         try {
             await writeTest(dir);
         } catch (e) {
@@ -347,7 +347,7 @@
         const dir = await dirOf(info);
         if (!dir) return null;
         if (!(await permitted(dir, false))) {
-            const err = new Error('Meetly needs your permission to open the folder “' + dir.name + '” again: press the button again and allow it.');
+            const err = new Error('LemonJuice needs your permission to open the folder “' + dir.name + '” again: press the button again and allow it.');
             err.permission = true;
             throw err;
         }
@@ -531,7 +531,7 @@
     /** opts: {quality: 720|1080, title?, folder?: the folder handle chosen for it (Folder.choose / Folder.use)} */
     Rec.start = async function (opts) {
         if (Rec.state !== 'idle') return;
-        if (!Rec.available()) throw new Error('Recording works in Chrome or Edge on a computer, for the meeting’s host (signed in to Meetly).');
+        if (!Rec.available()) throw new Error('Recording works in Chrome or Edge on a computer, for the meeting’s host (signed in to LemonJuice).');
         opts = opts || {};
         Rec.state = 'starting';
         Meet.emit('rec-state', Rec.state);
@@ -996,7 +996,7 @@
             const dir = await dirOf(info);
             if (!dir) throw new Error('this browser no longer knows the folder; choose it again');
             if (!(await permitted(dir, false))) {
-                const err = new Error('Meetly needs your permission to write in “' + dir.name + '” again');
+                const err = new Error('LemonJuice needs your permission to write in “' + dir.name + '” again');
                 err.permission = true;
                 throw err;
             }

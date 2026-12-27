@@ -115,7 +115,7 @@
                 {{-- The browser asks before the page may look in the recordings' folder --}}
                 <div x-show="asking.length" x-cloak class="flex flex-col gap-3 rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-100 sm:flex-row sm:items-center" data-files-ask>
                     <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-brand-700 ring-1 ring-brand-100"><x-lucide-folder-lock class="size-5" /></span>
-                    <p class="flex-1 text-sm text-ink-700"><strong class="text-ink-900">Show your recordings here.</strong> Your browser needs your OK before Meetly can look in “<span x-text="asking.length ? asking[0].name : ''"></span>” on this computer. Then each recording shows a picture, and a missing file is marked. Nothing is uploaded.</p>
+                    <p class="flex-1 text-sm text-ink-700"><strong class="text-ink-900">Show your recordings here.</strong> Your browser needs your OK before LemonJuice can look in “<span x-text="asking.length ? asking[0].name : ''"></span>” on this computer. Then each recording shows a picture, and a missing file is marked. Nothing is uploaded.</p>
                     <button type="button" class="btn btn-primary btn-sm shrink-0" x-on:click="allowFiles()" data-files-allow><x-lucide-folder-open class="size-4" /> Allow</button>
                 </div>
 

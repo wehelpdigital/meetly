@@ -26,7 +26,7 @@ class AdminsController extends Controller
         $data = $request->validateWithBag('grant', ['email' => ['required', 'email', 'max:190']]);
         $user = User::query()->where('email', mb_strtolower(trim($data['email'])))->first();
         if (! $user) {
-            return back()->withInput()->withErrors(['email' => 'No Meetly account uses that e-mail. They need to sign up first.'], 'grant');
+            return back()->withInput()->withErrors(['email' => 'No LemonJuice account uses that e-mail. They need to sign up first.'], 'grant');
         }
 
         try {

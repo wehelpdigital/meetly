@@ -1,7 +1,7 @@
 @php
     use App\Support\Plans;
 @endphp
-<x-layouts.admin title="Clients" heading="Clients" subheading="Every Meetly account. Open one to see its plan, webinar time and usage, and to help them.">
+<x-layouts.admin title="Clients" heading="Clients" subheading="Every LemonJuice account. Open one to see its plan, webinar time and usage, and to help them.">
     <x-ui.card class="mb-6">
         <form method="GET" action="{{ route('admin.clients.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))_auto]">
             <div>

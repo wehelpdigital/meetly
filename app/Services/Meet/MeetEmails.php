@@ -226,7 +226,7 @@ final class MeetEmails
             'calendar_link' => $start && $registration?->token ? route('room.registered.ics', ['code' => $room->code, 'token' => $registration->token]) : '',
             'google_calendar_link' => $start ? MeetTime::googleUrl((string) $room->title, $start, $length, 'Join: '.$joinUrl, $joinUrl, $repeats ? MeetRepeats::rrule(MeetRepeats::rule($room), $start) : null) : '',
             'host_name' => (string) ($owner?->name ?? ''),
-            'brand_name' => (string) (($owner?->brandSettings()['name'] ?? null) ?: ($owner?->name ?? 'Meetly')),
+            'brand_name' => (string) (($owner?->brandSettings()['name'] ?? null) ?: ($owner?->name ?? 'LemonJuice')),
         ];
         $answers = (array) ($registration?->answers ?? []);
         foreach (MeetJoinForms::questions(MeetJoinForms::config($room)['fields']) as $question) {

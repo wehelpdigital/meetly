@@ -15,7 +15,7 @@ You asked for this during **{{ $title }}**. Here it is:
 <x-mail::panel>
 **{{ $name }}**@if ($price) · **{{ $price }}**@endif
 @if ($price && $oldPrice)
- <s style="color:#8a8fb0;">{{ $oldPrice }}</s>@if ($off) <span style="display:inline-block;padding:1px 7px;border-radius:9px;background:#fde047;color:#0f1024;font-weight:700;">−{{ $off }}%</span>@endif
+ <s style="color:#97947f;">{{ $oldPrice }}</s>@if ($off) <span style="display:inline-block;padding:1px 7px;border-radius:9px;background:#ffd43b;color:#1c1d16;font-weight:700;">−{{ $off }}%</span>@endif
 @endif
 @if ($description)
 <br>{{ $description }}

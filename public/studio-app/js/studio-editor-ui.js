@@ -758,7 +758,7 @@
                     + '<h3>Where</h3><div class="ed-where">' + ic('folder') + '<span>' + (folder ? 'The folder “<b>' + esc(folder.name) + '</b>”' : 'Your <b>Downloads</b>') + '</span>' + (canFolder ? '<button type="button" class="ed-btn is-small" data-a="folder">' + (folder ? 'Another folder' : 'Choose a folder') + '</button>' : '') + '</div>'
                     + (C.drive ? '<label class="ed-check"><input type="checkbox" id="edCloud"' + (o.cloud ? ' checked' : '') + '> Put a copy in my ' + esc(C.drive.name) + ' too</label>' : '')
                     + '<p class="ed-hint">A new MP4 is made (about ' + Studio.bytes(bytes) + '); your original stays as it is. Keep this tab open until it is done.</p>'
-                    + (C.watermark ? '<p class="ed-hint" data-mark>' + ic('info') + '<span>On the ' + esc(C.plan) + ' plan, saved videos carry a small “Made with Meetly” mark.' + (C.routes.upgrade ? ' <a href="' + esc(C.routes.upgrade) + '" target="_blank" rel="noopener">Upgrade to remove it</a>.' : '') + '</span></p>' : '')
+                    + (C.watermark ? '<p class="ed-hint" data-mark>' + ic('info') + '<span>On the ' + esc(C.plan) + ' plan, saved videos carry a small “Made with LemonJuice” mark.' + (C.routes.upgrade ? ' <a href="' + esc(C.routes.upgrade) + '" target="_blank" rel="noopener">Upgrade to remove it</a>.' : '') + '</span></p>' : '')
                     + '<div class="ed-acts"><button type="button" class="ed-btn" data-a="sound" title="An M4A with only the sound">' + ic('audio-lines') + 'Only the sound</button><button type="button" class="ed-btn" data-a="parts" title="Auto cut: parts for Shorts, Reels or TikTok, cut at pauses, with your bumper before and after each">' + ic('scissors-line-dashed') + 'In parts</button><button type="button" class="ed-btn" data-a="aiclips" title="AI clips: the AI picks the best moments for Shorts, Reels or TikTok, each saved tall with your bumpers">' + ic('sparkles') + 'AI clips</button><span class="sp"></span><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-a="go" autofocus>' + ic('download') + 'Save video</button></div>';
             };
             const keepForm = () => {
@@ -774,7 +774,7 @@
                 let target = null;
                 if (folder) {
                     if (await allowed(folder, 'readwrite')) target = { dir: folder };
-                    else return ui.toast('error', 'The browser did not let Meetly write in “' + folder.name + '”. Choose the folder again, or allow it.');
+                    else return ui.toast('error', 'The browser did not let LemonJuice write in “' + folder.name + '”. Choose the folder again, or allow it.');
                 }
                 const r = span(), s = sizes[o.size], signal = (stopper = { aborted: false });
                 busy = E.busy = true;
@@ -819,7 +819,7 @@
                     + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div><div id="edTube"></div><div id="edFb"></div><div id="edOnline"></div></div><div class="ed-acts">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(driveName()) + '</button>' : '')
                     + (tube ? '<button type="button" class="ed-btn" data-a="youtube" title="Upload it to your own YouTube channel">' + ic('youtube') + 'Upload to YouTube</button>' : '')
                     + (book ? '<button type="button" class="ed-btn" data-a="facebook" title="Post it on your own Facebook Page, now or later">' + ic('facebook') + 'Post to Facebook</button>' : '')
-                    + (online ? '<button type="button" class="ed-btn" data-a="online" title="Upload it to your Meetly storage and get a link anyone can watch it at">' + ic('globe') + 'Also put it online</button>' : '') + '<span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
+                    + (online ? '<button type="button" class="ed-btn" data-a="online" title="Upload it to your LemonJuice storage and get a link anyone can watch it at">' + ic('globe') + 'Also put it online</button>' : '') + '<span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
                 const v = box.querySelector('video');
                 if (v) v.src = URL.createObjectURL(got.file);
                 d.addEventListener('close', () => v && URL.revokeObjectURL(v.src));
@@ -1002,7 +1002,7 @@
                         + '<label class="ed-row is-tall">Description<textarea id="edFbText" maxlength="5000" rows="3" placeholder="What your followers read with it (optional)"></textarea></label>'
                         + whenRows('edFb', 'Facebook puts it on your Page at that time (10 minutes to 30 days from now),')
                         + thumbRow('edFb')
-                        + '<p class="ed-hint">' + ic('info') + '<span>The video goes to Facebook through Meetly, piece by piece. Meetly keeps none of it.</span></p>'
+                        + '<p class="ed-hint">' + ic('info') + '<span>The video goes to Facebook through LemonJuice, piece by piece. LemonJuice keeps none of it.</span></p>'
                         + '<div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn is-main" data-a="fb-go">' + ic('send') + '<span>Post</span></button></div></div>';
                     wireWhen(say, 'edFb', (on) => (say.querySelector('[data-a="fb-go"] span').textContent = on ? 'Schedule' : 'Post'));
                     say.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -1244,7 +1244,7 @@
     function boot() {
         const small = Math.min(screen.width, screen.height) < 700 && matchMedia('(pointer: coarse)').matches;
         if (small) {
-            $('ed').innerHTML = '<div class="ed-phone">' + ic('monitor') + '<h1>The video editor needs a computer</h1><p>Editing needs a big screen, a mouse and a strong browser. Open Meetly on a laptop or desktop in Chrome or Edge, the one your recordings are on.</p><a class="ed-btn is-main" href="' + esc(C.routes.back) + '">Back to Recordings</a></div>';
+            $('ed').innerHTML = '<div class="ed-phone">' + ic('monitor') + '<h1>The video editor needs a computer</h1><p>Editing needs a big screen, a mouse and a strong browser. Open LemonJuice on a laptop or desktop in Chrome or Edge, the one your recordings are on.</p><a class="ed-btn is-main" href="' + esc(C.routes.back) + '">Back to Recordings</a></div>';
             return;
         }
         build();

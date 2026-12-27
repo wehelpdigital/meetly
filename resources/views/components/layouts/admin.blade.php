@@ -15,20 +15,20 @@
     $initials = collect(explode(' ', trim($admin->name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
 @endphp
 <!DOCTYPE html>
-<html lang="en-PH" class="h-full bg-ink-50">
+<html lang="en-PH" class="h-full bg-cream">
 <head>
     @include('partials.head')
-    <x-seo :title="$title . ' · Meetly admin'" noindex />
+    <x-seo :title="$title . ' · LemonJuice.io admin'" noindex />
     {{ $head ?? '' }}
 </head>
-<body class="min-h-full bg-ink-50" x-data="{ menu: false }" x-on:keydown.escape.window="menu = false">
+<body class="min-h-full bg-cream" x-data="{ menu: false }" x-on:keydown.escape.window="menu = false">
     <div class="min-h-full">
         {{-- Sidebar: fixed on desktop, a drawer on phones and tablets --}}
         <div x-show="menu" x-cloak x-transition.opacity class="fixed inset-0 z-40 bg-ink-950/60 backdrop-blur-sm lg:hidden" x-on:click="menu = false"></div>
         <aside id="admin-nav" class="fixed inset-y-0 left-0 z-50 flex w-72 -translate-x-full flex-col bg-ink-900 text-white transition-transform duration-200 lg:z-30 lg:w-64 lg:translate-x-0"
             :class="menu && 'translate-x-0'" aria-label="Admin">
             <div class="flex h-16 items-center justify-between gap-2 px-5">
-                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 rounded-lg" aria-label="Meetly admin home">
+                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 rounded-lg" aria-label="LemonJuice.io admin home">
                     <x-brand.logo dark size="size-8" text="text-xl" />
                     <span class="rounded-full bg-accent-500 px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase">Admin</span>
                 </a>
@@ -38,15 +38,15 @@
                 @foreach ($nav as [$label, $route, $icon, $patterns])
                     @php($active = request()->routeIs(...$patterns))
                     <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ $active ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/5 hover:text-white' }}">
-                        <x-dynamic-component :component="'lucide-' . $icon" class="size-5 {{ $active ? 'text-brand-300' : 'text-white/45 group-hover:text-white/80' }}" />
+                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ $active ? 'bg-lemon-400 text-ink-950' : 'text-white/65 hover:bg-white/5 hover:text-white' }}">
+                        <x-dynamic-component :component="'lucide-' . $icon" class="size-5 {{ $active ? 'text-ink-950' : 'text-white/45 group-hover:text-lemon-300' }}" />
                         {{ $label }}
                     </a>
                 @endforeach
             </nav>
             <div class="m-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
                 <div class="flex items-center gap-3">
-                    <span class="grid size-9 shrink-0 place-items-center rounded-full bg-brand-500 text-sm font-bold">{{ $initials }}</span>
+                    <span class="grid size-9 shrink-0 place-items-center rounded-full bg-lemon-400 text-sm font-bold text-ink-950">{{ $initials }}</span>
                     <div class="min-w-0">
                         <p class="truncate text-sm font-bold">{{ $admin->name }}</p>
                         <p class="truncate text-xs text-white/55">{{ $admin->email }}</p>

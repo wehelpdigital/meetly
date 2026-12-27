@@ -1,25 +1,25 @@
 <x-layouts.marketing
-    title="Privacy Policy · Meetly"
-    description="How Meetly collects, uses and protects your information: your account, meetings, recordings and GCash or PayPal payments. Plain language."
+    title="Privacy Policy · LemonJuice.io"
+    description="How LemonJuice.io collects, uses and protects your information: your account, meetings, recordings and GCash or PayPal payments. Plain language."
     :canonical="route('privacy')"
     :schema="$schema">
 
     <x-marketing.legal title="Privacy policy" crumb="Privacy" :updated="$updated"
-        lead="This policy explains what information Meetly collects, why, and the choices you have. We have tried to keep it short and in plain language."
+        lead="This policy explains what information LemonJuice.io collects, why, and the choices you have. We have tried to keep it short and in plain language."
         :toc="['who' => 'Who we are', 'collect' => 'What we collect', 'use' => 'How we use it', 'recordings' => 'Recordings', 'streaming' => 'Live streaming', 'share' => 'Who we share it with', 'keep' => 'How long we keep it', 'rights' => 'Your rights', 'cookies' => 'Cookies', 'security' => 'Security', 'children' => 'Children', 'changes' => 'Changes', 'contact' => 'Contact']">
 
         <h2 id="who">Who we are</h2>
-        <p>Meetly is a video meeting service operated by <strong>Dragon Scale Web Company</strong> in the Philippines ("we", "us"). We are responsible for the personal information described here. We handle it in line with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).</p>
+        <p>LemonJuice.io is a video meeting service operated by <strong>Dragon Scale Web Company</strong> in the Philippines ("we", "us"). We are responsible for the personal information described here. We handle it in line with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173).</p>
 
         <h2 id="collect">What we collect</h2>
         <h3>Information you give us</h3>
         <ul>
             <li><strong>Account details:</strong> your name, e-mail address, password (stored only as a secure hash) and, if you add them, a phone number, a profile picture and brand settings such as a logo.</li>
             <li><strong>Payment details:</strong> when you pay with GCash, the receipt you upload, the reference number, and the sender's number and name. When you pay with PayPal, PayPal tells us whether the payment went through. We never see or store your card or PayPal password.</li>
-            <li><strong>Platforms you connect for live streaming</strong> (only if you use it): the ID and secret of your own Facebook app or Google project, the access Facebook or Google then gives Meetly, the names, pictures and IDs of the Pages or channels you allow, and stream keys you paste.</li>
+            <li><strong>Platforms you connect for live streaming</strong> (only if you use it): the ID and secret of your own Facebook app or Google project, the access Facebook or Google then gives LemonJuice.io, the names, pictures and IDs of the Pages or channels you allow, and stream keys you paste.</li>
             <li><strong>Messages to us:</strong> what you write when you contact support, and your e-mail address so we can reply.</li>
         </ul>
-        <h3>Information created when you use Meetly</h3>
+        <h3>Information created when you use LemonJuice.io</h3>
         <ul>
             <li><strong>Meetings:</strong> meeting titles, times, how long they ran, how many people joined and the type of room used. Guests may enter a display name when they join.</li>
             <li><strong>Recordings:</strong> a short note of each recording the host makes, such as its title, meeting, date and length. The video itself stays on the host's computer (see below).</li>
@@ -31,27 +31,27 @@
 
         <h2 id="use">How we use it</h2>
         <ul>
-            <li>To run Meetly: create your account, host your meetings, store your library and apply your plan.</li>
+            <li>To run LemonJuice.io: create your account, host your meetings, store your library and apply your plan.</li>
             <li>To process payments and keep billing records, including checking GCash receipts.</li>
             <li>To answer your questions and send important service messages (for example, about your account or a payment).</li>
-            <li>To keep Meetly safe: preventing abuse, fraud and spam, and fixing problems.</li>
-            <li>To improve Meetly using overall usage figures.</li>
+            <li>To keep LemonJuice.io safe: preventing abuse, fraud and spam, and fixing problems.</li>
+            <li>To improve LemonJuice.io using overall usage figures.</li>
         </ul>
         <p>We do not sell your personal information, and we do not use your meetings or files to advertise to you.</p>
 
         <h2 id="recordings">Recordings</h2>
-        <p>Recordings are made in the host's browser and saved on the host's own computer, in a folder they choose (browsers that cannot save to a folder download the file instead). Meetly does not upload recordings to its servers, keep a copy or send them to anyone. It keeps only a short note of each one (such as its title, meeting, date and length) in the host's account, so the Recordings page can list it.</p>
-        <p>A host can also connect their own Google Drive or Dropbox (Settings › Recordings). The host's browser then sends a copy of each recording there, straight from their computer: it does not pass through our servers. For this we keep, encrypted, Meetly's access to that Google Drive or Dropbox, which reaches only the files Meetly saves there (Google Drive) or Meetly's own folder (Dropbox), along with the account's name and e-mail address and each copy's file name and link. The host can switch saving off or disconnect at any time; copies already saved stay in their Google Drive or Dropbox, under Google's or Dropbox's own terms and privacy policy.</p>
-        <p>The video editor works the same way. It opens videos from the person's own computer, edits them in the browser and saves the finished video back to that computer; nothing is uploaded to Meetly. An unfinished edit is kept in that browser, on that computer only. If the person chooses, their browser sends a finished video to their connected Google Drive or Dropbox, as described above.</p>
-        <p id="ai-clips">On paid plans, <strong>AI clips</strong> in the video editor finds the moments of a video that work as short clips. What is said is turned into words on the person's own computer; the sound and the video stay there. Only those words, with their times, and a few small pictures of the video (one every 30 seconds) are sent through Meetly to an AI provider, Anthropic (Claude) or Google (Gemini), which answers with the clips it suggests, their titles and captions. Meetly keeps no copy of the words or pictures, only how many minutes of video were read, for the plan's monthly limit. The AI providers handle them under their own terms for business customers and may keep them for a limited time for safety. The program that hears the words is downloaded once into the person's browser from Hugging Face, and the software that runs it from jsDelivr, a public service that delivers open-source software.</p>
-        <p>Recordings that were uploaded to Meetly before recordings stayed on the host's computer remain private in the owner's library until the owner deletes them. Hosts must tell participants when a meeting is being recorded and get any consent the law requires.</p>
+        <p>Recordings are made in the host's browser and saved on the host's own computer, in a folder they choose (browsers that cannot save to a folder download the file instead). LemonJuice.io does not upload recordings to its servers, keep a copy or send them to anyone. It keeps only a short note of each one (such as its title, meeting, date and length) in the host's account, so the Recordings page can list it.</p>
+        <p>A host can also connect their own Google Drive or Dropbox (Settings › Recordings). The host's browser then sends a copy of each recording there, straight from their computer: it does not pass through our servers. For this we keep, encrypted, LemonJuice.io's access to that Google Drive or Dropbox, which reaches only the files LemonJuice.io saves there (Google Drive) or LemonJuice.io's own folder (Dropbox), along with the account's name and e-mail address and each copy's file name and link. The host can switch saving off or disconnect at any time; copies already saved stay in their Google Drive or Dropbox, under Google's or Dropbox's own terms and privacy policy.</p>
+        <p>The video editor works the same way. It opens videos from the person's own computer, edits them in the browser and saves the finished video back to that computer; nothing is uploaded to LemonJuice.io. An unfinished edit is kept in that browser, on that computer only. If the person chooses, their browser sends a finished video to their connected Google Drive or Dropbox, as described above.</p>
+        <p id="ai-clips">On paid plans, <strong>AI clips</strong> in the video editor finds the moments of a video that work as short clips. What is said is turned into words on the person's own computer; the sound and the video stay there. Only those words, with their times, and a few small pictures of the video (one every 30 seconds) are sent through LemonJuice.io to an AI provider, Anthropic (Claude) or Google (Gemini), which answers with the clips it suggests, their titles and captions. LemonJuice.io keeps no copy of the words or pictures, only how many minutes of video were read, for the plan's monthly limit. The AI providers handle them under their own terms for business customers and may keep them for a limited time for safety. The program that hears the words is downloaded once into the person's browser from Hugging Face, and the software that runs it from jsDelivr, a public service that delivers open-source software.</p>
+        <p>Recordings that were uploaded to LemonJuice.io before recordings stayed on the host's computer remain private in the owner's library until the owner deletes them. Hosts must tell participants when a meeting is being recorded and get any consent the law requires.</p>
 
         <h2 id="streaming">Live streaming to other platforms</h2>
-        <p>A host can send a meeting live to platforms they choose, such as Facebook, YouTube or TikTok. Meetly Streamer, an app on the host's own Windows computer, sends the video straight from that computer to the platform. It does not pass through our servers and we keep no copy. Everyone in the meeting sees a “Live” sign while it runs. What is shown live, and what the platform does with it, then follows that platform's own terms and privacy policy.</p>
-        <p>We use your access to a Page or channel only to list it, start the live video you ask for and end it. We keep it, your app's secret and your stream keys encrypted, never show them again after you save them, and send a live video's stream key only to Meetly Streamer on the computer you connected. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including its Limited Use requirements. Meetly Streamer gives us the computer's name and whether it is ready, and nothing else about the computer.</p>
+        <p>A host can send a meeting live to platforms they choose, such as Facebook, YouTube or TikTok. LemonJuice.io Streamer, an app on the host's own Windows computer, sends the video straight from that computer to the platform. It does not pass through our servers and we keep no copy. Everyone in the meeting sees a “Live” sign while it runs. What is shown live, and what the platform does with it, then follows that platform's own terms and privacy policy.</p>
+        <p>We use your access to a Page or channel only to list it, start the live video you ask for and end it. We keep it, your app's secret and your stream keys encrypted, never show them again after you save them, and send a live video's stream key only to LemonJuice.io Streamer on the computer you connected. Our use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including its Limited Use requirements. LemonJuice.io Streamer gives us the computer's name and whether it is ready, and nothing else about the computer.</p>
 
         <h2 id="share">Who we share it with</h2>
-        <p>We share information only as needed to run Meetly, with service providers who work for us under agreements to protect it:</p>
+        <p>We share information only as needed to run LemonJuice.io, with service providers who work for us under agreements to protect it:</p>
         <ul>
             <li>cloud hosting and file storage providers, where your account and library are kept;</li>
             <li>network relay providers, for connections behind strict firewalls;</li>
@@ -69,16 +69,16 @@
         <p>Under the Data Privacy Act you may ask to be informed about, access, correct or delete your personal information, object to certain processing, and get a copy of your data. You can update most details yourself in Settings and delete your account there at any time. For anything else, contact us. You may also file a complaint with the National Privacy Commission.</p>
 
         <h2 id="cookies">Cookies</h2>
-        <p>Meetly uses a small number of cookies that are needed for the site to work: to keep you signed in, to protect forms against misuse, and to remember simple preferences. We do not use advertising cookies.</p>
+        <p>LemonJuice.io uses a small number of cookies that are needed for the site to work: to keep you signed in, to protect forms against misuse, and to remember simple preferences. We do not use advertising cookies.</p>
 
         <h2 id="security">Security</h2>
         <p>We use encrypted connections (HTTPS) across the site and the meeting room, store passwords only as secure hashes, and limit who on our team can access personal information. No service can promise perfect security, so please use a strong, unique password and keep it to yourself.</p>
 
         <h2 id="children">Children</h2>
-        <p>Meetly accounts are for people aged 18 and over, or younger people with the permission and supervision of a parent, guardian or school. Students may join meetings as guests when their teacher or school invites them.</p>
+        <p>LemonJuice.io accounts are for people aged 18 and over, or younger people with the permission and supervision of a parent, guardian or school. Students may join meetings as guests when their teacher or school invites them.</p>
 
         <h2 id="changes">Changes</h2>
-        <p>We may update this policy as Meetly grows. If the changes are significant, we will let you know in the app or by e-mail before they take effect. The date at the top shows the latest version.</p>
+        <p>We may update this policy as LemonJuice.io grows. If the changes are significant, we will let you know in the app or by e-mail before they take effect. The date at the top shows the latest version.</p>
 
         <h2 id="contact">Contact</h2>
         <p>Questions or requests about your privacy? E-mail <a href="mailto:{{ $supportEmail }}">{{ $supportEmail }}</a> or use our <a href="{{ route('contact') }}">contact form</a>.</p>

@@ -35,7 +35,7 @@
                     <x-lucide-badge-check class="mt-0.5 size-6 shrink-0 text-emerald-600" />
                     <div>
                         <h1 class="text-xl font-extrabold tracking-tight">This certificate is genuine</h1>
-                        <p class="mt-1 text-sm">It was given by {{ $issuer }} through Meetly.</p>
+                        <p class="mt-1 text-sm">It was given by {{ $issuer }} through LemonJuice.</p>
                     </div>
                 </div>
             @endif

@@ -100,7 +100,9 @@
                     <form method="POST" action="{{ route('settings.brand') }}" enctype="multipart/form-data" class="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]"
                         x-data="{ name: @js(old('brand_name', $brand['name'])), tagline: @js(old('tagline', $brand['tagline'])), primary: @js(old('primary', $brand['primary'])), accent: @js(old('accent', $brand['accent'])), logo: @js($logoUrl), removeLogo: false,
                             theme: @js(old('theme', $brand['theme'])), style: @js(old('page_style', $brand['pageStyle'])), joinPages: @js((bool) old('join_pages', $brand['joinPages'])), themes: @js(JoinBrand::THEMES), goodbye: @js(old('goodbye', $brand['goodbye'])),
-                            pick(key) { this.theme = key; this.primary = this.themes[key][1]; this.accent = this.themes[key][2]; } }"
+                            pick(key) { this.theme = key; this.primary = this.themes[key][1]; this.accent = this.themes[key][2]; },
+                            ink(hex) { const c = (hex || '').replace('#', ''); if (!/^[0-9a-fA-F]{6}$/.test(c)) return '#ffffff'; const l = [0, 2, 4].map((i) => { const v = parseInt(c.substr(i, 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] > 0.45 ? '#1c1d16' : '#ffffff'; },
+                            onWhite(hex) { return this.ink(hex) === '#ffffff' ? hex : '#1c1d16'; } }"
                         x-effect="if (theme !== 'custom' && themes[theme] && (themes[theme][1] !== primary.toUpperCase() || themes[theme][2] !== accent.toUpperCase())) theme = 'custom'">
                         @csrf @method('PUT')
                         <div class="space-y-5">
@@ -167,7 +169,7 @@
                                     <input type="checkbox" name="join_pages" value="1" class="checkbox mt-0.5" x-model="joinPages">
                                     <span class="text-sm">
                                         <span class="font-semibold text-ink-900">Use it on my join, registration and booking pages</span>
-                                        <span class="block text-ink-600">Guests see your logo and colours before they join, and in the e-mails Meetly sends them.</span>
+                                        <span class="block text-ink-600">Guests see your logo and colours before they join, and in the e-mails LemonJuice sends them.</span>
                                     </span>
                                 </label>
                                 <div class="mt-3 flex flex-wrap items-center gap-3 pl-7" x-show="joinPages">
@@ -184,35 +186,35 @@
                         <div>
                             <p class="field-label">Preview</p>
                             <div class="relative aspect-video overflow-hidden rounded-2xl bg-ink-900 ring-1 ring-ink-200">
-                                <div class="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,#3b2f8f,#0f1024_70%)]"></div>
+                                <div class="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,#4a4834,#15160f_70%)]"></div>
                                 <div class="absolute inset-0 grid place-items-center"><div class="grid size-24 place-items-center rounded-full bg-white/10 text-white/70 ring-1 ring-white/15"><x-lucide-user-round class="size-12" /></div></div>
                                 <template x-if="logo && !removeLogo"><img :src="logo" alt="Your logo" class="absolute top-3 right-3 h-8 max-w-24 object-contain drop-shadow"></template>
                                 <div class="absolute bottom-4 left-4 max-w-[85%] overflow-hidden rounded-lg shadow-lift">
-                                    <div class="px-3 py-1.5 text-sm font-bold text-white" :style="`background:${primary}`" x-text="name || 'Your name'"></div>
-                                    <div class="px-3 py-1 text-xs font-semibold text-white" :style="`background:${accent}`" x-show="tagline" x-text="tagline"></div>
+                                    <div class="px-3 py-1.5 text-sm font-bold" :style="`background:${primary};color:${ink(primary)}`" x-text="name || 'Your name'"></div>
+                                    <div class="px-3 py-1 text-xs font-semibold" :style="`background:${accent};color:${ink(accent)}`" x-show="tagline" x-text="tagline"></div>
                                 </div>
                             </div>
                             <p class="mt-2 text-xs text-ink-500">Name tag and logo bug as people see them in your meeting.</p>
 
                             <p class="field-label mt-6">Join page</p>
-                            <div class="overflow-hidden rounded-2xl ring-1 ring-ink-200" :style="style === 'dark' ? 'background:#090a1a' : (style === 'brand' ? `background:${primary}` : 'background:#f4f4fb')">
+                            <div class="overflow-hidden rounded-2xl ring-1 ring-ink-200" :style="style === 'dark' ? 'background:#0e0f0a' : (style === 'brand' ? `background:${primary}` : 'background:#f8f8f2')">
                                 <div class="flex items-center justify-center gap-2 pt-4">
                                     <template x-if="logo && !removeLogo"><img :src="logo" alt="" class="h-6 max-w-20 object-contain"></template>
-                                    <span class="text-xs font-extrabold" :class="style === 'light' ? 'text-ink-900' : 'text-white'" x-text="name || 'Your brand'"></span>
+                                    <span class="text-xs font-extrabold" :class="style === 'light' ? 'text-ink-900' : (style === 'brand' ? '' : 'text-white')" :style="style === 'brand' ? `color:${ink(primary)}` : ''" x-text="name || 'Your brand'"></span>
                                 </div>
                                 <div class="m-4 rounded-xl bg-white p-3 shadow-soft">
                                     <div class="h-1 rounded-full" :style="`background:${primary}`"></div>
-                                    <p class="mt-2 text-[11px] font-bold uppercase" :style="`color:${primary}`">Register for the webinar</p>
+                                    <p class="mt-2 text-[11px] font-bold uppercase" :style="`color:${onWhite(primary)}`">Register for the webinar</p>
                                     <div class="mt-2 h-2 w-3/4 rounded bg-ink-100"></div>
                                     <div class="mt-1.5 h-2 w-1/2 rounded bg-ink-100"></div>
-                                    <div class="mt-3 rounded-lg py-1.5 text-center text-[11px] font-bold text-white" :style="`background:${primary}`">Register</div>
+                                    <div class="mt-3 rounded-lg py-1.5 text-center text-[11px] font-bold" :style="`background:${primary};color:${ink(primary)}`">Register</div>
                                 </div>
                             </div>
 
                             <p class="field-label mt-6">Goodbye screen</p>
-                            <div class="rounded-2xl bg-[#090a1a] px-4 py-7 text-center ring-1 ring-ink-200" data-goodbye-preview>
+                            <div class="rounded-2xl bg-[#0e0f0a] px-4 py-7 text-center ring-1 ring-ink-200" data-goodbye-preview>
                                 <template x-if="goodbye === 'logo' && logo && !removeLogo"><img :src="logo" alt="Your logo" class="mx-auto mb-3 max-h-14 max-w-36 object-contain"></template>
-                                <div x-show="!(goodbye === 'logo' && logo && !removeLogo)" class="mx-auto mb-3 grid size-12 place-items-center rounded-2xl" :style="joinPages ? `background:color-mix(in srgb, ${primary} 24%, transparent);color:color-mix(in srgb, ${primary} 45%, #fff)` : 'background:rgba(110,91,255,.18);color:#b3a8ff'">
+                                <div x-show="!(goodbye === 'logo' && logo && !removeLogo)" class="mx-auto mb-3 grid size-12 place-items-center rounded-2xl" :style="joinPages ? `background:color-mix(in srgb, ${primary} 24%, transparent);color:color-mix(in srgb, ${primary} 45%, #fff)` : 'background:rgba(255,212,59,.18);color:#ffd43b'">
                                     @foreach (JoinBrand::GOODBYE_ICONS as $iconKey => [$iconName, $iconSvg])
                                         <x-dynamic-component :component="'lucide-'.$iconSvg" class="size-6" aria-hidden="true" x-show="(goodbye === 'logo' ? 'door' : goodbye) === '{{ $iconKey }}'" />
                                     @endforeach
@@ -232,7 +234,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <h2 class="text-lg font-bold text-ink-900">Banned words</h2>
                         @if ($bannedStarter)
-                            <span class="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">Meetly’s starter list</span>
+                            <span class="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">LemonJuice’s starter list</span>
                         @endif
                     </div>
                     <p class="mt-1 text-sm text-ink-600">In all your meetings and webinars these words are covered in the chat (<span class="font-mono">****</span>), and Facebook or YouTube comments with them stay off the screen and out of the chat.</p>

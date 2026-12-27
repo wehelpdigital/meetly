@@ -56,7 +56,7 @@ class StreamingController extends Controller
         }
         $this->licenses->renew($request->user());
 
-        return $this->back('app')->with('success', 'New licence code ready. Type it in Meetly Streamer.');
+        return $this->back('app')->with('success', 'New licence code ready. Type it in LemonJuice Streamer.');
     }
 
     public function disconnectComputer(Request $request): RedirectResponse
@@ -197,7 +197,7 @@ class StreamingController extends Controller
         $row = StreamDestination::where('user_id', $request->user()->id)->findOrFail($destination);
         $row->delete();
 
-        return $this->back($row->platform)->with('success', '“'.$row->name.'” was removed from Meetly.');
+        return $this->back($row->platform)->with('success', '“'.$row->name.'” was removed from LemonJuice.');
     }
 
     // ------------------------------------------------------------------

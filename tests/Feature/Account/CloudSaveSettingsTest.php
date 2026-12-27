@@ -71,7 +71,7 @@ class CloudSaveSettingsTest extends TestCase
             [$drive->provider, $drive->account_email, $drive->account_name, $drive->folder_id, $drive->access_token, $drive->refresh_token, $drive->auto_save]);
         $this->assertNotSame('1//lasting', DB::table('cloud_drives')->value('refresh_token'), 'The token is kept encrypted.');
         Http::assertSent(fn (Request $r) => $r->url() === 'https://oauth2.googleapis.com/token' && $r['client_secret'] === 'the-secret' && $r['code'] === 'the-code' && $r['redirect_uri'] === route('cloud.callback', 'google'));
-        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), 'drive/v3/files') && $r['name'] === 'Meetly recordings' && $r['mimeType'] === 'application/vnd.google-apps.folder');
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_contains($r->url(), 'drive/v3/files') && $r['name'] === 'LemonJuice recordings' && $r['mimeType'] === 'application/vnd.google-apps.folder');
     }
 
     public function test_google_without_the_permission_to_save_connects_nothing(): void

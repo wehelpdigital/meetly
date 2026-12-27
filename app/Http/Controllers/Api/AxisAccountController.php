@@ -34,7 +34,7 @@ class AxisAccountController extends Controller
     {
         $user = User::findByAxisRef($ref);
         if (! $user) {
-            return response()->json(['message' => 'No Meetly account has the ref "'.$ref.'".'], 404);
+            return response()->json(['message' => 'No LemonJuice account has the ref "'.$ref.'".'], 404);
         }
 
         $validator = Validator::make($request->all(), [

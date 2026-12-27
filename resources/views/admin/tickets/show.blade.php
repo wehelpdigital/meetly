@@ -28,8 +28,8 @@
                         @php($staff = ($message['author'] ?? '') === 'staff')
                         <li class="rounded-2xl p-5 ring-1 {{ $staff ? 'bg-brand-50 ring-brand-100 sm:ml-10' : 'bg-white shadow-soft ring-ink-100' }}">
                             <p class="text-sm">
-                                <span class="font-bold text-ink-900">{{ $message['name'] ?? ($staff ? 'Meetly support' : $ticket['name']) }}</span>
-                                @if ($staff)<x-ui.badge color="brand">Staff{{ ($message['via'] ?? '') === 'meetly' ? ' · Meetly admin' : ' · DS AXIS' }}</x-ui.badge>@endif
+                                <span class="font-bold text-ink-900">{{ $message['name'] ?? ($staff ? 'LemonJuice support' : $ticket['name']) }}</span>
+                                @if ($staff)<x-ui.badge color="brand">Staff{{ ($message['via'] ?? '') === 'meetly' ? ' · LemonJuice admin' : ' · DS AXIS' }}</x-ui.badge>@endif
                                 <span class="text-ink-500">· {{ $when($message['createdAt'] ?? null) }}</span>
                             </p>
                             <div class="mt-2 text-sm whitespace-pre-line break-words text-ink-800">{{ $message['body'] ?? '' }}</div>
@@ -58,7 +58,7 @@
                     <dl class="mt-3 space-y-3 text-sm">
                         <div><dt class="text-xs text-ink-500">Name</dt><dd class="font-semibold text-ink-900">{{ $ticket['name'] ?? '' }}</dd></div>
                         <div><dt class="text-xs text-ink-500">E-mail</dt><dd class="font-semibold break-all text-ink-900">{{ $ticket['email'] ?? '' }}</dd></div>
-                        <div><dt class="text-xs text-ink-500">Meetly account</dt><dd class="font-semibold text-ink-900">
+                        <div><dt class="text-xs text-ink-500">LemonJuice account</dt><dd class="font-semibold text-ink-900">
                             @if ($customer)<a href="{{ route('admin.clients.show', $customer) }}" class="text-brand-700 hover:underline">{{ $customer->name }}</a> · {{ $customer->currentPlan()['name'] }}
                             @else Not signed in (website form) @endif
                         </dd></div>
