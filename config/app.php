@@ -11,9 +11,14 @@ return [
     | framework needs to place the application's name in a notification or
     | other UI elements where an application name needs to be displayed.
     |
+    | It does not read APP_NAME: Laravel Cloud sets APP_NAME to the Cloud
+    | application's name ("meetly"), and the session cookie, cache prefix and
+    | redis prefix are built from APP_NAME, so changing that would sign
+    | everyone out. The name people see is the brand, LemonJuice.io.
+    |
     */
 
-    'name' => env('APP_NAME', 'LemonJuice.io'),
+    'name' => env('APP_BRAND_NAME', 'LemonJuice.io'),
 
     /*
     |--------------------------------------------------------------------------
