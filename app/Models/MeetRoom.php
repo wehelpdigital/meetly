@@ -41,6 +41,9 @@ use Illuminate\Support\Str;
  * is the date before it, for the e-mails after the meeting.
  *
  * certificates: who gets a certificate of attendance once a session ends (App\Services\Certificates\Certificates).
+ *
+ * crm: whether the people who register or come in are kept in the owner's contacts, with which tags and fields
+ * (App\Services\Crm\Crm; nothing set: they are, tagged with the room's title).
  */
 class MeetRoom extends MeetModel
 {
@@ -83,7 +86,7 @@ class MeetRoom extends MeetModel
         'seriesToken', 'lastActiveAt', 'delete_status', 'joinForm', 'reminders', 'remindersSent', 'emails', 'webhookUrl',
         'webhookSecret', 'webhookLog', 'bookingId', 'boardOn', 'boardOpId', 'webinarKind', 'videoMediaId', 'videoSeconds',
         'autopilot',
-        'repeatRule', 'previousAt', 'certificates',
+        'repeatRule', 'previousAt', 'certificates', 'crm',
     ];
 
     protected $hidden = ['passcode', 'webhookSecret'];
@@ -116,6 +119,7 @@ class MeetRoom extends MeetModel
             'repeatRule' => 'array',
             'previousAt' => 'datetime',
             'certificates' => 'array',
+            'crm' => 'array',
         ];
     }
 

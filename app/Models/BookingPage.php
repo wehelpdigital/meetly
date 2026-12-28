@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *                 which also reminds the host
  *   questions     {phone: off|optional|required, fields: [...]} in the join form's format (MeetJoinForms)
  *   webhookUrl    copied with its secret to each booked meeting (booking.created, booking.cancelled, participant.joined)
+ *   crm           whether bookers are kept in the host's contacts, with which tags and fields (App\Services\Crm\Crm);
+ *                 the meetings it books follow it
  */
 class BookingPage extends MeetModel
 {
@@ -57,7 +59,7 @@ class BookingPage extends MeetModel
     protected $fillable = [
         'usersId', 'slug', 'title', 'description', 'durationMinutes', 'timezone', 'availability', 'bufferMinutes',
         'minNoticeMinutes', 'maxDaysAhead', 'reminders', 'questions', 'redirectUrl', 'webhookUrl', 'webhookSecret',
-        'isActive', 'delete_status',
+        'isActive', 'delete_status', 'crm',
     ];
 
     protected $hidden = ['webhookSecret'];
@@ -74,6 +76,7 @@ class BookingPage extends MeetModel
             'reminders' => 'array',
             'questions' => 'array',
             'isActive' => 'boolean',
+            'crm' => 'array',
         ];
     }
 
