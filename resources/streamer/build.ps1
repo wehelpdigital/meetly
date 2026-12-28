@@ -1,6 +1,7 @@
 # Builds LemonJuice Streamer (the Windows app that sends a meeting live to Facebook, YouTube, TikTok...)
-# into public/downloads/MeetlyStreamer.exe, with the C# compiler that is part of Windows. The file keeps
-# its first name so copies already on people's computers update in place. The icon is app.ico
+# into public/downloads/windows/MeetlyStreamer.exe, with the C# compiler that is part of Windows. The file
+# keeps its first name so copies already on people's computers update in place. It moved out of downloads/
+# because Kaspersky's web check blocks that old address (the old address now redirects here). The icon is app.ico
 # (made by qa/brand-assets.mjs from the LemonJuice mark):
 #
 #   powershell -ExecutionPolicy Bypass -File resources/streamer/build.ps1
@@ -14,7 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = (Resolve-Path (Join-Path $here '..\..')).Path
-if (-not $Out) { $Out = Join-Path $root 'public\downloads\MeetlyStreamer.exe' }
+if (-not $Out) { $Out = Join-Path $root 'public\downloads\windows\MeetlyStreamer.exe' }
 New-Item -ItemType Directory -Force (Split-Path -Parent $Out) | Out-Null
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

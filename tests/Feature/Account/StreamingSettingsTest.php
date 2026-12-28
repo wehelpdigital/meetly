@@ -393,4 +393,11 @@ class StreamingSettingsTest extends TestCase
         $this->assertStringContainsString('public const string Version = "'.config('meetly.streaming.app_version').'";', $source);
         $this->assertFileExists(public_path(config('meetly.streaming.app_file')));
     }
+
+    public function test_the_old_download_address_sends_people_to_the_app(): void
+    {
+        $this->get('/downloads/MeetlyStreamer.exe')
+            ->assertStatus(301)
+            ->assertRedirect(url(config('meetly.streaming.app_file')));
+    }
 }

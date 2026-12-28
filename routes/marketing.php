@@ -29,3 +29,7 @@ Route::controller(MarketingController::class)->group(function () {
 
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+
+// LemonJuice Streamer's old download address. Kaspersky's web check blocks it, so the app is now offered
+// from downloads/windows/ (config meetly.streaming.app_file); links saved earlier still get the app.
+Route::permanentRedirect('/downloads/MeetlyStreamer.exe', '/'.config('meetly.streaming.app_file'));
