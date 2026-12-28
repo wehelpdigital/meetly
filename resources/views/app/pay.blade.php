@@ -50,8 +50,22 @@
                 </x-ui.card>
             </template>
 
-            {{-- Being checked --}}
-            <template x-if="status === 'review' && !resend">
+            {{-- PayPal took it but holds it for now (DS AXIS asks PayPal again every few minutes): nobody checks anything --}}
+            <template x-if="status === 'review' && data.method === 'paypal'">
+                <x-ui.card data-paypal-held>
+                    <div class="flex items-start gap-4">
+                        <div class="grid size-12 shrink-0 place-items-center rounded-2xl bg-amber-100 text-amber-600"><x-lucide-hourglass class="size-6" /></div>
+                        <div>
+                            <h2 class="text-lg font-bold text-ink-900">PayPal is still confirming your payment</h2>
+                            <p class="mt-1 text-sm text-ink-600">PayPal took your payment and is holding it for a moment before it reaches us. We ask PayPal again every few minutes, and your account is updated by itself as soon as PayPal releases it. Nobody needs to check anything, and you can leave this page.</p>
+                            <p class="mt-3 flex items-center gap-2 text-xs font-semibold text-ink-500"><span class="live-dot"></span> Checking for updates…</p>
+                        </div>
+                    </div>
+                </x-ui.card>
+            </template>
+
+            {{-- Being checked: a GCash receipt --}}
+            <template x-if="status === 'review' && data.method !== 'paypal' && !resend">
                 <x-ui.card>
                     <div class="flex items-start gap-4">
                         <div class="grid size-12 shrink-0 place-items-center rounded-2xl bg-amber-100 text-amber-600"><x-lucide-scan-search class="size-6" /></div>
@@ -269,7 +283,7 @@
                 timer: null,
                 labels: { pending: 'Waiting for payment', review: 'Being checked', paid: 'Paid', rejected: 'Not accepted', cancelled: 'Cancelled', expired: 'Expired' },
                 colors: { pending: 'bg-brand-50 text-brand-700 ring-brand-200', review: 'bg-amber-50 text-amber-700 ring-amber-200', paid: 'bg-emerald-50 text-emerald-700 ring-emerald-200', rejected: 'bg-red-50 text-red-700 ring-red-200' },
-                get label() { return this.labels[this.status] || this.status; },
+                get label() { return this.status === 'review' && this.data.method === 'paypal' ? 'Waiting for PayPal' : (this.labels[this.status] || this.status); },
                 get badge() { return this.colors[this.status] || 'bg-ink-100 text-ink-600 ring-ink-200'; },
                 init() {
                     this.schedule();

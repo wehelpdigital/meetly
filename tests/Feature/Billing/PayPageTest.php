@@ -173,6 +173,19 @@ class PayPageTest extends TestCase
         $this->assertSame('starter', $this->user->fresh()->planKey());
     }
 
+    public function test_a_payment_paypal_holds_is_waiting_for_paypal_not_for_a_person(): void
+    {
+        $held = array_replace($this->data, ['status' => 'review', 'method' => 'paypal', 'note' => 'PayPal is still confirming your payment.']);
+        $this->fakeAxis(['/checkouts/'.$this->data['token'].'/paypal/capture' => Http::response(['data' => $held])]);
+
+        $this->actingAs($this->user)->get(route('pay.paypal.return', $this->data['token']).'?token=5O190127TN364715T')
+            ->assertRedirect(route('pay.show', $this->data['token']));
+
+        $this->assertSame('free', $this->user->fresh()->planKey());
+        $this->assertSame('Waiting for PayPal', Payment::firstOrFail()->statusLabel());
+        $this->assertSame('Being checked', Payment::firstOrFail()->forceFill(['method' => 'gcash'])->statusLabel());
+    }
+
     public function test_a_pending_checkout_can_be_cancelled(): void
     {
         $this->fakeAxis(['/checkouts/'.$this->data['token'].'/cancel' => Http::response(['data' => array_replace($this->data, ['status' => 'cancelled'])])]);

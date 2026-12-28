@@ -58,7 +58,7 @@ class Payment extends Model
     {
         return match ($this->status) {
             'pending' => 'Waiting for payment',
-            'review' => 'Being checked',
+            'review' => $this->method === 'paypal' ? 'Waiting for PayPal' : 'Being checked',
             'paid' => 'Paid',
             'rejected' => 'Not accepted',
             'cancelled' => 'Cancelled',
