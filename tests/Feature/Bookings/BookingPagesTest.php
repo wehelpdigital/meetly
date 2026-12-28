@@ -5,6 +5,7 @@ namespace Tests\Feature\Bookings;
 use App\Models\Booking;
 use App\Models\BookingPage;
 use App\Models\User;
+use App\Support\LiveList;
 use App\Support\PublicUrl;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -209,6 +210,44 @@ class BookingPagesTest extends TestCase
             ->assertSee('9:00 AM – 9:30 AM')
             ->assertSee('Mon, Dec 14, 2026 · 5:00 PM (Los Angeles time)')
             ->assertSee('About the website.');
+    }
+
+    public function test_upcoming_bookings_come_ten_a_page_and_are_searched_by_name_email_or_page(): void
+    {
+        $user = User::factory()->onPlan('starter')->create();
+        $discovery = BookingPage::factory()->for($user, 'owner')->create(['title' => 'Discovery call']);
+        $coaching = BookingPage::factory()->for($user, 'owner')->create(['title' => 'Coaching session']);
+        $book = fn (BookingPage $page, string $name, int $hours) => Booking::create([
+            'bookingPageId' => $page->id,
+            'usersId' => $user->id,
+            'name' => $name,
+            'email' => Str::slug($name).'@example.com',
+            'startsAt' => now()->addHours($hours),
+            'endsAt' => now()->addHours($hours)->addMinutes(30),
+            'timezone' => 'Asia/Manila',
+            'status' => 'confirmed',
+            'cancelToken' => Str::random(40),
+        ]);
+        foreach (range(1, 11) as $n) {
+            $book($discovery, 'Client '.$n, $n);
+        }
+        $book($coaching, 'Grace Hopper', 20);
+
+        $this->actingAs($user)->get(route('bookings.index'))
+            ->assertOk()
+            ->assertSee('Client 10')
+            ->assertDontSee('Client 11')
+            ->assertSee('1–10 of 12 upcoming bookings')
+            ->assertSee('11 upcoming'); // the page's own count is of all its bookings, not of this page of them
+        $this->get(route('bookings.index', ['page' => 2]))->assertOk()->assertSee('Client 11')->assertSee('Grace Hopper')->assertDontSee('Client 10');
+
+        $this->get(route('bookings.index', ['q' => 'coaching']), [LiveList::HEADER => 'bookings'])
+            ->assertOk()
+            ->assertHeader(LiveList::HEADER, 'bookings')
+            ->assertSee('Grace Hopper')
+            ->assertDontSee('Client 1');
+        $this->get(route('bookings.index', ['q' => 'grace-hopper@']))->assertOk()->assertSee('Grace Hopper')->assertDontSee('Client 2');
+        $this->get(route('bookings.index', ['q' => 'nobody']))->assertOk()->assertSee('No upcoming bookings match “nobody”');
     }
 
     public function test_an_account_on_hold_keeps_its_pages_but_they_stop_taking_bookings(): void

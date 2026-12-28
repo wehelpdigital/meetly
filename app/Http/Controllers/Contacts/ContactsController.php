@@ -14,10 +14,12 @@ use App\Services\Crm\Crm;
 use App\Services\Crm\Engagement;
 use App\Services\Crm\Involvement;
 use App\Services\Selling\Products;
+use App\Support\LiveList;
 use App\Support\MeetTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -29,7 +31,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * (App\Services\Crm\Crm), imported from a spreadsheet, or added by hand.
  *
  *   index    the list: search, filter by tag, meeting, where they came from, what they did, the period, their
- *            engagement (ContactSearch); sort (by engagement: Engagement::stats); 50 a page, each with their score
+ *            engagement (ContactSearch); sort (by engagement: Engagement::stats); 50 a page, each with their score;
+ *            the search, the filters and the pages load only the list, in place (LiveList, fragment "contacts")
  *   store    one added by hand (an e-mail already there: what's new is added to that contact)
  *   show     one person: details, fields, tags, notes, their engagement score, and what they did in each meeting
  *            (Involvement)
@@ -43,7 +46,7 @@ class ContactsController extends Controller
 {
     public const PER_PAGE = 50;
 
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
         $user = $request->user();
         $filters = ContactSearch::filters($request);
@@ -64,7 +67,7 @@ class ContactsController extends Controller
         $scores = $ids ? ($stats ?? Engagement::stats($user->id, ContactSearch::scope($filters) + ['contacts' => $ids])) : [];
         $roomIds = CrmActivity::where('user_id', $user->id)->whereNotNull('room_id')->distinct()->pluck('room_id');
 
-        return view('contacts.index', [
+        return LiveList::respond($request, view('contacts.index', [
             'contacts' => $contacts,
             'filters' => $filters,
             'scores' => array_intersect_key($scores, array_flip($ids)),
@@ -73,7 +76,7 @@ class ContactsController extends Controller
             'tags' => CrmTag::where('user_id', $user->id)->orderBy('name')->get(),
             'meetings' => MeetRoom::where('usersId', $user->id)->whereIn('id', $roomIds)->latest('id')->limit(300)->get(['id', 'title', 'mode', 'scheduledAt', 'delete_status']),
             'fields' => CrmField::where('user_id', $user->id)->orderBy('position')->orderBy('label')->get(),
-        ]);
+        ]), 'contacts');
     }
 
     public function store(Request $request): RedirectResponse

@@ -38,8 +38,20 @@
             </x-ui.card>
         </template>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" x-show="items.length">
-            <template x-for="p in items" :key="p.id">
+        {{-- past 6 products a search (name, code, link); 12 a page --}}
+        <div x-show="items.length > 6" x-cloak class="flex scroll-mt-24 flex-wrap items-center gap-3" data-paged>
+            <h2 class="text-base font-bold text-ink-900">Your products <span class="font-semibold text-ink-500" x-text="'(' + items.length + ')'"></span></h2>
+            <span class="flex-1"></span>
+            <label class="relative w-full sm:w-64">
+                <span class="sr-only">Search products</span>
+                <x-lucide-search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-400" />
+                <input type="search" class="field h-10 pl-9" placeholder="Search products" x-model.debounce.150ms="find" autocomplete="off" data-products-search>
+            </label>
+        </div>
+        <p class="text-center text-sm text-ink-500" x-show="items.length && !shown().length" x-cloak>No product matches “<span x-text="find"></span>”. <button type="button" class="font-semibold text-brand-700 hover:underline" x-on:click="find = ''">Clear the search</button></p>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" x-show="shown().length">
+            <template x-for="p in pageSlice(shown())" :key="p.id">
                 <article class="flex flex-col overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-ink-100" data-product>
                     <div class="flex gap-4 p-5">
                         <div class="grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-ink-50 ring-1 ring-ink-100">
@@ -63,7 +75,7 @@
                         <span class="rounded-lg bg-ink-50 px-2 py-1 font-semibold text-ink-700 ring-1 ring-ink-100" x-text="p.clicks + (p.clicks === 1 ? ' click' : ' clicks') + (p.people ? ' · ' + p.people + (p.people === 1 ? ' person' : ' people') : '')"></span>
                         <span class="rounded-lg bg-ink-50 px-2 py-1 font-semibold text-ink-700 ring-1 ring-ink-100" x-text="p.codes + (p.codes === 1 ? ' asked by code' : ' asked by code')"></span>
                     </div>
-                    <div class="mt-auto flex items-center gap-2 border-t border-ink-100 px-5 py-3">
+                    <div class="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-ink-100 px-5 py-3">
                         <button type="button" class="btn btn-ghost btn-sm" x-on:click="Meetly.copy(p.url, 'Link copied')" title="Copy its link through LemonJuice (clicks are counted)"><x-lucide-link class="size-3.5" /> Copy link</button>
                         <a class="btn btn-ghost btn-sm" :href="reportsUrl + '?range=all&product=' + p.id" title="Its clicks and codes, with charts, and who clicked" data-product-report><x-lucide-chart-column class="size-3.5" /> Report</a>
                         <span class="flex-1"></span>
@@ -73,6 +85,7 @@
                 </article>
             </template>
         </div>
+        <x-ui.pager-local list="shown()" noun="product" />
 
         <x-ui.modal name="product" title="Product" max-width="max-w-xl">
             <form class="space-y-4" x-on:submit.prevent="save()" x-on:input="error = ''">
@@ -148,7 +161,17 @@
 
     <script>
         window.productsPage = (initial) => ({
+            ...Meetly.pages(12),
             items: initial.products,
+            find: '',
+            init() {
+                this.$watch('find', () => this.firstPage());
+            },
+            /** The products whose name, code or link holds every word of the search, in their own order. */
+            shown() {
+                const words = this.find.toLowerCase().split(/\s+/).filter(Boolean);
+                return words.length ? this.items.filter((p) => words.every((w) => [p.name, p.code, p.link].some((f) => String(f || '').toLowerCase().includes(w)))) : this.items;
+            },
             paid: initial.paid,
             reportsUrl: initial.urls.reports,
             form: {},

@@ -3,7 +3,7 @@
     signed-in user made, as cards or rows. Recordings are saved on the host's
     computer, in the folder chosen there, and never uploaded: the list says
     which meeting each one is of, when and how long, so the host can tell the
-    files apart. Search and sort run in the page (Alpine); while a recording is
+    files apart. Search, sort and pages (24 a page: Meetly.pages) run in the page (Alpine); while a recording is
     still being made or saved, the rows refresh from recordings.list every 8
     seconds. Edit opens the video editor (VideoEditorController), which works
     on the file on this computer.
@@ -83,7 +83,7 @@
         </template>
 
         <template x-if="rows.length">
-            <div class="space-y-4">
+            <div class="scroll-mt-24 space-y-4" data-paged>
                 {{-- Toolbar: search, sort, grid / list --}}
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
                     <div class="relative flex-1">
@@ -121,7 +121,7 @@
 
                 {{-- Grid: a picture of each recording whose file is on this computer; a warning in its place when the file is not here --}}
                 <div x-show="view === 'grid'" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(14.5rem,1fr))]" data-rec-grid>
-                    <template x-for="r in shown" :key="r.id">
+                    <template x-for="r in pageSlice(shown)" :key="r.id">
                         <div class="card group relative flex flex-col overflow-hidden transition hover:shadow-lift has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-brand-500" :data-file="fileState(r)" data-rec-card>
                             <div class="relative aspect-video overflow-hidden bg-gradient-to-br from-ink-800 to-brand-950">
                                 <template x-if="pic(r)">
@@ -163,7 +163,7 @@
 
                 {{-- List --}}
                 <div x-show="view === 'list'" x-cloak class="card divide-y divide-ink-100 overflow-hidden">
-                    <template x-for="r in shown" :key="r.id">
+                    <template x-for="r in pageSlice(shown)" :key="r.id">
                         <div class="flex items-center gap-2 pr-3 transition hover:bg-ink-50 sm:pr-0" :data-file="fileState(r)">
                             <a :href="r.url" class="flex min-w-0 flex-1 items-center gap-4 p-3 sm:p-4">
                                 <div class="relative grid aspect-video w-24 shrink-0 place-items-center overflow-hidden rounded-lg bg-gradient-to-br from-ink-800 to-brand-950 text-white/40 sm:w-32" x-bind:class="busy(r) && 'animate-pulse'">
@@ -198,6 +198,8 @@
                         </div>
                     </template>
                 </div>
+
+                <x-ui.pager-local list="shown" noun="recording" />
             </div>
         </template>
         </div>
@@ -218,6 +220,12 @@
                 return {
                     tab: 'computer',
                     online: config.online || [],
+                    qOnline: '',
+                    /** The videos online, those whose name holds every word of the Online tab's search. */
+                    onlineShown() {
+                        const words = this.qOnline.toLowerCase().split(/\s+/).filter(Boolean);
+                        return words.length ? this.online.filter((v) => words.every((w) => String(v.name || '').toLowerCase().includes(w))) : this.online;
+                    },
                     put: config.put,
                     sending: {}, // recording id → upload progress 0..1
                     notice: '',
@@ -331,6 +339,7 @@
                 const Files = window.MeetlyRecFiles;
                 return {
                     ...window.onlineVideos(config),
+                    ...Meetly.pages(24),
                     rows: config.rows || [],
                     q: '',
                     sort: 'new',
@@ -343,6 +352,10 @@
                     lookAgain: false,
                     start() {
                         this.tab = location.hash === '#online' ? 'online' : 'computer';
+                        // a new search or order starts again at the first page
+                        this.$watch('q', () => this.firstPage());
+                        this.$watch('sort', () => this.firstPage());
+                        this.$watch('qOnline', () => this.firstPage('online'));
                         this.poll();
                         this.checkFiles();
                         document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && this.checkFiles(true));

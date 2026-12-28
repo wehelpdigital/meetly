@@ -117,7 +117,175 @@ window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',
     }
 });
 
+/**
+ * Pages for a list a page keeps in Alpine (recordings, decks, products): spread ...Meetly.pages(12) into its data,
+ * show pageSlice(list) instead of the whole list, put <x-ui.pager-local list="list" noun="deck" /> under it and
+ * call firstPage() when its search or sort changes. A list that gets shorter keeps a page that still exists. Two
+ * lists in one component each take a key: pageSlice(online, 'online'), <x-ui.pager-local key="online" …>.
+ */
+Meetly.pages = (perPage = 12) => ({
+    pageNows: {},
+    perPage,
+    pageTotal(list) {
+        return Math.max(1, Math.ceil((list?.length || 0) / this.perPage));
+    },
+    pageAt(list, key = 'list') {
+        return Math.min(this.pageNows[key] || 1, this.pageTotal(list));
+    },
+    pageSlice(list, key = 'list') {
+        const at = this.pageAt(list, key);
+        return (list || []).slice((at - 1) * this.perPage, at * this.perPage);
+    },
+    pageRange(list, noun = 'item', nouns = 'items', key = 'list') {
+        const total = list?.length || 0;
+        const at = this.pageAt(list, key);
+        return `${(at - 1) * this.perPage + 1}–${Math.min(total, at * this.perPage)} of ${total.toLocaleString()} ${total === 1 ? noun : nouns}`;
+    },
+    /** The first, the last and the pages beside this one; null for "…" (App\Support\LiveList::numbers does the same). */
+    pageNumbers(list, key = 'list') {
+        const last = this.pageTotal(list);
+        const now = this.pageAt(list, key);
+        if (last <= 7) {
+            return Array.from({ length: last }, (_, i) => i + 1);
+        }
+        const from = Math.max(2, Math.min(now - 1, last - 4));
+        const to = Math.min(last - 1, Math.max(now + 1, 5));
+        const numbers = [1];
+        if (from > 2) numbers.push(from === 3 ? 2 : null);
+        for (let n = from; n <= to; n++) numbers.push(n);
+        if (to < last - 1) numbers.push(to === last - 2 ? last - 1 : null);
+        numbers.push(last);
+        return numbers;
+    },
+    firstPage(key = 'list') {
+        this.pageNows[key] = 1;
+    },
+    /** Turns the page, and brings the list's top (its [data-paged]) back into view when it is above the screen. */
+    goPage(n, from = null, key = 'list') {
+        this.pageNows[key] = Math.max(1, n);
+        const top = from?.closest('[data-paged]');
+        this.$nextTick(() => {
+            if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
+    },
+});
+
 window.Meetly = Meetly;
+
+/**
+ * A list that searches and turns its pages in place (App\Support\LiveList): Meetings, Webinars, Contacts…
+ *
+ *   <div x-data="liveList('rooms')">
+ *       <form method="GET" data-live-form> <x-ui.list-search /> (filters) </form>
+ *       <div data-live-region> @fragment('rooms') the list, <x-ui.pager :items="…" /> @endfragment </div>
+ *   </div>
+ *
+ * Typing in the search waits a moment, any other change of the form loads at once (the window of a select sends
+ * 'change' too), and a page link (data-page-link) loads its page and brings the list's top into view. Each asks the
+ * address with the form's fields, for only the list (header X-Live-List), puts it in place and keeps the address
+ * (history.replaceState): a reload or a shared link shows the same. Links marked data-keeps-query (a spreadsheet
+ * of what is shown) follow the search. An answer that is not the list (signed out, an error) opens as a page.
+ * Without the script the form and the links work as before.
+ */
+Alpine.data('liveList', (fragment) => {
+    // the list's own element: a method called from a link inside it has that link as $el
+    let root = null;
+    return {
+        busy: false,
+        status: '',
+        request: null,
+        timer: null,
+        init() {
+            root = this.$el;
+            const form = this.liveForm();
+            const typing = (el) => el.matches?.('input[type="search"], input[type="text"]');
+            if (form) {
+                form.addEventListener('submit', (event) => {
+                    event.preventDefault();
+                    clearTimeout(this.timer);
+                    this.loadList(this.formUrl());
+                });
+                form.addEventListener('input', (event) => {
+                    if (!typing(event.target)) return;
+                    clearTimeout(this.timer);
+                    this.timer = setTimeout(() => this.loadList(this.formUrl()), 300);
+                });
+                form.addEventListener('change', (event) => {
+                    if (typing(event.target)) return;
+                    clearTimeout(this.timer);
+                    this.loadList(this.formUrl());
+                });
+            }
+            root.addEventListener('click', (event) => {
+                const link = event.target.closest?.('a[data-page-link]');
+                if (!link || !root.contains(link) || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                this.loadList(link.href, true);
+            });
+        },
+        liveForm() {
+            return root.querySelector('form[data-live-form]');
+        },
+        region() {
+            return root.querySelector('[data-live-region]');
+        },
+        /** The address the form would go to: its action with its filled fields, back at the first page. */
+        formUrl() {
+            const form = this.liveForm();
+            const url = new URL(form.getAttribute('action') || location.href, location.href);
+            url.search = '';
+            for (const [key, value] of new FormData(form)) {
+                if (typeof value === 'string' && value.trim() !== '') url.searchParams.append(key, value);
+            }
+            return url;
+        },
+        clearSearch() {
+            const box = this.liveForm()?.querySelector('[data-live-search]');
+            if (box) box.value = '';
+            this.loadList(this.formUrl());
+        },
+        async loadList(to, scroll = false) {
+            const url = new URL(to, location.href);
+            this.request?.abort();
+            const request = (this.request = new AbortController());
+            this.busy = true;
+            try {
+                const response = await fetch(url, { headers: { 'X-Live-List': fragment, Accept: 'text/html' }, credentials: 'same-origin', signal: request.signal });
+                if (!response.ok || response.headers.get('X-Live-List') !== fragment) {
+                    location.assign(url);
+                    return;
+                }
+                const html = await response.text();
+                if (request.signal.aborted) return;
+                const region = this.region();
+                region.innerHTML = html;
+                history.replaceState(history.state, '', url);
+                this.followQuery(url);
+                this.status = [...region.querySelectorAll('[data-list-status]')].map((el) => el.textContent.trim()).filter(Boolean).join('. ');
+                if (scroll && region.getBoundingClientRect().top < 0) region.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            } catch (error) {
+                if (error.name !== 'AbortError') Meetly.toast('The list didn’t load. Please try again.', 'error');
+            } finally {
+                if (this.request === request) {
+                    this.request = null;
+                    this.busy = false;
+                }
+            }
+        },
+        /** Links that act on what the list shows take its search and filters (never its page). */
+        followQuery(url) {
+            const pages = new Set(['page', ...[...this.region().querySelectorAll('[data-page-name]')].map((el) => el.dataset.pageName)]);
+            document.querySelectorAll('a[data-keeps-query]').forEach((link) => {
+                const to = new URL(link.href, location.href);
+                to.search = '';
+                for (const [key, value] of url.searchParams) {
+                    if (!pages.has(key)) to.searchParams.append(key, value);
+                }
+                link.href = to.toString();
+            });
+        },
+    };
+});
 
 document.addEventListener('submit', (event) => {
     const form = event.target;

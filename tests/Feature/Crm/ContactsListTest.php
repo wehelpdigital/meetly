@@ -9,6 +9,7 @@ use App\Models\CrmTag;
 use App\Models\MeetRoom;
 use App\Models\User;
 use App\Services\Meet\MeetRooms;
+use App\Support\LiveList;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Meet\MakesMeetings;
@@ -155,7 +156,31 @@ class ContactsListTest extends TestCase
 
         $this->assertCount(50, $this->listed());
         $this->assertCount(2, $this->listed(['page' => 2]));
-        $this->actingAs($this->owner)->get(route('contacts.index'))->assertSee('52 contacts')->assertSee('Tick all 52');
+        $this->actingAs($this->owner)->get(route('contacts.index'))->assertSee('52 contacts')->assertSee('Tick all 52')
+            ->assertSee('1–50 of 52 contacts')
+            ->assertSee(e(route('contacts.index', ['page' => 2])), false);
+    }
+
+    public function test_the_page_s_script_gets_only_the_list_as_it_is_searched_and_filtered(): void
+    {
+        $vip = CrmTag::factory()->create(['user_id' => $this->owner->id, 'name' => 'VIP']);
+        $this->contact('ana@example.com', ['name' => 'Ana Reyes'])->tags()->attach($vip);
+        $this->contact('anabel@example.com', ['name' => 'Anabel Cruz']);
+        $this->contact('ben@example.com', ['name' => 'Ben Santos']);
+
+        $response = $this->actingAs($this->owner)->get(route('contacts.index', ['q' => 'ana', 'tag' => $vip->id]), [LiveList::HEADER => 'contacts'])
+            ->assertOk()
+            ->assertHeader(LiveList::HEADER, 'contacts')
+            ->assertSee('Ana Reyes')
+            ->assertDontSee('Anabel Cruz')
+            ->assertDontSee('Ben Santos')
+            ->assertSee('1 contact');
+        $this->assertStringNotContainsString('<html', $response->getContent());
+        // the bulk actions still act on what the list shows
+        $this->assertStringContainsString('name="tag" value="'.$vip->id.'"', $response->getContent());
+
+        // the whole page: the spreadsheet link follows the list's search as it changes
+        $this->get(route('contacts.index'))->assertOk()->assertSee('data-keeps-query', false)->assertSee('data-live-form', false);
     }
 
     public function test_one_added_by_hand_gets_its_tags_and_an_existing_email_is_merged(): void

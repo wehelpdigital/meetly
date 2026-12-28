@@ -6,9 +6,11 @@ use App\Models\MeetRoom;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetSetup;
 use App\Services\Usage\UsageMeter;
+use App\Support\LiveList;
 use App\Support\Plans;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -18,7 +20,8 @@ use Illuminate\View\View;
  * A talk is the same thing laid out for a podcast or an interview. Anything
  * bigger is a webinar, on its own page (WebinarsController).
  *
- *   index    upcoming (scheduled) and recent meetings, and who is in them now
+ *   index    upcoming (scheduled) and recent meetings, and who is in them now, a page of each at a time under one
+ *            search, both loaded in place (OwnedRoomsController::cards, LiveList)
  *   instant  a meeting named "{first name}'s meeting", opened at its start screen (camera, name; its set-up steps
  *            open there in a window: MeetSetup)
  *   store / update / destroy  see OwnedRoomsController
@@ -31,17 +34,17 @@ class MeetingsController extends OwnedRoomsController
 
     protected const NOUN = 'Meeting';
 
-    public function index(Request $request, UsageMeter $usage): View
+    public function index(Request $request, UsageMeter $usage): View|Response
     {
         $user = $request->user();
         $plan = $user->currentPlan();
 
-        return view('meet.index', $this->cards($user) + [
+        return LiveList::respond($request, view('meet.index', $this->cards($user, $request) + [
             'plan' => $plan,
             'people' => min((int) $plan['maxParticipants'], Plans::largestMeeting()),
             'minutes' => $usage->meetingMinutes($user),
             'suspended' => $user->isSuspended(),
-        ]);
+        ]), 'rooms');
     }
 
     public function instant(Request $request): RedirectResponse

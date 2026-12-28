@@ -44,7 +44,7 @@
             </x-ui.card>
         </template>
 
-        <div x-show="items.length" class="flex flex-wrap items-center gap-3">
+        <div x-show="items.length" class="flex scroll-mt-24 flex-wrap items-center gap-3" data-paged>
             <h2 class="text-base font-bold text-ink-900">Your decks <span class="font-semibold text-ink-500" x-text="'(' + items.length + ')'"></span></h2>
             <span class="flex-1"></span>
             <label class="relative">
@@ -55,7 +55,7 @@
         </div>
 
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" x-show="items.length">
-            <template x-for="d in shown()" :key="d.id">
+            <template x-for="d in pageSlice(shown())" :key="d.id">
                 <article class="group flex flex-col overflow-hidden rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 transition hover:-translate-y-0.5 hover:shadow-lift" data-deck>
                     <a :href="d.editUrl" class="relative block bg-ink-900/90" :aria-label="'Open ' + d.name">
                         <div class="aspect-video overflow-hidden bg-[radial-gradient(circle_at_30%_20%,#2a2d55,#12142a)] p-3">
@@ -86,6 +86,7 @@
             </template>
         </div>
         <p class="text-center text-sm text-ink-500" x-show="items.length && !shown().length">No deck has that name.</p>
+        <x-ui.pager-local list="shown()" noun="deck" />
 
         <x-ui.card class="bg-gradient-to-br from-brand-50 to-white">
             <h2 class="text-base font-bold text-ink-900">Where your decks show</h2>
@@ -170,6 +171,7 @@
     <script src="{{ $v('deck-app/js/deck-library.js') }}"></script>
     <script>
         window.decksPage = (initial) => ({
+            ...Meetly.pages(12),
             items: initial.decks,
             sizes: initial.sizes,
             max: initial.max,
@@ -183,6 +185,7 @@
             error: '',
             tick: 0,
             init() {
+                this.$watch('find', () => this.firstPage());
                 // a picture or a font of a slide arrived: draw the cards again
                 if (window.MeetlyDeck) MeetlyDeck.onChange(() => { this.tick++; });
             },

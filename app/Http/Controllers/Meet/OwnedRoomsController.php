@@ -14,10 +14,12 @@ use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetSetup;
 use App\Services\Streaming\LivesAhead;
 use App\Services\Streaming\LiveStreams;
+use App\Support\LiveList;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator as RoomValidator;
@@ -53,6 +55,13 @@ abstract class OwnedRoomsController extends Controller
 
     /** What one is called: "Meeting". */
     protected const NOUN = '';
+
+    /** The most rooms a page sorts into its two lists (the last used first): older ones are found by searching. */
+    private const MOST_LISTED = 1000;
+
+    private const UPCOMING_PER_PAGE = 8;
+
+    private const RECENT_PER_PAGE = 10;
 
     /** What guests may do, switched in the form's "More guest controls" (MeetRoom::DEFAULT_SETTINGS). */
     private const GUEST_CONTROLS = ['guestsUnmute', 'guestsCamera', 'guestsHand', 'guestsReact', 'guestsRename', 'guestsPrivate'];
@@ -143,24 +152,50 @@ abstract class OwnedRoomsController extends Controller
      */
     abstract protected function extra(MeetRoom $room): array;
 
-    /** @return array{upcoming: Collection, recent: Collection} the owner's rooms of this kind, as cards */
-    protected function cards(User $user): array
+    /**
+     * The owner's rooms of this kind as cards: those with a time still ahead (soonest first) and the others (live
+     * ones first, then the last used), each a page of its own (?upcoming=2, ?recent=3), both narrowed by the search
+     * (?q: every word in the name, the agenda or the code). Cards are made only for the rooms shown.
+     *
+     * @return array{upcoming: LengthAwarePaginator<int, array<string, mixed>>, recent: LengthAwarePaginator<int, array<string, mixed>>, search: string, hasRooms: bool}
+     */
+    protected function cards(User $user, Request $request): array
     {
-        $rooms = MeetRoom::active()->forUser($user->id)->whereIn('mode', static::MODES)
-            ->orderByDesc('lastActiveAt')->orderByDesc('id')->limit(200)
-            ->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'joinForm', 'reminders', 'certificates', 'bookingId', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'repeatRule', 'lastActiveAt', 'created_at', 'webinarKind', 'videoMediaId', 'videoSeconds', 'autopilot']);
-        $ids = $rooms->pluck('id')->all();
+        $search = LiveList::search($request);
+        $mine = MeetRoom::active()->forUser($user->id)->whereIn('mode', static::MODES);
+        $found = (clone $mine)->tap(fn (Builder $q) => LiveList::whereWords($q, $search, ['title', 'description', 'code']))
+            ->orderByDesc('lastActiveAt')->orderByDesc('id')->limit(self::MOST_LISTED)
+            ->get(['id', 'scheduledAt', 'durationMinutes', 'lastActiveAt', 'created_at']);
+        $ids = $found->pluck('id')->all();
         $present = $ids ? MeetParticipant::whereIn('roomId', $ids)->present()->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
-        $recordings = $ids ? MeetRecording::active()->whereIn('roomId', $ids)->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
-        $lives = LivesAhead::chosen($ids);
-        $polls = MeetSetup::pollCounts($ids);
-        $cards = $rooms->toBase()->map(fn (MeetRoom $r) => $this->card($r, (int) ($present[$r->id] ?? 0), (int) ($recordings[$r->id] ?? 0), (int) ($polls[$r->id] ?? 0)))
-            ->map(fn (array $c) => array_replace_recursive($c, ['form' => $lives[$c['id']] ?? ['lives' => [], 'livePrivacy' => 'public']]));
+        [$ahead, $others] = $found->toBase()->partition(fn (MeetRoom $r) => self::isAhead($r));
+        $upcoming = LiveList::page($ahead->sortBy(fn (MeetRoom $r) => $r->scheduledAt->getTimestamp())->values(), self::UPCOMING_PER_PAGE, 'upcoming', $request);
+        $recent = LiveList::page($others->sortByDesc(fn (MeetRoom $r) => [isset($present[$r->id]) ? 1 : 0, ($r->lastActiveAt ?? $r->created_at)?->getTimestamp() ?? 0])->values(), self::RECENT_PER_PAGE, 'recent', $request);
+
+        $shown = array_merge($upcoming->getCollection()->pluck('id')->all(), $recent->getCollection()->pluck('id')->all());
+        $rooms = $shown ? MeetRoom::whereIn('id', $shown)->get(['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'passcode', 'settings', 'joinForm', 'reminders', 'certificates', 'bookingId', 'status', 'lockedAt', 'scheduledAt', 'durationMinutes', 'repeatRule', 'lastActiveAt', 'created_at', 'webinarKind', 'videoMediaId', 'videoSeconds', 'autopilot'])->keyBy('id') : collect();
+        $recordings = $shown ? MeetRecording::active()->whereIn('roomId', $shown)->selectRaw('roomId, count(*) as n')->groupBy('roomId')->pluck('n', 'roomId')->all() : [];
+        $lives = LivesAhead::chosen($shown);
+        $polls = MeetSetup::pollCounts($shown);
+        $card = fn (MeetRoom $r) => array_replace_recursive(
+            $this->card($rooms[$r->id], (int) ($present[$r->id] ?? 0), (int) ($recordings[$r->id] ?? 0), (int) ($polls[$r->id] ?? 0)),
+            ['form' => $lives[$r->id] ?? ['lives' => [], 'livePrivacy' => 'public']],
+        );
+        $upcoming->setCollection($upcoming->getCollection()->map($card));
+        $recent->setCollection($recent->getCollection()->map($card));
 
         return [
-            'upcoming' => $cards->filter(fn ($c) => $c['upcoming'])->sortBy('scheduledTs')->values(),
-            'recent' => $cards->reject(fn ($c) => $c['upcoming'])->sortByDesc(fn ($c) => [$c['live'] > 0 ? 1 : 0, $c['activeTs']])->values()->take(40),
+            'upcoming' => $upcoming,
+            'recent' => $recent,
+            'search' => $search,
+            'hasRooms' => $search === '' ? $found->isNotEmpty() : $mine->exists(),
         ];
+    }
+
+    /** Whether the room has a time that hasn't ended yet (it is listed under Upcoming). */
+    private static function isAhead(MeetRoom $r): bool
+    {
+        return $r->scheduledAt !== null && $r->scheduledAt->copy()->addMinutes($r->durationMinutes ?: 60)->isFuture();
     }
 
     /**

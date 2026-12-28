@@ -78,41 +78,60 @@
         </section>
 
         <section aria-labelledby="given-title">
-            <h2 id="given-title" class="mb-3 text-lg font-bold text-ink-900">Given lately</h2>
-            @if ($recent->isEmpty())
-                <x-ui.card>
-                    <p class="text-sm text-ink-600">None yet. Turn certificates on in a meeting or webinar (its page › Certificates), and they appear here after it ends.</p>
-                </x-ui.card>
-            @else
-                <x-ui.card padding="p-0" class="overflow-hidden">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm" data-recent-certificates>
-                            <thead class="bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase">
-                                <tr>
-                                    <th class="px-5 py-3">Name</th>
-                                    <th class="px-5 py-3">For</th>
-                                    <th class="px-5 py-3">Date</th>
-                                    <th class="px-5 py-3">Code</th>
-                                    <th class="px-5 py-3"><span class="sr-only">Open</span></th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-ink-100">
-                                @foreach ($recent as $c)
-                                    <tr>
-                                        <td class="px-5 py-3 font-semibold text-ink-900">{{ $c->name }}@if ($c->isRevoked()) <x-ui.badge color="red" class="ml-1">Taken back</x-ui.badge>@endif</td>
-                                        <td class="max-w-56 truncate px-5 py-3 text-ink-600">
-                                            @if ($c->room_id)<a href="{{ route('meetings.show', $c->room_id) }}#certificates" class="hover:underline">{{ $c->event }}</a>@else{{ $c->event }}@endif
-                                        </td>
-                                        <td class="px-5 py-3 whitespace-nowrap text-ink-600">{{ $c->held_on->format('M j, Y') }}</td>
-                                        <td class="px-5 py-3 font-mono text-xs whitespace-nowrap text-ink-600">{{ $c->code }}</td>
-                                        <td class="px-5 py-3 text-right"><a href="{{ $c->url() }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm"><x-lucide-external-link class="size-3.5" /> Open</a></td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </x-ui.card>
-            @endif
+            <x-ui.live-list name="given">
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+                    <h2 id="given-title" class="text-lg font-bold text-ink-900">Certificates given @if ($given->total() > 0)<span class="font-semibold text-ink-500">({{ number_format($given->total()) }})</span>@endif</h2>
+                    @if ($anyGiven)
+                        <form method="GET" action="{{ route('certificates.index') }}" class="w-full sm:w-72" role="search" data-live-form>
+                            <x-ui.list-search :value="$search" placeholder="Search by name, meeting or code" label="Search certificates given" />
+                        </form>
+                    @endif
+                </div>
+                <div class="scroll-mt-24 transition-opacity" :class="busy && 'opacity-60'" :aria-busy="busy" data-live-region>
+                    @fragment('given')
+                        @if ($given->isEmpty() && $search !== '')
+                            <x-ui.card data-no-match>
+                                <p class="text-sm text-ink-600">No certificates match “{{ $search }}”. <a href="{{ route('certificates.index') }}" class="font-semibold text-brand-700 hover:underline" x-on:click.prevent="clearSearch()">Clear the search</a></p>
+                                <p class="sr-only" data-list-status>No certificates match.</p>
+                            </x-ui.card>
+                        @elseif ($given->isEmpty())
+                            <x-ui.card>
+                                <p class="text-sm text-ink-600">None yet. Turn certificates on in a meeting or webinar (its page › Certificates), and they appear here after it ends.</p>
+                            </x-ui.card>
+                        @else
+                            <x-ui.card padding="p-0" class="overflow-hidden">
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left text-sm" data-recent-certificates>
+                                        <thead class="bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase">
+                                            <tr>
+                                                <th class="px-5 py-3">Name</th>
+                                                <th class="px-5 py-3">For</th>
+                                                <th class="px-5 py-3">Date</th>
+                                                <th class="px-5 py-3">Code</th>
+                                                <th class="px-5 py-3"><span class="sr-only">Open</span></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-ink-100">
+                                            @foreach ($given as $c)
+                                                <tr>
+                                                    <td class="px-5 py-3 font-semibold text-ink-900">{{ $c->name }}@if ($c->isRevoked()) <x-ui.badge color="red" class="ml-1">Taken back</x-ui.badge>@endif</td>
+                                                    <td class="max-w-56 truncate px-5 py-3 text-ink-600">
+                                                        @if ($c->room_id)<a href="{{ route('meetings.show', $c->room_id) }}#certificates" class="hover:underline">{{ $c->event }}</a>@else{{ $c->event }}@endif
+                                                    </td>
+                                                    <td class="px-5 py-3 whitespace-nowrap text-ink-600">{{ $c->held_on->format('M j, Y') }}</td>
+                                                    <td class="px-5 py-3 font-mono text-xs whitespace-nowrap text-ink-600">{{ $c->code }}</td>
+                                                    <td class="px-5 py-3 text-right"><a href="{{ $c->url() }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm"><x-lucide-external-link class="size-3.5" /> Open</a></td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <x-ui.pager :items="$given" noun="certificate" class="border-t border-ink-100 px-5 py-3" />
+                            </x-ui.card>
+                        @endif
+                    @endfragment
+                </div>
+            </x-ui.live-list>
         </section>
     </div>
 

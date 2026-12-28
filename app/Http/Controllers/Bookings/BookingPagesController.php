@@ -11,12 +11,15 @@ use App\Services\Bookings\BookingMaker;
 use App\Services\Crm\Crm;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
+use App\Support\LiveList;
 use App\Support\MeetTime;
 use App\Support\Plans;
 use App\Support\PublicUrl;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -25,7 +28,8 @@ use Illuminate\View\View;
 /**
  * Bookings: the host's booking pages and the times people booked.
  *
- *   index    the pages (copy the link, open, edit) and upcoming bookings in each page's time zone
+ *   index    the pages (copy the link, open, edit) and upcoming bookings in each page's time zone, 10 a page,
+ *            searched by who booked, their e-mail or the page (in place: LiveList, fragment "bookings")
  *   create   a new page / edit an existing one (title, link, length, the host's time zone, weekly
  *   edit     availability, break between meetings, notice, how far ahead, reminders, questions,
  *            thank-you link, webhook, on/off)
@@ -34,23 +38,33 @@ use Illuminate\View\View;
  */
 class BookingPagesController extends Controller
 {
-    public function index(Request $request): View
+    /** Upcoming bookings a page. */
+    private const PER_PAGE = 10;
+
+    public function index(Request $request): View|Response
     {
         $user = $request->user();
+        $search = LiveList::search($request);
         $pages = BookingPage::active()->forUser($user->id)->orderBy('title')->get();
-        $upcoming = Booking::query()->confirmed()->where('usersId', $user->id)->where('endsAt', '>=', now())
-            ->with(['page', 'room', 'registration'])->orderBy('startsAt')->limit(100)->get();
+        $ahead = Booking::query()->confirmed()->where('usersId', $user->id)->where('endsAt', '>=', now());
+        $counts = (clone $ahead)->selectRaw('bookingPageId, count(*) as n')->groupBy('bookingPageId')->pluck('n', 'bookingPageId');
+        $upcoming = (clone $ahead)
+            ->tap(fn (Builder $q) => LiveList::whereWords($q, $search, ['name', 'email'], fn (Builder $q, string $like) => $q->orWhereHas('page', fn (Builder $p) => $p->where('title', 'like', $like))))
+            ->with(['page', 'room', 'registration'])->orderBy('startsAt')->orderBy('id')
+            ->paginate(self::PER_PAGE)->withQueryString()
+            ->through(fn (Booking $b) => $this->row($b));
         $cancelled = Booking::query()->where('usersId', $user->id)->where('status', 'cancelled')->where('startsAt', '>=', now()->subDays(30))
             ->with('page')->orderByDesc('cancelledAt')->limit(10)->get();
-        $counts = $upcoming->countBy('bookingPageId');
 
-        return view('bookings.index', [
+        return LiveList::respond($request, view('bookings.index', [
             'pages' => $pages,
             'counts' => $counts,
-            'upcoming' => $upcoming->map(fn (Booking $b) => $this->row($b))->all(),
+            'upcoming' => $upcoming,
+            'search' => $search,
+            'anyUpcoming' => $search === '' ? $upcoming->total() > 0 : $counts->sum() > 0,
             'cancelled' => $cancelled->map(fn (Booking $b) => $this->row($b))->all(),
             'suspended' => $user->isSuspended(),
-        ]);
+        ]), 'bookings');
     }
 
     public function create(Request $request): View|RedirectResponse

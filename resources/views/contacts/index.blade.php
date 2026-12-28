@@ -17,7 +17,7 @@
 <x-layouts.app title="Contacts" heading="Contacts" subheading="The people of your meetings, webinars and bookings, and what each one did.">
     <x-slot:actions>
         <button type="button" class="btn btn-ghost" x-on:click="$dispatch('open-modal', 'contacts-import')" data-contacts-import><x-lucide-import class="size-4" /> Import</button>
-        <a href="{{ route('contacts.export', $keep) }}" class="btn btn-light" data-contacts-export><x-lucide-file-down class="size-4" /> Spreadsheet</a>
+        <a href="{{ route('contacts.export', $keep) }}" class="btn btn-light" data-contacts-export data-keeps-query><x-lucide-file-down class="size-4" /> Spreadsheet</a>
         <button type="button" class="btn btn-primary" x-on:click="$dispatch('open-modal', 'contacts-add')" data-contacts-add><x-lucide-user-plus class="size-4" /> Add a contact</button>
     </x-slot:actions>
 
@@ -40,192 +40,196 @@
                 </div>
             </x-ui.card>
         @else
-            {{-- Search and filters --}}
-            <x-ui.card padding="p-4 sm:p-5">
-                <form method="GET" action="{{ route('contacts.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]" x-data="{ more: @js((bool) ($filters['tag'] || $filters['meeting'] || $filters['did'] || $filters['source'] || $filters['days'] || $filters['score'] || $chips || $filters['sort'] !== 'recent')) }" data-contacts-filters>
-                    <div class="sm:col-span-2 lg:col-span-1">
-                        <label for="ct-q" class="field-label">Search</label>
-                        <div class="flex gap-2">
-                            <input id="ct-q" name="q" type="search" value="{{ $filters['q'] }}" class="field" placeholder="Name, e-mail or phone">
-                            {{-- on a phone the filters fold away under this --}}
-                            <button type="button" class="btn btn-light shrink-0 sm:hidden" x-on:click="more = ! more" :aria-expanded="more" data-contacts-more><x-lucide-sliders-horizontal class="size-4" /> Filters</button>
-                        </div>
-                    </div>
-                    <div x-bind:class="{ 'max-sm:hidden': ! more }">
-                        <label for="ct-tag" class="field-label">Tag</label>
-                        <select id="ct-tag" name="tag" class="field">
-                            <option value="">Any tag</option>
-                            @foreach ($tags as $tag)
-                                <option value="{{ $tag->id }}" @selected($filters['tag'] === $tag->id)>{{ $tag->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div x-bind:class="{ 'max-sm:hidden': ! more }">
-                        <label for="ct-meeting" class="field-label">Meeting or webinar</label>
-                        <select id="ct-meeting" name="meeting" class="field">
-                            <option value="">Any</option>
-                            @foreach ($meetings as $m)
-                                <option value="{{ $m->id }}" @selected($filters['meeting'] === $m->id)>{{ $m->title }}{{ $m->scheduledAt ? ' · ' . $m->scheduledAt->format('M j') : '' }}{{ $m->delete_status !== 'active' ? ' (deleted)' : '' }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div x-bind:class="{ 'max-sm:hidden': ! more }">
-                        <label for="ct-did" class="field-label">What they did</label>
-                        <select id="ct-did" name="did" class="field">
-                            <option value="">Anything</option>
-                            @foreach (ContactSearch::DID as $key => $label)
-                                <option value="{{ $key }}" @selected($filters['did'] === $key)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div x-bind:class="{ 'max-sm:hidden': ! more }">
-                        <label for="ct-source" class="field-label">Came from</label>
-                        <select id="ct-source" name="source" class="field">
-                            <option value="">Anywhere</option>
-                            @foreach (CrmContact::SOURCES as $key => $label)
-                                <option value="{{ $key }}" @selected($filters['source'] === $key)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="flex flex-wrap items-end justify-between gap-3 sm:col-span-2 lg:col-span-5">
-                        <div class="grid w-full gap-3 sm:w-auto sm:grid-cols-3" x-bind:class="{ 'max-sm:hidden': ! more }">
-                            <div class="sm:w-48">
-                                <label for="ct-days" class="field-label">When</label>
-                                <select id="ct-days" name="days" class="field">
-                                    <option value="">Any time</option>
-                                    @foreach (ContactSearch::DAYS as $key => $label)
-                                        <option value="{{ $key }}" @selected($filters['days'] === $key)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="sm:w-48">
-                                <label for="ct-score" class="field-label">Engagement</label>
-                                <select id="ct-score" name="score" class="field">
-                                    <option value="">Any score</option>
-                                    @foreach (Engagement::BANDS as $key => [$label])
-                                        @php([$lo, $hi] = Engagement::bandRange($key))
-                                        <option value="{{ $key }}" @selected($filters['score'] === $key)>{{ $label }} ({{ $lo }}–{{ $hi }})</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="sm:w-48">
-                                <label for="ct-sort" class="field-label">Order</label>
-                                <select id="ct-sort" name="sort" class="field">
-                                    @foreach (ContactSearch::SORTS as $key => $label)
-                                        <option value="{{ $key }}" @selected($filters['sort'] === $key)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
+            <x-ui.live-list name="contacts" class="space-y-6">
+                {{-- Search and filters: the list follows as one types or picks (in place: App\Support\LiveList); Show sends them without the script --}}
+                <x-ui.card padding="p-4 sm:p-5">
+                    <form method="GET" action="{{ route('contacts.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]" data-live-form x-data="{ more: @js((bool) ($filters['tag'] || $filters['meeting'] || $filters['did'] || $filters['source'] || $filters['days'] || $filters['score'] || $chips || $filters['sort'] !== 'recent')) }" data-contacts-filters>
+                        <div class="sm:col-span-2 lg:col-span-1">
+                            <label for="ct-q" class="field-label">Search</label>
+                            <div class="flex gap-2">
+                                <input id="ct-q" name="q" type="search" value="{{ $filters['q'] }}" class="field" placeholder="Name, e-mail or phone" autocomplete="off" data-live-search>
+                                {{-- on a phone the filters fold away under this --}}
+                                <button type="button" class="btn btn-light shrink-0 sm:hidden" x-on:click="more = ! more" :aria-expanded="more" data-contacts-more><x-lucide-sliders-horizontal class="size-4" /> Filters</button>
                             </div>
                         </div>
-                        @if ($chips)
-                            <div class="flex w-full flex-wrap gap-2" data-contacts-chips>
-                                @foreach ($chips as $key => $label)
-                                    <input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">
-                                    <a href="{{ route('contacts.index', array_diff_key($keep, [$key => true])) }}" class="inline-flex items-center gap-1.5 rounded-full bg-lemon-100 px-3 py-1 text-xs font-semibold text-ink-800 ring-1 ring-lemon-300 hover:bg-lemon-200" title="Show without this">{{ $label }} <x-lucide-x class="size-3.5" /></a>
+                        <div x-bind:class="{ 'max-sm:hidden': ! more }">
+                            <label for="ct-tag" class="field-label">Tag</label>
+                            <select id="ct-tag" name="tag" class="field">
+                                <option value="">Any tag</option>
+                                @foreach ($tags as $tag)
+                                    <option value="{{ $tag->id }}" @selected($filters['tag'] === $tag->id)>{{ $tag->name }}</option>
                                 @endforeach
+                            </select>
+                        </div>
+                        <div x-bind:class="{ 'max-sm:hidden': ! more }">
+                            <label for="ct-meeting" class="field-label">Meeting or webinar</label>
+                            <select id="ct-meeting" name="meeting" class="field">
+                                <option value="">Any</option>
+                                @foreach ($meetings as $m)
+                                    <option value="{{ $m->id }}" @selected($filters['meeting'] === $m->id)>{{ $m->title }}{{ $m->scheduledAt ? ' · ' . $m->scheduledAt->format('M j') : '' }}{{ $m->delete_status !== 'active' ? ' (deleted)' : '' }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div x-bind:class="{ 'max-sm:hidden': ! more }">
+                            <label for="ct-did" class="field-label">What they did</label>
+                            <select id="ct-did" name="did" class="field">
+                                <option value="">Anything</option>
+                                @foreach (ContactSearch::DID as $key => $label)
+                                    <option value="{{ $key }}" @selected($filters['did'] === $key)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div x-bind:class="{ 'max-sm:hidden': ! more }">
+                            <label for="ct-source" class="field-label">Came from</label>
+                            <select id="ct-source" name="source" class="field">
+                                <option value="">Anywhere</option>
+                                @foreach (CrmContact::SOURCES as $key => $label)
+                                    <option value="{{ $key }}" @selected($filters['source'] === $key)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="flex flex-wrap items-end justify-between gap-3 sm:col-span-2 lg:col-span-5">
+                            <div class="grid w-full gap-3 sm:w-auto sm:grid-cols-3" x-bind:class="{ 'max-sm:hidden': ! more }">
+                                <div class="sm:w-48">
+                                    <label for="ct-days" class="field-label">When</label>
+                                    <select id="ct-days" name="days" class="field">
+                                        <option value="">Any time</option>
+                                        @foreach (ContactSearch::DAYS as $key => $label)
+                                            <option value="{{ $key }}" @selected($filters['days'] === $key)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="sm:w-48">
+                                    <label for="ct-score" class="field-label">Engagement</label>
+                                    <select id="ct-score" name="score" class="field">
+                                        <option value="">Any score</option>
+                                        @foreach (Engagement::BANDS as $key => [$label])
+                                            @php([$lo, $hi] = Engagement::bandRange($key))
+                                            <option value="{{ $key }}" @selected($filters['score'] === $key)>{{ $label }} ({{ $lo }}–{{ $hi }})</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="sm:w-48">
+                                    <label for="ct-sort" class="field-label">Order</label>
+                                    <select id="ct-sort" name="sort" class="field">
+                                        @foreach (ContactSearch::SORTS as $key => $label)
+                                            <option value="{{ $key }}" @selected($filters['sort'] === $key)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
                             </div>
-                        @endif
-                        <div class="flex gap-2">
-                            @if ($narrowed)<a href="{{ route('contacts.index') }}" class="btn btn-ghost">Clear</a>@endif
-                            <x-ui.button type="submit" icon="search">Show</x-ui.button>
-                        </div>
-                    </div>
-                </form>
-            </x-ui.card>
-
-            {{-- The list, with what to do to the ticked ones --}}
-            <form method="POST" action="{{ route('contacts.bulk') }}" x-data="{ picked: [], all: false, page: @js($contacts->pluck('id')->all()) }" data-contacts-list>
-                @csrf
-                @foreach ($keep as $key => $value)
-                    <input type="hidden" name="{{ $key }}" value="{{ $value }}">
-                @endforeach
-                <template x-for="id in picked" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-                <input type="hidden" name="all" :value="all ? 1 : 0">
-
-                <x-ui.card padding="p-0">
-                    <div class="flex flex-wrap items-center gap-3 px-5 pt-5 pb-3 sm:px-6">
-                        <label class="flex items-center gap-2">
-                            <input type="checkbox" class="checkbox" aria-label="Tick everyone on this page"
-                                :checked="page.length && page.every((id) => picked.includes(id))"
-                                x-on:change="picked = $event.target.checked ? [...new Set([...picked, ...page])] : picked.filter((id) => ! page.includes(id)); all = false">
-                        </label>
-                        <h2 class="min-w-0 flex-1 text-base font-bold text-ink-900">
-                            {{ number_format($contacts->total()) }} {{ \Illuminate\Support\Str::plural('contact', $contacts->total()) }}
-                            @if ($narrowed)<span class="font-medium text-ink-500">of {{ number_format($total) }}</span>@endif
-                        </h2>
-                        <div class="flex flex-wrap items-center gap-2" x-show="picked.length || all" x-cloak data-contacts-bulk>
-                            <span class="text-sm font-semibold text-ink-700" x-text="all ? @js('All ' . number_format($contacts->total()) . ' that match') : picked.length + ' ticked'"></span>
-                            @if ($contacts->total() > $contacts->count())
-                                <button type="button" class="text-sm font-semibold text-brand-700 hover:underline" x-show="! all" x-on:click="all = true">Tick all {{ number_format($contacts->total()) }}</button>
+                            @if ($chips)
+                                <div class="flex w-full flex-wrap gap-2" data-contacts-chips>
+                                    @foreach ($chips as $key => $label)
+                                        <input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">
+                                        <a href="{{ route('contacts.index', array_diff_key($keep, [$key => true])) }}" class="inline-flex items-center gap-1.5 rounded-full bg-lemon-100 px-3 py-1 text-xs font-semibold text-ink-800 ring-1 ring-lemon-300 hover:bg-lemon-200" title="Show without this">{{ $label }} <x-lucide-x class="size-3.5" /></a>
+                                    @endforeach
+                                </div>
                             @endif
-                            <button type="button" class="btn btn-light btn-sm" x-on:click="$dispatch('open-modal', 'contacts-bulk-tag')"><x-lucide-tag class="size-3.5" /> Add tags</button>
-                            @if ($tags->isNotEmpty())
-                                <button type="button" class="btn btn-light btn-sm" x-on:click="$dispatch('open-modal', 'contacts-bulk-untag')"><x-lucide-x class="size-3.5" /> Take a tag off</button>
-                            @endif
-                            <button type="submit" name="action" value="delete" class="btn btn-ghost btn-sm text-red-600"
-                                data-confirm="Delete these contacts?" data-confirm-body="They and what they did in your meetings are deleted for good. Registrations, bookings and reports stay." data-confirm-ok="Delete"><x-lucide-trash-2 class="size-3.5" /> Delete</button>
+                            <div class="flex gap-2">
+                                @if ($narrowed)<a href="{{ route('contacts.index') }}" class="btn btn-ghost">Clear</a>@endif
+                                <x-ui.button type="submit" icon="search">Show</x-ui.button>
+                            </div>
                         </div>
-                    </div>
-
-                    @if ($contacts->isEmpty())
-                        <p class="border-t border-ink-100 px-5 py-8 text-sm text-ink-500 sm:px-6">Nobody matches. <a href="{{ route('contacts.index') }}" class="font-semibold text-brand-700 hover:underline">Show everyone</a></p>
-                    @else
-                        <ul class="divide-y divide-ink-100 border-t border-ink-100" data-contacts-rows>
-                            @foreach ($contacts as $contact)
-                                <li class="flex items-start gap-3 px-5 py-3 hover:bg-ink-50 sm:px-6" data-contact="{{ $contact->id }}">
-                                    <input type="checkbox" class="checkbox mt-2.5" value="{{ $contact->id }}" aria-label="Tick {{ $contact->displayName() }}"
-                                        :checked="all || picked.includes({{ $contact->id }})" x-on:change="all = false; picked = $event.target.checked ? [...picked, {{ $contact->id }}] : picked.filter((id) => id !== {{ $contact->id }})">
-                                    <a href="{{ route('contacts.show', $contact->id) }}" class="grid min-w-0 flex-1 gap-x-4 gap-y-1 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_8.5rem_7rem]">
-                                        <span class="flex min-w-0 items-center gap-3">
-                                            <span class="grid size-9 shrink-0 place-items-center rounded-full bg-lemon-100 text-xs font-bold text-lemon-900">{{ $contact->initials() }}</span>
-                                            <span class="min-w-0">
-                                                <span class="block truncate font-semibold text-ink-900">{{ $contact->displayName() }}</span>
-                                                <span class="block truncate text-xs text-ink-500">{{ $contact->email }}</span>
-                                            </span>
-                                        </span>
-                                        <span class="flex min-w-0 flex-wrap items-center gap-1 md:py-1.5">
-                                            @foreach ($contact->tags->take(3) as $tag)
-                                                <x-crm.tag :tag="$tag" size="xs" />
-                                            @endforeach
-                                            @if ($contact->tags->count() > 3)<span class="text-xs font-semibold text-ink-500">+{{ $contact->tags->count() - 3 }}</span>@endif
-                                        </span>
-                                        <span class="text-xs text-ink-600 md:py-2">{{ CrmContact::SOURCES[$contact->source] ?? $contact->source }}@if ($contact->visits_count) · {{ $contact->visits_count }} {{ \Illuminate\Support\Str::plural('visit', $contact->visits_count) }}@endif</span>
-                                        <span class="md:py-1.5"><x-crm.score :stats="$scores[$contact->id] ?? Engagement::blank()" /></span>
-                                        <span class="text-xs text-ink-500 md:py-2 md:text-right">{{ $contact->last_seen_at?->diffForHumans() ?? '—' }}</span>
-                                    </a>
-                                </li>
-                            @endforeach
-                        </ul>
-                        @if ($contacts->hasPages())
-                            <div class="border-t border-ink-100 px-5 py-3 sm:px-6">{{ $contacts->links() }}</div>
-                        @endif
-                    @endif
+                    </form>
                 </x-ui.card>
 
-                <x-ui.modal name="contacts-bulk-tag" title="Add tags" max-width="sm:max-w-md">
-                    <p class="-mt-2 mb-3 text-sm text-ink-600">The tags go on every ticked contact.</p>
-                    <x-crm.tag-picker :tags="$tagClients" inline />
-                    <div class="mt-5 flex justify-end gap-2">
-                        <button type="button" class="btn btn-light" x-on:click="$dispatch('close-modal', 'contacts-bulk-tag')">Cancel</button>
-                        <button type="submit" name="action" value="tag" class="btn btn-primary" data-bulk-tag><x-lucide-check class="size-4" /> Add them</button>
-                    </div>
-                </x-ui.modal>
-                @if ($tags->isNotEmpty())
-                    <x-ui.modal name="contacts-bulk-untag" title="Take a tag off" max-width="sm:max-w-md">
-                        {{-- not "tag": that is the list's tag filter, sent along for "all that match" --}}
-                        <label for="ct-untag" class="field-label">Tag</label>
-                        <select id="ct-untag" name="untag" class="field">
-                            @foreach ($tags as $tag)
-                                <option value="{{ $tag->id }}">{{ $tag->name }}</option>
-                            @endforeach
-                        </select>
-                        <div class="mt-5 flex justify-end gap-2">
-                            <button type="button" class="btn btn-light" x-on:click="$dispatch('close-modal', 'contacts-bulk-untag')">Cancel</button>
-                            <button type="submit" name="action" value="untag" class="btn btn-primary"><x-lucide-check class="size-4" /> Take it off</button>
-                        </div>
-                    </x-ui.modal>
-                @endif
-            </form>
+                {{-- The list, with what to do to the ticked ones --}}
+                <div class="scroll-mt-24 transition-opacity" :class="busy && 'opacity-60'" :aria-busy="busy" data-live-region>
+                    @fragment('contacts')
+                    <form method="POST" action="{{ route('contacts.bulk') }}" x-data="{ picked: [], all: false, page: @js($contacts->pluck('id')->all()) }" data-contacts-list>
+                        @csrf
+                        @foreach ($keep as $key => $value)
+                            <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                        @endforeach
+                        <template x-for="id in picked" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
+                        <input type="hidden" name="all" :value="all ? 1 : 0">
+
+                        <x-ui.card padding="p-0">
+                            <div class="flex flex-wrap items-center gap-3 px-5 pt-5 pb-3 sm:px-6">
+                                <label class="flex items-center gap-2">
+                                    <input type="checkbox" class="checkbox" aria-label="Tick everyone on this page"
+                                        :checked="page.length && page.every((id) => picked.includes(id))"
+                                        x-on:change="picked = $event.target.checked ? [...new Set([...picked, ...page])] : picked.filter((id) => ! page.includes(id)); all = false">
+                                </label>
+                                <h2 class="min-w-0 flex-1 text-base font-bold text-ink-900">
+                                    {{ number_format($contacts->total()) }} {{ \Illuminate\Support\Str::plural('contact', $contacts->total()) }}
+                                    @if ($narrowed)<span class="font-medium text-ink-500">of {{ number_format($total) }}</span>@endif
+                                </h2>
+                                <div class="flex flex-wrap items-center gap-2" x-show="picked.length || all" x-cloak data-contacts-bulk>
+                                    <span class="text-sm font-semibold text-ink-700" x-text="all ? @js('All ' . number_format($contacts->total()) . ' that match') : picked.length + ' ticked'"></span>
+                                    @if ($contacts->total() > $contacts->count())
+                                        <button type="button" class="text-sm font-semibold text-brand-700 hover:underline" x-show="! all" x-on:click="all = true">Tick all {{ number_format($contacts->total()) }}</button>
+                                    @endif
+                                    <button type="button" class="btn btn-light btn-sm" x-on:click="$dispatch('open-modal', 'contacts-bulk-tag')"><x-lucide-tag class="size-3.5" /> Add tags</button>
+                                    @if ($tags->isNotEmpty())
+                                        <button type="button" class="btn btn-light btn-sm" x-on:click="$dispatch('open-modal', 'contacts-bulk-untag')"><x-lucide-x class="size-3.5" /> Take a tag off</button>
+                                    @endif
+                                    <button type="submit" name="action" value="delete" class="btn btn-ghost btn-sm text-red-600"
+                                        data-confirm="Delete these contacts?" data-confirm-body="They and what they did in your meetings are deleted for good. Registrations, bookings and reports stay." data-confirm-ok="Delete"><x-lucide-trash-2 class="size-3.5" /> Delete</button>
+                                </div>
+                            </div>
+
+                            @if ($contacts->isEmpty())
+                                <p class="border-t border-ink-100 px-5 py-8 text-sm text-ink-500 sm:px-6">Nobody matches. <a href="{{ route('contacts.index') }}" class="font-semibold text-brand-700 hover:underline">Show everyone</a></p>
+                            @else
+                                <ul class="divide-y divide-ink-100 border-t border-ink-100" data-contacts-rows>
+                                    @foreach ($contacts as $contact)
+                                        <li class="flex items-start gap-3 px-5 py-3 hover:bg-ink-50 sm:px-6" data-contact="{{ $contact->id }}">
+                                            <input type="checkbox" class="checkbox mt-2.5" value="{{ $contact->id }}" aria-label="Tick {{ $contact->displayName() }}"
+                                                :checked="all || picked.includes({{ $contact->id }})" x-on:change="all = false; picked = $event.target.checked ? [...picked, {{ $contact->id }}] : picked.filter((id) => id !== {{ $contact->id }})">
+                                            <a href="{{ route('contacts.show', $contact->id) }}" class="grid min-w-0 flex-1 gap-x-4 gap-y-1 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_8.5rem_7rem]">
+                                                <span class="flex min-w-0 items-center gap-3">
+                                                    <span class="grid size-9 shrink-0 place-items-center rounded-full bg-lemon-100 text-xs font-bold text-lemon-900">{{ $contact->initials() }}</span>
+                                                    <span class="min-w-0">
+                                                        <span class="block truncate font-semibold text-ink-900">{{ $contact->displayName() }}</span>
+                                                        <span class="block truncate text-xs text-ink-500">{{ $contact->email }}</span>
+                                                    </span>
+                                                </span>
+                                                <span class="flex min-w-0 flex-wrap items-center gap-1 md:py-1.5">
+                                                    @foreach ($contact->tags->take(3) as $tag)
+                                                        <x-crm.tag :tag="$tag" size="xs" />
+                                                    @endforeach
+                                                    @if ($contact->tags->count() > 3)<span class="text-xs font-semibold text-ink-500">+{{ $contact->tags->count() - 3 }}</span>@endif
+                                                </span>
+                                                <span class="text-xs text-ink-600 md:py-2">{{ CrmContact::SOURCES[$contact->source] ?? $contact->source }}@if ($contact->visits_count) · {{ $contact->visits_count }} {{ \Illuminate\Support\Str::plural('visit', $contact->visits_count) }}@endif</span>
+                                                <span class="md:py-1.5"><x-crm.score :stats="$scores[$contact->id] ?? Engagement::blank()" /></span>
+                                                <span class="text-xs text-ink-500 md:py-2 md:text-right">{{ $contact->last_seen_at?->diffForHumans() ?? '—' }}</span>
+                                            </a>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                                <x-ui.pager :items="$contacts" noun="contact" class="border-t border-ink-100 px-5 py-3 sm:px-6" />
+                            @endif
+                        </x-ui.card>
+
+                        <x-ui.modal name="contacts-bulk-tag" title="Add tags" max-width="sm:max-w-md">
+                            <p class="-mt-2 mb-3 text-sm text-ink-600">The tags go on every ticked contact.</p>
+                            <x-crm.tag-picker :tags="$tagClients" inline />
+                            <div class="mt-5 flex justify-end gap-2">
+                                <button type="button" class="btn btn-light" x-on:click="$dispatch('close-modal', 'contacts-bulk-tag')">Cancel</button>
+                                <button type="submit" name="action" value="tag" class="btn btn-primary" data-bulk-tag><x-lucide-check class="size-4" /> Add them</button>
+                            </div>
+                        </x-ui.modal>
+                        @if ($tags->isNotEmpty())
+                            <x-ui.modal name="contacts-bulk-untag" title="Take a tag off" max-width="sm:max-w-md">
+                                {{-- not "tag": that is the list's tag filter, sent along for "all that match" --}}
+                                <label for="ct-untag" class="field-label">Tag</label>
+                                <select id="ct-untag" name="untag" class="field">
+                                    @foreach ($tags as $tag)
+                                        <option value="{{ $tag->id }}">{{ $tag->name }}</option>
+                                    @endforeach
+                                </select>
+                                <div class="mt-5 flex justify-end gap-2">
+                                    <button type="button" class="btn btn-light" x-on:click="$dispatch('close-modal', 'contacts-bulk-untag')">Cancel</button>
+                                    <button type="submit" name="action" value="untag" class="btn btn-primary"><x-lucide-check class="size-4" /> Take it off</button>
+                                </div>
+                            </x-ui.modal>
+                        @endif
+                    </form>
+                    @endfragment
+                </div>
+            </x-ui.live-list>
         @endif
     </div>
 

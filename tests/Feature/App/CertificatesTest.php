@@ -7,6 +7,7 @@ use App\Models\CertificateDesign;
 use App\Models\MeetRoom;
 use App\Models\User;
 use App\Services\Certificates\Certificates;
+use App\Support\LiveList;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -221,6 +222,32 @@ class CertificatesTest extends TestCase
             ->assertSee('@page { size: 215.9mm 279.4mm; margin: 0; }', false)
             ->assertSee('Juan Dela Cruz')
             ->assertSee('Print or save as PDF');
+    }
+
+    public function test_certificates_given_come_ten_a_page_and_are_searched_by_name_meeting_or_code(): void
+    {
+        $design = CertificateDesign::factory()->create();
+        $owner = User::findOrFail($design->user_id);
+        Certificate::factory()->count(11)->for($design, 'design')->sequence(fn ($s) => ['name' => 'Student '.($s->index + 1)])->create();
+        $maria = Certificate::factory()->for($design, 'design')->create(['name' => 'Maria Santos', 'event' => 'Basic Bookkeeping']);
+        Certificate::factory()->create(['name' => 'Someone else’s student', 'event' => 'Basic Bookkeeping']);
+
+        $this->actingAs($owner)->get(route('certificates.index'))
+            ->assertOk()
+            ->assertSee('Certificates given')
+            ->assertSee('Maria Santos')
+            ->assertSee('1–10 of 12 certificates')
+            ->assertDontSee('Student 1<', false);
+        $this->get(route('certificates.index', ['page' => 2]))->assertOk()->assertSee('Student 1<', false)->assertSee('Student 2<', false);
+
+        $this->get(route('certificates.index', ['q' => 'bookkeeping']), [LiveList::HEADER => 'given'])
+            ->assertOk()
+            ->assertHeader(LiveList::HEADER, 'given')
+            ->assertSee('Maria Santos')
+            ->assertDontSee('Student 3')
+            ->assertDontSee('Someone else’s student');
+        $this->get(route('certificates.index', ['q' => $maria->code]))->assertOk()->assertSee('Maria Santos')->assertDontSee('Student 4');
+        $this->get(route('certificates.index', ['q' => 'piano']))->assertOk()->assertSee('No certificates match “piano”');
     }
 
     public function test_a_certificate_page_shows_it_is_genuine(): void

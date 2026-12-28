@@ -1,7 +1,7 @@
 {{-- The Recordings page's Online tab: the videos put online (OnlineVideoController), each with Play, Copy link, Embed
      and Delete, and the storage they use. Play and Embed open in a layer over the page (Play's is in index.blade.php:
      recordings on this computer play in it too). The page's x-data is recordingLibrary() with onlineVideos(). --}}
-<div x-show="tab === 'online'" x-cloak class="space-y-4" data-online-list>
+<div x-show="tab === 'online'" x-cloak class="scroll-mt-24 space-y-4" data-online-list data-paged>
     <p class="text-sm text-ink-600">
         Anyone with a video’s link can watch it, with no sign-in, and you can show it on your own website. Online videos count toward your storage:
         <strong class="text-ink-900" x-text="bytes(put.used)"></strong> of <span x-text="bytes(put.cap)"></span> used.
@@ -16,8 +16,18 @@
         </div>
     </template>
 
-    <div x-show="online.length" class="card divide-y divide-ink-100 overflow-hidden">
-        <template x-for="v in online" :key="v.id">
+    {{-- past 6 videos a search by name; 12 a page --}}
+    <div x-show="online.length > 6" x-cloak class="relative max-w-md">
+        <x-lucide-search class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-400" />
+        <input type="search" x-model.debounce.150ms="qOnline" class="field pl-10" placeholder="Search videos online by name" aria-label="Search videos online" autocomplete="off" data-online-search>
+    </div>
+    <div x-show="online.length && !onlineShown().length" x-cloak class="card px-6 py-8 text-center">
+        <p class="font-semibold text-ink-900">No video online matches “<span x-text="qOnline"></span>”.</p>
+        <button type="button" class="btn btn-ghost btn-sm mt-3" x-on:click="qOnline = ''">Clear the search</button>
+    </div>
+
+    <div x-show="onlineShown().length" class="card divide-y divide-ink-100 overflow-hidden">
+        <template x-for="v in pageSlice(onlineShown(), 'online')" :key="v.id">
             <div class="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:p-4" data-online-video>
                 <button type="button" class="group relative grid aspect-video w-full shrink-0 place-items-center overflow-hidden rounded-lg bg-gradient-to-br from-ink-800 to-brand-950 text-white sm:w-40" x-on:click="play(v)" :aria-label="'Play ' + v.name">
                     <template x-if="v.thumb"><img :src="v.thumb" alt="" class="absolute inset-0 size-full object-cover" loading="lazy"></template>
@@ -37,6 +47,7 @@
             </div>
         </template>
     </div>
+    <x-ui.pager-local list="onlineShown()" key="online" noun="video" />
 
     {{-- Embed --}}
     <template x-if="embedding">

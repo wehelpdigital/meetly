@@ -118,7 +118,7 @@
         </div>
 
         {{-- How it works, until the first one is made --}}
-        @if ($upcoming->isEmpty() && $recent->isEmpty())
+        @if (! $hasRooms)
             <ol class="mb-8 grid gap-4 sm:grid-cols-3">
                 @foreach ($steps as $i => [$icon, $name, $text])
                     <li class="card p-5">

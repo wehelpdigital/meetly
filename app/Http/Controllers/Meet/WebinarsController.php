@@ -9,9 +9,11 @@ use App\Services\Meet\RecordedWebinars;
 use App\Services\Meet\WebinarStage;
 use App\Services\Usage\UsageMeter;
 use App\Services\Usage\WebinarMinutes;
+use App\Support\LiveList;
 use App\Support\Plans;
 use App\Support\WebinarTime;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Validator as RoomValidator;
 use Illuminate\View\View;
@@ -20,7 +22,7 @@ use Illuminate\View\View;
  * Webinars: up to 10 people on the stage, and an audience that watches them
  * in Meetly (up to 200 people together), chats, reacts and raises hands.
  *
- *   index    upcoming and recent webinars, and the webinar time left
+ *   index    upcoming and recent webinars (a page of each, one search, in place), and the webinar time left
  *   store / update / destroy  see OwnedRoomsController; a webinar also has the most people at once
  *            (maxPeople), a planned length in steps of 30 minutes, and "raised hands come up by themselves"
  *
@@ -54,7 +56,7 @@ class WebinarsController extends OwnedRoomsController
 
     public function __construct(private UsageMeter $usage) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
         $user = $request->user();
         $this->minutesLeft = WebinarMinutes::left($user);
@@ -62,7 +64,7 @@ class WebinarsController extends OwnedRoomsController
         $used = MeetRoom::active()->forUser($user->id)->where('mode', 'webinar')->where('webinarKind', 'recorded')->whereNotNull('videoMediaId')->pluck('videoMediaId')->all();
         $this->videoNames = $used ? MeetMedia::active()->forUser($user->id)->whereIn('id', $used)->pluck('name', 'id')->all() : [];
 
-        return view('meet.webinars', $this->cards($user) + [
+        return LiveList::respond($request, view('meet.webinars', $this->cards($user, $request) + [
             'plan' => $user->currentPlan(),
             'people' => min((int) $user->currentPlan()['maxParticipants'], Plans::largestMeeting()),
             'seats' => WebinarStage::SEATS,
@@ -95,7 +97,7 @@ class WebinarsController extends OwnedRoomsController
                 'csrfUrl' => route('meet.csrf'),
             ],
             'suspended' => $user->isSuspended(),
-        ]);
+        ]), 'rooms');
     }
 
     protected function rules(): array

@@ -10,6 +10,8 @@ use App\Services\Certificates\CertificateArt;
 use App\Services\Certificates\Certificates;
 use App\Services\Media\MediaStorage;
 use App\Support\JoinBrand;
+use App\Support\LiveList;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +23,7 @@ use Illuminate\View\View;
 /**
  * Certificates of attendance (every plan; App\Services\Certificates\Certificates):
  *
- *   index    the account's designs as cards, a new one from a template on any paper, the certificates given lately
+ *   index    the account's designs as cards, a new one from a template on any paper, the certificates given (10 a page, searched in place)
  *   store    a new design from a template (paper, portrait or landscape, or a custom size in mm or inches)
  *   edit     the builder: the page at its true shape, elements to drag and resize, their settings
  *   update   saves the builder's design (JSON)
@@ -34,9 +36,13 @@ use Illuminate\View\View;
  */
 class CertificatesController extends Controller
 {
-    public function index(Request $request): View
+    /** Certificates given, a page. */
+    private const GIVEN_PER_PAGE = 10;
+
+    public function index(Request $request): View|Response
     {
         $user = $request->user();
+        $search = LiveList::search($request);
         $designs = CertificateDesign::where('user_id', $user->id)->latest('updated_at')->get();
         $sample = Certificates::sampleValues($user);
         $logo = $user->brandSettings()['logoPath'] ?? null;
@@ -47,7 +53,11 @@ class CertificatesController extends Controller
             return ['key' => $key, 'name' => $t['name'], 'orientation' => $t['orientation'], 'sheet' => Certificates::sheet($page, $sample)];
         });
 
-        return view('certificates.index', [
+        // the ones given, newest first, 10 a page, searched by name, meeting or code (in place: fragment "given")
+        $given = Certificate::where('user_id', $user->id)->tap(fn (Builder $q) => LiveList::whereWords($q, $search, ['name', 'event', 'code']))
+            ->latest('id')->paginate(self::GIVEN_PER_PAGE)->withQueryString();
+
+        return LiveList::respond($request, view('certificates.index', [
             'designs' => $designs->map(fn (CertificateDesign $d) => [
                 'model' => $d,
                 'paper' => Certificates::paperLabel($d),
@@ -55,9 +65,11 @@ class CertificatesController extends Controller
             ]),
             'templates' => $templates,
             'papers' => Certificates::PAPERS,
-            'recent' => Certificate::where('user_id', $user->id)->latest('id')->limit(30)->get(),
+            'given' => $given,
+            'anyGiven' => $search === '' ? $given->total() > 0 : Certificate::where('user_id', $user->id)->exists(),
+            'search' => $search,
             'canAdd' => $designs->count() < CertificateDesign::MAX_PER_ACCOUNT,
-        ]);
+        ]), 'given');
     }
 
     public function store(Request $request): RedirectResponse

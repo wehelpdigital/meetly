@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\SupportTicket;
 use App\Services\Mother\MotherClient;
 use App\Services\Support\SupportThreads;
+use App\Support\LiveList;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -20,15 +23,36 @@ use Illuminate\View\View;
  */
 class SupportController extends Controller
 {
+    /** Tickets a page. */
+    private const PER_PAGE = 8;
+
     public function __construct(private MotherClient $mother, private SupportThreads $threads) {}
 
-    public function index(Request $request): View
+    /**
+     * The customer's tickets, newest first, 8 a page, searched by subject, number or what they wrote (in place:
+     * LiveList, fragment "tickets"). A link to one ticket (?ticket=, from the reply e-mail) opens the page it is on.
+     */
+    public function index(Request $request): View|Response
     {
-        return view('app.support', [
-            'tickets' => SupportTicket::query()->with('messages')->where('user_id', $request->user()->id)->latest()->limit(20)->get(),
+        $search = LiveList::search($request);
+        $mine = SupportTicket::query()->where('user_id', $request->user()->id);
+        $found = (clone $mine)->tap(fn (Builder $q) => LiveList::whereWords($q, $search, ['subject', 'number', 'message']))
+            ->latest()->orderByDesc('id');
+        $openTicket = (int) $request->query('ticket', 0);
+        $page = null;
+        if ($openTicket && ! $request->has('page') && ($open = (clone $found)->find($openTicket))) {
+            $newer = (clone $found)->where(fn (Builder $q) => $q->where('created_at', '>', $open->created_at)
+                ->orWhere(fn (Builder $q) => $q->where('created_at', $open->created_at)->where('id', '>', $open->id)))->count();
+            $page = intdiv($newer, self::PER_PAGE) + 1;
+        }
+
+        return LiveList::respond($request, view('app.support', [
+            'tickets' => $found->with('messages')->paginate(self::PER_PAGE, ['*'], 'page', $page)->withQueryString(),
+            'ticketCount' => $mine->count(),
+            'search' => $search,
             'categories' => SupportTicket::CATEGORIES,
-            'openTicket' => (int) $request->query('ticket', 0),
-        ]);
+            'openTicket' => $openTicket,
+        ]), 'tickets');
     }
 
     public function store(Request $request): RedirectResponse
