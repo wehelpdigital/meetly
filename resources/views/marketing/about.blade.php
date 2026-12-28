@@ -16,7 +16,7 @@
             <div class="prose-meetly max-w-none text-lg">
                 <h2 class="!mt-0">Why LemonJuice exists</h2>
                 <p>Filipinos meet online for everything: work, school, church, family and business. The big meeting apps are good, but they are priced in dollars, cut free meetings short, and leave you to find other software to make your recordings look good.</p>
-                <p>LemonJuice grew out of the meeting room inside DS AXIS, the business software we build at <strong>Dragon Scale Web Company</strong>. We turned it into an app of its own, with a live studio, webinars and browser recording in one place, and prices in pesos you can pay with GCash.</p>
+                <p>LemonJuice grew out of the meeting room inside DS AXIS, the business software we build at <strong>Dragon Scale Web Company</strong>. We turned it into an app of its own, with a live studio, webinars, live streaming, selling on screen and a video editor in one place, priced in pesos.</p>
                 <p>Zoom-style meetings, better, cheaper and easier. That is the whole idea.</p>
                 <p>Until December 2026 the app was called Meetly. The name is new; your account, meetings and links are the same.</p>
             </div>
@@ -59,7 +59,7 @@
                     ['Based in', 'The Philippines'],
                     ['Product', 'LemonJuice.io, video meetings with a live studio'],
                     ['Plans', collect($plans)->pluck('name')->implode(' and ') . '; live streaming, products and pre-recorded webinars on the paid one'],
-                    ['Payments', 'GCash and PayPal, in Philippine pesos'],
+                    ['Prices', 'In Philippine pesos; nothing renews by itself'],
                     ['Works on', 'Phones, tablets and computers, in the browser'],
                 ] as [$term, $value])
                     <div class="bg-white p-6">

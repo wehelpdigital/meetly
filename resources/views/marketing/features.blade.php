@@ -6,29 +6,312 @@
     $free = $plans['free'];
     $starter = $plans['starter'];
     $smallestPack = collect($storagePacks)->sortBy('mb')->first();
+    $everyPlan = 'Every plan';
+    $onStarter = $starter['name'] . ' plan';
 @endphp
 <x-layouts.marketing
-    title="Meetings, Webinars, Studio & Recording · LemonJuice.io"
-    description="Video meetings and webinars, a studio that replaces OBS, recording to your computer, a whiteboard, join forms and booking pages, all in your browser."
+    title="Features: Studio, Going Live, Video Editor · LemonJuice.io"
+    description="Watch LemonJuice at work: a studio that replaces OBS, going live, selling on screen, a video editor with AI clips, slides, polls, join forms and bookings."
     :canonical="route('features')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Features" eyebrow="Features"
-        title="Meet, present and record <span class='text-gradient'>in one place</span>"
-        lead="LemonJuice covers the whole meeting: the invite and the join form, the live call, the studio effects and the recording you keep on your own computer. Nearly all of it is on every plan, {{ $free['name'] }} included; live streaming, products on screen and pre-recorded webinars come with {{ $starter['name'] }}.">
+        title="Meet, go live, sell and edit <span class='text-gradient'>in one place</span>"
+        lead="LemonJuice covers the whole show: the invite and the join form, the live call with a studio, going live, selling on screen, and the video you post after. Watch each part at work below. Nearly all of it is on every plan, {{ $free['name'] }} included; live streaming, products on screen, AI clips and pre-recorded webinars come with {{ $starter['name'] }}.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Start free <x-lucide-arrow-right class="size-5" /></a>
-        <a href="{{ route('studio') }}" class="btn btn-lg btn-light"><x-lucide-wand-sparkles class="size-5 text-brand-600" /> See the Live Studio</a>
+        <a href="{{ route('compare') }}" class="btn btn-lg btn-light"><x-lucide-scale class="size-5 text-brand-600" /> Compare with Zoom</a>
         <x-slot:below>
-            <nav aria-label="On this page" class="mx-auto mt-12 flex max-w-4xl flex-wrap justify-center gap-2">
-                @foreach (['meetings' => 'HD meetings', 'collab' => 'Whiteboard & files', 'webinars' => 'Webinars', 'streaming' => 'Live streaming', 'studio' => 'Live Studio', 'recording' => 'Recording', 'branding' => 'Your brand', 'registration' => 'Join forms & attendance', 'bookings' => 'Booking pages', 'devices' => 'Any device', 'payments' => 'GCash & PayPal'] as $id => $label)
-                    <a href="#{{ $id }}" class="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:text-brand-700 hover:ring-brand-200">{{ $label }}</a>
+            <nav aria-label="On this page" class="mx-auto mt-12 flex max-w-5xl flex-wrap justify-center gap-2">
+                @foreach (['studio' => 'Live Studio', 'bumpers' => 'Bumpers', 'streaming' => 'Live streaming', 'products' => 'Sell on screen', 'editor' => 'Video editor', 'ai-clips' => 'AI clips', 'decks' => 'Slides', 'polls' => 'Polls & Q&A', 'webinars' => 'Webinars', 'join-forms' => 'Join forms', 'attendance' => 'Attendance & certificates', 'webhooks' => 'Webhooks', 'bookings' => 'Booking pages', 'recording' => 'Recording', 'meetings' => 'HD meetings', 'branding' => 'Your brand', 'devices' => 'Any device'] as $id => $label)
+                    <a href="#{{ $id }}" class="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:text-ink-950 hover:ring-lemon-300">{{ $label }}</a>
                 @endforeach
             </nav>
         </x-slot:below>
     </x-marketing.page-hero>
 
+    {{-- Live Studio + bumpers --}}
+    <section class="relative isolate overflow-hidden bg-ink-950 py-16 text-white sm:py-24" aria-labelledby="studio-title">
+        <div aria-hidden="true" class="absolute -top-40 -right-20 -z-10 size-[32rem] rounded-full bg-lemon-400/20 blur-3xl"></div>
+        <div class="container-page">
+            <x-marketing.feature-show id="studio" icon="wand-sparkles" eyebrow="Live Studio" :plan="$everyPlan" dark
+                title="A studio that replaces OBS"
+                lead="Scenes, sources, layers and an audio mixer, right inside the meeting. Everyone sees the same show, and the recording looks exactly like it. No OBS, no virtual camera, nothing to install."
+                video="studio" video-label="Live Studio in a meeting">
+                <a href="{{ route('studio') }}" class="mt-8 inline-flex items-center gap-2 font-bold text-white underline decoration-lemon-400 underline-offset-4 hover:decoration-white">Tour the Live Studio <x-lucide-arrow-right class="size-4" /></a>
+                <x-slot:fallback><x-marketing.studio-mockup /></x-slot:fallback>
+            </x-marketing.feature-show>
+            <ul class="mt-14 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
+                @foreach ([
+                    ['clapperboard', 'Scenes', 'Build scenes ahead, then switch with a cut, a fade or a bumper'],
+                    ['move', 'Sources anywhere', 'Place and resize cameras, screens, images, video and text'],
+                    ['layers', 'Layers', 'Stack sources, lock them, fade them, hide them'],
+                    ['sliders-horizontal', 'Audio mixer', 'A fader and level meter for every voice, clip and song'],
+                    ['mic', 'Extra inputs', 'Add a second camera or microphone to your mix'],
+                    ['palette', 'Branding kit', 'Your logo and brand colours, one click away'],
+                    ['layout-template', 'Scene templates', 'Save a look once, reuse it in every room'],
+                    ['type', 'Lower thirds & banners', 'Names, titles, headlines and tickers'],
+                    ['image', 'Backgrounds & blur', 'Blur your room or swap it for a background'],
+                    ['party-popper', 'Effects & sound', 'Soundboard, music, confetti, frames, 100 fun effects and occasion packs'],
+                ] as [$icon, $title, $text])
+                    <li class="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 sm:p-5">
+                        <x-dynamic-component :component="'lucide-' . $icon" class="size-6 text-lemon-300" />
+                        <p class="mt-3 font-bold">{{ $title }}</p>
+                        <p class="mt-1 text-sm leading-6 text-ink-400">{{ $text }}</p>
+                    </li>
+                @endforeach
+            </ul>
+            <x-marketing.feature-show id="bumpers" icon="clapperboard" eyebrow="Bumpers" :plan="$everyPlan" dark reverse class="mt-20 sm:mt-28"
+                title="Scene changes that look like TV"
+                lead="Pick Bumper as the way scenes change, and a short video plays as you switch: your intro, a sponsor's sting or a countdown. Your guests see it, and so do your recording and your live stream."
+                :points="[
+                    'Up to 8 bumpers in a meeting, each up to 30 seconds, with or without their sound',
+                    'Give each scene its own way in: a cut, a fade or a bumper of its own',
+                    'You choose the moment in the bumper when the new scene appears behind it',
+                    'Bumpers can also go before and after the clips you cut in the video editor',
+                ]"
+                video="bumpers" video-label="Switching scenes with a bumper" />
+        </div>
+    </section>
+
+    {{-- Live streaming --}}
+    <section class="py-16 sm:py-24" aria-labelledby="streaming-title">
+        <div class="container-page">
+            <x-marketing.feature-show id="streaming" icon="radio" eyebrow="Live streaming" :plan="$onStarter"
+                title="Go live on Facebook, YouTube and TikTok"
+                lead="Send your meeting or webinar, studio effects and all, to your Page, your channel or any RTMP address. Your followers watch where they already are, and their comments come back to you."
+                :points="[
+                    'Facebook Pages, YouTube channels, TikTok and custom RTMP, more than one at a time',
+                    'Facebook and YouTube comments arrive in the meeting: read them, put one on screen with a look and an animation, keep banned words off',
+                    'Schedule a live ahead and LemonJuice makes the YouTube broadcast and the Facebook live for you',
+                    'Runs through LemonJuice Streamer, a small Windows app, so you need no OBS',
+                    'Comes with ' . $starter['name'] . ', and it needs no webinar time',
+                ]"
+                video="golive" video-label="Going live with comments on screen" />
+        </div>
+    </section>
+
+    {{-- Selling --}}
+    <section class="bg-lemon-50/60 py-16 sm:py-24" aria-labelledby="products-title">
+        <div class="container-page">
+            <x-marketing.feature-show id="products" icon="shopping-bag" eyebrow="Sell on screen" :plan="$onStarter" reverse
+                title="Sell while you talk"
+                lead="Put a product on screen with its picture, price and a Buy now button. People click it right on the stage, and anyone who comments its code gets the link."
+                :points="[
+                    'An old price struck through, a discount badge and a sale that ends with a countdown',
+                    'Stock on the card that turns into a <strong>Sold out</strong> stamp',
+                    'Comment codes: the link goes out by chat card, by e-mail or as a reply under the Facebook comment',
+                    'Every click goes through a link LemonJuice counts',
+                    'Reports with charts: clicks and codes by day, product, source and meeting, and who clicked, as CSV',
+                    'In a pre-recorded webinar, products and banners can show by themselves at the times you set',
+                ]"
+                video="products" video-label="A product on screen with a Buy now button" />
+        </div>
+    </section>
+
+    {{-- Video editor + AI clips --}}
+    <section class="py-16 sm:py-24" aria-labelledby="editor-title">
+        <div class="container-page">
+            <x-marketing.feature-show id="editor" icon="scissors" eyebrow="Video editor" :plan="$everyPlan"
+                title="A video editor in your browser"
+                lead="Open a recording, or any video on your computer, and make it ready to post. Your files stay on your computer; LemonJuice never holds them."
+                :points="[
+                    'Cut, trim and close the gaps; cut out every silence in one go',
+                    'Stack videos, pictures, text, music and sound on layers; add titles, logos, filters, colours and transitions',
+                    'Talk over it with your own voice, detach the audio, blur a name or a face, crop a layer right on the picture',
+                    'Make it tall in one click, or auto cut it into parts at the pauses, with bumpers, sized for Reels, Shorts and TikTok',
+                    'Save an MP4 on your computer, or send it to your YouTube channel, Google Drive or Dropbox',
+                ]"
+                video="editor" video-label="Editing a recording on the timeline" />
+            <x-marketing.feature-show id="ai-clips" icon="sparkles" eyebrow="AI clips" :plan="$onStarter" reverse class="mt-20 sm:mt-28"
+                title="The best moments, picked for you"
+                lead="The AI goes through your whole video and picks the parts worth posting, cut to fit Reels, Shorts and TikTok. Ask for a few, or keep every good one."
+                :points="[
+                    'Tall, square or wide: follow the speaker, crop the middle, or show the whole picture on blurred edges',
+                    'A bumper before or after every clip, if you like',
+                    'Each clip comes with a title and a caption to copy',
+                    'Tick the clips you want and they are saved straight to a folder on your computer',
+                    'The words are heard on your own computer; the AI only reads the text',
+                    $starter['name'] . ': ' . number_format($starter['transcriptionMinutes']) . ' minutes of video a month',
+                ]"
+                video="ai-clips" video-label="AI clips picking the best moments" />
+        </div>
+    </section>
+
+    {{-- Slides --}}
+    <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="decks-title">
+        <div class="container-page">
+            <x-marketing.feature-show id="decks" icon="gallery-horizontal-end" eyebrow="Slides" :plan="$everyPlan"
+                title="Slides, made right here"
+                lead="Make a deck in LemonJuice and put it on the stage. Everyone sees the same slide, and anyone can open it full size on their own screen."
+                :points="[
+                    '200 layouts and 200 ready templates, wide, tall, square, 4:5, classic or your own size',
+                    'Pictures, icons, GIFs, tables, charts, moving backgrounds and 33 transitions',
+                    'Present with the arrow keys; webinar viewers can expand the slides too',
+                    'Use a deck as a layer in the video editor, with the seconds for each slide',
+                    'PowerPoint, Keynote and Google Slides decks can still go on the stage',
+                ]"
+                video="decks" video-label="Making a deck and showing it on stage" />
+        </div>
+    </section>
+
+    {{-- Polls & Q&A --}}
+    <section class="py-16 sm:py-24" aria-labelledby="polls-title">
+        <div class="container-page">
+            <x-marketing.feature-show id="polls" icon="chart-column-big" eyebrow="Polls & Q&A" :plan="$everyPlan" reverse
+                title="Polls, quizzes and questions on screen"
+                lead="Ask the room, show the answers as they come in, and turn a quiz into a game with a leaderboard."
+                :points="[
+                    'Polls, and quizzes with the right answer and a leaderboard',
+                    'Results on the stage for everyone, and in the recording too',
+                    'Guests send questions; you pick which one goes on screen',
+                    'Make polls ahead on the meeting page, then export the results and questions as CSV',
+                    'Webinar audiences answer from their browser',
+                ]"
+                video="polls" video-label="A quiz with a leaderboard" />
+        </div>
+    </section>
+
+    {{-- Webinars --}}
+    <section id="webinars" class="scroll-mt-20 py-16 sm:py-24" aria-labelledby="webinars-title">
+        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
+            <div>
+                <p class="eyebrow"><x-lucide-presentation class="size-3.5" /> Webinars</p>
+                <h2 id="webinars-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Webinars you only pay for when you run one</h2>
+                <p class="mt-4 text-lg leading-8 text-ink-600">Speakers are on stage; everyone else watches in their browser, chats and reacts. Up to {{ $webinar['maxPeople'] }} people for {{ WebinarTime::offer() }}, on any plan, with no monthly add-on. The price is the same however many people come, and the time you don't use stays for your next webinar.</p>
+                <a href="{{ route('pricing') }}#webinar-time" class="btn btn-primary mt-8">Work out the cost <x-lucide-arrow-right class="size-4" /></a>
+            </div>
+            <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                @foreach ([
+                    ['presentation', 'A stage for ' . WebinarStage::SEATS, 'Hosts and guests talk, show their camera and share their screen, ' . WebinarStage::SEATS . ' at a time. Practise before you go on air, for free.'],
+                    ['video-off', 'A calm audience', 'The audience opens the link, types a name and watches, a few seconds behind the stage. Nobody talks over the speakers.'],
+                    ['hand', 'Raise a hand', 'Let people up to talk yourself, or let the line move by itself: the next hand gets the next free seat.'],
+                    ['message-square', 'Chat & reactions', 'Questions and reactions from everyone, live on the stage if you like.'],
+                    ['chart-column-big', 'Polls & questions', 'Polls, quizzes and questions reach the audience in their browser, and the answers come back to you.'],
+                    ['code-xml', 'On your own website', 'Put the webinar, with its join form, on your website with a few lines of code.'],
+                ] as [$icon, $title, $text])
+                    <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
+                        <span class="grid size-10 place-items-center rounded-xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
+                        <h3 class="mt-4 font-bold text-ink-900">{{ $title }}</h3>
+                        <p class="mt-1 text-sm leading-6 text-ink-600">{{ $text }}</p>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+        <div class="container-page mt-20 sm:mt-28">
+            <x-marketing.feature-show id="recorded-webinars" icon="film" eyebrow="Pre-recorded webinars" :plan="$onStarter" reverse
+                title="Webinars that run themselves"
+                lead="Pick a video and a time. It plays for everyone as if it were live, with the chat open, and people who come late join in the middle."
+                :points="[
+                    'Products and banners can show by themselves at the times you set',
+                    'The same join form, reminders and attendance as a live webinar',
+                    'Put it on your own website with its join form, in a few lines of code',
+                ]"
+                video="recorded-webinar" video-label="A pre-recorded webinar playing with chat" />
+        </div>
+        <div class="container-page mt-16">
+            <h3 class="text-center text-2xl font-extrabold tracking-tight text-balance text-ink-900">Should it be a meeting or a webinar?</h3>
+            <p class="mx-auto mt-3 max-w-2xl text-center leading-7 text-ink-600">Each has its own page in LemonJuice, so you always know which one you are making.</p>
+            <x-marketing.meeting-or-webinar class="mx-auto mt-8 max-w-5xl" />
+        </div>
+    </section>
+
+    {{-- Join forms, attendance, certificates, webhooks --}}
+    <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="registration-title">
+        <div class="container-page">
+            <x-marketing.section-heading eyebrow="Join forms & attendance" id="registration-title"
+                title="Know who is coming, and who came"
+                lead="Ask a few questions before people join a scheduled meeting or webinar, remind them before it starts, and take the list with you after. Instant meetings skip the form, so a quick call stays quick." />
+            <div class="mt-16 space-y-20 sm:space-y-28">
+                <x-marketing.feature-show id="join-forms" icon="clipboard-list" eyebrow="Join forms" :plan="$everyPlan"
+                    title="Your own join form and reminders"
+                    :points="[
+                        'Name and e-mail, an optional or required phone number, and up to 10 questions of your own: short answer, paragraph, dropdown or checkbox',
+                        'Reminders a week, a day, 3 hours, 1 hour or 15 minutes before, in each person’s time zone, with their own join link',
+                        'The confirmation adds the meeting to their calendar; repeating meetings remind people before every date',
+                        'Send people to your own page after they sign up: a welcome video, a payment page or a group chat',
+                        'Your logo and colours on the form and the e-mails',
+                    ]"
+                    video="join-form" video-label="Building a join form, then signing up as a guest" />
+                <x-marketing.feature-show id="attendance" icon="users-round" eyebrow="Attendance & certificates" :plan="$everyPlan" reverse
+                    title="Who signed up, who came, and for how long"
+                    :points="[
+                        'Everyone who registered and everyone who came in, with join and leave times for each session',
+                        'Every answer from the join form, and who clicked your products',
+                        'Download registrations and attendance as CSV, ready for Excel or Google Sheets',
+                        '<strong>Certificates of attendance</strong> go out by themselves after each session: 12 designs, 13 paper sizes, and your own rule, such as 45 minutes or 80% of the time',
+                    ]"
+                    video="attendees" video-label="A meeting report with attendance" />
+                <x-marketing.feature-show id="webhooks" icon="webhook" eyebrow="Webhooks" :plan="$everyPlan"
+                    title="Send every sign-up to your other apps"
+                    lead="Paste a webhook address on a meeting or a booking page, and LemonJuice sends each event as it happens. No developer account, no app to build."
+                    :points="[
+                        'Sign-ups, people joining, bookings made and cancelled, and a test button',
+                        'Works with Zapier, Make, n8n or your own app',
+                        'Signed with your own secret, so your app knows it came from LemonJuice',
+                    ]"
+                    video="webhooks" video-label="Adding a webhook and sending a test" />
+            </div>
+        </div>
+    </section>
+
+    {{-- Booking pages --}}
+    <section class="py-16 sm:py-24" aria-labelledby="bookings-title">
+        <div class="container-page">
+            <x-marketing.feature-show id="bookings" icon="calendar-check" eyebrow="Booking pages" :plan="$everyPlan" reverse
+                title="Let people book you, in their time. See it in yours."
+                lead="Share one link. Clients see your free times in their own time zone and pick one; LemonJuice makes the meeting and puts it on your list in Philippine time. No more “is that your 3 PM or mine?”"
+                :points="[
+                    'Your weekly hours, breaks between calls, notice time and how far ahead people can book',
+                    'No double bookings: taken times and your other meetings are skipped',
+                    'Your brand on the page, your questions on the form',
+                    'Confirmation and reminder e-mails for both of you, each in their own time',
+                ]"
+                video="booking" video-label="Booking a call on a booking page">
+                <x-slot:fallback>
+                <div class="mx-auto max-w-md rounded-3xl bg-white p-6 shadow-lift ring-1 ring-ink-100" aria-hidden="true">
+                    <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">30-minute discovery call</p>
+                    <p class="mt-1 text-sm text-ink-600">Times in <strong class="text-ink-900">Sydney time</strong></p>
+                    <div class="mt-5 grid grid-cols-3 gap-2 text-sm font-semibold">
+                        @foreach (['11:00 AM', '11:30 AM', '1:00 PM', '1:30 PM', '2:00 PM', '3:30 PM'] as $i => $slot)
+                            <span class="rounded-xl px-2 py-2.5 text-center ring-1 {{ $i === 2 ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-ink-800 ring-ink-200' }}">{{ $slot }}</span>
+                        @endforeach
+                    </div>
+                    <div class="mt-5 rounded-2xl bg-brand-50 p-4 text-sm ring-1 ring-brand-100">
+                        <p class="font-bold text-ink-900">Tue 1:00 PM in Sydney</p>
+                        <p class="mt-0.5 text-ink-600">That's 10:00 AM Philippine time for your host.</p>
+                    </div>
+                </div>
+                </x-slot:fallback>
+            </x-marketing.feature-show>
+        </div>
+    </section>
+
+    {{-- Recording --}}
+    <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="recording-title">
+        <div class="container-page">
+            <x-marketing.feature-show id="recording" icon="circle-dot" eyebrow="Recording" :plan="$everyPlan"
+                title="Record the show, right in your browser"
+                lead="The host presses Record and LemonJuice captures the stage exactly as everyone sees it, studio effects included, with every voice, the music and the sound effects mixed in."
+                :points="array_values(array_filter([
+                    'Saved as an MP4 in a folder you choose on your own computer. LemonJuice never uploads it or keeps a copy.',
+                    \App\Services\Cloud\CloudSave::offered() ? 'Connect your Google Drive or Dropbox and a copy goes there too, straight from your browser.' : null,
+                    'Written to your computer as it records: a crash or a closed tab costs seconds, not the meeting.',
+                    'Your Recordings page lists each one with its meeting, date and length, ready for the video editor.',
+                    'On ' . $free['name'] . ' the video shows a small LemonJuice mark; on ' . $starter['name'] . ' it does not.',
+                ]))"
+                video="recording" video-label="Recording a meeting">
+                <x-slot:fallback>
+                    <div class="relative overflow-hidden rounded-3xl shadow-lift ring-1 ring-ink-100">
+                        <x-marketing.photo src="images/marketing/podcaster-home-studio.webp" alt="A host recording a show at home with a microphone, headphones and a laptop" class="aspect-[4/3] w-full" />
+                        <span class="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-accent-500 px-3 py-1 text-xs font-extrabold tracking-wider text-white shadow-lg"><span class="size-2 animate-pulse-dot rounded-full bg-white"></span> REC 24:10</span>
+                    </div>
+                </x-slot:fallback>
+            </x-marketing.feature-show>
+        </div>
+    </section>
+
     {{-- HD meetings --}}
-    <section id="meetings" class="py-16 sm:py-24" aria-labelledby="meetings-title">
+    <section id="meetings" class="scroll-mt-20 py-16 sm:py-24" aria-labelledby="meetings-title">
         <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
             <div class="relative">
                 <div class="overflow-hidden rounded-3xl shadow-lift ring-1 ring-ink-100">
@@ -48,7 +331,7 @@
                         ['party-popper', 'Fun filters & beauty', 'Smooth away spots and redness, or try on hats, cat ears, shades and Christmas and New Year looks from 120 filters that follow your face.'],
                         ['message-square', 'Chat', 'Send links and notes, and pin a message on the stage.'],
                         ['smile', 'Reactions', 'Quick reactions float across the stage for everyone.'],
-                        ['presentation', 'Present slides', 'Show PowerPoint, Keynote or Google Slides decks on the stage. Anyone can expand a shared screen or deck to fill their own screen.'],
+                        ['presentation', 'Present slides', 'Show a LemonJuice deck, or PowerPoint, Keynote and Google Slides, on the stage. Anyone can expand a shared screen or deck to fill their own screen.'],
                         ['door-open', 'Lobby', 'Guests wait until you let them in.'],
                         ['users', 'Up to ' . $standardMax . ' people', 'Everyone sees and hears everyone. ' . $free['name'] . ' is for 1-on-1 meetings, ' . Plans::monthlyLabel($free['monthlyMinutes']) . '; ' . $starter['name'] . ' holds ' . $starter['maxParticipants'] . ', with no monthly limit.'],
                     ] as [$icon, $title, $text])
@@ -85,121 +368,8 @@
         </div>
     </section>
 
-    {{-- Webinars --}}
-    <section id="webinars" class="py-16 sm:py-24" aria-labelledby="webinars-title">
-        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
-            <div>
-                <p class="eyebrow"><x-lucide-presentation class="size-3.5" /> Webinars</p>
-                <h2 id="webinars-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Webinars you only pay for when you run one</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">Speakers are on stage; everyone else watches in their browser, chats and reacts. Up to {{ $webinar['maxPeople'] }} people for {{ WebinarTime::offer() }}, on any plan, with no monthly add-on. The price is the same however many people come, and the time you don't use stays for your next webinar.</p>
-                <a href="{{ route('pricing') }}#webinar-time" class="btn btn-primary mt-8">Work out the cost <x-lucide-arrow-right class="size-4" /></a>
-            </div>
-            <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                @foreach ([
-                    ['presentation', 'A stage for ' . WebinarStage::SEATS, 'Hosts and guests talk, show their camera and share their screen, ' . WebinarStage::SEATS . ' at a time. Practise before you go on air, for free.'],
-                    ['video-off', 'A calm audience', 'The audience opens the link, types a name and watches, a few seconds behind the stage. Nobody talks over the speakers.'],
-                    ['hand', 'Raise a hand', 'Let people up to talk yourself, or let the line move by itself: the next hand gets the next free seat.'],
-                    ['message-square', 'Chat & reactions', 'Questions and reactions from everyone, live on the stage if you like.'],
-                    ['film', 'Pre-recorded, if you like', 'On ' . $starter['name'] . ', pick a video and a time: it plays by itself for everyone, with the chat open. People who come late join in the middle.'],
-                    ['code-xml', 'On your own website', 'Put the webinar, with its join form, on your website with a few lines of code.'],
-                ] as [$icon, $title, $text])
-                    <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
-                        <span class="grid size-10 place-items-center rounded-xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
-                        <h3 class="mt-4 font-bold text-ink-900">{{ $title }}</h3>
-                        <p class="mt-1 text-sm leading-6 text-ink-600">{{ $text }}</p>
-                    </li>
-                @endforeach
-            </ul>
-        </div>
-        <div class="container-page mt-16">
-            <h3 class="text-center text-2xl font-extrabold tracking-tight text-balance text-ink-900">Should it be a meeting or a webinar?</h3>
-            <p class="mx-auto mt-3 max-w-2xl text-center leading-7 text-ink-600">Each has its own page in LemonJuice, so you always know which one you are making.</p>
-            <x-marketing.meeting-or-webinar class="mx-auto mt-8 max-w-5xl" />
-        </div>
-    </section>
-
-    {{-- Live streaming --}}
-    <section id="streaming" class="pb-16 sm:pb-24" aria-labelledby="streaming-title">
-        <div class="container-page">
-            <div class="grid grid-cols-1 gap-8 rounded-[2rem] bg-brand-50 p-7 ring-1 ring-brand-100 sm:p-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center lg:gap-14">
-                <div>
-                    <p class="eyebrow"><x-lucide-radio class="size-3.5" /> Live streaming</p>
-                    <h2 id="streaming-title" class="mt-4 text-2xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-3xl">Go live on Facebook, YouTube and TikTok</h2>
-                    <p class="mt-3 leading-7 text-ink-600">Send your meeting or webinar, studio effects and all, to Facebook, YouTube, TikTok and other platforms. Your followers watch where they already are.</p>
-                </div>
-                <ul class="space-y-3 text-ink-700">
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Comes with {{ $starter['name'] }}, and it needs no webinar time</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Runs through LemonJuice Streamer, a small app for your Windows computer</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Facebook and YouTube comments come into the meeting: read them as they arrive, put one on screen, keep banned words off</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Show a product with its price and a link people can click; anyone who comments its code gets the link</li>
-                </ul>
-            </div>
-        </div>
-    </section>
-
-    {{-- Live Studio --}}
-    <section id="studio" class="relative isolate overflow-hidden bg-ink-950 py-16 text-white sm:py-24" aria-labelledby="studio-title">
-        <div aria-hidden="true" class="absolute -top-40 -right-20 -z-10 size-[32rem] rounded-full bg-lemon-400/20 blur-3xl"></div>
-        <div class="container-page">
-            <div class="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end">
-                <div>
-                    <p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-lemon-200 uppercase ring-1 ring-white/15"><x-lucide-wand-sparkles class="size-3.5" /> Live Studio</p>
-                    <h2 id="studio-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">A studio that replaces OBS</h2>
-                </div>
-                <p class="text-lg leading-8 text-ink-300">Scenes, sources, layers and an audio mixer, right inside the meeting. Everyone sees the same show, and the recording looks exactly like it. No OBS, no virtual camera, nothing to install. <a href="{{ route('studio') }}" class="font-bold text-white underline decoration-lemon-400 underline-offset-4 hover:decoration-white">Tour the Live Studio</a></p>
-            </div>
-            <ul class="mt-12 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
-                @foreach ([
-                    ['clapperboard', 'Scenes', 'Build scenes ahead, then switch with a cut or a fade'],
-                    ['move', 'Sources anywhere', 'Place and resize cameras, screens, images, video and text'],
-                    ['layers', 'Layers', 'Stack sources, lock them, fade them, hide them'],
-                    ['sliders-horizontal', 'Audio mixer', 'A fader and level meter for every voice, clip and song'],
-                    ['mic', 'Extra inputs', 'Add a second camera or microphone to your mix'],
-                    ['palette', 'Branding kit', 'Your logo and brand colours, one click away'],
-                    ['layout-template', 'Scene templates', 'Save a look once, reuse it in every room'],
-                    ['type', 'Lower thirds & banners', 'Names, titles, headlines and tickers'],
-                    ['image', 'Backgrounds & blur', 'Blur your room or swap it for a background'],
-                    ['party-popper', 'Effects & sound', 'Soundboard, music, confetti, frames and Philippine occasion packs'],
-                ] as [$icon, $title, $text])
-                    <li class="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10 sm:p-5">
-                        <x-dynamic-component :component="'lucide-' . $icon" class="size-6 text-lemon-300" />
-                        <p class="mt-3 font-bold">{{ $title }}</p>
-                        <p class="mt-1 text-sm leading-6 text-ink-400">{{ $text }}</p>
-                    </li>
-                @endforeach
-            </ul>
-        </div>
-    </section>
-
-    {{-- Recording --}}
-    <section id="recording" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="recording-title">
-        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
-            <div class="lg:order-2">
-                <div class="relative overflow-hidden rounded-3xl shadow-lift ring-1 ring-ink-100">
-                    <x-marketing.photo src="images/marketing/podcaster-home-studio.webp" alt="A host recording a show at home with a microphone, headphones and a laptop" class="aspect-[4/3] w-full" />
-                    <span class="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-accent-500 px-3 py-1 text-xs font-extrabold tracking-wider text-white shadow-lg"><span class="size-2 animate-pulse-dot rounded-full bg-white"></span> REC 24:10</span>
-                </div>
-            </div>
-            <div class="lg:order-1">
-                <p class="eyebrow"><x-lucide-circle-dot class="size-3.5" /> Recording</p>
-                <h2 id="recording-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Online meetings with recording, right in your browser</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">The host presses record and LemonJuice captures the stage exactly as everyone sees it, studio effects included, with every voice, the music and the sound effects mixed in. The video is saved on your own computer.</p>
-                <ul class="mt-6 space-y-3 text-ink-700">
-                    <li class="flex gap-3"><x-lucide-folder-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Saved as an MP4 in a folder you choose before you press Record. LemonJuice never uploads it or keeps a copy.</li>
-                    @if (\App\Services\Cloud\CloudSave::offered())
-                        <li class="flex gap-3" data-cloud-feature><x-lucide-cloud-upload class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Connect your Google Drive or Dropbox and a copy goes there too, straight from your browser.</li>
-                    @endif
-                    <li class="flex gap-3"><x-lucide-shield-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Written to your computer as it records: a crash or a closed tab costs seconds, not the meeting.</li>
-                    <li class="flex gap-3"><x-lucide-list-video class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your Recordings page lists each one with its meeting, date and length, so you can tell which file is which.</li>
-                    <li class="flex gap-3"><x-lucide-scissors class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Edit it in the video editor, in your browser: cut and trim, add titles, music and logos, change the colours, stack layers. The finished MP4 is saved back on your computer, and can go on to your own YouTube channel, Google Drive or Dropbox; on {{ $free['name'] }} it carries the small LemonJuice mark too.</li>
-                    <li class="flex gap-3"><x-lucide-badge-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Included in every plan. On {{ $free['name'] }} the video shows a small LemonJuice mark; on {{ $starter['name'] }} it does not.</li>
-                </ul>
-            </div>
-        </div>
-    </section>
-
     {{-- Your brand --}}
-    <section id="branding" class="py-16 sm:py-24" aria-labelledby="branding-title">
+    <section id="branding" class="scroll-mt-20 bg-ink-50/70 py-16 sm:py-24" aria-labelledby="branding-title">
         <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
             <div>
                 <p class="eyebrow"><x-lucide-palette class="size-3.5" /> Your brand</p>
@@ -230,68 +400,10 @@
         </div>
     </section>
 
-    {{-- Join forms, reminders, attendance, webhooks --}}
-    <section id="registration" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="registration-title">
-        <div class="container-page">
-            <x-marketing.section-heading eyebrow="Join forms & attendance" id="registration-title"
-                title="Know who is coming, and who came"
-                lead="Ask a few questions before people join a scheduled meeting or webinar, remind them before it starts, and take the list with you after." />
-            <ul class="mx-auto mt-12 grid max-w-6xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                @foreach ([
-                    ['clipboard-list', 'Your own join form', 'Name and e-mail, an optional or required phone number, and up to 10 questions of your own: short answer, paragraph, dropdown or checkbox.'],
-                    ['bell-ring', 'E-mail reminders', 'Remind registrants a week, a day, 3 hours, 1 hour or 15 minutes before a scheduled meeting, in their own time zone, with their personal join link. The confirmation adds it to their calendar.'],
-                    ['external-link', 'Your thank-you link', 'Send people to your own page after they register, such as a welcome video, a payment page or a group chat.'],
-                    ['users-round', 'Who joined', 'See everyone who registered and everyone who came in, with join and leave times for each session.'],
-                    ['file-spreadsheet', 'Export to CSV', 'Download registrations, with every answer as a column, and attendance, ready for Excel or Google Sheets.'],
-                    ['webhook', 'Webhooks', 'Send each registration and each person who joins to Zapier, Make, n8n or your own app, signed so you know it came from LemonJuice.'],
-                ] as [$icon, $title, $text])
-                    <li class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
-                        <span class="grid size-10 place-items-center rounded-xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
-                        <h3 class="mt-4 font-bold text-ink-900">{{ $title }}</h3>
-                        <p class="mt-1 text-sm leading-6 text-ink-600">{{ $text }}</p>
-                    </li>
-                @endforeach
-            </ul>
-            <p class="mt-6 text-center text-sm text-ink-500">Instant meetings skip the form and the reminders, so a quick call stays quick.</p>
-        </div>
-    </section>
-
-    {{-- Booking pages --}}
-    <section id="bookings" class="py-16 sm:py-24" aria-labelledby="bookings-title">
-        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
-            <div class="lg:order-2">
-                <p class="eyebrow"><x-lucide-calendar-check class="size-3.5" /> Booking pages</p>
-                <h2 id="bookings-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Let people book you, in their time. See it in yours.</h2>
-                <p class="mt-4 text-lg leading-8 text-ink-600">Share one link. Clients see your free times in their own time zone and pick one; LemonJuice creates the meeting and puts it on your list in Philippine time. No more "is that your 3 PM or mine?"</p>
-                <ul class="mt-6 space-y-3 text-ink-700">
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your weekly hours, breaks between calls, notice time and how far ahead people can book</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> No double bookings: taken times and your other meetings are skipped</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your brand on the page, your questions on the form</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Confirmation and reminder e-mails for both of you, each in their own time</li>
-                </ul>
-            </div>
-            <div class="lg:order-1">
-                <div class="mx-auto max-w-md rounded-3xl bg-white p-6 shadow-lift ring-1 ring-ink-100" aria-hidden="true">
-                    <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">30-minute discovery call</p>
-                    <p class="mt-1 text-sm text-ink-600">Times in <strong class="text-ink-900">Sydney time</strong></p>
-                    <div class="mt-5 grid grid-cols-3 gap-2 text-sm font-semibold">
-                        @foreach (['11:00 AM', '11:30 AM', '1:00 PM', '1:30 PM', '2:00 PM', '3:30 PM'] as $i => $slot)
-                            <span class="rounded-xl px-2 py-2.5 text-center ring-1 {{ $i === 2 ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-ink-800 ring-ink-200' }}">{{ $slot }}</span>
-                        @endforeach
-                    </div>
-                    <div class="mt-5 rounded-2xl bg-brand-50 p-4 text-sm ring-1 ring-brand-100">
-                        <p class="font-bold text-ink-900">Tue 1:00 PM in Sydney</p>
-                        <p class="mt-0.5 text-ink-600">That's 10:00 AM Philippine time for your host.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    {{-- Devices & payments --}}
-    <section class="bg-ink-50/70 py-16 sm:py-24">
+    {{-- Devices & repeating meetings --}}
+    <section class="py-16 sm:py-24">
         <div class="container-page grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div id="devices" class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-10">
+            <div id="devices" class="scroll-mt-28 rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-10">
                 <p class="eyebrow"><x-lucide-smartphone class="size-3.5" /> Any device</p>
                 <h2 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">Phones, tablets, laptops. No app needed.</h2>
                 <p class="mt-3 leading-7 text-ink-600">LemonJuice runs in modern browsers. Guests open your link and join without creating an account. Hosts can run a meeting from a phone, too.</p>
@@ -301,21 +413,16 @@
                     <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100"><x-lucide-laptop class="mx-auto size-7 text-brand-600" /><p class="mt-2">Computer</p></div>
                 </div>
             </div>
-            <div id="payments" class="relative overflow-hidden rounded-3xl bg-ink-950 p-7 text-white shadow-lift sm:p-10">
+            <div class="relative overflow-hidden rounded-3xl bg-ink-950 p-7 text-white shadow-lift sm:p-10">
                 <div aria-hidden="true" class="absolute -right-16 -bottom-24 size-72 rounded-full bg-lemon-400/20 blur-3xl"></div>
-                <p class="relative inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-lemon-200 uppercase ring-1 ring-white/15"><x-lucide-wallet class="size-3.5" /> Payments</p>
-                <h2 class="relative mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">Pay with GCash or PayPal, in pesos</h2>
-                <p class="relative mt-3 leading-7 text-ink-300">Buy a month or a year and you're done. Nothing renews by itself, so you are never charged by surprise. When a plan ends, your account simply goes back to Free.</p>
-                <div class="relative mt-8 grid grid-cols-2 gap-3">
-                    <div class="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
-                        <p class="text-lg font-extrabold text-[#3d8bfd]">GCash</p>
-                        <p class="mt-1 text-sm text-ink-400">Send, upload the receipt, done</p>
-                    </div>
-                    <div class="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
-                        <p class="text-lg font-extrabold text-[#5fb2ff]">PayPal</p>
-                        <p class="mt-1 text-sm text-ink-400">PayPal balance or card</p>
-                    </div>
-                </div>
+                <p class="relative inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-lemon-200 uppercase ring-1 ring-white/15"><x-lucide-repeat class="size-3.5" /> Repeating meetings</p>
+                <h2 class="relative mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">One link for the whole series</h2>
+                <p class="relative mt-3 leading-7 text-ink-300">Repeat a class or a team call every day, every weekday, every week on the days you pick, every two weeks or every month. Reminders and follow-ups go out for each date, and you can skip a date or bring it back.</p>
+                <ul class="relative mt-8 grid grid-cols-2 gap-3 text-sm font-semibold">
+                    @foreach (['Daily or weekdays', 'Chosen weekdays', 'Every 2 weeks', 'Monthly'] as $repeat)
+                        <li class="flex items-center gap-2 rounded-2xl bg-white/5 p-3.5 ring-1 ring-white/10"><x-lucide-check class="size-4 text-lemon-300" /> {{ $repeat }}</li>
+                    @endforeach
+                </ul>
             </div>
         </div>
     </section>

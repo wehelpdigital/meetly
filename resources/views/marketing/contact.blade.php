@@ -1,6 +1,6 @@
 <x-layouts.marketing
     title="Contact LemonJuice.io Support & Sales"
-    description="Questions about LemonJuice, billing, GCash or PayPal payments, your account or a partnership? Send us a message and a real person will get back to you."
+    description="Questions about LemonJuice, billing, your account or a partnership? Send us a message and a real person will get back to you."
     :canonical="route('contact')"
     :schema="$schema">
 

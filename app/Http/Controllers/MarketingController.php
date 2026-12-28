@@ -187,7 +187,7 @@ class MarketingController extends Controller
             'operatingSystem' => 'Web',
             'url' => route('home'),
             'image' => asset('brand/og-image.png'),
-            'description' => 'Video meeting and webinar app for the Philippines with a live studio that replaces OBS, and browser recording saved on your own computer. Prices in pesos; pay with GCash or PayPal.',
+            'description' => 'Video meeting and webinar app for the Philippines with a live studio that replaces OBS, and browser recording saved on your own computer, plus live streaming, selling on screen and a video editor with AI clips. Prices in pesos.',
             'featureList' => [
                 'HD video meetings in the browser',
                 'Webinars with a stage, raised hands and audience chat',
@@ -196,11 +196,16 @@ class MarketingController extends Controller
                 'Products on screen with a price and a link, and codes viewers type in the comments to get the link',
                 'Pre-recorded webinars that play a video by themselves at a set time',
                 'Join forms, webinars and videos you can put on your own website',
-                'Live Studio: scenes with cut and fade transitions, cameras, screens, images, logos, text and video clips placed freely, layers, an audio mixer, a branding kit and scene templates',
+                'Live Studio: scenes with cut, fade and bumper transitions, cameras, screens, images, logos, text and video clips placed freely, layers, an audio mixer, a branding kit and scene templates',
                 'Lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
                 'Screen sharing, slides, whiteboard, chat, file sharing, reactions and a waiting room',
                 'Recording in the browser, exactly as everyone sees it, saved as an MP4 on your computer',
                 'A video editor in the browser: cut, titles, music, filters and layers, saved back to your computer',
+                'AI clips that pick the best moments of a video for Reels, Shorts and TikTok',
+                'Bumper videos between Studio scenes',
+                'Slides made in the app: 200 layouts and 200 templates, shown on the stage',
+                'Polls, quizzes with a leaderboard, and questions the host puts on screen',
+                'Certificates of attendance sent by themselves after each session',
                 'Your brand on join pages, join forms, e-mail reminders, attendance export and webhooks',
                 'Booking pages that create meetings, in each visitor\'s time zone',
             ],
@@ -250,7 +255,7 @@ class MarketingController extends Controller
         return [
             [
                 'q' => 'Is LemonJuice a good Zoom alternative in the Philippines?',
-                'a' => 'Yes. LemonJuice gives you Zoom-style video meetings and webinars in your browser, with prices in pesos and payment by GCash or PayPal. Every plan has the Live Studio, browser recording and webinars; live streaming comes with '.$starter['name'].'. Zoom still offers things LemonJuice does not, such as bigger meetings, very large webinars and phone dial-in. Our compare page lists both sides.',
+                'a' => 'Yes. LemonJuice gives you Zoom-style video meetings and webinars in your browser, with prices in pesos. Every plan has the Live Studio, browser recording, webinars, the video editor, join forms and booking pages; live streaming, products on screen and AI clips come with '.$starter['name'].'. Zoom is the pick for very big meetings or phone dial-in; our compare page goes through it feature by feature.',
             ],
             [
                 'q' => 'Is LemonJuice free?',
@@ -339,7 +344,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Does my plan renew automatically?',
-                'a' => 'No. You pay for one month or one year with GCash or PayPal. When it ends, your account goes back to Free, so you are never charged by surprise. Renew any time from Billing.',
+                'a' => 'No. You pay for one month or one year. When it ends, your account goes back to Free, so you are never charged by surprise. Renew any time from Billing.',
             ],
             [
                 'q' => 'How does paying with GCash work?',
@@ -405,7 +410,7 @@ class MarketingController extends Controller
     }
 
     /**
-     * Competitor facts here were checked on the competitors' own sites on 8 December 2026
+     * Competitor facts here were checked on the competitors' own sites on 28 December 2026
      * (sources listed on the compare page, resources/views/marketing/compare.blade.php).
      *
      * @return array<int, array{q: string, a: string}>
@@ -419,15 +424,19 @@ class MarketingController extends Controller
         return [
             [
                 'q' => 'Is LemonJuice cheaper than Zoom?',
-                'a' => 'For small groups, usually yes. LemonJuice '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people, priced in pesos. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked on 8 December 2026. Zoom Pro allows 100 participants in a meeting. A LemonJuice meeting holds '.$starter['maxParticipants'].'; for more people you run a webinar of up to '.$webinar['maxPeople'].', where '.WebinarStage::SEATS.' at a time can talk.',
+                'a' => 'For small groups, usually yes. LemonJuice '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people, priced in pesos. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked on 28 December 2026. Zoom Pro allows 100 participants in a meeting. A LemonJuice meeting holds '.$starter['maxParticipants'].'; for more people you run a webinar of up to '.$webinar['maxPeople'].', where '.WebinarStage::SEATS.' at a time can talk.',
             ],
             [
                 'q' => 'Is the free plan better than Zoom\'s?',
                 'a' => 'It depends on how you meet. Zoom\'s free plan holds up to 100 people, but each meeting stops after 40 minutes. LemonJuice '.$free['name'].' is for 1-on-1 meetings, '.Plans::monthlyLabel($free['monthlyMinutes']).', with no cut-off in the middle of a call, and the studio and recording included. If you need free calls for a group, Zoom, Google Meet or Teams is the better choice.',
             ],
             [
+                'q' => 'Can Zoom go live and sell like LemonJuice?',
+                'a' => 'Partly, and it costs more. Zoom Pro can stream a meeting to Facebook, YouTube or a custom RTMP address. Showing link cards, certificates of attendance and pre-recorded (simulive) webinars need Zoom Webinars Plus, listed from US$99 a month when we checked on 28 December 2026, and Zoom’s help pages do not mention putting viewer comments on screen or sending links for comment codes. LemonJuice '.$starter['name'].' does all of that for '.Plans::money($starter['price']).' a month.',
+            ],
+            [
                 'q' => 'Do I pay a monthly fee for webinars?',
-                'a' => 'No. You can run webinars on any plan, and buy webinar time only when you need it: '.WebinarTime::offer().' for up to '.$webinar['maxPeople'].' people. Zoom sells webinars as a separate plan, listed from US$89 a month (billed monthly) when we checked on 8 December 2026.',
+                'a' => 'No. You can run webinars on any plan, and buy webinar time only when you need it: '.WebinarTime::offer().' for up to '.$webinar['maxPeople'].' people. Zoom sells webinars as a separate plan, listed from US$89 a month (billed monthly) when we checked on 28 December 2026.',
             ],
             [
                 'q' => 'Can I use LemonJuice instead of Google Meet or Microsoft Teams?',

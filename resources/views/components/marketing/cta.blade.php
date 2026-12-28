@@ -26,7 +26,7 @@
         <ul class="mx-auto mt-8 flex max-w-2xl flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-medium text-ink-900">
             <li class="flex items-center gap-2"><x-lucide-check class="size-4 text-brand-800" /> Free plan, no card</li>
             <li class="flex items-center gap-2"><x-lucide-check class="size-4 text-brand-800" /> Prices in pesos</li>
-            <li class="flex items-center gap-2"><x-lucide-check class="size-4 text-brand-800" /> GCash or PayPal</li>
+            <li class="flex items-center gap-2"><x-lucide-check class="size-4 text-brand-800" /> Nothing to install</li>
         </ul>
     </div>
 </section>

@@ -328,7 +328,7 @@ class MarketingPagesTest extends TestCase
         $this->get(route('compare'))
             ->assertOk()
             ->assertSee('List prices as checked in December 2026; competitors may change them')
-            ->assertSee('Checked on 8 December 2026')
+            ->assertSee('Checked on 28 December 2026')
             ->assertSee('id="sources"', false)
             ->assertSee('zoom.com', false)
             ->assertSee('Webinars')

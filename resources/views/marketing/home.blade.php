@@ -9,7 +9,7 @@
 @endphp
 <x-layouts.marketing
     title="LemonJuice.io — Video Meetings Philippines, Zoom Alternative"
-    description="Zoom-style video meetings, better and cheaper: live studio effects, webinars and browser recording. Free for 1-on-1 calls. Pay with GCash or PayPal."
+    description="Zoom-style meetings, better and cheaper: a live studio, webinars, going live, selling on screen and a video editor. Free for 1-on-1 calls."
     :canonical="route('home')"
     :schema="$schema">
 
@@ -47,7 +47,7 @@
                 <ul class="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-medium text-ink-600">
                     <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-emerald-600" /> No card needed</li>
                     <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-emerald-600" /> Guests join from a link</li>
-                    <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-emerald-600" /> Pay with GCash or PayPal</li>
+                    <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-emerald-600" /> Nothing to install</li>
                 </ul>
             </div>
 
@@ -88,7 +88,7 @@
                     <div aria-hidden="true" class="absolute -top-20 -right-16 size-56 rounded-full bg-lemon-400/25 blur-3xl"></div>
                     <span class="relative grid size-12 place-items-center rounded-2xl bg-accent-500 text-white"><x-lucide-coins class="size-6" /></span>
                     <h3 class="relative mt-6 text-2xl font-extrabold tracking-tight">Cheaper</h3>
-                    <p class="relative mt-3 leading-7 text-ink-300">Free for 1-on-1 meetings, {{ lcfirst(Plans::monthlyLabel($free['monthlyMinutes'])) }}. {{ Plans::money($starter['price']) }} a month (about {{ $perDay }} a day) for unlimited meetings of up to {{ $starter['maxParticipants'] }} people. The studio, recording and webinars are on both; live streaming comes with {{ $starter['name'] }}. Only the host needs a plan; guests join free. Pay with GCash or PayPal, and nothing renews by itself.</p>
+                    <p class="relative mt-3 leading-7 text-ink-300">Free for 1-on-1 meetings, {{ lcfirst(Plans::monthlyLabel($free['monthlyMinutes'])) }}. {{ Plans::money($starter['price']) }} a month (about {{ $perDay }} a day) for unlimited meetings of up to {{ $starter['maxParticipants'] }} people. The studio, recording and webinars are on both; live streaming comes with {{ $starter['name'] }}. Only the host needs a plan; guests join free, and nothing renews by itself.</p>
                     <a href="{{ route('pricing') }}" class="relative mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-accent-300 hover:gap-2.5">See all plans <x-lucide-arrow-right class="size-4" /></a>
                 </article>
                 <article class="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
@@ -192,6 +192,36 @@
         </div>
     </section>
 
+    {{-- See it work: short screen videos (shown once at least two of them exist) --}}
+    @php
+        $showReel = collect([
+            ['studio', 'Live Studio', 'Scenes, lower thirds and effects, live in the meeting', 'studio'],
+            ['golive', 'Go live', 'Facebook, YouTube and TikTok, with comments on screen', 'streaming'],
+            ['products', 'Sell on screen', 'A product with a Buy now button while you talk', 'products'],
+            ['editor', 'Video editor', 'Cut, add titles and save, right in your browser', 'editor'],
+        ])->filter(fn (array $clip) => is_file(public_path('videos/features/' . $clip[0] . '.mp4')));
+    @endphp
+    @if ($showReel->count() >= 2)
+        <section class="py-20 sm:py-28" aria-labelledby="reel-title">
+            <div class="container-page">
+                <x-marketing.section-heading eyebrow="See it work" id="reel-title"
+                    title="Watch LemonJuice <span class='text-gradient'>do the work</span>"
+                    lead="Short clips of the real app: the studio, going live, selling on screen and the video editor. No sound needed." />
+                <div class="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
+                    @foreach ($showReel as [$video, $title, $text, $anchor])
+                        <div class="rounded-[1.75rem] bg-white p-3 shadow-soft ring-1 ring-ink-100">
+                            <x-marketing.feature-video :name="$video" :label="$title" class="!rounded-2xl !shadow-none" />
+                            <a href="{{ route('features') }}#{{ $anchor }}" class="group flex items-center justify-between gap-4 rounded-2xl px-3 pt-4 pb-2">
+                                <span><span class="block font-extrabold text-ink-900">{{ $title }}</span><span class="mt-0.5 block text-sm text-ink-600">{{ $text }}</span></span>
+                                <x-lucide-arrow-up-right class="size-5 shrink-0 text-ink-400 transition group-hover:text-ink-900" />
+                            </a>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+    @endif
+
     {{-- Webinars --}}
     <section id="webinars" class="relative isolate overflow-hidden bg-ink-950 py-20 text-white sm:py-28" aria-labelledby="webinars-title">
         <div aria-hidden="true" class="absolute -top-32 -left-24 -z-10 size-[30rem] rounded-full bg-lemon-400/20 blur-3xl"></div>
@@ -252,8 +282,8 @@
         <div class="container-page grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-center">
             <div>
                 <x-marketing.section-heading dark align="left" eyebrow="Compare" id="compare-title"
-                    title="A fair look at LemonJuice vs Zoom and Google Meet"
-                    lead="Zoom and Meet are great tools. Their free plans hold more people than ours. Ours has no 40-minute cut-off like Zoom's and leaves no feature out, and {{ $starter['name'] }} is cheaper for small groups. Here is how the plans compare." />
+                    title="Why pay more for less?"
+                    lead="Zoom and Meet charge in dollars and spread the good parts across pricier plans, add-ons and separate apps. LemonJuice puts the studio, going live, selling on screen and the video editor in one plan, priced in pesos." />
                 <a href="{{ route('compare') }}" class="btn btn-lg btn-white mt-8">See the full comparison <x-lucide-arrow-right class="size-5" /></a>
             </div>
             <div class="overflow-x-auto rounded-3xl bg-white/5 ring-1 ring-white/10">
@@ -293,6 +323,24 @@
                             <td class="px-5 py-4">Backgrounds, blur, filters</td>
                         </tr>
                         <tr>
+                            <th scope="row" class="px-5 py-4 font-semibold text-white">Go live with comments on screen</th>
+                            <td class="bg-lemon-400/10 px-5 py-4">Yes, on {{ $starter['name'] }}</td>
+                            <td class="px-5 py-4">Streams on Pro; comments on screen not documented</td>
+                            <td class="px-5 py-4">YouTube only, Enterprise editions</td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="px-5 py-4 font-semibold text-white">Sell on screen</th>
+                            <td class="bg-lemon-400/10 px-5 py-4">Yes, on {{ $starter['name'] }}</td>
+                            <td class="px-5 py-4">Webinars Plus only, from US$99/month</td>
+                            <td class="px-5 py-4">No</td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="px-5 py-4 font-semibold text-white">Video editor</th>
+                            <td class="bg-lemon-400/10 px-5 py-4">Yes, every plan, with AI clips on {{ $starter['name'] }}</td>
+                            <td class="px-5 py-4">Trim only</td>
+                            <td class="px-5 py-4">Separate app (Google Vids)</td>
+                        </tr>
+                        <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Webinars</th>
                             <td class="bg-lemon-400/10 px-5 py-4">On any plan: {{ $offer }}, up to {{ $webinar['maxPeople'] }} people</td>
                             <td class="px-5 py-4">Separate plan, from US$89/month</td>
@@ -300,7 +348,7 @@
                         </tr>
                     </tbody>
                 </table>
-                <p class="border-t border-white/10 px-5 py-3 text-xs text-ink-400">Competitor facts and list prices as checked on their own sites on 8 December 2026 (US$, per user); they may change. Sources on our <a href="{{ route('compare') }}#sources" class="underline hover:text-white">compare page</a>.</p>
+                <p class="border-t border-white/10 px-5 py-3 text-xs text-ink-400">Competitor facts and list prices as checked on their own sites on 28 December 2026 (US$, per user); they may change. Sources on our <a href="{{ route('compare') }}#sources" class="underline hover:text-white">compare page</a>.</p>
             </div>
         </div>
     </section>
@@ -310,7 +358,7 @@
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Pricing" id="pricing-title"
                 title="Simple prices, in pesos"
-                lead="Start free, with the studio, recording and webinars. Get {{ $starter['name'] }} when you meet with more than one person or want to go live. Pay for a month or a year with GCash or PayPal. No auto-renewal, no surprises." />
+                lead="Start free, with the studio, recording and webinars. Get {{ $starter['name'] }} when you meet with more than one person or want to go live. Pay for a month or a year. No auto-renewal, no surprises." />
             <x-marketing.plan-cards :plans="$plans" compact class="mt-14" />
             <div class="mx-auto mt-6 flex max-w-4xl flex-col items-start gap-4 rounded-3xl bg-ink-950 p-6 text-white shadow-lift sm:flex-row sm:items-center sm:justify-between sm:p-7">
                 <div class="flex items-start gap-4">

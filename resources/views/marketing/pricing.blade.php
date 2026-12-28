@@ -150,7 +150,7 @@
             <ol class="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
                     ['calendar-plus', 'Schedule it', 'Open Webinars in your menu, pick a date and say how many people may come, up to ' . $webinar['maxPeople'] . '. You get one link to share.'],
-                    ['wallet', 'Buy webinar time', $offer . ', with GCash or PayPal. Any time before you start is fine, on any plan.'],
+                    ['wallet', 'Buy webinar time', $offer . '. Any time before you start is fine, on any plan.'],
                     ['mic', 'Practise for free', 'Get your speakers on the stage and set up the studio. Nothing counts until you go on air.'],
                     ['radio', 'Go on air', 'You see the time you have left while you host. What you don’t use stays for your next webinar.'],
                 ] as $i => [$icon, $title, $text])
@@ -188,22 +188,16 @@
         </section>
     @endif
 
-    {{-- Payments --}}
+    {{-- No surprises --}}
     <section class="py-16 sm:py-24">
-        <div class="container-page grid grid-cols-1 gap-5 lg:grid-cols-3">
-            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-7 text-white shadow-glow sm:p-8">
+        <div class="container-page">
+            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-brand-800 p-7 text-white shadow-glow sm:p-10 lg:flex lg:items-center lg:gap-12">
                 <div aria-hidden="true" class="absolute -right-10 -bottom-16 size-48 rounded-full bg-white/10 blur-2xl"></div>
-                <p class="relative text-xs font-bold tracking-wide text-lemon-100 uppercase">No surprises</p>
-                <p class="relative mt-3 text-3xl font-extrabold tracking-tight">Nothing renews by itself</p>
-                <p class="relative mt-4 text-sm leading-6 text-lemon-100">Pay for a month or a year, and buy webinar time or storage when you need it. When a plan ends, your account goes back to {{ $free['name'] }}. Your webinar time stays until it expires.</p>
-            </div>
-            <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
-                <p class="text-2xl font-extrabold text-[#0b6cff]">GCash</p>
-                <p class="mt-3 text-sm leading-6 text-ink-600">Send the amount to our GCash account, then upload your receipt and reference number. Most payments are confirmed automatically; some are checked by a person.</p>
-            </div>
-            <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
-                <p class="text-2xl font-extrabold text-[#003087]">Pay<span class="text-[#009cde]">Pal</span></p>
-                <p class="mt-3 text-sm leading-6 text-ink-600">Pay with your PayPal balance or a card through PayPal's secure checkout. You're sent back to LemonJuice as soon as it's done.</p>
+                <div class="relative shrink-0">
+                    <p class="text-xs font-bold tracking-wide text-lemon-100 uppercase">No surprises</p>
+                    <p class="mt-3 text-3xl font-extrabold tracking-tight">Nothing renews by itself</p>
+                </div>
+                <p class="relative mt-4 leading-7 text-lemon-50 lg:mt-0">Pay for a month or a year, and buy webinar time or storage when you need it. When a plan ends, your account goes back to {{ $free['name'] }}. Your webinar time stays until it expires.</p>
             </div>
         </div>
     </section>
