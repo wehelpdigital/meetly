@@ -13,10 +13,10 @@
     $v = fn (string $path) => \App\Services\Media\MediaStorage::versioned($path);
 @endphp
 <x-layouts.app title="Video converter" heading="Video converter" subheading="Make videos and sound files smaller, or change their format. It all happens on this computer: nothing is uploaded.">
-    <x-slot:head>
+    <x-slot:importmap>
         {{-- the AAC helper (Firefox, Safari) imports "./mediabunny.min.js": this sends it to the versioned file the converter loads, so both share one library --}}
         <script type="importmap">@json(['imports' => [asset('studio-app/vendor/mediabunny.min.js') => $config['mediabunnyUrl']]], JSON_UNESCAPED_SLASHES)</script>
-    </x-slot:head>
+    </x-slot:importmap>
     <x-slot:actions>
         <a href="{{ route('editor') }}" class="btn btn-light"><x-lucide-scissors class="size-4" /> Video editor</a>
     </x-slot:actions>
@@ -93,7 +93,7 @@
                                     {{-- while it is made --}}
                                     <div x-show="it.status === 'working'" x-cloak class="mt-2" role="status">
                                         <div class="h-2 overflow-hidden rounded-full bg-ink-100"><div class="h-full rounded-full bg-brand-500 transition-[width] duration-200" :style="'width:' + Math.round(it.p * 100) + '%'"></div></div>
-                                        <p class="mt-1 text-xs font-medium text-ink-600"><span x-text="Math.round(it.p * 100) + '%'"></span><span x-show="it.left" x-text="' · ' + left(it.left)"></span></p>
+                                        <p class="mt-1 text-xs font-medium text-ink-600"><span x-text="Math.round(it.p * 100) + '%'"></span><span x-show="it.left" x-text="' · ' + left(it.left)"></span><span x-show="it.again" x-cloak> · It came out too big: once more, a little smaller</span></p>
                                     </div>
                                     <p x-show="it.status === 'waiting'" x-cloak class="mt-1.5 text-xs font-medium text-ink-500">Waiting for its turn…</p>
 
@@ -105,6 +105,7 @@
                                             <span class="font-semibold" :class="it.result && it.result.bytes < it.size ? 'text-emerald-700' : 'text-amber-700'" x-text="it.result ? '· ' + saved(it.size, it.result.bytes) : ''"></span>
                                         </p>
                                         <p class="mt-0.5 truncate text-xs text-ink-500" x-text="it.result ? '“' + it.result.name + '” is in ' + (it.result.where ? 'the folder “' + it.result.where + '”' : 'your Downloads') + '.' : ''"></p>
+                                        <p x-show="it.result && it.result.over" x-cloak class="mt-0.5 text-xs font-medium text-amber-700" x-text="it.result && it.result.over ? 'It is still over ' + bytes(it.result.plan.limit) + ': choose a smaller size or a smaller picture, and convert it again.' : ''"></p>
                                     </div>
                                     <p x-show="it.status === 'failed'" x-cloak class="mt-1.5 text-sm font-medium text-red-700" x-text="it.error" data-convert-error></p>
                                     <p x-show="it.status === 'stopped'" x-cloak class="mt-1 text-xs font-medium text-ink-500">Stopped. Nothing was saved.</p>
@@ -384,7 +385,7 @@
                                 Meetly.toast('“' + file.name + '” is not a video or sound file.', 'warning');
                                 continue;
                             }
-                            const it = { id: ++seq, file, name: file.name, size: file.size, info: null, status: 'reading', p: 0, left: null, error: '', result: null, trim: null };
+                            const it = { id: ++seq, file, name: file.name, size: file.size, info: null, status: 'reading', p: 0, left: null, again: false, error: '', result: null, trim: null };
                             this.items.push(it);
                             this.read(this.items[this.items.length - 1]);
                         }
@@ -439,12 +440,14 @@
                             it.status = 'working';
                             it.p = 0;
                             it.left = null;
+                            it.again = false;
                             try {
                                 const got = await X.convert(it.file, this.choiceFor(it), {
                                     info: it.info, target, signal,
                                     onProgress: (x) => {
                                         it.p = x.p || 0;
                                         it.left = x.left;
+                                        if (x.again) it.again = true;
                                         document.title = Math.round(it.p * 100) + '% · Video converter';
                                     },
                                 });
@@ -540,7 +543,7 @@
                             }
                             return;
                         }
-                        const [file] = await X.pickFiles();
+                        const [file] = await X.pickFiles(true);
                         if (file) {
                             this.recState = 'found';
                             this.addRecording(file);

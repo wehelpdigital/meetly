@@ -15,8 +15,9 @@
  *                                      width, height, fps, videoBitrate, audioBitrate, channels, noSound, seconds,
  *                                      bytes (about how big), notes: [words], error: words | null }
  *   MeetlyConvert.convert(file, choice, opts)  makes it. opts: { target: { dir } | null, name, signal: { aborted },
- *                                      onProgress({ p, left }) } → { file, name, handle, where, bytes, seconds, width, height }
- *   MeetlyConvert.pickFiles(), pickFolder(), savedFolder(), allowed(dir), download(file, name)
+ *                                      onProgress({ p, left, again }) } → { file, name, handle, where, bytes, seconds, width,
+ *                                      height, over (Fit under a size: still bigger than asked, after a second try) }
+ *   MeetlyConvert.pickFiles(one), pickFolder(), savedFolder(), allowed(dir), download(file, name)
  *   MeetlyConvert.bytes(n), time(s), cleanName(s), saved(before, after)
  *
  * choice: { format: 'mp4', preset: 'balanced', fitMb: 25, resolution: 0 (the short side: 1080, 720…; 0 = as it is),
@@ -197,7 +198,9 @@
             if (sound && !out.copyAudio) out.audioBitrate = key === 'wav' ? 0 : abit;
         } else if (p === 'fit') {
             const mb = Math.max(1, Number(choice.fitMb) || 25);
-            const perSec = (mb * MB_BYTES * 8 * 0.96) / seconds;
+            // squeeze: a second try, when the browser's encoder made the first one bigger than asked
+            const perSec = (mb * MB_BYTES * 8 * 0.96 * Math.min(1, Number(choice.squeeze) || 1)) / seconds;
+            out.limit = mb * MB_BYTES;
             if (!video) {
                 if (key === 'wav') {
                     out.notes.push('WAV is not squeezed: its size depends only on its length. Choose M4A or Ogg to fit a size.');
@@ -371,8 +374,18 @@
             const made = await out.close();
             finished = true;
             if (!made.size) throw new Error('The new file came out empty. Try again, or choose another format.');
+            const got = { file: made, name: out.name, handle: out.handle, where: out.where, bytes: made.size, seconds: plan.seconds, width: plan.width, height: plan.height, plan, over: !!plan.limit && made.size > plan.limit };
+            if (got.over && !choice.squeeze) {
+                // some encoders (Firefox's) go over the bitrate asked: once more, with less
+                const again = Object.assign({}, choice, { squeeze: (plan.limit / made.size) * 0.95 });
+                if (!C.plan(info, again).error && !signal.aborted) {
+                    await out.drop();
+                    say({ p: 0, left: null, again: true });
+                    return C.convert(file, again, Object.assign({}, opts, { info }));
+                }
+            }
             say({ p: 1, left: 0 });
-            return { file: made, name: out.name, handle: out.handle, where: out.where, bytes: made.size, seconds: plan.seconds, width: plan.width, height: plan.height, plan };
+            return got;
         } catch (e) {
             if (!finished) await out.drop();
             if (signal.aborted || (B.ConversionCanceledError && e instanceof B.ConversionCanceledError)) throw new C.Stop();
@@ -563,23 +576,14 @@
     C.canFolder = typeof window.showDirectoryPicker === 'function' && !!window.isSecureContext;
     const ACCEPT = 'video/*,audio/*,.mkv,.mov,.m4a,.ogg,.opus,.wav,.flac,.mp3,.webm,.mp4,.m4v,.ts';
 
-    /** Needs a click: files from the computer (several at once). */
-    C.pickFiles = function () {
+    /** Needs a click: files from the computer (several at once). Closing the picker leaves it waiting (nothing to do). */
+    C.pickFiles = function (one) {
         return new Promise((resolve) => {
             const i = document.createElement('input');
             i.type = 'file';
-            i.multiple = true;
+            i.multiple = !one;
             i.accept = ACCEPT;
-            i.style.display = 'none';
-            document.body.appendChild(i);
-            i.addEventListener('change', () => {
-                resolve(Array.from(i.files || []));
-                i.remove();
-            });
-            i.addEventListener('cancel', () => {
-                resolve([]);
-                i.remove();
-            });
+            i.onchange = () => resolve(Array.from(i.files || []));
             i.click();
         });
     };

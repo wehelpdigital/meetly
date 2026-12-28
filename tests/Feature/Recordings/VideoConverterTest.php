@@ -46,6 +46,7 @@ class VideoConverterTest extends TestCase
     /**
      * Firefox and Safari make AAC sound with a helper that imports "./mediabunny.min.js":
      * the page sends that import to the versioned library the converter loads, so both share one.
+     * Firefox ignores an import map that comes after a module, so it is put before the app's bundle.
      */
     public function test_the_aac_helper_shares_the_converters_video_library(): void
     {
@@ -56,6 +57,7 @@ class VideoConverterTest extends TestCase
             [asset('studio-app/vendor/mediabunny.min.js') => $response->viewData('config')['mediabunnyUrl']],
             json_decode($map[1], true)['imports'],
         );
+        $this->assertLessThan(strpos($response->getContent(), 'type="module"'), strpos($response->getContent(), 'type="importmap"'));
     }
 
     public function test_the_app_menu_leads_to_the_converter(): void

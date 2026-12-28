@@ -4,6 +4,7 @@
      page scroll (app/editor-frame: an editor) --}}
 {{-- bare: the page alone, without the menu, the top bar or its heading (a step of setting a meeting up, in the
      window over its start screen: meet.manage with ?frame=1) --}}
+{{-- importmap (slot): a page's <script type="importmap">, put before the bundle's modules (the converter's) --}}
 @php
     $user = auth()->user();
     $plan = $user->currentPlan();
@@ -29,7 +30,7 @@
 <!DOCTYPE html>
 <html lang="en-PH" class="h-full bg-cream">
 <head>
-    @include('partials.head')
+    @include('partials.head', ['importMap' => $importmap ?? null])
     <x-seo :title="$title" noindex />
     {{ $head ?? '' }}
 </head>
