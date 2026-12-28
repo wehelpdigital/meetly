@@ -63,7 +63,7 @@
             st.saved = false;
             st.p.updated = Date.now();
             scheduleSave();
-            if (st.playing && !st.playing.preview) S.restart();
+            if (st.playing && !st.playing.preview && !(data && data.live)) S.restart(); // a volume or pan change plays on as it is
         }
         listeners.forEach((fn) => {
             try {
@@ -127,7 +127,7 @@
     S.anySolo = () => S.tracks().some((t) => t.solo);
     S.audible = (t) => !t.mute && (!S.anySolo() || t.solo);
     const sortClips = (t) => t.clips.sort((a, b) => a.start - b.start);
-    const tidy = (t) => {
+    const tidy = S.tidy = (t) => {
         t.clips = t.clips.filter((c) => c.len >= MIN_LEN / 2);
         t.clips.forEach((c) => {
             c.fin = clamp(c.fin || 0, 0, c.len);
@@ -135,6 +135,8 @@
         });
         sortClips(t);
     };
+
+    S.tidyAll = () => S.tracks().forEach(tidy);
 
     /** The tracks a change is for: the picked part's, or the focused track, or (none) every track. */
     S.selTracks = function () {
@@ -150,15 +152,16 @@
 
     const hist = { undo: [], redo: [] };
     S.snapshot = () => JSON.stringify(st.p);
-    S.pushUndo = function (before, label) {
+    /** live: only a volume, pan, mute or solo changed (playback goes on without starting again). */
+    S.pushUndo = function (before, label, live) {
         if (before === S.snapshot()) return;
         hist.undo.push({ json: before, label });
         if (hist.undo.length > 100) hist.undo.shift();
         hist.redo = [];
-        S.emit('edit');
+        S.emit('edit', live ? { live: true } : undefined);
     };
     /** A change in one go: fn changes the project; undo brings back how it was. */
-    S.edit = function (label, fn) {
+    S.edit = function (label, fn, live) {
         const before = S.snapshot();
         const r = fn();
         S.tracks().forEach(tidy);
@@ -166,7 +169,7 @@
             st.p = JSON.parse(before);
             return false;
         }
-        S.pushUndo(before, label);
+        S.pushUndo(before, label, live);
         return r === undefined ? true : r;
     };
     function restore(json) {
@@ -1226,6 +1229,7 @@
         let track = S.focusTrack();
         const at = st.head;
         const rec = st.rec = { at, track: null, chunks: [], frames: 0, rate: mic.ctx.sampleRate, peaks: [], cancelled: false, counting: !!opts.countIn, chans: 1 };
+        S.emit('rec');
         if (opts.countIn) {
             for (let n = 3; n >= 1; n--) {
                 if (rec.cancelled) break;
