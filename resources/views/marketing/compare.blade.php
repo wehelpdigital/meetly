@@ -196,7 +196,7 @@
         ],
         [
             'label' => 'Customer analytics',
-            'meetly' => ['yes', $onStarter . ': an engagement score for each person, who keeps coming back, who clicked, and how many stayed through each meeting'],
+            'meetly' => ['yes', $onStarter . ': an engagement score for each person, the funnel from signing up to buying, who keeps coming back, and your best meetings'],
             'zoom' => ['paid', 'Engagement analytics come with Zoom Webinars and Events, a separate plan from US$89/month'],
             'meet' => ['no', 'Not documented beyond attendance reports'],
             'teams' => ['paid', 'Town hall insights are an advanced town hall feature (Teams Enterprise)'],

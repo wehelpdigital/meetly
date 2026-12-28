@@ -302,8 +302,11 @@
                 :points="[
                     'An engagement score from 0 to 100 for each person: how long they stayed, whether they came back, took part, clicked a product or typed its code',
                     'Quiet, Interested, Engaged or Very engaged, so the people to call first stand out',
-                    'For each meeting or webinar: how many people were in, minute by minute, and when each one joined and left',
-                    'Who keeps coming back, and who signed up but never came',
+                    'From signing up to buying: how many came, stayed half or more, clicked a product and typed its code',
+                    'When people arrive, how the audience went through your last meeting, and who keeps coming back',
+                    'Your best meetings and webinars, and which products each tag of contacts likes',
+                    'Groups to reach in one click, such as people who signed up but never came',
+                    'On each meeting’s People tab, a timeline of when every person joined and left',
                 ]"
                 video="analytics" video-label="Customer analytics for a webinar" />
         </div>
