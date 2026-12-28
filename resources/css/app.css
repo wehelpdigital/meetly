@@ -171,7 +171,7 @@
         @apply bg-brand-600 text-white shadow-[0_8px_20px_-8px_rgb(39_138_59/0.6)] hover:bg-brand-700 active:bg-brand-800;
     }
     .btn-accent {
-        @apply bg-accent-500 text-white shadow-[0_8px_20px_-8px_rgb(255_92_77/0.7)] hover:bg-accent-600;
+        @apply bg-accent-500 text-ink-950 shadow-[0_8px_20px_-8px_rgb(255_92_77/0.7)] hover:bg-accent-600;
     }
     .btn-dark {
         @apply bg-ink-900 text-cream hover:bg-ink-800;
