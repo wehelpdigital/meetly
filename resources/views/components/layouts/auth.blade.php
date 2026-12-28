@@ -1,7 +1,7 @@
 @props(['title' => null, 'description' => null, 'noindex' => false])
 @php($starter = \App\Support\Plans::get('starter'))
 <!DOCTYPE html>
-<html lang="en-PH">
+<html lang="en-PH" @class(['dark' => \App\Support\Theme::isDark()]) data-theme="{{ \App\Support\Theme::choice() }}">
 <head>
     @include('partials.head')
     <x-seo :title="$title" :description="$description" :noindex="$noindex" />

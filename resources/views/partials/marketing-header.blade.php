@@ -20,6 +20,7 @@
             @endforeach
         </ul>
         <div class="hidden items-center gap-1 lg:flex">
+            <x-ui.theme-toggle />
             @auth
                 <x-ui.button variant="primary" :href="route('dashboard')" icon="layout-dashboard" class="rounded-full">Open dashboard</x-ui.button>
             @else
@@ -29,9 +30,12 @@
             @endauth
         </div>
         {{-- the phone's menu opens as a window (site-menu, after the header: its blur would hold it in) --}}
-        <button type="button" class="grid size-10 place-items-center rounded-full bg-ink-900 text-cream lg:hidden" x-on:click="$dispatch('open-modal', 'site-menu')" aria-haspopup="dialog" aria-label="Menu">
-            <x-lucide-menu class="size-5" />
-        </button>
+        <div class="flex items-center gap-1 lg:hidden">
+            <x-ui.theme-toggle />
+            <button type="button" class="grid size-10 place-items-center rounded-full bg-ink-900 text-cream" x-on:click="$dispatch('open-modal', 'site-menu')" aria-haspopup="dialog" aria-label="Menu">
+                <x-lucide-menu class="size-5" />
+            </button>
+        </div>
     </nav>
 </header>
 <div class="lg:hidden">
@@ -42,6 +46,8 @@
             @endforeach
             <a href="{{ route('join') }}" class="rounded-2xl px-3 py-3 text-base font-semibold text-ink-800 hover:bg-ink-50">Join a meeting</a>
         </nav>
+        <p class="mt-4 mb-1.5 text-xs font-bold tracking-wide text-ink-500 uppercase">Look</p>
+        <x-ui.theme-picker />
         <div class="mt-4 grid grid-cols-2 gap-3">
             @auth
                 <x-ui.button variant="primary" :href="route('dashboard')" class="col-span-2">Open dashboard</x-ui.button>

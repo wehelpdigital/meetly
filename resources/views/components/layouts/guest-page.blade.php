@@ -13,9 +13,11 @@
         default => 'bg-cream',
     };
     $headText = $style === 'brand' ? 'text-(--brand-ink)' : ($onDark ? 'text-white' : 'text-ink-900');
+    // the visitor's light or dark look (App\Support\Theme) in the light style; a host's dark or brand style stays as chosen
+    $theme = $style === 'light' ? \App\Support\Theme::choice() : 'light';
 @endphp
 <!DOCTYPE html>
-<html lang="en-PH" class="h-full">
+<html lang="en-PH" @class(['h-full', 'dark' => $theme === 'dark']) data-theme="{{ $theme }}">
 <head>
     @include('partials.head')
     <meta name="robots" content="noindex, nofollow">

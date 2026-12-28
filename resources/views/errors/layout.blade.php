@@ -1,8 +1,10 @@
-{{-- Shared error page: works without a session (no CSRF token, no auth lookups). --}}
+{{-- Shared error page: works without a session (no CSRF token, no auth lookups: the look comes from the lj_theme cookie alone). --}}
+@php($theme = \App\Support\Theme::cookieChoice())
 <!DOCTYPE html>
-<html lang="en-PH" class="h-full">
+<html lang="en-PH" @class(['h-full', 'dark' => $theme === 'dark']) data-theme="{{ $theme }}">
 <head>
     <meta charset="utf-8">
+    <script>(function(){var d=document.documentElement,m=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)");if(d.getAttribute("data-theme")==="system"&&m&&m.matches)d.classList.add("dark");})();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#FFD43B">

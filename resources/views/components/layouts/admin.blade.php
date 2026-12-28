@@ -15,7 +15,7 @@
     $initials = collect(explode(' ', trim($admin->name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
 @endphp
 <!DOCTYPE html>
-<html lang="en-PH" class="h-full bg-cream">
+<html lang="en-PH" @class(['h-full bg-cream', 'dark' => \App\Support\Theme::isDark()]) data-theme="{{ \App\Support\Theme::choice() }}">
 <head>
     @include('partials.head')
     <x-seo :title="$title . ' · LemonJuice.io admin'" noindex />

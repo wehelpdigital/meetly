@@ -28,7 +28,7 @@
     $initials = collect(explode(' ', trim($user->name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
 @endphp
 <!DOCTYPE html>
-<html lang="en-PH" class="h-full bg-cream">
+<html lang="en-PH" @class(['h-full bg-cream', 'dark' => \App\Support\Theme::isDark()]) data-theme="{{ \App\Support\Theme::choice() }}">
 <head>
     @include('partials.head', ['importMap' => $importmap ?? null])
     <x-seo :title="$title" noindex />
@@ -159,6 +159,10 @@
                 <p class="truncate text-sm font-bold text-ink-900">{{ $user->name }}</p>
                 <p class="truncate text-xs text-ink-500">{{ $user->email }}</p>
             </div>
+        </div>
+        <div class="mb-3">
+            <p class="mb-1.5 px-1 text-xs font-bold tracking-wide text-ink-500 uppercase">Appearance</p>
+            <x-ui.theme-picker />
         </div>
         <nav class="grid gap-0.5" aria-label="Account">
             <a href="{{ route('settings.index') }}" class="{{ $accountLink }}"><x-lucide-user class="size-5 text-ink-400" /> Profile & settings</a>
