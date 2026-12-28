@@ -128,7 +128,7 @@
                     </thead>
                     <tbody class="divide-y divide-ink-100">
                         @foreach ($given as $c)
-                            <tr data-certificate="{{ $c->id }}" class="{{ $c->isRevoked() ? 'text-ink-400' : '' }}">
+                            <tr data-certificate="{{ $c->id }}" class="{{ $c->isRevoked() ? 'text-ink-500' : '' }}">
                                 <td class="px-5 py-3">
                                     <span class="font-semibold {{ $c->isRevoked() ? 'line-through' : 'text-ink-900' }}">{{ $c->name }}</span>
                                     @if ($c->isRevoked())<x-ui.badge color="red" class="ml-1">Taken back</x-ui.badge>@endif

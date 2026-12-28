@@ -206,7 +206,7 @@
                             <p class="mt-2 text-xs text-ink-500">Name tag and logo bug as people see them in your meeting.</p>
 
                             <p class="field-label mt-6">Join page</p>
-                            <div class="overflow-hidden rounded-2xl ring-1 ring-ink-200" :style="style === 'dark' ? 'background:#0e0f0a' : (style === 'brand' ? `background:${primary}` : 'background:#f8f8f2')">
+                            <div class="stay-light overflow-hidden rounded-2xl ring-1 ring-ink-200" :style="style === 'dark' ? 'background:#0e0f0a' : (style === 'brand' ? `background:${primary}` : 'background:#f8f8f2')">
                                 <div class="flex items-center justify-center gap-2 pt-4">
                                     <template x-if="logo && !removeLogo"><img :src="logo" alt="" class="h-6 max-w-20 object-contain"></template>
                                     <span class="text-xs font-extrabold" :class="style === 'light' ? 'text-ink-900' : (style === 'brand' ? '' : 'text-white')" :style="style === 'brand' ? `color:${ink(primary)}` : ''" x-text="name || 'Your brand'"></span>

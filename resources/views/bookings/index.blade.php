@@ -13,12 +13,12 @@
                 @forelse ($upcoming as $b)
                     <div class="flex flex-col gap-3 border-b border-ink-100 px-4 py-4 last:border-0 sm:flex-row sm:items-start sm:gap-4 sm:px-5" data-booking="{{ $b['id'] }}" x-data="{ more: false }">
                         <div class="grid w-14 shrink-0 place-items-center rounded-2xl bg-ink-50 py-2 text-center ring-1 ring-ink-100">
-                            <span class="text-[11px] font-bold tracking-wide text-accent-600 uppercase">{{ $b['monthLabel'] }}</span>
+                            <span class="text-[11px] font-bold tracking-wide text-accent-700 uppercase">{{ $b['monthLabel'] }}</span>
                             <span class="text-xl leading-none font-extrabold text-ink-900">{{ $b['dayNumber'] }}</span>
                         </div>
                         <div class="min-w-0 flex-1">
                             <p class="truncate font-semibold text-ink-900">{{ $b['name'] }} <span class="font-normal text-ink-500">· {{ $b['pageTitle'] }}</span></p>
-                            <p class="mt-0.5 text-sm text-ink-600"><x-lucide-clock class="inline size-3.5" /> {{ $b['dayLabel'] }}, {{ $b['timeLabel'] }} <span class="text-ink-400">({{ $b['zoneLabel'] }})</span></p>
+                            <p class="mt-0.5 text-sm text-ink-600"><x-lucide-clock class="inline size-3.5" /> {{ $b['dayLabel'] }}, {{ $b['timeLabel'] }} <span class="text-ink-500">({{ $b['zoneLabel'] }})</span></p>
                             @if ($b['guestTime'])<p class="text-xs text-ink-500">Their time: {{ $b['guestTime'] }}</p>@endif
                             <button type="button" class="mt-1 text-xs font-semibold text-brand-700 hover:underline" x-on:click="more = !more" x-text="more ? 'Hide details' : 'Details'">Details</button>
                             <dl class="mt-2 space-y-1 text-sm text-ink-700" x-show="more" x-cloak>

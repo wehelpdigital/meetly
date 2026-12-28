@@ -7,7 +7,7 @@
         <button type="submit" name="theme" value="{{ $choice }}" role="radio"
             @if ($current === $choice) aria-checked="true" @else aria-checked="false" @endif
             x-on:click.prevent="choose('{{ $choice }}')" x-bind:aria-checked="theme === '{{ $choice }}' ? 'true' : 'false'"
-            class="flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-ink-600 transition hover:text-ink-900 aria-checked:bg-white aria-checked:text-ink-900 aria-checked:shadow-soft aria-checked:ring-1 aria-checked:ring-ink-200">
+            class="flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-ink-600 transition hover:text-ink-900 aria-checked:bg-(--lj-white) aria-checked:text-ink-900 aria-checked:shadow-soft aria-checked:ring-1 aria-checked:ring-ink-200">
             <x-dynamic-component :component="'lucide-' . $icon" class="size-4" />
             {{ $label }}
         </button>

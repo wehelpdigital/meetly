@@ -154,7 +154,7 @@
                             <span class="text-lg font-extrabold text-ink-900 tabular-nums" x-text="length(form.duration)"></span>
                         </div>
                         <input id="mf-length" type="range" name="duration" min="30" max="{{ $time['maxLength'] }}" step="30" x-model.number="form.duration" class="mt-2 w-full accent-brand-600">
-                        <div class="mt-0.5 flex justify-between text-xs text-ink-400"><span>30 min</span><span>{{ Plans::minutesLabel($time['maxLength']) }}</span></div>
+                        <div class="mt-0.5 flex justify-between text-xs text-ink-500"><span>30 min</span><span>{{ Plans::minutesLabel($time['maxLength']) }}</span></div>
                     </div>
                     <div>
                         <div class="flex items-baseline justify-between gap-4">
@@ -162,7 +162,7 @@
                             <span class="text-lg font-extrabold text-ink-900 tabular-nums" x-text="form.maxPeople"></span>
                         </div>
                         <input id="mf-people" type="range" name="maxPeople" min="10" max="{{ $time['maxPeople'] }}" step="10" x-model.number="form.maxPeople" class="mt-2 w-full accent-brand-600">
-                        <div class="mt-0.5 flex justify-between text-xs text-ink-400"><span>10</span><span>{{ $time['maxPeople'] }}</span></div>
+                        <div class="mt-0.5 flex justify-between text-xs text-ink-500"><span>10</span><span>{{ $time['maxPeople'] }}</span></div>
                     </div>
                     <div class="rounded-xl p-3 text-sm ring-1" :class="short ? 'bg-amber-50 text-amber-900 ring-amber-200' : 'bg-ink-50 text-ink-700 ring-ink-100'" aria-live="polite" data-time-needed>
                         <p x-show="uses">Uses up to <strong x-text="length(uses)"></strong> of webinar time, the same for any number of people. You have <strong x-text="time.left ? length(time.left) : 'none yet'"></strong>.</p>

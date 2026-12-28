@@ -24,7 +24,7 @@
         <div class="container-page pt-10 pb-16 sm:pt-16 lg:pt-20 lg:pb-24">
             <div class="mx-auto max-w-4xl text-center">
                 <a href="{{ route('studio') }}" class="group inline-flex items-center gap-2 rounded-full bg-white py-1 pr-3 pl-1 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:ring-brand-200">
-                    <span class="flex items-center gap-1.5 rounded-full bg-accent-500 px-2.5 py-0.5 text-xs font-bold text-white"><span class="size-1.5 animate-pulse-dot rounded-full bg-white"></span> New</span>
+                    <span class="flex items-center gap-1.5 rounded-full bg-accent-500 px-2.5 py-0.5 text-xs font-bold text-ink-950"><span class="size-1.5 animate-pulse-dot rounded-full bg-ink-950"></span> New</span>
                     Webinars, and a studio that replaces OBS
                     <x-lucide-arrow-right class="size-4 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
                 </a>
@@ -92,7 +92,7 @@
                     <a href="{{ route('pricing') }}" class="relative mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-accent-300 hover:gap-2.5">See all plans <x-lucide-arrow-right class="size-4" /></a>
                 </article>
                 <article class="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
-                    <span class="grid size-12 place-items-center rounded-2xl bg-emerald-500 text-white"><x-lucide-mouse-pointer-click class="size-6" /></span>
+                    <span class="grid size-12 place-items-center rounded-2xl bg-emerald-600 text-white"><x-lucide-mouse-pointer-click class="size-6" /></span>
                     <h3 class="mt-6 text-2xl font-extrabold tracking-tight text-ink-900">Easier</h3>
                     <p class="mt-3 leading-7 text-ink-600">Your guests click a link and they're in. No app to install, no account to create. It works on the phone in their pocket, on a school tablet or on the office desktop.</p>
                     <a href="{{ route('features') }}" class="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:gap-2.5">See every feature <x-lucide-arrow-right class="size-4" /></a>
@@ -127,12 +127,12 @@
                             <x-marketing.photo src="images/marketing/podcast-two-hosts.webp" alt="Two podcast hosts recording a show with studio microphones" sizes="(min-width: 1024px) 380px, 90vw" class="aspect-[4/3] w-full" />
                             <div class="absolute bottom-3 left-3 flex overflow-hidden rounded-lg shadow-lg">
                                 <span class="w-1.5 bg-accent-500"></span>
-                                <div class="bg-gradient-to-r from-brand-700 to-brand-500 px-3 py-1.5">
+                                <div class="bg-gradient-to-r from-brand-800 to-brand-600 px-3 py-1.5">
                                     <p class="text-xs font-extrabold">Ep. 12 · Kwentuhan</p>
                                     <p class="text-[10px] font-semibold text-lemon-100">Live with Bea & Carla</p>
                                 </div>
                             </div>
-                            <span class="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-accent-500 px-2 py-0.5 text-[10px] font-extrabold tracking-wider"><span class="size-1.5 animate-pulse-dot rounded-full bg-white"></span> REC</span>
+                            <span class="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-white"><span class="size-1.5 animate-pulse-dot rounded-full bg-white"></span> REC</span>
                         </div>
                     </div>
                 </article>
@@ -267,7 +267,7 @@
                     <li class="relative rounded-3xl bg-white p-7 text-center shadow-soft ring-1 ring-ink-100">
                         <span class="relative mx-auto grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-lemon-300 to-lemon-500 text-ink-950 shadow-glow">
                             <x-dynamic-component :component="'lucide-' . $icon" class="size-7" />
-                            <span class="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full bg-accent-500 text-xs font-extrabold text-white ring-4 ring-white">{{ $i + 1 }}</span>
+                            <span class="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full bg-accent-500 text-xs font-extrabold text-ink-950 ring-4 ring-white">{{ $i + 1 }}</span>
                         </span>
                         <h3 class="mt-6 text-lg font-extrabold text-ink-900">{{ $title }}</h3>
                         <p class="mt-2 text-sm leading-6 text-ink-600">{{ $text }}</p>
@@ -393,7 +393,7 @@
                             <x-marketing.photo :src="'images/marketing/' . $img . '.webp'" :alt="$alt" sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" class="size-full transition duration-500 group-hover:scale-[1.03]" />
                         </div>
                         <div class="p-6">
-                            <h3 class="flex items-center justify-between gap-3 text-lg font-extrabold text-ink-900">{{ $title }} <x-lucide-arrow-up-right class="size-5 shrink-0 text-ink-300 transition group-hover:text-brand-600" /></h3>
+                            <h3 class="flex items-center justify-between gap-3 text-lg font-extrabold text-ink-900">{{ $title }} <x-lucide-arrow-up-right class="size-5 shrink-0 text-ink-300 transition group-hover:text-brand-600" aria-hidden="true" /></h3>
                             <p class="mt-2 text-sm leading-6 text-ink-600">{{ $text }}</p>
                         </div>
                     </a>

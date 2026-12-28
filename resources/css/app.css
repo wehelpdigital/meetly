@@ -47,7 +47,7 @@
     --color-brand-300: #7cd391;
     --color-brand-400: #4dbb68;
     --color-brand-500: #2f9e44;
-    --color-brand-600: #278a3b;
+    --color-brand-600: #25843a;
     --color-brand-700: #1f7032;
     --color-brand-800: #1a5a2a;
     --color-brand-900: #164a24;
@@ -177,7 +177,7 @@
         @apply bg-ink-900 text-cream hover:bg-ink-800;
     }
     .btn-light {
-        @apply bg-white text-ink-900 ring-1 ring-ink-200 hover:bg-ink-50 hover:ring-ink-300;
+        @apply bg-(--lj-white) text-ink-900 ring-1 ring-ink-200 hover:bg-ink-50 hover:ring-ink-300;
     }
     .btn-ghost {
         @apply text-ink-700 hover:bg-ink-100 hover:text-ink-900;
@@ -186,7 +186,7 @@
         @apply bg-red-600 text-white hover:bg-red-700;
     }
     .btn-white {
-        @apply bg-white text-ink-900 hover:bg-lemon-50;
+        @apply bg-(--lj-white) text-ink-900 hover:bg-lemon-50;
     }
 
     /* Forms ------------------------------------------------------------------ */
@@ -194,7 +194,7 @@
         @apply mb-1.5 block text-sm font-semibold text-ink-800;
     }
     .field {
-        @apply block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-sm text-ink-900 shadow-xs ring-1 ring-ink-200 transition ring-inset placeholder:text-ink-400 focus:ring-2 focus:ring-brand-500 focus:outline-none disabled:bg-ink-50 disabled:text-ink-500;
+        @apply block w-full rounded-xl border-0 bg-(--lj-white) px-3.5 py-2.5 text-sm text-ink-900 shadow-xs ring-1 ring-ink-200 transition ring-inset placeholder:text-ink-400 focus:ring-2 focus:ring-brand-500 focus:outline-none disabled:bg-ink-50 disabled:text-ink-500;
     }
     .field-error {
         @apply mt-1.5 text-sm font-medium text-red-600;
@@ -211,7 +211,7 @@
 
     /* Surfaces --------------------------------------------------------------- */
     .card {
-        @apply rounded-3xl bg-white shadow-soft ring-1 ring-ink-100;
+        @apply rounded-3xl bg-(--lj-white) shadow-soft ring-1 ring-ink-100;
     }
     .badge {
         @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap;
@@ -233,10 +233,10 @@
         box-decoration-break: clone;
         padding-inline: 0.12em;
     }
-    /* on dark the word itself turns lemon, over a thin underline (light text on yellow would not read) */
+    /* on dark the word itself turns lemon (light text on the yellow marker would not read) */
     .dark .text-gradient:not(:where(.stay-dark *)) {
         color: var(--color-lemon-300);
-        background-image: linear-gradient(transparent 80%, rgb(255 212 59 / 0.35) 80%, rgb(255 212 59 / 0.35) 94%, transparent 94%);
+        background-image: none;
     }
     .container-page {
         @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;

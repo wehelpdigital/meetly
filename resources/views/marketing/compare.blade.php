@@ -226,7 +226,7 @@
         'part' => ['circle-minus', 'text-amber-500', 'Partly'],
         'app' => ['app-window', 'text-amber-500', 'Separate app'],
         'dev' => ['code-xml', 'text-amber-500', 'Developers only'],
-        'no' => ['circle-x', 'text-ink-300', 'No'],
+        'no' => ['circle-x', 'text-ink-400', 'No'],
     ];
     $included = collect($columns)->map(fn ($name, $key) => collect($featureRows)->where(fn ($row) => $row[$key][0] === 'yes')->count());
     $total = count($featureRows);

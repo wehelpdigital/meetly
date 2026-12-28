@@ -303,7 +303,7 @@
                 <x-slot:fallback>
                     <div class="relative overflow-hidden rounded-3xl shadow-lift ring-1 ring-ink-100">
                         <x-marketing.photo src="images/marketing/podcaster-home-studio.webp" alt="A host recording a show at home with a microphone, headphones and a laptop" class="aspect-[4/3] w-full" />
-                        <span class="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-accent-500 px-3 py-1 text-xs font-extrabold tracking-wider text-white shadow-lg"><span class="size-2 animate-pulse-dot rounded-full bg-white"></span> REC 24:10</span>
+                        <span class="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-red-600 px-3 py-1 text-xs font-extrabold tracking-wider text-white shadow-lg"><span class="size-2 animate-pulse-dot rounded-full bg-white"></span> REC 24:10</span>
                     </div>
                 </x-slot:fallback>
             </x-marketing.feature-show>

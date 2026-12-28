@@ -41,10 +41,10 @@
                 <div class="grid grid-cols-7 gap-1">
                     <template x-for="cell in cells()" :key="cell.key">
                         <button type="button" class="flex min-h-20 flex-col items-stretch gap-1 rounded-xl p-1.5 text-left ring-1 transition sm:min-h-24"
-                            :class="[cell.inMonth ? 'bg-white ring-ink-100 hover:ring-brand-300' : 'bg-ink-50/60 ring-transparent text-ink-400', picked === cell.day ? 'ring-2 ring-brand-500' : '']"
+                            :class="[cell.inMonth ? 'bg-white ring-ink-100 hover:ring-brand-300' : 'bg-ink-50/60 ring-transparent text-ink-500', picked === cell.day ? 'ring-2 ring-brand-500' : '']"
                             x-on:click="picked = picked === cell.day ? null : cell.day" :aria-label="cell.day" :data-day="cell.day">
                             <span class="grid size-6 place-items-center rounded-full text-xs font-bold"
-                                :class="cell.day === today ? 'bg-brand-600 text-white' : (cell.inMonth ? 'text-ink-800' : 'text-ink-400')" x-text="cell.n"></span>
+                                :class="cell.day === today ? 'bg-brand-600 text-white' : (cell.inMonth ? 'text-ink-800' : 'text-ink-500')" x-text="cell.n"></span>
                             <template x-for="p in cell.posts.slice(0, 3)" :key="p.id">
                                 <span class="flex items-center gap-1 truncate rounded-md px-1 py-0.5 text-[10px] leading-tight font-semibold"
                                     :class="chip(p)" :title="p.title + ' · ' + p.where + ' · ' + p.statusLabel">
@@ -74,7 +74,7 @@
                 </div>
                 <template x-if="shown().length === 0">
                     <x-ui.card class="text-center">
-                        <x-lucide-calendar-days class="mx-auto size-10 text-ink-300" />
+                        <x-lucide-calendar-days class="mx-auto size-10 text-ink-300" aria-hidden="true" />
                         <p class="mt-3 text-sm text-ink-600" x-text="picked ? 'Nothing on this day.' : 'Nothing posted yet. In the Video editor, save a video, then press Post to Facebook or Upload to YouTube. When you schedule a meeting, choose a Page or channel to make its live video ahead.'"></p>
                     </x-ui.card>
                 </template>

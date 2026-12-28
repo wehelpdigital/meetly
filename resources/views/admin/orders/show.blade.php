@@ -78,7 +78,7 @@
                                                 @php($ok = $check['ok'] ?? null)
                                                 <li class="flex items-start gap-2 text-sm">
                                                     <x-dynamic-component :component="$ok === true ? 'lucide-circle-check' : ($ok === false ? 'lucide-circle-x' : 'lucide-circle-help')" class="mt-0.5 size-4 shrink-0 {{ $ok === true ? 'text-emerald-600' : ($ok === false ? 'text-red-600' : 'text-amber-600') }}" />
-                                                    <span><span class="font-semibold text-ink-900">{{ $check['label'] ?? '' }}</span>@if (empty($check['hard'])) <span class="text-xs text-ink-400">(advice)</span>@endif<span class="block text-xs text-ink-500">{{ $check['detail'] ?? '' }}</span></span>
+                                                    <span><span class="font-semibold text-ink-900">{{ $check['label'] ?? '' }}</span>@if (empty($check['hard'])) <span class="text-xs text-ink-500">(advice)</span>@endif<span class="block text-xs text-ink-500">{{ $check['detail'] ?? '' }}</span></span>
                                                 </li>
                                             @endforeach
                                         </ul>
@@ -98,7 +98,7 @@
                         <ul class="mt-3 divide-y divide-ink-100">
                             @foreach ($events as $event)
                                 <li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm sm:px-6">
-                                    <div><p class="font-semibold text-ink-900">{{ $event['status'] ?? '' }} <span class="font-mono text-xs text-ink-400">{{ $event['type'] ?? '' }}</span></p><p class="text-xs text-ink-500">{{ $when($event['createdAt'] ?? null) }}@if (! empty($event['lastError'])) · {{ $event['lastError'] }}@endif</p></div>
+                                    <div><p class="font-semibold text-ink-900">{{ $event['status'] ?? '' }} <span class="font-mono text-xs text-ink-500">{{ $event['type'] ?? '' }}</span></p><p class="text-xs text-ink-500">{{ $when($event['createdAt'] ?? null) }}@if (! empty($event['lastError'])) · {{ $event['lastError'] }}@endif</p></div>
                                     <x-ui.badge :color="($event['delivery'] ?? '') === 'delivered' ? 'green' : (($event['delivery'] ?? '') === 'failed' ? 'red' : 'amber')">{{ ucfirst((string) ($event['delivery'] ?? '')) }}</x-ui.badge>
                                 </li>
                             @endforeach

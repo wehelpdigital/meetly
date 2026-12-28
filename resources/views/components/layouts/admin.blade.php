@@ -30,7 +30,7 @@
             <div class="flex h-16 items-center justify-between gap-2 px-5">
                 <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 rounded-lg" aria-label="LemonJuice.io admin home">
                     <x-brand.logo dark size="size-8" text="text-xl" />
-                    <span class="rounded-full bg-accent-500 px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase">Admin</span>
+                    <span class="rounded-full bg-accent-500 px-2 py-0.5 text-[11px] font-bold tracking-wide text-ink-950 uppercase">Admin</span>
                 </a>
                 <button type="button" class="rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white lg:hidden" x-on:click="menu = false" aria-label="Close menu"><x-lucide-x class="size-5" /></button>
             </div>

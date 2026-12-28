@@ -11,7 +11,7 @@
     <div class="card overflow-hidden p-0">
         <div class="h-1.5 bg-(--brand)"></div>
         <div class="p-6 sm:p-8">
-            <p class="text-xs font-bold tracking-wide text-(--brand) uppercase">{{ $straightIn ? 'Join the ' . $what : 'Register for the ' . $what }}</p>
+            <p class="text-xs font-bold tracking-wide text-(--brand-text) dark:text-(--brand-text-dark) uppercase">{{ $straightIn ? 'Join the ' . $what : 'Register for the ' . $what }}</p>
             <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">{{ $room->title }}</h1>
             <p class="mt-1 text-sm text-ink-600">Hosted by {{ $hostName }}</p>
 

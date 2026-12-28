@@ -24,13 +24,13 @@
             <span class="grid size-12 place-items-center rounded-2xl bg-accent-50 text-accent-600 ring-1 ring-accent-100"><x-lucide-calendar-plus class="size-6" /></span>
             <span class="mt-5 block text-lg font-bold text-ink-900">Schedule a meeting</span>
             <span class="mt-1 block text-sm text-ink-600">{{ $plan['maxParticipants'] <= 2 ? '1-on-1: you and one guest' : 'For up to ' . $plan['maxParticipants'] . ' people who all talk' }}</span>
-            <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-ink-300 transition group-hover:text-ink-600" />
+            <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-ink-300 transition group-hover:text-ink-600" aria-hidden="true" />
         </a>
         <a href="{{ route('webinars.index') }}" class="group relative rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100 transition hover:-translate-y-0.5 hover:shadow-lift">
             <span class="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><x-lucide-presentation class="size-6" /></span>
             <span class="mt-5 block text-lg font-bold text-ink-900">Webinars</span>
             <span class="mt-1 block text-sm text-ink-600">For an audience of up to {{ \App\Support\WebinarTime::pricing()['maxPeople'] }} people</span>
-            <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-ink-300 transition group-hover:text-ink-600" />
+            <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-ink-300 transition group-hover:text-ink-600" aria-hidden="true" />
         </a>
         <form method="GET" action="{{ route('join') }}" class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
             <span class="grid size-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"><x-lucide-log-in class="size-6" /></span>
@@ -106,7 +106,7 @@
                 @forelse ($upcoming as $room)
                     <div class="flex items-center gap-4 border-b border-ink-100 px-5 py-4 last:border-0 sm:px-6">
                         <div class="grid w-14 shrink-0 place-items-center rounded-2xl bg-ink-50 py-2 text-center ring-1 ring-ink-100">
-                            <span class="text-[11px] font-bold tracking-wide text-accent-600 uppercase">{{ $room->scheduledAt->format('M') }}</span>
+                            <span class="text-[11px] font-bold tracking-wide text-accent-700 uppercase">{{ $room->scheduledAt->format('M') }}</span>
                             <span class="text-xl leading-none font-extrabold text-ink-900">{{ $room->scheduledAt->format('j') }}</span>
                         </div>
                         <div class="min-w-0 flex-1">

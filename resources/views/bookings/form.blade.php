@@ -121,19 +121,19 @@
                             </label>
                             <div class="flex flex-1 flex-wrap items-center gap-2" x-show="day.on">
                                 <input type="time" class="field w-32" step="900" :name="`availability[${key}][start]`" x-model="day.start" :aria-label="day.label + ' from'">
-                                <span class="text-ink-400">–</span>
+                                <span class="text-ink-500">–</span>
                                 <input type="time" class="field w-32" step="900" :name="`availability[${key}][end]`" x-model="day.end" :aria-label="day.label + ' until'">
                                 <template x-if="day.split">
                                     <span class="flex items-center gap-2">
                                         <span class="text-xs text-ink-500">and</span>
                                         <input type="time" class="field w-32" step="900" :name="`availability[${key}][start2]`" x-model="day.start2" :aria-label="day.label + ' second from'">
-                                        <span class="text-ink-400">–</span>
+                                        <span class="text-ink-500">–</span>
                                         <input type="time" class="field w-32" step="900" :name="`availability[${key}][end2]`" x-model="day.end2" :aria-label="day.label + ' second until'">
                                     </span>
                                 </template>
                                 <button type="button" class="btn btn-ghost btn-sm" x-on:click="day.split = !day.split" x-text="day.split ? 'One block' : 'Add a break'"></button>
                             </div>
-                            <span class="text-sm text-ink-400" x-show="!day.on">Unavailable</span>
+                            <span class="text-sm text-ink-500" x-show="!day.on">Unavailable</span>
                         </div>
                     </template>
                 </div>

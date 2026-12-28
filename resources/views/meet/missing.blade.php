@@ -1,4 +1,5 @@
-{{-- /m/{code} that is not (or no longer) a meeting, or whose host's account is on hold: a small page of its own. --}}
+{{-- /m/{code} that is not (or no longer) a meeting, or whose host's account is on hold: a small page of its own, dark like the
+     meeting room in every look (the body is dark too: the page's base style would paint it cream). --}}
 @php
     $suspended = ($reason ?? 'missing') === 'suspended';
 @endphp
@@ -9,7 +10,7 @@
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $suspended ? 'Meeting unavailable' : 'Meeting not found' }} · LemonJuice.io</title>
 </head>
-<body class="flex min-h-full items-center justify-center p-4 text-white">
+<body class="flex min-h-full items-center justify-center bg-ink-950 p-4 text-white">
     <div class="pointer-events-none fixed -top-40 left-1/2 size-[40rem] -translate-x-1/2 rounded-full bg-brand-600/25 blur-3xl"></div>
     <main class="relative w-full max-w-md rounded-3xl bg-white/5 p-8 text-center ring-1 ring-white/10 backdrop-blur sm:p-10">
         <a href="{{ url('/') }}" class="inline-flex" aria-label="LemonJuice home"><x-brand.logo dark size="size-9" text="text-2xl" /></a>
