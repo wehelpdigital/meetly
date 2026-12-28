@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* the dark look (html.dark): written by qa/dark-theme.mjs */
+@import './dark.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -8,6 +10,10 @@
 @plugin '@tailwindcss/forms' {
     strategy: 'class';
 }
+
+/* dark: utilities apply in the dark look (html.dark, set by App\Support\Theme); a little more specific than the
+   dark look's own swaps in dark.css, so a dark: class on an element always has the last word */
+@custom-variant dark (&:is(html.dark *));
 
 /*
  * LemonJuice.io design tokens ("Fresh lemon").
@@ -124,6 +130,9 @@
     ::selection {
         @apply bg-lemon-200 text-ink-950;
     }
+    .dark ::selection {
+        background-color: rgb(255 212 59 / 0.35);
+    }
     [x-cloak] {
         display: none !important;
     }
@@ -223,6 +232,11 @@
         -webkit-box-decoration-break: clone;
         box-decoration-break: clone;
         padding-inline: 0.12em;
+    }
+    /* on dark the word itself turns lemon, over a thin underline (light text on yellow would not read) */
+    .dark .text-gradient:not(:where(.stay-dark *)) {
+        color: var(--color-lemon-300);
+        background-image: linear-gradient(transparent 80%, rgb(255 212 59 / 0.35) 80%, rgb(255 212 59 / 0.35) 94%, transparent 94%);
     }
     .container-page {
         @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
