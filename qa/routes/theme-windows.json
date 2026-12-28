@@ -1,0 +1,7 @@
+[
+    { "path": "/", "login": null, "open": "site-menu", "name": "phone menu" },
+    { "path": "/dashboard", "login": "starter@meetly.test:password", "open": "account-menu", "name": "account menu" },
+    { "path": "/dashboard", "login": "starter@meetly.test:password", "js": "Meetly.confirm({ title: 'Delete this meeting?', body: 'Everyone with the link loses it. This cannot be undone.', ok: 'Delete', danger: true })", "name": "confirm" },
+    { "path": "/dashboard", "login": "starter@meetly.test:password", "js": "Meetly.confirm({ title: 'Start the webinar now?', body: 'Viewers who are waiting will see you.', ok: 'Start' })", "name": "confirm-plain" },
+    { "path": "/dashboard", "login": "starter@meetly.test:password", "js": "Meetly.toast('Saved. Your guests see the new time.'); Meetly.toast('That did not work. Try again.', 'error'); Meetly.toast('Your plan ends in 3 days.', 'warning'); Meetly.toast('Tip: press R to record.', 'info')", "name": "toasts" }
+]

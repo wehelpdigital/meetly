@@ -12,7 +12,9 @@
  *   node qa/contrast.mjs --base=http://127.0.0.1:8754 --out=<dir> --routes=qa/routes/theme.json \
  *        [--route=/pricing] [--login=email:password] [--themes=light,dark] [--devices=desktop,phone]
  *
- * Routes files hold [{ "path": "/", "login": null | "email:password", "name": "home" }]. Writes <out>/contrast.json
+ * Routes files hold [{ "path": "/", "login": null | "email:password", "name": "home", "open": "site-menu" }]; "open"
+ * names an x-ui.modal window to open first (the phone menu, the account menu) and "js" runs in the page first
+ * (Meetly.confirm({...}), Meetly.toast(...)), so what they show is measured. Writes <out>/contrast.json
  * and <out>/contrast.md; exit code 1 when anything fails. The look is set like qa/shoot.mjs does: the lj_theme
  * cookie, and POST /theme once signed in.
  */
@@ -199,11 +201,14 @@ for (const device of deviceNames) {
             const login = r.login ?? null;
             if (!contexts.has(login)) contexts.set(login, await context(device, theme, login));
             const page = await contexts.get(login).newPage();
-            const entry = { route: r.path, name: r.name || r.path, login, device, theme, checked: 0, fails: [] };
+            const entry = { route: r.path + (r.open ? ' (' + r.open + ')' : '') + (r.js ? ' (' + (r.name || 'script') + ')' : ''), name: r.name || r.path, login, device, theme, checked: 0, fails: [] };
             try {
                 const resp = await page.goto(base + r.path, { waitUntil: 'networkidle', timeout: 30000 });
                 entry.status = resp?.status();
                 await page.waitForTimeout(400);
+                if (r.open) await page.evaluate((name) => window.dispatchEvent(new CustomEvent('open-modal', { detail: name })), r.open);
+                if (r.js) await page.evaluate((code) => { new Function(code)(); }, r.js);
+                if (r.open || r.js) await page.waitForTimeout(500);
                 const items = await page.evaluate(collect);
                 entry.checked = items.length;
                 const style = await page.addStyleTag({ content: HIDE });
@@ -240,7 +245,7 @@ for (const device of deviceNames) {
             }
             await page.close();
             results.push(entry);
-            console.log(`${entry.fails.length || entry.error ? '✗' : '✓'} ${device.padEnd(7)} ${theme.padEnd(5)} ${entry.status ?? '---'} ${r.path}${login ? ' as ' + login.split(':')[0] : ''}  ${entry.error || `${entry.fails.length} fail / ${entry.checked}`}`);
+            console.log(`${entry.fails.length || entry.error ? '✗' : '✓'} ${device.padEnd(7)} ${theme.padEnd(5)} ${entry.status ?? '---'} ${entry.route}${login ? ' as ' + login.split(':')[0] : ''}  ${entry.error || `${entry.fails.length} fail / ${entry.checked}`}`);
         }
         for (const ctx of contexts.values()) await ctx.close();
     }
