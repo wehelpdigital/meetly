@@ -51,6 +51,17 @@ class AdminDeskTest extends TestCase
         $this->assertSame('JPEGDATA', $receipt->getContent());
     }
 
+    public function test_a_bank_transfer_shows_the_account_it_was_sent_to(): void
+    {
+        $this->orderOverrides = ['method' => 'bank', 'reference' => 'IP 889900', 'senderNumber' => null, 'senderName' => 'Lia Santos',
+            'payAccount' => ['method' => 'bank', 'bankName' => 'BDO', 'accountName' => 'Meetly PH Inc.', 'accountNumber' => '001234567890']];
+
+        $this->actingAs($this->admin)->get(route('admin.orders.show', $this->orderToken))->assertOk()
+            ->assertSee('Bank transfer')->assertSee('Bank transfer receipt')
+            ->assertSee('BDO · 001234567890 (Meetly PH Inc.)')->assertSee('Sent by')
+            ->assertDontSee('Paid from')->assertSee(route('admin.orders.receipt', $this->orderToken));
+    }
+
     public function test_approve_reject_and_recheck_go_to_ds_axis_and_are_audited(): void
     {
         $back = route('admin.orders.show', $this->orderToken);

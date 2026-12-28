@@ -4,7 +4,7 @@
     $items = $result['items'] ?? [];
     $counts = $result['counts'] ?? [];
 @endphp
-<x-layouts.admin title="Orders" heading="Orders" subheading="Checkouts in DS AXIS. GCash receipts the AI wasn't sure about wait here for a person.">
+<x-layouts.admin title="Orders" heading="Orders" subheading="Checkouts in DS AXIS. GCash and bank transfer receipts the AI wasn't sure about wait here for a person.">
     @if ($axisMessage)
         <x-admin.axis-notice :message="$axisMessage" class="mb-6" />
     @endif
@@ -27,7 +27,7 @@
             <div><label for="q" class="field-label">Search</label><input id="q" name="q" type="search" value="{{ $filters['q'] }}" class="field" placeholder="Name, e-mail, Ref No., token"></div>
             <div>
                 <label for="method" class="field-label">Method</label>
-                <select id="method" name="method" class="field"><option value="">Any</option><option value="gcash" @selected($filters['method'] === 'gcash')>GCash</option><option value="paypal" @selected($filters['method'] === 'paypal')>PayPal</option></select>
+                <select id="method" name="method" class="field"><option value="">Any</option>@foreach (\App\Models\Payment::METHODS as $key => $name)<option value="{{ $key }}" @selected($filters['method'] === $key)>{{ $name }}</option>@endforeach</select>
             </div>
             <div><label for="from" class="field-label">From</label><input id="from" name="from" type="date" value="{{ $filters['from'] }}" class="field"></div>
             <div><label for="to" class="field-label">To</label><input id="to" name="to" type="date" value="{{ $filters['to'] }}" class="field"></div>
@@ -50,7 +50,7 @@
                                 </div>
                                 <div class="flex shrink-0 items-center gap-3 text-sm">
                                     <span class="font-bold text-ink-900">{{ Plans::money($order['amount'] ?? 0) }}</span>
-                                    <span class="text-ink-500">{{ ['gcash' => 'GCash', 'paypal' => 'PayPal'][$order['method'] ?? ''] ?? '—' }}</span>
+                                    <span class="text-ink-500">{{ \App\Models\Payment::methodName($order['method'] ?? null) ?? '—' }}</span>
                                     <x-ui.badge :color="$colors[$order['status'] ?? ''] ?? 'gray'">{{ $statuses[$order['status'] ?? ''] ?? ucfirst((string) ($order['status'] ?? '')) }}</x-ui.badge>
                                 </div>
                             </a>

@@ -14,6 +14,9 @@ class Payment extends Model
 {
     public const OPEN = ['pending', 'review'];
 
+    /** The ways to pay DS AXIS offers (Settings > Payments there): a transfer with a receipt screenshot, or PayPal. */
+    public const METHODS = ['gcash' => 'GCash', 'bank' => 'Bank transfer', 'paypal' => 'PayPal'];
+
     protected $fillable = [
         'user_id', 'token', 'item_type', 'plan', 'months', 'packs', 'hours', 'credits', 'storage_pack', 'storage_mb', 'title', 'amount', 'currency', 'status',
         'method', 'reference', 'note', 'data', 'paid_at', 'applied_at',
@@ -52,6 +55,16 @@ class Payment extends Model
             'storage' => 'storage',
             default => 'plans',
         };
+    }
+
+    /** "GCash", "Bank transfer", "PayPal"; null before a way to pay was chosen. */
+    public static function methodName(?string $method): ?string
+    {
+        if ($method === null || $method === '') {
+            return null;
+        }
+
+        return self::METHODS[$method] ?? ucfirst($method);
     }
 
     public function statusLabel(): string

@@ -70,15 +70,22 @@ class MotherClient
         return $this->get('/checkouts/'.rawurlencode($token));
     }
 
-    public function uploadGcash(string $token, UploadedFile $proof, string $reference, string $senderNumber, ?string $senderName, ?string $ip): array
+    /**
+     * A transfer's receipt screenshot: GCash (with the number it was sent from) or a
+     * bank transfer, into the account the buyer picked (accountId, one of the
+     * checkout's "accounts"; null: the main one).
+     */
+    public function uploadGcash(string $token, UploadedFile $proof, string $reference, ?string $senderNumber, ?string $senderName, ?string $ip, string $method = 'gcash', ?int $accountId = null): array
     {
         $path = self::PREFIX.'/checkouts/'.rawurlencode($token).'/gcash';
-        $payload = json_encode([
+        $payload = json_encode(array_filter([
+            'method' => $method,
+            'accountId' => $accountId,
             'reference' => $reference,
             'senderNumber' => $senderNumber,
             'senderName' => $senderName,
             'ip' => $ip,
-        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        ], fn ($v) => $v !== null), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         return $this->send(fn () => Http::withHeaders(MotherSignature::headers($this->secret(), 'POST', $path, $payload))
             ->connectTimeout(8)

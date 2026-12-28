@@ -17,7 +17,7 @@
         <div class="mt-2 mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div class="min-w-0">
                 <h1 class="text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">{{ $payment['title'] ?? 'Order' }}</h1>
-                <p class="mt-1 text-sm text-ink-600">{{ Plans::money($payment['amount'] ?? 0) }} · {{ ['gcash' => 'GCash', 'paypal' => 'PayPal'][$payment['method'] ?? ''] ?? 'No payment yet' }} · <span class="font-mono text-xs break-all">{{ $token }}</span></p>
+                <p class="mt-1 text-sm text-ink-600">{{ Plans::money($payment['amount'] ?? 0) }} · {{ \App\Models\Payment::methodName($payment['method'] ?? null) ?? 'No payment yet' }} · <span class="font-mono text-xs break-all">{{ $token }}</span></p>
             </div>
             <div class="flex items-center gap-3 self-start sm:self-auto">
                 @if ($hasReceipt ?? false)
@@ -36,6 +36,13 @@
                         <div><dt class="text-xs text-ink-500">E-mail</dt><dd class="font-semibold break-all text-ink-900">{{ $payment['email'] ?? '—' }}</dd></div>
                         <div><dt class="text-xs text-ink-500">Created</dt><dd class="font-semibold text-ink-900">{{ $when($payment['createdAt'] ?? null) }}</dd></div>
                         <div><dt class="text-xs text-ink-500">Reference</dt><dd class="font-semibold break-all text-ink-900">{{ $payment['reference'] ?? '—' }}</dd></div>
+                        @if (! empty($payment['payAccount']['accountNumber']))
+                            @php($to = $payment['payAccount'])
+                            <div><dt class="text-xs text-ink-500">Sent to</dt><dd class="font-semibold text-ink-900">{{ ($to['method'] ?? '') === 'bank' ? ($to['bankName'] ?? 'Bank') : 'GCash' }} · {{ $to['accountNumber'] }}{{ ! empty($to['accountName']) ? ' (' . $to['accountName'] . ')' : '' }}</dd></div>
+                        @endif
+                        @if (($payment['method'] ?? '') === 'bank' && ! empty($payment['senderName']))
+                            <div><dt class="text-xs text-ink-500">Sent by</dt><dd class="font-semibold text-ink-900">{{ $payment['senderName'] }}</dd></div>
+                        @endif
                         @if (($payment['method'] ?? '') === 'gcash')
                             <div><dt class="text-xs text-ink-500">Paid from</dt><dd class="font-semibold text-ink-900">{{ $payment['senderNumber'] ?? '—' }}{{ ! empty($payment['senderName']) ? ' (' . $payment['senderName'] . ')' : '' }}</dd></div>
                         @endif
@@ -54,14 +61,14 @@
                     @endif
                 </x-ui.card>
 
-                @if (($payment['method'] ?? '') === 'gcash')
+                @if (in_array($payment['method'] ?? '', ['gcash', 'bank'], true))
                     <x-ui.card>
-                        <h2 class="text-base font-bold text-ink-900">GCash receipt</h2>
+                        <h2 class="text-base font-bold text-ink-900">{{ ($payment['method'] ?? '') === 'bank' ? 'Bank transfer receipt' : 'GCash receipt' }}</h2>
                         <div class="mt-4 grid gap-6 md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
                             <div>
                                 @if (! empty($payment['hasProof']))
                                     <a href="{{ route('admin.orders.receipt', $token) }}" target="_blank" rel="noopener" class="block">
-                                        <img src="{{ route('admin.orders.receipt', $token) }}" alt="The customer's GCash receipt" class="max-h-[28rem] w-full rounded-xl object-contain ring-1 ring-ink-200" loading="lazy">
+                                        <img src="{{ route('admin.orders.receipt', $token) }}" alt="The customer's receipt" class="max-h-[28rem] w-full rounded-xl object-contain ring-1 ring-ink-200" loading="lazy">
                                     </a>
                                     <p class="mt-2 text-xs text-ink-500">Click to open it full size.</p>
                                 @else

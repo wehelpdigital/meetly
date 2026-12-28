@@ -179,16 +179,36 @@ final class Plans
         return $until->isFuture() && $user->created_at->lt(CarbonImmutable::parse($old['before'], 'Asia/Manila')) ? $until : null;
     }
 
-    /** GCash / PayPal availability and the support e-mail, as DS AXIS says. */
+    /** GCash / bank transfer / PayPal availability and the support e-mail, as DS AXIS says. */
     public static function payments(): array
     {
         $site = self::site();
 
         return [
             'gcash' => (array) ($site['gcash'] ?? ['enabled' => false]),
+            'bank' => (array) ($site['bank'] ?? ['enabled' => false]),
             'paypal' => (array) ($site['paypal'] ?? ['enabled' => false]),
             'supportEmail' => $site['supportEmail'] ?? config('meetly.support_email'),
         ];
+    }
+
+    /**
+     * "GCash, a bank transfer or PayPal": the ways to pay that are open (all three
+     * when DS AXIS can't be asked, as before), without PayPal for $withoutPaypal.
+     */
+    public static function waysToPay(?array $methods = null, bool $withoutPaypal = false): string
+    {
+        $methods ??= self::payments();
+        $ways = array_keys(array_filter([
+            'GCash' => (bool) ($methods['gcash']['enabled'] ?? false),
+            'a bank transfer' => (bool) ($methods['bank']['enabled'] ?? false),
+            'PayPal' => ! $withoutPaypal && (bool) ($methods['paypal']['enabled'] ?? false),
+        ]));
+        if ($ways === []) {
+            $ways = $withoutPaypal ? ['GCash'] : ['GCash', 'PayPal'];
+        }
+
+        return count($ways) > 1 ? implode(', ', array_slice($ways, 0, -1)).' or '.end($ways) : $ways[0];
     }
 
     /** DS AXIS's /site answer (cached), or [] when it can't be reached. */

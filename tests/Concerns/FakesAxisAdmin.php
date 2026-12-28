@@ -17,6 +17,9 @@ trait FakesAxisAdmin
     /** What DS AXIS answers to POST /admin/clients/{ref}/status. */
     protected int $axisClientStatusCode = 200;
 
+    /** Changes to the checkout GET /admin/payments/{token} answers (read when it is asked). */
+    protected array $orderOverrides = [];
+
     /**
      * Fakes DS AXIS with every admin endpoint answering; $routes (path under
      * /api/meetly/v1 => response) come first, so a test can override one.
@@ -33,7 +36,7 @@ trait FakesAxisAdmin
             '/admin/payments/'.$token.'/approve' => Http::response(['data' => $this->axisOrder(['status' => 'paid'])]),
             '/admin/payments/'.$token.'/reject' => Http::response(['data' => $this->axisOrder(['status' => 'rejected'])]),
             '/admin/payments/'.$token.'/recheck' => Http::response(['data' => $this->axisOrder()]),
-            '/admin/payments/'.$token.'*' => Http::response(['data' => ['payment' => $this->axisOrder(), 'events' => [
+            '/admin/payments/'.$token.'*' => fn () => Http::response(['data' => ['payment' => $this->axisOrder($this->orderOverrides), 'events' => [
                 ['type' => 'payment.updated', 'status' => 'delivered', 'delivery' => 'Delivered', 'lastError' => null, 'createdAt' => now()->toIso8601String()],
             ]]]),
             '/admin/payments*' => Http::response(['data' => ['items' => [$this->axisOrder()], 'page' => 1, 'pages' => 1, 'total' => 1, 'counts' => ['review' => 1]]]),

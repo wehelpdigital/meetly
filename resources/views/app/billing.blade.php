@@ -6,7 +6,9 @@
     $webinar = $summary['webinar'];
     $meeting = $summary['meeting'];
     $gcashOn = (bool) ($methods['gcash']['enabled'] ?? false);
+    $bankOn = (bool) ($methods['bank']['enabled'] ?? false);
     $paypalOn = (bool) ($methods['paypal']['enabled'] ?? false);
+    $ways = Plans::waysToPay($methods);
     $starter = Plans::get('starter');
 @endphp
 <x-layouts.app title="Plan & billing" heading="Plan & billing" subheading="Your plan, webinar time, storage, what you've used this month, and your payments.">
@@ -82,7 +84,7 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h2 class="text-xl font-extrabold text-ink-900">Plans</h2>
-                <p class="mt-1 text-sm text-ink-600">Pay with GCash or PayPal. No automatic charges — renew when you're ready.</p>
+                <p class="mt-1 text-sm text-ink-600">Pay with {{ $ways }}. No automatic charges — renew when you're ready.</p>
             </div>
             <div class="inline-flex items-center rounded-2xl bg-white p-1 shadow-soft ring-1 ring-ink-100" role="group" aria-label="Billing period">
                 <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="!yearly ? 'bg-ink-900 text-white' : 'text-ink-600 hover:text-ink-900'" x-on:click="yearly = false">Monthly</button>
@@ -233,7 +235,7 @@
                         </div>
                     </form>
                 @endif
-                <p class="mt-4 text-xs leading-5 text-ink-500">Pay with GCash or PayPal. Webinar time lasts {{ WebinarTime::validityLabel() }} from the day you buy it. Unused time can be refunded within 7 days of buying; used time can't (see our <a href="{{ route('refunds') }}" class="font-semibold text-brand-700 hover:underline">refund policy</a>).</p>
+                <p class="mt-4 text-xs leading-5 text-ink-500">Pay with {{ $ways }}. Webinar time lasts {{ WebinarTime::validityLabel() }} from the day you buy it. Unused time can be refunded within 7 days of buying; used time can't (see our <a href="{{ route('refunds') }}" class="font-semibold text-brand-700 hover:underline">refund policy</a>).</p>
             </x-ui.card>
         </div>
     </section>
@@ -284,10 +286,10 @@
                                 <p class="text-2xl font-extrabold text-ink-900">+{{ $pack['label'] }}</p>
                                 <p class="mt-1 text-sm text-ink-600">{{ Plans::money($pack['price']) }} for {{ $pack['days'] }} days</p>
                                 @if ($pack['gcashOnly'])
-                                    <p class="mt-1 text-xs font-semibold text-ink-500">GCash only</p>
+                                    <p class="mt-1 text-xs font-semibold text-ink-500">{{ $bankOn ? 'GCash or bank transfer' : 'GCash only' }}</p>
                                 @endif
                                 <div class="mt-auto pt-4">
-                                    <button type="submit" name="pack" value="{{ $pack['key'] }}" class="btn {{ $loop->index === 1 ? 'btn-primary' : 'btn-light' }} w-full" @disabled(! $paymentsOpen || ($pack['gcashOnly'] && ! $gcashOn))><x-lucide-hard-drive class="size-4" /> Add {{ $pack['label'] }}</button>
+                                    <button type="submit" name="pack" value="{{ $pack['key'] }}" class="btn {{ $loop->index === 1 ? 'btn-primary' : 'btn-light' }} w-full" @disabled(! $paymentsOpen || ($pack['gcashOnly'] && ! $gcashOn && ! $bankOn))><x-lucide-hard-drive class="size-4" /> Add {{ $pack['label'] }}</button>
                                 </div>
                             </div>
                         @endforeach
@@ -297,7 +299,7 @@
                     @enderror
                 </form>
                 @php($gcashOnlyPacks = \App\Services\Usage\StorageBoosts::gcashOnlyLabels())
-                <p class="mt-4 text-xs leading-5 text-ink-500">Pay with GCash or PayPal{{ $gcashOnlyPacks !== '' ? '; ' . $gcashOnlyPacks . ' with GCash only, as PayPal\'s fee is more than they cost' : '' }}. A pack doesn't renew by itself: buy the same one again before it ends and it carries on from there.</p>
+                <p class="mt-4 text-xs leading-5 text-ink-500">Pay with {{ $ways }}{{ $gcashOnlyPacks !== '' && $paypalOn ? '; ' . $gcashOnlyPacks . ' with ' . Plans::waysToPay($methods, true) . ' only, as PayPal\'s fee is more than they cost' : '' }}. A pack doesn't renew by itself: buy the same one again before it ends and it carries on from there.</p>
             </x-ui.card>
         </div>
     </section>
@@ -314,6 +316,15 @@
                         <p class="text-ink-600">Send the amount, upload the receipt screenshot and Ref No. Our AI checks it in seconds; a person checks the rest.</p>
                     </div>
                 </li>
+                @if ($bankOn)
+                    <li class="flex gap-3">
+                        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white" aria-hidden="true"><x-lucide-landmark class="size-5" /></span>
+                        <div>
+                            <p class="font-semibold text-ink-900">Bank transfer</p>
+                            <p class="text-ink-600">Send the amount from your bank app (InstaPay or PESONet), then upload a screenshot of the transfer and its reference number. We check it the same way.</p>
+                        </div>
+                    </li>
+                @endif
                 <li class="flex gap-3">
                     <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#003087] text-xs font-extrabold text-white">P</span>
                     <div>
@@ -340,7 +351,7 @@
                                     <td class="px-6 py-3 whitespace-nowrap text-ink-700">{{ $payment->created_at->format('M j, Y') }}</td>
                                     <td class="px-3 py-3 font-semibold text-ink-900">{{ $payment->title }}</td>
                                     <td class="px-3 py-3 whitespace-nowrap text-ink-900">{{ Plans::money($payment->amount) }}</td>
-                                    <td class="px-3 py-3 text-ink-700">{{ $payment->method ? ($payment->method === 'gcash' ? 'GCash' : 'PayPal') : '—' }}</td>
+                                    <td class="px-3 py-3 text-ink-700">{{ \App\Models\Payment::methodName($payment->method) ?? '—' }}</td>
                                     <td class="px-3 py-3"><x-ui.badge :color="$payment->statusColor()">{{ $payment->statusLabel() }}</x-ui.badge></td>
                                     <td class="px-6 py-3 text-right">
                                         @if ($payment->isOpen())

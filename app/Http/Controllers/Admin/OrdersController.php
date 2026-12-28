@@ -36,7 +36,7 @@ class OrdersController extends Controller
     {
         $filters = [
             'status' => array_key_exists((string) $request->query('status'), self::STATUSES) ? (string) $request->query('status') : '',
-            'method' => in_array($request->query('method'), ['gcash', 'paypal'], true) ? (string) $request->query('method') : '',
+            'method' => array_key_exists((string) $request->query('method'), Payment::METHODS) ? (string) $request->query('method') : '',
             'q' => mb_substr(trim((string) $request->query('q', '')), 0, 100),
             'from' => $this->date($request->query('from')),
             'to' => $this->date($request->query('to')),

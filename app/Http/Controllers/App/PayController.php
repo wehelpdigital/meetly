@@ -19,9 +19,11 @@ use RuntimeException;
  * checkout. The token only finds the payment; its price and status always
  * come from DS AXIS, and DS AXIS decides when it is paid:
  *
- *   GCash   the buyer sends money to the number/QR shown, then uploads the receipt
- *           screenshot with its Ref No. and the number that paid; DS AXIS's AI reads
- *           it (a person checks when it can't confirm everything).
+ *   GCash   the buyer sends money to one of the numbers/QRs shown, then uploads the
+ *           receipt screenshot with its Ref No. and the number that paid; DS AXIS's AI
+ *           reads it (a person checks when it can't confirm everything).
+ *   Bank    the same with a bank transfer (InstaPay / PESONet) into one of the bank
+ *           accounts shown: the screenshot and its reference number.
  *   PayPal  DS AXIS makes the order, the buyer approves it on PayPal and comes back to
  *           /pay/{token}/paypal/return, where DS AXIS takes the money.
  *
@@ -61,7 +63,7 @@ class PayController extends Controller
         return $this->answer($request, $this->mother->checkout($token));
     }
 
-    /** The GCash receipt (a screenshot), the Ref No. and the number that paid. */
+    /** The receipt (a screenshot) of a GCash payment or a bank transfer, its reference, and for GCash the number that paid. */
     public function gcash(Request $request, string $token): JsonResponse
     {
         $payment = $this->own($request, $token);
@@ -69,17 +71,23 @@ class PayController extends Controller
             return response()->json(['message' => 'This payment is already '.strtolower($payment->statusLabel()).'.'], 422);
         }
 
+        $bank = $request->input('method') === 'bank';
         $validator = Validator::make($request->all(), [
+            'method' => ['nullable', 'in:gcash,bank'],
+            'accountId' => ['nullable', 'integer', 'min:1'],
             'proof' => ['required', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:8192'],
-            'reference' => ['required', 'string', 'min:6', 'max:64', 'regex:/^[A-Za-z0-9 .\-#:]*$/'],
-            'senderNumber' => ['required', 'string', 'max:20', 'regex:/^\s*(\+?63|0)[\s\-]*9(?:[\s\-]*\d){9}\s*$/'],
+            'reference' => ['required', 'string', 'min:'.($bank ? 4 : 6), 'max:64', 'regex:/^[A-Za-z0-9 .\-#:]*$/'],
+            'senderNumber' => $bank
+                ? ['nullable', 'string', 'max:20']
+                : ['required', 'string', 'max:20', 'regex:/^\s*(\+?63|0)[\s\-]*9(?:[\s\-]*\d){9}\s*$/'],
             'senderName' => ['nullable', 'string', 'max:100'],
         ], [
-            'proof.required' => 'Choose the screenshot of your GCash receipt.',
+            'method.in' => 'Choose GCash or a bank transfer.',
+            'proof.required' => $bank ? 'Choose the screenshot of your bank transfer.' : 'Choose the screenshot of your GCash receipt.',
             'proof.mimetypes' => 'Upload the receipt as a picture (JPG, PNG or WebP).',
             'proof.max' => 'That picture is too big. A screenshot is enough.',
-            'reference.required' => 'Type the Ref No. from your receipt.',
-            'reference.min' => 'Type the whole Ref No. from your receipt.',
+            'reference.required' => $bank ? 'Type the reference number of your transfer.' : 'Type the Ref No. from your receipt.',
+            'reference.min' => $bank ? 'Type the whole reference number of your transfer.' : 'Type the whole Ref No. from your receipt.',
             'reference.regex' => 'The reference number is letters and digits.',
             'senderNumber.required' => 'Type the GCash number you sent the money from.',
             'senderNumber.regex' => 'The number you sent from looks like 09XX XXX XXXX.',
@@ -92,9 +100,11 @@ class PayController extends Controller
             $token,
             $request->file('proof'),
             trim((string) $request->input('reference')),
-            preg_replace('/[\s\-]/', '', (string) $request->input('senderNumber')),
+            $bank ? null : preg_replace('/[\s\-]/', '', (string) $request->input('senderNumber')),
             $request->input('senderName'),
             $request->ip(),
+            $bank ? 'bank' : 'gcash',
+            $request->filled('accountId') ? (int) $request->input('accountId') : null,
         ));
     }
 

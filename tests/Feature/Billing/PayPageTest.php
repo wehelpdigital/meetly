@@ -57,6 +57,125 @@ class PayPageTest extends TestCase
             ->assertDontSee('Continue to PayPal');
     }
 
+    /** DS AXIS's accounts (Settings > Payments there): two GCash, one bank with its QR. */
+    private function withAccounts(): array
+    {
+        return array_replace($this->data, [
+            'gcash' => ['accountName' => 'Meetly PH', 'accountNumber' => '09170000000', 'qrUrl' => null, 'note' => null],
+            'accounts' => [
+                'gcash' => [
+                    ['id' => 5, 'method' => 'gcash', 'accountName' => 'Meetly PH', 'accountNumber' => '09170000000', 'accountNumberShown' => '0917 000 0000', 'qrUrl' => null, 'note' => null],
+                    ['id' => 6, 'method' => 'gcash', 'accountName' => 'Meetly Two', 'accountNumber' => '09181112222', 'accountNumberShown' => '0918 111 2222', 'qrUrl' => 'https://axis.test/storage/payments/qr/two.png', 'note' => null],
+                ],
+                'bank' => [
+                    ['id' => 7, 'method' => 'bank', 'bankName' => 'BDO', 'accountName' => 'Meetly PH Inc.', 'accountNumber' => '001234567890', 'accountNumberShown' => '0012 3456 7890',
+                        'branch' => 'Makati', 'qrUrl' => 'https://axis.test/storage/payments/qr/bdo.png', 'note' => 'Savings account.'],
+                ],
+            ],
+            'bankEnabled' => true,
+        ]);
+    }
+
+    public function test_every_gcash_and_bank_account_is_offered_with_its_qr(): void
+    {
+        $this->fakeAxis(['/checkouts/'.$this->data['token'] => Http::response(['data' => $this->withAccounts()])]);
+
+        $this->actingAs($this->user)->get(route('pay.show', $this->data['token']))
+            ->assertOk()
+            ->assertSee('data-pay-bank', false)
+            ->assertSee('Bank transfer')
+            ->assertSee('Choose the GCash account you&#039;ll send to', false)
+            ->assertSee('0918 111 2222')
+            ->assertSee('data-pay-account="bank-7"', false)
+            ->assertSee('0012 3456 7890')
+            ->assertSee('BDO · Makati')
+            ->assertSee('https://axis.test/storage/payments/qr/bdo.png')
+            ->assertSee('Or scan with your bank app (QR Ph)')
+            ->assertSee('Savings account.')
+            ->assertSee('Continue to PayPal');
+    }
+
+    public function test_a_gcash_only_pack_can_still_be_paid_by_bank(): void
+    {
+        $data = array_replace($this->withAccounts(), ['paypalEnabled' => false, 'gcashOnly' => true]);
+        $this->fakeAxis(['/checkouts/'.$this->data['token'] => Http::response(['data' => $data])]);
+
+        $this->actingAs($this->user)->get(route('pay.show', $this->data['token']))
+            ->assertOk()
+            ->assertSee('Not for this pack: pay with GCash or a bank transfer')
+            ->assertSee('data-pay-bank', false)
+            ->assertDontSee('Continue to PayPal');
+    }
+
+    public function test_a_bank_transfer_receipt_is_sent_with_its_account_and_no_gcash_number(): void
+    {
+        $this->fakeAxis(['/checkouts/'.$this->data['token'].'/gcash' => Http::response(['data' => array_replace($this->data, ['status' => 'review', 'method' => 'bank'])])]);
+
+        $this->actingAs($this->user)->post(route('pay.gcash', $this->data['token']), [
+            'method' => 'bank',
+            'accountId' => '7',
+            'proof' => UploadedFile::fake()->image('transfer.png', 600, 1200),
+            'reference' => 'IP 889900',
+            'senderName' => 'Juan D.',
+        ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'review');
+
+        $this->assertSame('review', Payment::firstOrFail()->status);
+        Http::assertSent(function (Request $request) {
+            if (! str_ends_with($request->url(), '/gcash')) {
+                return false;
+            }
+            $payload = json_decode((string) collect($request->data())->firstWhere('name', 'payload')['contents'], true);
+
+            return $payload['method'] === 'bank' && $payload['accountId'] === 7 && $payload['reference'] === 'IP 889900'
+                && ! array_key_exists('senderNumber', $payload) && $payload['senderName'] === 'Juan D.';
+        });
+    }
+
+    public function test_the_gcash_account_picked_is_sent(): void
+    {
+        $this->fakeAxis(['/checkouts/'.$this->data['token'].'/gcash' => Http::response(['data' => array_replace($this->data, ['status' => 'review', 'method' => 'gcash'])])]);
+
+        $this->actingAs($this->user)->post(route('pay.gcash', $this->data['token']), [
+            'method' => 'gcash',
+            'accountId' => '6',
+            'proof' => UploadedFile::fake()->image('receipt.png'),
+            'reference' => '1234 567 890123',
+            'senderNumber' => '0917 123 4567',
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        Http::assertSent(function (Request $request) {
+            $payload = json_decode((string) (collect($request->data())->firstWhere('name', 'payload')['contents'] ?? ''), true);
+
+            return is_array($payload) && $payload['method'] === 'gcash' && $payload['accountId'] === 6 && $payload['senderNumber'] === '09171234567';
+        });
+    }
+
+    public function test_a_bank_transfer_needs_its_screenshot_and_a_known_way_to_pay(): void
+    {
+        $this->fakeAxis();
+
+        $this->actingAs($this->user)->postJson(route('pay.gcash', $this->data['token']), ['method' => 'bank', 'reference' => 'IP 889900'])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Choose the screenshot of your bank transfer.');
+        $this->actingAs($this->user)->post(route('pay.gcash', $this->data['token']), [
+            'method' => 'cash', 'proof' => UploadedFile::fake()->image('receipt.png'), 'reference' => '1234567890', 'senderNumber' => '09171234567',
+        ], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Choose GCash or a bank transfer.');
+        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/gcash'));
+    }
+
+    public function test_the_billing_page_names_a_bank_transfer_when_it_is_open(): void
+    {
+        $this->fakeAxis([], ['bank' => ['enabled' => true]]);
+
+        $this->actingAs($this->user)->get(route('billing.index'))->assertOk()
+            ->assertSee('Pay with GCash, a bank transfer or PayPal.')
+            ->assertSee('InstaPay or PESONet');
+    }
+
     public function test_someone_elses_checkout_is_not_found(): void
     {
         $this->fakeAxis();

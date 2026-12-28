@@ -77,7 +77,7 @@
         <dl class="mt-8 grid gap-x-6 gap-y-2 rounded-2xl bg-ink-50 p-5 text-sm sm:grid-cols-[max-content_minmax(0,1fr)] print:bg-white print:ring-1 print:ring-ink-200">
             <dt class="text-ink-500">Paid with</dt><dd class="font-semibold text-ink-900">{{ $method }}</dd>
             @if ($payment->reference)
-                <dt class="text-ink-500">{{ $payment->method === 'gcash' ? 'GCash Ref No.' : 'Reference' }}</dt><dd class="font-mono font-semibold break-all text-ink-900">{{ $payment->reference }}</dd>
+                <dt class="text-ink-500">{{ ['gcash' => 'GCash Ref No.', 'bank' => 'Transfer reference'][$payment->method] ?? 'Reference' }}</dt><dd class="font-mono font-semibold break-all text-ink-900">{{ $payment->reference }}</dd>
             @endif
             <dt class="text-ink-500">Payment ID</dt><dd class="font-mono break-all text-ink-700">{{ $payment->token }}</dd>
         </dl>

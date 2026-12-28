@@ -11,11 +11,23 @@
         'paypalUrl' => route('pay.paypal', $payment->token),
         'dashboardUrl' => route('dashboard'),
     ];
+    // Every account DS AXIS offers (Settings > Payments there), GCash and bank; an older
+    // answer has only the main GCash account ("gcash").
     $gcash = $data['gcash'] ?? null;
+    $list = fn (string $kind) => array_values(array_filter((array) ($data['accounts'][$kind] ?? []), 'is_array'));
+    $accounts = ['gcash' => $list('gcash'), 'bank' => $list('bank')];
+    if ($accounts['gcash'] === [] && is_array($gcash) && ! isset($data['accounts'])) {
+        $accounts['gcash'] = [$gcash + ['id' => null]];
+    }
+    $gcashOn = $accounts['gcash'] !== [];
+    $bankOn = $accounts['bank'] !== [];
     $gcashOnly = (bool) ($data['gcashOnly'] ?? false);
     $paypalOn = (bool) ($data['paypalEnabled'] ?? false) && ! $gcashOnly;
     $amount = (float) ($data['amount'] ?? $payment->amount);
     $title = $data['title'] ?? $payment->title;
+    $shown = fn (array $a) => (string) ($a['accountNumberShown'] ?? $a['accountNumber'] ?? '');
+    $state['method'] = $gcashOn ? 'gcash' : ($bankOn ? 'bank' : ($paypalOn ? 'paypal' : null));
+    $state['picked'] = ['gcash' => $accounts['gcash'][0]['id'] ?? null, 'bank' => $accounts['bank'][0]['id'] ?? null];
 @endphp
 <x-layouts.app title="Checkout" heading="Checkout" subheading="{{ $title }}">
     <x-slot:actions>
@@ -73,7 +85,7 @@
                             <h2 class="text-lg font-bold text-ink-900">We're checking your payment</h2>
                             <p class="mt-1 text-sm text-ink-600">We have your receipt. Most are confirmed within minutes; if our AI can't read everything, a person checks it (usually within a few hours, 8am–10pm). You can leave this page — we'll update your account as soon as it's confirmed.</p>
                             <p class="mt-3 flex items-center gap-2 text-xs font-semibold text-ink-500"><span class="live-dot"></span> Checking for updates…</p>
-                            <button type="button" class="mt-4 text-sm font-semibold text-brand-700 hover:underline" x-on:click="resend = true; method = 'gcash'">Uploaded the wrong picture? Send it again</button>
+                            <button type="button" class="mt-4 text-sm font-semibold text-brand-700 hover:underline" x-on:click="resend = true; method = data.method === 'bank' ? 'bank' : 'gcash'">Uploaded the wrong picture? Send it again</button>
                         </div>
                     </div>
                 </x-ui.card>
@@ -99,64 +111,102 @@
                 <div class="space-y-6">
                     <x-ui.card>
                         <h2 class="text-base font-bold text-ink-900">How would you like to pay?</h2>
-                        <div class="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Payment method">
-                            <button type="button" role="radio" :aria-checked="method === 'gcash'" @disabled(! $gcash)
+                        <div @class(['mt-4 grid gap-3', 'sm:grid-cols-3' => $bankOn, 'sm:grid-cols-2' => ! $bankOn]) role="radiogroup" aria-label="Payment method">
+                            <button type="button" role="radio" :aria-checked="method === 'gcash'" @disabled(! $gcashOn)
                                 class="flex items-center gap-3 rounded-2xl p-4 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-50"
                                 :class="method === 'gcash' ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-ink-200 hover:ring-ink-300'"
                                 x-on:click="method = 'gcash'">
                                 <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#007DFE] text-sm font-extrabold text-white" aria-hidden="true">G</span>
-                                <span><span class="block font-bold text-ink-900">GCash</span><span class="block text-xs text-ink-500">{{ $gcash ? 'Send, then upload the receipt' : 'Not available right now' }}</span></span>
+                                <span><span class="block font-bold text-ink-900">GCash</span><span class="block text-xs text-ink-500">{{ $gcashOn ? 'Send, then upload the receipt' : 'Not available right now' }}</span></span>
                             </button>
+                            @if ($bankOn)
+                                <button type="button" role="radio" :aria-checked="method === 'bank'"
+                                    class="flex items-center gap-3 rounded-2xl p-4 text-left ring-1 transition"
+                                    :class="method === 'bank' ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-ink-200 hover:ring-ink-300'"
+                                    x-on:click="method = 'bank'" data-pay-bank>
+                                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white" aria-hidden="true"><x-lucide-landmark class="size-5" /></span>
+                                    <span><span class="block font-bold text-ink-900">Bank transfer</span><span class="block text-xs text-ink-500">InstaPay or PESONet, then upload the receipt</span></span>
+                                </button>
+                            @endif
                             <button type="button" role="radio" :aria-checked="method === 'paypal'" @disabled(! $paypalOn)
                                 class="flex items-center gap-3 rounded-2xl p-4 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-50"
                                 :class="method === 'paypal' ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-ink-200 hover:ring-ink-300'"
                                 x-on:click="method = 'paypal'">
                                 <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#003087] text-sm font-extrabold text-white">P</span>
-                                <span><span class="block font-bold text-ink-900">PayPal or card</span><span class="block text-xs text-ink-500">{{ $paypalOn ? 'Pay on PayPal, come straight back' : ($gcashOnly ? 'Not for this pack: pay with GCash' : 'Not available right now') }}</span></span>
+                                <span><span class="block font-bold text-ink-900">PayPal or card</span><span class="block text-xs text-ink-500">{{ $paypalOn ? 'Pay on PayPal, come straight back' : ($gcashOnly ? ($bankOn ? 'Not for this pack: pay with GCash or a bank transfer' : 'Not for this pack: pay with GCash') : 'Not available right now') }}</span></span>
                             </button>
                         </div>
-                        @if (! $gcash && ! $paypalOn)
+                        @if (! $gcashOn && ! $bankOn && ! $paypalOn)
                             <p class="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Online payment isn't open at the moment. Please <a class="font-semibold underline" href="{{ route('support.index') }}">contact support</a> and we'll help you upgrade.</p>
                         @endif
                     </x-ui.card>
 
-                    @if ($gcash)
-                        <div x-show="method === 'gcash'" class="space-y-6">
+                    @if ($gcashOn || $bankOn)
+                        <div x-show="method === 'gcash' || method === 'bank'" class="space-y-6" data-pay-transfer>
                             <x-ui.card>
                                 <ol class="space-y-6">
                                     <li class="flex gap-4">
                                         <span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink-900 text-sm font-bold text-white">1</span>
                                         <div class="min-w-0 flex-1">
-                                            <h3 class="font-bold text-ink-900">Send exactly <span class="text-brand-700">{{ Plans::money($amount) }}</span> with GCash</h3>
-                                            <div class="mt-3 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center">
-                                                <div class="space-y-2 rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
-                                                    <div class="flex items-center justify-between gap-3">
-                                                        <div><p class="text-xs text-ink-500">GCash number</p><p class="font-mono text-lg font-bold tracking-wide text-ink-900">{{ $gcash['accountNumber'] ?? '' }}</p></div>
-                                                        <button type="button" class="btn btn-light btn-sm" x-on:click="Meetly.copy(@js(preg_replace('/\s+/', '', (string) ($gcash['accountNumber'] ?? ''))), 'Number copied')"><x-lucide-copy class="size-4" /> Copy</button>
+                                            <h3 class="font-bold text-ink-900">Send exactly <span class="text-brand-700">{{ Plans::money($amount) }}</span> <span x-text="method === 'bank' ? 'by bank transfer' : 'with GCash'">with GCash</span></h3>
+                                            @foreach (['gcash', 'bank'] as $kind)
+                                                @if (count($accounts[$kind]) > 1)
+                                                    <div x-show="method === '{{ $kind }}'" class="mt-3">
+                                                        <p class="text-xs font-semibold text-ink-500">{{ $kind === 'bank' ? 'Choose the bank account you\'ll send to' : 'Choose the GCash account you\'ll send to' }}</p>
+                                                        <div class="mt-2 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="{{ $kind === 'bank' ? 'Bank account' : 'GCash account' }}">
+                                                            @foreach ($accounts[$kind] as $a)
+                                                                <button type="button" role="radio" :aria-checked="picked.{{ $kind }} === @js($a['id'] ?? null)" x-on:click="picked.{{ $kind }} = @js($a['id'] ?? null)"
+                                                                    class="rounded-2xl p-3 text-left ring-1 transition"
+                                                                    :class="picked.{{ $kind }} === @js($a['id'] ?? null) ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-ink-200 hover:ring-ink-300'">
+                                                                    <span class="block font-semibold text-ink-900">{{ $kind === 'bank' ? ($a['bankName'] ?? 'Bank') : 'GCash' }}</span>
+                                                                    <span class="block font-mono text-xs text-ink-700">{{ $shown($a) }}</span>
+                                                                    <span class="block truncate text-xs text-ink-500">{{ $a['accountName'] ?? '' }}</span>
+                                                                </button>
+                                                            @endforeach
+                                                        </div>
                                                     </div>
-                                                    <div><p class="text-xs text-ink-500">Account name</p><p class="font-semibold text-ink-900">{{ $gcash['accountName'] ?? '' }}</p></div>
-                                                    <div class="flex items-center justify-between gap-3">
-                                                        <div><p class="text-xs text-ink-500">Amount</p><p class="font-semibold text-ink-900">{{ Plans::money($amount) }}</p></div>
-                                                        <button type="button" class="btn btn-light btn-sm" x-on:click="Meetly.copy(@js(number_format($amount, 2, '.', '')), 'Amount copied')"><x-lucide-copy class="size-4" /> Copy</button>
-                                                    </div>
-                                                </div>
-                                                @if (! empty($gcash['qrUrl']))
-                                                    <figure class="mx-auto text-center">
-                                                        <img src="{{ $gcash['qrUrl'] }}" alt="GCash QR code for {{ $gcash['accountName'] ?? 'LemonJuice' }}" class="size-40 rounded-2xl bg-white object-contain p-2 ring-1 ring-ink-200" loading="lazy">
-                                                        <figcaption class="mt-1 text-xs text-ink-500">Or scan with GCash</figcaption>
-                                                    </figure>
                                                 @endif
-                                            </div>
-                                            @if (! empty($gcash['note']))
-                                                <p class="mt-3 text-sm text-ink-600">{{ $gcash['note'] }}</p>
-                                            @endif
+                                            @endforeach
+                                            @foreach (['gcash', 'bank'] as $kind)
+                                                @foreach ($accounts[$kind] as $a)
+                                                    @php $digits = preg_replace('/\s+/', '', $shown($a)); @endphp
+                                                    <div x-show="method === '{{ $kind }}' && picked.{{ $kind }} === @js($a['id'] ?? null)" data-pay-account="{{ $kind }}-{{ $a['id'] ?? 'main' }}">
+                                                        <div class="mt-3 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center">
+                                                            <div class="space-y-2 rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
+                                                                @if ($kind === 'bank')
+                                                                    <div><p class="text-xs text-ink-500">Bank</p><p class="font-semibold text-ink-900">{{ $a['bankName'] ?? '' }}{{ ! empty($a['branch']) ? ' · ' . $a['branch'] : '' }}</p></div>
+                                                                @endif
+                                                                <div class="flex items-center justify-between gap-3">
+                                                                    <div><p class="text-xs text-ink-500">{{ $kind === 'bank' ? 'Account number' : 'GCash number' }}</p><p class="font-mono text-lg font-bold tracking-wide text-ink-900">{{ $shown($a) }}</p></div>
+                                                                    <button type="button" class="btn btn-light btn-sm" x-on:click="Meetly.copy(@js($digits), 'Number copied')"><x-lucide-copy class="size-4" /> Copy</button>
+                                                                </div>
+                                                                <div><p class="text-xs text-ink-500">Account name</p><p class="font-semibold text-ink-900">{{ $a['accountName'] ?? '' }}</p></div>
+                                                                <div class="flex items-center justify-between gap-3">
+                                                                    <div><p class="text-xs text-ink-500">Amount</p><p class="font-semibold text-ink-900">{{ Plans::money($amount) }}</p></div>
+                                                                    <button type="button" class="btn btn-light btn-sm" x-on:click="Meetly.copy(@js(number_format($amount, 2, '.', '')), 'Amount copied')"><x-lucide-copy class="size-4" /> Copy</button>
+                                                                </div>
+                                                            </div>
+                                                            @if (! empty($a['qrUrl']))
+                                                                <figure class="mx-auto text-center">
+                                                                    <img src="{{ $a['qrUrl'] }}" alt="{{ $kind === 'bank' ? 'QR code for ' . ($a['bankName'] ?? 'the bank account') : 'GCash QR code for ' . ($a['accountName'] ?? 'LemonJuice') }}" class="size-40 rounded-2xl bg-white object-contain p-2 ring-1 ring-ink-200" loading="lazy">
+                                                                    <figcaption class="mt-1 text-xs text-ink-500">{{ $kind === 'bank' ? 'Or scan with your bank app (QR Ph)' : 'Or scan with GCash' }}</figcaption>
+                                                                </figure>
+                                                            @endif
+                                                        </div>
+                                                        @if (! empty($a['note']))
+                                                            <p class="mt-3 text-sm text-ink-600">{{ $a['note'] }}</p>
+                                                        @endif
+                                                    </div>
+                                                @endforeach
+                                            @endforeach
                                         </div>
                                     </li>
                                     <li class="flex gap-4">
                                         <span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink-900 text-sm font-bold text-white">2</span>
                                         <div>
-                                            <h3 class="font-bold text-ink-900">Take a screenshot of the receipt</h3>
-                                            <p class="mt-1 text-sm text-ink-600">The one GCash shows after sending — with the amount, date and <strong>Ref No.</strong> visible.</p>
+                                            <h3 class="font-bold text-ink-900" x-text="method === 'bank' ? 'Take a screenshot of the transfer' : 'Take a screenshot of the receipt'">Take a screenshot of the receipt</h3>
+                                            <p class="mt-1 text-sm text-ink-600" x-show="method !== 'bank'">The one GCash shows after sending — with the amount, date and <strong>Ref No.</strong> visible.</p>
+                                            <p class="mt-1 text-sm text-ink-600" x-show="method === 'bank'">The confirmation your bank app shows after sending — with the amount, date, the account you sent to and the <strong>reference number</strong> visible.</p>
                                         </div>
                                     </li>
                                     <li class="flex gap-4">
@@ -164,6 +214,8 @@
                                         <div class="min-w-0 flex-1">
                                             <h3 class="font-bold text-ink-900">Upload it here</h3>
                                             <form class="mt-4 space-y-4" x-on:submit.prevent="upload($el)">
+                                                <input type="hidden" name="method" :value="method">
+                                                <input type="hidden" name="accountId" :value="picked[method] ?? ''">
                                                 <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center transition"
                                                     :class="dragging ? 'border-brand-500 bg-brand-50' : 'border-ink-200 hover:border-brand-400 hover:bg-ink-50'"
                                                     x-on:dragover.prevent="dragging = true" x-on:dragleave.prevent="dragging = false" x-on:drop.prevent="dragging = false; pick($event.dataTransfer.files[0])">
@@ -180,22 +232,22 @@
                                                 </label>
                                                 <div class="grid gap-4 sm:grid-cols-2">
                                                     <div>
-                                                        <label for="reference" class="field-label">Ref No.</label>
-                                                        <input id="reference" name="reference" class="field font-mono" inputmode="numeric" autocomplete="off" placeholder="e.g. 1234 567 890123" required minlength="6" maxlength="64">
+                                                        <label for="reference" class="field-label" x-text="method === 'bank' ? 'Reference number' : 'Ref No.'">Ref No.</label>
+                                                        <input id="reference" name="reference" class="field font-mono" autocomplete="off" :placeholder="method === 'bank' ? 'As your bank app shows it' : 'e.g. 1234 567 890123'" placeholder="e.g. 1234 567 890123" required :minlength="method === 'bank' ? 4 : 6" maxlength="64">
                                                     </div>
-                                                    <div>
+                                                    <div x-show="method !== 'bank'">
                                                         <label for="senderNumber" class="field-label">GCash number you sent from</label>
-                                                        <input id="senderNumber" name="senderNumber" class="field" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX" required maxlength="20" value="{{ auth()->user()->phone }}">
+                                                        <input id="senderNumber" name="senderNumber" class="field" inputmode="tel" autocomplete="tel" placeholder="09XX XXX XXXX" required maxlength="20" value="{{ auth()->user()->phone }}" :disabled="method === 'bank'">
                                                     </div>
                                                 </div>
                                                 <div>
-                                                    <label for="senderName" class="field-label">Name on that GCash account <span class="font-normal text-ink-500">(optional)</span></label>
-                                                    <input id="senderName" name="senderName" class="field" autocomplete="name" maxlength="100" placeholder="As shown in GCash, e.g. JU** D.">
+                                                    <label for="senderName" class="field-label"><span x-text="method === 'bank' ? 'Name on the account you sent from' : 'Name on that GCash account'">Name on that GCash account</span> <span class="font-normal text-ink-500">(optional)</span></label>
+                                                    <input id="senderName" name="senderName" class="field" autocomplete="name" maxlength="100" :placeholder="method === 'bank' ? 'As your bank shows it' : 'As shown in GCash, e.g. JU** D.'" placeholder="As shown in GCash, e.g. JU** D.">
                                                 </div>
                                                 <p x-show="error" x-text="error" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700" role="alert"></p>
                                                 <button type="submit" class="btn btn-primary btn-lg w-full sm:w-auto" :disabled="busy">
                                                     <x-lucide-loader-circle class="size-5 animate-spin" x-show="busy" />
-                                                    <span x-text="busy ? 'Sending…' : 'Send receipt'"></span>
+                                                    <span x-text="busy ? 'Sending…' : 'Send receipt'">Send receipt</span>
                                                 </button>
                                                 <p class="text-xs text-ink-500">Our AI reads the receipt and confirms most payments right away. Pictures are only used to check this payment.</p>
                                             </form>
@@ -273,7 +325,8 @@
                 status: initial.status,
                 data: initial.data || {},
                 applied: initial.applied,
-                method: initial.data && initial.data.gcash ? 'gcash' : (initial.data && initial.data.paypalEnabled ? 'paypal' : null),
+                method: initial.method,
+                picked: initial.picked || { gcash: null, bank: null },
                 busy: false,
                 error: '',
                 preview: null,
@@ -325,7 +378,7 @@
                 },
                 async upload(form) {
                     this.error = '';
-                    if (!this.file) { this.error = 'Choose the screenshot of your GCash receipt.'; return; }
+                    if (!this.file) { this.error = this.method === 'bank' ? 'Choose the screenshot of your bank transfer.' : 'Choose the screenshot of your GCash receipt.'; return; }
                     const body = new FormData(form);
                     body.set('proof', this.file);
                     this.busy = true;

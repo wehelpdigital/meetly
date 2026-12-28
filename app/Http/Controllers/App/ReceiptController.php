@@ -25,11 +25,7 @@ class ReceiptController extends Controller
             'buyer' => $payment->user,
             'number' => self::number($payment),
             'details' => self::details($payment),
-            'method' => match ($payment->method) {
-                'gcash' => 'GCash',
-                'paypal' => 'PayPal',
-                default => $payment->method ? ucfirst((string) $payment->method) : 'Set up by LemonJuice',
-            },
+            'method' => Payment::methodName($payment->method) ?? 'Set up by LemonJuice',
             'seller' => (array) config('meetly.seller'),
             'supportEmail' => (string) config('meetly.support_email'),
         ]);

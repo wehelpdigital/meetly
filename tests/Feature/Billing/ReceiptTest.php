@@ -56,6 +56,15 @@ class ReceiptTest extends TestCase
             ->assertHeader('X-Robots-Tag');
     }
 
+    public function test_a_bank_transfer_receipt_says_so(): void
+    {
+        $payment = $this->payment(['method' => 'bank', 'reference' => 'IP 889900']);
+
+        $this->actingAs($this->buyer)->get(route('billing.receipt', $payment->token))->assertOk()
+            ->assertSee('Bank transfer')->assertSee('Transfer reference')->assertSee('IP 889900')->assertDontSee('GCash Ref No.');
+        $this->actingAs($this->buyer)->get(route('billing.index'))->assertOk()->assertSee('Bank transfer');
+    }
+
     public function test_the_billing_page_links_the_receipts_of_paid_payments_only(): void
     {
         $paid = $this->payment();
