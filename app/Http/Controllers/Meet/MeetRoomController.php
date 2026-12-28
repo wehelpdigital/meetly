@@ -188,6 +188,8 @@ class MeetRoomController extends Controller
                     'presets' => route('meet.presets.index'),
                     // presentations: a Google Slides link → a PDF in the library (meet-slides.js)
                     'slidesGoogle' => route('meet.slides.google'),
+                    // Sound effects › Make your own sound (its sounds show on the board as "Made in the Sound editor")
+                    'soundEditor' => route('sounds.editor'),
                 ],
                 'mediabunnyUrl' => asset('studio-app/vendor/mediabunny.min.js'),
                 'aacEncoderUrl' => asset('studio-app/vendor/mediabunny-aac-encoder.min.js'),

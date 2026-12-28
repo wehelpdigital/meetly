@@ -4,6 +4,7 @@ use App\Http\Controllers\Recordings\AiClipsController;
 use App\Http\Controllers\Recordings\OnlineVideoController;
 use App\Http\Controllers\Recordings\RecordingCloudController;
 use App\Http\Controllers\Recordings\RecordingController;
+use App\Http\Controllers\Recordings\SoundEditorController;
 use App\Http\Controllers\Recordings\VideoConverterController;
 use App\Http\Controllers\Recordings\VideoEditorController;
 use App\Http\Controllers\Recordings\VideoPageController;
@@ -36,6 +37,13 @@ use Illuminate\Support\Facades\Route;
  *
  *   converter          GET  /converter               the converter (?recording={id}: that recording, found on this computer, first)
  *
+ * The sound editor: sounds opened from the computer, recorded from the microphone or made from scratch, edited in
+ * the browser and saved back to the computer (the same frame pattern). "Save to My sounds" uploads the finished
+ * sound into the library (media.upload.*, source "sound"), and the meeting room's Studio plays it on the sound board.
+ *
+ *   sounds.editor      GET  /sound-editor            the editor
+ *   sounds.list        GET  /sound-editor/sounds     JSON: the account's own sounds saved from it
+ *
  * Videos put online (a recording or an edited video uploaded into the library, counted toward the storage):
  *
  *   videos.store       POST   /videos                {media}: the uploaded video goes online and gets its link
@@ -58,6 +66,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/editor/facebook', [VideoEditorController::class, 'facebook'])->middleware('throttle:600,1')->name('editor.facebook');
     Route::post('/editor/ai-clips', AiClipsController::class)->middleware('throttle:120,1')->name('editor.ai-clips');
     Route::get('/converter', VideoConverterController::class)->name('converter');
+    Route::get('/sound-editor', [SoundEditorController::class, 'show'])->name('sounds.editor');
+    Route::get('/sound-editor/sounds', [SoundEditorController::class, 'sounds'])->name('sounds.list');
     Route::post('/videos', [OnlineVideoController::class, 'store'])->name('videos.store');
     Route::delete('/videos/{id}', [OnlineVideoController::class, 'destroy'])->whereNumber('id')->name('videos.destroy');
 });

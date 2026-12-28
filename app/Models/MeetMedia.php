@@ -13,7 +13,8 @@ use Illuminate\Support\Str;
  * shown on the stage by public/meet-app/js/meet-slides.js), a file
  * someone shared in a meeting's chat (kind "file", source "chat": counted in
  * the owner's storage, kept out of the Studio's pickers), a picture on a Meetly deck's
- * slide (source "deck": its path is in the deck, served by route('media.asset')). The bytes
+ * slide (source "deck": its path is in the deck, served by route('media.asset')), a sound made in the
+ * sound editor (kind "audio", source "sound": the Studio's sound board offers it). The bytes
  * live on the media disk (local in development, the bucket in production)
  * under media/{usersId}/...; the browser always reads them through
  * route('media.file') (same origin, so canvases are never tainted).
@@ -33,6 +34,7 @@ class MeetMedia extends MeetModel
         'edit' => 'Edited copy', 'brand' => 'Brand', 'meet' => 'Meeting', 'chat' => 'Shared in a meeting',
         'google' => 'Google Slides',
         'deck' => 'Deck picture',
+        'sound' => 'My sound',
     ];
 
     protected $fillable = [

@@ -158,6 +158,7 @@ class MeetRecordController extends Controller
         $per = max(1, min(100, (int) $request->query('per', 40)));
         $rows = MeetMedia::active()->forUser($request->user()->id)->ready()
             ->when(in_array($kind, MeetMedia::KINDS, true), fn ($q) => $q->where('kind', $kind), fn ($q) => $q->whereIn('kind', MeetMedia::KINDS))
+            ->when(array_key_exists((string) $request->query('source'), MeetMedia::SOURCES), fn ($q) => $q->where('source', (string) $request->query('source')))
             ->orderByDesc('id')->limit($per)->get();
 
         return $this->ok($rows->map->toLibrary()->values()->all());

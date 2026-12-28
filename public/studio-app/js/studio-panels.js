@@ -672,7 +672,9 @@
                 + Studio.Beats.STYLES.map((s) => '<div class="ed-beat" data-beat="' + s.key + '"><button type="button" class="go" data-do="play" title="Listen">' + ic('play') + '</button><span><b>' + esc(s.name) + '</b><small>' + esc(s.about) + '</small></span><button type="button" data-do="new" title="Another tune in this style">' + ic('dices') + '</button><button type="button" class="ed-btn is-small" data-do="add">Use</button></div>').join('') + '</div>';
         } else if (sub === 'effects') {
             html += '<p class="ed-hint">Click to put one at the playhead.</p><div class="ed-chips is-big">' + Object.keys(Studio.SFX).map((k) => '<button type="button" draggable="true" data-use="' + esc(JSON.stringify({ k: 'sfx', v: k })) + '">' + ic('bell') + esc(Studio.SFX[k].label) + '</button>').join('') + '</div>'
-                + '<button type="button" class="ed-btn is-wide" id="edSong">' + ic('folder-open') + 'A sound from my computer</button>';
+                + '<button type="button" class="ed-btn is-wide" id="edSong">' + ic('folder-open') + 'A sound from my computer</button>'
+                + (C.routes && C.routes.soundEditor ? '<a class="ed-btn is-wide" href="' + esc(C.routes.soundEditor) + '" target="_blank" rel="noopener">' + ic('audio-waveform') + 'Make your own sound</a>' : '')
+                + (C.routes && C.routes.mySounds ? '<h3>My sounds</h3><p class="ed-hint">Saved to your library from the sound editor.</p><div class="ed-list" id="edMySounds"><p class="ed-hint">Loading…</p></div>' : '');
         } else {
             const V = E.voice, o = V.opts, rows = st.p.tracks.filter((t) => t.type === 'audio');
             html += '<p class="ed-hint">Talk over the video, to fill a part with your own words. Put the red line where your voice should start, then record.</p>'
@@ -699,6 +701,49 @@
             listen(el, k);
         }));
         if (sub === 'voice') voice();
+        if (sub === 'effects' && C.routes && C.routes.mySounds) mySounds();
+    }
+
+    /** Sound › Sounds › My sounds: the sounds saved to the library from the sound editor, put at the playhead. */
+    let myPlayer = null;
+    async function mySounds() {
+        const el = box.querySelector('#edMySounds');
+        let rows = [];
+        try {
+            rows = ((await Studio.get(C.routes.mySounds)) || {}).data || [];
+        } catch (e) {
+            if (el.isConnected) el.innerHTML = '<p class="ed-hint">' + esc(e.message) + '</p>';
+            return;
+        }
+        if (!el.isConnected) return;
+        el.innerHTML = rows.length
+            ? rows.map((r) => '<div class="ed-beat" data-mysound="' + esc(r.id) + '"><button type="button" class="go" data-do="play" title="Listen">' + ic('play') + '</button><span><b>' + esc(String(r.name).replace(/\.[a-z0-9]{2,4}$/i, '')) + '</b><small>' + (r.duration ? Number(r.duration).toFixed(1) + ' s · ' : '') + esc(r.sizeLabel || '') + '</small></span><button type="button" class="ed-btn is-small" data-do="add">Use</button></div>').join('')
+            : '<p class="ed-hint">None yet. Make one in the sound editor and press Save to My sounds.</p>';
+        el.onclick = async (e) => {
+            const row = e.target.closest('[data-mysound]'), b = e.target.closest('[data-do]');
+            const r = row && rows.find((x) => String(x.id) === row.getAttribute('data-mysound'));
+            if (!r) return;
+            if (!b || b.getAttribute('data-do') === 'play') {
+                const again = myPlayer && myPlayer.dataset.id === String(r.id) && !myPlayer.paused;
+                if (myPlayer) myPlayer.pause();
+                if (again) return;
+                myPlayer = new Audio(r.url);
+                myPlayer.dataset.id = String(r.id);
+                myPlayer.play().catch(() => null);
+                return;
+            }
+            if (b.disabled) return;
+            b.disabled = true;
+            try {
+                const res = await fetch(r.url, { credentials: 'same-origin' });
+                if (!res.ok) throw new Error('The sound could not be fetched (' + res.status + ').');
+                const blob = await res.blob();
+                await ui.files(Promise.resolve([{ file: new File([blob], r.name, { type: blob.type }), handle: null }]), (m) => (m.kind === 'audio' ? { role: 'sound' } : null));
+            } catch (err) {
+                toast('error', err.message);
+            }
+            b.disabled = false;
+        };
     }
     async function listen(el, k) {
         stopBeat();

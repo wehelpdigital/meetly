@@ -68,7 +68,7 @@ class MediaController extends Controller
             'name' => 'required|string|max:190',
             'mime' => 'required|string|max:100',
             'size' => 'required|integer|min:1',
-            'source' => 'required|in:record,upload,export,clip,edit,brand,meet',
+            'source' => 'required|in:record,upload,export,clip,edit,brand,meet,sound',
             'meta' => 'nullable|array',
         ], ['size.min' => 'The file is empty.']);
         if ($validator->fails()) {
@@ -79,6 +79,9 @@ class MediaController extends Controller
         $kind = (string) $request->input('kind');
         $size = (int) $request->input('size');
         $mime = strtolower(trim(explode(';', (string) $request->input('mime'))[0]));
+        if ($request->input('source') === 'sound' && $kind !== 'audio') {
+            return $this->fail('Only a sound can be saved to My sounds.');
+        }
         $what = match ($kind) {
             'image' => 'picture',
             'document' => 'presentation',

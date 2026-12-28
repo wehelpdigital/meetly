@@ -17,6 +17,7 @@
         ['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'],
         ['Video editor', 'editor', 'scissors', 'editor'],
         ['Video converter', 'converter', 'file-video', 'converter'],
+        ['Sound editor', 'sounds.editor', 'audio-waveform', 'sounds.*'],
         ['Post calendar', 'posts.index', 'calendar-days', 'posts.*'],
         ['Decks', 'decks.index', 'gallery-horizontal-end', 'decks.*'],
         ['Products', 'products.index', 'shopping-bag', 'products.*'],
