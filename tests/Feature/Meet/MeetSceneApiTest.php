@@ -172,6 +172,24 @@ class MeetSceneApiTest extends TestCase
             ->assertJsonPath('data.scene.tr.b', 'b1');
     }
 
+    public function test_a_scene_keeps_its_auto_focus_for_everyone(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+        $guest = $this->joinAsGuest($room, 'Ben');
+        $stage = $this->stage();
+        $stage['scenes'][1]['af'] = ['on' => 1, 'area' => 1, 'anim' => 'pop', 'secs' => 6];
+
+        $this->postJson(route('meet-api.scene'), ['scene' => $stage], $this->peerHeaders($host))->assertOk();
+
+        $this->poll($guest, ['sv' => 0])->assertOk()
+            ->assertJsonPath('data.scene.scenes.1.af.on', 1)
+            ->assertJsonPath('data.scene.scenes.1.af.area', 1)
+            ->assertJsonPath('data.scene.scenes.1.af.anim', 'pop')
+            ->assertJsonPath('data.scene.scenes.1.af.secs', 6)
+            ->assertJsonMissingPath('data.scene.scenes.0.af');
+    }
+
     public function test_a_bigger_stage_than_before_fits(): void
     {
         $room = $this->meetRoom(User::factory()->create());

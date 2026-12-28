@@ -687,7 +687,8 @@
      * One picture of a person, a screen or a video. opts (a Studio source,
      * meet-scenes.js): {fit: cover|contain, crop: [l, t, r, b], rad: corner
      * radius as a share of the short side, names: false (no name tag),
-     * circle: true (a camera in a round mask: its name under it, in the middle)}.
+     * circle: true (a camera in a round mask: its name under it, in the middle),
+     * ring: false (no speaking ring around the edge: a picture filling the stage)}.
      */
     function drawTile(g, src, r, alpha, now, opts) {
         opts = opts || {};
@@ -759,7 +760,7 @@
         }
         g.restore();
         // speaking ring
-        if (speaking && src.el) {
+        if (speaking && src.el && opts.ring !== false) {
             g.save();
             outline();
             g.strokeStyle = c.accent || '#FF5C4D';

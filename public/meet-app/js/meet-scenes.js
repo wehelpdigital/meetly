@@ -9,7 +9,10 @@
  * before keeps its meaning (layout, spotlight, banner, timer, card, music, ...):
  *
  *   scenes: [{id, n: name, items: [item, ...], st?: its own look while it is not live (SC.OWN),
- *             tin?: how it always comes in: cut | fade | a bumper's id (else the Studio's choice)}]   at most 24 scenes, 40 items each
+ *             tin?: how it always comes in: cut | fade | a bumper's id (else the Studio's choice),
+ *             af?: auto focus {on?: 1, area?: 1 (the cameras' boxes, else the whole stage), name?: 0 (no name),
+ *                  anim?: how the name comes and goes (SC.AF_ANIMS, else wipe), secs?: how long it stays (else 4)}}]
+ *           at most 24 scenes, 40 items each
  *   live:   id of the scene on air
  *   tr:     the last switch {f: from scene id, k: fade|cut|bump, at: stage seconds, d: fade seconds (a bumper's length),
  *           fa: when "from" went live, c?: (bump) seconds into the bumper when the scene changes, b?: (bump) the bumper's id}
@@ -1004,24 +1007,271 @@
         noteDrawn(f, src, box);
     }
 
-    /** One scene's sources, bottom to top. base: when the scene went live (clips and lower thirds start there). */
+    /**
+     * One scene's sources, bottom to top. base: when the scene went live (clips and lower thirds start there).
+     * extra.af (auto focus, below): the person talking is drawn over the cameras, just above the top one, so
+     * everything placed over the cameras (logos, sponsors, text, polls) stays in front.
+     */
     function drawItems(g, scene, f, base, extra) {
         const W = S.W, H = S.H;
         const ctx = Object.assign({ f, scene, base, now: f.now, t: f.t, P: f.P, prefix: f.preview ? 'pv|' : '', own: null, outgoing: false }, extra || {});
-        for (const it of scene.items || []) {
-            if (it.hide || !DRAW[it.t]) continue;
-            const box = [it.x * W, it.y * H, it.w * W, it.h * H];
-            if (box[2] < 1 || box[3] < 1) continue;
-            g.save();
-            if (it.op !== undefined && it.op < 1) g.globalAlpha *= clamp(Number(it.op), 0, 1);
-            try {
-                DRAW[it.t](g, it, box, ctx);
-            } catch (e) {
-                if (!it._warned) console.warn('Meet: could not draw a scene source', it.t, e);
-                it._warned = true;
-            }
-            g.restore();
+        const items = scene.items || [];
+        const af = !f.preview && ctx.af ? ctx.af : null;
+        let top = -1, k = 0;
+        if (af) {
+            items.forEach((it, i) => {
+                if (isCamera(it)) top = i;
+            });
+            k = top < 0 ? 0 : focusLevel(af.st, f.now);
         }
+        items.forEach((it, i) => {
+            const cam = k > 0 && isCamera(it);
+            const box = [it.x * W, it.y * H, it.w * W, it.h * H];
+            // the arranged cameras fade out under the person talking (and are not drawn once they are covered)
+            if (!it.hide && DRAW[it.t] && box[2] >= 1 && box[3] >= 1 && !(cam && k >= 0.999)) {
+                g.save();
+                if (it.op !== undefined && it.op < 1) g.globalAlpha *= clamp(Number(it.op), 0, 1);
+                if (cam) g.globalAlpha *= 1 - k;
+                try {
+                    DRAW[it.t](g, it, box, ctx);
+                } catch (e) {
+                    if (!it._warned) console.warn('Meet: could not draw a scene source', it.t, e);
+                    it._warned = true;
+                }
+                g.restore();
+            }
+            if (i === top && k > 0) drawFocus(g, af, scene, f, k);
+        });
+        if (af && top >= 0) drawFocusName(g, af, f);
+    }
+
+    // ------------------------------------------------------------------
+    // Auto focus (scene.af): whoever talks for 2 seconds with nobody else
+    // fills the stage (or the cameras' boxes); two or more people talking
+    // within 2 seconds bring back the scene as it was arranged. Every
+    // browser decides from the voices it hears, like the Speaker layout,
+    // so the host's recording and broadcast show the host's.
+    // ------------------------------------------------------------------
+
+    /** How long someone talks alone before the focus moves to them; two voices within it mean a conversation. */
+    SC.AF_HOLD = 2000;
+    const AF_MOVE = 550; // ms the picture takes to grow or shrink
+    const AF_AGAIN = 20; // stage seconds before the same person's name shows again
+    /** How the focused person's name comes in and goes: [label, enter, exit, letters in, letters out] (studio-render.js). */
+    SC.AF_ANIMS = {
+        wipe: ['Wipe', 'wipe', 'wipe', 'letters-fade'],
+        slide: ['Slide in', 'slide-right', 'slide-left'],
+        rise: ['Rise', 'rise', 'rise'],
+        pop: ['Pop', 'pop', 'pop'],
+        fade: ['Fade', 'fade', 'fade'],
+        bounce: ['Drop & bounce', 'bounce', 'drop'],
+        zoom: ['Zoom', 'zoom', 'zoom'],
+        flip: ['Flip', 'flip', 'flip'],
+        blur: ['Blur', 'blur', 'blur'],
+        glitch: ['Glitch', 'glitch', 'glitch'],
+        type: ['Typewriter', 'fade', 'fade', 'typewriter', 'typewriter'],
+        letters: ['Letters pop', 'fade', 'fade', 'letters-pop', 'letters-pop'],
+    };
+    SC.AF_SECS = [2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
+    /** A scene's auto focus with its defaults filled in, or null when it is off. */
+    SC.focusOf = function (scene) {
+        const a = scene && scene.af;
+        if (!a || !a.on) return null;
+        return { area: !!a.area, name: a.name !== 0, anim: SC.AF_ANIMS[a.anim] ? a.anim : 'wipe', secs: clamp(Number(a.secs) || 4, 1, 30) };
+    };
+    const isCamera = (it) => !it.hide && (it.t === 'people' || it.t === 'cam') && !!DRAW[it.t];
+    // what is shared to look at: while it shows, the focus waits (a shared screen is not covered)
+    const AF_SHARES = new Set(['screen', 'phone', 'slides', 'deck']);
+
+    const voices = new Map(); // person -> {on, start, last} (ms): when they started talking without a break, when last heard
+    const focusStates = new Map(); // scene id -> {who, prev, at, k0, cap?: {who, t0, secs, anim}, named: Map(person -> stage s)}
+
+    function hearVoices(now) {
+        const heard = new Set();
+        for (const id of Meet.levels.speaking) {
+            if (String(id).indexOf('screen:') !== 0) heard.add(id === 'me' ? Meet.me.peerId : id);
+        }
+        for (const key of heard) {
+            const v = voices.get(key);
+            if (!v) {
+                voices.set(key, { on: true, start: now, last: now });
+                continue;
+            }
+            if (!v.on) {
+                v.on = true;
+                v.start = now;
+            }
+            v.last = now;
+        }
+        for (const [key, v] of voices) {
+            if (heard.has(key)) continue;
+            v.on = false;
+            if (now - v.last > 60000) voices.delete(key);
+        }
+    }
+    /** Who the focus can go to: the people this scene's camera boxes show. */
+    function focusPeople(scene, f) {
+        allSources(f);
+        const out = new Set();
+        const one = (key) => {
+            const s = key && f.byKey.get(key);
+            if (s && s.kind === 'cam') out.add(key);
+        };
+        for (const it of scene.items || []) {
+            if (!isCamera(it)) continue;
+            if (it.t === 'people') {
+                for (const s of f.list) if (s.kind === 'cam') out.add(s.key);
+            } else if (SC.slotOf(it.who)) {
+                one(SC.seated(SC.slotOf(it.who)));
+            } else if (!it.who || it.who === 'speaker') {
+                for (const s of f.all) if (s.kind === 'cam') out.add(s.key);
+            } else {
+                one(it.who);
+            }
+        }
+        return out;
+    }
+    /** The focus waits while a screen, slides or a video is shared on the stage, and while the host edits it. */
+    function focusWaits(scene, f, opts) {
+        if (Meet.studio && Meet.studio.editing) return true;
+        let people = false;
+        for (const it of scene.items || []) {
+            if (it.hide) continue;
+            if (it.t === 'people') people = true;
+            else if (!opts.area && AF_SHARES.has(it.t) && !frame.missing.has(it.id)) return true;
+        }
+        if (!people) return false;
+        const own = ownBoxes(scene, f);
+        return f.list.some((s) => (s.kind === 'screen' || s.kind === 'media') && !own.has(s.key));
+    }
+    /** 0 (as arranged) .. 1 (the person talking covers the cameras). */
+    function focusLevel(st, now) {
+        if (!st.at) return st.who ? 1 : 0;
+        const p = S.ease(clamp((now - st.at) / AF_MOVE, 0, 1));
+        return st.k0 + ((st.who ? 1 : 0) - st.k0) * p;
+    }
+    function moveFocus(st, who, now, t, opts) {
+        st.k0 = focusLevel(st, now);
+        st.prev = st.who;
+        st.who = who;
+        st.at = now;
+        const cap = st.cap;
+        // the name of someone no longer in focus leaves at once (its own way out)
+        if (cap && cap.who !== who && t < cap.t0 + cap.secs) cap.secs = Math.max(0.05, Math.min(cap.secs, t - cap.t0 + 0.5));
+        if (who && opts.name && !(st.named.get(who) > t - AF_AGAIN)) {
+            st.cap = { who, t0: t + AF_MOVE / 1000, secs: opts.secs, anim: opts.anim };
+            st.named.set(who, t);
+        }
+    }
+    /**
+     * The live scene's auto focus for this frame: who has it now, decided
+     * from who is talking. Null when the scene has it off.
+     */
+    function autoFocus(scene, f, now, t) {
+        const opts = SC.focusOf(scene);
+        if (!opts) {
+            focusStates.delete(scene.id);
+            return null;
+        }
+        let st = focusStates.get(scene.id);
+        if (!st) focusStates.set(scene.id, (st = { who: null, prev: null, at: 0, k0: 0, cap: null, named: new Map() }));
+        hearVoices(now);
+        const can = focusWaits(scene, f, opts) ? null : focusPeople(scene, f);
+        let who = st.who;
+        if (!can || (who && !can.has(who))) {
+            who = null;
+        } else {
+            // everyone in the room counts as a voice, also people the scene does not show
+            const talking = [];
+            for (const [key, v] of voices) {
+                const s = f.byKey.get(key);
+                if (s && s.kind === 'cam' && now - v.last < SC.AF_HOLD) talking.push(key);
+            }
+            if (talking.length > 1) {
+                who = null;
+            } else if (talking.length === 1) {
+                const v = voices.get(talking[0]);
+                if (v.on && now - v.start >= SC.AF_HOLD && can.has(talking[0])) who = talking[0];
+            }
+        }
+        if (who !== st.who) moveFocus(st, who, now, t, opts);
+        return { st, opts };
+    }
+    /** Where the focused person goes: the whole stage, or the box around the scene's cameras. */
+    function focusRect(scene, opts) {
+        const W = S.W, H = S.H;
+        if (!opts.area) return [0, 0, W, H];
+        let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+        for (const it of scene.items || []) {
+            if (!isCamera(it)) continue;
+            x0 = Math.min(x0, it.x);
+            y0 = Math.min(y0, it.y);
+            x1 = Math.max(x1, it.x + it.w);
+            y1 = Math.max(y1, it.y + it.h);
+        }
+        x0 = clamp(x0, 0, 1);
+        y0 = clamp(y0, 0, 1);
+        x1 = clamp(x1, 0, 1);
+        y1 = clamp(y1, 0, 1);
+        if (x1 - x0 < 0.02 || y1 - y0 < 0.02) return [0, 0, W, H];
+        return [x0 * W, y0 * H, (x1 - x0) * W, (y1 - y0) * H];
+    }
+    /**
+     * The person in focus, grown from where the scene had them (k: how far),
+     * and the one before while the focus moves on or goes back.
+     */
+    function drawFocus(g, af, scene, f, k) {
+        const st = af.st, opts = af.opts, now = f.now;
+        allSources(f); // f.byKey (a scene going out was not decided this frame)
+        const to = focusRect(scene, opts);
+        const p = clamp((now - st.at) / AF_MOVE, 0, 1);
+        const list = [];
+        if (st.prev && st.prev !== st.who && p < 1) list.push([st.prev, 1]);
+        // from one person straight to another: the new one fades in over the one before
+        if (st.who) list.push([st.who, st.prev && st.prev !== st.who && st.k0 > 0.99 ? S.ease(p) : 1]);
+        const ps = ((scene.items || []).find((it) => it.t === 'people' && !it.hide) || {}).ps;
+        for (const [key, alpha] of list) {
+            const src = f.byKey && f.byKey.get(key);
+            if (!src) continue;
+            const home = f.drawn.get(key);
+            let r = to, a = alpha;
+            if (home) r = to.map((v, i) => home.rect[i] + (v - home.rect[i]) * k);
+            else a *= k;
+            if (a <= 0.003 || r[2] < 1 || r[3] < 1) continue;
+            const tile = opts.area
+                ? { fit: 'cover', rad: ps === 'rect' ? 0 : undefined }
+                : { fit: 'cover', rad: 0.045 * (1 - k), ring: false };
+            if (opts.name) tile.names = false; // the name shows by itself (drawFocusName)
+            S.drawTile(g, src, r, a, now, tile);
+            noteDrawn(f, src, r);
+        }
+    }
+    /** The focused person's name, in the brand's lower third, for a few seconds each time the focus comes to them. */
+    function drawFocusName(g, af, f) {
+        const cap = af.st.cap;
+        if (!R || !cap || f.t < cap.t0 || f.t >= cap.t0 + cap.secs) return;
+        const d = f.drawn.get(cap.who), src = f.byKey && f.byKey.get(cap.who);
+        if (!d || !src) return;
+        const lw = S.scene.lower && S.scene.lower[cap.who]; // the host's own lower third for them is showing
+        if (lw && (!lw.end || f.t < lw.end)) return;
+        const [x, y, w, h] = d.rect;
+        const W = S.W, H = S.H;
+        const size = clamp(h / H * 1.05, 0.42, 0.95);
+        const u = (Math.min(W, H) / 1080) * size;
+        const sub = String(src.headline || '').trim();
+        const bw = Math.min(w * 0.86, W * 0.46);
+        const hh = (sub ? 165 : 94) * u;
+        const an = SC.AF_ANIMS[cap.anim] || SC.AF_ANIMS.wipe;
+        const item = {
+            id: 'af-name', type: 'text', start: cap.t0, in: 0, out: cap.secs, speed: 1,
+            box: { x: (x + w * 0.04 + bw / 2) / W, y: (y + h - h * 0.06 - hh / 2) / H, w: bw / W, rot: 0 },
+            enter: { type: an[1], dur: 0.7 }, exit: { type: an[2], dur: 0.5 },
+            text: { variant: 'lower', themeId: S.scene.themeId || C.themeId, size, label: src.name || '', body: sub },
+        };
+        if (an[3]) item.tanim = Object.assign({ in: an[3], inDur: an[3] === 'typewriter' ? 1.1 : 0.8 }, an[4] ? { out: an[4], outDur: 0.5 } : {});
+        try {
+            R.drawText(g, item, f.t, f.P, S.env);
+        } catch (e) { /* skip this frame */ }
     }
 
     let off = null, offG = null;
@@ -1056,10 +1306,15 @@
             const bump = !!tr && tr.k === 'bump';
             const liveBase = SC.liveBase(sc);
             const from = tr && tr.f && live && tr.f !== live.id && t < (bump ? liveBase : (tr.at || 0) + (tr.k === 'cut' ? 0 : (tr.d || 0))) ? SC.byId(sc, tr.f) : null;
+            // auto focus: the live scene's follows who is talking; the scene going out keeps its own as it was
+            const af = live ? autoFocus(live, f, now, t) : null;
+            const afFrom = from && SC.focusOf(from) && focusStates.get(from.id);
+            for (const id of Array.from(focusStates.keys())) if ((!live || id !== live.id) && (!from || id !== from.id)) focusStates.delete(id);
+            const liveExtra = af ? { af } : undefined;
             // the scene going out keeps its own look (backdrop, effects, ...) while it shows
             const fromScene = (gg, extra) => SC.withLook(from.st, () => {
                 if (from.st) S.backdrop(gg, S.W, S.H);
-                drawItems(gg, from, f, tr.fa || 0, extra);
+                drawItems(gg, from, f, tr.fa || 0, afFrom ? Object.assign({ af: { st: afFrom, opts: SC.focusOf(from) } }, extra) : extra);
                 S.drawOverlays(gg, t, P);
             });
             if (from && bump) {
@@ -1071,14 +1326,14 @@
                 fromScene(g, { outgoing: true });
                 const og = offscreen();
                 S.backdrop(og, S.W, S.H);
-                drawItems(og, live, f, liveBase);
+                drawItems(og, live, f, liveBase, liveExtra);
                 S.drawOverlays(og, t, P);
                 g.save();
                 g.globalAlpha = k;
                 g.drawImage(off, 0, 0);
                 g.restore();
             } else if (live) {
-                drawItems(g, live, f, liveBase);
+                drawItems(g, live, f, liveBase, liveExtra);
                 // name lower thirds under the scene's effects (frames, falling things), as on the classic stage
                 S.drawLowers(g, t, P, Array.from(f.drawn.values()).map((d) => d.src));
                 S.drawOverlays(g, t, P);

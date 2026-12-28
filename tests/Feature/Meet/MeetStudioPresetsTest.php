@@ -28,7 +28,7 @@ class MeetStudioPresetsTest extends TestCase
             'live' => 1,
             'scenes' => [
                 ['n' => 'Intro', 'items' => [['id' => 'card', 't' => 'card', 'x' => 0, 'y' => 0, 'w' => 1, 'h' => 1]], 'st' => ['backdrop' => 'brand', 'banner' => ['text' => 'Welcome', 'mode' => 'bar']]],
-                ['n' => 'Panel', 'items' => [['id' => 'p1', 't' => 'cam', 'who' => 'slot:1', 'x' => 0.02, 'y' => 0.04, 'w' => 0.47, 'h' => 0.9]], 'st' => ['layout' => 'free', 'backdrop' => 'img', 'bgImg' => ['src' => 'https://meetly.test/media/asset?p=bg.jpg', 'mid' => 7]], 'tin' => 'b1'],
+                ['n' => 'Panel', 'items' => [['id' => 'p1', 't' => 'cam', 'who' => 'slot:1', 'x' => 0.02, 'y' => 0.04, 'w' => 0.47, 'h' => 0.9]], 'st' => ['layout' => 'free', 'backdrop' => 'img', 'bgImg' => ['src' => 'https://meetly.test/media/asset?p=bg.jpg', 'mid' => 7]], 'tin' => 'b1', 'af' => ['on' => 1, 'name' => 0]],
             ],
             'sponsors' => [['id' => 'sp1', 'n' => 'Acme', 'mid' => 9, 'src' => 'https://meetly.test/media/asset?p=acme.png']],
             'bumpers' => [['id' => 'b1', 'n' => 'Break', 'mid' => 11, 'src' => 'https://meetly.test/media/asset?p=break.mp4', 'd' => 5, 'c' => 2.5]],
@@ -53,6 +53,8 @@ class MeetStudioPresetsTest extends TestCase
             ->assertJsonPath('data.scenes', 2)
             ->assertJsonPath('data.preset.scenes.1.st.bgImg.mid', 7)
             ->assertJsonPath('data.preset.scenes.1.tin', 'b1')
+            ->assertJsonPath('data.preset.scenes.1.af.on', 1)
+            ->assertJsonPath('data.preset.scenes.1.af.name', 0)
             ->assertJsonPath('data.preset.bumpers.0.mid', 11)
             ->assertJsonPath('data.preset.bump', 'b1')
             ->json('data');

@@ -367,7 +367,7 @@
         try {
             // the scene's look comes along (its effects, music and media belong to this meeting)
             const st = SC.ownCopy(S.scene, s.id, { lookOnly: true });
-            await Studio.api('POST', url, { name, scene: Object.assign({ n: s.n, items: cleanCopy(s.items || []) }, st ? { st } : {}) });
+            await Studio.api('POST', url, { name, scene: Object.assign({ n: s.n, items: cleanCopy(s.items || []) }, st ? { st } : {}, s.af ? { af: cleanCopy(s.af) } : {}) });
             Meet.toast('success', 'Saved as the template “' + name + '”. Add it to any room from Templates.');
             if (Array.isArray(ST.tpl)) loadTemplates();
         } catch (e) {
@@ -408,7 +408,7 @@
     // on the server to load into any of the account's rooms
     // ------------------------------------------------------------------
 
-    /** This room's Studio setup as a preset: {v, live, scenes: [{n, items, st, tin?}], sponsors?, sponsorSet?, ctas?, bumpers?, bump?}. */
+    /** This room's Studio setup as a preset: {v, live, scenes: [{n, items, st, tin?, af?}], sponsors?, sponsorSet?, ctas?, bumpers?, bump?}. */
     function presetOf() {
         const sc = S.scene, list = SC.list(sc), live = liveId();
         const out = {
@@ -418,7 +418,7 @@
                 const st = SC.ownCopy(sc, x.id) || {};
                 // effects that end by themselves (greetings) belong to this meeting
                 if (st.overlays) st.overlays = st.overlays.filter((o) => (Number(o.out) || 0) >= 1e5);
-                return Object.assign({ n: x.n, items: cleanCopy(x.items || []), st }, x.tin ? { tin: x.tin } : {});
+                return Object.assign({ n: x.n, items: cleanCopy(x.items || []), st }, x.tin ? { tin: x.tin } : {}, x.af ? { af: cleanCopy(x.af) } : {});
             }),
         };
         // bumpers between scenes (meet-bumpers.js): which ones, and the one the Bumper transition plays
@@ -485,6 +485,7 @@
             for (const x of p.scenes.slice(0, SC.MAX_SCENES)) {
                 const copy = SC.copyScene({ n: x.n, items: x.items || [] }, made, x.n);
                 if (x.tin) copy.tin = String(x.tin).slice(0, 40);
+                if (x.af && typeof x.af === 'object') copy.af = cleanCopy(x.af);
                 const st = freshLook(x.st, t);
                 if (st) copy.st = st;
                 made.scenes.push(copy);
@@ -625,6 +626,51 @@
             if (it.t === 'people') mutate(it.id, (x) => (k === 'round' ? delete x.ps : (x.ps = k)), true);
         }
         renderSoon();
+    }
+    /**
+     * The edited scene's auto focus (scene.af, meet-scenes.js): whoever talks alone for 2 seconds fills
+     * the stage or the cameras' boxes, with their name for a few seconds. Defaults are left out.
+     */
+    function setFocus(patch) {
+        const id = edited().id;
+        edit((sc) => {
+            const s = sceneIn(sc, id);
+            if (!s) return;
+            const a = Object.assign({}, s.af || {}, patch);
+            if (!a.on) delete a.on;
+            if (!a.area) delete a.area;
+            if (a.name !== 0) delete a.name;
+            if (!SC.AF_ANIMS[a.anim] || a.anim === 'wipe') delete a.anim;
+            a.secs = Math.round(clamp(Number(a.secs) || 4, 1, 30));
+            if (a.secs === 4) delete a.secs;
+            if (Object.keys(a).length) s.af = a;
+            else delete s.af;
+        });
+        renderSoon();
+    }
+    function focusHtml(sc) {
+        const a = sc.af || {}, on = !!a.on;
+        const cams = (sc.items || []).some((it) => !it.hide && (it.t === 'people' || it.t === 'cam'));
+        let h = '<div class="mt-pro-sub">Auto focus</div><div class="mt-pro-row mt-pro-af">'
+            + '<label class="form-check form-switch mt-pro-switch" title="Whoever talks for 2 seconds with nobody else gets the stage"><input type="checkbox" class="form-check-input" data-pro-af="on"' + (on ? ' checked' : '') + '><span>Zoom in on whoever is talking</span></label></div>';
+        if (!cams) return h + '<div class="mt-pro-note">Add a People or Camera box first: auto focus zooms in on the people in them.</div>';
+        if (!on) return h;
+        const area = !!a.area;
+        h += '<div class="mt-pro-gridkind mt-pro-afwhere" role="group" aria-label="Where the person talking shows">'
+            + [['stage', 'Whole stage', 'bx-fullscreen'], ['area', 'Cameras’ area', 'bx-grid-alt']].map(([k, label, icon]) => {
+                const sel = (k === 'area') === area;
+                return '<button type="button" data-pro="af-where" data-k="' + k + '" class="' + (sel ? 'active' : '') + '" aria-pressed="' + sel + '" title="' + (k === 'area' ? 'They fill the space your People and Camera boxes take; the rest of the scene stays' : 'They fill the whole stage') + '"><i class="bx ' + icon + '"></i><span>' + label + '</span></button>';
+            }).join('') + '</div>'
+            + '<div class="mt-pro-row mt-pro-af"><label class="form-check form-switch mt-pro-switch"><input type="checkbox" class="form-check-input" data-pro-af="name"' + (a.name !== 0 ? ' checked' : '') + '><span>Show their name</span></label></div>';
+        if (a.name !== 0) {
+            const anim = SC.AF_ANIMS[a.anim] ? a.anim : 'wipe', secs = Math.round(clamp(Number(a.secs) || 4, 1, 30));
+            const times = SC.AF_SECS.indexOf(secs) < 0 ? SC.AF_SECS.concat([secs]).sort((x, y) => x - y) : SC.AF_SECS;
+            h += '<div class="mt-pro-row mt-pro-afname">'
+                + '<select class="form-select form-select-sm" data-pro-af="anim" aria-label="How the name comes in and goes">' + Object.keys(SC.AF_ANIMS).map((k) => '<option value="' + k + '"' + (k === anim ? ' selected' : '') + '>' + esc(SC.AF_ANIMS[k][0]) + '</option>').join('') + '</select>'
+                + '<select class="form-select form-select-sm mt-pro-dur" data-pro-af="secs" aria-label="How long the name stays">' + times.map((n) => '<option value="' + n + '"' + (n === secs ? ' selected' : '') + '>' + n + ' s</option>').join('') + '</select></div>';
+        }
+        return h + '<div class="mt-pro-note">Someone who talks for 2 seconds with nobody else gets the ' + (area ? 'cameras’ area' : 'stage') + '. When two or more talk within 2 seconds, your arrangement comes back. '
+            + 'Anything above the cameras (logos, sponsors) stays in front. It waits while a screen or slides are shared and while you edit on the stage, and shows on air only.</div>';
     }
     function setPeopleLayout(k) {
         if (!(Meet.LAYOUTS || []).some(([key]) => key === k) || !Meet.editLook) return;
@@ -1097,6 +1143,7 @@
                     + PSHAPES.map(([k, label, icon]) => '<button type="button" data-pro="people-shape" data-k="' + k + '" class="' + (ps === k ? 'active' : '') + '" aria-pressed="' + (ps === k) + '"><i class="bx ' + icon + '"></i><span>' + label + '</span></button>').join('')
                     + '</div>';
             }
+            h += focusHtml(sc);
         }
         h += '<div class="mt-pro-sub">Add a source</div><div class="mt-pro-add">'
             + ADD.filter(([t]) => (t !== 'img' && t !== 'video') || canLibrary()).concat(Object.keys(SC.TYPES).filter((t) => SC.TYPES[t].add && !ADD.some(([k]) => k === t)).map((t) => [t, SC.TYPES[t].label])).map(([t, l]) => '<button type="button" data-pro="add" data-t="' + t + '"><i class="bx ' + SC.TYPES[t].icon + '"></i>' + esc(l) + '</button>').join('')
@@ -1347,6 +1394,7 @@
             case 'grid-kind': setGridKind(b.dataset.k); break;
             case 'people-lay': setPeopleLayout(b.dataset.k); break;
             case 'people-shape': setPeopleShape(b.dataset.k); break;
+            case 'af-where': setFocus({ area: b.dataset.k === 'area' ? 1 : 0 }); break;
             case 'pick-close': ST.pick = null; renderPick(); break;
             case 'pick': useMedia(b.dataset.mid, b.dataset.name); break;
             case 'replace': openPicker(b.dataset.k === 'video' ? 'video' : 'image', ST.sel); break;
@@ -1465,6 +1513,14 @@
         if (el.dataset.proDur !== undefined) {
             prefs.dur = clamp(Number(el.value) || 0.6, 0.1, 3);
             savePrefs();
+            return;
+        }
+        if (el.dataset.proAf !== undefined) {
+            const k = el.dataset.proAf;
+            if (k === 'on') setFocus({ on: el.checked ? 1 : 0 });
+            else if (k === 'name') setFocus({ name: el.checked ? 1 : 0 });
+            else if (k === 'anim') setFocus({ anim: el.value });
+            else if (k === 'secs') setFocus({ secs: Number(el.value) });
             return;
         }
         if (el.dataset.proUpload !== undefined) {
