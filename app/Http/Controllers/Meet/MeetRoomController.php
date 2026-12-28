@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Meet;
 use App\Http\Controllers\Controller;
 use App\Models\MeetRoom;
 use App\Services\Cloud\CloudSave;
+use App\Services\Crm\GuestPass;
 use App\Services\Media\MediaStorage;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
@@ -124,6 +125,9 @@ class MeetRoomController extends Controller
             'isAdmin' => $isOwner,
             'isOwner' => $isOwner,
             'signedIn' => $user !== null,
+            // someone signed in opening another host's meeting that keeps contacts: joining with it shares their
+            // name and e-mail with the host, which the join screen says (App\Services\Crm\GuestPass)
+            'guestPass' => $isOwner ? null : GuestPass::forPage($room, $user),
             'me' => $user ? ['name' => (string) $user->name, 'headline' => null] : null,
             'brand' => [
                 'name' => (string) ($brand['name'] ?? $owner->name),

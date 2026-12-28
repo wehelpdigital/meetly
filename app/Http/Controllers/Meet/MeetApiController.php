@@ -12,6 +12,9 @@ use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Models\MeetSession;
 use App\Models\MeetSignal;
+use App\Services\Crm\Crm;
+use App\Services\Crm\CrmTracker;
+use App\Services\Crm\GuestPass;
 use App\Services\Meet\MeetIce;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetMeter;
@@ -103,6 +106,8 @@ class MeetApiController extends Controller
             }
 
             $host = MeetRooms::ticketUser($request->input('ticket'), $room);
+            // someone signed in to LemonJuice, whose page said the host keeps their name and e-mail (GuestPass)
+            $who = $host ? null : GuestPass::user($request->input('who'), $room);
 
             $name = MeetRooms::clean($request->input('name'), 80);
             if ($name === '' && $host) {
@@ -187,7 +192,7 @@ class MeetApiController extends Controller
                 'name' => $name,
                 'headline' => $headline,
                 'role' => $role,
-                'usersId' => $host ? $host->id : ($p ? $p->usersId : null),
+                'usersId' => $host ? $host->id : ($who?->id ?? ($p ? $p->usersId : null)),
                 'registrationId' => $registrationId,
                 'ip' => $request->ip(),
                 'userAgent' => mb_substr((string) $request->userAgent(), 0, 255),
@@ -283,6 +288,9 @@ class MeetApiController extends Controller
 
         MeetParticipant::whereKey($p->id)->update($touch + ['seconds' => DB::raw('seconds + '.$p->secondsSinceSeen())]);
         if (isset($touch['meta'])) {
+            if (! empty($meta['hand']) && empty(((array) $p->meta)['hand'])) {
+                Crm::later(fn () => CrmTracker::hand($room, $p)); // a meeting's raised hand
+            }
             $p->meta = $meta;
         }
 
@@ -724,6 +732,7 @@ class MeetApiController extends Controller
                 }
                 $wasIn = $target->status === 'in';
                 $target->forceFill(['status' => 'removed', 'leftAt' => now()])->save();
+                Crm::later(fn () => CrmTracker::settle($room));
                 $this->event($room, $p, $target->peerId, ['type' => 'removed']);
                 if ($wasIn) {
                     if (MeetRooms::announces($room, $target)) {
@@ -850,6 +859,7 @@ class MeetApiController extends Controller
                 }
                 if (! $p->handAt) {
                     $p->forceFill(['handAt' => now()])->save();
+                    Crm::later(fn () => CrmTracker::hand($room, $p));
                 }
                 break;
 

@@ -84,6 +84,15 @@
     }
     else $('mtPreNote').innerHTML = '<i class="bx bx-info-circle"></i> ' + (lobbyOn ? 'The host lets you in.' : 'You join right away.') + ' No account needed.'
         + ((C.settings || {}).muteOnEntry ? ' You join with your microphone off.' : '');
+    // signed in to LemonJuice, in someone else's meeting that keeps contacts: say so, and let them join without it
+    if (!isAdmin && C.guestPass) {
+        $('mtPreNote').insertAdjacentHTML('beforeend', '<div class="mt-1" id="mtPassNote"><i class="bx bx-id-card"></i> You are signed in: the host keeps your name and e-mail in their contacts. <a href="#" id="mtPassOff">Join without sharing them</a></div>');
+        $('mtPassOff').addEventListener('click', (e) => {
+            e.preventDefault();
+            C.guestPass = null;
+            $('mtPassNote').innerHTML = '<i class="bx bx-check"></i> You join without sharing your e-mail.';
+        });
+    }
     // the owner sees what is set up before starting (MeetSetup): its join form, e-mails, certificates and polls
     // (a pre-recorded webinar: Auto-pilot), each with what it holds now; each opens in a window over this screen
     if (C.isOwner && C.setup && Array.isArray(C.setup.steps) && C.setup.steps.length) setupSteps();
@@ -634,6 +643,7 @@
         const prev = Meet.saved();
         const body = { code: C.code, name, headline };
         if (C.ticket) body.ticket = C.ticket;
+        else if (C.guestPass) body.who = C.guestPass;
         if (C.registration && C.registration.token) body.registration = C.registration.token;
         if (C.hasPasscode) body.passcode = $('mtPass').value.trim();
         if (prev && prev.peerId && prev.secret) body.rejoin = { peerId: prev.peerId, secret: prev.secret };

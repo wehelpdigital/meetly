@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Mail\Transport\ResendApiTransport;
+use App\Services\Crm\CrmTracker;
 use App\Services\Streaming\LivesAhead;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -35,5 +36,8 @@ class AppServiceProvider extends ServiceProvider
 
         // The meeting and webinar forms' live videos made ahead on Facebook and YouTube: the account's Pages and channels.
         View::composer('meet.partials.room-form-lives', fn ($view) => $view->with(LivesAhead::formData(auth()->user())));
+
+        // The host's contacts: product clicks and codes, poll answers, questions, chat and certificates become activities.
+        CrmTracker::listen();
     }
 }

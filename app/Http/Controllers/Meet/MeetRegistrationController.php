@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\MeetRegisteredMail;
 use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
+use App\Services\Crm\Crm;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRepeats;
 use App\Services\Meet\MeetRooms;
@@ -179,6 +180,7 @@ class MeetRegistrationController extends Controller
                 $this->confirm($room, $registration);
             }
         }
+        Crm::later(fn () => Crm::registered($room, $registration)); // the host's contacts (merged by e-mail)
 
         return [$registration, $isNew];
     }

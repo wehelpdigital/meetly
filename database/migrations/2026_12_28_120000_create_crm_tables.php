@@ -91,6 +91,7 @@ return new class extends Migration
             $table->index(['session_id', 'kind']);
             $table->index(['participant_id', 'kind']);
             $table->index(['user_id', 'kind', 'at']);
+            $table->index(['kind', 'ended_at']);
             $table->unique(['user_id', 'ref']);
         });
 

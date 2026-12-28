@@ -9,6 +9,7 @@ use App\Models\Booking;
 use App\Models\BookingPage;
 use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
+use App\Services\Crm\Crm;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetWebhooks;
 use Carbon\CarbonImmutable;
@@ -102,6 +103,7 @@ class BookingMaker
         if ($booking) {
             $room = MeetRoom::find($booking->roomId);
             MeetWebhooks::send($room, 'booking.created', self::payload($booking));
+            Crm::later(fn () => ($registration = MeetRegistration::find($booking->registrationId)) ? Crm::booked($page, $booking, $registration) : null);
             $owner = $page->owner;
             $this->mailLater($booking->email, $booking->name, new BookingConfirmedMail($booking));
             if ($owner) {
@@ -123,6 +125,7 @@ class BookingMaker
             MeetRegistration::whereKey($booking->registrationId)->whereNull('cancelledAt')->update(['cancelledAt' => now()]);
         });
 
+        Crm::later(fn () => Crm::bookingCancelled($booking));
         $room = MeetRoom::find($booking->roomId);
         if ($room) {
             MeetWebhooks::send($room, 'booking.cancelled', self::payload($booking));

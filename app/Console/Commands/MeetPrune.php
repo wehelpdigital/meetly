@@ -7,6 +7,7 @@ use App\Models\MeetRecording;
 use App\Models\MeetRoom;
 use App\Models\MeetSession;
 use App\Models\MeetSignal;
+use App\Services\Crm\CrmTracker;
 use App\Services\Media\MediaUploads;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetSessions;
@@ -38,7 +39,8 @@ use Illuminate\Support\Carbon;
  *   - live videos Meetly Streamer stopped reporting on are ended on their
  *     platforms (LiveStreams::endAbandoned);
  *   - the video pieces of finished webinars are deleted from the storage
- *     (WebinarCast::sweep, which opening a webinar does as well).
+ *     (WebinarCast::sweep, which opening a webinar does as well);
+ *   - contacts' visits whose person is gone are closed (CrmTracker::settleAll).
  */
 #[Signature('meet:prune')]
 #[Description('Meetings: prune old signals, mark people who left, close stale sessions, idle empty rooms, mark stuck recordings unfinished, abort expired uploads, end abandoned live videos, delete finished webinars\' video pieces')]
@@ -68,6 +70,16 @@ class MeetPrune extends Command
         } catch (\Throwable $e) {
             report($e);
             $this->error('Housekeeping failed: '.$e->getMessage());
+        }
+
+        try {
+            $closed = CrmTracker::settleAll();
+            if ($closed) {
+                $this->info('Closed '.$closed.' contact visit(s).');
+            }
+        } catch (\Throwable $e) {
+            report($e);
+            $this->error('Contact visits failed: '.$e->getMessage());
         }
 
         try {

@@ -7,6 +7,8 @@ use App\Models\MeetParticipant;
 use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Models\User;
+use App\Services\Crm\Crm;
+use App\Services\Crm\CrmTracker;
 use App\Services\Usage\WebinarMinutes;
 use App\Support\Plans;
 use App\Support\WebinarTime;
@@ -320,6 +322,7 @@ final class MeetRooms
                 MeetRegistration::whereKey($p->registrationId)->whereNull('joinedAt')->update(['joinedAt' => $now]);
             }
             MeetWebhooks::joined($room, $p);
+            Crm::later(fn () => CrmTracker::entered($room, $p));
         }
         if (RecordedWebinars::isRecorded($room)) {
             RecordedWebinars::entered($room, $session);
@@ -341,6 +344,7 @@ final class MeetRooms
         if ($session = MeetSessions::current($room)) {
             MeetSessions::close($session, $reason);
         }
+        Crm::later(fn () => CrmTracker::settle($room));
         self::system($room->id, match ($reason) {
             'host' => 'The meeting ended',
             'finished' => 'The video came to its end',
@@ -353,6 +357,7 @@ final class MeetRooms
     /** Someone left (or timed out): when nobody is left, the session closes. */
     public static function left(MeetRoom $room): void
     {
+        Crm::later(fn () => CrmTracker::settle($room));
         if (self::presentCount((int) $room->id) > 0) {
             if (RecordedWebinars::isRecorded($room) && ($session = MeetSessions::current($room))) {
                 RecordedWebinars::left($room, $session);
