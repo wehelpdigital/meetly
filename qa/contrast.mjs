@@ -127,10 +127,24 @@ function collect() {
     return items;
 }
 
-/** In the page: where each item is on the current screen, when nothing covers it there. */
+/**
+ * In the page: where each item is on the current screen, as up to 15 points spread over each line of it where nothing
+ * covers it (a sticky bar, a window, a card laid over it) and no scrolling box around it cuts it off. A line that is
+ * mostly hidden is left for the screen where it is in sight.
+ */
 function boxes(items) {
     const vw = innerWidth, vh = innerHeight;
     const found = [];
+    const clipOf = (el) => {
+        let box = { left: 0, top: 0, right: vw, bottom: vh };
+        for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+            const cs = getComputedStyle(e);
+            if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+            const r = e.getBoundingClientRect();
+            box = { left: Math.max(box.left, r.left), top: Math.max(box.top, r.top), right: Math.min(box.right, r.right), bottom: Math.min(box.bottom, r.bottom) };
+        }
+        return box;
+    };
     const byId = new Map();
     for (const it of items) (byId.get(it.id) || byId.set(it.id, []).get(it.id)).push(it);
     for (const [id, list] of byId) {
@@ -146,12 +160,18 @@ function boxes(items) {
                 for (const r of range.getClientRects()) rects.push(r);
             }
         }
+        const clip = clipOf(el);
         for (const r of rects) {
-            if (r.width < 2 || r.height < 4 || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) continue;
-            const cx = Math.min(vw - 1, Math.max(0, r.left + r.width / 2)), cy = Math.min(vh - 1, Math.max(0, r.top + r.height / 2));
-            const top = document.elementFromPoint(cx, cy);
-            if (!top || !(top === el || el.contains(top) || top.contains(el))) continue;
-            found.push({ id, kind: list[0].kind, x: Math.max(0, r.left), y: Math.max(0, r.top), w: Math.min(vw, r.right) - Math.max(0, r.left), h: Math.min(vh, r.bottom) - Math.max(0, r.top) });
+            const x = Math.max(r.left, clip.left), y = Math.max(r.top, clip.top);
+            const w = Math.min(r.right, clip.right) - x, h = Math.min(r.bottom, clip.bottom) - y;
+            if (w < 2 || h < 4 || w < r.width * 0.5 || h < r.height * 0.6) continue;
+            const points = [];
+            for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
+                const px = Math.min(vw - 1, x + (w * (i + 0.5)) / 5), py = Math.min(vh - 1, y + (h * (j + 0.5)) / 3);
+                const top = document.elementFromPoint(px, py);
+                if (top && (top === el || el.contains(top) || top.contains(el))) points.push([Math.round(px), Math.round(py)]);
+            }
+            if (points.length >= 10) found.push({ id, kind: list[0].kind, points }); // mostly in sight
         }
     }
     return found;
@@ -178,15 +198,10 @@ async function samples(png, list) {
         c.width = img.width; c.height = img.height;
         const g = c.getContext('2d', { willReadFrequently: true });
         g.drawImage(img, 0, 0);
-        return list.map((b) => {
-            const px = [];
-            for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
-                const x = Math.min(c.width - 1, Math.round(b.x + (b.w * (i + 0.5)) / 5)), y = Math.min(c.height - 1, Math.round(b.y + (b.h * (j + 0.5)) / 3));
-                const d = g.getImageData(x, y, 1, 1).data;
-                px.push([d[0], d[1], d[2]]);
-            }
-            return px;
-        });
+        return list.map((b) => b.points.map(([x, y]) => {
+            const d = g.getImageData(Math.min(c.width - 1, x), Math.min(c.height - 1, y), 1, 1).data;
+            return [d[0], d[1], d[2]];
+        }));
     }, { data: png.toString('base64'), list });
 }
 

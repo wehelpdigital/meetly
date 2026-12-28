@@ -12,7 +12,7 @@
             <template x-if="t.type === 'info'"><x-lucide-info class="size-5 shrink-0 text-lemon-300" /></template>
             <template x-if="!['error', 'warning', 'info'].includes(t.type)"><x-lucide-circle-check class="size-5 shrink-0 text-emerald-400" /></template>
             <span x-text="t.message"></span>
-            <button type="button" class="ml-1 rounded p-0.5 opacity-70 hover:opacity-100" x-on:click="remove(t.id)" aria-label="Dismiss"><x-lucide-x class="size-4" /></button>
+            <button type="button" class="ml-1 rounded p-0.5 opacity-90 hover:opacity-100" x-on:click="remove(t.id)" aria-label="Dismiss"><x-lucide-x class="size-4" /></button>
         </div>
     </template>
 </div>
