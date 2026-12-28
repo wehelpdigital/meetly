@@ -14,6 +14,7 @@
         ['Bookings', 'bookings.index', 'calendar-check', 'bookings.*'],
         ['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'],
         ['Video editor', 'editor', 'scissors', 'editor'],
+        ['Sound editor', 'sounds.editor', 'audio-waveform', 'sounds.*'],
         ['Post calendar', 'posts.index', 'calendar-days', 'posts.*'],
         ['Decks', 'decks.index', 'gallery-horizontal-end', 'decks.*'],
         ['Products', 'products.index', 'shopping-bag', 'products.*'],
