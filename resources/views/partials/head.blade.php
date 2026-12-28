@@ -6,10 +6,10 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <script>(function(){var d=document.documentElement,m=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)");function f(){if(d.getAttribute("data-theme")==="system")d.classList.toggle("dark",!!(m&&m.matches));}f();if(m&&m.addEventListener)m.addEventListener("change",f);})();</script>
 <meta name="theme-color" content="#FFD43B">
-<link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-<link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
-<link rel="apple-touch-icon" href="{{ asset('brand/apple-touch-icon.png') }}">
-<link rel="manifest" href="{{ asset('site.webmanifest') }}">
+<link rel="icon" href="{{ \App\Services\Media\MediaStorage::versioned('favicon.svg') }}" type="image/svg+xml">
+<link rel="icon" href="{{ \App\Services\Media\MediaStorage::versioned('favicon.ico') }}" sizes="32x32">
+<link rel="apple-touch-icon" href="{{ \App\Services\Media\MediaStorage::versioned('brand/apple-touch-icon.png') }}">
+<link rel="manifest" href="{{ \App\Services\Media\MediaStorage::versioned('site.webmanifest') }}">
 @fonts
 {{ $importMap ?? '' }}
 @vite(['resources/css/app.css', 'resources/js/app.js'])

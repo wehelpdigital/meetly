@@ -11,7 +11,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#0e0f0a">
     <title>Comments · {{ $room->title }}</title>
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ \App\Services\Media\MediaStorage::versioned('favicon.svg') }}" type="image/svg+xml">
     <link href="https://fonts.bunny.net/css?family=outfit:400,600,700,800&display=swap" rel="stylesheet">
     <link href="{{ $v('meet-app/vendor/boxicons/boxicons.min.css') }}" rel="stylesheet">
     <style>

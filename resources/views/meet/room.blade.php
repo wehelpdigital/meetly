@@ -26,8 +26,8 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#0e0f0a">
     <title>{{ $config['title'] ?? 'Meeting' }} · LemonJuice.io</title>
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
+    <link rel="icon" href="{{ \App\Services\Media\MediaStorage::versioned('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ \App\Services\Media\MediaStorage::versioned('favicon.ico') }}" sizes="32x32">
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="{{ $fontsUrl }}" rel="stylesheet">
     <link href="https://fonts.bunny.net/css?family=outfit:400,500,600,700,800&display=swap" rel="stylesheet">{{-- LemonJuice.io type --}}

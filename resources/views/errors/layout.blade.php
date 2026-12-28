@@ -9,8 +9,8 @@
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#FFD43B">
     <title>{{ $title }} · LemonJuice.io</title>
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
+    <link rel="icon" href="{{ \App\Services\Media\MediaStorage::versioned('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ \App\Services\Media\MediaStorage::versioned('favicon.ico') }}" sizes="32x32">
     @fonts
     @vite(['resources/css/app.css'])
 </head>
