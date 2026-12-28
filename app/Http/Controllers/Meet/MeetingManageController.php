@@ -11,6 +11,7 @@ use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Models\MeetSession;
 use App\Models\Product;
+use App\Services\Crm\Involvement;
 use App\Services\Meet\Autopilot;
 use App\Services\Meet\MeetEmails;
 use App\Services\Meet\MeetJoinForms;
@@ -104,6 +105,7 @@ class MeetingManageController extends Controller
             'autopilot' => $this->autopilotState($request, $model),
             'certificates' => MeetCertificatesController::forPage($model),
             'crm' => RoomContactsController::forPage($model),
+            'involvement' => Involvement::forRoom($model),
             'polls' => $polls,
             // setting it up before it starts: the join form, e-mails, certificates and polls, one step after another
             'setup' => $setup,

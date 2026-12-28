@@ -12,6 +12,7 @@ use App\Models\StreamApp;
 use App\Models\StreamDestination;
 use App\Models\StreamLicense;
 use App\Models\User;
+use App\Services\Crm\Crm;
 use App\Services\Media\MediaStorage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -19,7 +20,8 @@ use Illuminate\Support\Facades\Hash;
 /**
  * Deleting an account (by its owner in Settings, or by an admin): library
  * files are removed, rooms and recordings marked deleted, everything kept for
- * live streaming (keys, tokens, the licence code) deleted, the profile is
+ * live streaming (keys, tokens, the licence code) deleted, the contacts (CRM:
+ * people, what they did, tags, fields) deleted, the profile is
  * anonymised (the row stays for payments and the audit log), every session
  * is ended and DS AXIS hears about it.
  */
@@ -35,6 +37,7 @@ class AccountDeletion
         MeetRecording::query()->where('usersId', $user->id)->update(['delete_status' => 'deleted']);
         MeetRoom::query()->where('usersId', $user->id)->update(['delete_status' => 'deleted']);
         Deck::query()->where('user_id', $user->id)->delete();
+        Crm::forgetAccount((int) $user->id);
         foreach ([LiveStream::class, StreamDestination::class, StreamApp::class, StreamLicense::class] as $streaming) {
             $streaming::query()->where('user_id', $user->id)->delete();
         }

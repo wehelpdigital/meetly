@@ -4,7 +4,9 @@ namespace App\Services\Crm;
 
 use App\Models\Booking;
 use App\Models\BookingPage;
+use App\Models\CrmActivity;
 use App\Models\CrmContact;
+use App\Models\CrmField;
 use App\Models\CrmTag;
 use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
@@ -13,6 +15,7 @@ use App\Services\Meet\MeetJoinForms;
 use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -321,6 +324,19 @@ final class Crm
                 'ref' => 'booking-cancel:'.$booking->id,
             ]);
         }
+    }
+
+    /** Deletes an account's contacts, what they did, its tags and its fields (the account is being deleted). */
+    public static function forgetAccount(int $ownerId): void
+    {
+        $contacts = CrmContact::where('user_id', $ownerId)->pluck('id');
+        foreach ($contacts->chunk(500) as $chunk) {
+            DB::table('crm_contact_tag')->whereIn('contact_id', $chunk->all())->delete();
+        }
+        CrmActivity::where('user_id', $ownerId)->delete();
+        CrmContact::where('user_id', $ownerId)->delete();
+        CrmTag::where('user_id', $ownerId)->delete();
+        CrmField::where('user_id', $ownerId)->delete();
     }
 
     /**

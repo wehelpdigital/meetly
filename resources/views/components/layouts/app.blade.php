@@ -13,6 +13,7 @@
         ['Meetings', 'meetings.index', 'video', 'meetings.*'],
         ['Webinars', 'webinars.index', 'presentation', 'webinars.*'],
         ['Bookings', 'bookings.index', 'calendar-check', 'bookings.*'],
+        ['Contacts', 'contacts.index', 'contact-round', 'contacts.*'],
         ['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'],
         ['Video editor', 'editor', 'scissors', 'editor'],
         ['Video converter', 'converter', 'file-video', 'converter'],
@@ -138,7 +139,7 @@
                     @csrf
                     <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-lemon-400 text-ink-950 shadow-pop ring-4 ring-cream" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
                 </form>
-                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|cloud.*|billing.*|support.*|bookings.*|products.*|posts.*|certificates.*|decks.*|converter']] as [$label, $route, $icon, $pattern])
+                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|cloud.*|billing.*|support.*|bookings.*|contacts.*|products.*|posts.*|certificates.*|decks.*|converter']] as [$label, $route, $icon, $pattern])
                     <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ $isIn($pattern) ? 'text-ink-950' : 'text-ink-500' }}">
                         <span class="grid h-7 w-12 place-items-center rounded-full {{ $isIn($pattern) ? 'bg-lemon-300' : '' }}"><x-dynamic-component :component="'lucide-' . $icon" class="size-6" /></span>{{ $label }}
                     </a>
@@ -164,6 +165,7 @@
             <a href="{{ route('settings.index') }}" class="{{ $accountLink }}"><x-lucide-user class="size-5 text-ink-400" /> Profile & settings</a>
             <a href="{{ route('bookings.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-calendar-check class="size-5 text-ink-400" /> Bookings</a>
             <a href="{{ route('converter') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-file-video class="size-5 text-ink-400" /> Video converter</a>
+            <a href="{{ route('contacts.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-contact-round class="size-5 text-ink-400" /> Contacts</a>
             <a href="{{ route('posts.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-calendar-days class="size-5 text-ink-400" /> Post calendar</a>
             <a href="{{ route('decks.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-gallery-horizontal-end class="size-5 text-ink-400" /> Decks</a>
             <a href="{{ route('certificates.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-award class="size-5 text-ink-400" /> Certificates</a>

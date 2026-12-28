@@ -371,6 +371,9 @@
                         </div>
                     @endif
                 </x-ui.card>
+
+                {{-- the people in the owner's contacts: each visit, how long, what they clicked (meet.partials.people-involvement) --}}
+                @include('meet.partials.people-involvement')
             </section>
 
             {{-- Join form: the builder, with a live preview of what guests see --}}
