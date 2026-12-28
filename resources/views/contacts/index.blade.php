@@ -39,12 +39,16 @@
         @else
             {{-- Search and filters --}}
             <x-ui.card padding="p-4 sm:p-5">
-                <form method="GET" action="{{ route('contacts.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]" data-contacts-filters>
+                <form method="GET" action="{{ route('contacts.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]" x-data="{ more: @js((bool) ($filters['tag'] || $filters['meeting'] || $filters['did'] || $filters['source'] || $filters['sort'] !== 'recent')) }" data-contacts-filters>
                     <div class="sm:col-span-2 lg:col-span-1">
                         <label for="ct-q" class="field-label">Search</label>
-                        <input id="ct-q" name="q" type="search" value="{{ $filters['q'] }}" class="field" placeholder="Name, e-mail or phone">
+                        <div class="flex gap-2">
+                            <input id="ct-q" name="q" type="search" value="{{ $filters['q'] }}" class="field" placeholder="Name, e-mail or phone">
+                            {{-- on a phone the filters fold away under this --}}
+                            <button type="button" class="btn btn-light shrink-0 sm:hidden" x-on:click="more = ! more" :aria-expanded="more" data-contacts-more><x-lucide-sliders-horizontal class="size-4" /> Filters</button>
+                        </div>
                     </div>
-                    <div>
+                    <div x-bind:class="{ 'max-sm:hidden': ! more }">
                         <label for="ct-tag" class="field-label">Tag</label>
                         <select id="ct-tag" name="tag" class="field">
                             <option value="">Any tag</option>
@@ -53,7 +57,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div>
+                    <div x-bind:class="{ 'max-sm:hidden': ! more }">
                         <label for="ct-meeting" class="field-label">Meeting or webinar</label>
                         <select id="ct-meeting" name="meeting" class="field">
                             <option value="">Any</option>
@@ -62,7 +66,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div>
+                    <div x-bind:class="{ 'max-sm:hidden': ! more }">
                         <label for="ct-did" class="field-label">What they did</label>
                         <select id="ct-did" name="did" class="field">
                             <option value="">Anything</option>
@@ -71,7 +75,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div>
+                    <div x-bind:class="{ 'max-sm:hidden': ! more }">
                         <label for="ct-source" class="field-label">Came from</label>
                         <select id="ct-source" name="source" class="field">
                             <option value="">Anywhere</option>
@@ -81,7 +85,7 @@
                         </select>
                     </div>
                     <div class="flex flex-wrap items-end justify-between gap-3 sm:col-span-2 lg:col-span-5">
-                        <div class="w-full sm:w-56">
+                        <div class="w-full sm:w-56" x-bind:class="{ 'max-sm:hidden': ! more }">
                             <label for="ct-sort" class="field-label">Order</label>
                             <select id="ct-sort" name="sort" class="field">
                                 @foreach (ContactSearch::SORTS as $key => $label)

@@ -116,8 +116,8 @@
                         @endif
                     </div>
                     @if ($fields->isNotEmpty())
-                        <fieldset class="space-y-3 border-t border-ink-100 pt-4" data-contact-fields>
-                            <legend class="field-label">Fields</legend>
+                        <div class="space-y-3 border-t border-ink-100 pt-4" role="group" aria-labelledby="c-fields" data-contact-fields>
+                            <p id="c-fields" class="field-label">Fields</p>
                             @foreach ($fields as $field)
                                 <div>
                                     <label for="cf-{{ $field->key }}" class="text-xs font-semibold text-ink-600">{{ $field->label }}</label>
@@ -141,7 +141,7 @@
                                 </div>
                             @endforeach
                             <p class="text-xs text-ink-500"><a href="{{ route('contacts.fields.index') }}" class="font-semibold text-brand-700 hover:underline">Add or change fields</a></p>
-                        </fieldset>
+                        </div>
                     @endif
                     <div class="border-t border-ink-100 pt-4">
                         <label for="c-notes" class="field-label">Notes</label>
