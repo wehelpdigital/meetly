@@ -266,8 +266,8 @@ class MarketingController extends Controller
                 'a' => 'No. Guests join from your meeting link in a modern browser (Chrome, Edge, Safari or Firefox) on a phone, tablet or computer. Only the host needs a LemonJuice account.',
             ],
             [
-                'q' => 'How do I pay?',
-                'a' => 'With GCash or PayPal. Pick a plan for a month or a year and pay once. Buy webinar time only when you run a webinar for a bigger audience. Nothing renews by itself: when a paid plan ends, your account goes back to Free.',
+                'q' => 'How does paying work?',
+                'a' => 'Pick a plan for a month or a year and pay once at checkout. Buy webinar time only when you run a webinar for a bigger audience. Nothing renews by itself: when a paid plan ends, your account goes back to Free.',
             ],
             [
                 'q' => 'Can I record my meetings?',

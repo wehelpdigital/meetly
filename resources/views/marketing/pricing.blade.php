@@ -67,7 +67,7 @@
 @endphp
 <x-layouts.marketing
     title="Pricing: Free, or {{ Plans::money($starter['price']) }}/Month for {{ $starter['maxParticipants'] }} People · LemonJuice.io"
-    description="LemonJuice in pesos: Free for 1-on-1 calls, {{ $starter['name'] }} {{ Plans::money($starter['price']) }}/month for {{ $starter['maxParticipants'] }} people, webinars for {{ $webinar['maxPeople'] }} at {{ $offer }}. GCash or PayPal."
+    description="LemonJuice in pesos: Free for 1-on-1 calls, {{ $starter['name'] }} {{ Plans::money($starter['price']) }}/month for {{ $starter['maxParticipants'] }} people, webinars for {{ $webinar['maxPeople'] }} at {{ $offer }}. Nothing renews by itself."
     :canonical="route('pricing')"
     :schema="$schema">
 
