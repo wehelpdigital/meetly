@@ -4,7 +4,7 @@
     class="pointer-events-none fixed inset-x-0 bottom-20 z-[60] m-0 flex flex-col items-center gap-2 px-4 sm:bottom-6" aria-live="polite">
     <template x-for="t in items" :key="t.id">
         <div x-transition.opacity.duration.200ms
-            class="pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold shadow-lift"
+            class="pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold shadow-lift dark:ring-1 dark:ring-white/15"
             :class="{ 'bg-red-600 text-white': t.type === 'error', 'bg-amber-500 text-ink-950': t.type === 'warning', 'bg-ink-900 text-white': t.type !== 'error' && t.type !== 'warning' }"
             :role="t.type === 'error' ? 'alert' : 'status'">
             <template x-if="t.type === 'error'"><x-lucide-circle-alert class="size-5 shrink-0" /></template>
