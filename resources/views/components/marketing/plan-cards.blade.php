@@ -3,7 +3,7 @@
     The plans on sale (Plans::onSale(): Free and Starter; retired plans are
     skipped), with a monthly/yearly switch (Alpine). They differ in people,
     monthly minutes, the LemonJuice mark, storage, and what only paid plans have
-    (live streaming, products on screen, pre-recorded webinars); the rest is
+    (live streaming, products on screen, pre-recorded webinars, customer analytics); the rest is
     listed on both. Guests go to sign-up with the plan pre-picked; signed-in
     users go to Billing.
 --}}
@@ -14,11 +14,13 @@
     $webinar = WebinarTime::pricing();
     $everyPlan = [
         'Live Studio & recording to your computer',
-        'Video editor, and videos online with a link',
+        'Video editor, video converter & sound editor',
+        'Videos online with a link',
         'Screen sharing, whiteboard & chat files',
         'Your brand on join pages: logo & colours',
         'Join forms, reminders, attendance export & webhooks',
         'Booking pages that create meetings',
+        'Contacts saved by themselves, with tags & each person’s timeline',
     ];
     if ($webinar['enabled']) {
         $everyPlan[] = 'Webinars for up to ' . $webinar['maxPeople'] . ' people, with webinar time (' . WebinarTime::offer() . ')';
@@ -55,6 +57,7 @@
                     [$paid, $paid ? 'Go live on Facebook, YouTube, TikTok & more, with their comments on screen' : 'No live streaming to Facebook, YouTube or TikTok'],
                     [$paid, $paid ? 'Products on screen with links & comment codes' : 'No products on screen'],
                     [$paid, $paid ? 'Pre-recorded webinars that play by themselves' : 'No pre-recorded webinars'],
+                    [$paid, $paid ? 'Customer analytics: who came, stayed and clicked' : 'No customer analytics'],
                 ];
             @endphp
             <div @class([

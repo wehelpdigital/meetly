@@ -48,6 +48,9 @@
             ['Live Studio: scenes, sources, layers, audio mixer', fn ($p) => $check],
             ['Recording in the browser, saved on your computer', fn ($p) => $check],
             ['Video editor: cut, titles, music, filters, layers', fn ($p) => $check],
+            ['Video converter: smaller files, any format, in your browser', fn ($p) => $check],
+            ['Sound editor: record, edit and add effects', fn ($p) => $check],
+            ['AI clips: the best moments, cut for Reels, Shorts and TikTok', fn ($p) => ! empty($p['aiClips']) ? number_format($p['transcriptionMinutes']) . ' minutes a month' : '<span class="text-ink-400" role="img" aria-label="Not included">—</span>'],
             ['Videos online: a link and an embed code for your recordings', fn ($p) => $check],
             ['Live streaming to Facebook, YouTube, TikTok and more', $paidOnly],
             ['Live video comments on screen, with banned words kept off', $paidOnly],
@@ -62,6 +65,13 @@
             ['Who registered and joined, with CSV export', fn ($p) => $check],
             ['Webhooks to Zapier, Make or your app', fn ($p) => $check],
             ['Booking pages, in each visitor’s time zone', fn ($p) => $check],
+        ],
+        'Contacts & customer analytics' => [
+            ['Contacts saved from join forms, bookings and meetings', fn ($p) => $check],
+            ['Tags by meeting by themselves, your own tags and fields', fn ($p) => $check],
+            ['Each person’s timeline: joined, left, clicked, answered', fn ($p) => $check],
+            ['Contacts import and export as CSV', fn ($p) => $check],
+            ['Customer analytics', $paidOnly],
         ],
     ];
 @endphp

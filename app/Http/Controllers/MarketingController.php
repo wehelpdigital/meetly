@@ -208,6 +208,11 @@ class MarketingController extends Controller
                 'Certificates of attendance sent by themselves after each session',
                 'Your brand on join pages, join forms, e-mail reminders, attendance export and webhooks',
                 'Booking pages that create meetings, in each visitor\'s time zone',
+                'A video converter in the browser that makes videos smaller or changes their format',
+                'A sound editor: record, cut and add effects, then play the sounds in meetings and videos',
+                'Contacts saved by themselves from join forms, bookings and meetings, tagged by meeting, with each person\'s timeline',
+                'Customer analytics: an engagement score for each person, and who came back, stayed and clicked',
+                'Light and dark mode',
             ],
             'publisher' => ['@id' => url('/').'#organization'],
             'offers' => $offers,
@@ -282,6 +287,10 @@ class MarketingController extends Controller
             [
                 'q' => 'Can I run webinars on LemonJuice?',
                 'a' => 'Yes, on any plan, '.$free['name'].' included. For an audience of up to '.$webinar['maxPeople'].' people you buy webinar time: '.WebinarTime::offer().', one price however many people watch. What you do not use stays for next time. A webinar with no more people than your plan holds needs none. A webinar on webinar time shows no LemonJuice mark, on either plan.',
+            ],
+            [
+                'q' => 'Does LemonJuice keep a list of the people who join?',
+                'a' => 'Yes, on every plan. Everyone who registers, books a call or joins with their e-mail is saved in your Contacts, with their join form answers and a tag for the meeting they came to. Each person has a timeline of when they joined and left, what they clicked and what they asked. You choose in each meeting\'s Contacts step whether people are added and which tags they get. '.$starter['name'].' adds customer analytics, with an engagement score for each person.',
             ],
             [
                 'q' => 'Can I stream to Facebook, YouTube or TikTok?',

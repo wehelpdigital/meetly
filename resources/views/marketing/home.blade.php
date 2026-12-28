@@ -184,6 +184,30 @@
                         @endforeach
                     </ul>
                 </article>
+
+                {{-- Contacts & customer analytics --}}
+                <article class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8 lg:col-span-3">
+                    <span class="grid size-11 place-items-center rounded-2xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-lucide-contact-round class="size-5" /></span>
+                    <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">Contacts that fill themselves</h3>
+                    <p class="mt-2 leading-7 text-ink-600">Everyone who signs up or books a call is saved with their form answers and a tag for the meeting they came to. See when each person joined and left and what they clicked; {{ $starter['name'] }} adds customer analytics.</p>
+                    <ul class="mt-5 space-y-2.5 text-sm font-medium text-ink-700">
+                        @foreach ([['tags', 'Tags by meeting, by themselves'], ['history', 'A timeline for every person'], ['chart-line', 'Customer analytics on ' . $starter['name']]] as [$icon, $label])
+                            <li class="flex items-center gap-2.5"><x-dynamic-component :component="'lucide-' . $icon" class="size-4 text-brand-600" /> {{ $label }}</li>
+                        @endforeach
+                    </ul>
+                </article>
+
+                {{-- Converter & sound editor --}}
+                <article class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8 lg:col-span-3">
+                    <span class="grid size-11 place-items-center rounded-2xl bg-accent-50 text-accent-600 ring-1 ring-accent-100"><x-lucide-audio-waveform class="size-5" /></span>
+                    <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">Smaller videos, your own sounds</h3>
+                    <p class="mt-2 leading-7 text-ink-600">Shrink a recording to the size you need, or change its format, right in your browser. Record and edit sounds with effects, then play them in your meetings and videos.</p>
+                    <ul class="mt-5 space-y-2.5 text-sm font-medium text-ink-700">
+                        @foreach ([['shrink', 'Video converter, to the size you pick'], ['mic', 'Sound editor with recording'], ['lock', 'Your files stay on your computer']] as [$icon, $label])
+                            <li class="flex items-center gap-2.5"><x-dynamic-component :component="'lucide-' . $icon" class="size-4 text-brand-600" /> {{ $label }}</li>
+                        @endforeach
+                    </ul>
+                </article>
             </div>
 
             <div class="mt-10 text-center">

@@ -11,18 +11,18 @@
 @endphp
 <x-layouts.marketing
     title="Features: Studio, Going Live, Video Editor · LemonJuice.io"
-    description="Watch LemonJuice at work: a studio that replaces OBS, going live, selling on screen, a video editor with AI clips, slides, polls, join forms and bookings."
+    description="Watch LemonJuice at work: a studio that replaces OBS, going live, selling on screen, video and sound editors, a converter, and contacts with analytics."
     :canonical="route('features')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Features" eyebrow="Features"
         title="Meet, go live, sell and edit <span class='text-gradient'>in one place</span>"
-        lead="LemonJuice covers the whole show: the invite and the join form, the live call with a studio, going live, selling on screen, and the video you post after. Watch each part at work below. Nearly all of it is on every plan, {{ $free['name'] }} included; live streaming, products on screen, AI clips and pre-recorded webinars come with {{ $starter['name'] }}.">
+        lead="LemonJuice covers the whole show: the invite and the join form, the live call with a studio, going live, selling on screen, and the video you post after. Watch each part at work below. Nearly all of it is on every plan, {{ $free['name'] }} included; live streaming, products on screen, AI clips, pre-recorded webinars and customer analytics come with {{ $starter['name'] }}.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Start free <x-lucide-arrow-right class="size-5" /></a>
         <a href="{{ route('compare') }}" class="btn btn-lg btn-light"><x-lucide-scale class="size-5 text-brand-600" /> Compare with Zoom</a>
         <x-slot:below>
             <nav aria-label="On this page" class="mx-auto mt-12 flex max-w-5xl flex-wrap justify-center gap-2">
-                @foreach (['studio' => 'Live Studio', 'bumpers' => 'Bumpers', 'streaming' => 'Live streaming', 'products' => 'Sell on screen', 'editor' => 'Video editor', 'ai-clips' => 'AI clips', 'decks' => 'Slides', 'polls' => 'Polls & Q&A', 'webinars' => 'Webinars', 'join-forms' => 'Join forms', 'attendance' => 'Attendance & certificates', 'webhooks' => 'Webhooks', 'bookings' => 'Booking pages', 'recording' => 'Recording', 'meetings' => 'HD meetings', 'branding' => 'Your brand', 'devices' => 'Any device'] as $id => $label)
+                @foreach (['studio' => 'Live Studio', 'bumpers' => 'Bumpers', 'streaming' => 'Live streaming', 'products' => 'Sell on screen', 'editor' => 'Video editor', 'ai-clips' => 'AI clips', 'converter' => 'Video converter', 'sound-editor' => 'Sound editor', 'decks' => 'Slides', 'polls' => 'Polls & Q&A', 'webinars' => 'Webinars', 'join-forms' => 'Join forms', 'attendance' => 'Attendance & certificates', 'webhooks' => 'Webhooks', 'contacts' => 'Contacts (CRM)', 'analytics' => 'Customer analytics', 'bookings' => 'Booking pages', 'recording' => 'Recording', 'meetings' => 'HD meetings', 'branding' => 'Your brand', 'devices' => 'Any device', 'looks' => 'Light & dark'] as $id => $label)
                     <a href="#{{ $id }}" class="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:text-ink-950 hover:ring-lemon-300">{{ $label }}</a>
                 @endforeach
             </nav>
@@ -119,7 +119,7 @@
                     'Stack videos, pictures, text, music and sound on layers; add titles, logos, filters, colours and transitions',
                     'Talk over it with your own voice, detach the audio, blur a name or a face, crop a layer right on the picture',
                     'Make it tall in one click, or auto cut it into parts at the pauses, with bumpers, sized for Reels, Shorts and TikTok',
-                    'Save an MP4 on your computer, or send it to your YouTube channel, Google Drive or Dropbox',
+                    'Save an MP4 or WebM at the file size you pick, or send it to your YouTube channel, Google Drive or Dropbox',
                 ]"
                 video="editor" video-label="Editing a recording on the timeline" />
             <x-marketing.feature-show id="ai-clips" icon="sparkles" eyebrow="AI clips" :plan="$onStarter" reverse class="mt-20 sm:mt-28"
@@ -134,6 +134,34 @@
                     $starter['name'] . ': ' . number_format($starter['transcriptionMinutes']) . ' minutes of video a month',
                 ]"
                 video="ai-clips" video-label="AI clips picking the best moments" />
+        </div>
+    </section>
+
+    {{-- Video converter + sound editor --}}
+    <section class="bg-lemon-50/60 py-16 sm:py-24" aria-labelledby="converter-title">
+        <div class="container-page">
+            <x-marketing.feature-show id="converter" icon="shrink" eyebrow="Video converter" :plan="$everyPlan"
+                title="Make any video smaller, or change its format"
+                lead="Drop in a recording or any video from your computer and choose how small it should be. It is converted right in your browser, so even a big file never leaves your computer."
+                :points="[
+                    'Smallest, Balanced or High quality, or the size it must fit under, such as 25 MB for an e-mail',
+                    'MP4, WebM, MOV or MKV, or only the sound as M4A, Ogg or WAV',
+                    'A smaller picture or frame rate if you like, and several files in one go',
+                    'In the video editor too: pick the file size and format when you save, or press Make it smaller',
+                    '<strong>Make smaller</strong> next to each video on your Recordings page',
+                ]"
+                video="converter" video-label="Making a recording smaller" />
+            <x-marketing.feature-show id="sound-editor" icon="audio-waveform" eyebrow="Sound editor" :plan="$everyPlan" reverse class="mt-20 sm:mt-28"
+                title="Record and edit your own sounds"
+                lead="Record your voice, cut it, clean it up and add effects on a timeline with as many tracks as you need. Then use the sound in your meetings and your videos."
+                :points="[
+                    'Record from your microphone with a 3, 2, 1 count-in and a level meter, while the other tracks play',
+                    'Cut, copy, paste, split, fade in and out, insert silence, and set each clip’s volume',
+                    'Effects: EQ, noise reduction, echo, reverb, pitch and speed, and voice changers',
+                    'Make a sound from nothing with the sound makers and a synth',
+                    'Save it as WAV, M4A, Ogg or WebM, or to <strong>My sounds</strong> for the sound board in meetings and the video editor',
+                ]"
+                video="sound-editor" video-label="Recording and editing a sound" />
         </div>
     </section>
 
@@ -251,6 +279,33 @@
                     ]"
                     video="webhooks" video-label="Adding a webhook and sending a test" />
             </div>
+        </div>
+    </section>
+
+    {{-- Contacts + customer analytics --}}
+    <section class="bg-lemon-50/60 py-16 sm:py-24" aria-labelledby="contacts-title">
+        <div class="container-page">
+            <x-marketing.feature-show id="contacts" icon="contact-round" eyebrow="Contacts (CRM)" :plan="$everyPlan"
+                title="Everyone who signs up, saved as a contact"
+                lead="Each person who registers, books a call or joins with their e-mail lands in your contacts by themselves, with their join form answers and a tag for the meeting they came to. No spreadsheet to keep up."
+                :points="[
+                    'Join form answers saved as contact fields, matched the way you choose',
+                    'A tag for each meeting or webinar by itself, plus tags you pick or make in its <strong>Contacts</strong> step',
+                    'Each person’s timeline: when they signed up, joined and left, what they clicked, the codes they typed, their poll answers and questions',
+                    'Search, filter by tag or meeting, tag many people at once, and bring them in or take them out as CSV',
+                    'Booking pages fill your contacts too',
+                ]"
+                video="contacts" video-label="A contact with tags and a timeline" />
+            <x-marketing.feature-show id="analytics" icon="chart-line" eyebrow="Customer analytics" :plan="$onStarter" reverse class="mt-20 sm:mt-28"
+                title="See who is really interested"
+                lead="LemonJuice turns what people did in your meetings and webinars into a score and charts, so you know whom to follow up first."
+                :points="[
+                    'An engagement score from 0 to 100 for each person: how long they stayed, whether they came back, took part, clicked a product or typed its code',
+                    'Quiet, Interested, Engaged or Very engaged, so the people to call first stand out',
+                    'For each meeting or webinar: how many people were in, minute by minute, and when each one joined and left',
+                    'Who keeps coming back, and who signed up but never came',
+                ]"
+                video="analytics" video-label="Customer analytics for a webinar" />
         </div>
     </section>
 
@@ -411,6 +466,10 @@
                     <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100"><x-lucide-smartphone class="mx-auto size-7 text-brand-600" /><p class="mt-2">Phone</p></div>
                     <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100"><x-lucide-tablet class="mx-auto size-7 text-brand-600" /><p class="mt-2">Tablet</p></div>
                     <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100"><x-lucide-laptop class="mx-auto size-7 text-brand-600" /><p class="mt-2">Computer</p></div>
+                </div>
+                <div id="looks" class="mt-6 flex scroll-mt-28 items-start gap-3 rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100">
+                    <x-lucide-sun-moon class="size-6 shrink-0 text-brand-600" />
+                    <p class="text-sm leading-6 text-ink-700"><strong class="text-ink-900">Light or dark, your pick.</strong> Choose Light, Dark or the same as your computer from the sun and moon button, and every page follows. The studio and the editors stay dark, as video tools usually are.</p>
                 </div>
             </div>
             <div class="relative overflow-hidden rounded-3xl bg-ink-950 p-7 text-white shadow-lift sm:p-10">

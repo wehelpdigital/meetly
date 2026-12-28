@@ -115,6 +115,22 @@
             'messenger' => ['no', 'Not available'],
         ],
         [
+            'label' => 'Make a video smaller',
+            'meetly' => ['yes', '<strong>Every plan</strong>: Smallest, Balanced, or the size it must fit under, as MP4, WebM, MOV or MKV, right in your browser; in the video editor too'],
+            'zoom' => ['no', 'Not documented'],
+            'meet' => ['no', 'Not documented'],
+            'teams' => ['app', 'Clipchamp, a separate app: export at 480p, 720p, 1080p or 4K, with no size to aim for'],
+            'messenger' => ['no', 'Not available'],
+        ],
+        [
+            'label' => 'Sound editor with recording',
+            'meetly' => ['yes', '<strong>Every plan</strong>: record, cut, fade, clean up noise and add effects on many tracks, then play the sounds in meetings and videos'],
+            'zoom' => ['no', 'Not documented'],
+            'meet' => ['no', 'Not documented'],
+            'teams' => ['app', 'Clipchamp, a separate app: a voice recorder and noise suppression inside a video project'],
+            'messenger' => ['no', 'Not available'],
+        ],
+        [
             'label' => 'Slides made in the app',
             'meetly' => ['yes', '<strong>Every plan</strong>: 200 layouts, 200 templates and 33 transitions; shown on the stage, and a layer in the video editor'],
             'zoom' => ['yes', 'Zoom Slides: editing on every plan, shown in meetings; its AI features cost US$10/user/month'],
@@ -160,6 +176,30 @@
             'zoom' => ['yes', 'Pro: participant reports, exported as CSV'],
             'meet' => ['paid', 'Business Plus and up: an attendance report sent as a Google Sheet'],
             'teams' => ['yes', 'Teams Essentials: organisers download the attendance report as CSV'],
+            'messenger' => ['no', 'Not available'],
+        ],
+        [
+            'label' => 'Contacts saved from sign-ups (CRM)',
+            'meetly' => ['yes', '<strong>Every plan</strong>: everyone who signs up, books or joins with an e-mail, with their form answers as fields and a tag for each meeting, by themselves'],
+            'zoom' => ['app', 'No contact list of its own; CRM apps from the Zoom App Marketplace'],
+            'meet' => ['no', 'Not documented'],
+            'teams' => ['no', 'Not built in; Dynamics 365 is a separate product'],
+            'messenger' => ['no', 'Not available'],
+        ],
+        [
+            'label' => 'Each person’s history across meetings',
+            'meetly' => ['yes', '<strong>Every plan</strong>: one timeline per person: when they signed up, joined and left, what they clicked, the codes they typed, their poll answers and questions'],
+            'zoom' => ['part', 'Pro: participant reports list join and leave times, one meeting at a time'],
+            'meet' => ['paid', 'Business Plus and up: an attendance report with join and leave times, one meeting at a time'],
+            'teams' => ['part', 'An attendance and engagement report for each meeting or event, with join and leave times'],
+            'messenger' => ['no', 'Not available'],
+        ],
+        [
+            'label' => 'Customer analytics',
+            'meetly' => ['yes', $onStarter . ': an engagement score for each person, who keeps coming back, who clicked, and how many stayed through each meeting'],
+            'zoom' => ['paid', 'Engagement analytics come with Zoom Webinars and Events, a separate plan from US$89/month'],
+            'meet' => ['no', 'Not documented beyond attendance reports'],
+            'teams' => ['paid', 'Town hall insights are an advanced town hall feature (Teams Enterprise)'],
             'messenger' => ['no', 'Not available'],
         ],
         [
@@ -251,6 +291,8 @@
         ['Zoom Webinars: reminder e-mails', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0065074'],
         ['Zoom: meeting reports', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0073594'],
         ['Zoom: webhooks', 'https://developers.zoom.us/docs/api/webhooks/'],
+        ['Zoom App Marketplace: CRM Connector', 'https://marketplace.zoom.us/apps/jy1TAeWfTS6Fijkdym9IaA'],
+        ['Zoom Webinars: analytics', 'https://www.zoom.com/en/products/webinars/features/analytics'],
         ['Zoom Scheduler pricing', 'https://zoom.us/pricing/scheduler'],
         ['Zoom Whiteboard pricing', 'https://zoom.us/pricing/whiteboard'],
         ['Google Workspace pricing', 'https://workspace.google.com/pricing'],
@@ -274,12 +316,17 @@
         ['Microsoft Teams: meetings and events features', 'https://learn.microsoft.com/en-us/microsoftteams/meetings-events-feature-comparison'],
         ['Microsoft Teams: streaming with RTMP-Out', 'https://learn.microsoft.com/en-us/microsoftteams/stream-teams-meetings'],
         ['Microsoft Clipchamp service description', 'https://learn.microsoft.com/en-us/office365/servicedescriptions/windows-365-service-description/microsoft-clipchamp-service-description'],
+        ['Clipchamp: export resolution', 'https://support.microsoft.com/en-us/clipchamp/how-to-choose-the-right-export-resolution'],
+        ['Clipchamp: voice recorder', 'https://support.microsoft.com/clipchamp/how-to-use-the-voice-recorder'],
+        ['Clipchamp: noise suppression', 'https://support.microsoft.com/clipchamp/how-to-use-noise-suppression'],
         ['PowerPoint Live in Teams', 'https://support.microsoft.com/en-us/powerpoint/present-from-powerpoint-live-in-microsoft-teams'],
         ['Microsoft Teams: polls', 'https://support.microsoft.com/en-us/forms/poll-attendees-during-a-teams-meeting'],
         ['Microsoft Teams: Q&A', 'https://support.microsoft.com/en-us/teams/meetings/q-a-in-microsoft-teams'],
         ['Microsoft Teams: town hall production tools', 'https://support.microsoft.com/office/control-town-hall-production-tools-in-microsoft-teams-8a19026b-43d1-45e3-b306-35610d83e5f1'],
         ['Microsoft Teams: customise a webinar', 'https://support.microsoft.com/office/customize-a-webinar-in-microsoft-teams-20491c28-863f-479b-8f61-85046d124f10'],
         ['Microsoft Teams: attendance reports', 'https://support.microsoft.com/teams/meetings/manage-meeting-attendance-reports-in-microsoft-teams'],
+        ['Microsoft Teams: attendance and engagement report', 'https://learn.microsoft.com/en-us/microsoftteams/teams-analytics-and-reports/meeting-attendance-report'],
+        ['Microsoft Teams: town hall insights', 'https://support.microsoft.com/office/town-hall-insights-in-microsoft-teams-def99575-61bf-4ea2-ad0e-c6e75dce7741'],
         ['Microsoft Graph: online meeting notifications', 'https://learn.microsoft.com/en-us/graph/changenotifications-for-onlinemeeting'],
         ['Microsoft Bookings overview', 'https://learn.microsoft.com/en-us/microsoft-365/bookings/bookings-overview'],
         ['Messenger Help: video calls', 'https://www.facebook.com/help/messenger-app/1414800065460231'],
@@ -295,7 +342,7 @@
 
     <x-marketing.page-hero crumb="Compare" eyebrow="Compare"
         title="LemonJuice vs Zoom, Google Meet, Teams and Messenger"
-        lead="One plan in pesos has what the big apps spread across pricier plans, add-ons and separate apps: a live studio, going live with comments on screen, selling on screen, a video editor with AI clips, slides, polls, certificates and pre-recorded webinars.">
+        lead="One plan in pesos has what the big apps spread across pricier plans, add-ons and separate apps: a live studio, going live with comments on screen, selling on screen, a video editor with AI clips, a converter and a sound editor, contacts with customer analytics, slides, polls, certificates and pre-recorded webinars.">
         <a href="#features-table" class="btn btn-lg btn-primary">See it feature by feature <x-lucide-arrow-down class="size-5" /></a>
         <a href="{{ route('pricing') }}" class="btn btn-lg btn-light">LemonJuice pricing</a>
     </x-marketing.page-hero>

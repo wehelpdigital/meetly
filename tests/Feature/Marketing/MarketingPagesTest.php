@@ -152,10 +152,12 @@ class MarketingPagesTest extends TestCase
 
         $features = [
             'Live Studio & recording to your computer',
-            'Video editor, and videos online with a link',
+            'Video editor, video converter & sound editor',
+            'Videos online with a link',
             'Your brand on join pages: logo & colours',
             'Join forms, reminders, attendance export & webhooks',
             'Booking pages that create meetings',
+            'Contacts saved by themselves, with tags & each person’s timeline',
             'Webinars for up to 200 people, with webinar time (₱150 for 2 hours)',
         ];
         foreach ($features as $feature) {
@@ -166,10 +168,12 @@ class MarketingPagesTest extends TestCase
             ->assertSee('Go live on Facebook, YouTube, TikTok & more, with their comments on screen', false)
             ->assertSee('No live streaming to Facebook, YouTube or TikTok')
             ->assertSee('Products on screen with links & comment codes', false)
-            ->assertSee('Pre-recorded webinars that play by themselves');
+            ->assertSee('Pre-recorded webinars that play by themselves')
+            ->assertSee('Customer analytics: who came, stayed and clicked')
+            ->assertSee('No customer analytics');
 
-        // the table: pre-recorded webinars, live streaming, its comments and products are missing from Free only
-        $this->assertSame(4, substr_count($response->getContent(), 'aria-label="Not included"'));
+        // the table: pre-recorded webinars, live streaming, its comments, products, AI clips and customer analytics are missing from Free only
+        $this->assertSame(6, substr_count($response->getContent(), 'aria-label="Not included"'));
     }
 
     public function test_the_calculator_prices_webinars_by_time_and_not_by_viewers(): void
