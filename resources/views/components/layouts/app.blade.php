@@ -14,6 +14,7 @@
         ['Webinars', 'webinars.index', 'presentation', 'webinars.*'],
         ['Bookings', 'bookings.index', 'calendar-check', 'bookings.*'],
         ['Contacts', 'contacts.index', 'contact-round', 'contacts.*'],
+        ['Customer analytics', 'contacts.analytics', 'chart-no-axes-combined', 'contacts.analytics', true],
         ['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'],
         ['Video editor', 'editor', 'scissors', 'editor'],
         ['Video converter', 'converter', 'file-video', 'converter'],
@@ -27,6 +28,8 @@
         ['Help & support', 'support.index', 'life-buoy', 'support.*'],
     ];
     $isIn = fn (string $pattern) => $area ? $pattern === $area . '.*' : request()->routeIs(...explode('|', $pattern));
+    // an item under another (true as the fifth): it alone is lit on its own page, not the one above it
+    $subIn = $area ? null : collect($nav)->first(fn (array $item) => ($item[4] ?? false) && request()->routeIs($item[3]));
     $initials = collect(explode(' ', trim($user->name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
 @endphp
 <!DOCTYPE html>
@@ -55,11 +58,13 @@
                 </form>
             </div>
             <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 [scrollbar-color:var(--color-ink-700)_transparent]" aria-label="App">
-                @foreach ($nav as [$label, $route, $icon, $pattern])
-                    @php($active = $isIn($pattern))
+                @foreach ($nav as $item)
+                    @php([$label, $route, $icon, $pattern] = $item)
+                    @php($sub = $item[4] ?? false)
+                    @php($active = $sub ? $subIn === $item : $isIn($pattern) && ! $subIn)
                     <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
-                        class="group flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition {{ $active ? 'bg-lemon-400 text-ink-950' : 'text-ink-200 hover:bg-white/6 hover:text-white' }}">
-                        <x-dynamic-component :component="'lucide-' . $icon" class="size-5 {{ $active ? 'text-ink-950' : 'text-ink-400 group-hover:text-lemon-300' }}" />
+                        class="group flex items-center gap-3 rounded-2xl text-sm font-semibold transition {{ $sub ? 'ml-5 px-3 py-1.5 text-[13px]' : 'px-3 py-2.5' }} {{ $active ? 'bg-lemon-400 text-ink-950' : 'text-ink-200 hover:bg-white/6 hover:text-white' }}">
+                        <x-dynamic-component :component="'lucide-' . $icon" class="{{ $sub ? 'size-4' : 'size-5' }} {{ $active ? 'text-ink-950' : 'text-ink-400 group-hover:text-lemon-300' }}" />
                         {{ $label }}
                     </a>
                 @endforeach
@@ -171,6 +176,7 @@
             <a href="{{ route('bookings.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-calendar-check class="size-5 text-ink-400" /> Bookings</a>
             <a href="{{ route('converter') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-file-video class="size-5 text-ink-400" /> Video converter</a>
             <a href="{{ route('contacts.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-contact-round class="size-5 text-ink-400" /> Contacts</a>
+            <a href="{{ route('contacts.analytics') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-chart-no-axes-combined class="size-5 text-ink-400" /> Customer analytics</a>
             <a href="{{ route('posts.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-calendar-days class="size-5 text-ink-400" /> Post calendar</a>
             <a href="{{ route('decks.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-gallery-horizontal-end class="size-5 text-ink-400" /> Decks</a>
             <a href="{{ route('certificates.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-award class="size-5 text-ink-400" /> Certificates</a>

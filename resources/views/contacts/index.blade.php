@@ -1,12 +1,15 @@
 {{-- The contacts list (Contacts\ContactsController@index): search and filters (a tag, a meeting, where they came from,
-     what they did), sorting, 50 a page; tick people (or all that match) to tag them, take a tag off or delete them;
+     what they did, the period, the engagement band; the analytics page's funnel steps and "came N times" arrive as
+     chips), sorting (most engaged first too), 50 a page, each with their engagement score; tick people (or all that match) to tag them, take a tag off or delete them;
      the spreadsheet of what is shown; import a spreadsheet (which column is what, in a window); add one by hand.
      Every choice opens as a window (meet-choices.js turns the selects into windows). --}}
 @php
     use App\Models\CrmContact;
     use App\Models\CrmField;
     use App\Services\Crm\ContactSearch;
-    $keep = array_filter(['q' => $filters['q'], 'tag' => $filters['tag'], 'meeting' => $filters['meeting'], 'source' => $filters['source'], 'did' => $filters['did'], 'sort' => $filters['sort'] !== 'recent' ? $filters['sort'] : null]);
+    use App\Services\Crm\Engagement;
+    $keep = array_filter(['q' => $filters['q'], 'tag' => $filters['tag'], 'meeting' => $filters['meeting'], 'source' => $filters['source'], 'did' => $filters['did'], 'days' => $filters['days'], 'score' => $filters['score'], 'times' => $filters['times'], 'stage' => $filters['stage'], 'sort' => $filters['sort'] !== 'recent' ? $filters['sort'] : null]);
+    $chips = array_filter(['times' => $filters['times'] ? ContactSearch::TIMES[$filters['times']] : null, 'stage' => $filters['stage'] ? 'Funnel: ' . mb_strtolower(ContactSearch::STAGES[$filters['stage']]) : null]);
     $tagClients = $tags->map->toClient()->all();
     $importErrors = $errors->getBag('import');
     $contactErrors = $errors->getBag('contact');
@@ -39,7 +42,7 @@
         @else
             {{-- Search and filters --}}
             <x-ui.card padding="p-4 sm:p-5">
-                <form method="GET" action="{{ route('contacts.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]" x-data="{ more: @js((bool) ($filters['tag'] || $filters['meeting'] || $filters['did'] || $filters['source'] || $filters['sort'] !== 'recent')) }" data-contacts-filters>
+                <form method="GET" action="{{ route('contacts.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]" x-data="{ more: @js((bool) ($filters['tag'] || $filters['meeting'] || $filters['did'] || $filters['source'] || $filters['days'] || $filters['score'] || $chips || $filters['sort'] !== 'recent')) }" data-contacts-filters>
                     <div class="sm:col-span-2 lg:col-span-1">
                         <label for="ct-q" class="field-label">Search</label>
                         <div class="flex gap-2">
@@ -85,14 +88,43 @@
                         </select>
                     </div>
                     <div class="flex flex-wrap items-end justify-between gap-3 sm:col-span-2 lg:col-span-5">
-                        <div class="w-full sm:w-56" x-bind:class="{ 'max-sm:hidden': ! more }">
-                            <label for="ct-sort" class="field-label">Order</label>
-                            <select id="ct-sort" name="sort" class="field">
-                                @foreach (ContactSearch::SORTS as $key => $label)
-                                    <option value="{{ $key }}" @selected($filters['sort'] === $key)>{{ $label }}</option>
-                                @endforeach
-                            </select>
+                        <div class="grid w-full gap-3 sm:w-auto sm:grid-cols-3" x-bind:class="{ 'max-sm:hidden': ! more }">
+                            <div class="sm:w-48">
+                                <label for="ct-days" class="field-label">When</label>
+                                <select id="ct-days" name="days" class="field">
+                                    <option value="">Any time</option>
+                                    @foreach (ContactSearch::DAYS as $key => $label)
+                                        <option value="{{ $key }}" @selected($filters['days'] === $key)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="sm:w-48">
+                                <label for="ct-score" class="field-label">Engagement</label>
+                                <select id="ct-score" name="score" class="field">
+                                    <option value="">Any score</option>
+                                    @foreach (Engagement::BANDS as $key => [$label])
+                                        @php([$lo, $hi] = Engagement::bandRange($key))
+                                        <option value="{{ $key }}" @selected($filters['score'] === $key)>{{ $label }} ({{ $lo }}–{{ $hi }})</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="sm:w-48">
+                                <label for="ct-sort" class="field-label">Order</label>
+                                <select id="ct-sort" name="sort" class="field">
+                                    @foreach (ContactSearch::SORTS as $key => $label)
+                                        <option value="{{ $key }}" @selected($filters['sort'] === $key)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         </div>
+                        @if ($chips)
+                            <div class="flex w-full flex-wrap gap-2" data-contacts-chips>
+                                @foreach ($chips as $key => $label)
+                                    <input type="hidden" name="{{ $key }}" value="{{ $filters[$key] }}">
+                                    <a href="{{ route('contacts.index', array_diff_key($keep, [$key => true])) }}" class="inline-flex items-center gap-1.5 rounded-full bg-lemon-100 px-3 py-1 text-xs font-semibold text-ink-800 ring-1 ring-lemon-300 hover:bg-lemon-200" title="Show without this">{{ $label }} <x-lucide-x class="size-3.5" /></a>
+                                @endforeach
+                            </div>
+                        @endif
                         <div class="flex gap-2">
                             @if ($narrowed)<a href="{{ route('contacts.index') }}" class="btn btn-ghost">Clear</a>@endif
                             <x-ui.button type="submit" icon="search">Show</x-ui.button>
@@ -143,7 +175,7 @@
                                 <li class="flex items-start gap-3 px-5 py-3 hover:bg-ink-50 sm:px-6" data-contact="{{ $contact->id }}">
                                     <input type="checkbox" class="checkbox mt-2.5" value="{{ $contact->id }}" aria-label="Tick {{ $contact->displayName() }}"
                                         :checked="all || picked.includes({{ $contact->id }})" x-on:change="all = false; picked = $event.target.checked ? [...picked, {{ $contact->id }}] : picked.filter((id) => id !== {{ $contact->id }})">
-                                    <a href="{{ route('contacts.show', $contact->id) }}" class="grid min-w-0 flex-1 gap-x-4 gap-y-1 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_7rem]">
+                                    <a href="{{ route('contacts.show', $contact->id) }}" class="grid min-w-0 flex-1 gap-x-4 gap-y-1 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_8.5rem_7rem]">
                                         <span class="flex min-w-0 items-center gap-3">
                                             <span class="grid size-9 shrink-0 place-items-center rounded-full bg-lemon-100 text-xs font-bold text-lemon-900">{{ $contact->initials() }}</span>
                                             <span class="min-w-0">
@@ -158,6 +190,7 @@
                                             @if ($contact->tags->count() > 3)<span class="text-xs font-semibold text-ink-500">+{{ $contact->tags->count() - 3 }}</span>@endif
                                         </span>
                                         <span class="text-xs text-ink-600 md:py-2">{{ CrmContact::SOURCES[$contact->source] ?? $contact->source }}@if ($contact->visits_count) · {{ $contact->visits_count }} {{ \Illuminate\Support\Str::plural('visit', $contact->visits_count) }}@endif</span>
+                                        <span class="md:py-1.5"><x-crm.score :stats="$scores[$contact->id] ?? Engagement::blank()" /></span>
                                         <span class="text-xs text-ink-500 md:py-2 md:text-right">{{ $contact->last_seen_at?->diffForHumans() ?? '—' }}</span>
                                     </a>
                                 </li>
