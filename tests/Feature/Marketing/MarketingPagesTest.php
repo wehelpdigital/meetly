@@ -293,6 +293,23 @@ class MarketingPagesTest extends TestCase
             ->assertSee('Branding kit');
     }
 
+    public function test_the_site_leads_with_create_everything_instead_of_zoom_style_meetings(): void
+    {
+        $tagline = 'Don’t create a meeting. Create everything.';
+
+        $home = $this->get(route('home'))->assertOk();
+        $home->assertSee('<title>LemonJuice.io — '.$tagline.'</title>', false)
+            ->assertSee('Don’t create a meeting.')
+            ->assertSee('Create everything.')
+            ->assertSee('"slogan":"'.$tagline.'"', false);
+
+        foreach (['home', 'features', 'about', 'use-cases', 'pricing', 'register'] as $routeName) {
+            $this->get(route($routeName))->assertOk()
+                ->assertDontSee('Zoom-style')
+                ->assertDontSee('Better, cheaper, easier');
+        }
+    }
+
     public function test_signed_in_users_choose_a_plan_from_billing(): void
     {
         $this->actingAs(User::factory()->create())

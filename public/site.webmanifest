@@ -1,7 +1,7 @@
 {
     "name": "LemonJuice.io",
     "short_name": "LemonJuice",
-    "description": "Video meetings with a Live Studio, recording and a built-in editor.",
+    "description": "Don’t create a meeting. Create everything.",
     "start_url": "/dashboard",
     "scope": "/",
     "display": "standalone",

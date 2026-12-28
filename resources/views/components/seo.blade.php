@@ -11,8 +11,8 @@
 ])
 @php
     $brand = config('app.name', 'LemonJuice.io');
-    $fullTitle = $title ? (str_contains($title, $brand) ? $title : $title . ' · ' . $brand) : $brand . ' — Zoom-style meetings. Better, cheaper, easier.';
-    $desc = $description ?: 'LemonJuice is the video meeting app with a live studio built in. HD calls, webinars and recording in your browser. Free for 1-on-1 calls, with paid plans in pesos.';
+    $fullTitle = $title ? (str_contains($title, $brand) ? $title : $title . ' · ' . $brand) : $brand . ' — Don’t create a meeting. Create everything.';
+    $desc = $description ?: 'Don’t create a meeting. Create everything: meetings and webinars with a live studio, live streams, recordings, videos, sounds and contacts. Free to start.';
     $url = $canonical ?: url()->current();
     $img = $image ? (str_starts_with($image, 'http') ? $image : asset($image)) : asset('brand/og-image.png');
     $graph = array_values(array_filter(array_merge([
@@ -22,6 +22,7 @@
             'name' => $brand,
             'url' => url('/'),
             'logo' => asset('brand/lemonjuice-mark-512.png'),
+            'slogan' => 'Don’t create a meeting. Create everything.',
             'parentOrganization' => ['@type' => 'Organization', 'name' => 'Dragon Scale Web Company'],
         ],
         [

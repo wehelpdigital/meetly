@@ -187,7 +187,7 @@ class MarketingController extends Controller
             'operatingSystem' => 'Web',
             'url' => route('home'),
             'image' => asset('brand/og-image.png'),
-            'description' => 'Video meeting and webinar app for the Philippines with a live studio that replaces OBS, and browser recording saved on your own computer, plus live streaming, selling on screen and a video editor with AI clips. Prices in pesos.',
+            'description' => 'Don’t create a meeting. Create everything. LemonJuice is a meeting and webinar app for the Philippines with a live studio that replaces OBS, browser recording saved on your own computer, live streaming, selling on screen, a video editor with AI clips, a sound editor, and contacts with customer analytics. Prices in pesos.',
             'featureList' => [
                 'HD video meetings in the browser',
                 'Webinars with a stage, raised hands and audience chat',
@@ -259,8 +259,8 @@ class MarketingController extends Controller
 
         return [
             [
-                'q' => 'Is LemonJuice a good Zoom alternative in the Philippines?',
-                'a' => 'Yes. LemonJuice gives you Zoom-style video meetings and webinars in your browser, with prices in pesos. Every plan has the Live Studio, browser recording, webinars, the video editor, join forms and booking pages; live streaming, products on screen and AI clips come with '.$starter['name'].'. Zoom is the pick for very big meetings or phone dial-in; our compare page goes through it feature by feature.',
+                'q' => 'What can I create with LemonJuice?',
+                'a' => 'Everything around a meeting, in your browser. Run meetings and webinars with a live studio, go live on Facebook, YouTube and TikTok, sell on screen, record the show to your computer, cut it into videos and AI clips, make slides and sounds, take sign-ups and bookings, and keep everyone who came as a contact. Every plan has the studio, recording, webinars, the video editor, the converter, the sound editor, join forms, booking pages and contacts; live streaming, products on screen, AI clips and customer analytics come with '.$starter['name'].'.',
             ],
             [
                 'q' => 'Is LemonJuice free?',

@@ -16,10 +16,10 @@
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Features" eyebrow="Features"
-        title="Meet, go live, sell and edit <span class='text-gradient'>in one place</span>"
+        title="Everything you can create, <span class='text-gradient'>in one place</span>"
         lead="LemonJuice covers the whole show: the invite and the join form, the live call with a studio, going live, selling on screen, and the video you post after. Watch each part at work below. Nearly all of it is on every plan, {{ $free['name'] }} included; live streaming, products on screen, AI clips, pre-recorded webinars and customer analytics come with {{ $starter['name'] }}.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Start free <x-lucide-arrow-right class="size-5" /></a>
-        <a href="{{ route('compare') }}" class="btn btn-lg btn-light"><x-lucide-scale class="size-5 text-brand-600" /> Compare with Zoom</a>
+        <a href="{{ route('compare') }}" class="btn btn-lg btn-light"><x-lucide-scale class="size-5 text-brand-600" /> Compare with other apps</a>
         <x-slot:below>
             <nav aria-label="On this page" class="mx-auto mt-12 flex max-w-5xl flex-wrap justify-center gap-2">
                 @foreach (['studio' => 'Live Studio', 'bumpers' => 'Bumpers', 'streaming' => 'Live streaming', 'products' => 'Sell on screen', 'editor' => 'Video editor', 'ai-clips' => 'AI clips', 'converter' => 'Video converter', 'sound-editor' => 'Sound editor', 'decks' => 'Slides', 'polls' => 'Polls & Q&A', 'webinars' => 'Webinars', 'join-forms' => 'Join forms', 'attendance' => 'Attendance & certificates', 'webhooks' => 'Webhooks', 'contacts' => 'Contacts (CRM)', 'analytics' => 'Customer analytics', 'bookings' => 'Booking pages', 'recording' => 'Recording', 'meetings' => 'HD meetings', 'branding' => 'Your brand', 'devices' => 'Any device', 'looks' => 'Light & dark'] as $id => $label)

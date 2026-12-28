@@ -8,8 +8,8 @@
     $offer = WebinarTime::offer();
 @endphp
 <x-layouts.marketing
-    title="LemonJuice.io — Video Meetings Philippines, Zoom Alternative"
-    description="Zoom-style meetings, better and cheaper: a live studio, webinars, going live, selling on screen and a video editor. Free for 1-on-1 calls."
+    title="LemonJuice.io — Don’t create a meeting. Create everything."
+    description="Don’t create a meeting. Create everything: meetings and webinars with a live studio, live streams, videos, AI clips, sounds and contacts. Free to start."
     :canonical="route('home')"
     :schema="$schema">
 
@@ -23,18 +23,18 @@
 
         <div class="container-page pt-10 pb-16 sm:pt-16 lg:pt-20 lg:pb-24">
             <div class="mx-auto max-w-4xl text-center">
-                <a href="{{ route('studio') }}" class="group inline-flex items-center gap-2 rounded-full bg-white py-1 pr-3 pl-1 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:ring-brand-200">
+                <a href="{{ route('features') }}#converter" class="group inline-flex items-center gap-2 rounded-full bg-white py-1 pr-3 pl-1 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:ring-brand-200">
                     <span class="flex items-center gap-1.5 rounded-full bg-accent-500 px-2.5 py-0.5 text-xs font-bold text-ink-950"><span class="size-1.5 animate-pulse-dot rounded-full bg-ink-950"></span> New</span>
-                    Webinars, and a studio that replaces OBS
+                    Sound editor, converter and analytics
                     <x-lucide-arrow-right class="size-4 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
                 </a>
                 <h1 class="mt-7 text-[2.6rem] leading-[1.04] font-extrabold tracking-[-0.035em] text-balance text-ink-900 sm:text-6xl lg:text-7xl">
-                    Zoom-style meetings.
-                    <span class="block pb-1"><span class="text-gradient">Better, cheaper, easier.</span></span>
+                    Don’t create a meeting.
+                    <span class="block pb-1"><span class="text-gradient">Create everything.</span></span>
                 </h1>
                 <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-pretty text-ink-600 sm:text-xl">
-                    LemonJuice is the video meeting app made for the Philippines. Host HD calls and webinars with a live studio, and record the show straight to your computer.
-                    Free for 1-on-1 calls with the studio and recording included, {{ Plans::money($starter['price']) }}/month for up to {{ $starter['maxParticipants'] }} people.
+                    A meeting is only where it starts. With LemonJuice you also make the show, the webinar, the live stream, the recording, the clips for Reels and TikTok, the slides, the sounds and a list of everyone who came, all in your browser.
+                    Free to start, {{ Plans::money($starter['price']) }}/month for up to {{ $starter['maxParticipants'] }} people.
                 </p>
                 <div class="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
                     @auth
@@ -74,27 +74,27 @@
     <section class="py-20 sm:py-28" aria-labelledby="why-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Why LemonJuice" id="why-title"
-                title="Everything you like about Zoom. <span class='text-gradient'>Plus a studio.</span>"
-                lead="We kept what works: HD video, screen sharing and chat. Then we added what's missing: a live studio, webinars and recording in the browser, priced in pesos." />
+                title="The call ends. <span class='text-gradient'>The creating doesn’t.</span>"
+                lead="The show, the recording, the clips, the slides, the sounds and the people who came: made in one place, from the same link, priced in pesos." />
 
             <div class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3">
                 <article class="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
                     <span class="grid size-12 place-items-center rounded-2xl bg-lemon-400 text-ink-950 shadow-glow"><x-lucide-wand-sparkles class="size-6" /></span>
-                    <h3 class="mt-6 text-2xl font-extrabold tracking-tight text-ink-900">Better</h3>
-                    <p class="mt-3 leading-7 text-ink-600">Every meeting has a live studio: layouts, lower thirds, banners, music and effects. The recording looks exactly like the meeting, and it is saved on your own computer.</p>
+                    <h3 class="mt-6 text-2xl font-extrabold tracking-tight text-ink-900">Create the show</h3>
+                    <p class="mt-3 leading-7 text-ink-600">Every meeting has a live studio: scenes, lower thirds, banners, music and effects. Run it as a webinar, send it live to Facebook, YouTube and TikTok, and record it exactly as everyone sees it.</p>
                     <a href="{{ route('studio') }}" class="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:gap-2.5">Meet the Live Studio <x-lucide-arrow-right class="size-4" /></a>
                 </article>
                 <article class="group relative overflow-hidden rounded-3xl bg-ink-950 p-7 text-white shadow-lift sm:p-8">
                     <div aria-hidden="true" class="absolute -top-20 -right-16 size-56 rounded-full bg-lemon-400/25 blur-3xl"></div>
-                    <span class="relative grid size-12 place-items-center rounded-2xl bg-accent-500 text-white"><x-lucide-coins class="size-6" /></span>
-                    <h3 class="relative mt-6 text-2xl font-extrabold tracking-tight">Cheaper</h3>
-                    <p class="relative mt-3 leading-7 text-ink-300">Free for 1-on-1 meetings, {{ lcfirst(Plans::monthlyLabel($free['monthlyMinutes'])) }}. {{ Plans::money($starter['price']) }} a month (about {{ $perDay }} a day) for unlimited meetings of up to {{ $starter['maxParticipants'] }} people. The studio, recording and webinars are on both; live streaming comes with {{ $starter['name'] }}. Only the host needs a plan; guests join free, and nothing renews by itself.</p>
-                    <a href="{{ route('pricing') }}" class="relative mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-accent-300 hover:gap-2.5">See all plans <x-lucide-arrow-right class="size-4" /></a>
+                    <span class="relative grid size-12 place-items-center rounded-2xl bg-accent-500 text-white"><x-lucide-scissors class="size-6" /></span>
+                    <h3 class="relative mt-6 text-2xl font-extrabold tracking-tight">Create what comes after</h3>
+                    <p class="relative mt-3 leading-7 text-ink-300">Turn the recording into a finished video and AI clips for Reels, Shorts and TikTok. Make slides, record your own sounds, and shrink any file to the size you need. Free to start; {{ Plans::money($starter['price']) }} a month (about {{ $perDay }} a day) for {{ $starter['name'] }}.</p>
+                    <a href="{{ route('features') }}#editor" class="relative mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-accent-300 hover:gap-2.5">See the editors <x-lucide-arrow-right class="size-4" /></a>
                 </article>
                 <article class="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
-                    <span class="grid size-12 place-items-center rounded-2xl bg-emerald-600 text-white"><x-lucide-mouse-pointer-click class="size-6" /></span>
-                    <h3 class="mt-6 text-2xl font-extrabold tracking-tight text-ink-900">Easier</h3>
-                    <p class="mt-3 leading-7 text-ink-600">Your guests click a link and they're in. No app to install, no account to create. It works on the phone in their pocket, on a school tablet or on the office desktop.</p>
+                    <span class="grid size-12 place-items-center rounded-2xl bg-emerald-600 text-white"><x-lucide-contact-round class="size-6" /></span>
+                    <h3 class="mt-6 text-2xl font-extrabold tracking-tight text-ink-900">Create a following</h3>
+                    <p class="mt-3 leading-7 text-ink-600">Join forms, booking pages and products on screen bring people in. Everyone who signs up is saved as a contact, and you see who came, stayed and clicked. Guests just click a link: no app, no account.</p>
                     <a href="{{ route('features') }}" class="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:gap-2.5">See every feature <x-lucide-arrow-right class="size-4" /></a>
                 </article>
             </div>
@@ -105,8 +105,8 @@
     <section class="bg-ink-50/70 py-20 sm:py-28" aria-labelledby="features-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Features" id="features-title"
-                title="One app for the meeting, the show and the recording"
-                lead="Meet, run webinars, go live with studio effects and record it all, without switching apps." />
+                title="Everything you create, in one app"
+                lead="Meet, run webinars, go live, record, edit, and keep everyone who came, without switching apps." />
 
             <div class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-6">
                 {{-- Live Studio --}}
@@ -307,7 +307,7 @@
             <div>
                 <x-marketing.section-heading dark align="left" eyebrow="Compare" id="compare-title"
                     title="Why pay more for less?"
-                    lead="Zoom and Meet charge in dollars and spread the good parts across pricier plans, add-ons and separate apps. LemonJuice puts the studio, going live, selling on screen and the video editor in one plan, priced in pesos." />
+                    lead="Zoom and Meet make you a meeting, then send you to pricier plans, add-ons and separate apps for the rest. LemonJuice creates everything in one plan, priced in pesos." />
                 <a href="{{ route('compare') }}" class="btn btn-lg btn-white mt-8">See the full comparison <x-lucide-arrow-right class="size-5" /></a>
             </div>
             <div class="overflow-x-auto rounded-3xl bg-white/5 ring-1 ring-white/10">
@@ -402,7 +402,7 @@
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Use cases" id="uses-title"
                 title="Made for the way Filipinos meet"
-                lead="Stand-ups, Zoom-style classes, coaching calls, podcasts, prayer meetings and live selling: one link, the same easy room." />
+                lead="Stand-ups, online classes, coaching calls, podcasts, prayer meetings and live selling: one link, and everything that comes after." />
             <div class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ([
                     ['teams', 'Teams & remote work', 'Daily stand-ups, client calls and all-hands, recorded when it matters.', 'team-video-conference', 'A team in a modern office on a video call with a remote colleague'],

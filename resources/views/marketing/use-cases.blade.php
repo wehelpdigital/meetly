@@ -21,7 +21,7 @@
             'id' => 'classes',
             'icon' => 'graduation-cap',
             'eyebrow' => 'Online classes & tutoring',
-            'title' => 'Zoom-style online classes, recorded for students who miss them',
+            'title' => 'Online classes, recorded for students who miss them',
             'text' => 'Teach live with your slides on screen, use the hot-seat timer for recitations and quizzes, show a "Be right back" card at break time, and record the lesson for students who could not join.',
             'points' => ['Hot-seat timer for recitation, quizzes and oral exams', 'Lobby so only your students get in', 'Present your slides, and let students expand them to full screen', 'Each lesson recorded as an MP4 on your computer, ready to send to absentees'],
             'plan' => $p['free']['name'] . ' for one-on-one tutoring, ' . $p['starter']['name'] . ' for groups of up to ' . $starterSize . ', plus webinar time for full classes',
