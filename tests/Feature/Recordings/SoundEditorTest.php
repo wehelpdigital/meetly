@@ -121,4 +121,17 @@ class SoundEditorTest extends TestCase
         $this->assertCount(2, $all);
         $this->assertCount(2, $unknown);
     }
+
+    public function test_the_meeting_rooms_studio_and_the_video_editor_lead_to_the_sound_editor(): void
+    {
+        $owner = User::factory()->create();
+        $room = $this->makeRoom($owner);
+
+        $roomConfig = $this->actingAs($owner)->get(route('room', $room->code))->assertOk()->viewData('config');
+        $this->assertSame(route('sounds.editor'), $roomConfig['studio']['routes']['soundEditor']);
+
+        $editorConfig = $this->actingAs($owner)->get(route('editor', ['frame' => 1]))->assertOk()->viewData('config');
+        $this->assertSame(route('sounds.editor'), $editorConfig['routes']['soundEditor']);
+        $this->assertSame(route('sounds.list'), $editorConfig['routes']['mySounds']);
+    }
 }

@@ -125,6 +125,9 @@ class VideoEditorController extends Controller
                     'youtube' => route('editor.youtube'),
                     'facebook' => route('editor.facebook'),
                     'aiClips' => route('editor.ai-clips'),
+                    // Sound › Sounds: Make your own sound, and the sounds saved from it to the library (My sounds)
+                    'soundEditor' => route('sounds.editor'),
+                    'mySounds' => route('sounds.list'),
                     'billing' => route('billing.index').'#plans',
                     'posts' => route('posts.index'),
                     // where Google Drive or Dropbox is connected (null: Meetly has neither set up), and YouTube

@@ -276,25 +276,28 @@
         if (!o.profile || !o.profile.mag) throw new Error('First select a part that is only noise and press Learn the noise.');
         nrTables = nrTables || fftTables(NR_N);
         const floor = dbToGain(-Math.abs(o.reduce));
-        const sens = Math.pow(10, (o.sens || 6) / 20);
+        const sens = Math.pow(10, (o.sens === undefined ? 9 : o.sens) / 20);
         const prof = Float32Array.from(o.profile.mag);
         const w = hann(NR_N);
         const out = { rate: p.rate, ch: [] };
         const bins = NR_N / 2 + 1;
         const re = new Float32Array(NR_N), im = new Float32Array(NR_N);
-        const gains = new Float32Array(bins), smooth = new Float32Array(bins), prevG = new Float32Array(bins).fill(1);
-        const release = Math.exp(-NR_HOP / (p.rate * 0.08)); // gains open fast and close over ~80 ms
+        const gains = new Float32Array(bins), smooth = new Float32Array(bins), prevG = new Float32Array(bins).fill(1), level = new Float32Array(bins);
+        const release = Math.exp(-NR_HOP / (p.rate * 0.04)); // gains open at once and close over ~40 ms
         let worked = 0;
         for (const x of p.ch) {
             const n = x.length;
             const y = new Float32Array(n + NR_N), norm = new Float32Array(n + NR_N);
             prevG.fill(1);
+            level.fill(0);
             for (let at = -NR_N + NR_HOP; at < n; at += NR_HOP) {
                 for (let i = 0; i < NR_N; i++) { const j = at + i; re[i] = (j >= 0 && j < n ? x[j] : 0) * w[i]; im[i] = 0; }
                 fft(nrTables, re, im, false);
                 for (let k = 0; k < bins; k++) {
+                    // each frequency's level over the last few frames: noise only now and then pokes above the line
                     const m = Math.hypot(re[k], im[k]);
-                    gains[k] = m > prof[k] * sens ? 1 : floor;
+                    level[k] = m > level[k] ? 0.5 * level[k] + 0.5 * m : 0.65 * level[k] + 0.35 * m;
+                    gains[k] = level[k] > prof[k] * sens ? 1 : floor;
                 }
                 for (let k = 0; k < bins; k++) { // smooth across neighbouring frequencies, so it doesn't warble
                     let s = 0, c = 0;
@@ -566,7 +569,7 @@
         },
         denoise: {
             label: 'Noise reduction', icon: 'ear', about: 'Select a moment that is only noise (hum, fan, hiss), press Learn the noise, then select what to clean.',
-            params: [['learn', '', 'learn'], ['reduce', 'Turn the noise down by', 'range', 3, 36, 1, 15, 'dB'], ['sens', 'Sensitivity', 'range', 0, 18, 0.5, 6, 'dB']],
+            params: [['learn', '', 'learn'], ['reduce', 'Turn the noise down by', 'range', 3, 36, 1, 15, 'dB'], ['sens', 'Sensitivity', 'range', 0, 18, 0.5, 9, 'dB']],
             run: async (p, o) => denoise(p, o),
         },
         echo: {

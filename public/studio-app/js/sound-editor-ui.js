@@ -254,7 +254,7 @@
     }
 
     const REC_KEY = 'lj:sound-editor:rec';
-    const recOpts = Object.assign({ device: '', deviceLabel: '', echo: false, noise: true, gain: false, countIn: true, along: true }, (() => { try { return JSON.parse(localStorage.getItem(REC_KEY)) || {}; } catch (e) { return {}; } })());
+    const recOpts = Object.assign({ device: '', deviceLabel: '', echo: false, noise: false, gain: false, countIn: true, along: true }, (() => { try { return JSON.parse(localStorage.getItem(REC_KEY)) || {}; } catch (e) { return {}; } })());
     const saveRecOpts = () => { try { localStorage.setItem(REC_KEY, JSON.stringify(recOpts)); } catch (e) { /* private mode */ } };
     const micOpts = () => ({ device: recOpts.device, echo: recOpts.echo, noise: recOpts.noise, gain: recOpts.gain });
 
@@ -777,8 +777,7 @@
             if (!a) return;
             const what = a.getAttribute('data-act');
             if (what === 'mute' || what === 'solo') {
-                S.edit(what === 'mute' ? 'Mute' : 'Solo', () => { tr[what] = !tr[what]; }, true);
-                S.liveTracks();
+                S.toggleTrack(tr.id, what);
             } else if (what === 'name') {
                 const v = await ui.ask({ title: 'Name of the track', value: tr.name, max: 60, ok: 'Rename' });
                 if (v !== null && v.trim()) S.edit('Rename the track', () => { tr.name = v.trim().slice(0, 60); });
@@ -1337,7 +1336,7 @@
     const canKinds = {};
     async function exportWindow(part) {
         if (S.isEmpty()) return ui.toast('info', 'There is no sound to save yet.');
-        part = part || (S.hasRange() ? 'sel' : 'all');
+        part = part === 'sel' && S.hasRange() ? 'sel' : 'all'; // the whole sound, unless asked for the picked part
         let fmtKey = 'wav', kbps = 160, mono = false, safe = true;
         try { fmtKey = localStorage.getItem('lj:sound-editor:fmt') || 'wav'; } catch (e) { /* private mode */ }
         if (!D.FORMATS[fmtKey]) fmtKey = 'wav';
@@ -1406,7 +1405,7 @@
 
     async function toLibrary() {
         if (S.isEmpty()) return ui.toast('info', 'There is no sound to save yet.');
-        let part = S.hasRange() ? 'sel' : 'all';
+        let part = 'all';
         const used = C.storage ? C.storage.used : 0, cap = C.storage ? C.storage.cap : 0;
         const html = head('Save to My sounds')
             + '<p>It goes into your LemonJuice library, ready for the sound board in your meetings (Studio › Sounds) and the video editor’s Sounds.</p>'

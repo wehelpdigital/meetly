@@ -2360,6 +2360,8 @@
         const sounds = volSlider('sfx', 'Volume (what you hear)')
             + (canRecord() ? volSlider('sfxRec', 'Level in the recording', 'How loud the sound effects are in the saved video.') : '')
             + sfxButtons(false)
+            + (canPicture() ? '<div class="mt-sfx-head">Made in the Sound editor</div><div class="mt-sfx-grid" id="mtMySounds"><div class="small text-secondary">Loading…</div></div>' : '')
+            + (isAdmin && Studio.routes && Studio.routes.soundEditor ? '<a class="btn btn-sm btn-outline-light w-100 mt-2" href="' + esc(Studio.routes.soundEditor) + '" target="_blank" rel="noopener"><i class="bx bx-equalizer"></i> Make your own sound</a>' : '')
             + '<label class="form-label small mt-2 mb-1"><i class="bx bxl-youtube"></i> A sound from YouTube</label><input class="form-control form-control-sm mb-1" id="mtSfxYt" placeholder="Paste a YouTube link" autocomplete="off">'
             + '<div class="input-group input-group-sm mb-1"><span class="input-group-text">From</span><input class="form-control" id="mtSfxYtS" placeholder="0:00" value="0:00" inputmode="numeric"><span class="input-group-text">to</span><input class="form-control" id="mtSfxYtE" placeholder="0:08" value="0:08" inputmode="numeric"></div>'
             + '<div class="input-group input-group-sm"><input class="form-control" id="mtSfxYtN" placeholder="Its name on the board" maxlength="40"><button class="btn btn-outline-light" type="button" data-sfx-yt-add="1"><i class="bx bx-plus"></i> Add</button></div>'
@@ -2449,6 +2451,7 @@
             + '<div class="mt-studio-none small text-secondary" id="mtStudioNone" hidden>Nothing matches. Try another word, or pick a group above.</div>';
         applyStudioFilter();
         refreshStudioState();
+        fillMySounds();
         renderLeftovers();
         if (Meet.cloud) Meet.cloud.render(); // recordings on their way to Google Drive or Dropbox (meet-cloud.js)
     }
@@ -2963,6 +2966,46 @@
         const res = await Studio.get(C.rec.mediaLink, { id: mediaId });
         return res.data;
     }
+
+    // The owner's sounds made in the sound editor (the library's source "sound"), on the Studio's sound board.
+    // They play like the board's own sounds: through the mixer (so into the recording) and, by a link that works
+    // for 12 hours, for everyone in the room.
+    let mySounds = null, mySoundsAt = 0;
+    const mySoundLinks = new Map();
+    async function fillMySounds() {
+        const box = $('mtMySounds');
+        if (!box) return;
+        if (!mySounds || Date.now() - mySoundsAt > 60000) {
+            try {
+                const res = await Studio.get(Studio.routes.library, { kind: 'audio', source: 'sound', per: 60 });
+                mySounds = (res && res.data) || [];
+            } catch (e) {
+                mySounds = mySounds || [];
+            }
+            mySoundsAt = Date.now();
+        }
+        const el = $('mtMySounds');
+        if (!el) return;
+        el.innerHTML = mySounds.length
+            ? mySounds.map((m) => '<button type="button" class="mt-sfx" data-my-sound="' + esc(m.id) + '" title="' + esc(m.name) + '">' + sfxIcon('', ['bx-equalizer', '#f0ad00']) + '<span>' + esc(String(m.name || '').replace(/\.[a-z0-9]{2,4}$/i, '')) + '</span></button>').join('')
+            : '<div class="small text-secondary" style="grid-column:1/-1">None yet. Make one in the sound editor and press Save to My sounds.</div>';
+    }
+    document.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-my-sound]');
+        if (!b || !entered || !sfxAllowed()) return;
+        const id = b.dataset.mySound;
+        try {
+            let link = mySoundLinks.get(id);
+            if (!link || Date.now() - link.at > 11 * 3600 * 1000) {
+                link = { url: (await linkFor(id)).url, at: Date.now() };
+                mySoundLinks.set(id, link);
+            }
+            Meet.audio.playSfx({ url: link.url }, 0.9);
+            Meet.rtc.broadcast({ t: 'sfx', key: null, url: link.url, name: Meet.me.name });
+        } catch (err) {
+            Meet.toast('error', err.message || 'That sound could not be played.');
+        }
+    });
     async function pickResult(p, btn) {
         btn.disabled = true;
         const label = btn.textContent;

@@ -151,7 +151,8 @@
     // ------------------------------------------------------------------
 
     const hist = { undo: [], redo: [] };
-    S.snapshot = () => JSON.stringify(st.p);
+    /** The project as undo keeps it (without the time it last changed). */
+    S.snapshot = () => JSON.stringify(st.p, (k, v) => (k === 'updated' ? undefined : v));
     /** live: only a volume, pan, mute or solo changed (playback goes on without starting again). */
     S.pushUndo = function (before, label, live) {
         if (before === S.snapshot()) return;
@@ -172,8 +173,18 @@
         S.pushUndo(before, label, live);
         return r === undefined ? true : r;
     };
+    /** Brings back a kept project. Mute and solo stay as they are now: they are not undone. */
     function restore(json) {
+        const now = new Map(S.tracks().map((t) => [t.id, t]));
         st.p = JSON.parse(json);
+        st.p.updated = Date.now();
+        st.p.tracks.forEach((t) => {
+            const o = now.get(t.id);
+            if (o) {
+                t.mute = o.mute;
+                t.solo = o.solo;
+            }
+        });
         if (st.pick && !S.clip(st.pick)) st.pick = null;
         if (st.focus && !S.track(st.focus)) st.focus = null;
         if (st.sel) {
@@ -546,6 +557,15 @@
         S.stop(true);
         if (p.loop) S.play({ from: p.from, to: p.to, loop: true, back: started }); // the loop starts its part again
         else S.play({ from: at, to: S.length(), back: started });
+    };
+
+    /** Mute or solo a track: saved, heard at once, not something undo takes back. */
+    S.toggleTrack = function (id, what) {
+        const t = S.track(id);
+        if (!t || (what !== 'mute' && what !== 'solo')) return;
+        t[what] = !t[what];
+        S.liveTracks();
+        S.emit('edit', { live: true });
     };
 
     /** Track volume, pan, mute and solo, live while playing. */
@@ -1313,7 +1333,7 @@
         const before = rec.before || S.snapshot();
         const id = S.addBuf(at48);
         const tr = S.track(rec.track);
-        const clip = { id: uid('c'), buf: id, name: tr.name, start: rec.at, off: 0, len: D.seconds(at48), gain: 1, fin: 0, fout: 0 };
+        const clip = { id: uid('c'), buf: id, name: 'Recording', start: rec.at, off: 0, len: D.seconds(at48), gain: 1, fin: 0, fout: 0 };
         tr.clips.push(clip);
         tidy(tr);
         st.pick = clip.id;
