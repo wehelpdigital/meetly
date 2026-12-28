@@ -77,6 +77,7 @@
                 $period = $report['period'];
                 $unit = ['day' => 'day', 'week' => 'week', 'month' => 'month'][$period['group']];
                 $nobody = $t['contacts'] === 0;
+                $inPeriod = $filters['range'] === 'all' ? 'so far' : 'in the ' . mb_strtolower($period['label']);
             @endphp
 
             {{-- One row of filters, above everything they change --}}
@@ -179,7 +180,7 @@
                     <h2 class="text-base font-bold text-ink-900">New contacts by {{ $unit }}</h2>
                     <p class="text-sm text-ink-600">{{ ProductReports::plural($nc['total'], 'new contact', 'new contacts') }}, by where they first came from. Point at a {{ $unit }} to see its numbers.</p>
                     @if ($nc['total'] === 0)
-                        <p class="mt-4 rounded-xl bg-ink-50 px-4 py-6 text-center text-sm text-ink-500">Nobody new in the {{ mb_strtolower($period['label']) }}.</p>
+                        <p class="mt-4 rounded-xl bg-ink-50 px-4 py-6 text-center text-sm text-ink-500">Nobody new {{ $inPeriod }}.</p>
                     @else
                         <x-crm.columns class="mt-4" :name="'New contacts by ' . $unit" :unit="ucfirst($unit)"
                             :rows="array_map(fn ($b) => ['title' => $b['title'], 'label' => $b['label'], 'values' => $b['sources']], $nc['buckets'])"
@@ -227,7 +228,7 @@
                         <h2 class="text-base font-bold text-ink-900">When people arrive</h2>
                         @if ($ar['total'] === 0)
                             <p class="text-sm text-ink-600">When each person first came in, against the start.</p>
-                            <p class="mt-4 rounded-xl bg-ink-50 px-4 py-6 text-center text-sm text-ink-500">Nobody came in during the {{ mb_strtolower($period['label']) }}.</p>
+                            <p class="mt-4 rounded-xl bg-ink-50 px-4 py-6 text-center text-sm text-ink-500">Nobody came in {{ $filters['range'] === 'all' ? 'so far' : 'during the ' . mb_strtolower($period['label']) }}.</p>
                         @else
                             <p class="text-sm text-ink-600"><b class="text-ink-900">{{ $percent($ar['early'], $ar['total']) }}%</b> came early, <b class="text-ink-900">{{ $percent($ar['onTime'], $ar['total']) }}%</b> on time and <b class="text-ink-900">{{ $percent($ar['late'], $ar['total']) }}%</b> late, of {{ ProductReports::plural($ar['total'], 'arrival', 'arrivals') }}.</p>
                             @php($arMax = max(1, ...array_column($ar['bands'], 'count')))
@@ -279,9 +280,9 @@
                         <h2 class="text-base font-bold text-ink-900">Engagement scores</h2>
                         <p class="text-sm text-ink-600">
                             @if ($sc['people'])
-                                {{ ProductReports::plural($sc['people'], 'person', 'people') }} who registered, came or did something in the {{ mb_strtolower($period['label']) }}; {{ $sc['average'] }} on average.
+                                {{ ProductReports::plural($sc['people'], 'person', 'people') }} who registered, came or did something {{ $inPeriod }}; {{ $sc['average'] }} on average.
                             @else
-                                Nobody registered, came or did something in the {{ mb_strtolower($period['label']) }}.
+                                Nobody registered, came or did something {{ $inPeriod }}.
                             @endif
                         </p>
                         @if ($sc['people'])
@@ -293,7 +294,7 @@
                                     @php([$lo, $hi] = Engagement::bandRange($key))
                                     <li>
                                         <a href="{{ route('contacts.index', array_filter($report['list'] + ['score' => $key])) }}" class="flex items-center justify-between gap-2 rounded-xl px-3 py-2 ring-1 ring-ink-100 hover:bg-ink-50" data-band="{{ $key }}">
-                                            <span class="min-w-0"><x-ui.badge :color="$colour">{{ $label }}</x-ui.badge> <span class="text-xs text-ink-500">{{ $lo }}–{{ $hi }}</span></span>
+                                            <span class="min-w-0"><x-ui.badge :color="$colour">{{ $label }}</x-ui.badge> <span class="text-xs whitespace-nowrap text-ink-500">{{ $lo }}–{{ $hi }}</span></span>
                                             <b class="text-ink-900 tabular-nums">{{ number_format($sc['bands'][$key]) }}</b>
                                         </a>
                                     </li>
@@ -353,7 +354,7 @@
                     <div class="flex flex-wrap items-start justify-between gap-3 border-b border-ink-100 px-5 py-4">
                         <div>
                             <h2 class="text-base font-bold text-ink-900">Most engaged</h2>
-                            <p class="text-sm text-ink-600">The highest scores in the {{ mb_strtolower($period['label']) }}.</p>
+                            <p class="text-sm text-ink-600">The highest scores {{ $inPeriod }}.</p>
                         </div>
                         @if ($report['top'])
                             <a href="{{ route('contacts.index', array_filter($report['list'] + ['sort' => 'score'])) }}" class="btn btn-light btn-sm"><x-lucide-arrow-down-wide-narrow class="size-3.5" /> All, most engaged first</a>
@@ -390,7 +391,7 @@
                         <p class="text-sm text-ink-600">The most people who came first. Took part: chat messages, poll answers, questions and raised hands.</p>
                     </div>
                     @if (! $report['meetings'])
-                        <p class="px-5 py-8 text-center text-sm text-ink-500">Nobody came to one in the {{ mb_strtolower($period['label']) }}.</p>
+                        <p class="px-5 py-8 text-center text-sm text-ink-500">Nobody came to one {{ $inPeriod }}.</p>
                     @else
                         <div class="overflow-x-auto">
                             <table class="w-full min-w-[40rem] text-left text-sm">
@@ -430,7 +431,7 @@
                             @endif
                         </div>
                         @if (! $pr['rows'])
-                            <p class="mt-4 rounded-xl bg-ink-50 px-4 py-6 text-center text-sm text-ink-500">No clicks or codes in the {{ mb_strtolower($period['label']) }}. <a href="{{ route('products.index') }}" class="font-semibold text-brand-700 hover:underline">Products</a></p>
+                            <p class="mt-4 rounded-xl bg-ink-50 px-4 py-6 text-center text-sm text-ink-500">No clicks or codes {{ $inPeriod }}. <a href="{{ route('products.index') }}" class="font-semibold text-brand-700 hover:underline">Products</a></p>
                         @else
                             <ul class="mt-4 space-y-4">
                                 @foreach ($pr['rows'] as $row)
