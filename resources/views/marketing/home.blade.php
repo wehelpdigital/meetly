@@ -267,7 +267,7 @@
                     <li class="relative rounded-3xl bg-white p-7 text-center shadow-soft ring-1 ring-ink-100">
                         <span class="relative mx-auto grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-lemon-300 to-lemon-500 text-ink-950 shadow-glow">
                             <x-dynamic-component :component="'lucide-' . $icon" class="size-7" />
-                            <span class="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full bg-accent-500 text-xs font-extrabold text-ink-950 ring-4 ring-white">{{ $i + 1 }}</span>
+                            <span class="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full bg-accent-500 text-xs font-extrabold text-ink-950 ring-4 ring-(--lj-surface)">{{ $i + 1 }}</span>
                         </span>
                         <h3 class="mt-6 text-lg font-extrabold text-ink-900">{{ $title }}</h3>
                         <p class="mt-2 text-sm leading-6 text-ink-600">{{ $text }}</p>

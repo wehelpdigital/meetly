@@ -136,7 +136,7 @@
                 @endforeach
                 <form method="POST" action="{{ route('meetings.instant') }}" class="flex justify-center">
                     @csrf
-                    <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-lemon-400 text-ink-950 shadow-pop ring-4 ring-cream" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
+                    <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-lemon-400 text-ink-950 shadow-pop ring-4 ring-(--lj-page)" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
                 </form>
                 @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|cloud.*|billing.*|support.*|bookings.*|products.*|posts.*|certificates.*|decks.*|converter']] as [$label, $route, $icon, $pattern])
                     <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ $isIn($pattern) ? 'text-ink-950' : 'text-ink-500' }}">

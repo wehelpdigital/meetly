@@ -68,7 +68,7 @@
             <div class="card flex flex-col items-center px-6 py-16 text-center">
                 <span class="relative grid size-20 place-items-center rounded-3xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow">
                     <x-lucide-clapperboard class="size-9" />
-                    <span class="absolute -top-1 -right-1 grid size-6 place-items-center rounded-full bg-accent-500 ring-4 ring-white"><span class="size-2 rounded-full bg-white"></span></span>
+                    <span class="absolute -top-1 -right-1 grid size-6 place-items-center rounded-full bg-accent-500 ring-4 ring-(--lj-surface)"><span class="size-2 rounded-full bg-white"></span></span>
                 </span>
                 <h2 class="mt-6 text-xl font-extrabold text-ink-900">No recordings yet</h2>
                 <p class="mt-2 max-w-md text-ink-600">Start a meeting and press <strong>Record</strong>. It is saved on your computer, in a folder you choose (Videos, say), and listed here.</p>

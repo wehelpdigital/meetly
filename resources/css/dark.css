@@ -5,11 +5,15 @@
 
 :root {
     --lj-white: #fff;
+    --lj-page: #fffdf5;
+    --lj-surface: #fff;
 }
 
 .dark {
     color-scheme: dark;
     --lj-white: #1c1d16;
+    --lj-page: #13140f;
+    --lj-surface: #1c1d16;
     --color-cream: #13140f;
     --color-ink-50: #23241c;
     --color-ink-100: #2e2f26;
@@ -279,6 +283,8 @@
     .dark {
         color-scheme: light;
         --lj-white: #fff;
+        --lj-page: #fffdf5;
+        --lj-surface: #fff;
         --color-cream: #fffdf5;
         --color-ink-50: #f8f8f2;
         --color-ink-100: #efefe5;

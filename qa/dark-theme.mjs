@@ -86,8 +86,12 @@ out(' * The dark look (html.dark), written by qa/dark-theme.mjs: change that scr
 out(' * Light values come back inside .stay-dark and the classes listed under "keep the light values".');
 out(' */');
 out();
+// --lj-page and --lj-surface are the page and card colours of the look, never given back inside the parts that keep
+// the light values: a ring that must match the card or page around a coloured badge (ring-(--lj-surface)) uses them.
 out(':root {');
 out('    --lj-white: #fff;');
+out(`    --lj-page: ${cream};`);
+out('    --lj-surface: #fff;');
 out('}');
 out();
 
@@ -95,6 +99,8 @@ out();
 out('.dark {');
 out('    color-scheme: dark;');
 out(`    --lj-white: ${SURFACE};`);
+out(`    --lj-page: ${PAGE};`);
+out(`    --lj-surface: ${SURFACE};`);
 out(`    --color-cream: ${PAGE};`);
 for (const [step, value] of Object.entries(INK)) out(`    --color-ink-${step}: ${value};`);
 for (const p of PALETTES) {
@@ -129,6 +135,8 @@ out('@media print {');
 out('    .dark {');
 out('        color-scheme: light;');
 out('        --lj-white: #fff;');
+out(`        --lj-page: ${cream};`);
+out('        --lj-surface: #fff;');
 out(`        --color-cream: ${cream};`);
 for (const step of Object.keys(INK)) out(`        --color-ink-${step}: ${light.ink[step]};`);
 for (const p of PALETTES) {
