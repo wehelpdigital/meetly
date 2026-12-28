@@ -17,7 +17,8 @@
  *
  * Writes <out>/report.json and <out>/report.md; screenshots are
  * <out>/<slug>__<device>__<theme>.png. Exit code 1 when any page has errors.
- * The app's theme lives in localStorage "meetly.theme" (light|dark|system).
+ * The look (light | dark | system) is the lj_theme cookie for guests and the account's own choice once signed in
+ * (App\Support\Theme): each context sets the cookie and, after signing in, saves the theme on the account (POST /theme).
  *
  * Logins: entries of a --routes file may carry "login": "email:password" (shot signed in as that user) or
  * "login": null (shot as a guest); entries without the key, and every --route, use --login (guest when it is
@@ -153,9 +154,8 @@ async function newContext(device, theme, login) {
         colorScheme: theme === 'dark' ? 'dark' : 'light',
         reducedMotion: 'reduce',
     });
-    await ctx.addInitScript((t) => {
-        try { localStorage.setItem('meetly.theme', t); } catch (e) { /* storage blocked */ }
-    }, theme);
+    const host = new URL(base).hostname;
+    await ctx.addCookies([{ name: 'lj_theme', value: theme, domain: host, path: '/', sameSite: 'Lax' }]);
     // Several agents edit Blade files while QA runs; Vite's HMR socket then reloads every open page mid-shot
     // ("Execution context was destroyed", ERR_ABORTED). QA pages never open the HMR socket (assets still load).
     await ctx.addInitScript(() => {
@@ -182,6 +182,11 @@ async function newContext(device, theme, login) {
             page.waitForLoadState('networkidle'),
             page.locator('form button[type="submit"]').first().click(),
         ]);
+        // the account's own choice wins over the cookie: save this run's look on it
+        await page.evaluate(async (t) => {
+            const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            await fetch('/theme', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token }, body: JSON.stringify({ theme: t }) });
+        }, theme);
         await page.close();
     }
     return ctx;

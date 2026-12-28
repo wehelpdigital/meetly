@@ -22,7 +22,7 @@
                 <x-lucide-lock class="size-3 shrink-0 text-emerald-400" />
                 <span class="truncate">lemonjuice.io/m/team-sync</span>
             </div>
-            <span class="flex items-center gap-1.5 rounded-full bg-accent-500 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-white sm:text-[11px]">
+            <span class="flex items-center gap-1.5 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-white sm:text-[11px]">
                 <span class="size-1.5 animate-pulse-dot rounded-full bg-white"></span> REC 12:48
             </span>
         </div>
@@ -41,7 +41,7 @@
                     {{-- Lower third --}}
                     <div class="absolute bottom-2 left-2 flex overflow-hidden rounded-lg shadow-lg sm:bottom-4 sm:left-4">
                         <span class="w-1 bg-accent-500 sm:w-1.5"></span>
-                        <div class="bg-gradient-to-r from-brand-700 to-brand-500 px-2.5 py-1 sm:px-3.5 sm:py-1.5">
+                        <div class="bg-gradient-to-r from-brand-800 to-brand-600 px-2.5 py-1 sm:px-3.5 sm:py-1.5">
                             <p class="text-[11px] leading-tight font-extrabold text-white sm:text-sm">Marco Reyes</p>
                             <p class="text-[9px] leading-tight font-semibold text-lemon-100 sm:text-[11px]">Host · Q4 kick-off</p>
                         </div>
@@ -89,7 +89,7 @@
                 <span class="flex h-8 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-xs font-bold text-white shadow-glow sm:h-9">
                     <x-lucide-wand-sparkles class="size-4" /> Studio
                 </span>
-                <span class="flex h-8 items-center rounded-xl bg-accent-500 px-3 text-xs font-bold text-white sm:h-9">Leave</span>
+                <span class="flex h-8 items-center rounded-xl bg-red-600 px-3 text-xs font-bold text-white sm:h-9">Leave</span>
             </div>
             <span class="hidden items-center gap-1 text-xs font-semibold text-ink-300 md:flex"><x-lucide-users class="size-4" /> 6</span>
         </div>

@@ -5,7 +5,12 @@
 @php
     $style = $brand['style'] ?? 'light';
     $primary = $brand['primary'] ?? '#FFD43B';
-    $vars = '--brand: ' . $primary . '; --brand-ink: ' . ($brand['primaryInk'] ?? '#1C1D16') . '; --brand-accent: ' . ($brand['accent'] ?? '#2F9E44') . '; --brand-accent-ink: ' . ($brand['accentInk'] ?? '#FFFFFF') . ';';
+    $primaryInk = $brand['primaryInk'] ?? '#1C1D16';
+    // --brand-text: the brand colour as text on the card. A light colour (lemon) would not read on white, so near-black
+    // there; on the dark card the light colour reads and a dark one is lightened.
+    $brandText = $primaryInk === '#FFFFFF' ? $primary : '#1C1D16';
+    $brandTextDark = $primaryInk === '#FFFFFF' ? 'color-mix(in oklab, ' . $primary . ' 45%, #fff)' : $primary;
+    $vars = '--brand: ' . $primary . '; --brand-ink: ' . $primaryInk . '; --brand-accent: ' . ($brand['accent'] ?? '#2F9E44') . '; --brand-accent-ink: ' . ($brand['accentInk'] ?? '#FFFFFF') . '; --brand-text: ' . $brandText . '; --brand-text-dark: ' . $brandTextDark . ';';
     $onDark = in_array($style, ['dark', 'brand'], true);
     $page = match ($style) {
         'dark' => 'bg-ink-950',
@@ -13,9 +18,11 @@
         default => 'bg-cream',
     };
     $headText = $style === 'brand' ? 'text-(--brand-ink)' : ($onDark ? 'text-white' : 'text-ink-900');
+    // the visitor's light or dark look (App\Support\Theme) in the light style; a host's dark or brand style stays as chosen
+    $theme = $style === 'light' ? \App\Support\Theme::choice() : 'light';
 @endphp
 <!DOCTYPE html>
-<html lang="en-PH" class="h-full">
+<html lang="en-PH" @class(['h-full', 'dark' => $theme === 'dark']) data-theme="{{ $theme }}">
 <head>
     @include('partials.head')
     <meta name="robots" content="noindex, nofollow">

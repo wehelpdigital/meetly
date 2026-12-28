@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\MarketingController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\ThemeController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -29,6 +30,9 @@ Route::controller(MarketingController::class)->group(function () {
 
 Route::get('/sitemap.xml', [SitemapController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
+
+// Light, dark or system, from the site's sun/moon button, the account menu and Settings › Appearance (signed in or not)
+Route::post('/theme', ThemeController::class)->middleware('throttle:30,1')->name('theme.update');
 
 // LemonJuice Streamer's old download address. Kaspersky's web check blocks it, so the app is now offered
 // from downloads/windows/ (config meetly.streaming.app_file); links saved earlier still get the app.

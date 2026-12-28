@@ -33,7 +33,7 @@
 
         <template x-if="items.length === 0">
             <x-ui.card class="text-center">
-                <x-lucide-package-open class="mx-auto size-10 text-ink-300" />
+                <x-lucide-package-open class="mx-auto size-10 text-ink-300" aria-hidden="true" />
                 <p class="mt-3 text-sm text-ink-600">No products yet. Add your first one: it takes a minute.</p>
             </x-ui.card>
         </template>
@@ -44,13 +44,13 @@
                     <div class="flex gap-4 p-5">
                         <div class="grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-ink-50 ring-1 ring-ink-100">
                             <template x-if="p.image"><img :src="p.image" alt="" class="size-full object-cover"></template>
-                            <template x-if="!p.image"><x-lucide-image class="size-7 text-ink-300" /></template>
+                            <template x-if="!p.image"><x-lucide-image class="size-7 text-ink-300" aria-hidden="true" /></template>
                         </div>
                         <div class="min-w-0 flex-1">
                             <h3 class="truncate text-base font-bold text-ink-900" x-text="p.name"></h3>
                             <p class="flex flex-wrap items-baseline gap-x-2 text-sm" data-price>
                                 <span class="font-bold" :class="p.oldPrice ? 'text-red-600' : 'text-brand-700'" x-text="p.price || ''"></span>
-                                <template x-if="p.price && p.oldPrice"><s class="text-ink-400" x-text="p.oldPrice"></s></template>
+                                <template x-if="p.price && p.oldPrice"><s class="text-ink-500" x-text="p.oldPrice"></s></template>
                                 <template x-if="p.price && p.oldPrice && p.off"><span class="rounded-md bg-yellow-300 px-1.5 text-xs font-black text-ink-900" x-text="'−' + p.off + '%'"></span></template>
                             </p>
                             <p class="mt-1 line-clamp-2 text-sm text-ink-600" x-text="p.description || ''"></p>
@@ -79,7 +79,7 @@
                 <div class="flex items-center gap-4">
                     <div class="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-ink-50 ring-1 ring-ink-100">
                         <template x-if="form.preview"><img :src="form.preview" alt="" class="size-full object-cover"></template>
-                        <template x-if="!form.preview"><x-lucide-image class="size-8 text-ink-300" /></template>
+                        <template x-if="!form.preview"><x-lucide-image class="size-8 text-ink-300" aria-hidden="true" /></template>
                     </div>
                     <div class="space-y-2">
                         <label class="btn btn-light btn-sm cursor-pointer"><x-lucide-upload class="size-3.5" /> <span x-text="form.preview ? 'Change the picture' : 'Add a picture'"></span>

@@ -90,7 +90,7 @@
                                 class="flex items-center gap-3 rounded-2xl p-4 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-50"
                                 :class="method === 'gcash' ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-ink-200 hover:ring-ink-300'"
                                 x-on:click="method = 'gcash'">
-                                <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#007DFE] text-sm font-extrabold text-white">G</span>
+                                <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#007DFE] text-sm font-extrabold text-white" aria-hidden="true">G</span>
                                 <span><span class="block font-bold text-ink-900">GCash</span><span class="block text-xs text-ink-500">{{ $gcash ? 'Send, then upload the receipt' : 'Not available right now' }}</span></span>
                             </button>
                             <button type="button" role="radio" :aria-checked="method === 'paypal'" @disabled(! $paypalOn)
@@ -175,7 +175,7 @@
                                                     </div>
                                                 </div>
                                                 <div>
-                                                    <label for="senderName" class="field-label">Name on that GCash account <span class="font-normal text-ink-400">(optional)</span></label>
+                                                    <label for="senderName" class="field-label">Name on that GCash account <span class="font-normal text-ink-500">(optional)</span></label>
                                                     <input id="senderName" name="senderName" class="field" autocomplete="name" maxlength="100" placeholder="As shown in GCash, e.g. JU** D.">
                                                 </div>
                                                 <p x-show="error" x-text="error" class="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700" role="alert"></p>
@@ -241,7 +241,7 @@
                 @if (! empty($data['expiresAt']))
                     <p class="mt-2 text-xs text-ink-500" x-show="status === 'pending'">Checkout open until {{ \Illuminate\Support\Carbon::parse($data['expiresAt'])->timezone(config('app.timezone'))->format('M j, g:i A') }}</p>
                 @endif
-                <p class="mt-4 text-xs text-ink-400">Ref {{ \Illuminate\Support\Str::limit($payment->token, 12, '') }}</p>
+                <p class="mt-4 text-xs text-ink-500">Ref {{ \Illuminate\Support\Str::limit($payment->token, 12, '') }}</p>
                 @if ($payment->status === 'pending')
                     <form method="POST" action="{{ route('pay.cancel', $payment->token) }}" class="mt-4 border-t border-ink-100 pt-4" x-show="status === 'pending'" data-confirm="Cancel this checkout?" data-confirm-body="Nothing is charged. You can start a new checkout any time." data-confirm-ok="Cancel checkout" data-confirm-cancel="Keep it">
                         @csrf

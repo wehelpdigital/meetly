@@ -3,7 +3,7 @@
     use App\Support\BannedWords;
     use App\Support\JoinBrand;
     $logoUrl = ! empty($brand['logoPath']) ? MediaStorage::assetUrl($brand['logoPath']) : null;
-    $tabs = ['profile' => ['Profile', 'user-round'], 'password' => ['Password', 'key-round'], 'security' => ['Security', 'shield-check'], 'brand' => ['Brand', 'palette'], 'chat' => ['Chat', 'message-square-warning'], 'recordings' => ['Recordings', 'cloud-upload'], 'delete' => ['Delete account', 'trash-2']];
+    $tabs = ['profile' => ['Profile', 'user-round'], 'appearance' => ['Appearance', 'sun-moon'], 'password' => ['Password', 'key-round'], 'security' => ['Security', 'shield-check'], 'brand' => ['Brand', 'palette'], 'chat' => ['Chat', 'message-square-warning'], 'recordings' => ['Recordings', 'cloud-upload'], 'delete' => ['Delete account', 'trash-2']];
     $firstError = collect(array_keys($tabs))->first(fn ($bag) => $errors->getBag($bag)->any());
     // Settings › Security's forms have bags of their own (SecurityController); new recovery codes show there too.
     $securityBags = ['app', 'email', 'emailCode', 'recovery', 'google', 'off-app', 'off-email'];
@@ -12,7 +12,7 @@
     }
     $tab = $tab ?? 'profile';
 @endphp
-<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, password and sign-in security, your brand, the chat's banned words, and where your recordings are saved.">
+<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, light or dark look, password and sign-in security, your brand, the chat's banned words, and where your recordings are saved.">
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]"
         x-data="{ tab: @js($firstError ?? $tab) }"
         x-init="if (@js(array_keys($tabs)).includes(location.hash.slice(1))) tab = location.hash.slice(1)"
@@ -64,6 +64,15 @@
                         </div>
                         <div class="flex justify-end"><x-ui.button type="submit" icon="check">Save profile</x-ui.button></div>
                     </form>
+                </x-ui.card>
+            </section>
+
+            {{-- Appearance: light, dark or the device's own (App\Support\Theme) --}}
+            <section id="appearance" x-show="tab === 'appearance'" @if ($tab !== 'appearance') x-cloak @endif class="scroll-mt-24">
+                <x-ui.card>
+                    <h2 class="text-lg font-bold text-ink-900">Appearance</h2>
+                    <p class="mt-1 text-sm text-ink-600">Light or dark, on every page and on the website when you are signed in. System follows your phone or computer. Meetings, the Studio and the editors stay dark, so videos look their best.</p>
+                    <x-ui.theme-picker class="mt-6 max-w-md" />
                 </x-ui.card>
             </section>
 
@@ -197,7 +206,7 @@
                             <p class="mt-2 text-xs text-ink-500">Name tag and logo bug as people see them in your meeting.</p>
 
                             <p class="field-label mt-6">Join page</p>
-                            <div class="overflow-hidden rounded-2xl ring-1 ring-ink-200" :style="style === 'dark' ? 'background:#0e0f0a' : (style === 'brand' ? `background:${primary}` : 'background:#f8f8f2')">
+                            <div class="stay-light overflow-hidden rounded-2xl ring-1 ring-ink-200" :style="style === 'dark' ? 'background:#0e0f0a' : (style === 'brand' ? `background:${primary}` : 'background:#f8f8f2')">
                                 <div class="flex items-center justify-center gap-2 pt-4">
                                     <template x-if="logo && !removeLogo"><img :src="logo" alt="" class="h-6 max-w-20 object-contain"></template>
                                     <span class="text-xs font-extrabold" :class="style === 'light' ? 'text-ink-900' : (style === 'brand' ? '' : 'text-white')" :style="style === 'brand' ? `color:${ink(primary)}` : ''" x-text="name || 'Your brand'"></span>

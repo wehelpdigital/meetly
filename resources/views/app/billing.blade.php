@@ -132,7 +132,7 @@
                         <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage for your library</span></li>
                         <li class="flex gap-2">
                             @if ($plan['watermark'])
-                                <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-300" /> <span class="text-ink-500">Meetings, recordings and edited videos show a small LemonJuice mark (webinars on webinar time don’t)</span>
+                                <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-400" /> <span class="text-ink-500">Meetings, recordings and edited videos show a small LemonJuice mark (webinars on webinar time don’t)</span>
                             @else
                                 <x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>No LemonJuice mark on meetings, recordings, edited videos or live streams</span>
                             @endif
@@ -308,7 +308,7 @@
             <h2 class="text-base font-bold text-ink-900">How you can pay</h2>
             <ul class="mt-4 space-y-4 text-sm">
                 <li class="flex gap-3">
-                    <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#007DFE] text-xs font-extrabold text-white">G</span>
+                    <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#007DFE] text-xs font-extrabold text-white" aria-hidden="true">G</span>
                     <div>
                         <p class="font-semibold text-ink-900">GCash {!! $gcashOn ? '' : '<span class="text-xs font-medium text-ink-500">(not open just now)</span>' !!}</p>
                         <p class="text-ink-600">Send the amount, upload the receipt screenshot and Ref No. Our AI checks it in seconds; a person checks the rest.</p>

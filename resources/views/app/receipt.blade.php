@@ -4,7 +4,7 @@
     $paidAt = ($payment->paid_at ?? $payment->updated_at)->timezone('Asia/Manila');
 @endphp
 <!DOCTYPE html>
-<html lang="en-PH">
+<html lang="en-PH" @class(['dark' => \App\Support\Theme::isDark()]) data-theme="{{ \App\Support\Theme::choice() }}">
 <head>
     @include('partials.head')
     <title>Receipt {{ $number }} · LemonJuice.io</title>

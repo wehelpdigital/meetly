@@ -1,7 +1,8 @@
 {{-- Products › Reports (ProductReportsController, App\Services\Selling\ProductReports): clicks on the products'
      buttons and codes typed in a chat or a comment, by day, product, where they came from and meeting, and who did
      it when LemonJuice knows them. One time range, product and meeting for everything on the page.
-     Colours: clicks brand-800 (#1a5a2a, dark leaf), codes accent-600 (#ec3b2c): told apart by lightness too, for colour blindness. --}}
+     Colours: clicks brand-800 (#1a5a2a, dark leaf), codes accent-600 (#ec3b2c): told apart by lightness too, for colour blindness.
+     In the dark look brand-800 turns light leaf (resources/css/dark.css), so the bars still differ in lightness. --}}
 @php
     use App\Services\Selling\ProductReports;
     $period = $report['period'];
@@ -94,7 +95,7 @@
 
         @if ($nothing)
             <x-ui.card class="text-center" data-report-empty>
-                <x-lucide-chart-column class="mx-auto size-10 text-ink-300" />
+                <x-lucide-chart-column class="mx-auto size-10 text-ink-300" aria-hidden="true" />
                 <h2 class="mt-3 text-base font-bold text-ink-900">No clicks or codes {{ $filters['range'] === 'all' ? 'yet' : 'in the ' . mb_strtolower($period['label']) }}{{ $chosenProduct ? ' for ' . $chosenProduct->name : '' }}{{ $chosenRoom ? ' in ' . $chosenRoom->title : '' }}</h2>
                 <p class="mx-auto mt-1 max-w-xl text-sm text-ink-600">Show a product in a meeting or webinar (<b>Studio › Sell</b>), or copy its link from <a href="{{ route('products.index') }}" class="font-semibold text-brand-700 hover:underline">Products</a> and share it. Every click on its button and every code people type shows up here.</p>
                 @if ($filters['range'] !== 'all')<a href="{{ $here(['range' => 'all']) }}" class="btn btn-light btn-sm mt-4">See all time</a>@endif

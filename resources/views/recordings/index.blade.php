@@ -68,7 +68,7 @@
             <div class="card flex flex-col items-center px-6 py-16 text-center">
                 <span class="relative grid size-20 place-items-center rounded-3xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow">
                     <x-lucide-clapperboard class="size-9" />
-                    <span class="absolute -top-1 -right-1 grid size-6 place-items-center rounded-full bg-accent-500 ring-4 ring-white"><span class="size-2 rounded-full bg-white"></span></span>
+                    <span class="absolute -top-1 -right-1 grid size-6 place-items-center rounded-full bg-accent-500 ring-4 ring-(--lj-surface)"><span class="size-2 rounded-full bg-white"></span></span>
                 </span>
                 <h2 class="mt-6 text-xl font-extrabold text-ink-900">No recordings yet</h2>
                 <p class="mt-2 max-w-md text-ink-600">Start a meeting and press <strong>Record</strong>. It is saved on your computer, in a folder you choose (Videos, say), and listed here.</p>
@@ -194,7 +194,7 @@
                             </button>
                             <a x-show="canShrink(r)" x-cloak :href="r.convert" class="btn btn-light btn-sm hidden shrink-0 sm:inline-flex" title="Make a smaller copy, or save it in another format (the video converter)" data-make-smaller><x-lucide-shrink class="size-4" /> Make smaller</a>
                             <a x-show="r.edit" :href="r.edit" class="btn btn-light btn-sm hidden shrink-0 sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit</a>
-                            <x-lucide-chevron-right class="mr-4 hidden size-5 shrink-0 text-ink-300 sm:block" />
+                            <x-lucide-chevron-right class="mr-4 hidden size-5 shrink-0 text-ink-300 sm:block" aria-hidden="true" />
                         </div>
                     </template>
                 </div>
@@ -464,7 +464,7 @@
                     badgeClass(r) {
                         if (this.lost(r)) return 'bg-amber-100 text-amber-900';
                         return {
-                            recording: 'bg-accent-500 text-white',
+                            recording: 'bg-red-600 text-white',
                             saving: 'bg-amber-100 text-amber-800',
                             local: 'bg-ink-900/80 text-white backdrop-blur-sm',
                             failed: 'bg-red-600 text-white',

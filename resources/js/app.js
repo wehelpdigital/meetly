@@ -15,6 +15,9 @@ Alpine.plugin(intersect);
  *   Meetly.copy(text, 'Link copied')           copy to the clipboard, then a toast
  *   Meetly.api('POST', url, body)              fetch with CSRF + JSON; throws {message, status, errors}
  *   await Meetly.confirm({ title, body, ok, danger })   our dialog instead of the browser's confirm(): true | false
+ *   Meetly.theme.set('dark')                   light | dark | system: changes the look now, keeps it (cookie +
+ *                                              the account) and fires 'theme-changed' on window
+ *   Meetly.theme.isDark()                      whether the page looks dark right now (charts read their colours then)
  *
  * A form asks first with data-confirm="Delete this meeting?" (the dialog's title),
  * plus data-confirm-body, data-confirm-ok, data-confirm-cancel and data-confirm-tone="primary" (else the
@@ -78,6 +81,42 @@ const Meetly = {
     },
 };
 
+/**
+ * Light, dark or system (App\Support\Theme). <html data-theme> holds the choice and class "dark" the look; partials/head
+ * turns a system page dark with the device before it is drawn. The lj_theme cookie keeps the choice on the public site
+ * and the sign-in pages; POST /theme saves it on the account too.
+ */
+Meetly.theme = {
+    CHOICES: ['light', 'dark', 'system'],
+    current() {
+        const choice = document.documentElement.getAttribute('data-theme');
+        return Meetly.theme.CHOICES.includes(choice) ? choice : 'light';
+    },
+    isDark() {
+        return document.documentElement.classList.contains('dark');
+    },
+    apply(choice) {
+        const root = document.documentElement;
+        const dark = choice === 'dark' || (choice === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+        root.setAttribute('data-theme', choice);
+        root.classList.toggle('dark', !!dark);
+        window.dispatchEvent(new CustomEvent('theme-changed', { detail: { theme: choice, dark: !!dark } }));
+    },
+    set(choice) {
+        if (!Meetly.theme.CHOICES.includes(choice)) {
+            return;
+        }
+        Meetly.theme.apply(choice);
+        document.cookie = `lj_theme=${choice}; path=/; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
+        Meetly.api('POST', '/theme', { theme: choice }).catch(() => {});
+    },
+};
+window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+    if (Meetly.theme.current() === 'system') {
+        Meetly.theme.apply('system');
+    }
+});
+
 window.Meetly = Meetly;
 
 document.addEventListener('submit', (event) => {
@@ -118,6 +157,25 @@ Alpine.data('confirmDialog', () => ({
         if (resolve) {
             resolve(agreed);
         }
+    },
+}));
+
+/** A Light / Dark / System choice (<x-ui.theme-picker />, the site's sun/moon button): `theme` follows the page. */
+Alpine.data('themePicker', () => ({
+    theme: Meetly.theme.current(),
+    dark: Meetly.theme.isDark(),
+    init() {
+        window.addEventListener('theme-changed', (event) => {
+            this.theme = event.detail.theme;
+            this.dark = event.detail.dark;
+        });
+    },
+    choose(choice) {
+        Meetly.theme.set(choice);
+    },
+    /** the sun/moon button: the other look of the one showing now */
+    flip() {
+        Meetly.theme.set(this.dark ? 'light' : 'dark');
     },
 }));
 

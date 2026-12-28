@@ -39,7 +39,7 @@
 
         <template x-if="items.length === 0">
             <x-ui.card class="text-center">
-                <x-lucide-gallery-horizontal-end class="mx-auto size-10 text-ink-300" />
+                <x-lucide-gallery-horizontal-end class="mx-auto size-10 text-ink-300" aria-hidden="true" />
                 <p class="mt-3 text-sm text-ink-600">No decks yet. Make your first one: start from a ready-made look and change the words.</p>
             </x-ui.card>
         </template>
@@ -126,7 +126,7 @@
                     <div class="relative">
                         <div class="grid max-h-[46vh] content-start gap-3 overflow-y-auto p-1" :class="lookCols()" x-on:scroll.passive="atEnd = $el.scrollTop + $el.clientHeight >= $el.scrollHeight - 4" x-effect="void open; void form.size; void form.width; void form.height; setTimeout(() => atEnd = $el.scrollHeight > 0 && $el.scrollTop + $el.clientHeight >= $el.scrollHeight - 4, 80)" data-looks>
                             <button type="button" class="flex min-w-0 flex-col gap-1.5 rounded-2xl p-1.5 text-left transition" :class="form.theme === '' ? 'bg-brand-50 ring-2 ring-brand-500' : 'hover:bg-ink-50'" x-on:click="form.theme = ''" data-theme="">
-                                <span class="grid w-full place-items-center rounded-xl border border-ink-200 bg-white" :style="frameStyle()"><x-lucide-file-plus class="size-6 text-ink-300" /></span>
+                                <span class="grid w-full place-items-center rounded-xl border border-ink-200 bg-white" :style="frameStyle()"><x-lucide-file-plus class="size-6 text-ink-300" aria-hidden="true" /></span>
                                 <span class="px-0.5 text-xs font-semibold text-ink-800">Blank</span>
                             </button>
                             <template x-for="t in themes" :key="t.key">

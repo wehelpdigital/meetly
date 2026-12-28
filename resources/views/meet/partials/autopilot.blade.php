@@ -38,7 +38,7 @@
 
     @if (! $autopilot['video'])
         <x-ui.card class="text-center">
-            <x-lucide-clapperboard class="mx-auto size-10 text-ink-300" />
+            <x-lucide-clapperboard class="mx-auto size-10 text-ink-300" aria-hidden="true" />
             <p class="mt-3 text-sm text-ink-600">Pick the webinar’s video first (Webinars › change it), then set its moments here.</p>
         </x-ui.card>
     @else
@@ -74,7 +74,7 @@
             <div class="space-y-3">
                 <template x-if="!cues.length">
                     <x-ui.card class="text-center">
-                        <x-lucide-wand-sparkles class="mx-auto size-10 text-ink-300" />
+                        <x-lucide-wand-sparkles class="mx-auto size-10 text-ink-300" aria-hidden="true" />
                         <p class="mt-3 text-sm text-ink-600">Nothing yet. Play the video, pause where something should come on, and press one of the Add buttons.</p>
                     </x-ui.card>
                 </template>

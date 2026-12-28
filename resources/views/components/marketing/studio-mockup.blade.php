@@ -36,12 +36,12 @@
                     </div>
 
                     {{-- Occasion badge --}}
-                    <span class="absolute top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-accent-500 px-2.5 py-0.5 text-[9px] font-extrabold tracking-wider text-white uppercase shadow-lg sm:top-4 sm:px-3.5 sm:py-1 sm:text-xs">Maligayang Pasko!</span>
+                    <span class="absolute top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-accent-500 px-2.5 py-0.5 text-[9px] font-extrabold tracking-wider text-ink-950 uppercase shadow-lg sm:top-4 sm:px-3.5 sm:py-1 sm:text-xs">Maligayang Pasko!</span>
                 </div>
             </div>
             {{-- Banner / ticker --}}
             <div class="mt-2 flex items-center overflow-hidden rounded-lg bg-white text-[10px] font-bold text-ink-900 sm:mt-3 sm:text-sm">
-                <span class="flex items-center gap-1.5 bg-accent-500 px-2.5 py-1.5 text-white sm:px-3 sm:py-2"><span class="size-1.5 animate-pulse-dot rounded-full bg-white"></span> LIVE</span>
+                <span class="flex items-center gap-1.5 bg-red-600 px-2.5 py-1.5 text-white sm:px-3 sm:py-2"><span class="size-1.5 animate-pulse-dot rounded-full bg-white"></span> LIVE</span>
                 <span class="truncate px-3">Episode 12 · Teaching in 2027: what changes in the classroom · Send questions in the chat</span>
             </div>
         </div>

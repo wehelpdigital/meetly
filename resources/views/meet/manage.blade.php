@@ -262,7 +262,7 @@
                         <ul class="divide-y divide-ink-100" data-dates>
                             @foreach ($repeat['dates'] as $date)
                                 <li class="flex items-center justify-between gap-3 px-5 py-3" data-date="{{ $date['date'] }}">
-                                    <span class="min-w-0 text-sm {{ $date['skipped'] ? 'text-ink-400 line-through' : 'font-semibold text-ink-900' }}">
+                                    <span class="min-w-0 text-sm {{ $date['skipped'] ? 'text-ink-500 line-through' : 'font-semibold text-ink-900' }}">
                                         {{ $date['label'] }}
                                         @if ($date['next'])<x-ui.badge color="brand" class="ml-1.5 no-underline">Next</x-ui.badge>@endif
                                         @if ($date['skipped'])<span class="ml-1.5 text-xs font-semibold text-ink-500 no-underline">Skipped</span>@endif
@@ -325,7 +325,7 @@
                                             <td class="px-3 py-3 text-ink-700">{{ $r->email }}</td>
                                             <td class="px-3 py-3 whitespace-nowrap text-ink-600">{{ $r->created_at?->timezone('Asia/Manila')->format('M j, g:i A') }}</td>
                                             <td class="px-3 py-3 whitespace-nowrap">
-                                                @if ($r->joinedAt)<x-ui.badge color="green"><x-lucide-check class="size-3" /> {{ $r->joinedAt->timezone('Asia/Manila')->format('M j, g:i A') }}</x-ui.badge>@else<span class="text-ink-400">Not yet</span>@endif
+                                                @if ($r->joinedAt)<x-ui.badge color="green"><x-lucide-check class="size-3" /> {{ $r->joinedAt->timezone('Asia/Manila')->format('M j, g:i A') }}</x-ui.badge>@else<span class="text-ink-500">Not yet</span>@endif
                                             </td>
                                             <td class="px-3 py-3 text-right">
                                                 <form method="POST" action="{{ route('meetings.registrations.cancel', [$room->id, $r->id]) }}" data-confirm="Take {{ $r->name }} off the list?" data-confirm-body="Their personal link will stop working." data-confirm-ok="Remove">
@@ -550,7 +550,7 @@
                                                             <div class="mt-1 flex h-8 items-center justify-between rounded-lg px-2 text-xs text-ink-500 ring-1 ring-ink-200"><span x-text="choices(field)[0] ? 'Choose…' : 'No choices yet'"></span><x-lucide-chevron-down class="size-3.5" /></div>
                                                         </template>
                                                         <template x-if="!isChoice(field)">
-                                                            <div class="mt-1 flex items-start rounded-lg px-2 py-1.5 text-xs text-ink-400 ring-1 ring-ink-200" :class="field.type === 'textarea' ? 'h-14' : 'h-8'"><span x-text="field.placeholder || (field.type === 'date' ? 'dd/mm/yyyy' : (field.type === 'url' ? 'https://' : ''))"></span></div>
+                                                            <div class="mt-1 flex items-start rounded-lg px-2 py-1.5 text-xs text-ink-500 ring-1 ring-ink-200" :class="field.type === 'textarea' ? 'h-14' : 'h-8'"><span x-text="field.placeholder || (field.type === 'date' ? 'dd/mm/yyyy' : (field.type === 'url' ? 'https://' : ''))"></span></div>
                                                         </template>
                                                         <p class="mt-1 text-[11px] text-ink-500" x-show="field.help" x-text="field.help"></p>
                                                     </div>

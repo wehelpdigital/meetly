@@ -1,8 +1,10 @@
-{{-- Shared error page: works without a session (no CSRF token, no auth lookups). --}}
+{{-- Shared error page: works without a session (no CSRF token, no auth lookups: the look comes from the lj_theme cookie alone). --}}
+@php($theme = \App\Support\Theme::cookieChoice())
 <!DOCTYPE html>
-<html lang="en-PH" class="h-full">
+<html lang="en-PH" @class(['h-full', 'dark' => $theme === 'dark']) data-theme="{{ $theme }}">
 <head>
     <meta charset="utf-8">
+    <script>(function(){var d=document.documentElement,m=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)");if(d.getAttribute("data-theme")==="system"&&m&&m.matches)d.classList.add("dark");})();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#FFD43B">
@@ -18,7 +20,7 @@
     </header>
     <main class="container-page flex flex-1 items-center py-12">
         <div class="relative mx-auto max-w-xl text-center">
-            <div class="pointer-events-none absolute -top-24 left-1/2 -z-10 size-72 -translate-x-1/2 rounded-full bg-lemon-300/60 blur-3xl"></div>
+            <div class="pointer-events-none absolute -top-24 left-1/2 -z-10 size-72 -translate-x-1/2 rounded-full bg-lemon-300/60 blur-3xl dark:bg-lemon-300/15"></div>
             <p class="text-7xl font-extrabold tracking-tight sm:text-8xl"><span class="text-gradient">{{ $code }}</span></p>
             <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">{{ $title }}</h1>
             <p class="mt-3 text-ink-600">{{ $message }}</p>

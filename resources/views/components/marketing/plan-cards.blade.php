@@ -64,7 +64,7 @@
                 'opacity-60' => ! $plan['active'],
             ])>
                 @if (isset($badges[$key]))
-                    <span class="absolute -top-3 left-6 rounded-full px-3 py-1 text-xs font-extrabold {{ $featured ? 'bg-accent-500 text-white' : 'bg-brand-100 text-brand-800 ring-1 ring-brand-200' }}">{{ $badges[$key] }}</span>
+                    <span class="absolute -top-3 left-6 rounded-full px-3 py-1 text-xs font-extrabold {{ $featured ? 'bg-accent-500 text-ink-950' : 'bg-brand-100 text-brand-800 ring-1 ring-brand-200' }}">{{ $badges[$key] }}</span>
                 @endif
                 <h3 class="text-lg font-extrabold {{ $featured ? 'text-white' : 'text-ink-900' }}">{{ $plan['name'] }}</h3>
                 <p class="mt-1 min-h-10 text-sm {{ $featured ? 'text-ink-300' : 'text-ink-500' }}">{{ $plan['tagline'] ?? '' }}</p>

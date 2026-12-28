@@ -11,7 +11,7 @@
             @forelse ($upcoming as $room)
                 <div class="flex gap-4 border-b border-ink-100 px-4 py-4 last:border-0 sm:px-5" data-room="{{ $room['code'] }}">
                     <div class="grid h-fit w-14 shrink-0 place-items-center rounded-2xl bg-ink-50 py-2 text-center ring-1 ring-ink-100">
-                        <span class="text-[11px] font-bold tracking-wide text-accent-600 uppercase">{{ $room['monthLabel'] }}</span>
+                        <span class="text-[11px] font-bold tracking-wide text-accent-700 uppercase">{{ $room['monthLabel'] }}</span>
                         <span class="text-xl leading-none font-extrabold text-ink-900">{{ $room['dayNumber'] }}</span>
                     </div>
                     <div class="min-w-0 flex-1">
@@ -59,7 +59,7 @@
                                 </p>
                                 <p class="mt-0.5 text-xs text-ink-500">{{ $room['whenLabel'] ?? $room['lastLabel'] }}</p>
                             </div>
-                            <span class="shrink-0 font-mono text-xs text-ink-400">{{ $room['prettyCode'] }}</span>
+                            <span class="shrink-0 font-mono text-xs text-ink-500">{{ $room['prettyCode'] }}</span>
                         </div>
                         <p class="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">@include('meet.partials.room-badges', ['room' => $room])</p>
                         <div class="mt-3 border-t border-ink-100 pt-3">@include('meet.partials.room-actions', ['room' => $room])</div>

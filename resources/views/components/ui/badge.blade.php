@@ -7,7 +7,7 @@
         'amber' => 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
         'red' => 'bg-red-50 text-red-700 ring-1 ring-red-100',
         'gray' => 'bg-ink-100 text-ink-700 ring-1 ring-ink-200',
-        'dark' => 'bg-ink-900 text-white',
+        'dark' => 'bg-ink-900 text-white dark:ring-1 dark:ring-white/20',
     ];
 @endphp
 <span {{ $attributes->merge(['class' => 'badge ' . ($colors[$color] ?? $colors['brand'])]) }}>{{ $slot }}</span>

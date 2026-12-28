@@ -47,7 +47,7 @@
                     <h3 class="text-lg font-extrabold text-ink-900">The old way</h3>
                     <ol class="mt-4 space-y-3 text-sm leading-6 text-ink-600">
                         @foreach (['Install OBS and learn it', 'Set up a virtual camera for the meeting app', 'Route your music and mics with extra software', 'Record in yet another place, then fix the sound'] as $step)
-                            <li class="flex gap-3"><x-lucide-x class="mt-0.5 size-4 shrink-0 text-ink-400" /> {{ $step }}</li>
+                            <li class="flex gap-3"><x-lucide-x class="mt-0.5 size-4 shrink-0 text-ink-500" /> {{ $step }}</li>
                         @endforeach
                     </ol>
                 </div>
@@ -98,17 +98,17 @@
     {{-- Occasion packs --}}
     <section class="py-4 sm:py-8" aria-labelledby="occasions-title">
         <div class="container-page">
-            <div class="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-accent-500 via-accent-600 to-brand-700 px-6 py-12 text-white shadow-lift sm:px-12 sm:py-16">
+            <div class="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-accent-700 via-accent-800 to-brand-800 px-6 py-12 text-white shadow-lift sm:px-12 sm:py-16">
                 <div aria-hidden="true" class="absolute inset-0 -z-10 bg-[radial-gradient(rgb(255_255_255/0.18)_1.5px,transparent_1.5px)] bg-[size:26px_26px] opacity-60"></div>
                 <div class="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
                     <div>
-                        <p class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold tracking-wide uppercase ring-1 ring-white/25"><x-lucide-party-popper class="size-3.5" /> Philippine occasion packs</p>
+                        <p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide uppercase ring-1 ring-white/25"><x-lucide-party-popper class="size-3.5" /> Philippine occasion packs</p>
                         <h2 id="occasions-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">Made for our calendar</h2>
                         <p class="mt-4 text-lg leading-8 text-white/85">Ready-made decor for the dates Filipinos actually celebrate. Turn one on and the whole stage dresses up for the season: frames, falling effects and greetings, in one tap.</p>
                     </div>
                     <ul class="flex flex-wrap gap-2.5">
                         @foreach (['Ber months', 'Simbang Gabi', 'Noche Buena', 'Pasko', 'New Year', 'Three Kings', 'Chinese New Year', 'Black Nazarene', 'Holy Week', 'Easter Sunday', 'Araw ng Kagitingan', 'Labor Day', 'Independence Day', 'National Heroes Day', 'Undas', 'Bonifacio Day', 'Ramadan & Eid'] as $occasion)
-                            <li class="rounded-full bg-white/15 px-3.5 py-2 text-sm font-semibold ring-1 ring-white/25 backdrop-blur">{{ $occasion }}</li>
+                            <li class="rounded-full bg-white/10 px-3.5 py-2 text-sm font-semibold ring-1 ring-white/25 backdrop-blur">{{ $occasion }}</li>
                         @endforeach
                     </ul>
                 </div>

@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\NoIndex;
 use App\Http\Middleware\TouchLastSeen;
 use App\Http\Middleware\VerifyAxisSignature;
+use App\Support\Theme;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -26,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [TouchLastSeen::class]);
         // a meeting's join form inside a frame on another website gets no session cookie, so no CSRF token to check
         $middleware->validateCsrfTokens(except: ['embed/m/*/register']);
+        // light, dark or system (App\Support\Theme): the page's own script reads and writes it
+        $middleware->encryptCookies(except: [Theme::COOKIE]);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })

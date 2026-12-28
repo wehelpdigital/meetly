@@ -29,11 +29,11 @@
                 <h1 class="mt-1 text-2xl leading-tight font-extrabold tracking-tight text-ink-900">{{ $page->title }}</h1>
                 <ul class="mt-5 space-y-3 text-sm text-ink-700">
                     <li class="flex items-center gap-3">
-                        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-(--brand)/10 text-(--brand)"><x-lucide-clock class="size-4" /></span>
+                        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-(--brand)/10 text-(--brand-text) dark:text-(--brand-text-dark)"><x-lucide-clock class="size-4" /></span>
                         {{ $lengthLabel }}
                     </li>
                     <li class="flex items-center gap-3">
-                        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-(--brand)/10 text-(--brand)"><x-lucide-video class="size-4" /></span>
+                        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-(--brand)/10 text-(--brand-text) dark:text-(--brand-text-dark)"><x-lucide-video class="size-4" /></span>
                         Online meeting, link by e-mail
                     </li>
                 </ul>
@@ -48,11 +48,11 @@
                         <button type="button" class="-my-1 rounded-lg px-2 py-1 text-xs font-semibold text-ink-700 hover:bg-white hover:text-ink-900" x-show="step === 'form'" x-on:click="back()">Change</button>
                     </div>
                     <p class="mt-2.5 flex items-start gap-2.5 text-sm font-bold text-ink-900">
-                        <x-lucide-calendar-days class="mt-0.5 size-4 shrink-0 text-(--brand)" />
+                        <x-lucide-calendar-days class="mt-0.5 size-4 shrink-0 text-(--brand-text) dark:text-(--brand-text-dark)" />
                         <span x-text="start && dayLabel(ymd(start))"></span>
                     </p>
                     <p class="mt-1.5 flex items-start gap-2.5 text-sm text-ink-800">
-                        <x-lucide-clock class="mt-0.5 size-4 shrink-0 text-(--brand)" />
+                        <x-lucide-clock class="mt-0.5 size-4 shrink-0 text-(--brand-text) dark:text-(--brand-text-dark)" />
                         <span><span class="font-semibold whitespace-nowrap" x-text="start && rangeLabel(start)"></span> <span class="whitespace-nowrap text-ink-500" x-text="zoneShort(tz)"></span></span>
                     </p>
                     <p class="mt-3 border-t border-(--brand)/15 pt-3 text-xs leading-5 text-ink-600" x-show="tz !== cfg.hostTz">
@@ -91,7 +91,7 @@
                                     <button type="button" class="grid size-9 place-items-center rounded-full text-ink-700 ring-1 ring-ink-200 transition hover:bg-ink-50 hover:ring-ink-300 disabled:opacity-35 disabled:hover:bg-transparent" x-on:click="shift(1)" :disabled="!canNext" aria-label="Next month"><x-lucide-chevron-right class="size-4" /></button>
                                 </div>
                             </div>
-                            <div class="mt-4 grid grid-cols-7 text-center text-[11px] font-bold tracking-wide text-ink-400 uppercase">
+                            <div class="mt-4 grid grid-cols-7 text-center text-[11px] font-bold tracking-wide text-ink-500 uppercase">
                                 <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
                             </div>
                             <div class="mt-2 grid grid-cols-7 gap-y-1.5 transition-opacity" :class="loading && 'pointer-events-none opacity-40'">
@@ -128,7 +128,7 @@
                                 <p class="field-label" id="bk-tz-label">Times are shown in</p>
                                 <button type="button" id="bk-tz" class="group flex w-full items-center gap-3 rounded-xl bg-white px-3.5 py-2.5 text-left text-sm ring-1 ring-ink-200 transition hover:ring-(--brand)/60 focus-visible:ring-2 focus-visible:ring-(--brand) focus-visible:outline-none"
                                     aria-labelledby="bk-tz-label bk-tz" aria-haspopup="dialog" x-on:click="openZones()">
-                                    <x-lucide-globe class="size-4 shrink-0 text-(--brand)" />
+                                    <x-lucide-globe class="size-4 shrink-0 text-(--brand-text) dark:text-(--brand-text-dark)" />
                                     <span class="min-w-0 flex-1 truncate"><span class="font-semibold text-ink-900" x-text="zoneCity(tz)"></span> <span class="text-ink-500" x-text="zoneShort(tz) + ' · ' + nowIn(tz)"></span></span>
                                     <span class="shrink-0 text-xs font-semibold text-ink-500 group-hover:text-ink-900">Change</span>
                                 </button>
@@ -150,12 +150,12 @@
                                         <template x-for="n in 6" :key="n"><div class="h-11 animate-pulse rounded-xl bg-ink-100"></div></template>
                                     </div>
                                     <div class="rounded-xl border border-dashed border-ink-200 px-4 py-8 text-center text-sm text-ink-500" x-show="!loading && !day" x-cloak>
-                                        <x-lucide-calendar-days class="mx-auto mb-2 size-5 text-ink-300" />
+                                        <x-lucide-calendar-days class="mx-auto mb-2 size-5 text-ink-300" aria-hidden="true" />
                                         Pick a day to see its free times.
                                     </div>
                                     <template x-for="group in groups" :key="group.label">
                                         <div class="mb-4 last:mb-0" x-show="!loading">
-                                            <p class="mb-2 text-[11px] font-bold tracking-wide text-ink-400 uppercase" x-show="groups.length > 1" x-text="group.label"></p>
+                                            <p class="mb-2 text-[11px] font-bold tracking-wide text-ink-500 uppercase" x-show="groups.length > 1" x-text="group.label"></p>
                                             <div class="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-1">
                                                 <template x-for="ms in group.times" :key="ms">
                                                     <button type="button" data-slot
@@ -269,7 +269,7 @@
             <div class="-mx-2 mt-4 max-h-[min(26rem,55vh)] overflow-y-auto px-2 pb-6 [mask-image:linear-gradient(to_bottom,#000_calc(100%-2.5rem),transparent)]" role="listbox" aria-label="Time zones">
                 <template x-for="section in zoneSections" :key="section.label">
                     <div class="mb-4 last:mb-0">
-                        <p class="mb-1.5 px-2 text-[11px] font-bold tracking-wide text-ink-400 uppercase" x-text="section.label"></p>
+                        <p class="mb-1.5 px-2 text-[11px] font-bold tracking-wide text-ink-500 uppercase" x-text="section.label"></p>
                         <template x-for="z in section.items" :key="section.label + z.zone">
                             <button type="button" role="option" class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition"
                                 :class="z.zone === tz ? 'bg-(--brand)/10 ring-1 ring-(--brand)/30' : 'hover:bg-ink-50'" :aria-selected="z.zone === tz" :data-zone="z.zone"
@@ -282,7 +282,7 @@
                                     <span class="block text-sm font-semibold text-ink-800" x-text="z.now"></span>
                                     <span class="block text-xs text-ink-500" x-text="z.offset"></span>
                                 </span>
-                                <x-lucide-check class="size-4 shrink-0 text-(--brand)" x-show="z.zone === tz" />
+                                <x-lucide-check class="size-4 shrink-0 text-(--brand-text) dark:text-(--brand-text-dark)" x-show="z.zone === tz" />
                             </button>
                         </template>
                     </div>

@@ -34,7 +34,7 @@
             <h2 id="designs-title" class="mb-3 text-lg font-bold text-ink-900">Your designs</h2>
             @if ($designs->isEmpty())
                 <x-ui.card class="text-center" data-no-designs>
-                    <x-lucide-award class="mx-auto size-10 text-ink-300" />
+                    <x-lucide-award class="mx-auto size-10 text-ink-300" aria-hidden="true" />
                     <p class="mt-3 text-sm text-ink-600">No designs yet. Pick a ready-made one to start: it takes a minute.</p>
                     <x-ui.button class="mt-4" icon="plus" x-data x-on:click="$dispatch('open-modal', 'new-design')">New design</x-ui.button>
                 </x-ui.card>

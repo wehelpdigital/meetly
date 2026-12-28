@@ -30,7 +30,7 @@
     $initials = collect(explode(' ', trim($user->name)))->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
 @endphp
 <!DOCTYPE html>
-<html lang="en-PH" class="h-full bg-cream">
+<html lang="en-PH" @class(['h-full bg-cream', 'dark' => \App\Support\Theme::isDark()]) data-theme="{{ \App\Support\Theme::choice() }}">
 <head>
     @include('partials.head', ['importMap' => $importmap ?? null])
     <x-seo :title="$title" noindex />
@@ -138,7 +138,7 @@
                 @endforeach
                 <form method="POST" action="{{ route('meetings.instant') }}" class="flex justify-center">
                     @csrf
-                    <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-lemon-400 text-ink-950 shadow-pop ring-4 ring-cream" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
+                    <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-lemon-400 text-ink-950 shadow-pop ring-4 ring-(--lj-page)" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
                 </form>
                 @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|cloud.*|billing.*|support.*|bookings.*|contacts.*|products.*|posts.*|certificates.*|decks.*|converter']] as [$label, $route, $icon, $pattern])
                     <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ $isIn($pattern) ? 'text-ink-950' : 'text-ink-500' }}">
@@ -161,6 +161,10 @@
                 <p class="truncate text-sm font-bold text-ink-900">{{ $user->name }}</p>
                 <p class="truncate text-xs text-ink-500">{{ $user->email }}</p>
             </div>
+        </div>
+        <div class="mb-3">
+            <p class="mb-1.5 px-1 text-xs font-bold tracking-wide text-ink-500 uppercase">Appearance</p>
+            <x-ui.theme-picker />
         </div>
         <nav class="grid gap-0.5" aria-label="Account">
             <a href="{{ route('settings.index') }}" class="{{ $accountLink }}"><x-lucide-user class="size-5 text-ink-400" /> Profile & settings</a>

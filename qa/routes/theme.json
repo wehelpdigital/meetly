@@ -1,0 +1,385 @@
+[
+    {
+        "path": "/",
+        "login": null
+    },
+    {
+        "path": "/features",
+        "login": null
+    },
+    {
+        "path": "/live-studio",
+        "login": null
+    },
+    {
+        "path": "/pricing",
+        "login": null
+    },
+    {
+        "path": "/compare",
+        "login": null
+    },
+    {
+        "path": "/use-cases",
+        "login": null
+    },
+    {
+        "path": "/about",
+        "login": null
+    },
+    {
+        "path": "/contact",
+        "login": null
+    },
+    {
+        "path": "/privacy",
+        "login": null
+    },
+    {
+        "path": "/terms",
+        "login": null
+    },
+    {
+        "path": "/refunds",
+        "login": null
+    },
+    {
+        "path": "/login",
+        "login": null
+    },
+    {
+        "path": "/register",
+        "login": null
+    },
+    {
+        "path": "/register?plan=starter",
+        "login": null
+    },
+    {
+        "path": "/forgot-password",
+        "login": null
+    },
+    {
+        "path": "/join",
+        "login": null
+    },
+    {
+        "path": "/no-such-page",
+        "login": null
+    },
+    {
+        "path": "/book/kape-coaching",
+        "login": null
+    },
+    {
+        "path": "/m/small12345/register",
+        "login": null
+    },
+    {
+        "path": "/m/nosuchroom9",
+        "login": null
+    },
+    {
+        "path": "/c",
+        "login": null
+    },
+    {
+        "path": "/dashboard",
+        "login": "demo@meetly.test:password",
+        "name": "demo/dashboard"
+    },
+    {
+        "path": "/meetings",
+        "login": "demo@meetly.test:password",
+        "name": "demo/meetings"
+    },
+    {
+        "path": "/webinars",
+        "login": "demo@meetly.test:password",
+        "name": "demo/webinars"
+    },
+    {
+        "path": "/bookings",
+        "login": "demo@meetly.test:password",
+        "name": "demo/bookings"
+    },
+    {
+        "path": "/recordings",
+        "login": "demo@meetly.test:password",
+        "name": "demo/recordings"
+    },
+    {
+        "path": "/products",
+        "login": "demo@meetly.test:password",
+        "name": "demo/products"
+    },
+    {
+        "path": "/decks",
+        "login": "demo@meetly.test:password",
+        "name": "demo/decks"
+    },
+    {
+        "path": "/posts",
+        "login": "demo@meetly.test:password",
+        "name": "demo/posts"
+    },
+    {
+        "path": "/certificates",
+        "login": "demo@meetly.test:password",
+        "name": "demo/certificates"
+    },
+    {
+        "path": "/billing",
+        "login": "demo@meetly.test:password",
+        "name": "demo/billing"
+    },
+    {
+        "path": "/settings",
+        "login": "demo@meetly.test:password",
+        "name": "demo/settings"
+    },
+    {
+        "path": "/support",
+        "login": "demo@meetly.test:password",
+        "name": "demo/support"
+    },
+    {
+        "path": "/dashboard",
+        "login": "starter@meetly.test:password",
+        "name": "starter/dashboard"
+    },
+    {
+        "path": "/meetings",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings"
+    },
+    {
+        "path": "/webinars",
+        "login": "starter@meetly.test:password",
+        "name": "starter/webinars"
+    },
+    {
+        "path": "/meetings/3",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings/3"
+    },
+    {
+        "path": "/meetings/3#people",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings/3#people"
+    },
+    {
+        "path": "/meetings/3#form",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings/3#form"
+    },
+    {
+        "path": "/meetings/3#emails",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings/3#emails"
+    },
+    {
+        "path": "/meetings/3#certificates",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings/3#certificates"
+    },
+    {
+        "path": "/meetings/3#polls",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings/3#polls"
+    },
+    {
+        "path": "/meetings/3#share",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings/3#share"
+    },
+    {
+        "path": "/meetings/3#webhook",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings/3#webhook"
+    },
+    {
+        "path": "/meetings/3#files",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings/3#files"
+    },
+    {
+        "path": "/meetings/4",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings/4"
+    },
+    {
+        "path": "/meetings/3?frame=1&step=form",
+        "login": "starter@meetly.test:password",
+        "name": "starter/meetings/3?frame=1&step=form"
+    },
+    {
+        "path": "/bookings",
+        "login": "starter@meetly.test:password",
+        "name": "starter/bookings"
+    },
+    {
+        "path": "/bookings/pages/create",
+        "login": "starter@meetly.test:password",
+        "name": "starter/bookings/pages/create"
+    },
+    {
+        "path": "/bookings/pages/1/edit",
+        "login": "starter@meetly.test:password",
+        "name": "starter/bookings/pages/1/edit"
+    },
+    {
+        "path": "/recordings",
+        "login": "starter@meetly.test:password",
+        "name": "starter/recordings"
+    },
+    {
+        "path": "/recordings/1",
+        "login": "starter@meetly.test:password",
+        "name": "starter/recordings/1"
+    },
+    {
+        "path": "/products",
+        "login": "starter@meetly.test:password",
+        "name": "starter/products"
+    },
+    {
+        "path": "/products/reports",
+        "login": "starter@meetly.test:password",
+        "name": "starter/products/reports"
+    },
+    {
+        "path": "/decks",
+        "login": "starter@meetly.test:password",
+        "name": "starter/decks"
+    },
+    {
+        "path": "/posts",
+        "login": "starter@meetly.test:password",
+        "name": "starter/posts"
+    },
+    {
+        "path": "/certificates",
+        "login": "starter@meetly.test:password",
+        "name": "starter/certificates"
+    },
+    {
+        "path": "/billing",
+        "login": "starter@meetly.test:password",
+        "name": "starter/billing"
+    },
+    {
+        "path": "/settings",
+        "login": "starter@meetly.test:password",
+        "name": "starter/settings"
+    },
+    {
+        "path": "/settings#appearance",
+        "login": "starter@meetly.test:password",
+        "name": "starter/settings#appearance"
+    },
+    {
+        "path": "/settings#password",
+        "login": "starter@meetly.test:password",
+        "name": "starter/settings#password"
+    },
+    {
+        "path": "/settings#security",
+        "login": "starter@meetly.test:password",
+        "name": "starter/settings#security"
+    },
+    {
+        "path": "/settings#brand",
+        "login": "starter@meetly.test:password",
+        "name": "starter/settings#brand"
+    },
+    {
+        "path": "/settings#chat",
+        "login": "starter@meetly.test:password",
+        "name": "starter/settings#chat"
+    },
+    {
+        "path": "/settings#recordings",
+        "login": "starter@meetly.test:password",
+        "name": "starter/settings#recordings"
+    },
+    {
+        "path": "/settings#delete",
+        "login": "starter@meetly.test:password",
+        "name": "starter/settings#delete"
+    },
+    {
+        "path": "/settings/streaming",
+        "login": "starter@meetly.test:password",
+        "name": "starter/settings/streaming"
+    },
+    {
+        "path": "/support",
+        "login": "starter@meetly.test:password",
+        "name": "starter/support"
+    },
+    {
+        "path": "/editor",
+        "login": "starter@meetly.test:password",
+        "name": "starter/editor"
+    },
+    {
+        "path": "/converter",
+        "login": "starter@meetly.test:password"
+    },
+    {
+        "path": "/join",
+        "login": "starter@meetly.test:password",
+        "name": "starter/join"
+    },
+    {
+        "path": "/admin",
+        "login": "admin@meetly.test:password",
+        "name": "admin/admin"
+    },
+    {
+        "path": "/admin/clients",
+        "login": "admin@meetly.test:password",
+        "name": "admin/admin/clients"
+    },
+    {
+        "path": "/admin/clients/2",
+        "login": "admin@meetly.test:password",
+        "name": "admin/admin/clients/2"
+    },
+    {
+        "path": "/admin/orders",
+        "login": "admin@meetly.test:password",
+        "name": "admin/admin/orders"
+    },
+    {
+        "path": "/admin/sales",
+        "login": "admin@meetly.test:password",
+        "name": "admin/admin/sales"
+    },
+    {
+        "path": "/admin/subscriptions",
+        "login": "admin@meetly.test:password",
+        "name": "admin/admin/subscriptions"
+    },
+    {
+        "path": "/admin/tickets",
+        "login": "admin@meetly.test:password",
+        "name": "admin/admin/tickets"
+    },
+    {
+        "path": "/admin/audit",
+        "login": "admin@meetly.test:password",
+        "name": "admin/admin/audit"
+    },
+    {
+        "path": "/admin/admins",
+        "login": "admin@meetly.test:password",
+        "name": "admin/admin/admins"
+    },
+    {
+        "path": "/admin/cloud",
+        "login": "admin@meetly.test:password",
+        "name": "admin/admin/cloud"
+    }
+]
