@@ -324,6 +324,10 @@
         "name": "starter/editor"
     },
     {
+        "path": "/converter",
+        "login": "starter@meetly.test:password"
+    },
+    {
         "path": "/join",
         "login": "starter@meetly.test:password",
         "name": "starter/join"
