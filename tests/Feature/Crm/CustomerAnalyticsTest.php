@@ -200,6 +200,13 @@ class CustomerAnalyticsTest extends TestCase
             ->assertSee('Vlog Camera Kit');
     }
 
+    public function test_a_product_kept_without_its_id_joins_the_same_product(): void
+    {
+        $this->did($this->cara, $this->webinar, 'clicked_product', '2026-12-22 19:20', ['data' => ['product' => 'Vlog Camera Kit']]);
+
+        $this->assertSame([['people' => 2, 'name' => 'Vlog Camera Kit', 'clicks' => 2, 'codes' => 1]], $this->report()['products']['rows']);
+    }
+
     public function test_filters_narrow_by_period_tag_meeting_and_source(): void
     {
         $vip = CrmTag::factory()->create(['user_id' => $this->owner->id, 'name' => 'VIP']);

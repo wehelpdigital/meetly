@@ -50,8 +50,9 @@
         </div>
     </div>
     <div class="relative mt-2 ml-10 h-4 text-[11px] text-ink-500" aria-hidden="true">
-        @foreach ($t['ticks'] as $tick)
-            <span class="absolute -translate-x-1/2 whitespace-nowrap" style="left: {{ $tick['at'] }}%">{{ $tick['label'] }}</span>
+        @foreach ($t['ticks'] as $i => $tick)
+            {{-- every other time on a phone, so they don't run together --}}
+            <span class="absolute -translate-x-1/2 whitespace-nowrap {{ $i % 2 && count($t['ticks']) > 4 ? 'max-sm:hidden' : '' }}" style="left: {{ $tick['at'] }}%">{{ $tick['label'] }}</span>
         @endforeach
     </div>
     {{ $slot }}

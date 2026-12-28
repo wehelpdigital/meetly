@@ -101,7 +101,7 @@
                                                 <li class="flex items-start gap-2 text-sm text-ink-700">
                                                     <x-dynamic-component :component="'lucide-' . $line['icon']" class="mt-0.5 size-4 shrink-0 text-ink-400" />
                                                     <span class="min-w-0 flex-1">{{ $line['text'] }}</span>
-                                                    <span class="hidden shrink-0 text-xs text-ink-400 sm:block">{{ $line['at'] }}</span>
+                                                    <span class="hidden shrink-0 text-xs text-ink-500 sm:block">{{ $line['at'] }}</span>
                                                 </li>
                                             @endforeach
                                         </ol>

@@ -27,8 +27,8 @@
             @endif
         </div>
 
-        <div class="px-5 pt-9 pb-4">
-            <p class="mb-2 text-sm font-semibold text-ink-800">In at once, on average <span class="font-normal text-ink-500">· at most {{ rtrim(rtrim(number_format($t['peak'], 1), '0'), '.') }}</span></p>
+        <div class="px-5 pt-5 pb-4">
+            <p class="mb-8 text-sm font-semibold text-ink-800">In at once, on average <span class="font-normal text-ink-500">· at most {{ rtrim(rtrim(number_format($t['peak'], 1), '0'), '.') }}</span></p>
             <x-crm.audience :timeline="$t" height="h-32" />
         </div>
 
@@ -71,7 +71,7 @@
                     <div class="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]" aria-hidden="true">
                         <span></span>
                         <div class="relative h-4 text-[11px] text-ink-500">
-                            @foreach ($t['ticks'] as $tick)
+                            @foreach ($t['ticks'] as $i => $tick)
                                 <span class="absolute -translate-x-1/2 whitespace-nowrap" style="left: {{ $tick['at'] }}%">{{ $tick['label'] }}</span>
                             @endforeach
                         </div>

@@ -470,6 +470,15 @@ final class CustomerAnalytics
             $rows[$key][$e->kind === 'typed_code' ? 'codes' : 'clicks']++;
             $rows[$key]['people'][(int) $e->contact_id] = true;
         }
+        // a product named the same without its id (from before ids were kept) joins the one with its id
+        foreach ($rows as $key => $r) {
+            if (str_starts_with($key, 'name:') && ($same = array_key_first(array_filter($rows, fn (array $o, string $k) => str_starts_with($k, 'id:') && mb_strtolower($o['name']) === substr($key, 5), ARRAY_FILTER_USE_BOTH)))) {
+                $rows[$same]['clicks'] += $r['clicks'];
+                $rows[$same]['codes'] += $r['codes'];
+                $rows[$same]['people'] += $r['people'];
+                unset($rows[$key]);
+            }
+        }
         $rows = array_map(fn (array $r) => ['people' => count($r['people'])] + $r, array_values($rows));
         usort($rows, fn (array $a, array $b) => ($b['clicks'] + $b['codes']) <=> ($a['clicks'] + $a['codes']) ?: strcmp($a['name'], $b['name']));
         $rows = array_slice($rows, 0, self::TOP);
