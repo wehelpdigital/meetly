@@ -2927,31 +2927,37 @@
         g.fillStyle = 'rgba(28,29,22,.72)';
         roundRect(g, x, y, bw, bh, bh / 2);
         g.fill();
-        // the mark: a lemon-to-leaf gradient squircle with a citrus glow and a juice drop holding a lemon slice, in its own 64-unit box
+        // the mark: a lemon-yellow squircle with a lemon slice, in its own 64-unit box
         const ix = x + pad, iy = y + (bh - ic) / 2;
         g.save();
         g.translate(ix, iy);
         g.scale(ic / 64, ic / 64);
-        const tile = g.createLinearGradient(6, 2, 58, 62);
-        tile.addColorStop(0, '#FFD43B');
-        tile.addColorStop(0.5, '#A9E34B');
-        tile.addColorStop(1, '#2B8A3E');
-        g.fillStyle = tile;
+        const gr = g.createLinearGradient(8, 4, 56, 60);
+        gr.addColorStop(0, '#FFE45C');
+        gr.addColorStop(0.6, '#FFD43B');
+        gr.addColorStop(1, '#FCC419');
+        g.fillStyle = gr;
         roundRect(g, 0, 0, 64, 64, 18);
         g.fill();
-        const glow = g.createRadialGradient(4, 2, 0, 4, 2, 36);
-        glow.addColorStop(0, 'rgba(255,169,77,.85)');
-        glow.addColorStop(1, 'rgba(255,169,77,0)');
-        g.fillStyle = glow;
-        roundRect(g, 0, 0, 64, 64, 18);
-        g.fill();
-        g.fillStyle = '#FFFDF5';
-        g.fill(new Path2D('M32 8C28.2 13.4 15 28.3 15 40a17 17 0 0 0 34 0C49 28.3 35.8 13.4 32 8Z'));
-        const slice = g.createLinearGradient(22, 30, 42, 54);
-        slice.addColorStop(0, '#FFE066');
-        slice.addColorStop(1, '#94D82D');
-        g.fillStyle = slice;
-        g.fill(new Path2D('M32.5 39.13L33.86 28.02A11.2 11.2 0 0 1 41.44 32.39ZM33 40L43.31 35.62A11.2 11.2 0 0 1 43.31 44.38ZM32.5 40.87L41.44 47.61A11.2 11.2 0 0 1 33.86 51.98ZM31.5 40.87L30.14 51.98A11.2 11.2 0 0 1 22.56 47.61ZM31 40L20.69 44.38A11.2 11.2 0 0 1 20.69 35.62ZM31.5 39.13L22.56 32.39A11.2 11.2 0 0 1 30.14 28.02Z'));
+        const disc = (r, c) => {
+            g.fillStyle = c;
+            g.beginPath();
+            g.arc(32, 32, r, 0, Math.PI * 2);
+            g.fill();
+        };
+        disc(21.5, '#F59F00');
+        disc(19.5, '#FFFDF0');
+        disc(16.2, '#FFDD57');
+        g.strokeStyle = '#FFFDF0';
+        g.lineWidth = 2.7;
+        g.lineCap = 'round';
+        g.beginPath();
+        for (const [ex, ey] of [[32, 16.2], [45.7, 39.9], [18.3, 39.9], [45.7, 24.1], [18.3, 24.1], [32, 47.8]]) {
+            g.moveTo(32, 32);
+            g.lineTo(ex, ey);
+        }
+        g.stroke();
+        disc(2.9, '#FFFDF0');
         g.restore();
         g.fillStyle = '#ffffff';
         g.textAlign = 'left';

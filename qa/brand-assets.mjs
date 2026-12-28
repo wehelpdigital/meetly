@@ -4,7 +4,7 @@
  *   favicon.svg, favicon.ico (16, 32 and 48 px PNGs in one ICO), brand/lemonjuice-mark-192.png and -512.png,
  *   brand/lemonjuice-maskable-512.png (full bleed, the slice inside the safe zone), brand/apple-touch-icon.png,
  *   brand/lemonjuice-logo.png and -logo-white.png (mark + wordmark, 2x, for e-mails) and brand/og-image.png (1200 × 630).
- * The mark: a lemon-to-leaf gradient squircle with a citrus glow, and a juice drop holding a lemon slice cut out of it.
+ * The mark: a lemon-yellow squircle with a lemon slice.
  * The wordmark is set in Outfit, loaded from Bunny Fonts, so the machine needs the internet.
  *
  * The Windows Streamer keeps its own icon (resources/streamer/app.ico, used by resources/streamer/build.ps1): it is
@@ -21,8 +21,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pub = (p) => path.join(root, 'public', p);
 const mark = fs.readFileSync(pub('brand/lemonjuice-mark.svg'), 'utf8');
 const sized = (svg, size) => svg.replace('<svg ', `<svg width="${size}" height="${size}" `);
-/** The drop and slice alone (no squircle or glow, gradients kept), for icons that sit on a full gradient square. */
-const inner = mark.replace(/<rect[^>]*\/>/g, '');
+/** The slice alone (no squircle), for icons that sit on a full yellow square. */
+const inner = mark.replace(/<rect[^>]*\/>/, '').replace(/<defs>[\s\S]*?<\/defs>/, '');
 const font = '<link rel="stylesheet" href="https://fonts.bunny.net/css?family=outfit:600,800">';
 
 const browser = await chromium.launch(process.env.QA_CHROME ? { executablePath: process.env.QA_CHROME } : {});
@@ -72,11 +72,11 @@ write('favicon.svg', mark);
 write('brand/lemonjuice-mark-192.png', await shot(sized(mark, 192), 192, 192));
 write('brand/lemonjuice-mark-512.png', await shot(sized(mark, 512), 512, 512));
 
-// full-bleed icons: the tile's gradient and glow to the edges, the drop small enough for any mask (maskable safe zone: the middle 80%)
-const bleed = (size, k) => `<div style="width:${size}px;height:${size}px;background:radial-gradient(circle at 6% 3%,rgb(255 169 77/.85),rgb(255 169 77/0) 56%),linear-gradient(131deg,#FFD43B,#A9E34B 50%,#2B8A3E);display:grid;place-items:center">`
-    + `<svg width="${Math.round(size * k)}" height="${Math.round(size * k)}" viewBox="4 5 56 56">${inner.replace(/^<svg[^>]*>|<\/svg>\s*$/g, '')}</svg></div>`;
-write('brand/lemonjuice-maskable-512.png', await shot(bleed(512, 0.72), 512, 512, 1, false));
-write('brand/apple-touch-icon.png', await shot(bleed(180, 0.8), 180, 180, 1, false));
+// full-bleed icons: yellow to the edges, the slice small enough for any mask (maskable safe zone: the middle 80%)
+const bleed = (size, k) => `<div style="width:${size}px;height:${size}px;background:linear-gradient(160deg,#FFE45C,#FFD43B 60%,#FCC419);display:grid;place-items:center">`
+    + `<svg width="${Math.round(size * k)}" height="${Math.round(size * k)}" viewBox="4 4 56 56">${inner.replace(/^<svg[^>]*>|<\/svg>\s*$/g, '')}</svg></div>`;
+write('brand/lemonjuice-maskable-512.png', await shot(bleed(512, 0.7), 512, 512, 1, false));
+write('brand/apple-touch-icon.png', await shot(bleed(180, 0.86), 180, 180, 1, false));
 
 // the logo for e-mails: mark + wordmark, twice the size it is shown at (256 × 48)
 const logo = (text, io) => `<div style="display:inline-flex;align-items:center;gap:9px;padding:4px 2px;font:800 30px/1 Outfit,sans-serif;letter-spacing:-0.035em">`
