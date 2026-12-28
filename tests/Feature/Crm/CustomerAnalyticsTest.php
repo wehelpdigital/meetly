@@ -310,6 +310,17 @@ class CustomerAnalyticsTest extends TestCase
             ->assertDontSee('Fiona Free');
     }
 
+    public function test_the_side_menu_lights_contacts_on_the_analytics_tab_without_an_entry_of_its_own(): void
+    {
+        $html = $this->actingAs($this->owner)->get(route('contacts.analytics'))->assertOk()->getContent();
+        preg_match_all('#<nav[^>]*aria-label="(?:App|Account)"[^>]*>(.*?)</nav>#s', $html, $menus);
+
+        // the side menu, the phone's bottom bar and the account menu
+        $this->assertCount(3, $menus[1]);
+        $this->assertMatchesRegularExpression('#href="'.preg_quote(route('contacts.index'), '#').'"[^>]*aria-current="page"#', $menus[1][0]);
+        $this->assertStringNotContainsString(route('contacts.analytics'), implode('', $menus[1]));
+    }
+
     public function test_an_owner_only_sees_their_own_contacts_tags_and_meetings(): void
     {
         $other = User::factory()->onPlan('starter')->create();
