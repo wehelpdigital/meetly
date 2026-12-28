@@ -236,7 +236,7 @@
                 <p class="mt-1 text-sm text-ink-600">We POST each booking (and cancellation, and when they join) to your app as JSON.</p>
                 <div class="mt-3">
                     <label for="bp-webhook" class="field-label">URL <span class="font-normal text-ink-500">(optional)</span></label>
-                    <input id="bp-webhook" name="webhookUrl" type="url" class="field font-mono text-xs" maxlength="500" x-model="webhook" placeholder="https://hooks.example.com/meetly">
+                    <input id="bp-webhook" name="webhookUrl" type="url" class="field font-mono text-xs" maxlength="500" x-model="webhook" placeholder="https://hooks.example.com/lemonjuice">
                 </div>
                 @if ($page->webhookSecret)
                     <div class="mt-3">

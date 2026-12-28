@@ -756,7 +756,7 @@
                         @csrf @method('PUT')
                         <div>
                             <label for="wh-url" class="field-label">Webhook URL</label>
-                            <input id="wh-url" name="webhookUrl" type="url" class="field font-mono text-sm" maxlength="500" value="{{ old('webhookUrl', $room->webhookUrl) }}" placeholder="https://hooks.example.com/meetly">
+                            <input id="wh-url" name="webhookUrl" type="url" class="field font-mono text-sm" maxlength="500" value="{{ old('webhookUrl', $room->webhookUrl) }}" placeholder="https://hooks.example.com/lemonjuice">
                             @if ($hookErrors->first('webhookUrl'))<p class="field-error">{{ $hookErrors->first('webhookUrl') }}</p>@endif
                             <p class="field-hint">Public https only. Leave it empty and save to stop sending.</p>
                         </div>
