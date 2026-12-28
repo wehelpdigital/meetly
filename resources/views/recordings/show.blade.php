@@ -166,6 +166,9 @@
             <template x-if="rec.state === 'local'">
                 <a :href="rec.routes.edit" class="btn btn-light btn-sm hidden sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit video</a>
             </template>
+            <template x-if="rec.state === 'local'">
+                <a :href="rec.routes.convert" class="btn btn-light btn-sm" title="Make a smaller copy, or save it in another format (the video converter)" data-make-smaller><x-lucide-shrink class="size-4" /> Make smaller</a>
+            </template>
             <template x-if="rec.download">
                 <a :href="rec.download.url" class="btn btn-primary btn-sm"><x-lucide-download class="size-4" /> Download <span class="font-normal opacity-80" x-text="'(' + rec.download.size + ')'"></span></a>
             </template>

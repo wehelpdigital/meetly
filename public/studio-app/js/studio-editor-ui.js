@@ -137,7 +137,7 @@
     function build() {
         $('ed').innerHTML = '<header class="ed-top"><a class="ed-back" href="' + esc(C.routes.back) + '" title="Back to Recordings">' + ic('arrow-left') + '<span>Recordings</span></a>'
             + '<input id="edName" class="ed-name" maxlength="120" aria-label="Name of the video" spellcheck="false"><span id="edSaved" class="ed-saved" role="status"></span><span class="sp"></span>'
-            + btn('edUndo', 'undo-2', '', 'Undo (Ctrl Z)') + btn('edRedo', 'redo-2', '', 'Redo (Ctrl Y)') + btn('edNew', 'folder-open', 'Open', 'Open another video or edit') + btn('edHelp', 'circle-question-mark', 'Help', 'How it works, and the keys')
+            + btn('edUndo', 'undo-2', '', 'Undo (Ctrl Z)') + btn('edRedo', 'redo-2', '', 'Redo (Ctrl Y)') + btn('edNew', 'folder-open', 'Open', 'Open another video or edit') + btn('edConvert', 'file-video', 'Convert', 'Convert & optimize: make a video on this computer smaller, or save it in another format') + btn('edHelp', 'circle-question-mark', 'Help', 'How it works, and the keys')
             + btn('edExport', 'download', 'Save video', 'Make the finished video', 'ed-btn is-main') + '</header>'
             + '<div class="ed-main"><nav class="ed-tabs" role="tablist" aria-label="Things to add">' + Object.entries(P.TABS).map(([k, [l, i]]) => '<button type="button" role="tab" data-tab="' + k + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '</nav>'
             + '<aside class="ed-panel" id="edPanel" aria-label="Things to add"></aside>'
@@ -160,6 +160,7 @@
         click('edRedo', () => E.redo());
         click('edHelp', help);
         click('edNew', () => start(true));
+        click('edConvert', () => Studio.Convert.open());
         click('edExport', () => exporting());
         click('edPlay', () => E.toggle());
         click('edBack', () => E.step(-1));
@@ -591,7 +592,8 @@
             + (no ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(no) + '</span></p>' : '')
             + (one ? '<div class="one">' + ic('clapperboard') + '<span><b>' + esc(one.title) + '</b><small>' + esc([one.date, one.duration].filter(Boolean).join(' · ')) + '</small></span><button type="button" class="ed-btn is-main" data-s="rec" data-id="' + one.id + '">Edit this recording</button></div>' : '')
             + '<div class="cards"><button type="button" class="card' + (one ? '' : ' is-main') + '" data-s="file">' + ic('folder-open') + '<b>Open a video</b><small>Any MP4, MOV or WebM on this computer. You can drop it here too.</small></button>'
-            + '<button type="button" class="card" data-s="blank">' + ic('square-plus') + '<b>Start empty</b><small>From photos, clips, titles and music</small></button></div>'
+            + '<button type="button" class="card" data-s="blank">' + ic('square-plus') + '<b>Start empty</b><small>From photos, clips, titles and music</small></button>'
+            + '<button type="button" class="card" data-s="convert">' + ic('file-video') + '<b>Convert &amp; optimize</b><small>Make a video smaller, or save it as MP4, WebM, MOV or only its sound</small></button></div>'
             + (projects.length ? '<h2>Go on with an edit</h2><div class="list">' + projects.slice(0, 24).map((p) => '<div class="row"><button type="button" data-s="project" data-id="' + esc(p.id) + '"><i' + (p.thumb ? ' style="background-image:url(&quot;' + esc(p.thumb) + '&quot;)"' : '') + '>' + (p.thumb ? '' : ic('film')) + '</i><span><b>' + esc(p.name) + '</b><small>' + Studio.time(p.seconds || 0) + ' · ' + esc(new Date(p.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })) + '</small></span></button><button type="button" class="del" data-s="forget" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '" title="Delete this edit" aria-label="Delete ' + esc(p.name) + '">' + ic('trash-2') + '</button></div>').join('') + '</div><p class="ed-hint">Edits are kept in this browser, on this computer only.</p>' : '')
             + (recs.length ? '<h2>Your recordings</h2><div class="list">' + recs.map((r) => '<div class="row"><button type="button" data-s="rec" data-id="' + r.id + '"><i>' + ic('clapperboard') + '</i><span><b>' + esc(r.title) + '</b><small>' + esc([r.date, r.duration].filter(Boolean).join(' · ')) + (kept.has(r.id) ? ' · on this computer' : '') + '</small></span></button></div>').join('') + '</div>' : '') + '</div>';
         el.scrollTop = 0;
@@ -610,6 +612,7 @@
                 opened();
                 return P.show('media');
             }
+            if (k === 'convert') return Studio.Convert.open();
             if (k === 'rec') return openRecording([one, ...recs].find((r) => r && String(r.id) === id));
             if (k === 'project') return openProject(id);
             if (k === 'forget' && (await ui.confirm({ title: 'Delete the edit “' + b.getAttribute('data-name') + '”?', body: 'Only the edit goes. Your videos and the ones you saved stay on your computer.', ok: 'Delete', danger: true }))) {
@@ -717,6 +720,7 @@
     ui.exportEnv = env;
     ui.fileName = fileName;
     ui.folderNow = savedFolder;
+    ui.chooseFolder = chooseFolder;
 
     /** Take a picture: the finished video's picture at the playhead (its layers, filters and effects), into the folder. */
     async function picture() {
@@ -744,22 +748,57 @@
         if (no) return ui.dialog('<h2>Not in this browser</h2><p>' + esc(no) + '</p><p>Your edit stays here. To go on in another browser, start again there with the same video.</p><div class="ed-acts"><button type="button" class="ed-btn is-main" data-close>OK</button></div>');
         await savedFolder();
         const sizes = X.sizes(st.p.width, st.p.height), range = st.range;
-        const o = Object.assign({ size: 0, quality: 'good', cloud: false }, JSON.parse(localStorage.getItem('meetly.editor.save') || '{}'), { size: 0, part: !!(part && range) });
+        // quality: a key of X.QUALITY, or 'fit' (at most fitMb MB); format: a key of X.FORMATS
+        const o = Object.assign({ size: 0, quality: 'good', format: 'mp4', fitMb: 25, cloud: false }, JSON.parse(localStorage.getItem('meetly.editor.save') || '{}'), { size: 0, part: !!(part && range) });
+        if (!X.QUALITY[o.quality] && o.quality !== 'fit') o.quality = 'good';
+        if (!X.FORMATS[o.format]) o.format = 'mp4';
+        o.fitMb = Math.max(1, Math.round(Number(o.fitMb) || 25));
         let stopper = null, busy = false;
         await ui.dialog('<div id="edSaveBox"></div>', (d, close) => {
             const box = d.querySelector('#edSaveBox');
             const span = () => (o.part && st.range ? st.range : { a: 0, b: E.length() });
+            /** Fit under a size: the bitrates, or null when it is too long for that size. */
+            const fitting = () => (o.quality === 'fit' ? X.fit(o.fitMb, span().b - span().a, Studio.Sound.any(st.p)) : null);
+            const fitNote = () => {
+                const fit = fitting(), s = sizes[o.size];
+                if (!fit) return '<p class="ed-warn">' + ic('triangle-alert') + '<span>This is too long to fit in ' + o.fitMb + ' MB. Choose a bigger size, or save only a marked part.</span></p>';
+                if (X.clear(fit.video, s.w, s.h, st.p.fps)) return '';
+                const better = sizes.find((z) => X.clear(fit.video, z.w, z.h, st.p.fps));
+                return '<p class="ed-hint">' + ic('info') + '<span>In ' + o.fitMb + ' MB the picture may look soft at ' + X.sizeName(s.w, s.h) + '.' + (better ? ' At <b>' + X.sizeName(better.w, better.h) + '</b> (Size, above) it stays clearer.' : ' A shorter part stays clearer.') + '</span></p>';
+            };
+            const hint = () => {
+                const r = span(), s = sizes[o.size];
+                return 'A new ' + X.FORMATS[o.format].label + ' is made (' + (o.quality === 'fit' ? 'at most ' + o.fitMb + ' MB' : 'about ' + Studio.bytes(X.bytes(s.w, s.h, st.p.fps, o.quality, r.b - r.a))) + '); your original stays as it is. Keep this tab open until it is done.';
+            };
+            /** After the MB were typed: the words and the Save button, without drawing the window again. */
+            const fitChanged = () => {
+                const n = box.querySelector('#edFitNote'), h = box.querySelector('#edSaveHint'), go = box.querySelector('[data-a="go"]'), chip = box.querySelector('[data-g="quality"] [data-v="fit"] small');
+                if (n) n.innerHTML = fitNote();
+                if (h) h.textContent = hint();
+                if (go) go.disabled = o.quality === 'fit' && !fitting();
+                if (chip) chip.textContent = 'at most ' + o.fitMb + ' MB';
+                box.querySelectorAll('[data-g="fitMb"] [data-v]').forEach((b) => b.classList.toggle('is-on', Number(b.getAttribute('data-v')) === o.fitMb));
+            };
             const form = () => {
-                const r = span(), s = sizes[o.size], bytes = X.bytes(s.w, s.h, st.p.fps, o.quality, r.b - r.a);
+                const r = span(), s = sizes[o.size];
                 box.innerHTML = '<h2>Save the video</h2><label class="ed-row">Name<input class="ed-in" id="edOut" maxlength="120" value="' + esc(o.name || fileName()) + '"></label>'
                     + (range ? '<div class="ed-seg" data-g="part"><button type="button" data-v="" class="' + (o.part ? '' : 'is-on') + '">The whole video (' + Studio.time(E.length()) + ')</button><button type="button" data-v="1" class="' + (o.part ? 'is-on' : '') + '">Only the marked part (' + Studio.time(range.b - range.a) + ')</button></div>' : '')
                     + '<h3>Size</h3><div class="ed-seg" data-g="size">' + sizes.map((z, i) => '<button type="button" data-v="' + i + '" class="' + (o.size === i ? 'is-on' : '') + '">' + X.sizeName(z.w, z.h) + '<small>' + z.w + ' × ' + z.h + '</small></button>').join('') + '</div>'
-                    + '<h3>Quality</h3><div class="ed-seg" data-g="quality">' + Object.entries(X.QUALITY).map(([k, q]) => '<button type="button" data-v="' + k + '" class="' + (o.quality === k ? 'is-on' : '') + '">' + q.label + '<small>about ' + Studio.bytes(X.bytes(s.w, s.h, st.p.fps, k, r.b - r.a)) + '</small></button>').join('') + '</div>'
+                    + '<h3>File size</h3><div class="ed-seg" data-g="quality">' + ['best', 'good', 'small'].map((k) => '<button type="button" data-v="' + k + '" class="' + (o.quality === k ? 'is-on' : '') + '">' + X.QUALITY[k].label + '<small>about ' + Studio.bytes(X.bytes(s.w, s.h, st.p.fps, k, r.b - r.a)) + '</small></button>').join('')
+                    + '<button type="button" data-v="fit" class="' + (o.quality === 'fit' ? 'is-on' : '') + '">Fit under a size<small>at most ' + o.fitMb + ' MB</small></button></div>'
+                    + (o.quality === 'fit' ? '<div class="ed-chips ed-fit" data-g="fitMb">' + X.FIT_SIZES.map((mb) => '<button type="button" data-v="' + mb + '" class="' + (o.fitMb === mb ? 'is-on' : '') + '">' + mb + ' MB</button>').join('')
+                        + '<label>At most <input type="number" class="ed-in" id="edFitMb" min="1" max="20000" step="1" value="' + o.fitMb + '" aria-label="At most this many MB"> MB</label></div><div id="edFitNote">' + fitNote() + '</div>' : '')
+                    + '<h3>Format</h3><div class="ed-seg" data-g="format">' + Object.entries(X.FORMATS).map(([k, f]) => '<button type="button" data-v="' + k + '" class="' + (o.format === k ? 'is-on' : '') + '">' + f.label + '<small>' + esc(f.hint) + '</small></button>').join('') + '</div>'
                     + '<h3>Where</h3><div class="ed-where">' + ic('folder') + '<span>' + (folder ? 'The folder “<b>' + esc(folder.name) + '</b>”' : 'Your <b>Downloads</b>') + '</span>' + (canFolder ? '<button type="button" class="ed-btn is-small" data-a="folder">' + (folder ? 'Another folder' : 'Choose a folder') + '</button>' : '') + '</div>'
                     + (C.drive ? '<label class="ed-check"><input type="checkbox" id="edCloud"' + (o.cloud ? ' checked' : '') + '> Put a copy in my ' + esc(C.drive.name) + ' too</label>' : '')
-                    + '<p class="ed-hint">A new MP4 is made (about ' + Studio.bytes(bytes) + '); your original stays as it is. Keep this tab open until it is done.</p>'
+                    + '<p class="ed-hint" id="edSaveHint">' + esc(hint()) + '</p>'
                     + (C.watermark ? '<p class="ed-hint" data-mark>' + ic('info') + '<span>On the ' + esc(C.plan) + ' plan, saved videos carry a small “Made with LemonJuice” mark.' + (C.routes.upgrade ? ' <a href="' + esc(C.routes.upgrade) + '" target="_blank" rel="noopener">Upgrade to remove it</a>.' : '') + '</span></p>' : '')
-                    + '<div class="ed-acts"><button type="button" class="ed-btn" data-a="sound" title="An M4A with only the sound">' + ic('audio-lines') + 'Only the sound</button><button type="button" class="ed-btn" data-a="parts" title="Auto cut: parts for Shorts, Reels or TikTok, cut at pauses, with your bumper before and after each">' + ic('scissors-line-dashed') + 'In parts</button><button type="button" class="ed-btn" data-a="aiclips" title="AI clips: the AI picks the best moments for Shorts, Reels or TikTok, each saved tall with your bumpers">' + ic('sparkles') + 'AI clips</button><span class="sp"></span><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-a="go" autofocus>' + ic('download') + 'Save video</button></div>';
+                    + '<div class="ed-acts"><button type="button" class="ed-btn" data-a="sound" title="An M4A with only the sound">' + ic('audio-lines') + 'Only the sound</button><button type="button" class="ed-btn" data-a="parts" title="Auto cut: parts for Shorts, Reels or TikTok, cut at pauses, with your bumper before and after each">' + ic('scissors-line-dashed') + 'In parts</button><button type="button" class="ed-btn" data-a="aiclips" title="AI clips: the AI picks the best moments for Shorts, Reels or TikTok, each saved tall with your bumpers">' + ic('sparkles') + 'AI clips</button><span class="sp"></span><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-a="go" autofocus' + (o.quality === 'fit' && !fitting() ? ' disabled' : '') + '>' + ic('download') + 'Save video</button></div>';
+                const mb = box.querySelector('#edFitMb');
+                if (mb) mb.oninput = () => {
+                    o.fitMb = Math.max(1, Math.min(20000, Math.round(Number(mb.value) || 1)));
+                    fitChanged();
+                };
             };
             const keepForm = () => {
                 const n = box.querySelector('#edOut'), c = box.querySelector('#edCloud');
@@ -769,8 +808,10 @@
             const run = async (kind) => {
                 keepForm();
                 try {
-                    localStorage.setItem('meetly.editor.save', JSON.stringify({ quality: o.quality, cloud: o.cloud }));
+                    localStorage.setItem('meetly.editor.save', JSON.stringify({ quality: o.quality, format: o.format, fitMb: o.fitMb, cloud: o.cloud }));
                 } catch (e) { /* asked again next time */ }
+                const fit = kind === 'video' ? fitting() : null;
+                if (kind === 'video' && o.quality === 'fit' && !fit) return ui.toast('error', 'This is too long to fit in ' + o.fitMb + ' MB. Choose a bigger size.');
                 let target = null;
                 if (folder) {
                     if (await allowed(folder, 'readwrite')) target = { dir: folder };
@@ -782,7 +823,8 @@
                 box.innerHTML = '<h2>' + (kind === 'sound' ? 'Saving the sound' : 'Making your video') + '</h2><div class="ed-bar"><i></i></div><p id="edPct" role="status">Getting ready…</p><p class="ed-hint">Keep this tab open. You can work in other windows meanwhile.</p><div class="ed-acts"><button type="button" class="ed-btn" data-a="stop">Stop</button></div>';
                 const bar = box.querySelector('.ed-bar i'), pct = box.querySelector('#edPct');
                 const opts = {
-                    from: r.a, to: r.b, width: s.w, height: s.h, quality: o.quality, name: X.cleanName(o.name || fileName()), target, signal, mark: !!C.watermark,
+                    from: r.a, to: r.b, width: s.w, height: s.h, quality: X.QUALITY[o.quality] ? o.quality : 'good', name: X.cleanName(o.name || fileName()), target, signal, mark: !!C.watermark,
+                    format: o.format, bitrate: fit ? fit.video : 0, audioBitrate: fit ? fit.audio : 0,
                     onProgress(x) {
                         const p = Math.round((x.p || 0) * 100);
                         bar.style.width = p + '%';
@@ -815,11 +857,15 @@
                 const tube = kind !== 'sound' && C.routes.youtube;
                 const book = kind !== 'sound' && C.routes.facebook;
                 const online = C.online && window.MeetlyOnline && kind !== 'sound';
+                // Fit under a size: some browsers' encoders (Firefox's) go over the bitrate asked
+                const over = kind !== 'sound' && o.quality === 'fit' && got.file.size > o.fitMb * 1048576;
                 box.innerHTML = '<div class="ed-done">' + ic('circle-check') + '<h2>' + (kind === 'sound' ? 'The sound is saved' : 'Your video is ready') + '</h2><p>“<b>' + esc(got.name) + '</b>” is in ' + (got.where ? 'the folder “' + esc(got.where) + '”' : 'your Downloads') + '.<br><small>' + Studio.time(got.seconds) + ' · ' + Studio.bytes(got.file.size) + (got.width ? ' · ' + got.width + ' × ' + got.height : '') + '</small></p>'
+                    + (over ? '<p class="ed-warn" data-over>' + ic('triangle-alert') + '<span>It came out a little over ' + o.fitMb + ' MB. Press <b>Make it smaller</b> to fit it under.</span></p>' : '')
                     + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div><div id="edTube"></div><div id="edFb"></div><div id="edOnline"></div></div><div class="ed-acts">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(driveName()) + '</button>' : '')
                     + (tube ? '<button type="button" class="ed-btn" data-a="youtube" title="Upload it to your own YouTube channel">' + ic('youtube') + 'Upload to YouTube</button>' : '')
                     + (book ? '<button type="button" class="ed-btn" data-a="facebook" title="Post it on your own Facebook Page, now or later">' + ic('facebook') + 'Post to Facebook</button>' : '')
-                    + (online ? '<button type="button" class="ed-btn" data-a="online" title="Upload it to your LemonJuice storage and get a link anyone can watch it at">' + ic('globe') + 'Also put it online</button>' : '') + '<span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
+                    + (online ? '<button type="button" class="ed-btn" data-a="online" title="Upload it to your LemonJuice storage and get a link anyone can watch it at">' + ic('globe') + 'Also put it online</button>' : '')
+                    + (kind !== 'sound' && Studio.Convert ? '<button type="button" class="ed-btn" data-a="shrink" title="Convert & optimize: a smaller copy, or another format">' + ic('file-video') + 'Make it smaller</button>' : '') + '<span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
                 const v = box.querySelector('video');
                 if (v) v.src = URL.createObjectURL(got.file);
                 d.addEventListener('close', () => v && URL.revokeObjectURL(v.src));
@@ -1064,6 +1110,8 @@
                 };
                 const ob = box.querySelector('[data-a="online"]');
                 if (ob) ob.onclick = putOnline;
+                const sb = box.querySelector('[data-a="shrink"]');
+                if (sb) sb.onclick = () => Studio.Convert.open(got.file, over ? { preset: 'fit', fitMb: o.fitMb, format: got.format || 'mp4' } : { preset: 'balanced' });
                 E.save();
             };
             form();
@@ -1072,8 +1120,12 @@
                 if (g) {
                     const k = g.closest('[data-g]').getAttribute('data-g'), v = g.getAttribute('data-v');
                     keepForm();
-                    o[k] = k === 'size' ? Number(v) : k === 'part' ? !!v : v;
-                    form();
+                    o[k] = k === 'size' || k === 'fitMb' ? Number(v) : k === 'part' ? !!v : v;
+                    if (k === 'fitMb') {
+                        const mb = box.querySelector('#edFitMb');
+                        if (mb) mb.value = o.fitMb;
+                        fitChanged();
+                    } else form();
                 }
                 const k = a && a.getAttribute('data-a');
                 if (k === 'folder') {

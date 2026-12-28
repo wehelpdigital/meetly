@@ -4,6 +4,7 @@
      page scroll (app/editor-frame: an editor) --}}
 {{-- bare: the page alone, without the menu, the top bar or its heading (a step of setting a meeting up, in the
      window over its start screen: meet.manage with ?frame=1) --}}
+{{-- importmap (slot): a page's <script type="importmap">, put before the bundle's modules (the converter's) --}}
 @php
     $user = auth()->user();
     $plan = $user->currentPlan();
@@ -14,6 +15,7 @@
         ['Bookings', 'bookings.index', 'calendar-check', 'bookings.*'],
         ['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'],
         ['Video editor', 'editor', 'scissors', 'editor'],
+        ['Video converter', 'converter', 'file-video', 'converter'],
         ['Post calendar', 'posts.index', 'calendar-days', 'posts.*'],
         ['Decks', 'decks.index', 'gallery-horizontal-end', 'decks.*'],
         ['Products', 'products.index', 'shopping-bag', 'products.*'],
@@ -28,7 +30,7 @@
 <!DOCTYPE html>
 <html lang="en-PH" class="h-full bg-cream">
 <head>
-    @include('partials.head')
+    @include('partials.head', ['importMap' => $importmap ?? null])
     <x-seo :title="$title" noindex />
     {{ $head ?? '' }}
 </head>
@@ -136,7 +138,7 @@
                     @csrf
                     <button type="submit" class="-mt-5 grid size-14 place-items-center rounded-2xl bg-lemon-400 text-ink-950 shadow-pop ring-4 ring-cream" aria-label="New meeting"><x-lucide-plus class="size-7" /></button>
                 </form>
-                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|cloud.*|billing.*|support.*|bookings.*|products.*|posts.*|certificates.*|decks.*']] as [$label, $route, $icon, $pattern])
+                @foreach ([['Recordings', 'recordings.index', 'clapperboard', 'recordings.*'], ['Account', 'settings.index', 'circle-user-round', 'settings.*|streaming.*|cloud.*|billing.*|support.*|bookings.*|products.*|posts.*|certificates.*|decks.*|converter']] as [$label, $route, $icon, $pattern])
                     <a href="{{ route($route) }}" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold {{ $isIn($pattern) ? 'text-ink-950' : 'text-ink-500' }}">
                         <span class="grid h-7 w-12 place-items-center rounded-full {{ $isIn($pattern) ? 'bg-lemon-300' : '' }}"><x-dynamic-component :component="'lucide-' . $icon" class="size-6" /></span>{{ $label }}
                     </a>
@@ -161,6 +163,7 @@
         <nav class="grid gap-0.5" aria-label="Account">
             <a href="{{ route('settings.index') }}" class="{{ $accountLink }}"><x-lucide-user class="size-5 text-ink-400" /> Profile & settings</a>
             <a href="{{ route('bookings.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-calendar-check class="size-5 text-ink-400" /> Bookings</a>
+            <a href="{{ route('converter') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-file-video class="size-5 text-ink-400" /> Video converter</a>
             <a href="{{ route('posts.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-calendar-days class="size-5 text-ink-400" /> Post calendar</a>
             <a href="{{ route('decks.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-gallery-horizontal-end class="size-5 text-ink-400" /> Decks</a>
             <a href="{{ route('certificates.index') }}" class="{{ $accountLink }} lg:hidden"><x-lucide-award class="size-5 text-ink-400" /> Certificates</a>

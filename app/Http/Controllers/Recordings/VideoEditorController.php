@@ -56,15 +56,15 @@ class VideoEditorController extends Controller
 
     /** The Lucide icons the editor's scripts draw (ic('...') and their icon lists). */
     public const ICONS = [
-        'arrow-left', 'arrow-left-to-line', 'arrow-right-to-line', 'audio-lines', 'audio-waveform', 'badge-check', 'bell', 'blend', 'bold', 'brackets',
+        'arrow-left', 'arrow-left-to-line', 'arrow-right', 'arrow-right-to-line', 'audio-lines', 'audio-waveform', 'badge-check', 'bell', 'blend', 'bold', 'brackets',
         'bring-to-front', 'camera', 'captions', 'case-upper', 'check', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
         'circle', 'circle-question-mark', 'clapperboard', 'clock', 'clipboard', 'cloud-check', 'cloud-upload', 'copy', 'copy-plus', 'crop', 'crosshair', 'diamond', 'dices', 'download',
-        'eye', 'eye-off', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'fold-horizontal', 'folder', 'folder-open', 'folder-search', 'frame', 'gallery-horizontal-end', 'globe', 'grid-3x3',
+        'eye', 'eye-off', 'file-video', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'fold-horizontal', 'folder', 'folder-open', 'folder-search', 'frame', 'gallery-horizontal-end', 'globe', 'grid-3x3',
         'image', 'import', 'info', 'instagram', 'italic', 'layers', 'link', 'loader-circle', 'lock', 'lock-open', 'magnet', 'maximize', 'mic', 'minus', 'monitor',
         'move-horizontal', 'music', 'calendar-clock', 'facebook', 'paint-roller', 'paintbrush', 'palette', 'party-popper', 'pause', 'pencil', 'pipette', 'play', 'plus', 'proportions', 'redo-2',
         'refresh-cw', 'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scissors', 'scissors-line-dashed', 'send', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'smartphone',
         'snowflake', 'sparkles', 'spotlight', 'square', 'square-plus', 'square-split-horizontal', 'sticker', 'text-align-center', 'text-align-end',
-        'text-align-start', 'trash-2', 'triangle-alert', 'type', 'undo-2', 'unlink', 'unplug', 'upload', 'volume-2', 'volume-x', 'x', 'youtube', 'zoom-in', 'zoom-out',
+        'text-align-start', 'trash-2', 'triangle-alert', 'type', 'undo-2', 'unlink', 'unplug', 'upload', 'volume-2', 'volume-x', 'wand-sparkles', 'x', 'youtube', 'zoom-in', 'zoom-out',
     ];
 
     public function __construct(private CloudSave $cloud, private YouTubeUploads $youtube, private FacebookUploads $facebook, private SocialPosts $posts, private AiClipFinder $aiClips) {}

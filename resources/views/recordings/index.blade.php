@@ -192,6 +192,7 @@
                             <button type="button" x-show="canPut(r)" x-cloak class="btn btn-light btn-sm shrink-0" x-on:click="putOnline(r)" :disabled="sending[r.id] !== undefined" data-put-online>
                                 <x-lucide-globe class="size-4" /> <span x-text="sending[r.id] !== undefined ? Math.round(sending[r.id] * 100) + '%' : 'Put online'"></span>
                             </button>
+                            <a x-show="canShrink(r)" x-cloak :href="r.convert" class="btn btn-light btn-sm hidden shrink-0 sm:inline-flex" title="Make a smaller copy, or save it in another format (the video converter)" data-make-smaller><x-lucide-shrink class="size-4" /> Make smaller</a>
                             <a x-show="r.edit" :href="r.edit" class="btn btn-light btn-sm hidden shrink-0 sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit</a>
                             <x-lucide-chevron-right class="mr-4 hidden size-5 shrink-0 text-ink-300 sm:block" />
                         </div>
@@ -241,6 +242,10 @@
                     },
                     canPut(r) {
                         return !!Online && this.fileState(r) === 'found' && !this.onlineFor(r) && !!Files().file(r.id);
+                    },
+                    // Make smaller: the video converter, with this recording's file
+                    canShrink(r) {
+                        return !!r.convert && this.fileState(r) === 'found';
                     },
                     async putOnline(r) {
                         const file = Files().file(r.id);
