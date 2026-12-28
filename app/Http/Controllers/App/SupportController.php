@@ -46,8 +46,8 @@ class SupportController extends Controller
         ], $user->axisRef());
 
         return redirect()->route('support.index')->with('success', $ticket->number
-            ? 'Message sent — your ticket number is '.$ticket->number.'. We usually answer within one business day.'
-            : 'Message received. We usually answer within one business day.');
+            ? 'Ticket #'.$ticket->number.' is open. We usually answer within one business day, here and by e-mail.'
+            : 'Ticket received. It reaches our team in a moment, and we usually answer within one business day.');
     }
 
     /** The customer answers in one of their threads. */

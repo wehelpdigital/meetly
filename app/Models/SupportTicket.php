@@ -51,7 +51,7 @@ class SupportTicket extends Model
             'queued' => 'Sending',
             'answered' => 'Answered',
             'closed' => 'Closed',
-            default => 'Received',
+            default => 'Open',
         };
     }
 
