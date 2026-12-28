@@ -68,6 +68,13 @@ class VideoConverterTest extends TestCase
             ->assertSee('Video converter');
     }
 
+    public function test_the_video_editor_converts_with_the_same_converter(): void
+    {
+        $this->actingAs(User::factory()->create())->get(route('editor', ['frame' => 1]))
+            ->assertOk()
+            ->assertSeeInOrder(['studio-app/js/studio-export.js', 'studio-app/js/studio-convert.js', 'studio-app/js/studio-editor-convert.js', 'studio-app/js/studio-editor-ui.js'], false);
+    }
+
     public function test_make_smaller_offers_the_owners_recording_on_their_computer_first(): void
     {
         $user = User::factory()->create();
