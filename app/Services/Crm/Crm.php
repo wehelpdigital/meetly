@@ -250,9 +250,10 @@ final class Crm
 
     /**
      * Someone filled in a meeting's or webinar's join form: their contact (made or merged), its tags and fields,
-     * and the "registered" activity. Null when the room keeps no contacts.
+     * and the "registered" activity. Null when the room keeps no contacts. $onlyBlanks: answers fill in only
+     * empty fields (crm:backfill).
      */
-    public static function registered(MeetRoom $room, MeetRegistration $registration): ?CrmContact
+    public static function registered(MeetRoom $room, MeetRegistration $registration, bool $onlyBlanks = false): ?CrmContact
     {
         $settings = self::settings($room);
         if (! $settings['on'] || $registration->isCancelled()) {
@@ -268,7 +269,7 @@ final class Crm
         self::addTags($contact, self::tagIds((int) $room->usersId, $settings, self::tagName($room)), true, (int) $room->id);
         if ($settings['fields']) {
             $questions = $page ? $page->form()['fields'] : MeetJoinForms::config($room)['fields'];
-            CrmFields::keep($contact, $questions, (array) $registration->answers, $settings['map']);
+            CrmFields::keep($contact, $questions, (array) $registration->answers, $settings['map'], $onlyBlanks);
         }
         if (! $page) { // a booking is kept as "booked" (booked())
             CrmTracker::record($contact, 'registered', $at, [
@@ -281,8 +282,11 @@ final class Crm
         return $contact;
     }
 
-    /** Someone booked a time on a booking page: their contact, its tags and fields, and the "booked" activity. */
-    public static function booked(BookingPage $page, Booking $booking, MeetRegistration $registration): ?CrmContact
+    /**
+     * Someone booked a time on a booking page: their contact, its tags and fields, and the "booked" activity.
+     * $onlyBlanks: answers fill in only empty fields (crm:backfill).
+     */
+    public static function booked(BookingPage $page, Booking $booking, MeetRegistration $registration, bool $onlyBlanks = false): ?CrmContact
     {
         $settings = self::pageSettings($page);
         if (! $settings['on']) {
@@ -295,7 +299,7 @@ final class Crm
         }
         self::addTags($contact, self::tagIds((int) $page->usersId, $settings, (string) $page->title), true, (int) $booking->roomId);
         if ($settings['fields']) {
-            CrmFields::keep($contact, $page->form()['fields'], (array) $registration->answers, $settings['map']);
+            CrmFields::keep($contact, $page->form()['fields'], (array) $registration->answers, $settings['map'], $onlyBlanks);
         }
         CrmTracker::record($contact, 'booked', $at, [
             'room_id' => $booking->roomId,

@@ -132,8 +132,12 @@ final class CrmTracker
             return $contact;
         }
         if ($p->registrationId && ($registration = MeetRegistration::find($p->registrationId))) {
-            return Crm::registered($room, $registration)
-                ?? CrmContact::where('user_id', $room->usersId)->where('email', mb_strtolower((string) $registration->email))->first();
+            $known = CrmContact::where('user_id', $room->usersId)->where('email', mb_strtolower(trim((string) $registration->email)))->first();
+            // already kept when they registered (or booked): their answers are not kept again over newer ones
+            $kept = $known && CrmActivity::where('user_id', $room->usersId)
+                ->whereIn('ref', array_filter(['reg:'.$registration->id, $room->bookingId ? 'booking:'.$room->bookingId : null]))->exists();
+
+            return $kept ? $known : (Crm::registered($room, $registration) ?? $known);
         }
         if ($p->usersId && ($user = User::find($p->usersId))) {
             $contact = Crm::remember((int) $room->usersId, ['email' => $user->email, 'name' => $p->name ?: $user->name], 'join', $p->joinedAt ?? now());

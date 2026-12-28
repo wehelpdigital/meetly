@@ -37,8 +37,10 @@ final class CrmFields
      * @param  list<array<string, mixed>>  $fields  the form's blocks (MeetJoinForms format)
      * @param  array<string, mixed>  $answers  question id => {label, value}
      * @param  array<string, string>  $map  question id => field key ('' = not kept)
+     * @param  bool  $onlyBlanks  fill in only fields the contact has no value in yet (crm:backfill, going from the
+     *                            newest answers back, so an older answer never replaces a newer one)
      */
-    public static function keep(CrmContact $contact, array $fields, array $answers, array $map): void
+    public static function keep(CrmContact $contact, array $fields, array $answers, array $map, bool $onlyBlanks = false): void
     {
         $values = (array) $contact->fields;
         $changed = false;
@@ -57,6 +59,9 @@ final class CrmFields
                 ? self::forQuestion((int) $contact->user_id, $question)
                 : CrmField::where('user_id', $contact->user_id)->where('key', $key)->first();
             if (! $field) {
+                continue;
+            }
+            if ($onlyBlanks && trim((string) ($values[$field->key] ?? '')) !== '') {
                 continue;
             }
             if (($values[$field->key] ?? null) !== $value) {
