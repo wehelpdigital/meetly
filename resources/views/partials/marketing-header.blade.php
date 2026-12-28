@@ -7,10 +7,13 @@
         ['Use cases', route('use-cases'), 'use-cases'],
     ];
 @endphp
-{{-- A floating bar: white and rounded, a little away from the top, and more solid once the page scrolls --}}
-<header x-data="{ scrolled: false }" x-on:scroll.window="scrolled = window.scrollY > 8" class="sticky top-0 z-40 px-3 pt-3 sm:px-5">
-    <nav class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-6 rounded-full pr-2 pl-4 ring-1 transition duration-200 lg:h-16 lg:pl-5"
-        :class="scrolled ? 'bg-white/90 shadow-soft ring-ink-100 backdrop-blur-xl' : 'bg-white/60 ring-ink-100/70 backdrop-blur'" aria-label="Main">
+{{-- At the top of the page a white rounded bar a little away from the edges; once the page scrolls, a bar the
+     full width of the window, flush with the top (the links stay where they were) --}}
+<header x-data="{ scrolled: false }" x-init="scrolled = window.scrollY > 8" x-on:scroll.window="scrolled = window.scrollY > 8"
+    class="sticky top-0 z-40 px-3 pt-3 transition-[padding] duration-200 sm:px-5" :class="scrolled && 'pt-0!'">
+    <div class="pointer-events-none absolute inset-0 border-b border-ink-100 bg-white/90 shadow-soft backdrop-blur-xl transition-opacity duration-200" style="opacity: 0" :style="{ opacity: scrolled ? 1 : 0 }" aria-hidden="true" data-header-bar></div>
+    <nav class="relative mx-auto flex h-14 max-w-6xl items-center justify-between gap-6 rounded-full pr-2 pl-4 ring-1 transition duration-200 lg:h-16 lg:pl-5"
+        :class="scrolled ? 'ring-transparent' : 'bg-white/60 ring-ink-100/70 backdrop-blur'" aria-label="Main">
         <a href="{{ route('home') }}" class="rounded-lg" aria-label="LemonJuice.io home">
             <x-brand.logo size="size-8" text="text-xl" />
         </a>
