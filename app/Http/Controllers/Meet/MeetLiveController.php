@@ -97,7 +97,7 @@ class MeetLiveController extends Controller
         }
         $license = StreamLicense::where('user_id', $user->id)->first();
         if (! $license?->isReady()) {
-            return $this->fail('LemonJuice Streamer isn’t running on this computer. Open it from the Start menu, then try again.', 409);
+            return $this->fail('LemonJuice Streamer isn’t running on this computer. Open it from the Start menu, then try again. If your antivirus removed it, Settings › Live streaming shows how to get it back.', 409);
         }
         $title = MeetRooms::clean($request->input('title'), 150);
         if ($title === '') {

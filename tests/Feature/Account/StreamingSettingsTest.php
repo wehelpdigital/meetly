@@ -394,6 +394,33 @@ class StreamingSettingsTest extends TestCase
         $this->assertFileExists(public_path(config('meetly.streaming.app_file')));
     }
 
+    public function test_the_antivirus_help_shows_the_fingerprint_of_the_file_offered(): void
+    {
+        // a public folder of the test's own, so the real app (which an antivirus may hold) is never read
+        $public = sys_get_temp_dir().DIRECTORY_SEPARATOR.'lj-public-'.uniqid();
+        $this->app->usePublicPath($public);
+        $this->withoutVite();
+        $host = $this->host();
+
+        $this->actingAs($host)->get(route('streaming.index'))->assertOk()
+            ->assertSee('id="antivirus"', false)
+            ->assertSee('Please don’t turn your antivirus off')
+            ->assertSee('Manage exclusions')
+            ->assertDontSee('data-sha256', false);
+
+        $file = $public.DIRECTORY_SEPARATOR.config('meetly.streaming.app_file');
+        mkdir(dirname($file), 0777, true);
+        file_put_contents($file, 'a stand-in for LemonJuice Streamer');
+
+        try {
+            $this->get(route('streaming.index'))->assertOk()
+                ->assertSee('data-sha256>'.strtoupper(hash('sha256', 'a stand-in for LemonJuice Streamer')).'</code>', false)
+                ->assertSee('Get-FileHash');
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function test_the_old_download_address_sends_people_to_the_app(): void
     {
         $this->get('/downloads/MeetlyStreamer.exe')

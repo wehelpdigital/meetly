@@ -67,6 +67,51 @@
                                 <p class="mt-1 text-sm text-ink-600">To update it, download it again and open it. To remove it, use Windows Settings › Apps.</p>
                                 <a href="{{ MediaStorage::versioned((string) config('meetly.streaming.app_file')) }}" download class="btn btn-primary mt-3" data-download><x-lucide-download class="size-4" /> Download for Windows</a>
                                 <span class="ml-2 text-xs text-ink-500">Version {{ config('meetly.streaming.app_version') }} · Windows 10 or 11</span>
+
+                                <details id="antivirus" class="mt-4 rounded-xl bg-amber-50 px-4 py-3 ring-1 ring-amber-200" data-antivirus
+                                    x-init="if (location.hash === '#antivirus') { $el.open = true; $nextTick(() => $el.scrollIntoView({ block: 'start' })) }">
+                                    <summary class="cursor-pointer text-sm font-semibold text-amber-900">Your antivirus stopped it or removed it?</summary>
+                                    <div class="mt-3 space-y-4 text-sm text-ink-700">
+                                        <p>LemonJuice Streamer is not a virus. It is the part of LemonJuice that sends your meeting live: it takes the video your browser makes on this computer and sends it to the platforms you choose. It also starts with Windows, so it’s ready when you go live, and checks your licence code with LemonJuice. The app is new and isn’t signed with a publisher certificate, so some antivirus apps don’t know it and block it or move it to quarantine. If yours does, get the file back and tell your antivirus to leave this one file alone.</p>
+                                        <p class="font-semibold text-ink-900">Please don’t turn your antivirus off. Excluding this one file is enough.</p>
+
+                                        <div>
+                                            <h4 class="font-bold text-ink-900">Windows Security</h4>
+                                            <ol class="mt-1 list-decimal space-y-1 pl-5">
+                                                <li>Open <b>Windows Security › Virus &amp; threat protection › Protection history</b>. Choose the entry for MeetlyStreamer.exe, then <b>Actions › Restore</b> (or <b>Allow on device</b>).</li>
+                                                <li>So it doesn’t happen again: <b>Virus &amp; threat protection settings › Manage settings › Exclusions › Add or remove exclusions › Add an exclusion › File</b>, and choose MeetlyStreamer.exe where you saved it.</li>
+                                            </ol>
+                                        </div>
+
+                                        <div>
+                                            <h4 class="font-bold text-ink-900">Kaspersky</h4>
+                                            <ol class="mt-1 list-decimal space-y-1 pl-5">
+                                                <li>Add the exclusion first, or Kaspersky takes the file again as soon as it’s back: <b>Settings › Security settings › Exclusions and actions on object detection › Manage exclusions › Add</b>. Type where the file was, such as <code class="rounded bg-white px-1 py-0.5 font-mono text-xs break-all text-ink-900 ring-1 ring-ink-200">C:\Users\YourName\Downloads\MeetlyStreamer.exe</code>, keep it <b>Active</b> and choose <b>Add</b>.</li>
+                                                <li>Then get it back: on the <b>Security</b> screen choose <b>Quarantine</b> (top right), pick MeetlyStreamer.exe and choose <b>Restore</b>.</li>
+                                            </ol>
+                                        </div>
+
+                                        <div>
+                                            <h4 class="font-bold text-ink-900">Another antivirus (Avast, AVG, Norton, Bitdefender, McAfee, ESET…)</h4>
+                                            <p class="mt-1">Open it and find its quarantine (Avast and AVG call it the Virus Chest). Restore MeetlyStreamer.exe, then add it to the antivirus’s exclusions (some call them exceptions).</p>
+                                        </div>
+
+                                        <p>Chrome or Edge may also say the file isn’t commonly downloaded. Choose <b>Keep</b>. If your antivirus stops an update you download later, do the same again for the new file.</p>
+
+                                        <div data-fingerprint>
+                                            <h4 class="font-bold text-ink-900">Want to be sure it’s our file?</h4>
+                                            <p class="mt-1">Download LemonJuice Streamer only from this page.@if ($appFingerprint) The SHA-256 fingerprint of version {{ config('meetly.streaming.app_version') }} is:@endif</p>
+                                            @if ($appFingerprint)
+                                                <code class="mt-2 block rounded-xl bg-white px-3 py-2 font-mono text-xs break-all text-ink-900 ring-1 ring-ink-200" data-sha256>{{ $appFingerprint }}</code>
+                                                <p class="mt-2">To see your copy’s, open <b>PowerShell</b> from the Start menu and type the line below. The <b>Hash</b> it shows should be the same. If it isn’t, delete that file and download it again here.</p>
+                                                <div class="mt-2 flex flex-wrap items-center gap-2">
+                                                    <code class="rounded-xl bg-white px-3 py-2 font-mono text-xs break-all text-ink-900 ring-1 ring-ink-200">Get-FileHash "$HOME\Downloads\MeetlyStreamer.exe"</code>
+                                                    <button type="button" class="btn btn-light btn-sm" x-on:click="Meetly.copy(@js('Get-FileHash "$HOME\Downloads\MeetlyStreamer.exe"'), 'Copied')"><x-lucide-copy class="size-4" /> Copy</button>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </details>
                             </div>
                         </li>
                         <li class="flex gap-4">

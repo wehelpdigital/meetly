@@ -211,7 +211,7 @@
         try {
             if (!Live.supported()) throw new Error('Going live works in Chrome or Edge on a Windows computer.');
             await setup();
-            if (!setupData || !setupData.app.ready) throw new Error('LemonJuice Streamer isn’t running on this computer. Open it from the Start menu, then try again.');
+            if (!setupData || !setupData.app.ready) throw new Error('LemonJuice Streamer isn’t running on this computer. Open it from the Start menu, then try again. If your antivirus removed it, Settings › Live streaming shows how to get it back.');
             if ((await reach()) === 'prompt') Meet.toast('info', 'Your browser asks to let LemonJuice reach apps on this device. That is LemonJuice Streamer: choose Allow.', 'Choose Allow');
             const hello = await dial(setupData.app.port);
             hello.ws.close();

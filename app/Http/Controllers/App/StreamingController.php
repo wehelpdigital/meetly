@@ -40,9 +40,12 @@ class StreamingController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
+        $appFile = public_path((string) config('meetly.streaming.app_file'));
 
         return view('app.streaming', [
             'license' => $this->licenses->for($user),
+            // so a host whose antivirus stopped the app can check their copy is ours (PowerShell's Get-FileHash shows it in capitals)
+            'appFingerprint' => is_file($appFile) ? strtoupper((string) hash_file('sha256', $appFile)) : null,
             'apps' => StreamApp::where('user_id', $user->id)->get()->keyBy('platform'),
             'destinations' => StreamDestination::where('user_id', $user->id)->orderBy('kind')->orderBy('name')->get()->groupBy('platform'),
             'platforms' => StreamPlatforms::ALL,
