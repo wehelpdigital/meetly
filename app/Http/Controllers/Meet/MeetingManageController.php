@@ -12,6 +12,7 @@ use App\Models\MeetRoom;
 use App\Models\MeetSession;
 use App\Models\Product;
 use App\Services\Crm\Involvement;
+use App\Services\Crm\SessionTimeline;
 use App\Services\Meet\Autopilot;
 use App\Services\Meet\MeetEmails;
 use App\Services\Meet\MeetJoinForms;
@@ -106,6 +107,8 @@ class MeetingManageController extends Controller
             'certificates' => MeetCertificatesController::forPage($model),
             'crm' => RoomContactsController::forPage($model),
             'involvement' => Involvement::forRoom($model),
+            // one run along its timeline: the audience over time and each person's visits (?run= picks another)
+            'runTimeline' => SessionTimeline::forRoom($model, $request->integer('run') ?: null),
             'polls' => $polls,
             // setting it up before it starts: the join form, e-mails, certificates and polls, one step after another
             'setup' => $setup,

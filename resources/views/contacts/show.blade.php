@@ -31,6 +31,43 @@
                 @endforeach
             </div>
 
+            {{-- How engaged they are (App\Services\Crm\Engagement): the score, what made it, the numbers behind it --}}
+            @php($e = $engagement)
+            @php($partNames = ['stayed' => 'Staying', 'back' => 'Coming back', 'part' => 'Taking part', 'clicked' => 'Clicking a product', 'code' => 'Typing a code', 'missed' => 'Missed'])
+            <x-ui.card data-contact-engagement>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2 class="text-base font-bold text-ink-900">Engagement</h2>
+                        <p class="text-sm text-ink-600">
+                            {{ $e['events'] }} {{ $e['events'] === 1 ? 'event' : 'events' }}
+                            @if ($e['shareCount']) · stayed {{ (int) round($e['shareSum'] * 100 / $e['shareCount']) }}% on average @endif
+                            · {{ $e['actions'] }} {{ $e['actions'] === 1 ? 'chat message, poll answer or question' : 'chat messages, poll answers and questions' }}
+                            @if ($e['registered']) · registered for {{ $e['registered'] }}@if ($e['missed']), missed {{ $e['missed'] }}@endif @endif
+                        </p>
+                    </div>
+                    <x-crm.score :stats="$e" size="lg" />
+                </div>
+                <dl class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    @foreach ($e['points'] as $part => $points)
+                        <div class="rounded-xl bg-ink-50 px-3 py-2" data-points="{{ $part }}">
+                            <dt class="text-xs font-semibold text-ink-600">{{ $partNames[$part] }}</dt>
+                            <dd class="text-sm font-bold text-ink-900 tabular-nums">{{ $points > 0 ? '+' : '' }}{{ $points }} <span class="font-medium text-ink-500">{{ $part === 'missed' ? 'down to' : 'of' }} {{ \App\Services\Crm\Engagement::WEIGHTS[$part] }}</span></dd>
+                        </div>
+                    @endforeach
+                </dl>
+                <details class="mt-3 text-sm">
+                    <summary class="cursor-pointer font-semibold text-brand-700">How the score works</summary>
+                    <ul class="mt-2 space-y-1 text-ink-700">
+                        @foreach (\App\Services\Crm\Engagement::explained() as [$points, $words])
+                            <li class="flex gap-2"><b class="w-20 shrink-0 text-ink-900 tabular-nums">{{ $points }}</b><span>{{ $words }}</span></li>
+                        @endforeach
+                    </ul>
+                    @if ($paid ?? false)
+                        <a href="{{ route('contacts.analytics') }}" class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">Everyone’s scores in Customer analytics <x-lucide-arrow-right class="size-3" /></a>
+                    @endif
+                </details>
+            </x-ui.card>
+
             <x-ui.card padding="p-0">
                 <div class="border-b border-ink-100 px-5 py-4 sm:px-6">
                     <h2 class="text-base font-bold text-ink-900">What they did</h2>
@@ -64,7 +101,7 @@
                                                 <li class="flex items-start gap-2 text-sm text-ink-700">
                                                     <x-dynamic-component :component="'lucide-' . $line['icon']" class="mt-0.5 size-4 shrink-0 text-ink-400" />
                                                     <span class="min-w-0 flex-1">{{ $line['text'] }}</span>
-                                                    <span class="hidden shrink-0 text-xs text-ink-400 sm:block">{{ $line['at'] }}</span>
+                                                    <span class="hidden shrink-0 text-xs text-ink-500 sm:block">{{ $line['at'] }}</span>
                                                 </li>
                                             @endforeach
                                         </ol>

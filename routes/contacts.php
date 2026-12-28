@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Contacts\ContactAnalyticsController;
 use App\Http\Controllers\Contacts\ContactFieldsController;
 use App\Http\Controllers\Contacts\ContactImportController;
 use App\Http\Controllers\Contacts\ContactsController;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Route;
  *   contacts.fields.store   POST   /contacts/fields
  *   contacts.fields.update  PUT    /contacts/fields/{field}
  *   contacts.fields.destroy DELETE /contacts/fields/{field}
+ *   contacts.analytics      GET    /contacts/analytics          customer analytics (Starter): ?range, tag, meeting, source
  *
  *   meetings.crm            PUT    /meetings/{room}/contacts    a meeting's or webinar's Contacts step
  */
@@ -47,6 +49,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/contacts/fields', [ContactFieldsController::class, 'store'])->middleware('throttle:60,1')->name('contacts.fields.store');
     Route::put('/contacts/fields/{field}', [ContactFieldsController::class, 'update'])->whereNumber('field')->name('contacts.fields.update');
     Route::delete('/contacts/fields/{field}', [ContactFieldsController::class, 'destroy'])->whereNumber('field')->name('contacts.fields.destroy');
+
+    Route::get('/contacts/analytics', [ContactAnalyticsController::class, 'index'])->name('contacts.analytics');
 
     Route::get('/contacts/{contact}', [ContactsController::class, 'show'])->whereNumber('contact')->name('contacts.show');
     Route::put('/contacts/{contact}', [ContactsController::class, 'update'])->whereNumber('contact')->name('contacts.update');

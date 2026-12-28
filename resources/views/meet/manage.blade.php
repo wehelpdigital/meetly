@@ -372,7 +372,9 @@
                     @endif
                 </x-ui.card>
 
-                {{-- the people in the owner's contacts: each visit, how long, what they clicked (meet.partials.people-involvement) --}}
+                {{-- one run along its timeline, then the people in the owner's contacts: each visit, how long, what they
+                     clicked (meet.partials.people-timeline, meet.partials.people-involvement) --}}
+                @include('meet.partials.people-timeline')
                 @include('meet.partials.people-involvement')
             </section>
 

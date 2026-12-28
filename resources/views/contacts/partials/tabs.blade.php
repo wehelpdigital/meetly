@@ -1,5 +1,5 @@
-{{-- Contacts | Tags | Fields, at the top of each. $current: contacts | tags | fields. --}}
-@php($tabs = ['contacts' => ['Contacts', 'contacts.index', 'contact-round'], 'tags' => ['Tags', 'contacts.tags.index', 'tags'], 'fields' => ['Fields', 'contacts.fields.index', 'list-plus']])
+{{-- Contacts | Analytics | Tags | Fields, at the top of each. $current: contacts | analytics | tags | fields. --}}
+@php($tabs = ['contacts' => ['Contacts', 'contacts.index', 'contact-round'], 'analytics' => ['Analytics', 'contacts.analytics', 'chart-no-axes-combined'], 'tags' => ['Tags', 'contacts.tags.index', 'tags'], 'fields' => ['Fields', 'contacts.fields.index', 'list-plus']])
 <nav class="flex gap-2 overflow-x-auto" aria-label="Contacts">
     @foreach ($tabs as $key => [$label, $route, $icon])
         <a href="{{ route($route) }}" @if ($current === $key) aria-current="page" @endif

@@ -11,11 +11,14 @@ use App\Models\MeetRoom;
 use App\Models\User;
 use App\Services\Crm\ContactSearch;
 use App\Services\Crm\Crm;
+use App\Services\Crm\Engagement;
 use App\Services\Crm\Involvement;
+use App\Services\Selling\Products;
 use App\Support\MeetTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -25,9 +28,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * The host's contacts (every plan): people kept from their join forms, webinars, bookings and visits
  * (App\Services\Crm\Crm), imported from a spreadsheet, or added by hand.
  *
- *   index    the list: search, filter by tag, meeting, where they came from and what they did; sort; 50 a page
+ *   index    the list: search, filter by tag, meeting, where they came from, what they did, the period, their
+ *            engagement (ContactSearch); sort (by engagement: Engagement::stats); 50 a page, each with their score
  *   store    one added by hand (an e-mail already there: what's new is added to that contact)
- *   show     one person: details, fields, tags, notes, and what they did in each meeting (Involvement)
+ *   show     one person: details, fields, tags, notes, their engagement score, and what they did in each meeting
+ *            (Involvement)
  *   update   their details, fields, tags and notes
  *   destroy  deletes them and what they did
  *   bulk     the ticked ones (ids[]), or all that match the list's filters (all=1, with q, tag, meeting…): add tags
@@ -42,15 +47,27 @@ class ContactsController extends Controller
     {
         $user = $request->user();
         $filters = ContactSearch::filters($request);
-        $contacts = ContactSearch::query($user->id, $filters)
-            ->with(['tags' => fn ($q) => $q->orderBy('name')])
-            ->withCount(['activities as visits_count' => fn ($q) => $q->where('kind', 'joined')])
-            ->paginate(self::PER_PAGE)->withQueryString();
+        $stats = $filters['sort'] === 'score' || ContactSearch::byStats($filters) ? Engagement::stats($user->id, ContactSearch::scope($filters)) : null;
+        $load = fn (Builder $q) => $q->with(['tags' => fn ($q) => $q->orderBy('name')])
+            ->withCount(['activities as visits_count' => fn ($q) => $q->where('kind', 'joined')]);
+        if ($filters['sort'] === 'score') {
+            // the score isn't a column: the matching ids in its order, then the page of them
+            $ids = ContactSearch::byScore($user->id, $filters, $stats);
+            $page = LengthAwarePaginator::resolveCurrentPage();
+            $slice = array_slice($ids, ($page - 1) * self::PER_PAGE, self::PER_PAGE);
+            $rows = $load(CrmContact::forUser($user->id)->whereIntegerInRaw('id', $slice ?: [0]))->get()->sortBy(fn (CrmContact $c) => array_search((int) $c->id, $slice, true))->values();
+            $contacts = (new LengthAwarePaginator($rows, count($ids), self::PER_PAGE, $page, ['path' => $request->url()]))->withQueryString();
+        } else {
+            $contacts = $load(ContactSearch::query($user->id, $filters, $stats))->paginate(self::PER_PAGE)->withQueryString();
+        }
+        $ids = $contacts->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $scores = $ids ? ($stats ?? Engagement::stats($user->id, ContactSearch::scope($filters) + ['contacts' => $ids])) : [];
         $roomIds = CrmActivity::where('user_id', $user->id)->whereNotNull('room_id')->distinct()->pluck('room_id');
 
         return view('contacts.index', [
             'contacts' => $contacts,
             'filters' => $filters,
+            'scores' => array_intersect_key($scores, array_flip($ids)),
             'narrowed' => ContactSearch::narrowed($filters),
             'total' => CrmContact::forUser($user->id)->count(),
             'tags' => CrmTag::where('user_id', $user->id)->orderBy('name')->get(),
@@ -108,6 +125,8 @@ class ContactsController extends Controller
                 'minutes' => intdiv((int) CrmActivity::where('contact_id', $model->id)->where('kind', 'joined')->sum('seconds') + 30, 60),
                 'clicks' => (int) ($kinds['clicked_product']->n ?? 0) + (int) ($kinds['typed_code']->n ?? 0),
             ],
+            'engagement' => Engagement::forContact($model),
+            'paid' => Products::allowed($user),
         ]);
     }
 
@@ -184,7 +203,7 @@ class ContactsController extends Controller
             ? ContactSearch::query($user->id, ContactSearch::filters($request))->reorder()
             : CrmContact::forUser($user->id)->whereIn('id', array_map('intval', (array) ($data['ids'] ?? [])));
         $ids = $query->pluck('crm_contacts.id')->map(fn ($id) => (int) $id)->all();
-        $back = redirect()->route('contacts.index', $request->only(['q', 'tag', 'meeting', 'source', 'did', 'sort']));
+        $back = redirect()->route('contacts.index', $request->only(['q', 'tag', 'meeting', 'source', 'did', 'days', 'score', 'times', 'stage', 'sort']));
         if ($ids === []) {
             return $back->with('error', 'Tick the contacts first.');
         }
@@ -236,15 +255,18 @@ class ContactsController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $user = $request->user();
-        $query = ContactSearch::query($user->id, ContactSearch::filters($request))->with(['tags' => fn ($q) => $q->orderBy('name')]);
+        $filters = ContactSearch::filters($request);
+        $query = ContactSearch::query($user->id, $filters)->with(['tags' => fn ($q) => $q->orderBy('name')]);
+        // most engaged first: the ids in that order, 500 at a time
+        $order = $filters['sort'] === 'score' ? ContactSearch::byScore($user->id, $filters) : null;
         $fields = CrmField::where('user_id', $user->id)->orderBy('position')->orderBy('label')->get(['key', 'label']);
         $name = 'contacts-'.now(MeetTime::HOME)->format('Y-m-d').'.csv';
 
-        return response()->streamDownload(function () use ($query, $fields) {
+        return response()->streamDownload(function () use ($query, $fields, $order, $user) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // so Excel reads names with ñ and é right
             fputcsv($out, array_merge(['E-mail', 'Name', 'Phone', 'Tags', 'Came from', 'First seen', 'Last seen', 'Notes'], $fields->pluck('label')->all()));
-            $query->chunk(500, function ($contacts) use ($out, $fields) {
+            $write = function ($contacts) use ($out, $fields) {
                 foreach ($contacts as $c) {
                     $values = (array) $c->fields;
                     fputcsv($out, array_map([$this, 'cell'], array_merge([
@@ -252,7 +274,15 @@ class ContactsController extends Controller
                         $c->first_seen_at?->timezone(MeetTime::HOME)->format('Y-m-d H:i'), $c->last_seen_at?->timezone(MeetTime::HOME)->format('Y-m-d H:i'), $c->notes,
                     ], $fields->map(fn ($f) => $values[$f->key] ?? '')->all())));
                 }
-            });
+            };
+            if ($order === null) {
+                $query->chunk(500, $write);
+            } else {
+                foreach (array_chunk($order, 500) as $chunk) {
+                    $write(CrmContact::forUser($user->id)->whereIntegerInRaw('id', $chunk)->with(['tags' => fn ($q) => $q->orderBy('name')])->get()
+                        ->sortBy(fn (CrmContact $c) => array_search((int) $c->id, $chunk, true)));
+                }
+            }
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=utf-8', 'Cache-Control' => 'no-store, private']);
     }

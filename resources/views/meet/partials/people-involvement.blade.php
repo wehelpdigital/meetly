@@ -38,14 +38,14 @@
                             @endif
                             <ul class="mt-1.5 space-y-0.5 text-xs text-ink-600">
                                 @foreach ($row['visits'] as $visit)
-                                    <li class="tabular-nums"><x-lucide-log-in class="inline size-3 text-ink-400" /> {{ $visit['in'] }} → {{ $visit['out'] ?? 'still in' }} · {{ $visit['minutes'] }} min</li>
+                                    <li class="tabular-nums"><x-lucide-log-in class="inline size-3 text-ink-500" /> {{ $visit['in'] }} → {{ $visit['out'] ?? 'still in' }} · {{ $visit['minutes'] }} min</li>
                                 @endforeach
                             </ul>
                         @endif
                     </div>
                     <div class="min-w-0 text-xs text-ink-600">
                         @foreach ($row['clicks'] as $click)
-                            <p class="truncate"><x-lucide-mouse-pointer-click class="inline size-3 text-ink-400" /> {{ $click['product'] }} · {{ $click['at'] }}</p>
+                            <p class="truncate"><x-lucide-mouse-pointer-click class="inline size-3 text-ink-500" /> {{ $click['product'] }} · {{ $click['at'] }}</p>
                         @endforeach
                         @php($more = array_filter([
                             $row['codes'] ? $row['codes'] . ' ' . ($row['codes'] === 1 ? 'code' : 'codes') . ' typed' : null,
