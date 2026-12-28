@@ -44,6 +44,7 @@
         loop: false,
         playing: null,
         rec: null,
+        recSaving: false, // a stopped take is being put on its track
         clip: null, // what was copied
         noise: null, // the learned noise (for noise reduction)
         saved: true,
@@ -80,13 +81,25 @@
 
     const unsaved = new Set();
 
-    /** Keeps a sound (a pcm) and gives its id. The pcm's arrays become the AudioBuffer's own (no second copy). */
+    /**
+     * A sound's arrays, read from its AudioBuffer each time (no second copy). Firefox takes an
+     * AudioBuffer's arrays away once it plays (the arrays you held go empty), so they are never kept.
+     */
+    const bufPcm = (ab) => ({
+        rate: RATE,
+        get ch() {
+            const list = [];
+            for (let i = 0; i < ab.numberOfChannels; i++) list.push(ab.getChannelData(i));
+            return list;
+        },
+    });
+
+    /** Keeps a sound (a pcm) and gives its id. */
     S.addBuf = function (pcm, id) {
         if (pcm.rate !== RATE) throw new Error('A sound must be at 48 kHz first.');
         if (pcm.ch.length > 2) pcm = { rate: pcm.rate, ch: pcm.ch.slice(0, 2) };
         const ab = D.toBuffer(pcm);
-        const own = { rate: RATE, ch: [] };
-        for (let i = 0; i < ab.numberOfChannels; i++) own.ch.push(ab.getChannelData(i));
+        const own = bufPcm(ab);
         id = id || uid('b');
         S.bufs.set(id, { id, pcm: own, ab, peaks: D.peaks(own), project: st.p ? st.p.id : null });
         unsaved.add(id);
@@ -325,8 +338,7 @@
                 continue;
             }
             const ab = D.toBuffer({ rate: r.rate, ch: r.ch });
-            const pcm = { rate: RATE, ch: [] };
-            for (let i = 0; i < ab.numberOfChannels; i++) pcm.ch.push(ab.getChannelData(i));
+            const pcm = bufPcm(ab);
             S.bufs.set(r.id, { id: r.id, pcm, ab, peaks: D.peaks(pcm), project: p.id });
             await Studio.sleep(0);
         }
@@ -1241,7 +1253,7 @@
      * The new clip goes on the focused track when it has nothing after the playhead, else on a new track.
      */
     S.record = async function (opts) {
-        if (st.rec) return;
+        if (st.rec || st.recSaving) return;
         if (!mic.stream) throw new Error('Open the microphone first.');
         S.stop(true);
         const tap = await tapNode();
@@ -1304,14 +1316,26 @@
     /** Stops recording; the recorded sound becomes a clip. cancel: throw it away. */
     S.stopRecord = async function (cancel) {
         const rec = st.rec;
-        if (!rec) return null;
+        if (!rec || rec.stopping) return null;
         if (rec.counting) {
             rec.cancelled = true;
             return null;
         }
+        rec.stopping = true;
         await mic.tap.stop();
         if (st.playing) S.stop(true);
         st.rec = null;
+        // until the take is on its track, a new one can't start
+        st.recSaving = true;
+        try {
+            return await keepTake(rec, cancel);
+        } finally {
+            st.recSaving = false;
+        }
+    };
+
+    /** Puts a stopped take on its track (or throws it away). */
+    async function keepTake(rec, cancel) {
         if (cancel || rec.frames < rec.rate * 0.05) {
             if (rec.before) restore(rec.before);
             S.emit('rec');
@@ -1341,5 +1365,5 @@
         S.pushUndo(before, 'Record');
         S.emit('rec');
         return clip;
-    };
+    }
 })();

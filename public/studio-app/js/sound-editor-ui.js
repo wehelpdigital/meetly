@@ -259,6 +259,7 @@
     const micOpts = () => ({ device: recOpts.device, echo: recOpts.echo, noise: recOpts.noise, gain: recOpts.gain });
 
     async function toggleRecord() {
+        if (st.recSaving) return;
         if (st.rec) {
             const clip = await S.stopRecord();
             if (clip) ui.toast('success', 'Recorded ' + secs(clip.len) + ' onto “' + S.trackOfClip(clip.id).name + '”.');
