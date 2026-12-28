@@ -182,13 +182,16 @@ class MeetingSetupTest extends TestCase
             ->assertSee("tab: 'form'", false)
             ->assertSee('data-setup-bar="form"', false)
             ->assertSee('data-setup-bar="polls"', false)
-            ->assertSee('Before the meeting · Step 1 of 4')
-            ->assertSee('Before the meeting · Step 4 of 4')
+            ->assertSee('Before the meeting · Step 1 of 5')
+            ->assertSee('Before the meeting · Step 5 of 5')
             ->assertSee('On · 2 questions')
             ->assertSee('2 reminders')
             ->assertSee('1 ready')
+            ->assertSee('Save &amp; next: Contacts', false)
             ->assertSee('Save &amp; next: E-mails &amp; reminders', false)
             ->assertSee('Save &amp; next: Polls &amp; Q&amp;A', false)
+            ->assertSee('data-setup-bar="crm"', false)
+            ->assertSee('On · 1 tag')
             ->assertSee('data-setup-done', false)
             ->assertSee('Start the meeting')
             ->assertSee(route('room', $room->code), false);
@@ -229,7 +232,7 @@ class MeetingSetupTest extends TestCase
         $this->actingAs($user)->put(route('webinars.update', $room->id), $form)->assertRedirect(route('webinars.index'));
     }
 
-    public function test_a_live_webinar_has_the_same_four_steps_ending_with_its_polls(): void
+    public function test_a_live_webinar_has_the_same_five_steps_ending_with_its_polls(): void
     {
         $owner = User::factory()->onPlan('starter')->create();
         $room = $this->webinarRoom($owner, ['title' => 'Town hall', 'scheduledAt' => now()->addDays(2), 'durationMinutes' => 90]);
@@ -242,8 +245,8 @@ class MeetingSetupTest extends TestCase
             ->assertRedirect(route('meetings.show', $room->id).'#polls');
 
         $this->actingAs($owner)->get(route('meetings.show', $room->id))->assertOk()
-            ->assertSee('Before the webinar · Step 1 of 4')
-            ->assertSee('Before the webinar · Step 4 of 4')
+            ->assertSee('Before the webinar · Step 1 of 5')
+            ->assertSee('Before the webinar · Step 5 of 5')
             ->assertSee('data-setup-bar="polls"', false)
             ->assertDontSee('data-setup-bar="autopilot"', false)
             ->assertSee('Save &amp; next: Polls &amp; Q&amp;A', false)
@@ -271,7 +274,7 @@ class MeetingSetupTest extends TestCase
             ->assertRedirect(route('meetings.show', $room->id).'#autopilot');
 
         $this->actingAs($owner)->get(route('meetings.show', $room->id))->assertOk()
-            ->assertSee('Before the webinar · Step 4 of 4')
+            ->assertSee('Before the webinar · Step 5 of 5')
             ->assertSee('data-setup-bar="autopilot"', false)
             ->assertDontSee('data-setup-bar="polls"', false)
             ->assertSee('Save &amp; next: Auto-pilot', false)
@@ -292,6 +295,7 @@ class MeetingSetupTest extends TestCase
         $this->assertSame(route('meetings.show', ['room' => $room->id, 'frame' => 1]), $config['setup']['window']);
         $this->assertSame([
             ['form', 'Join form', 'On · 1 question', true],
+            ['crm', 'Contacts', 'On · 1 tag', true],
             ['emails', 'E-mails & reminders', 'No date, no reminders', false],
             ['certificates', 'Certificates', 'Off', false],
             ['polls', 'Polls & Q&A', '1 ready', true],

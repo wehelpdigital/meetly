@@ -19,7 +19,7 @@
             <a href="{{ route('room', $room->code) }}" class="text-xs font-semibold text-ink-600 hover:text-ink-900 hover:underline" data-setup-start>{{ $room->isRecordedWebinar() ? 'Open' : 'Start' }} the {{ $what }} now <x-lucide-play class="inline size-3" /></a>
         </span>
     </div>
-    <ol class="mt-2 flex gap-1.5 overflow-x-auto sm:grid {{ count($setupKeys) === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4' }}">
+    <ol class="mt-2 flex gap-1.5 overflow-x-auto sm:grid {{ match (count($setupKeys)) { 3 => 'sm:grid-cols-3', 4 => 'sm:grid-cols-4', default => 'sm:grid-cols-3 xl:grid-cols-5' } }}">
         @foreach ($setup as $key => $step)
             <li class="shrink-0">
                 <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" data-setup-step="{{ $key }}" @if ($key === $here) aria-current="step" @endif

@@ -202,6 +202,13 @@
                 </div>
                 <button type="button" class="btn btn-light btn-sm mt-3" x-on:click="addField()" x-show="fields.length < {{ MeetJoinForms::MAX_FIELDS }}"><x-lucide-plus class="size-3.5" /> Add a question</button>
             </x-ui.card>
+
+            {{-- its bookers in the host's contacts (App\Services\Crm\Crm), the same settings as a meeting's Contacts step --}}
+            <x-ui.card data-booking-crm>
+                <h2 class="text-lg font-bold text-ink-900">Contacts</h2>
+                <p class="mt-1 mb-4 text-sm text-ink-600">Save the people who book to your contacts, with tags and their answers. New questions are kept in fields of their own name.</p>
+                <x-crm.settings-fields :crm="$crm" what="booking page" modal="crm-page-tags" />
+            </x-ui.card>
         </div>
 
         <div class="space-y-6">

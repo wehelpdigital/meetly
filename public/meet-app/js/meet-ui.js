@@ -109,7 +109,7 @@
      */
     function setupSteps() {
         let steps = C.setup.steps.slice(), dlg = null, frame = null, now = null, after = null;
-        const ICONS = { form: 'bx-clipboard', emails: 'bx-envelope', certificates: 'bx-award', polls: 'bx-poll', autopilot: 'bx-bot' };
+        const ICONS = { form: 'bx-clipboard', crm: 'bx-id-card', emails: 'bx-envelope', certificates: 'bx-award', polls: 'bx-poll', autopilot: 'bx-bot' };
         const firstToDo = () => (steps.find((x) => !x[3]) || steps[0])[0];
         function list() {
             const rows = steps.map(([key, label, status, on], i) => '<li><a href="' + esc(C.setup.url + '#' + key) + '" data-setup="' + esc(key) + '"' + (on ? ' class="on"' : '') + '>'

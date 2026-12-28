@@ -5,14 +5,16 @@ namespace App\Services\Meet;
 use App\Models\MeetPoll;
 use App\Models\MeetRoom;
 use App\Services\Certificates\Certificates;
+use App\Services\Crm\Crm;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * Setting a meeting or webinar up before it starts, one step after another: its join form, its e-mails and
- * reminders, its certificates, and then the polls it will launch, or, for a pre-recorded webinar (nobody there to
- * launch polls), its Auto-pilot: products, calls to action, comments and banners at set moments of its video.
+ * Setting a meeting or webinar up before it starts, one step after another: its join form, whether its people go
+ * to the host's contacts (with which tags and fields: App\Services\Crm\Crm), its e-mails and reminders, its
+ * certificates, and then the polls it will launch, or, for a pre-recorded webinar (nobody there to launch polls),
+ * its Auto-pilot: products, calls to action, comments and banners at set moments of its video.
  *
  * A new one opens its start screen (camera, name, what you do: "New meeting", MeetingsController@instant, and the
  * Schedule form, OwnedRoomsController@store). Its owner sees the steps there, and each opens in a window over
@@ -25,6 +27,7 @@ final class MeetSetup
     /** @var array<string, array{0: string, 1: string}> each step's tab on the meeting's page: its name and icon */
     public const STEPS = [
         'form' => ['Join form', 'clipboard-list'],
+        'crm' => ['Contacts', 'contact-round'],
         'emails' => ['E-mails & reminders', 'mail'],
         'certificates' => ['Certificates', 'award'],
         'polls' => ['Polls & Q&A', 'vote'],
@@ -86,8 +89,15 @@ final class MeetSetup
         $reminders = count(MeetJoinForms::reminders($room)['offsets']);
         $certificates = Certificates::settings($room)['on'];
         $moments = is_array($room->autopilot) ? count($room->autopilot) : 0;
+        $crm = Crm::settings($room);
+        $tags = count($crm['tags']) + ($crm['tagRoom'] ? 1 : 0);
         $status = [
             'form' => [$form['enabled'], $form['enabled'] ? 'On'.($questions ? ' · '.$questions.' '.Str::plural('question', $questions) : '') : 'Off'],
+            'crm' => [$crm['on'], match (true) {
+                $room->bookingId !== null => 'As its booking page says',
+                ! $crm['on'] => 'Off',
+                default => 'On'.($tags ? ' · '.$tags.' '.Str::plural('tag', $tags) : ''),
+            }],
             'emails' => [$room->scheduledAt !== null && $reminders > 0, match (true) {
                 $room->scheduledAt === null => 'No date, no reminders',
                 $reminders > 0 => $reminders.' '.Str::plural('reminder', $reminders),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Meet;
 
+use App\Http\Controllers\Contacts\RoomContactsController;
 use App\Http\Controllers\Controller;
 use App\Mail\MeetCustomMail;
 use App\Models\MeetMedia;
@@ -102,6 +103,7 @@ class MeetingManageController extends Controller
             'livesAhead' => LivesAhead::forRoom($model),
             'autopilot' => $this->autopilotState($request, $model),
             'certificates' => MeetCertificatesController::forPage($model),
+            'crm' => RoomContactsController::forPage($model),
             'polls' => $polls,
             // setting it up before it starts: the join form, e-mails, certificates and polls, one step after another
             'setup' => $setup,

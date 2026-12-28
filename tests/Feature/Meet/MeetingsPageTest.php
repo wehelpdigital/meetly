@@ -148,7 +148,7 @@ class MeetingsPageTest extends TestCase
         $room = MeetRoom::where('usersId', $user->id)->sole();
         $response->assertRedirect(route('room', $room->code))->assertSessionMissing('success');
         $setup = $this->actingAs($user)->get(route('room', $room->code))->assertOk()->viewData('config')['setup'];
-        $this->assertSame(['form', 'emails', 'certificates', 'polls'], array_column($setup['steps'], 0));
+        $this->assertSame(['form', 'crm', 'emails', 'certificates', 'polls'], array_column($setup['steps'], 0));
         $this->assertSame(route('meetings.show', ['room' => $room->id, 'frame' => 1]), $setup['window']);
         $this->assertSame('p2p', $room->engine);
         $this->assertStringContainsString('Maria', $room->title);

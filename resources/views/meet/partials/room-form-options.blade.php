@@ -56,6 +56,7 @@
 @php
     $setupHints = [
         'form' => 'Questions before people join',
+        'crm' => 'Saved to your contacts, tagged',
         'emails' => 'Confirmation and reminders',
         'certificates' => 'For everyone who stayed',
         'polls' => 'Ready to launch',

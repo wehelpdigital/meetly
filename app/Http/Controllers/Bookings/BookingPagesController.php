@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Bookings;
 
+use App\Http\Controllers\Contacts\RoomContactsController;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingPage;
 use App\Models\User;
 use App\Services\Bookings\BookingMaker;
+use App\Services\Crm\Crm;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
 use App\Support\MeetTime;
@@ -58,6 +60,7 @@ class BookingPagesController extends Controller
         }
 
         return view('bookings.form', $this->formData(new BookingPage([
+            'usersId' => $request->user()->id,
             'title' => '',
             'durationMinutes' => 30,
             'timezone' => MeetTime::HOME,
@@ -158,7 +161,7 @@ class BookingPagesController extends Controller
             'webhookUrl' => ['nullable', 'string', 'max:500'],
             'newSecret' => ['nullable', 'boolean'],
             'isActive' => ['nullable', 'boolean'],
-        ], [
+        ] + RoomContactsController::rules(), RoomContactsController::messages() + [
             'title.required' => 'Give the booking page a name, like “30-minute consultation”.',
             'slug.regex' => 'The link can have only small letters, numbers and dashes.',
             'slug.unique' => 'That link is taken. Try another one.',
@@ -213,6 +216,8 @@ class BookingPagesController extends Controller
             'webhookUrl' => $webhookUrl,
             'webhookSecret' => $webhookUrl ? $secret : null,
             'isActive' => $request->boolean('isActive'),
+            // its bookers in the contacts: as the form says (a form without the section keeps what was set)
+            'crm' => $request->has('crm') ? Crm::fromForm((array) $request->input('crm', []), $user) : $page?->crm,
         ];
     }
 
@@ -264,6 +269,7 @@ class BookingPagesController extends Controller
             'phone' => $questions['phone'] ?? 'off',
             'fields' => $fields,
             'zones' => in_array($page->zone(), BookingPage::TIMEZONES, true) ? BookingPage::TIMEZONES : array_merge([$page->zone()], BookingPage::TIMEZONES),
+            'crm' => RoomContactsController::forPage($page) + ($page->title === '' ? ['tagName' => 'The page’s name'] : []),
         ];
     }
 
