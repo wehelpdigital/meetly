@@ -41,11 +41,11 @@ return [
         'gemini_model' => env('MEETLY_GEMINI_MODEL', 'gemini-flash-latest'),
     ],
 
-    // Going live on other platforms (App\Services\Streaming), sent by Meetly Streamer, the Windows app.
+    // Going live on other platforms (App\Services\Streaming), sent by LemonJuice Streamer, the Windows app.
     'streaming' => [
         'facebook_version' => env('FACEBOOK_GRAPH_VERSION', 'v27.0'),
         // Built from resources/streamer (build.ps1); its version is in App.cs.
-        'app_version' => '1.1.0',
+        'app_version' => '1.2.0',
         'app_file' => 'downloads/MeetlyStreamer.exe',
     ],
 

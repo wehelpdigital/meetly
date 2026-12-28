@@ -10,9 +10,9 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Meetly Streamer")]
-[assembly: AssemblyProduct("Meetly Streamer")]
-[assembly: AssemblyDescription("Sends your Meetly meeting live to Facebook, YouTube, TikTok and other platforms")]
+[assembly: AssemblyTitle("LemonJuice Streamer")]
+[assembly: AssemblyProduct("LemonJuice Streamer")]
+[assembly: AssemblyDescription("Sends your LemonJuice meeting live to Facebook, YouTube, TikTok and other platforms")]
 [assembly: AssemblyCompany("Dragon Scale Web Company")]
 [assembly: AssemblyCopyright("Dragon Scale Web Company")]
 [assembly: AssemblyVersion(Meetly.Streamer.App.Version + ".0")]
@@ -22,7 +22,7 @@ namespace Meetly.Streamer
 {
     public static class App
     {
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.0";
 
         /// <summary>The Meetly site this app belongs to (--server=http://127.0.0.1:8000 while developing).</summary>
         public static string Server = Build.Server;
@@ -34,7 +34,18 @@ namespace Meetly.Streamer
         /// </summary>
         public static bool Dev;
 
+        /// <summary>The name people see: window, tray, Start menu, Settings › Apps (LemonJuice Streamer since 1.2.0).</summary>
         public static string Name
+        {
+            get { return Dev ? "LemonJuice Streamer (test)" : "LemonJuice Streamer"; }
+        }
+
+        /// <summary>
+        /// The name 1.0.0 and 1.1.0 went by. It stays the name of the start-with-Windows entry,
+        /// so an update finds and replaces the entry the older version made instead of adding a
+        /// second one, and the older Start menu shortcut is removed by it.
+        /// </summary>
+        public static string OldName
         {
             get { return Dev ? "Meetly Streamer (test)" : "Meetly Streamer"; }
         }
@@ -146,9 +157,10 @@ namespace Meetly.Streamer
         public string Name = "";
         public string Server = "";
 
+        /// <summary>%APPDATA%\Meetly Streamer: the folder keeps the first name, so an update stays signed in.</summary>
         public static string FolderPath
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), App.Name); }
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), App.OldName); }
         }
 
         public static string Folder
@@ -254,7 +266,7 @@ namespace Meetly.Streamer
                 HttpWebResponse answer = e.Response as HttpWebResponse;
                 if (answer == null)
                 {
-                    throw new ApiException("Meetly could not be reached. Check your internet connection and try again.", 0);
+                    throw new ApiException("LemonJuice could not be reached. Check your internet connection and try again.", 0);
                 }
                 using (answer) return Data(answer);
             }
@@ -282,7 +294,7 @@ namespace Meetly.Streamer
                 return data as Dictionary<string, object> ?? new Dictionary<string, object>();
             }
             string message = Text(all, "message");
-            throw new ApiException(message.Length > 0 && status < 500 ? message : "Meetly had a problem (" + status + "). Try again in a moment.", status);
+            throw new ApiException(message.Length > 0 && status < 500 ? message : "LemonJuice had a problem (" + status + "). Try again in a moment.", status);
         }
 
         public static string Text(Dictionary<string, object> map, string name)

@@ -4,6 +4,7 @@
  *   favicon.svg, favicon.ico (16, 32 and 48 px PNGs in one ICO), brand/lemonjuice-mark-192.png and -512.png,
  *   brand/lemonjuice-maskable-512.png (full bleed, the slice inside the safe zone), brand/apple-touch-icon.png,
  *   brand/lemonjuice-logo.png and -logo-white.png (mark + wordmark, 2x, for e-mails) and brand/og-image.png (1200 × 630).
+ * Also resources/streamer/app.ico, the Windows Streamer's icon (16 to 256 px; resources/streamer/build.ps1 uses it).
  * The wordmark is set in Outfit, loaded from Bunny Fonts, so the machine needs the internet.
  *
  *   QA_CHROME=<path to chrome or chrome-headless-shell> node qa/brand-assets.mjs
@@ -39,6 +40,30 @@ const write = (file, data) => {
     console.log('wrote public/' + file);
 };
 
+/** PNG images of the mark at each size, in one ICO file (Windows reads PNG entries since Vista). */
+async function ico(sizes) {
+    const pngs = [];
+    for (const s of sizes) pngs.push(await shot(sized(mark, s), s, s));
+    const header = Buffer.alloc(6 + 16 * pngs.length);
+    header.writeUInt16LE(0, 0);
+    header.writeUInt16LE(1, 2);
+    header.writeUInt16LE(pngs.length, 4);
+    let offset = header.length;
+    pngs.forEach((png, i) => {
+        const e = 6 + 16 * i;
+        header.writeUInt8(sizes[i] % 256, e); // 256 is written as 0
+        header.writeUInt8(sizes[i] % 256, e + 1);
+        header.writeUInt8(0, e + 2);
+        header.writeUInt8(0, e + 3);
+        header.writeUInt16LE(1, e + 4);
+        header.writeUInt16LE(32, e + 6);
+        header.writeUInt32LE(png.length, e + 8);
+        header.writeUInt32LE(offset, e + 12);
+        offset += png.length;
+    });
+    return Buffer.concat([header, ...pngs]);
+}
+
 // the mark itself
 write('favicon.svg', mark);
 write('brand/lemonjuice-mark-192.png', await shot(sized(mark, 192), 192, 192));
@@ -69,26 +94,10 @@ const og = `<div style="position:relative;width:1200px;height:630px;overflow:hid
 write('brand/og-image.png', await shot(og, 1200, 630, 1, false));
 
 // favicon.ico: 16, 32 and 48 px PNGs in one ICO
-const sizes = [16, 32, 48];
-const pngs = [];
-for (const s of sizes) pngs.push(await shot(sized(mark, s), s, s));
-const header = Buffer.alloc(6 + 16 * pngs.length);
-header.writeUInt16LE(0, 0);
-header.writeUInt16LE(1, 2);
-header.writeUInt16LE(pngs.length, 4);
-let offset = header.length;
-pngs.forEach((png, i) => {
-    const e = 6 + 16 * i;
-    header.writeUInt8(sizes[i] % 256, e);
-    header.writeUInt8(sizes[i] % 256, e + 1);
-    header.writeUInt8(0, e + 2);
-    header.writeUInt8(0, e + 3);
-    header.writeUInt16LE(1, e + 4);
-    header.writeUInt16LE(32, e + 6);
-    header.writeUInt32LE(png.length, e + 8);
-    header.writeUInt32LE(offset, e + 12);
-    offset += png.length;
-});
-write('favicon.ico', Buffer.concat([header, ...pngs]));
+write('favicon.ico', await ico([16, 32, 48]));
+
+// the Streamer's .exe icon: every size Windows asks for, from the taskbar to Explorer's large icons
+fs.writeFileSync(path.join(root, 'resources/streamer/app.ico'), await ico([16, 20, 24, 32, 40, 48, 64, 96, 128, 256]));
+console.log('wrote resources/streamer/app.ico');
 
 await browser.close();

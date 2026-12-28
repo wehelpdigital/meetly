@@ -141,7 +141,7 @@ namespace Meetly.Streamer
                 a.BeginObject();
                 a.Property("app").Text(AppName);
                 a.Property("type").Text("nonprivate");
-                a.Property("flashVer").Text("FMLE/3.0 (compatible; Meetly)");
+                a.Property("flashVer").Text("FMLE/3.0 (compatible; LemonJuice)");
                 a.Property("tcUrl").Text(TcUrl);
                 a.EndObject();
             });
@@ -233,7 +233,7 @@ namespace Meetly.Streamer
             a.Property("audiosamplerate").Number(sampleRate);
             a.Property("audiosamplesize").Number(16);
             a.Property("stereo").Bool(channels > 1);
-            a.Property("encoder").Text("Meetly Streamer " + App.Version);
+            a.Property("encoder").Text("LemonJuice Streamer " + App.Version);
             a.EndObject();
             SendMessage(4, 18, streamId, 0, a.ToArray());
         }

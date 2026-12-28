@@ -195,7 +195,7 @@ namespace Meetly.Streamer
             }
             if (listener == null)
             {
-                throw new InvalidOperationException("Another app is using the connection Meetly Streamer needs. Restart the computer and try again.");
+                throw new InvalidOperationException("Another app is using the connection " + App.Name + " needs. Restart the computer and try again.");
             }
             running = true;
             Thread t = new Thread(Accept);

@@ -32,6 +32,21 @@ namespace Meetly.Streamer
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), App.Name + ".lnk"); }
         }
 
+        /// <summary>The Start menu shortcut 1.0.0 and 1.1.0 made ("Meetly Streamer"): an update removes it.</summary>
+        private static string OldShortcutPath
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), App.OldName + ".lnk"); }
+        }
+
+        /// <summary>
+        /// The start-with-Windows entry keeps the name the first versions gave it, so an update
+        /// replaces their entry (a second one would open the app twice as Windows starts).
+        /// </summary>
+        private static string RunName
+        {
+            get { return App.OldName; }
+        }
+
         /// <summary>Kept when the person turns starting with Windows off, so an update doesn't turn it on again.</summary>
         private static string OffMarker
         {
@@ -51,15 +66,15 @@ namespace Meetly.Streamer
             {
                 using (RegistryKey run = Registry.CurrentUser.OpenSubKey(RunKey))
                 {
-                    return run != null && run.GetValue(App.Name) != null;
+                    return run != null && run.GetValue(RunName) != null;
                 }
             }
             set
             {
                 using (RegistryKey run = Registry.CurrentUser.CreateSubKey(RunKey))
                 {
-                    if (value) run.SetValue(App.Name, Command("--background"));
-                    else run.DeleteValue(App.Name, false);
+                    if (value) run.SetValue(RunName, Command("--background"));
+                    else run.DeleteValue(RunName, false);
                 }
                 if (value) Quietly(delegate { File.Delete(OffMarker); });
                 else Quietly(delegate { File.WriteAllText(Path.Combine(Account.Folder, Path.GetFileName(OffMarker)), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")); });
@@ -126,6 +141,7 @@ namespace Meetly.Streamer
         /// <summary>A Start menu shortcut, through Windows' own scripting object (nothing to ship with the app).</summary>
         private static void AddShortcut()
         {
+            if (!string.Equals(OldShortcutPath, ShortcutPath, StringComparison.OrdinalIgnoreCase)) Quietly(delegate { File.Delete(OldShortcutPath); });
             object shell = null, link = null;
             try
             {
@@ -137,7 +153,7 @@ namespace Meetly.Streamer
                 l.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { Me });
                 l.InvokeMember("Arguments", BindingFlags.SetProperty, null, link, new object[] { App.Extra });
                 l.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { Path.GetDirectoryName(Me) });
-                l.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { "Sends your Meetly meetings live to Facebook, YouTube, TikTok and others" });
+                l.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { "Sends your LemonJuice meetings live to Facebook, YouTube, TikTok and others" });
                 l.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { Me + ",0" });
                 l.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
             }
@@ -257,7 +273,7 @@ namespace Meetly.Streamer
 
         public static void Remove()
         {
-            if (MessageBox.Show("Remove " + App.Name + " from this computer?\r\n\r\nThis computer is also disconnected from your Meetly account. You can download the app again from Meetly at any time.", App.Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            if (MessageBox.Show("Remove " + App.Name + " from this computer?\r\n\r\nThis computer is also disconnected from your LemonJuice account. You can download the app again from LemonJuice at any time.", App.Name, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             if (IsRunning())
             {
                 Signal.Send("quit");
@@ -281,10 +297,15 @@ namespace Meetly.Streamer
             }
             using (RegistryKey run = Registry.CurrentUser.OpenSubKey(RunKey, true))
             {
-                if (run != null) run.DeleteValue(App.Name, false);
+                if (run != null)
+                {
+                    run.DeleteValue(RunName, false);
+                    run.DeleteValue(App.Name, false);
+                }
             }
             Quietly(delegate { Registry.CurrentUser.DeleteSubKeyTree(AppsKey + App.Id, false); });
             Quietly(delegate { File.Delete(ShortcutPath); });
+            Quietly(delegate { File.Delete(OldShortcutPath); });
             Quietly(delegate { if (Directory.Exists(Account.FolderPath)) Directory.Delete(Account.FolderPath, true); });
             MessageBox.Show(App.Name + " was removed from this computer.\r\n\r\nIts file is still in " + Where + " (" + Path.GetFileName(Me) + "). You can delete it.", App.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }

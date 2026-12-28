@@ -19,11 +19,14 @@ namespace Meetly.Streamer
     /// </summary>
     public sealed class MainForm : Form
     {
-        private static readonly Color Ink = Color.FromArgb(15, 16, 36);
-        private static readonly Color Soft = Color.FromArgb(92, 95, 122);
-        private static readonly Color Brand = Color.FromArgb(91, 69, 242);
+        // LemonJuice.io: cream page, warm ink, lemon buttons with dark text, leaf-green links
+        private static readonly Color Page = Color.FromArgb(255, 253, 245);
+        private static readonly Color Ink = Color.FromArgb(28, 29, 22);
+        private static readonly Color Soft = Color.FromArgb(85, 83, 68);
+        private static readonly Color Brand = Color.FromArgb(255, 212, 59);
+        private static readonly Color Leaf = Color.FromArgb(39, 138, 59);
         private static readonly Color Coral = Color.FromArgb(224, 62, 48);
-        private static readonly Color Good = Color.FromArgb(5, 130, 88);
+        private static readonly Color Good = Color.FromArgb(31, 112, 50);
         private static readonly Color Warn = Color.FromArgb(170, 95, 0);
 
         private readonly Panel signIn = new Panel();
@@ -69,7 +72,7 @@ namespace Meetly.Streamer
             allowShow = !background;
             Text = App.Name;
             Font = new Font("Segoe UI", 9.75f);
-            BackColor = Color.White;
+            BackColor = Page;
             ForeColor = Ink;
             AutoScaleDimensions = new SizeF(96f, 96f);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -79,7 +82,8 @@ namespace Meetly.Streamer
             StartPosition = FormStartPosition.CenterScreen;
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
-            Label title = Make(App.Name, 15f, FontStyle.Bold, Ink, new Rectangle(24, 20, 352, 32));
+            Label title = Make(App.Name, 15f, FontStyle.Bold, Ink, new Rectangle(24, 20, 240, 32)); // stops short of the version
+            title.AutoEllipsis = true;
             Controls.Add(title);
             Label version = Make("Version " + App.Version, 8.25f, FontStyle.Regular, Soft, new Rectangle(266, 31, 110, 20));
             version.TextAlign = ContentAlignment.TopRight;
@@ -119,7 +123,7 @@ namespace Meetly.Streamer
         {
             signIn.Bounds = new Rectangle(0, 60, 400, 460);
             signIn.Controls.Add(Make("Connect this computer", 12f, FontStyle.Bold, Ink, new Rectangle(24, 16, 352, 26)));
-            signIn.Controls.Add(Make("Type the licence code from your Meetly account. You’ll find it in Meetly under Settings › Live streaming.", 9.75f, FontStyle.Regular, Soft, new Rectangle(24, 46, 352, 58)));
+            signIn.Controls.Add(Make("Type the licence code from your LemonJuice account. You’ll find it in LemonJuice under Settings › Live streaming.", 9.75f, FontStyle.Regular, Soft, new Rectangle(24, 46, 352, 58)));
             Label label = Make("Licence code", 9.75f, FontStyle.Bold, Ink, new Rectangle(24, 112, 352, 20));
             signIn.Controls.Add(label);
             code.Bounds = new Rectangle(24, 136, 352, 32);
@@ -143,8 +147,8 @@ namespace Meetly.Streamer
             signInError.ForeColor = Coral;
             signIn.Controls.Add(signInError);
             LinkLabel open = new LinkLabel();
-            open.Text = "Open Meetly settings";
-            open.LinkColor = Brand;
+            open.Text = "Open LemonJuice settings";
+            open.LinkColor = Leaf;
             open.Bounds = new Rectangle(24, 400, 352, 22);
             open.LinkClicked += delegate { OpenSettings(); };
             signIn.Controls.Add(open);
@@ -194,7 +198,7 @@ namespace Meetly.Streamer
             };
             main.Controls.Add(withWindows);
             signOut.Text = "Use another licence code";
-            signOut.LinkColor = Brand;
+            signOut.LinkColor = Leaf;
             signOut.Bounds = new Rectangle(24, 420, 240, 22);
             signOut.LinkClicked += delegate { SignOut(); };
             main.Controls.Add(signOut);
@@ -202,9 +206,9 @@ namespace Meetly.Streamer
             quit.Text = "Quit";
             quit.FlatStyle = FlatStyle.Flat;
             quit.FlatAppearance.BorderSize = 0;
-            quit.FlatAppearance.MouseOverBackColor = Color.FromArgb(240, 240, 246);
-            quit.FlatAppearance.MouseDownBackColor = Color.FromArgb(228, 229, 238);
-            quit.BackColor = Color.White;
+            quit.FlatAppearance.MouseOverBackColor = Color.FromArgb(239, 239, 229);
+            quit.FlatAppearance.MouseDownBackColor = Color.FromArgb(223, 222, 207);
+            quit.BackColor = Page;
             quit.ForeColor = Soft;
             quit.Cursor = Cursors.Hand;
             quit.AutoSize = true;
@@ -224,13 +228,13 @@ namespace Meetly.Streamer
             Size small = SystemInformation.SmallIconSize;
             iconReady = Badge(Icon, small, Color.Empty);
             iconLive = Badge(Icon, small, Coral);
-            iconWaiting = Badge(Icon, small, Color.FromArgb(234, 160, 20));
+            iconWaiting = Badge(Icon, small, Color.FromArgb(214, 102, 0)); // orange that shows on the yellow icon
             tray.Icon = iconWaiting;
             tray.Text = App.Name;
             ContextMenuStrip menu = new ContextMenuStrip();
             ToolStripItem open = menu.Items.Add("Open " + App.Name, null, delegate { ShowWindow(); });
             open.Font = new Font(menu.Font, FontStyle.Bold);
-            menu.Items.Add("Meetly settings", null, delegate { OpenSettings(); });
+            menu.Items.Add("LemonJuice settings", null, delegate { OpenSettings(); });
             menu.Items.Add(new ToolStripSeparator());
             ToolStripMenuItem startup = new ToolStripMenuItem("Start when Windows starts");
             startup.Click += delegate
@@ -398,7 +402,7 @@ namespace Meetly.Streamer
             {
                 state.Text = "Ready";
                 state.ForeColor = Good;
-                hint.Text = "Go live from your meeting in Chrome or Edge on this computer: Studio › Go live.\r\n\r\nYou can close this window. Meetly Streamer stays ready in the background, with its icon by the clock" + (withWindows.Checked ? ", and starts by itself with Windows." : ".");
+                hint.Text = "Go live from your meeting in Chrome or Edge on this computer: Studio › Go live.\r\n\r\nYou can close this window. " + App.Name + " stays ready in the background, with its icon by the clock" + (withWindows.Checked ? ", and starts by itself with Windows." : ".");
             }
             else if (busy)
             {
@@ -412,7 +416,7 @@ namespace Meetly.Streamer
                 start.Fill = Brand;
                 state.Text = "Not ready";
                 state.ForeColor = Coral;
-                hint.Text = (problem.Length > 0 ? problem : "Meetly could not be reached.") + "\r\nIt tries again by itself.";
+                hint.Text = (problem.Length > 0 ? problem : "LemonJuice could not be reached.") + "\r\nIt tries again by itself.";
             }
             withWindows.Visible = fromWhere.Visible = live == null;
             list.Visible = live != null; // the platforms' list would cover them
@@ -774,7 +778,7 @@ namespace Meetly.Streamer
             {
                 if (session != null || claiming || token == null)
                 {
-                    socket.SendText(Json(Say("error", "Meetly Streamer is busy with another live video. Stop that one first.")));
+                    socket.SendText(Json(Say("error", App.Name + " is busy with another live video. Stop that one first.")));
                     socket.Close();
                     return;
                 }
@@ -1072,7 +1076,7 @@ namespace Meetly.Streamer
             g.Clear(Parent == null ? Color.White : Parent.BackColor);
             int r = Math.Min(24, Height / 2);
             Rectangle b = new Rectangle(1, 1, Width - 3, Height - 3);
-            Color c = !Enabled ? Color.FromArgb(150, 152, 170) : over ? ControlPaint.Light(fill, 0.15f) : fill;
+            Color c = !Enabled ? Color.FromArgb(195, 193, 173) : over ? ControlPaint.Light(fill, 0.15f) : fill;
             using (GraphicsPath p = new GraphicsPath())
             {
                 p.AddArc(b.X, b.Y, r, r, 180, 90);
@@ -1083,14 +1087,16 @@ namespace Meetly.Streamer
                 using (SolidBrush brush = new SolidBrush(c)) g.FillPath(brush, p);
                 if (Focused && ShowFocusCues)
                 {
-                    using (Pen pen = new Pen(Color.FromArgb(160, 255, 255, 255), 2f))
+                    using (Pen pen = new Pen(Color.FromArgb(120, 28, 29, 22), 2f))
                     {
                         pen.Alignment = PenAlignment.Inset;
                         g.DrawPath(pen, p);
                     }
                 }
             }
-            TextRenderer.DrawText(g, Text, Font, ClientRectangle, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            // dark text on a light fill (the lemon button), white on a dark one (the coral Stop)
+            Color text = 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B > 150 ? Color.FromArgb(28, 29, 22) : Color.White;
+            TextRenderer.DrawText(g, Text, Font, ClientRectangle, text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
         }
     }
 }

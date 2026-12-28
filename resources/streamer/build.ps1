@@ -1,9 +1,11 @@
-# Builds Meetly Streamer (the Windows app that sends a meeting live to Facebook, YouTube, TikTok...)
-# into public/downloads/MeetlyStreamer.exe, with the C# compiler that is part of Windows:
+# Builds LemonJuice Streamer (the Windows app that sends a meeting live to Facebook, YouTube, TikTok...)
+# into public/downloads/MeetlyStreamer.exe, with the C# compiler that is part of Windows. The file keeps
+# its first name so copies already on people's computers update in place. The icon is app.ico
+# (made by qa/brand-assets.mjs from the LemonJuice mark):
 #
 #   powershell -ExecutionPolicy Bypass -File resources/streamer/build.ps1
 #
-# -Server is the Meetly site the app signs in to. Build it again when the site's address changes
+# -Server is the LemonJuice site the app signs in to. Build it again when the site's address changes
 # (apps already installed keep calling the old address, so keep that one working).
 param(
     [string] $Server = 'https://meetly-production-8ijlnd.laravel.cloud',
@@ -20,7 +22,7 @@ $build = Join-Path ([System.IO.Path]::GetTempPath()) ('meetly-streamer-build-' +
 [System.IO.File]::WriteAllText($build, "namespace Meetly.Streamer { internal static class Build { public const string Server = `"$($Server.TrimEnd('/'))`"; } }")
 try {
     & $csc /nologo /target:winexe /platform:anycpu /optimize+ /warn:4 /codepage:65001 "/out:$Out" `
-        "/win32icon:$(Join-Path $root 'public\favicon.ico')" "/win32manifest:$(Join-Path $here 'app.manifest')" `
+        "/win32icon:$(Join-Path $here 'app.ico')" "/win32manifest:$(Join-Path $here 'app.manifest')" `
         /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:System.Security.dll `
         $build (Join-Path $here 'App.cs') (Join-Path $here 'MainForm.cs') (Join-Path $here 'LocalServer.cs') (Join-Path $here 'Live.cs') (Join-Path $here 'Rtmp.cs') (Join-Path $here 'Setup.cs')
     if ($LASTEXITCODE -ne 0) { throw 'The app did not compile.' }
