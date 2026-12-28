@@ -33,6 +33,7 @@ final class Theme
         if ($user instanceof User && in_array($user->theme, self::CHOICES, true)) {
             return $user->theme;
         }
+
         return self::cookieChoice($request);
     }
 

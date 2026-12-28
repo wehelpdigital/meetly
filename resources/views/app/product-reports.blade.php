@@ -1,7 +1,8 @@
 {{-- Products › Reports (ProductReportsController, App\Services\Selling\ProductReports): clicks on the products'
      buttons and codes typed in a chat or a comment, by day, product, where they came from and meeting, and who did
      it when LemonJuice knows them. One time range, product and meeting for everything on the page.
-     Colours: clicks brand-800 (#1a5a2a, dark leaf), codes accent-600 (#ec3b2c): told apart by lightness too, for colour blindness. --}}
+     Colours: clicks brand-800 (#1a5a2a, dark leaf), codes accent-600 (#ec3b2c): told apart by lightness too, for colour blindness.
+     In the dark look brand-800 turns light leaf (resources/css/dark.css), so the bars still differ in lightness. --}}
 @php
     use App\Services\Selling\ProductReports;
     $period = $report['period'];
