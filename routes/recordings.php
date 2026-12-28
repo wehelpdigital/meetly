@@ -4,6 +4,7 @@ use App\Http\Controllers\Recordings\AiClipsController;
 use App\Http\Controllers\Recordings\OnlineVideoController;
 use App\Http\Controllers\Recordings\RecordingCloudController;
 use App\Http\Controllers\Recordings\RecordingController;
+use App\Http\Controllers\Recordings\VideoConverterController;
 use App\Http\Controllers\Recordings\VideoEditorController;
 use App\Http\Controllers\Recordings\VideoPageController;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +32,10 @@ use Illuminate\Support\Facades\Route;
  *   editor.facebook    POST /editor/facebook         the same to one of their Facebook Pages (step; the pieces pass through Meetly)
  *   editor.ai-clips    POST /editor/ai-clips         AI clips: the AI reads the words said in the video (heard on the computer) and picks clips (step)
  *
+ * The video converter: makes videos and sound files smaller or changes their format, in the browser (nothing is uploaded).
+ *
+ *   converter          GET  /converter               the converter (?recording={id}: that recording, found on this computer, first)
+ *
  * Videos put online (a recording or an edited video uploaded into the library, counted toward the storage):
  *
  *   videos.store       POST   /videos                {media}: the uploaded video goes online and gets its link
@@ -52,6 +57,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/editor/youtube', [VideoEditorController::class, 'youtube'])->middleware('throttle:60,1')->name('editor.youtube');
     Route::post('/editor/facebook', [VideoEditorController::class, 'facebook'])->middleware('throttle:600,1')->name('editor.facebook');
     Route::post('/editor/ai-clips', AiClipsController::class)->middleware('throttle:120,1')->name('editor.ai-clips');
+    Route::get('/converter', VideoConverterController::class)->name('converter');
     Route::post('/videos', [OnlineVideoController::class, 'store'])->name('videos.store');
     Route::delete('/videos/{id}', [OnlineVideoController::class, 'destroy'])->whereNumber('id')->name('videos.destroy');
 });
