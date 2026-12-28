@@ -85,9 +85,8 @@
     /** The LemonJuice mark (public/brand/lemonjuice-mark.svg) and its words, bottom right. */
     const MARK = '<div class="mt-expand-mark" aria-hidden="true"><svg viewBox="0 0 64 64"><defs><linearGradient id="mtExpandMarkG" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">'
         + '<stop stop-color="#FFE45C"/><stop offset=".6" stop-color="#FFD43B"/><stop offset="1" stop-color="#FCC419"/></linearGradient></defs>'
-        + '<rect width="64" height="64" rx="18" fill="url(#mtExpandMarkG)"/><circle cx="30" cy="36" r="20.5" fill="#F59F00"/><circle cx="30" cy="36" r="18.6" fill="#FFFDF0"/><circle cx="30" cy="36" r="15.4" fill="#FFDD57"/>'
-        + '<path d="M30 36V21M30 36l13 7.5M30 36l-13 7.5M30 36l13-7.5M30 36l-13-7.5M30 36v15" fill="none" stroke="#FFFDF0" stroke-width="2.6" stroke-linecap="round"/><circle cx="30" cy="36" r="2.8" fill="#FFFDF0"/>'
-        + '<path d="M43.5 19.5c0-7.4 5.2-12 12.5-12 0 7.4-5.2 12-12.5 12z" fill="#2F9E44"/></svg>Made with LemonJuice</div>';
+        + '<rect width="64" height="64" rx="18" fill="url(#mtExpandMarkG)"/><circle cx="32" cy="32" r="21.5" fill="#F59F00"/><circle cx="32" cy="32" r="19.5" fill="#FFFDF0"/><circle cx="32" cy="32" r="16.2" fill="#FFDD57"/>'
+        + '<path d="M32 32V16.2M32 32l13.7 7.9M32 32l-13.7 7.9M32 32l13.7-7.9M32 32l-13.7-7.9M32 32v15.8" fill="none" stroke="#FFFDF0" stroke-width="2.7" stroke-linecap="round"/><circle cx="32" cy="32" r="2.9" fill="#FFFDF0"/></svg>Made with LemonJuice</div>';
 
     function ensureView() {
         if (viewEl) return viewEl;

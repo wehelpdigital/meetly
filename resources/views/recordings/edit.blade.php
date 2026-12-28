@@ -11,6 +11,8 @@
     studio-parts.js cuts it into parts with bumpers; studio-aiclips.js lets the
     AI pick clips for Shorts and Reels, hearing the words on the computer in a
     worker, studio-whisper.js, with Transformers.js from jsDelivr;
+    studio-convert.js, shared with the Video converter page, and
+    studio-editor-convert.js make a video smaller or change its format;
     studio-editor-ui.js starts it all). meet-snap.js gives
     Take a picture its flash.
 --}}
@@ -27,7 +29,10 @@
         // Auto cut: parts at pauses, with bumpers, each saved as a video of its own
         'studio-app/js/studio-parts.js',
         // AI clips: the AI picks the moments that work as Shorts and Reels (the words heard in studio-whisper.js)
-        'studio-app/js/studio-aiclips.js', 'studio-app/js/studio-editor-ui.js',
+        'studio-app/js/studio-aiclips.js',
+        // Convert & optimize: the converter the Video converter page uses, in a window of the editor
+        'studio-app/js/studio-convert.js', 'studio-app/js/studio-editor-convert.js',
+        'studio-app/js/studio-editor-ui.js',
     ];
 @endphp
 <!DOCTYPE html>

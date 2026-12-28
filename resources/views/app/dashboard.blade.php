@@ -182,6 +182,7 @@
                                         @endif
                                         <span @if ($local) x-show="!lost({{ $rec->id }})" @endif class="absolute right-1.5 bottom-1.5 rounded-md bg-ink-950/80 px-1.5 py-0.5 text-xs font-semibold text-white">{{ $rec->durationLabel() }}</span>
                                         @if ($local)
+                                            <a x-show="state({{ $rec->id }}) === 'found'" x-cloak href="{{ route('converter', ['recording' => $rec->id]) }}" class="absolute top-1.5 right-1.5 z-10 grid size-7 place-items-center rounded-lg bg-ink-900/80 text-white backdrop-blur-sm transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-white" title="Make smaller" aria-label="Make “{{ $rec->title }}” smaller" data-make-smaller><x-lucide-shrink class="size-3.5" /></a>
                                             <span x-show="!lost({{ $rec->id }})" class="badge absolute top-1.5 left-1.5 bg-ink-900/80 text-white backdrop-blur-sm" :title="state({{ $rec->id }}) === 'found' ? 'On this computer' : 'On your computer'"><x-lucide-hard-drive class="size-3.5" /> <span class="@max-[30rem]:sr-only" x-text="state({{ $rec->id }}) === 'found' ? 'On this computer' : 'On your computer'">On your computer</span></span>
                                         @elseif ($rec->status !== 'ready')
                                             <span class="absolute top-1.5 left-1.5"><x-ui.badge color="amber">{{ ucfirst($rec->status) }}</x-ui.badge></span>

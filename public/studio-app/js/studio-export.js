@@ -5,8 +5,10 @@
  * is decoded (WebCodecs, through Mediabunny) at the source time each frame of
  * the result needs, the frame is drawn by the same compositor as the preview
  * (Studio.R) and encoded as H.264; the sound (Studio.Sound.mix) is made a few
- * seconds at a time and encoded as AAC. The file is written to the disk as it
- * is made, so a two-hour recording does not have to fit in memory:
+ * seconds at a time and encoded as AAC. Or a WebM (VP9 or VP8, Opus). The size
+ * follows a quality (X.QUALITY), or a bitrate that fits it under so many MB
+ * (X.fit). The file is written to the disk as it is made, so a two-hour
+ * recording does not have to fit in memory:
  *
  *   into the person's own folder (Chrome and Edge), or
  *   onto the browser's private disk and then downloaded (other browsers).
@@ -143,7 +145,7 @@
                     parts.set(data, at);
                     size = Math.max(size, end);
                 },
-                close: async () => new File([parts.subarray(0, size)], name, { type: ext === 'm4a' ? 'audio/mp4' : 'video/mp4' }),
+                close: async () => new File([parts.subarray(0, size)], name, { type: MIME[ext] || 'video/mp4' }),
                 async drop() {
                     parts = null;
                 },
@@ -155,7 +157,7 @@
             async close() {
                 await disk('close', own);
                 const f = await (await (await privateDir()).getFileHandle(own)).getFile();
-                return new File([f], name, { type: ext === 'm4a' ? 'audio/mp4' : 'video/mp4' });
+                return new File([f], name, { type: MIME[ext] || 'video/mp4' });
             },
             async drop() {
                 await disk('close', own).catch(() => null);
@@ -171,10 +173,27 @@
     /** Megabits a second for a 1080p video at 30 frames. */
     X.QUALITY = {
         small: { label: 'Smaller file', hint: 'Good for sending', rate: 3 },
-        good: { label: 'Good', hint: 'Right for most videos', rate: 6.5 },
-        best: { label: 'Best', hint: 'Big file, for a last touch elsewhere', rate: 14 },
+        good: { label: 'Balanced', hint: 'Right for most videos', rate: 6.5 },
+        best: { label: 'High quality', hint: 'Big file, for a last touch elsewhere', rate: 14 },
     };
     const AUDIO = 160000;
+    /** What a video can be saved as: the picture's codecs (the first this browser makes), the sound's. */
+    X.FORMATS = {
+        mp4: { label: 'MP4', hint: 'Plays everywhere', video: ['avc'], audio: 'aac' },
+        webm: { label: 'WebM', hint: 'For websites', video: ['vp9', 'vp8'], audio: 'opus' },
+    };
+    const MIME = { mp4: 'video/mp4', m4a: 'audio/mp4', webm: 'video/webm' };
+
+    /** Fit under a size (MB, as the computer counts them): the bitrates for `seconds` of video; null when that is too little to see. */
+    X.FIT_SIZES = [8, 16, 25, 50, 100];
+    X.fit = function (mb, seconds, sounds) {
+        const perSec = (Math.max(1, Number(mb) || 0) * 1048576 * 8 * 0.96) / Math.max(0.1, seconds);
+        const audio = !sounds ? 0 : perSec < 600000 ? 64000 : perSec < 1500000 ? 96000 : AUDIO;
+        const video = Math.round(perSec - audio - 8000);
+        return video >= 150000 ? { video, audio } : null;
+    };
+    /** Is a bitrate enough for a clear picture of this size (about 0.03 bits a pixel)? */
+    X.clear = (bitrate, w, h, fps) => bitrate / (w * h * (fps || 30)) >= 0.03;
 
     X.bitrate = function (w, h, fps, quality) {
         const q = X.QUALITY[quality] || X.QUALITY.good;
@@ -357,15 +376,16 @@
     }
 
     /**
-     * Makes the MP4. env: { theme(id), logo(theme), ready() (fonts, logos) }.
+     * Makes the MP4 (or the WebM). env: { theme(id), logo(theme), ready() (fonts, logos) }.
      * opts: { from, to (part of the edit, s), width, height, quality, name, target: { dir } | null,
+     *         format ('mp4' | 'webm'), bitrate, audioBitrate (instead of the quality's: Fit under a size),
      *         mark (the Meetly mark, Free plan), onProgress({ p, label, left, speed }), signal,
      *         pieces: [{ project, from, to }] (instead of from and to: what goes into the file, one after
      *         another, such as a bumper, a part of the edit and a bumper again; each project in the
      *         edit's frame rate; soft: its sound comes in and goes out over 30 ms, no click where it was
      *         cut from the rest; a piece of another shape than width × height is fitted in by X.place,
      *         with its fit ('cover': cropped, x: what stays in view across it; 'blur') and x) }.
-     * Resolves with { file, name, handle, where, seconds, width, height }.
+     * Resolves with { file, name, handle, where, seconds, width, height, format }.
      */
     X.video = async function (project, env, opts) {
         opts = opts || {};
@@ -389,12 +409,23 @@
         const total = parts.reduce((n, pc) => n + pc.total, 0);
 
         say({ p: 0, label: 'Getting ready…' });
-        const bitrate = X.bitrate(OW, OH, fps, opts.quality);
-        if (!(await MB.canEncodeVideo('avc', { width: OW, height: OH, frameRate: fps, bitrate }).catch(() => false))) {
-            throw new Error('This computer can’t make an MP4 of ' + OW + ' × ' + OH + '. Choose a smaller size, or update the browser.');
+        const format = X.FORMATS[opts.format] ? opts.format : 'mp4', F = X.FORMATS[format];
+        const bitrate = Math.round(opts.bitrate || X.bitrate(OW, OH, fps, opts.quality)), soundRate = Math.round(opts.audioBitrate || AUDIO);
+        let codec = null;
+        for (const c of F.video) {
+            if (await MB.canEncodeVideo(c, { width: OW, height: OH, frameRate: fps, bitrate }).catch(() => false)) {
+                codec = c;
+                break;
+            }
+        }
+        if (!codec) {
+            throw new Error(format === 'webm' ? 'This browser can’t make a WebM of ' + OW + ' × ' + OH + '. Choose MP4 or a smaller size.' : 'This computer can’t make an MP4 of ' + OW + ' × ' + OH + '. Choose a smaller size, or update the browser.');
         }
         const sounds = parts.some((pc) => Studio.Sound.any(pc.project));
-        if (sounds) await ensureAac(MB);
+        if (sounds && format === 'mp4') await ensureAac(MB);
+        if (sounds && format === 'webm' && !(await MB.canEncodeAudio('opus', { numberOfChannels: 2, sampleRate: Studio.Sound.RATE, bitrate: soundRate }).catch(() => false))) {
+            throw new Error('This browser can’t make the sound of a WebM. Choose MP4.');
+        }
         await env.ready();
         for (const pc of parts) {
             for (const track of pc.project.tracks) {
@@ -417,7 +448,7 @@
             return list.sort((a, b) => a.first - b.first);
         };
 
-        const out = await openFile(opts.target, clean(opts.name), 'mp4').catch((e) => {
+        const out = await openFile(opts.target, clean(opts.name), format).catch((e) => {
             throw writeError(e, opts.target && opts.target.dir ? opts.target.dir.name : 'this browser');
         });
         const release = await awake();
@@ -442,10 +473,12 @@
                 }
                 return stages.get(key);
             };
-            output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: false }), target: sink.target });
-            const video = new MB.CanvasSource(small, { codec: 'avc', bitrate, keyFrameInterval: 2 });
+            output = new MB.Output({ format: format === 'webm' ? new MB.WebMOutputFormat() : new MB.Mp4OutputFormat({ fastStart: false }), target: sink.target });
+            // Fit under a size: a constant bitrate, which encoders keep closer to (Firefox's go far over a variable one)
+            const exact = (bits) => (opts.bitrate && MB.Quality ? new MB.Quality({ bitrate: bits, bitrateMode: 'constant' }) : bits);
+            const video = new MB.CanvasSource(small, { codec, bitrate: exact(bitrate), keyFrameInterval: 2 });
             output.addVideoTrack(video, { frameRate: fps });
-            const audio = sounds ? new MB.AudioBufferSource({ codec: 'aac', bitrate: AUDIO }) : null;
+            const audio = sounds ? new MB.AudioBufferSource({ codec: F.audio, bitrate: exact(soundRate) }) : null;
             if (audio) output.addAudioTrack(audio);
             await output.start();
 
@@ -530,7 +563,7 @@
                 throw new Error('The video did not come out whole (' + Studio.time(got) + ' of ' + Studio.time(total / fps) + '). Save it again.');
             }
             say({ p: 1, label: 'Saved' });
-            return { file, name: out.name, handle: out.handle, where: out.where, seconds: total / fps, width: OW, height: OH };
+            return { file, name: out.name, handle: out.handle, where: out.where, seconds: total / fps, width: OW, height: OH, format };
         } catch (e) {
             if (output && !done) await output.cancel().catch(() => null);
             if (!done) await out.drop();

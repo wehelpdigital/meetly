@@ -2927,7 +2927,7 @@
         g.fillStyle = 'rgba(28,29,22,.72)';
         roundRect(g, x, y, bw, bh, bh / 2);
         g.fill();
-        // the mark: a lemon-yellow squircle with a lemon slice and a green leaf, in its own 64-unit box
+        // the mark: a lemon-yellow squircle with a lemon slice, in its own 64-unit box
         const ix = x + pad, iy = y + (bh - ic) / 2;
         g.save();
         g.translate(ix, iy);
@@ -2942,35 +2942,22 @@
         const disc = (r, c) => {
             g.fillStyle = c;
             g.beginPath();
-            g.arc(30, 36, r, 0, Math.PI * 2);
+            g.arc(32, 32, r, 0, Math.PI * 2);
             g.fill();
         };
-        disc(20.5, '#F59F00');
-        disc(18.6, '#FFFDF0');
-        disc(15.4, '#FFDD57');
+        disc(21.5, '#F59F00');
+        disc(19.5, '#FFFDF0');
+        disc(16.2, '#FFDD57');
         g.strokeStyle = '#FFFDF0';
-        g.lineWidth = 2.6;
+        g.lineWidth = 2.7;
         g.lineCap = 'round';
         g.beginPath();
-        for (const [ex, ey] of [[30, 21], [43, 43.5], [17, 43.5], [43, 28.5], [17, 28.5], [30, 51]]) {
-            g.moveTo(30, 36);
+        for (const [ex, ey] of [[32, 16.2], [45.7, 39.9], [18.3, 39.9], [45.7, 24.1], [18.3, 24.1], [32, 47.8]]) {
+            g.moveTo(32, 32);
             g.lineTo(ex, ey);
         }
         g.stroke();
-        disc(2.8, '#FFFDF0');
-        g.fillStyle = '#2F9E44';
-        g.beginPath();
-        g.moveTo(43.5, 19.5);
-        g.bezierCurveTo(43.5, 12.1, 48.7, 7.5, 56, 7.5);
-        g.bezierCurveTo(56, 14.9, 50.8, 19.5, 43.5, 19.5);
-        g.closePath();
-        g.fill();
-        g.strokeStyle = '#B2F2BB';
-        g.lineWidth = 1.4;
-        g.beginPath();
-        g.moveTo(44.5, 18.5);
-        g.bezierCurveTo(47.5, 15.3, 50.5, 12.9, 54, 10.5);
-        g.stroke();
+        disc(2.9, '#FFFDF0');
         g.restore();
         g.fillStyle = '#ffffff';
         g.textAlign = 'left';
