@@ -1,5 +1,5 @@
 @props(['class' => 'size-64'])
-{{-- A big lemon slice to decorate a section (the mark's slice without its squircle); hidden from screen readers. --}}
+{{-- A big lemon wheel to decorate a section; hidden from screen readers. --}}
 <svg {{ $attributes->merge(['class' => $class . ' pointer-events-none select-none']) }} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
     <circle cx="50" cy="50" r="48" fill="#F59F00"/>
     <circle cx="50" cy="50" r="44" fill="#FFFDF0"/>
