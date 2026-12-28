@@ -221,7 +221,7 @@ class RecordingController extends Controller
     /**
      * The list's rows, newest first.
      *
-     * @return list<array{id: int, title: string, status: string, error: ?string, date: string, ts: int, durationMs: int, duration: string, meeting: ?string, cloud: ?array<string, mixed>, url: string, edit: ?string}>
+     * @return list<array{id: int, title: string, status: string, error: ?string, date: string, ts: int, durationMs: int, duration: string, meeting: ?string, cloud: ?array<string, mixed>, url: string, edit: ?string, convert: ?string}>
      */
     private function rows(int $userId): array
     {
@@ -244,6 +244,8 @@ class RecordingController extends Controller
                     'cloud' => CloudSave::state($r),
                     'url' => route('recordings.show', ['id' => $r->id]),
                     'edit' => $r->status === 'local' ? route('recordings.edit', ['id' => $r->id]) : null,
+                    // Make smaller: the video converter, which looks for its file on this computer
+                    'convert' => $r->status === 'local' ? route('converter', ['recording' => $r->id]) : null,
                 ];
             })->values()->all();
     }
@@ -291,6 +293,7 @@ class RecordingController extends Controller
                 'list' => route('recordings.index'),
                 'cloud' => route('recordings.cloud', ['id' => $rec->id]),
                 'edit' => route('recordings.edit', ['id' => $rec->id]),
+                'convert' => route('converter', ['recording' => $rec->id]),
             ],
         ];
     }

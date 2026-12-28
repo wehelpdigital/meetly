@@ -474,9 +474,11 @@
                 return stages.get(key);
             };
             output = new MB.Output({ format: format === 'webm' ? new MB.WebMOutputFormat() : new MB.Mp4OutputFormat({ fastStart: false }), target: sink.target });
-            const video = new MB.CanvasSource(small, { codec, bitrate, keyFrameInterval: 2 });
+            // Fit under a size: a constant bitrate, which encoders keep closer to (Firefox's go far over a variable one)
+            const exact = (bits) => (opts.bitrate && MB.Quality ? new MB.Quality({ bitrate: bits, bitrateMode: 'constant' }) : bits);
+            const video = new MB.CanvasSource(small, { codec, bitrate: exact(bitrate), keyFrameInterval: 2 });
             output.addVideoTrack(video, { frameRate: fps });
-            const audio = sounds ? new MB.AudioBufferSource({ codec: F.audio, bitrate: soundRate }) : null;
+            const audio = sounds ? new MB.AudioBufferSource({ codec: F.audio, bitrate: exact(soundRate) }) : null;
             if (audio) output.addAudioTrack(audio);
             await output.start();
 

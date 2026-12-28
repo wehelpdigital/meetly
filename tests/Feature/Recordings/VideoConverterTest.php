@@ -89,6 +89,23 @@ class VideoConverterTest extends TestCase
         $this->assertSame($rec->startedAt()->getTimestamp(), $chosen['ts']);
     }
 
+    public function test_recordings_on_the_computer_lead_to_make_smaller(): void
+    {
+        $user = User::factory()->create();
+        $local = $this->makeRecording($user, ['status' => 'local', 'mediaId' => null]);
+        $uploaded = $this->makeRecording($user);
+        $makeSmaller = route('converter', ['recording' => $local->id]);
+
+        $rows = collect($this->actingAs($user)->getJson(route('recordings.list'))->assertOk()->json('data.rows'))->keyBy('id');
+        $this->assertSame($makeSmaller, $rows[$local->id]['convert']);
+        $this->assertNull($rows[$uploaded->id]['convert']);
+
+        $this->getJson(route('recordings.data', ['id' => $local->id]))->assertJsonPath('data.routes.convert', $makeSmaller);
+        $this->get(route('recordings.show', ['id' => $local->id]))->assertSee('Make smaller');
+        $this->get(route('dashboard'))->assertSee('href="'.e($makeSmaller).'"', false)
+            ->assertDontSee('href="'.e(route('converter', ['recording' => $uploaded->id])).'"', false);
+    }
+
     public function test_only_the_owners_recordings_on_their_computer_can_be_offered(): void
     {
         $user = User::factory()->create();

@@ -298,6 +298,9 @@
         return got;
     }
 
+    /** A bitrate for the encoder: constant (a size to fit under) when the library can say so. */
+    const rate = (B, bits, constant) => (constant && B.Quality ? new B.Quality({ bitrate: Math.round(bits), bitrateMode: 'constant' }) : Math.round(bits));
+
     const WHY = {
         undecodable_source_codec: 'this browser can’t read the {t} in this file',
         unknown_source_codec: 'the {t} in this file is in a form this browser doesn’t know',
@@ -343,11 +346,12 @@
         try {
             const options = {
                 input, output,
-                video: !video ? { discard: true } : plan.copyVideo ? {} : Object.assign({ codec: vcodec, bitrate: plan.videoBitrate, forceTranscode: true, keyFrameInterval: 2 },
+                // a size to fit under: a constant bitrate, which encoders keep closer to (Firefox's go far over a variable one)
+                video: !video ? { discard: true } : plan.copyVideo ? {} : Object.assign({ codec: vcodec, bitrate: rate(B, plan.videoBitrate, !!plan.limit), forceTranscode: true, keyFrameInterval: 2 },
                     plan.width !== even(info.width) || plan.height !== even(info.height) || info.width % 2 || info.height % 2 ? { width: plan.width, height: plan.height, fit: 'fill' } : {},
                     plan.fps ? { frameRate: plan.fps } : {}),
                 audio: plan.noSound ? { discard: true } : plan.copyAudio ? {} : Object.assign({ codec: acodec, forceTranscode: true },
-                    acodec !== 'pcm-s16' ? { bitrate: plan.audioBitrate || 128000 } : {},
+                    acodec !== 'pcm-s16' ? { bitrate: rate(B, plan.audioBitrate || 128000, !!plan.limit) } : {},
                     plan.channels ? { numberOfChannels: plan.channels } : {},
                     plan.sampleRate && plan.sampleRate !== info.sampleRate ? { sampleRate: plan.sampleRate } : {}),
                 showWarnings: false,
