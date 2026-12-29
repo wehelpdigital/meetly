@@ -7,6 +7,14 @@
 <meta name="color-scheme" content="light">
 <meta name="supported-color-schemes" content="light">
 <style>
+/* the wordmark in the header (header.blade.php), where the mail app loads web fonts; elsewhere its stand-in, in capitals */
+@font-face {
+font-family: 'Lemon Milk';
+font-style: normal;
+font-weight: 700;
+src: url('{{ asset('fonts/lemon-milk/LEMONMILK-Bold.woff2') }}') format('woff2'), url('{{ asset('fonts/lemon-milk/LEMONMILK-Bold.woff') }}') format('woff');
+}
+
 @media only screen and (max-width: 600px) {
 .inner-body {
 width: 100% !important;

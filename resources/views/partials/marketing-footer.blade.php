@@ -23,8 +23,9 @@
                 </div>
             @endforeach
         </div>
-        <div class="container-page" aria-hidden="true">
-            <p class="-mb-[0.18em] text-[clamp(3.2rem,13.5vw,11.5rem)] leading-none font-extrabold tracking-[-0.05em] text-ink-800 select-none">LemonJuice<span class="text-lemon-400/80">.io</span></p>
+        {{-- the wordmark across the whole width: its capitals are about 8.6em wide, so 11.4% of the box fills it --}}
+        <div class="container-page @container" aria-hidden="true">
+            <p class="-mb-[0.1em] font-logo text-[11.4cqw] leading-none font-bold tracking-[-0.01em] whitespace-nowrap text-ink-800 uppercase select-none">LemonJuice<span class="text-lemon-400/80">.io</span></p>
         </div>
         <div class="border-t border-white/10">
             <div class="container-page flex flex-col items-start justify-between gap-3 py-6 text-xs text-ink-400 sm:flex-row sm:items-center">
