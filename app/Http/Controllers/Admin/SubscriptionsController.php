@@ -5,25 +5,33 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\LiveList;
 use App\Support\Plans;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
  * Admin > Subscriptions: paid plans running now, ending in the next 7 days,
  * and lapsed (ended, not renewed), plus the history of every plan period
- * (the subscriptions table: payments and admin changes).
+ * (the subscriptions table: payments and admin changes), 30 a page. The
+ * tabs, the search and the plan load only the list, in place (LiveList,
+ * fragment "subscriptions").
  */
 class SubscriptionsController extends Controller
 {
     public const VIEWS = ['active' => 'Active', 'expiring' => 'Ending in 7 days', 'lapsed' => 'Lapsed', 'history' => 'History'];
 
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
         $view = array_key_exists((string) $request->query('view'), self::VIEWS) ? (string) $request->query('view') : 'active';
         $plan = (string) $request->query('plan', '');
-        $q = trim((string) $request->query('q', ''));
+        // only the history has free periods (a tab picked with Free still chosen shows every plan)
+        if ($plan === 'free' && $view !== 'history') {
+            $plan = '';
+        }
+        $q = LiveList::search($request);
         $now = now();
 
         $paid = fn () => User::query()->where('plan', '!=', 'free')->whereNotNull('plan_ends_at')->where('email', 'not like', '%@meetly.invalid');
@@ -55,12 +63,12 @@ class SubscriptionsController extends Controller
                 ->withQueryString();
         }
 
-        return view('admin.subscriptions', [
+        return LiveList::respond($request, view('admin.subscriptions', [
             'view' => $view,
             'rows' => $rows,
             'counts' => $counts,
             'filters' => ['plan' => $plan, 'q' => $q],
             'plans' => Plans::all(),
-        ]);
+        ]), 'subscriptions');
     }
 }

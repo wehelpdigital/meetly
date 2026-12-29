@@ -8,8 +8,10 @@ use App\Models\User;
 use App\Services\Admin\AdminActor;
 use App\Services\Admin\AdminAudit;
 use App\Services\Mother\MotherAdmin;
+use App\Support\LiveList;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -17,7 +19,9 @@ use Illuminate\View\View;
  * Admin > Support tickets. DS AXIS keeps the threads: this lists and shows
  * them, posts staff replies (DS AXIS sends each one back as ticket.message,
  * so the customer gets the e-mail and sees it in the app) and keeps status
- * and internal notes (staff only, stored in DS AXIS).
+ * and internal notes (staff only, stored in DS AXIS). The list (25 a page,
+ * as DS AXIS cuts it) follows its search, tabs and filter in place (LiveList,
+ * fragment "tickets").
  */
 class TicketsController extends Controller
 {
@@ -25,23 +29,26 @@ class TicketsController extends Controller
 
     public function __construct(private MotherAdmin $mother, private AdminAudit $audit) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
         $filters = [
             'status' => array_key_exists((string) $request->query('status'), self::STATUSES) || $request->query('status') === 'all' ? (string) $request->query('status') : 'open',
             'category' => array_key_exists((string) $request->query('category'), SupportTicket::CATEGORIES) ? (string) $request->query('category') : '',
-            'q' => mb_substr(trim((string) $request->query('q', '')), 0, 100),
+            'q' => LiveList::search($request),
             'page' => max(1, (int) $request->query('page', 1)),
         ];
         $answer = $this->mother->tickets(['status' => $filters['status'] === 'all' ? '' : $filters['status']] + $filters);
+        $result = $answer['ok'] ? (array) $answer['data'] : null;
 
-        return view('admin.tickets.index', [
+        return LiveList::respond($request, view('admin.tickets.index', [
             'filters' => $filters,
-            'result' => $answer['ok'] ? $answer['data'] : null,
+            'tickets' => $result === null ? null : LiveList::counted((array) ($result['items'] ?? []), (int) ($result['total'] ?? 0),
+                MotherAdmin::PER_PAGE, (int) ($result['page'] ?? 1), $request),
+            'counts' => (array) ($result['counts'] ?? []),
             'axisMessage' => $answer['ok'] ? null : $answer['message'],
             'statuses' => self::STATUSES,
             'categories' => SupportTicket::CATEGORIES,
-        ]);
+        ]), 'tickets');
     }
 
     public function show(int $ticket): View

@@ -14,13 +14,13 @@ use Illuminate\Support\Facades\Http;
  * says who did it (`by: {name, email}`).
  *
  *   GET  /admin/overview                     counts for the dashboard
- *   GET  /admin/payments                     ?status&method&q&from&to&page
+ *   GET  /admin/payments                     ?status&method&q&from&to&page  (PER_PAGE a page: items, page, total, counts)
  *   GET  /admin/payments/{token}             one checkout, its receipt reading and events
  *   GET  /admin/payments/{token}/proof       the GCash receipt image
  *   POST /admin/payments/{token}/approve     {note?, adminNote?, by}
  *   POST /admin/payments/{token}/reject      {note, adminNote?, by}
  *   POST /admin/payments/{token}/recheck     {by}
- *   GET  /admin/tickets                      ?status&category&q&page
+ *   GET  /admin/tickets                      ?status&category&q&page        (the same)
  *   GET  /admin/tickets/{id}                 the thread and internal notes
  *   POST /admin/tickets/{id}/reply           {body, by}  (DS AXIS sends ticket.message back)
  *   POST /admin/tickets/{id}/status          {status, internalNotes?, by}
@@ -32,6 +32,9 @@ use Illuminate\Support\Facades\Http;
 class MotherAdmin
 {
     private const PREFIX = '/api/meetly/v1/admin';
+
+    /** How many a page DS AXIS's lists answer (MeetlyAdminApiController::PER_PAGE there). */
+    public const PER_PAGE = 25;
 
     public function __construct(private MotherClient $mother) {}
 

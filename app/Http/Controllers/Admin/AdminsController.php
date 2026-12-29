@@ -7,18 +7,37 @@ use App\Models\User;
 use App\Services\Admin\AccountActionException;
 use App\Services\Admin\AccountActions;
 use App\Services\Admin\AdminActor;
+use App\Support\LiveList;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
-/** Admin > Admins: who can open /admin; grant by e-mail, revoke (never yourself, never the last one). */
+/**
+ * Admin > Admins: who can open /admin, 20 a page (past 8 of them a search by name or e-mail, in place: LiveList,
+ * fragment "admins"); grant by e-mail, revoke (never yourself, never the last one).
+ */
 class AdminsController extends Controller
 {
-    public function index(): View
+    private const PER_PAGE = 20;
+
+    /** More admins than this get a search. */
+    private const SEARCH_PAST = 8;
+
+    public function index(Request $request): View|Response
     {
-        return view('admin.admins', [
-            'admins' => User::query()->where('is_admin', true)->orderBy('name')->get(),
-        ]);
+        $search = LiveList::search($request);
+        $all = User::query()->where('is_admin', true);
+        $count = (clone $all)->count();
+
+        return LiveList::respond($request, view('admin.admins', [
+            'admins' => $all->tap(fn (Builder $query) => LiveList::whereWords($query, $search, ['name', 'email']))
+                ->orderBy('name')->orderBy('id')->paginate(self::PER_PAGE)->withQueryString(),
+            'adminCount' => $count,
+            'search' => $search,
+            'searchable' => $count > self::SEARCH_PAST || $search !== '',
+        ]), 'admins');
     }
 
     public function store(Request $request, AccountActions $actions): RedirectResponse

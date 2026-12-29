@@ -8,22 +8,25 @@ use App\Models\HourCredit;
 use App\Models\MeetSession;
 use App\Models\User;
 use App\Services\Usage\UsageMeter;
+use App\Support\LiveList;
 use App\Support\Plans;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
  * Admin > Clients: every account with search and filters (plan, status,
- * admin, has webinar time), and one account's page with everything an admin can
- * see and do (ClientActionsController).
+ * admin, has webinar time), 25 a page, followed in place (LiveList, fragment
+ * "clients"), and one account's page with everything an admin can see and do
+ * (ClientActionsController).
  */
 class ClientsController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
         $filters = [
-            'q' => trim((string) $request->query('q', '')),
+            'q' => LiveList::search($request),
             'plan' => (string) $request->query('plan', ''),
             'status' => (string) $request->query('status', ''),
             'admin' => $request->boolean('admin'),
@@ -56,11 +59,11 @@ class ClientsController extends Controller
             ->paginate(25)
             ->withQueryString();
 
-        return view('admin.clients.index', [
+        return LiveList::respond($request, view('admin.clients.index', [
             'clients' => $clients,
             'filters' => $filters,
             'plans' => Plans::all(),
-        ]);
+        ]), 'clients');
     }
 
     public function show(User $user, UsageMeter $usage): View

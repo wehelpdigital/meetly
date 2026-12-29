@@ -11,7 +11,8 @@ use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
- * A list that searches and turns its pages in place (Meetings, Webinars, Contacts, Bookings, Certificates, Support).
+ * A list that searches and turns its pages in place (Meetings, Webinars, Contacts, Bookings, Certificates, Support, and
+ * the admin area's Clients, Subscriptions, Orders, Support tickets, Admins and Audit log).
  * The page's search form and its page links are ordinary GET links that work alone; with the page's script
  * (liveList in resources/js/app.js) each change asks the same address for only the list, sent as the view's
  *
@@ -21,6 +22,7 @@ use Illuminate\View\View;
  *   LiveList::matches($text, $search)              whether one of a list's items holds every word of it
  *   LiveList::page($items, 10, 'recent', $request) a page of an already sorted collection, its links keeping the
  *                                                  rest of the address
+ *   LiveList::counted($items, 60, 25, 2, $request) a page counted somewhere else (DS AXIS's lists), the same way
  *   LiveList::numbers($paginator)                  the page numbers a pager shows: 1 … 4 5 6 … 12 (null for "…")
  *   LiveList::respond($request, $view, 'rooms')    the whole page, or only its list when the script asked
  */
@@ -89,6 +91,23 @@ final class LiveList
         return (new LengthAwarePaginator($items->forPage($page, $perPage)->values(), $items->count(), $perPage, $page, [
             'path' => $request->url(),
             'pageName' => $pageName,
+        ]))->withQueryString();
+    }
+
+    /**
+     * A page that was cut and counted somewhere else (DS AXIS answers a page of its list and how many there are in
+     * all), its links keeping the rest of the address.
+     *
+     * @template TItem
+     *
+     * @param  array<int, TItem>  $items
+     * @return LengthAwarePaginator<int, TItem>
+     */
+    public static function counted(array $items, int $total, int $perPage, int $page, Request $request): LengthAwarePaginator
+    {
+        return (new LengthAwarePaginator(array_values($items), max(0, $total), $perPage, max(1, $page), [
+            'path' => $request->url(),
+            'pageName' => 'page',
         ]))->withQueryString();
     }
 
