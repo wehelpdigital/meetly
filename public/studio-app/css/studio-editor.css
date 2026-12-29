@@ -574,6 +574,20 @@ input[type=range]:disabled { opacity: .4; }
 .ed-tube .ed-row input[type=file] { height: auto; padding: 6px 8px; font-size: 12px; cursor: pointer; }
 .ed-tube.is-fb h3 .ic { color: #5aa2ff; }
 .ed-tube [hidden] { display: none !important; }
+/* Schedule in DS AXIS (studio-axis.js, admins only): the accounts by company, each picked kind's options, when */
+.ed-axis h4 { margin: 12px 0 4px; font-size: 13px; color: var(--text); }
+.ed-axis .co { margin: 6px 0 10px; }
+.ed-axis .co > b { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
+.ed-axis .co .ed-check { margin: 5px 0; align-items: flex-start; }
+.ed-axis .co .ed-check input { margin-top: 2px; }
+.ed-axis .co .ed-check.is-off { opacity: .5; cursor: default; }
+.ed-axis .co small { color: var(--faint); }
+.ed-axis .opt { margin-top: 10px; padding-top: 4px; border-top: 1px solid var(--line); }
+.ed-axis .ed-check a { color: var(--soft); }
+.ed-axcap { display: flex; justify-content: space-between; gap: 8px; }
+.ed-axcap small { color: var(--faint); font-size: 11px; }
+.ed-axcap small.is-over { color: #ff8a7a; }
+.ed-axis .ed-acts { flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Auto cut: parts at pauses, with bumpers (studio-parts.js) ---------- */
 .ed-dlg.is-parts { width: min(920px, calc(100vw - 32px)); }

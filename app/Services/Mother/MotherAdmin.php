@@ -26,6 +26,12 @@ use Illuminate\Support\Facades\Http;
  *   POST /admin/tickets/{id}/status          {status, internalNotes?, by}
  *   GET  /admin/sales                        ?from&to&group=day|month
  *   POST /admin/clients/{ref}/status         {status, reason, by}
+ *   GET  /admin/studio                       ?email  the video editor's "Schedule in DS AXIS": whose Studio, accounts, platforms
+ *   POST /admin/studio/uploads               {email, name, mime, size, coverMs?, by} → {uploadKey, chunkSize, media}
+ *   POST /admin/studio/uploads/chunk         ?key&index, the raw bytes (+ X-Meetly-Part)
+ *   POST /admin/studio/uploads/finish        {key, width?, height?, duration?, thumb?}
+ *   POST /admin/studio/uploads/abort         {key}
+ *   POST /admin/studio/posts                 {email, mediaId, title?, caption?, when, scheduledAt?, targets, by}
  *
  * Answers: ['ok' => bool, 'status' => int, 'data' => array|null, 'message' => string].
  */
@@ -136,6 +142,57 @@ class MotherAdmin
     public function clientStatus(string $ref, string $status, string $reason, AdminActor $by): array
     {
         return $this->post('/clients/'.rawurlencode($ref).'/status', ['status' => $status, 'reason' => $reason, 'by' => $by->by()]);
+    }
+
+    /** Whose Studio the video goes into (the DS AXIS user with this e-mail address, else its owner), its companies' accounts, the platforms. */
+    public function studio(string $email): array
+    {
+        return $this->get('/studio', ['email' => $email]);
+    }
+
+    /**
+     * A finished video into Studio: started, sent in DS AXIS's chunks, finished.
+     *
+     * @param  array{email: string, name: string, mime: string, size: int, coverMs?: ?int}  $video
+     */
+    public function studioStart(array $video, AdminActor $by): array
+    {
+        return $this->post('/studio/uploads', $video + ['by' => $by->by()]);
+    }
+
+    /** One chunk, as the raw body (signed as the body); its key and number bound to the call by X-Meetly-Part. */
+    public function studioChunk(string $key, int $index, string $bytes): array
+    {
+        $full = self::PREFIX.'/studio/uploads/chunk';
+        $timestamp = time();
+        $part = hash_hmac('sha256', $timestamp.'.'.$key.'.'.$index, $this->secret());
+
+        return $this->send(fn () => Http::withHeaders(MotherSignature::headers($this->secret(), 'POST', $full, $bytes, [], $timestamp) + ['X-Meetly-Part' => $part])
+            ->connectTimeout(8)
+            ->timeout(60)
+            ->withBody($bytes, 'application/octet-stream')
+            ->post($this->base().$full.'?'.http_build_query(['key' => $key, 'index' => $index])));
+    }
+
+    /** @param  array{key: string, width?: int, height?: int, duration?: float, thumb?: ?string}  $fields */
+    public function studioFinish(array $fields): array
+    {
+        return $this->post('/studio/uploads/finish', $fields, 60);
+    }
+
+    public function studioAbort(string $key): array
+    {
+        return $this->post('/studio/uploads/abort', ['key' => $key]);
+    }
+
+    /**
+     * The video scheduled with the Scheduler's own save there: its checks, times and words.
+     *
+     * @param  array{email: string, mediaId: int, title?: string, caption?: string, when: string, scheduledAt?: ?string, targets: array<int, array<string, mixed>>}  $post
+     */
+    public function studioSchedule(array $post, AdminActor $by): array
+    {
+        return $this->post('/studio/posts', $post + ['by' => $by->by()], 60);
     }
 
     /** @param  array<string, mixed>  $query */

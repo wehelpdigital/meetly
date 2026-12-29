@@ -13,6 +13,8 @@
     worker, studio-whisper.js, with Transformers.js from jsDelivr;
     studio-convert.js, shared with the Video converter page, and
     studio-editor-convert.js make a video smaller or change its format;
+    studio-axis.js sends a finished video into DS AXIS Studio and schedules
+    it there, for LemonJuice admins;
     studio-editor-ui.js starts it all). meet-snap.js gives
     Take a picture its flash.
 --}}
@@ -32,6 +34,8 @@
         'studio-app/js/studio-aiclips.js',
         // Convert & optimize: the converter the Video converter page uses, in a window of the editor
         'studio-app/js/studio-convert.js', 'studio-app/js/studio-editor-convert.js',
+        // LemonJuice admins: Schedule in DS AXIS (the finished video into DS AXIS Studio, scheduled there)
+        'studio-app/js/studio-axis.js',
         'studio-app/js/studio-editor-ui.js',
     ];
 @endphp

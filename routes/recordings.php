@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Recordings\AiClipsController;
+use App\Http\Controllers\Recordings\AxisStudioController;
 use App\Http\Controllers\Recordings\OnlineVideoController;
 use App\Http\Controllers\Recordings\RecordingCloudController;
 use App\Http\Controllers\Recordings\RecordingController;
@@ -32,6 +33,7 @@ use Illuminate\Support\Facades\Route;
  *   editor.youtube     POST /editor/youtube          the same to one of their YouTube channels (step)
  *   editor.facebook    POST /editor/facebook         the same to one of their Facebook Pages (step; the pieces pass through Meetly)
  *   editor.ai-clips    POST /editor/ai-clips         AI clips: the AI reads the words said in the video (heard on the computer) and picks clips (step)
+ *   editor.axis        POST /editor/axis             LemonJuice admins: the finished video into DS AXIS Studio and scheduled there (step; the pieces pass through)
  *
  * The video converter: makes videos and sound files smaller or changes their format, in the browser (nothing is uploaded).
  *
@@ -65,6 +67,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/editor/youtube', [VideoEditorController::class, 'youtube'])->middleware('throttle:60,1')->name('editor.youtube');
     Route::post('/editor/facebook', [VideoEditorController::class, 'facebook'])->middleware('throttle:600,1')->name('editor.facebook');
     Route::post('/editor/ai-clips', AiClipsController::class)->middleware('throttle:120,1')->name('editor.ai-clips');
+    Route::post('/editor/axis', AxisStudioController::class)->middleware(['admin', 'throttle:600,1'])->name('editor.axis');
     Route::get('/converter', VideoConverterController::class)->name('converter');
     Route::get('/sound-editor', [SoundEditorController::class, 'show'])->name('sounds.editor');
     Route::get('/sound-editor/sounds', [SoundEditorController::class, 'sounds'])->name('sounds.list');

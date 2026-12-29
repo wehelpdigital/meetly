@@ -12,6 +12,7 @@ use App\Services\Ai\AiClipFinder;
 use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
 use App\Services\Meet\MeetThemes;
+use App\Services\Mother\MotherAdmin;
 use App\Services\Streaming\FacebookUploads;
 use App\Services\Streaming\SocialPosts;
 use App\Services\Streaming\YouTubeUploads;
@@ -67,7 +68,7 @@ class VideoEditorController extends Controller
         'text-align-start', 'trash-2', 'triangle-alert', 'type', 'undo-2', 'unlink', 'unplug', 'upload', 'volume-2', 'volume-x', 'wand-sparkles', 'x', 'youtube', 'zoom-in', 'zoom-out',
     ];
 
-    public function __construct(private CloudSave $cloud, private YouTubeUploads $youtube, private FacebookUploads $facebook, private SocialPosts $posts, private AiClipFinder $aiClips) {}
+    public function __construct(private CloudSave $cloud, private YouTubeUploads $youtube, private FacebookUploads $facebook, private SocialPosts $posts, private AiClipFinder $aiClips, private MotherAdmin $axis) {}
 
     public function show(Request $request, UsageMeter $usage, ?int $id = null): Response
     {
@@ -119,6 +120,8 @@ class VideoEditorController extends Controller
                 'decks' => ['list' => route('decks.list'), 'page' => route('decks.index')],
                 // AI clips: the plan has them, the AI is set up, minutes of video left this month (studio-aiclips.js)
                 'aiClips' => $this->aiClips->forEditor($user),
+                // LemonJuice admins only: Schedule in DS AXIS (Studio's Scheduler there; studio-axis.js), when the link is set up
+                'axis' => $user->isAdmin() && $this->axis->configured() ? ['url' => route('editor.axis')] : null,
                 'routes' => [
                     'back' => route('recordings.index'),
                     'cloud' => route('editor.cloud'),

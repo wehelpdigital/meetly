@@ -858,15 +858,18 @@
                 const tube = kind !== 'sound' && C.routes.youtube;
                 const book = kind !== 'sound' && C.routes.facebook;
                 const online = C.online && window.MeetlyOnline && kind !== 'sound';
+                // LemonJuice admins: into DS AXIS Studio and scheduled there (studio-axis.js)
+                const axis = kind !== 'sound' && C.axis && Studio.Axis;
                 // Fit under a size: some browsers' encoders (Firefox's) go over the bitrate asked
                 const over = kind !== 'sound' && o.quality === 'fit' && got.file.size > o.fitMb * 1048576;
                 box.innerHTML = '<div class="ed-done">' + ic('circle-check') + '<h2>' + (kind === 'sound' ? 'The sound is saved' : 'Your video is ready') + '</h2><p>“<b>' + esc(got.name) + '</b>” is in ' + (got.where ? 'the folder “' + esc(got.where) + '”' : 'your Downloads') + '.<br><small>' + Studio.time(got.seconds) + ' · ' + Studio.bytes(got.file.size) + (got.width ? ' · ' + got.width + ' × ' + got.height : '') + '</small></p>'
                     + (over ? '<p class="ed-warn" data-over>' + ic('triangle-alert') + '<span>It came out a little over ' + o.fitMb + ' MB. Press <b>Make it smaller</b> to fit it under.</span></p>' : '')
-                    + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div><div id="edTube"></div><div id="edFb"></div><div id="edOnline"></div></div>'
+                    + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div><div id="edTube"></div><div id="edFb"></div><div id="edAxis"></div><div id="edOnline"></div></div>'
                     // where it can go next: buttons of one width, two by two; then Done on its own
                     + '<div class="ed-acts ed-sendon">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(driveName()) + '</button>' : '')
                     + (tube ? '<button type="button" class="ed-btn" data-a="youtube" title="Upload it to your own YouTube channel">' + ic('youtube') + 'Upload to YouTube</button>' : '')
                     + (book ? '<button type="button" class="ed-btn" data-a="facebook" title="Post it on your own Facebook Page, now or later">' + ic('facebook') + 'Post to Facebook</button>' : '')
+                    + (axis ? '<button type="button" class="ed-btn" data-a="axis" title="Into DS AXIS Studio, and scheduled with the Scheduler’s options (admins only)">' + ic('calendar-clock') + 'Schedule in DS AXIS</button>' : '')
                     + (online ? '<button type="button" class="ed-btn" data-a="online" title="Upload it to your LemonJuice storage and get a link anyone can watch it at">' + ic('globe') + 'Also put it online</button>' : '')
                     + (kind !== 'sound' && Studio.Convert ? '<button type="button" class="ed-btn" data-a="shrink" title="Convert & optimize: a smaller copy, or another format">' + ic('file-video') + 'Make it smaller</button>' : '')
                     + '</div><div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
@@ -1095,6 +1098,11 @@
                 };
                 const fbb = box.querySelector('[data-a="facebook"]');
                 if (fbb) fbb.onclick = fbForm;
+                const axb = box.querySelector('[data-a="axis"]');
+                if (axb) axb.onclick = () => {
+                    axb.remove();
+                    Studio.Axis.open(box.querySelector('#edAxis'), { url: C.axis.url, got, busy: (on) => (busy = E.busy = on) });
+                };
                 // Also put it online: into the library (it counts toward the storage), with a link to share
                 const putOnline = async () => {
                     const ob = box.querySelector('[data-a="online"]'), say = box.querySelector('#edOnline');
