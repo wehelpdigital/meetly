@@ -862,11 +862,14 @@
                 const over = kind !== 'sound' && o.quality === 'fit' && got.file.size > o.fitMb * 1048576;
                 box.innerHTML = '<div class="ed-done">' + ic('circle-check') + '<h2>' + (kind === 'sound' ? 'The sound is saved' : 'Your video is ready') + '</h2><p>“<b>' + esc(got.name) + '</b>” is in ' + (got.where ? 'the folder “' + esc(got.where) + '”' : 'your Downloads') + '.<br><small>' + Studio.time(got.seconds) + ' · ' + Studio.bytes(got.file.size) + (got.width ? ' · ' + got.width + ' × ' + got.height : '') + '</small></p>'
                     + (over ? '<p class="ed-warn" data-over>' + ic('triangle-alert') + '<span>It came out a little over ' + o.fitMb + ' MB. Press <b>Make it smaller</b> to fit it under.</span></p>' : '')
-                    + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div><div id="edTube"></div><div id="edFb"></div><div id="edOnline"></div></div><div class="ed-acts">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(driveName()) + '</button>' : '')
+                    + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div><div id="edTube"></div><div id="edFb"></div><div id="edOnline"></div></div>'
+                    // where it can go next: buttons of one width, two by two; then Done on its own
+                    + '<div class="ed-acts ed-sendon">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(driveName()) + '</button>' : '')
                     + (tube ? '<button type="button" class="ed-btn" data-a="youtube" title="Upload it to your own YouTube channel">' + ic('youtube') + 'Upload to YouTube</button>' : '')
                     + (book ? '<button type="button" class="ed-btn" data-a="facebook" title="Post it on your own Facebook Page, now or later">' + ic('facebook') + 'Post to Facebook</button>' : '')
                     + (online ? '<button type="button" class="ed-btn" data-a="online" title="Upload it to your LemonJuice storage and get a link anyone can watch it at">' + ic('globe') + 'Also put it online</button>' : '')
-                    + (kind !== 'sound' && Studio.Convert ? '<button type="button" class="ed-btn" data-a="shrink" title="Convert & optimize: a smaller copy, or another format">' + ic('file-video') + 'Make it smaller</button>' : '') + '<span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
+                    + (kind !== 'sound' && Studio.Convert ? '<button type="button" class="ed-btn" data-a="shrink" title="Convert & optimize: a smaller copy, or another format">' + ic('file-video') + 'Make it smaller</button>' : '')
+                    + '</div><div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
                 const v = box.querySelector('video');
                 if (v) v.src = URL.createObjectURL(got.file);
                 d.addEventListener('close', () => v && URL.revokeObjectURL(v.src));

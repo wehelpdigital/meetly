@@ -75,12 +75,14 @@
                         <span class="rounded-lg bg-ink-50 px-2 py-1 font-semibold text-ink-700 ring-1 ring-ink-100" x-text="p.clicks + (p.clicks === 1 ? ' click' : ' clicks') + (p.people ? ' · ' + p.people + (p.people === 1 ? ' person' : ' people') : '')"></span>
                         <span class="rounded-lg bg-ink-50 px-2 py-1 font-semibold text-ink-700 ring-1 ring-ink-100" x-text="p.codes + (p.codes === 1 ? ' asked by code' : ' asked by code')"></span>
                     </div>
-                    <div class="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-ink-100 px-5 py-3">
+                    <div class="mt-auto flex flex-wrap items-center gap-1 border-t border-ink-100 px-3 py-3">
                         <button type="button" class="btn btn-ghost btn-sm" x-on:click="Meetly.copy(p.url, 'Link copied')" title="Copy its link through LemonJuice (clicks are counted)"><x-lucide-link class="size-3.5" /> Copy link</button>
                         <a class="btn btn-ghost btn-sm" :href="reportsUrl + '?range=all&product=' + p.id" title="Its clicks and codes, with charts, and who clicked" data-product-report><x-lucide-chart-column class="size-3.5" /> Report</a>
-                        <span class="flex-1"></span>
-                        <button type="button" class="btn btn-ghost btn-sm" x-on:click="edit(p)" :disabled="!paid"><x-lucide-pencil class="size-3.5" /> Change</button>
-                        <button type="button" class="btn btn-ghost btn-sm text-red-600" x-on:click="remove(p)" :aria-label="'Delete ' + p.name"><x-lucide-trash-2 class="size-3.5" /></button>
+                        {{-- Change and Delete stay together on the right, on the next line when the card is narrow --}}
+                        <span class="ml-auto flex items-center gap-1">
+                            <button type="button" class="btn btn-ghost btn-sm" x-on:click="edit(p)" :disabled="!paid"><x-lucide-pencil class="size-3.5" /> Change</button>
+                            <button type="button" class="btn btn-ghost btn-sm text-red-600" x-on:click="remove(p)" :aria-label="'Delete ' + p.name"><x-lucide-trash-2 class="size-3.5" /></button>
+                        </span>
                     </div>
                 </article>
             </template>

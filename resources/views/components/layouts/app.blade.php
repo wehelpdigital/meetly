@@ -54,7 +54,8 @@
                     <button type="submit" class="btn btn-primary w-full py-3"><x-lucide-video class="size-4" /> New meeting</button>
                 </form>
             </div>
-            <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 [scrollbar-color:var(--color-ink-700)_transparent]" aria-label="App">
+            {{-- on a short screen the list scrolls: it starts with the page you are on in sight --}}
+            <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 [scrollbar-color:var(--color-ink-700)_transparent]" aria-label="App" x-data x-init="$el.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })">
                 @foreach ($nav as $item)
                     @php([$label, $route, $icon, $pattern] = $item)
                     @php($active = $isIn($pattern))
@@ -116,7 +117,7 @@
                             @if ($heading)<h1 class="text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">{{ $heading }}</h1>@endif
                             @if ($subheading)<p class="mt-1 text-sm text-ink-600 sm:text-base">{{ $subheading }}</p>@endif
                         </div>
-                        @isset($actions)<div class="flex flex-wrap items-center gap-2">{{ $actions }}</div>@endisset
+                        @isset($actions)<div class="flex flex-wrap items-center gap-2 sm:max-w-[65%] sm:shrink-0 sm:justify-end">{{ $actions }}</div>@endisset
                     </div>
                 @endif
                 @if ($user->isSuspended())

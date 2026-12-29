@@ -454,6 +454,15 @@ input[type=range]:disabled { opacity: .4; }
 .ed-done > .ic { width: 44px; height: 44px; margin: 0 auto 8px; color: var(--ok); }
 .ed-done p { color: var(--soft); }
 .ed-done .ed-ok, .ed-done .ed-warn { text-align: left; }
+/* "Your video is ready": where it can go next, in buttons of one width (an odd last one takes the whole row), then Done */
+.ed-acts.ed-sendon { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+@media (max-width: 520px) { .ed-acts.ed-sendon { grid-template-columns: 1fr; } }
+.ed-acts.ed-sendon:empty { display: none; }
+.ed-sendon .ed-btn { min-height: 40px; white-space: normal; line-height: 1.25; text-align: center; }
+.ed-sendon .ed-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ed-sendon + .ed-acts { margin-top: 12px; }
+/* the video there leaves room for all of that on a laptop's short screen, so Done shows without scrolling */
+.ed-done video { max-height: min(42vh, max(160px, calc(100vh - 430px))); }
 .ed-tube { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #15160f; text-align: left; }
 .ed-tube h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; color: var(--text); }
 .ed-tube .ed-acts { margin-top: 10px; }

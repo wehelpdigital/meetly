@@ -25,8 +25,9 @@
     <div class="min-h-full">
         {{-- Sidebar: fixed on desktop, a drawer on phones and tablets --}}
         <div x-show="menu" x-cloak x-transition.opacity class="fixed inset-0 z-40 bg-ink-950/60 backdrop-blur-sm lg:hidden" x-on:click="menu = false"></div>
-        <aside id="admin-nav" class="fixed inset-y-0 left-0 z-50 flex w-72 -translate-x-full flex-col bg-ink-900 text-white transition-transform duration-200 lg:z-30 lg:w-64 lg:translate-x-0"
-            :class="menu && 'translate-x-0'" aria-label="Admin">
+        {{-- closed on a phone it is hidden as well as out of sight, so the keyboard does not walk through it --}}
+        <aside id="admin-nav" class="fixed inset-y-0 left-0 z-50 flex w-72 -translate-x-full flex-col bg-ink-900 text-white transition-[translate,visibility] duration-200 lg:z-30 lg:w-64 lg:translate-x-0"
+            :class="menu ? 'translate-x-0' : 'max-lg:invisible'" aria-label="Admin">
             <div class="flex h-16 items-center justify-between gap-2 px-5">
                 <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 rounded-lg" aria-label="LemonJuice.io admin home">
                     <x-brand.logo dark size="size-8" text="text-xl" />
@@ -34,7 +35,7 @@
                 </a>
                 <button type="button" class="rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white lg:hidden" x-on:click="menu = false" aria-label="Close menu"><x-lucide-x class="size-5" /></button>
             </div>
-            <nav class="mt-2 flex-1 space-y-1 overflow-y-auto px-3">
+            <nav class="mt-2 flex-1 space-y-1 overflow-y-auto px-3" x-init="$el.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })">
                 @foreach ($nav as [$label, $route, $icon, $patterns])
                     @php($active = request()->routeIs(...$patterns))
                     <a href="{{ route($route) }}" @if ($active) aria-current="page" @endif
@@ -80,7 +81,7 @@
                             @if ($heading)<h1 class="text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">{{ $heading }}</h1>@endif
                             @if ($subheading)<p class="mt-1 text-sm text-ink-600 sm:text-base">{{ $subheading }}</p>@endif
                         </div>
-                        @isset($actions)<div class="flex flex-wrap items-center gap-2">{{ $actions }}</div>@endisset
+                        @isset($actions)<div class="flex flex-wrap items-center gap-2 sm:max-w-[65%] sm:shrink-0 sm:justify-end">{{ $actions }}</div>@endisset
                     </div>
                 @endif
                 {{ $slot }}

@@ -14,7 +14,7 @@
         <x-ui.card data-cloud="{{ $drive->provider }}">
             <div class="flex flex-wrap items-start gap-4">
                 <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700"><x-lucide-cloud-check class="size-6" /></span>
-                <div class="min-w-0 flex-1">
+                <div class="min-w-0 flex-[1_1_13rem]">
                     <h2 class="text-lg font-bold text-ink-900">Connected to {{ $drive->label() }}</h2>
                     <p class="truncate text-sm text-ink-600">{{ $drive->account() }}</p>
                     @if ($drive->last_error)
