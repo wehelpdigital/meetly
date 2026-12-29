@@ -3057,11 +3057,11 @@
             btn.textContent = label;
         }
     }
-    /** New music for the edited scene (its volume, ducking and "every scene" kept from the music it replaces). */
+    /** New music for the edited scene (its volume, ducking, "every scene" and "start over" kept from the music it replaces). */
     function playMusic(m) {
         editLook((sc) => {
             const was = sc.music || {};
-            sc.music = Object.assign({ startedAt: Meet.stageT(), volume: was.volume || 0.35, loop: true, duck: was.duck !== false }, was.all ? { all: 1 } : {}, m);
+            sc.music = Object.assign({ startedAt: Meet.stageT(), volume: was.volume || 0.35, loop: true, duck: was.duck !== false }, was.all ? { all: 1 } : {}, was.fs ? { fs: 1 } : {}, m);
             for (const k of Object.keys(sc.music)) if (sc.music[k] === undefined) delete sc.music[k];
         });
     }
@@ -3247,7 +3247,8 @@
             + '<label class="form-label small d-flex justify-content-between mt-1">Volume <span>' + vol + '%</span></label><input type="range" class="form-range" min="0" max="100" value="' + vol + '" id="mtMusicVol">'
             + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtMusicDuck"' + (m.duck !== false ? ' checked' : '') + '><label class="form-check-label" for="mtMusicDuck">Lower the music while people talk</label></div>'
             + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtMusicLoop"' + (m.loop !== false ? ' checked' : '') + '><label class="form-check-label" for="mtMusicLoop">Repeat</label></div>'
-            + (Meet.scenes && Meet.scenes.has(S.scene) && Meet.scenes.list(S.scene).length > 1 ? '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtMusicAll"' + (m.all ? ' checked' : '') + '><label class="form-check-label" for="mtMusicAll">Keep playing in scenes without music of their own</label></div>' : '')
+            + (Meet.scenes && Meet.scenes.has(S.scene) && Meet.scenes.list(S.scene).length > 1 ? '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtMusicAll"' + (m.all ? ' checked' : '') + '><label class="form-check-label" for="mtMusicAll">Keep playing in scenes without music of their own</label></div>'
+                + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtMusicFs"' + (m.fs ? ' checked' : '') + '><label class="form-check-label" for="mtMusicFs">Start over each time this scene comes on</label></div>' : '')
             + (m.yt ? '<div class="small text-secondary mt-1"><i class="bx bx-info-circle"></i> Everyone hears it from YouTube in a small player in the corner. YouTube sound can’t be recorded, so it is not in the recording.</div>' : '');
     }
     // the position moves along while the Studio is open (not while the host drags it)
@@ -3310,13 +3311,16 @@
         if (id === 'mtMusicSeek') {
             seeking = false;
             musicControl('seek', Number(e.target.value));
-        } else if (id === 'mtMusicDuck' || id === 'mtMusicLoop' || id === 'mtMusicAll') {
+        } else if (id === 'mtMusicDuck' || id === 'mtMusicLoop' || id === 'mtMusicAll' || id === 'mtMusicFs') {
             const on = e.target.checked;
             editLook((sc) => {
                 if (!sc.music) return;
                 if (id === 'mtMusicDuck') sc.music.duck = on;
                 else if (id === 'mtMusicLoop') sc.music.loop = on;
-                else if (on) sc.music.all = 1;
+                else if (id === 'mtMusicFs') {
+                    if (on) sc.music.fs = 1;
+                    else delete sc.music.fs;
+                } else if (on) sc.music.all = 1;
                 else delete sc.music.all;
             });
         }
@@ -3331,7 +3335,7 @@
             return;
         }
         const start = Meet.yt.startOf(text);
-        playMusic({ yt: id, title: 'YouTube', startedAt: Meet.stageT() - start });
+        playMusic({ yt: id, title: 'YouTube', startedAt: Meet.stageT() - start, s0: start > 0 ? start : undefined });
         input.value = '';
     }
 

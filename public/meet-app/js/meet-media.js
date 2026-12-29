@@ -1207,7 +1207,7 @@
 
     // ------------------------------------------------------------------
     // Background music: one track for the room, in time with the stage clock
-    // scene.music = {url, mid?, title, credit, startedAt (stage s), pausedAt?, volume, loop, duck, all?, dur?}
+    // scene.music = {url, mid?, title, credit, startedAt (stage s), pausedAt?, volume, loop, duck, all?, fs?, s0?, dur?}
     // (or {yt: a YouTube video id, ...}: YouTube's own player plays it, meet-youtube.js)
     // ------------------------------------------------------------------
 
@@ -1253,6 +1253,14 @@
         const m = mu.cur;
         if (!m || !mu.el) return;
         const paused = m.pausedAt !== undefined && m.pausedAt !== null;
+        // music that starts with its scene (music.fs) waits for the moment the scene appears
+        const wait = paused ? 0 : (Number(m.startedAt) || 0) + (m.fs ? Number(m.s0) || 0 : 0) - Meet.stageT();
+        if (wait > 0.15 && wait < 35) {
+            if (!mu.el.paused) mu.el.pause();
+            clearTimeout(mu.wait);
+            mu.wait = setTimeout(() => mu.sync(), wait * 1000 + 20);
+            return;
+        }
         const t = mu.target();
         if (mu.el.readyState >= 1 && Math.abs(mu.el.currentTime - t) > 0.7) {
             try {

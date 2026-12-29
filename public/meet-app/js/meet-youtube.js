@@ -4,7 +4,7 @@
  * with YouTube's own player (the IFrame Player API), in time with the stage
  * clock like the room's other music:
  *
- *   scene.music = {yt: video id, title, startedAt, pausedAt?, volume, loop, duck, all?, dur?}
+ *   scene.music = {yt: video id, title, startedAt, pausedAt?, volume, loop, duck, all?, fs?, s0?, dur?}
  *   sound effect (data message) = {t: 'sfx', yt, s: start seconds, e: end seconds, name}
  *
  * YouTube's terms ask for its player to stay visible (at least 200 x 200
@@ -218,6 +218,14 @@
         if (!m || !p || !p.ready) return;
         if (p.failed === m.yt) return;
         const pl = p.player;
+        // music that starts with its scene (music.fs) waits for the moment the scene appears
+        const wait = isPaused(m) ? 0 : (Number(m.startedAt) || 0) + (m.fs ? Number(m.s0) || 0 : 0) - Meet.stageT();
+        if (wait > 0.15 && wait < 35) {
+            if (pl.getPlayerState() === 1) pl.pauseVideo();
+            clearTimeout(mus.wait);
+            mus.wait = setTimeout(sync, wait * 1000 + 20);
+            return;
+        }
         const data = pl.getVideoData ? pl.getVideoData() : null;
         const dur = pl.getDuration() || 0;
         const t = target(m, dur);

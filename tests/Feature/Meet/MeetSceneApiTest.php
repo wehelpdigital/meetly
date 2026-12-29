@@ -149,6 +149,29 @@ class MeetSceneApiTest extends TestCase
             ->assertJsonPath('data.scene.scenes.1.items.2.w', 0.46);
     }
 
+    public function test_a_scene_can_hold_a_picture_reel_with_its_own_music(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+        $guest = $this->joinAsGuest($room, 'Ben');
+        $stage = $this->stage();
+        $pictures = [
+            ['mid' => 41, 'src' => 'https://meetly.test/media/public/41/first-comment.png?expires=1&signature=x', 'w' => 1080, 'h' => 420],
+            ['mid' => 42, 'src' => 'https://meetly.test/media/public/42/question.png?expires=1&signature=y', 'w' => 1170, 'h' => 2532],
+        ];
+        $stage['scenes'][1]['items'][] = ['id' => 'r', 't' => 'reel', 'x' => 0, 'y' => 0, 'w' => 1, 'h' => 1, 'pics' => $pictures, 'md' => 'feed', 'an' => 'rise', 'sec' => 3, 'bk' => 'brand', 'fr' => 'phone'];
+        $stage['scenes'][1]['st'] = ['music' => ['yt' => 'dQw4w9WgXcQ', 'title' => 'YouTube', 'startedAt' => 12.5, 'pausedAt' => 12.5, 'ap' => 1, 'fs' => 1, 's0' => 30, 'volume' => 0.35, 'loop' => true, 'duck' => true]];
+
+        $this->postJson(route('meet-api.scene'), ['scene' => $stage], $this->peerHeaders($host))->assertOk();
+
+        $this->poll($guest, ['sv' => 0])->assertOk()
+            ->assertJsonPath('data.scene.scenes.1.items.2.t', 'reel')
+            ->assertJsonPath('data.scene.scenes.1.items.2.md', 'feed')
+            ->assertJsonPath('data.scene.scenes.1.items.2.pics.1.mid', 42)
+            ->assertJsonPath('data.scene.scenes.1.st.music.fs', 1)
+            ->assertJsonPath('data.scene.scenes.1.st.music.s0', 30);
+    }
+
     public function test_a_stage_keeps_its_bumpers_and_a_switch_that_plays_one(): void
     {
         $room = $this->meetRoom(User::factory()->create());

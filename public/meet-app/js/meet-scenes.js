@@ -220,14 +220,17 @@
         const t = Meet.stageT();
         const k = kind === 'cut' ? 'cut' : kind === 'bump' && bump && Number(bump.d) > 0 ? 'bump' : 'fade';
         const fa = SC.liveBase(sc);
-        swapLook(sc, sc.scenes.find((x) => x.id === sc.live), sc.scenes.find((x) => x.id === id), t);
+        let tr;
         if (k === 'bump') {
             // a little further ahead: everyone's player has a moment to start
             const d = round(clamp(Number(bump.d), 0.2, SC.BUMP_MAX), 100);
-            sc.tr = { f: sc.live, k, at: round(t + 0.4, 1000), d, c: round(clamp(Number(bump.c) || 0, 0, d), 100), b: String(bump.id), fa };
+            tr = { f: sc.live, k, at: round(t + 0.4, 1000), d, c: round(clamp(Number(bump.c) || 0, 0, d), 100), b: String(bump.id), fa };
         } else {
-            sc.tr = { f: sc.live, k, at: round(t + 0.25, 1000), d: k === 'cut' ? 0 : round(clamp(Number(dur) || 0.6, 0.1, 3), 100), fa };
+            tr = { f: sc.live, k, at: round(t + 0.25, 1000), d: k === 'cut' ? 0 : round(clamp(Number(dur) || 0.6, 0.1, 3), 100), fa };
         }
+        // the moment the scene appears: its music that starts over each time (music.fs) starts there
+        swapLook(sc, sc.scenes.find((x) => x.id === sc.live), sc.scenes.find((x) => x.id === id), t, tr.at + (k === 'bump' ? tr.c : 0));
+        sc.tr = tr;
         sc.live = id;
         return true;
     };
@@ -285,6 +288,7 @@
      * with no st (made before scenes had their own look) keeps what the stage has.
      *
      *   st.music.all: 1   that music keeps playing in scenes without music of their own
+     *   st.music.fs: 1    that music starts over (from st.music.s0 seconds) each time its scene comes on
      *   ap: 1             (on music and clips) paused by a scene switch: plays again when its scene is back
      */
     SC.OWN = ['layout', 'free', 'backdrop', 'bgImg', 'themeId', 'names', 'logo', 'overlays', 'music', 'media', 'banner', 'freeAt'];
@@ -302,10 +306,10 @@
         pause(st.music);
         for (const m of st.media || []) if (m.kind === 'video') pause(m);
     }
-    function resumeAll(sc, t) {
+    function resumeAll(sc, t, at) {
         const resume = (m) => {
             if (m && m.ap && isPaused(m)) {
-                m.startedAt = round(t - (m.pausedAt - (Number(m.startedAt) || 0)), 100);
+                m.startedAt = m.fs ? round((at || t) - (Number(m.s0) || 0), 100) : round(t - (m.pausedAt - (Number(m.startedAt) || 0)), 100);
                 m.pausedAt = null;
             }
             if (m) delete m.ap;
@@ -313,7 +317,7 @@
         resume(sc.music);
         for (const m of sc.media || []) resume(m);
     }
-    function swapLook(sc, out, inc, t) {
+    function swapLook(sc, out, inc, t, at) {
         if (!inc) return;
         const keepMusic = !!(sc.music && sc.music.all) && !(inc.st && inc.st.music);
         if (out) {
@@ -329,9 +333,9 @@
             else delete sc[k]; // the stage's default
         }
         delete inc.st;
-        resumeAll(sc, t);
+        resumeAll(sc, t, at);
     }
-    /** Inside an edit: the scene going out takes the stage's own settings, the one coming in brings its own (out may be null). */
+    /** Inside an edit: the scene going out takes the stage's own settings, the one coming in brings its own (out may be null; at: when it appears). */
     SC.swapLook = swapLook;
     SC.isLive = (sc, id) => !SC.has(sc) || (SC.live(sc) || {}).id === id;
     /** The defaults of the keys a scene keeps for itself. */
@@ -1535,7 +1539,10 @@
         look(sc);
         for (const b of Array.isArray(sc.bumpers) ? sc.bumpers : []) if (b && b.mid && b.src) out.push([b, 'src']);
         for (const s of Array.isArray(sc.scenes) ? sc.scenes : []) {
-            for (const it of s.items || []) if (it.mid && it.src) out.push([it, 'src']);
+            for (const it of s.items || []) {
+                if (it.mid && it.src) out.push([it, 'src']);
+                for (const p of Array.isArray(it.pics) ? it.pics : []) if (p && p.mid && p.src) out.push([p, 'src']); // a picture reel's
+            }
             look(s.st);
         }
         return out;

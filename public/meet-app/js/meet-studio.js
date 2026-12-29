@@ -213,6 +213,30 @@
         });
         afterNewScene(id);
     }
+    /** A scene holding a picture reel over the whole stage; the picker opens to fill it. */
+    function addReelScene() {
+        if (!canLibrary() || !SC.TYPES.reel) return;
+        if (SC.list(S.scene).length >= SC.MAX_SCENES) {
+            Meet.toast('warning', 'A room can have ' + SC.MAX_SCENES + ' scenes. Delete one you no longer need first.');
+            return;
+        }
+        let id = null, rid = null;
+        const from = edited().id;
+        edit((sc) => {
+            id = SC.uid('s', sc);
+            const st = SC.ownCopy(sc, from, { lookOnly: true }) || SC.ownCopy(sc, sc.live, { lookOnly: true }) || {};
+            const it = SC.newItem('reel', {}, sc);
+            rid = it.id;
+            const n = sc.scenes.filter((x) => /^Picture reel( \d+)?$/.test(x.n || '')).length;
+            sc.scenes.push({ id, n: 'Picture reel' + (n ? ' ' + (n + 1) : ''), items: [it], st });
+        });
+        afterNewScene(id);
+        if (!id) return;
+        ST.sel = rid;
+        prefs.open.sources = 1;
+        savePrefs();
+        openPicker('image', null, rid);
+    }
     function afterNewScene(id) {
         if (!id) return;
         if (!prefs.studio && !phone()) {
@@ -769,10 +793,10 @@
         });
     }
 
-    // the owner's library: pictures and clips
-    async function openPicker(kind, replaceId) {
+    // the owner's library: pictures and clips (appendTo: a source that collects pictures, like a picture reel)
+    async function openPicker(kind, replaceId, appendTo) {
         if (!canLibrary()) return;
-        ST.pick = { kind, replaceId: replaceId || null, rows: null, error: null, busy: '' };
+        ST.pick = { kind, replaceId: replaceId || null, appendTo: appendTo || null, added: 0, rows: null, error: null, busy: '' };
         renderPick();
         try {
             const res = await Studio.get(Studio.routes.library, { per: 48, kind });
@@ -794,6 +818,10 @@
         renderPick();
         try {
             const link = await linkFor(mediaId);
+            if (p.appendTo) {
+                appendPicture(p, mediaId, link);
+                return;
+            }
             const kind = p.kind === 'video' ? 'video' : 'img';
             const shape = boxFor(link.width, link.height, kind === 'video' ? 0.5 : 0.34, 0.8);
             if (p.replaceId) {
@@ -815,15 +843,45 @@
             }
         }
     }
-    async function uploadMedia(file) {
+    /** A picture added to the source the picker collects for (it stays open for more). */
+    function appendPicture(p, mediaId, link) {
+        const f = findItem(p.appendTo);
+        const T = f && SC.TYPES[f.item.t];
+        p.busy = '';
+        if (!T || typeof T.append !== 'function') {
+            ST.pick = null;
+            renderPick();
+            return;
+        }
+        pushUndo();
+        let why = '';
+        mutate(p.appendTo, (it) => {
+            why = T.append(it, { mid: Number(mediaId), src: link.url, w: link.width, h: link.height }) || '';
+        }, true);
+        if (why) Meet.toast('info', why);
+        else p.added++;
+        renderPick();
+        renderPropsSoon();
+    }
+    async function uploadMany(files) {
+        const p = ST.pick;
+        if (!p) return;
+        const list = p.appendTo ? files : files.slice(0, 1);
+        for (let i = 0; i < list.length; i++) {
+            if (ST.pick !== p) return; // closed meanwhile
+            await uploadMedia(list[i], list.length > 1 ? ' (' + (i + 1) + ' of ' + list.length + ')' : '');
+        }
+    }
+    async function uploadMedia(file, of) {
         const p = ST.pick;
         if (!p || !file) return;
-        p.busy = 'Uploading ' + file.name + '… 0%';
+        of = of || '';
+        p.busy = 'Uploading ' + file.name + of + '… 0%';
         renderPick();
         try {
             const m = await Studio.upload(file, { name: file.name, source: 'upload' }, (pct) => {
                 if (!ST.pick) return;
-                ST.pick.busy = 'Uploading ' + file.name + '… ' + Math.round(pct * 100) + '%';
+                ST.pick.busy = 'Uploading ' + file.name + of + '… ' + Math.round(pct * 100) + '%';
                 const el = document.querySelector('[data-pro-busy]');
                 if (el) el.textContent = ST.pick.busy;
             });
@@ -927,7 +985,7 @@
     const RESHAPE = new Set(['bgOn', 'grad', 'who', 'fit', 'seat', 'shape']); // fields that change what the form shows
     const ordinal = (n) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 
-    Object.assign(ST, { addItem, mutate: (id, fn, now) => mutate(id, fn, now), pushUndo, renderSoon: () => renderSoon(), edited, findItem, renderProps: () => renderPropsSoon() });
+    Object.assign(ST, { addItem, mutate: (id, fn, now) => mutate(id, fn, now), pushUndo, renderSoon: () => renderSoon(), edited, findItem, renderProps: () => renderPropsSoon(), openPicker: (kind, replaceId, appendTo) => openPicker(kind, replaceId, appendTo), canLibrary });
 
     // ------------------------------------------------------------------
     // The panel
@@ -1070,6 +1128,7 @@
         if (desk) {
             h += '<div class="mt-pro-row mt-2"><button type="button" class="btn btn-sm btn-outline-light" data-pro="scene-add"><i class="bx bx-plus"></i>New scene</button>'
                 + '<button type="button" class="btn btn-sm btn-outline-light" data-pro="scene-seats" title="A scene with a box for Person 1, Person 2, ...: people drop into them as they join"><i class="bx bx-user-plus"></i>Seats</button>'
+                + (SC.TYPES.reel && canLibrary() ? '<button type="button" class="btn btn-sm btn-outline-light" data-pro="scene-reel" title="A scene that shows your pictures animated: screenshots of comments and questions, photos, the points you make"><i class="bx bx-images"></i>Picture reel</button>' : '')
                 + (templatesUrl() ? '<button type="button" class="btn btn-sm btn-outline-light" data-pro="tpl-list"><i class="bx bx-book-bookmark"></i>Templates</button>' : '')
                 + (presetsUrl() ? '<button type="button" class="btn btn-sm btn-outline-light" data-pro="preset-list" title="Save or load the whole Studio setup"><i class="bx bx-save"></i>Presets</button>' : '') + '</div>';
             h += renderTemplates();
@@ -1146,7 +1205,7 @@
             h += focusHtml(sc);
         }
         h += '<div class="mt-pro-sub">Add a source</div><div class="mt-pro-add">'
-            + ADD.filter(([t]) => (t !== 'img' && t !== 'video') || canLibrary()).concat(Object.keys(SC.TYPES).filter((t) => SC.TYPES[t].add && !ADD.some(([k]) => k === t)).map((t) => [t, SC.TYPES[t].label])).map(([t, l]) => '<button type="button" data-pro="add" data-t="' + t + '"><i class="bx ' + SC.TYPES[t].icon + '"></i>' + esc(l) + '</button>').join('')
+            + ADD.filter(([t]) => (t !== 'img' && t !== 'video') || canLibrary()).concat(Object.keys(SC.TYPES).filter((t) => (typeof SC.TYPES[t].add === 'function' ? SC.TYPES[t].add() : SC.TYPES[t].add) && !ADD.some(([k]) => k === t)).map((t) => [t, SC.TYPES[t].label])).map(([t, l]) => '<button type="button" data-pro="add" data-t="' + t + '"><i class="bx ' + SC.TYPES[t].icon + '"></i>' + esc(l) + '</button>').join('')
             + (C.brand && C.brand.logoUrl ? '<button type="button" data-pro="add-logo" title="Your logo in the top right corner"><i class="bx bx-badge-check"></i>My logo</button>' : '')
             + '<button type="button" data-pro="add-seat" title="A box for the next person to join: lay it out before they arrive"><i class="bx bx-user-plus"></i>Person seat</button>'
             + '</div>';
@@ -1188,14 +1247,21 @@
             return;
         }
         const img = p.kind === 'image';
-        let h = '<div class="mt-pro-pick"><div class="mt-pro-row"><strong class="flex-grow-1">' + (p.replaceId ? 'Replace with' : 'Add') + ' ' + (img ? 'a picture' : 'a video clip') + '</strong><button type="button" class="mt-icon-btn" data-pro="pick-close" aria-label="Close"><i class="bx bx-x"></i></button></div>'
-            + '<label class="btn btn-sm btn-outline-light w-100"><i class="bx bx-upload"></i>Upload from this computer<input type="file" hidden accept="' + (img ? 'image/png,image/jpeg,image/webp,image/gif' : 'video/mp4,video/webm,video/quicktime') + '" data-pro-upload></label>';
+        // collecting pictures for a source (a picture reel): several at a time, the picker stays open
+        const into = p.appendTo ? findItem(p.appendTo) : null;
+        const T = into && SC.TYPES[into.item.t];
+        const inIt = T && typeof T.picked === 'function' ? T.picked(into.item) : new Set();
+        const title = into ? 'Add pictures to “' + SC.label(into.item) + '”' : (p.replaceId ? 'Replace with' : 'Add') + ' ' + (img ? 'a picture' : 'a video clip');
+        let h = '<div class="mt-pro-pick"><div class="mt-pro-row"><strong class="flex-grow-1">' + esc(title) + '</strong>'
+            + (into ? '<button type="button" class="btn btn-sm btn-primary" data-pro="pick-close">Done</button>' : '<button type="button" class="mt-icon-btn" data-pro="pick-close" aria-label="Close"><i class="bx bx-x"></i></button>') + '</div>'
+            + '<label class="btn btn-sm btn-outline-light w-100"><i class="bx bx-upload"></i>' + (into ? 'Upload pictures from this computer' : 'Upload from this computer') + '<input type="file" hidden accept="' + (img ? 'image/png,image/jpeg,image/webp,image/gif' : 'video/mp4,video/webm,video/quicktime') + '"' + (into ? ' multiple' : '') + ' data-pro-upload></label>';
+        if (into) h += '<div class="mt-pro-note">' + (p.added ? p.added + ' added. ' : '') + 'Pick from your library below or upload several at once; they show in the order you add them.</div>';
         if (p.busy) h += '<div class="mt-pro-note" data-pro-busy><i class="bx bx-loader-alt bx-spin"></i> ' + esc(p.busy) + '</div>';
         if (p.error) h += '<div class="mt-pro-note text-danger">' + esc(p.error) + '</div>';
         if (!p.rows && !p.error) h += '<div class="mt-pro-note"><i class="bx bx-loader-alt bx-spin"></i> Loading your library…</div>';
         else if (p.rows && !p.rows.length) h += '<div class="mt-pro-note">Nothing in your library yet: upload one.</div>';
         else if (p.rows) {
-            h += '<div class="mt-pro-media">' + p.rows.map((m) => '<button type="button" data-pro="pick" data-mid="' + esc(m.id) + '" data-name="' + esc(m.name) + '" title="' + esc(m.name) + '">'
+            h += '<div class="mt-pro-media">' + p.rows.map((m) => '<button type="button" data-pro="pick" data-mid="' + esc(m.id) + '" data-name="' + esc(m.name) + '" title="' + esc(m.name) + (inIt.has(Number(m.id)) ? ' (in it already)' : '') + '"' + (inIt.has(Number(m.id)) ? ' class="is-in"' : '') + '>'
                 + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="" loading="lazy">' : '<i class="bx ' + (img ? 'bx-image' : 'bx-movie') + '"></i>') + '<span>' + esc(m.name) + '</span></button>').join('') + '</div>';
         }
         box.innerHTML = h + '</div>';
@@ -1362,6 +1428,7 @@
             case 'scene-del': deleteScene(id); break;
             case 'scene-add': addScene(); break;
             case 'scene-seats': addSeatScene(); break;
+            case 'scene-reel': addReelScene(); break;
             case 'tpl-list': loadTemplates(); break;
             case 'preset-list': loadPresets(); break;
             case 'preset-close': ST.presets = null; renderScenes(); break;
@@ -1524,9 +1591,9 @@
             return;
         }
         if (el.dataset.proUpload !== undefined) {
-            const file = el.files && el.files[0];
+            const files = Array.from(el.files || []);
             el.value = '';
-            uploadMedia(file);
+            uploadMany(files);
             return;
         }
         if (el.id === 'mtProNoise') {

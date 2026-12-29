@@ -85,6 +85,30 @@
 .mt-lk-looks button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-lk-looks button:hover { border-color: var(--mt-accent); color: var(--mt-text); }
 .mt-lk-looks button.active { border-color: var(--mt-accent); background: rgba(var(--mt-accent-rgb), .2); color: #fff; box-shadow: 0 0 0 1px var(--mt-accent); }
+/* a picture reel (meet-reel.js): its pictures in order, and each choice as a small moving picture */
+.mt-rl-pics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.mt-rl-pic { position: relative; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--mt-line); border-radius: 8px; background: var(--mt-field); }
+.mt-rl-pic img { display: block; width: 100%; height: 100%; padding: 2px; object-fit: contain; }
+.mt-rl-pic > i { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 20px; color: var(--mt-sub); }
+.mt-rl-num { position: absolute; top: 3px; left: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: rgba(0, 0, 0, .68); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.mt-rl-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; padding: 8px 2px 2px; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, .75)); opacity: 0; transition: opacity .15s; }
+.mt-rl-pic:hover .mt-rl-bar, .mt-rl-pic:focus-within .mt-rl-bar { opacity: 1; }
+@media (hover: none) { .mt-rl-bar { opacity: 1; } }
+.mt-rl-bar button { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: #fff; font-size: 15px; line-height: 20px; }
+.mt-rl-bar button:hover:not(:disabled) { background: rgba(255, 255, 255, .22); }
+.mt-rl-bar button:disabled { opacity: .3; }
+.mt-rl-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; aspect-ratio: 1; min-width: 0; padding: 2px; border: 1px dashed var(--mt-line); border-radius: 8px; background: transparent; color: var(--mt-sub); font-size: 10.5px; font-weight: 600; line-height: 1.2; }
+.mt-rl-add i { font-size: 20px; }
+.mt-rl-add:hover { border-color: var(--mt-accent); color: var(--mt-text); }
+.mt-rl-tiles button canvas { aspect-ratio: 16 / 9; }
+.mt-rl-song { display: flex; align-items: center; gap: 8px; padding: 5px 4px 5px 8px; border: 1px solid var(--mt-line); border-radius: 9px; background: var(--mt-field); font-size: 12.5px; }
+.mt-rl-song > i { font-size: 18px; color: #ff4e45; }
+.mt-rl-song > i.bx-music { color: var(--mt-accent); }
+.mt-rl-song span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-rl-yt { display: flex; gap: 6px; margin-top: 8px; }
+.mt-rl-yt input { flex: 1; min-width: 0; }
+.mt-pro-media button.is-in { position: relative; border-color: var(--mt-accent); color: #fff; }
+.mt-pro-media button.is-in::after { content: '\2713'; position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; border-radius: 50%; background: var(--mt-accent); color: #1c1d16; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
 .mt-pro-align { margin-top: 8px; }
 .mt-pro-colour { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .mt-pro-colour > span { width: 100%; margin: 0; }
