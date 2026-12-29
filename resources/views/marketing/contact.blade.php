@@ -12,7 +12,7 @@
         <div class="container-page grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:gap-10">
             {{-- Form --}}
             <div class="self-start rounded-[2rem] bg-white p-6 shadow-lift ring-1 ring-ink-100 sm:p-10">
-                <h2 class="text-2xl font-extrabold tracking-tight text-ink-900">Send us a message</h2>
+                <h2 class="text-2xl heading-display text-ink-900">Send us a message</h2>
                 <p class="mt-1 text-sm text-ink-500">All fields are required.</p>
 
                 @if (session('status') || session('success'))

@@ -20,7 +20,7 @@
             @if ($eyebrow)
                 <p class="eyebrow">{{ $eyebrow }}</p>
             @endif
-            <h1 class="mt-5 text-4xl leading-[1.08] font-extrabold tracking-tight text-balance text-ink-900 sm:text-5xl lg:text-6xl">{!! $title !!}</h1>
+            <h1 class="mt-5 text-4xl leading-[1.08] heading-display text-balance text-ink-900 sm:text-5xl lg:text-6xl">{!! $title !!}</h1>
             @if ($lead)
                 <p class="mt-5 text-lg leading-8 text-pretty text-ink-600 sm:text-xl">{!! $lead !!}</p>
             @endif

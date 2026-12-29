@@ -351,7 +351,7 @@
     <section class="pb-10" aria-labelledby="score-title">
         <div class="container-page">
             <div class="mx-auto max-w-4xl rounded-[2rem] bg-ink-950 p-6 text-white shadow-lift sm:p-10">
-                <h2 id="score-title" class="text-2xl font-extrabold tracking-tight sm:text-3xl">{{ $total }} things people ask for. Who includes them?</h2>
+                <h2 id="score-title" class="text-2xl heading-display sm:text-3xl">{{ $total }} things people ask for. Who includes them?</h2>
                 <p class="mt-2 text-sm leading-6 text-ink-300">Counted from the table below: included on each app's entry paid plan ({{ $starter['name'] }} for LemonJuice), with no add-on, no separate app and no developer work.</p>
                 <ul class="mt-8 space-y-4">
                     @foreach ($columns as $key => $name)

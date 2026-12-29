@@ -30,7 +30,7 @@
                 <span class="rounded-full px-2.5 py-1 text-[11px] font-bold {{ $dark ? 'bg-white/10 text-ink-200' : 'bg-white text-ink-600 ring-1 ring-ink-200' }}">{{ $plan }}</span>
             @endif
         </div>
-        <h2 id="{{ $id }}-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance sm:text-4xl {{ $dark ? 'text-white' : 'text-ink-900' }}">{{ $title }}</h2>
+        <h2 id="{{ $id }}-title" class="mt-4 text-3xl heading-display text-balance sm:text-4xl {{ $dark ? 'text-white' : 'text-ink-900' }}">{{ $title }}</h2>
         @if ($lead)
             <p class="mt-4 text-lg leading-8 text-pretty {{ $dark ? 'text-ink-300' : 'text-ink-600' }}">{{ $lead }}</p>
         @endif

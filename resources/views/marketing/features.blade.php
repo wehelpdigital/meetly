@@ -204,7 +204,7 @@
         <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
             <div>
                 <p class="eyebrow"><x-lucide-presentation class="size-3.5" /> Webinars</p>
-                <h2 id="webinars-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Webinars you only pay for when you run one</h2>
+                <h2 id="webinars-title" class="mt-4 text-3xl heading-display text-balance text-ink-900 sm:text-4xl">Webinars you only pay for when you run one</h2>
                 <p class="mt-4 text-lg leading-8 text-ink-600">Speakers are on stage; everyone else watches in their browser, chats and reacts. Up to {{ $webinar['maxPeople'] }} people for {{ WebinarTime::offer() }}, on any plan, with no monthly add-on. The price is the same however many people come, and the time you don't use stays for your next webinar.</p>
                 <a href="{{ route('pricing') }}#webinar-time" class="btn btn-primary mt-8">Work out the cost <x-lucide-arrow-right class="size-4" /></a>
             </div>
@@ -382,7 +382,7 @@
             </div>
             <div>
                 <p class="eyebrow"><x-lucide-video class="size-3.5" /> HD meetings</p>
-                <h2 id="meetings-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Video calls that just work, on any connection</h2>
+                <h2 id="meetings-title" class="mt-4 text-3xl heading-display text-balance text-ink-900 sm:text-4xl">Video calls that just work, on any connection</h2>
                 <p class="mt-4 text-lg leading-8 text-ink-600">Meetings of up to {{ $standardMax }} people connect browser to browser, so there is hardly any delay. No meeting is cut off in the middle. For a bigger audience, run a webinar for up to {{ $webinar['maxPeople'] }}.</p>
                 <ul class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     @foreach ([
@@ -431,7 +431,7 @@
         <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
             <div>
                 <p class="eyebrow"><x-lucide-palette class="size-3.5" /> Your brand</p>
-                <h2 id="branding-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">Your logo and colours, from the invite to the meeting</h2>
+                <h2 id="branding-title" class="mt-4 text-3xl heading-display text-balance text-ink-900 sm:text-4xl">Your logo and colours, from the invite to the meeting</h2>
                 <p class="mt-4 text-lg leading-8 text-ink-600">People who join your meetings and webinars see your business, not ours. Add your logo once, pick a colour theme or your own two colours, and LemonJuice uses them everywhere a guest looks.</p>
                 <ul class="mt-6 space-y-3 text-ink-700">
                     <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> The join screen, registration form and thank-you page</li>
@@ -463,7 +463,7 @@
         <div class="container-page grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div id="devices" class="scroll-mt-28 rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-10">
                 <p class="eyebrow"><x-lucide-smartphone class="size-3.5" /> Any device</p>
-                <h2 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">Phones, tablets, laptops. No app needed.</h2>
+                <h2 class="mt-4 text-2xl heading-display text-ink-900 sm:text-3xl">Phones, tablets, laptops. No app needed.</h2>
                 <p class="mt-3 leading-7 text-ink-600">LemonJuice runs in modern browsers. Guests open your link and join without creating an account. Hosts can run a meeting from a phone, too.</p>
                 <div class="mt-8 grid grid-cols-3 gap-3 text-center text-sm font-semibold text-ink-700">
                     <div class="rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100"><x-lucide-smartphone class="mx-auto size-7 text-brand-600" /><p class="mt-2">Phone</p></div>
@@ -478,7 +478,7 @@
             <div class="relative overflow-hidden rounded-3xl bg-ink-950 p-7 text-white shadow-lift sm:p-10">
                 <div aria-hidden="true" class="absolute -right-16 -bottom-24 size-72 rounded-full bg-lemon-400/20 blur-3xl"></div>
                 <p class="relative inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-lemon-200 uppercase ring-1 ring-white/15"><x-lucide-repeat class="size-3.5" /> Repeating meetings</p>
-                <h2 class="relative mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">One link for the whole series</h2>
+                <h2 class="relative mt-4 text-2xl heading-display sm:text-3xl">One link for the whole series</h2>
                 <p class="relative mt-3 leading-7 text-ink-300">Repeat a class or a team call every day, every weekday, every week on the days you pick, every two weeks or every month. Reminders and follow-ups go out for each date, and you can skip a date or bring it back.</p>
                 <ul class="relative mt-8 grid grid-cols-2 gap-3 text-sm font-semibold">
                     @foreach (['Daily or weekdays', 'Chosen weekdays', 'Every 2 weeks', 'Monthly'] as $repeat)

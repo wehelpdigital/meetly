@@ -5,8 +5,8 @@
  *   brand/lemonjuice-maskable-512.png (full bleed, the slice inside the safe zone), brand/apple-touch-icon.png,
  *   brand/lemonjuice-logo.png and -logo-white.png (mark + wordmark, 2x, for e-mails) and brand/og-image.png (1200 × 630).
  * The mark: a lemon-yellow squircle with a lemon slice.
- * The wordmark is set in LEMON MILK Bold (public/fonts/lemon-milk, capitals only), as x-brand.logo is; the share picture's
- * words in Outfit, loaded from Bunny Fonts, so the machine needs the internet.
+ * The wordmark and the share picture's headline are set in LEMON MILK Bold (public/fonts/lemon-milk, capitals only), as
+ * x-brand.logo and the website's headings are; its last line in Outfit, loaded from Bunny Fonts, so the machine needs the internet.
  *
  * The Windows Streamer keeps its own icon (resources/streamer/app.ico, used by resources/streamer/build.ps1): it is
  * written only with --streamer, and then the .exe must be built again and its download checked.
@@ -102,7 +102,7 @@ const og = `<div style="position:relative;width:1200px;height:630px;overflow:hid
     + `<div style="position:absolute;inset:0;background:radial-gradient(circle at 85% 10%,#FFF6C4 0,transparent 45%),radial-gradient(circle at 10% 100%,#FFEC94 0,transparent 40%)"></div>`
     + slice(420, 930, -190, 14, 1) + slice(230, 990, 430, -18, 0.9) + slice(160, -50, 470, 10, 0.75)
     + `<div style="position:absolute;left:88px;top:92px;display:flex;align-items:center;gap:18px;color:#1C1D16">${sized(mark, 84)}${words(48, '#278A3B')}</div>`
-    + `<div style="position:absolute;left:88px;top:236px;width:900px;font-weight:800;font-size:72px;line-height:1.04;letter-spacing:-0.035em;color:#1C1D16">Don’t create a meeting.<br><span style="background:linear-gradient(transparent 58%,#FFE15E 58%,#FFE15E 92%,transparent 92%);padding:0 6px">Create everything.</span></div>`
+    + `<div style="position:absolute;left:88px;top:236px;width:900px;font:700 54px/1.24 'Lemon Milk',sans-serif;text-transform:uppercase;color:#1C1D16">Don’t create a meeting.<br><span style="background:linear-gradient(transparent 58%,#FFE15E 58%,#FFE15E 92%,transparent 92%);padding:0 6px">Create everything.</span></div>`
     + `<div style="position:absolute;left:88px;top:420px;font-weight:600;font-size:28px;color:#555344">Meetings, webinars, live shows, videos, sounds and contacts</div></div>`;
 write('brand/og-image.png', await shot(og, 1200, 630, 1, false));
 

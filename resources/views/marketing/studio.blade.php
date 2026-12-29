@@ -103,7 +103,7 @@
                 <div class="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
                     <div>
                         <p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide uppercase ring-1 ring-white/25"><x-lucide-party-popper class="size-3.5" /> Philippine occasion packs</p>
-                        <h2 id="occasions-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">Made for our calendar</h2>
+                        <h2 id="occasions-title" class="mt-4 text-3xl heading-display text-balance sm:text-4xl">Made for our calendar</h2>
                         <p class="mt-4 text-lg leading-8 text-white/85">Ready-made decor for the dates Filipinos actually celebrate. Turn one on and the whole stage dresses up for the season: frames, falling effects and greetings, in one tap.</p>
                     </div>
                     <ul class="flex flex-wrap gap-2.5">
@@ -133,7 +133,7 @@
             </div>
             <div>
                 <p class="eyebrow"><x-lucide-circle-dot class="size-3.5" /> Record the show</p>
-                <h2 id="record-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">What everyone sees is what gets recorded</h2>
+                <h2 id="record-title" class="mt-4 text-3xl heading-display text-balance text-ink-900 sm:text-4xl">What everyone sees is what gets recorded</h2>
                 <p class="mt-4 text-lg leading-8 text-ink-600">The recording is the host's stage: the layout, lower thirds, frames and effects, with every voice, the music, the soundboard and any shared-tab audio mixed in. No editing needed to make it look good.</p>
                 <ol class="mt-8 space-y-5">
                     @foreach ([

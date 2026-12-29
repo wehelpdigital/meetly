@@ -6,7 +6,7 @@
         <div class="pointer-events-none absolute -right-24 bottom-0 size-80 rounded-full bg-accent-500/20 blur-3xl"></div>
         <div class="container-page relative flex min-h-[70vh] flex-col items-center justify-center py-16 text-center sm:py-24">
             <span class="grid size-16 place-items-center rounded-3xl bg-white/10 ring-1 ring-white/20"><x-lucide-video class="size-8" /></span>
-            <h1 class="mt-6 text-3xl font-extrabold tracking-tight sm:text-5xl">Join a meeting</h1>
+            <h1 class="mt-6 text-3xl heading-display sm:text-5xl">Join a meeting</h1>
             <p class="mt-3 max-w-md text-base text-white/75 sm:text-lg">Type the meeting code from your invite, or paste the whole link. No download, no account.</p>
 
             <form method="GET" action="{{ route('join') }}" class="mt-8 w-full max-w-md" novalidate>

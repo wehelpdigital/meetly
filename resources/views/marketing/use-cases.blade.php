@@ -126,7 +126,7 @@
                 </div>
                 <div class="{{ $i % 2 === 1 ? 'lg:order-1' : '' }}">
                     <p class="eyebrow"><x-dynamic-component :component="'lucide-' . $case['icon']" class="size-3.5" /> {{ $case['eyebrow'] }}</p>
-                    <h2 id="{{ $case['id'] }}-title" class="mt-4 text-3xl font-extrabold tracking-tight text-balance text-ink-900 sm:text-4xl">{{ $case['title'] }}</h2>
+                    <h2 id="{{ $case['id'] }}-title" class="mt-4 text-3xl heading-display text-balance text-ink-900 sm:text-4xl">{{ $case['title'] }}</h2>
                     <p class="mt-4 text-lg leading-8 text-ink-600">{{ $case['text'] }}</p>
                     <ul class="mt-6 space-y-3">
                         @foreach ($case['points'] as $point)

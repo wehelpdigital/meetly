@@ -9,7 +9,7 @@
                 <li><span aria-current="page" class="font-semibold text-ink-700">{{ $crumb }}</span></li>
             </ol>
         </nav>
-        <h1 class="mt-8 text-4xl font-extrabold tracking-tight text-ink-900 sm:text-5xl">{{ $title }}</h1>
+        <h1 class="mt-8 text-4xl heading-display text-ink-900 sm:text-5xl">{{ $title }}</h1>
         @if ($lead)
             <p class="mt-4 max-w-3xl text-lg leading-8 text-ink-600">{{ $lead }}</p>
         @endif
