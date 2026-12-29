@@ -227,7 +227,7 @@ body.modal-open { overflow: hidden; }
 /* ---------- before joining ---------- */
 .mt-pre { height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 18px 16px 28px; }
 .mt-pre-top { width: min(1080px, 100%); display: flex; align-items: center; justify-content: space-between; margin-bottom: auto; padding-bottom: 18px; }
-.mt-logo { display: inline-flex; align-items: center; gap: 9px; color: #fff; text-decoration: none; font-family: "Salted Lemons", "Outfit", system-ui, sans-serif; font-weight: 400; font-size: 21px; white-space: nowrap; }
+.mt-logo { display: inline-flex; align-items: center; gap: 9px; color: #fff; text-decoration: none; font-family: "Salted Lemons", "Outfit", system-ui, sans-serif; font-weight: 400; font-size: 21px; letter-spacing: .5px; white-space: nowrap; }
 .mt-logo em { font-style: normal; color: #7cd391; }
 .mt-logo svg { width: 32px; height: 32px; }
 .mt-pre-card { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 36px; width: min(1080px, 100%); align-items: center; margin-bottom: auto; }

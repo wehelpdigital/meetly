@@ -28,7 +28,7 @@
                     Sound editor, converter and analytics
                     <x-lucide-arrow-right class="size-4 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
                 </a>
-                <h1 class="mt-7 text-[2.6rem] heading-display text-balance text-ink-900 sm:text-6xl lg:text-7xl">
+                <h1 class="mt-7 text-[2.6rem] leading-[1.04] heading-display text-balance text-ink-900 sm:text-6xl lg:text-7xl">
                     Don’t create a meeting.
                     <span class="block pb-1"><span class="text-gradient">Create everything.</span></span>
                 </h1>

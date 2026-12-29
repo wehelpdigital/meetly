@@ -3,5 +3,5 @@
      size. dark: a light wordmark for dark backgrounds. --}}
 <span {{ $attributes->merge(['class' => 'inline-flex items-center gap-2']) }}>
     <x-brand.mark :size="$size" />
-    <span class="{{ $text }} font-logo font-normal whitespace-nowrap {{ $dark ? 'text-cream' : 'text-ink-950' }}">LemonJuice<span class="{{ $dark ? 'text-lemon-300' : 'text-brand-600' }}">.io</span></span>
+    <span class="{{ $text }} font-logo font-normal tracking-[0.5px] whitespace-nowrap {{ $dark ? 'text-cream' : 'text-ink-950' }}">LemonJuice<span class="{{ $dark ? 'text-lemon-300' : 'text-brand-600' }}">.io</span></span>
 </span>

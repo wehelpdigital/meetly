@@ -10,7 +10,7 @@
 <!DOCTYPE html>
 <html lang="en-PH" @class(['scroll-pt-24', 'dark' => \App\Support\Theme::isDark()]) data-theme="{{ \App\Support\Theme::choice() }}">
 <head>
-    @include('partials.head')
+    @include('partials.head', ['headingFont' => true])
     <x-seo :title="$title" :description="$description" :canonical="$canonical" :image="$image" :noindex="$noindex" :schema="$schema" />
     {{ $head ?? '' }}
 </head>
