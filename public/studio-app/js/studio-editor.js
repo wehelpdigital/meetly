@@ -739,16 +739,22 @@
     E.drawNow = draw;
 
     // ------------------------------------------------------------------
-    // Cropping a picture on a layer, on the picture: all of it shows, dimmed
-    // outside the part that is kept. Pulling an edge cuts that side away and
+    // Cropping a picture on the picture: all of it shows, dimmed outside the
+    // part that is kept. On a layer, pulling an edge cuts that side away and
     // what is left stays where it was; dragging inside moves the picture
-    // behind the cut. item.crop keeps it (fractions cut from each side).
+    // behind the cut. A clip of the main video shows whole in the middle of
+    // the frame, and dragging inside moves the part kept; when done, that part
+    // fills the frame (or shows whole, as its Fit says). item.crop keeps it
+    // (fractions cut from each side).
     // ------------------------------------------------------------------
 
     let cropId = null, cropNow = null;
     E.cropping = () => cropId;
-    /** A video or photo on a layer row that can be changed. */
-    const croppable = (f) => !!(f && f.item.box && (f.item.type === 'video' || f.item.type === 'image') && !f.track.locked && !f.track.hidden);
+    /** How much of the frame a main clip's whole picture takes while it is cropped (room around it for the edges). */
+    const MAIN_CROP_VIEW = 0.86;
+    /** A video or photo, on a layer or in the main video, on a row that can be changed. */
+    const croppable = (f) => !!(f && (f.item.box || f.track.type === 'main') && (f.item.type === 'video' || f.item.type === 'image') && !f.track.locked && !f.track.hidden);
+    E.canCrop = croppable;
     const sourceOf = (item) => {
         const m = E.media(item), src = view.getSource(item);
         return src && src.w && src.h ? src : m && m.width && m.height ? { w: m.width, h: m.height } : null;
@@ -765,6 +771,15 @@
         const W = st.p.width, H = st.p.height, pose = E.poseNow(item), src = sourceOf(item);
         if (!src || pose.h > 0) return null;
         const c = shownCrop(item), aspect = src.h / src.w;
+        if (!item.box) {
+            // a clip of the main video: its whole picture in the middle of the frame, unturned
+            const FW = Math.min(W, H / aspect) * MAIN_CROP_VIEW, FH = FW * aspect;
+            return {
+                main: true, pose, c, aspect, FW, FH, rot: 0,
+                kept: { cx: W / 2 + (c.x + c.w / 2 - 0.5) * FW, cy: H / 2 + (c.y + c.h / 2 - 0.5) * FH, w: c.w * FW, h: c.h * FH, rot: 0 },
+                whole: { cx: W / 2, cy: H / 2, w: FW, h: FH, rot: 0 },
+            };
+        }
         const w = pose.w * W, FW = w / c.w, FH = FW * aspect;
         const rot = pose.rot || 0, rad = (rot * Math.PI) / 180, cx = pose.x * W, cy = pose.y * H;
         const lx = (0.5 - c.x - c.w / 2) * FW, ly = (0.5 - c.y - c.h / 2) * FH;
@@ -794,7 +809,8 @@
         for (const k in sides) sides[k] = sides[k] < 0.0005 ? 0 : Math.min(0.95, sides[k]);
         if (sides.l || sides.t || sides.r || sides.b) item.crop = sides;
         else delete item.crop;
-        if (slide) return;
+        // a main clip has no box: what is kept fills the frame
+        if (slide || !item.box) return;
         Object.assign(item.box, refit(was.box, was.c, c, was.aspect));
         (item.keys || []).forEach((k, i) => {
             const k0 = was.keys[i];
@@ -823,13 +839,15 @@
         (item.keys || []).forEach((key) => delete key.h);
     }
 
-    function cropBar(on) {
-        const bar = document.getElementById('edCropBar');
+    /** main: a clip of the main video, where dragging inside moves the part kept. */
+    function cropBar(on, main) {
+        const bar = document.getElementById('edCropBar'), say = bar && bar.querySelector('[data-cropsay]');
         if (bar) bar.hidden = !on;
+        if (say && on) say.textContent = 'Drag the edges to cut parts away. Drag inside to move ' + (main ? 'the part you keep.' : 'the picture.');
         document.getElementById('edBox').classList.toggle('is-cropping', on);
     }
 
-    /** Crop the selected layer on the picture (until Done, Enter or Esc, or a click outside it). */
+    /** Crop the selected picture on the picture (until Done, Enter or Esc, or a click outside it). */
     E.cropStart = function () {
         const f = E.selected();
         if (!croppable(f)) return;
@@ -838,7 +856,7 @@
         if (!R.isActive(item, st.time)) E.seek(item.start + Math.min(0.5, R.len(item) / 2));
         if (E.poseNow(item).h > 0) E.change(() => foldShape(item));
         cropId = item.id;
-        cropBar(true);
+        cropBar(true, f.track.type === 'main');
         E.redraw();
         ui.inspector();
     };
@@ -857,7 +875,8 @@
     };
 
     const CROP_OFF = ['crop', 'box', 'keys', 'opacity', 'mask', 'radius', 'border', 'shadow', 'enter', 'exit', 'loop', 'motion'];
-    /** While cropping: the layer is drawn whole, as a plain picture, and put back right after. */
+    const CROP_OFF_MAIN = ['crop', 'keys', 'opacity', 'fit', 'zoom', 'panX', 'panY', 'rot', 'trans', 'enter', 'exit', 'loop', 'motion'];
+    /** While cropping: the picture is drawn whole, as a plain picture, and put back right after. */
     function cropView() {
         if (!cropId) return null;
         const f = E.find(cropId);
@@ -869,15 +888,17 @@
             setTimeout(() => ui.inspector(), 0);
             return null;
         }
-        const item = f.item, had = {};
-        for (const k of CROP_OFF) if (Object.prototype.hasOwnProperty.call(item, k)) had[k] = item[k];
-        CROP_OFF.forEach((k) => delete item[k]);
-        item.box = { x: g.whole.cx / st.p.width, y: g.whole.cy / st.p.height, w: g.FW / st.p.width, rot: g.rot };
+        const item = f.item, had = {}, off = g.main ? CROP_OFF_MAIN : CROP_OFF;
+        for (const k of off) if (Object.prototype.hasOwnProperty.call(item, k)) had[k] = item[k];
+        off.forEach((k) => delete item[k]);
+        // a main clip: all of it, smaller than the frame, without its turn, zoom or the transition into it
+        if (g.main) Object.assign(item, { fit: 'contain', zoom: MAIN_CROP_VIEW });
+        else item.box = { x: g.whole.cx / st.p.width, y: g.whole.cy / st.p.height, w: g.FW / st.p.width, rot: g.rot };
         item.opacity = Math.max(0.5, g.pose.opacity);
         return {
             g,
             restore() {
-                CROP_OFF.forEach((k) => delete item[k]);
+                off.forEach((k) => delete item[k]);
                 Object.assign(item, had);
             },
         };
@@ -1227,9 +1248,9 @@
             const f = E.selected();
             if (cropId) return E.cropDone();
             if (f && (f.item.type === 'text' || f.item.type === 'sticker') && ui.focusText) return ui.focusText();
-            // a picture on a layer: crop it there
+            // a picture on a layer or in the main video: crop it there
             const b = f && E.bounds.get(f.item.id), pt = E.point(e);
-            if (croppable(f) && b && !b.main && R.inside(b, pt.x, pt.y, 6)) E.cropStart();
+            if (croppable(f) && b && R.inside(b, pt.x, pt.y, 6)) E.cropStart();
         });
         const bar = document.getElementById('edCropBar');
         if (bar) {
@@ -1369,7 +1390,7 @@
         box.addEventListener('pointercancel', up);
     }
 
-    /** Cropping: an edge or corner cuts (mode: nw … w), or slide moves the picture behind the cut. */
+    /** Cropping: an edge or corner cuts (mode: nw … w), or slide moves the picture behind the cut (a main clip's: the cut over the picture). */
     function cropDrag(e, box, found, from, mode) {
         const item = found.item, g = cropGeo(item);
         if (!g) return;
@@ -1388,8 +1409,9 @@
             const lx = dx * ux + dy * uy, ly = -dx * uy + dy * ux; // along the picture's own sides
             const c = Object.assign({}, c0);
             if (mode === 'slide') {
-                c.x = clamp(c0.x - lx / g.FW, 0, 1 - c0.w);
-                c.y = clamp(c0.y - ly / g.FH, 0, 1 - c0.h);
+                const way = g.main ? 1 : -1;
+                c.x = clamp(c0.x + (way * lx) / g.FW, 0, 1 - c0.w);
+                c.y = clamp(c0.y + (way * ly) / g.FH, 0, 1 - c0.h);
             } else {
                 if (mode.includes('w')) {
                     c.x = clamp(c0.x + lx / g.FW, 0, c0.x + c0.w - leastW);
@@ -2086,6 +2108,12 @@
             made.push(n);
             pairs.push([x.item, n]);
         }
+        copyFxLayers(pairs, made);
+        st.sel = made[0] ? made[0].id : null;
+        st.also = new Set(made.slice(1).map((i) => i.id));
+    }
+    /** pairs: [clip, its copy]. Each copy gets copies of the effect layers made for its clip (inside a change). */
+    function copyFxLayers(pairs, made) {
         const copied = new Map(pairs.map(([a, n]) => [a.id, n]));
         for (const [a, n] of pairs) {
             if (n.type !== 'video' && n.type !== 'image') continue;
@@ -2101,8 +2129,14 @@
                 }
             }
         }
-        st.sel = made[0] ? made[0].id : null;
-        st.also = new Set(made.slice(1).map((i) => i.id));
+    }
+    /** A layer a little aside, keyframes and all, so its copy is seen. */
+    function aside(item) {
+        for (const p of [item.box, ...(item.keys || [])]) {
+            if (!p) continue;
+            if ('x' in p) p.x = Math.min(0.95, p.x + 0.03);
+            if ('y' in p) p.y = Math.min(0.95, p.y + 0.04);
+        }
     }
     E.paste = function () {
         if (!clipboard || !clipboard.length) return toast('info', 'Copy something first (Ctrl C).');
@@ -2116,8 +2150,39 @@
         // a layer's copy lies over it, a little aside; a clip's right after it
         E.change(() => {
             drop(list.map((f) => ({ item: f.item, main: f.track.type === 'main', off: f.item.start - t0 })), main || list.every((f) => f.track.type === 'audio') ? end : t0);
-            if (!main) E.picked().forEach((f) => f.item.box && ((f.item.box.x = Math.min(0.95, f.item.box.x + 0.03)), (f.item.box.y = Math.min(0.95, f.item.box.y + 0.04))));
+            if (!main) E.picked().forEach((f) => f.item.box && aside(f.item));
         });
+    };
+
+    /**
+     * A copy of the selected video or picture on a new layer row right over
+     * it, at the same time. A main clip stays in the video and its copy goes on
+     * top as Put it on top does; a layer's copy lies a little aside. A video's
+     * copy is silent, so its sound is not heard twice.
+     */
+    E.copyToLayer = function () {
+        const f = E.selected();
+        if (!f || st.also.size || !(f.item.type === 'video' || f.item.type === 'image')) return toast('info', 'Select one video or picture first.');
+        const { item, track } = f, tracks = st.p.tracks;
+        let n = null;
+        E.change(() => {
+            n = fresh(item);
+            n.start = item.start;
+            if (n.type === 'video') {
+                n.muted = true;
+                delete n.detached;
+            }
+            if (track.type === 'main') asLayer(n);
+            else aside(n);
+            const row = E.newTrack(kindOf(n));
+            tracks.splice(tracks.indexOf(track), 0, row);
+            row.items.push(n);
+            copyFxLayers([[item, n]], [n]);
+            st.sel = n.id;
+            st.also.clear();
+        });
+        show(n);
+        if (n.type === 'video' && E.media(n) && E.media(n).hasAudio) toast('info', 'The copy is on a new layer. Its sound is off, so you do not hear it twice (turn it on in its Sound settings).');
     };
 
     const LOOK_KEYS = ['look', 'lookAmount', 'adj', 'lut', 'filters', 'fx', 'crop', 'fit', 'zoom', 'mask', 'radius', 'shadow', 'border', 'blend', 'voice', 'volume', 'opacity'];
@@ -2156,12 +2221,16 @@
         main.items.splice(main.items.indexOf(item), 1);
         pack();
         if (time !== undefined) item.start = Math.max(0, time);
-        item.box = { x: 0.5, y: 0.5, w: 0.5, rot: item.rot || 0 };
-        ['fit', 'zoom', 'panX', 'panY', 'rot', 'trans', 'keys'].forEach((k) => delete item[k]);
-        Object.assign(item, { radius: 0.04, enter: { type: 'fade', dur: 0.3 }, exit: { type: 'fade', dur: 0.3 } });
+        asLayer(item);
         if (track) E.settle(item, track);
         else trackFor(item).items.push(item);
     };
+    /** A main clip's settings made a layer's: half the frame in the middle, round corners, fading in and out. */
+    function asLayer(item) {
+        item.box = { x: 0.5, y: 0.5, w: 0.5, rot: item.rot || 0 };
+        ['fit', 'zoom', 'panX', 'panY', 'rot', 'trans', 'keys'].forEach((k) => delete item[k]);
+        Object.assign(item, { radius: 0.04, enter: { type: 'fade', dur: 0.3 }, exit: { type: 'fade', dur: 0.3 } });
+    }
     /** A layer into the main video, between its clips at `time`. */
     E.lower = function (item, track, time) {
         track.items.splice(track.items.indexOf(item), 1);
