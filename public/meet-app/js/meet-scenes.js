@@ -1401,6 +1401,12 @@
         for (const key of Array.from(S.tiles.keys())) if (key.indexOf('pv|') === 0 && !f.seen.has(key)) S.tiles.delete(key);
         return f.missing;
     };
+    /** When the scene with this id started for its sources: live, since its switch; in the Studio's preview, since it was picked; else null. */
+    SC.baseOf = function (id) {
+        const live = SC.live();
+        if (live && live.id === id) return SC.liveBase(S.scene);
+        return pvScene === id ? pvBase : null;
+    };
 
     /**
      * The Studio's "Outside" view (meet-studio.js): a scene's sources that reach past the stage's edges, drawn as they would

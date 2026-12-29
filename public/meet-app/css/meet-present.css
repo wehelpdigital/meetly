@@ -166,3 +166,9 @@
 .mt-dk-pic canvas { display: block; width: auto; height: auto; max-width: 100cqw; max-height: 100cqh; }
 .mt-dk-card strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mt-dk-card small { color: var(--mt-sub, #b5b29d); font-size: 11.5px; }
+
+/* ---------- a picture reel's player bar (meet-reel.js) ---------- */
+.mt-rl-player.is-raised { bottom: 60px; }
+.mt-rl-player.is-raised-2 { bottom: 108px; }
+.mt-rl-player button[hidden], .mt-rl-play button[hidden] { display: none; }
+.mt-rl-player.is-paused [data-rl-do="toggle"], .mt-rl-play.is-paused [data-rl-do="toggle"] { color: var(--mt-accent, #ffd43b); }

@@ -492,7 +492,7 @@
         const it = presenter() && !(ST && ST.editing) ? onAir() : null;
         el.hidden = !it;
         // the slides' own bar (meet-slides.js) sits at the bottom too: this one goes above it
-        const other = document.querySelector('.mt-present-bar:not(.mt-dk-bar)');
+        const other = document.querySelector('.mt-present-bar:not(.mt-dk-bar):not(.mt-rl-player)'); // a picture reel's bar goes above this one
         el.classList.toggle('is-raised', !!(other && !other.hidden));
         if (!it) {
             strip.hidden = true;
