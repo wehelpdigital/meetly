@@ -187,7 +187,7 @@ class MarketingController extends Controller
             'operatingSystem' => 'Web',
             'url' => route('home'),
             'image' => asset('brand/og-image.png'),
-            'description' => 'Don’t create a meeting. Create everything. LemonJuice is a meeting and webinar app for the Philippines with a live studio that replaces OBS, browser recording saved on your own computer, live streaming, selling on screen, a video editor with AI clips, a sound editor, and contacts with customer analytics. Prices in pesos.',
+            'description' => 'Don’t create just a meeting. Create everything. LemonJuice is a meeting and webinar app for the Philippines with a live studio that replaces OBS, browser recording saved on your own computer, live streaming, selling on screen, a video editor with AI clips, a sound editor, and contacts with customer analytics. Prices in pesos.',
             'featureList' => [
                 'HD video meetings in the browser',
                 'Webinars with a stage, raised hands and audience chat',

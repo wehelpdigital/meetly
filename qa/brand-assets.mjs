@@ -103,7 +103,7 @@ const og = `<div style="position:relative;width:1200px;height:630px;overflow:hid
     + `<div style="position:absolute;inset:0;background:radial-gradient(circle at 85% 10%,#FFF6C4 0,transparent 45%),radial-gradient(circle at 10% 100%,#FFEC94 0,transparent 40%)"></div>`
     + slice(420, 930, -190, 14, 1) + slice(230, 990, 430, -18, 0.9) + slice(160, -50, 470, 10, 0.75)
     + `<div style="position:absolute;left:88px;top:92px;display:flex;align-items:center;gap:18px;color:#1C1D16">${sized(mark, 84)}${words(48, '#278A3B')}</div>`
-    + `<div style="position:absolute;left:88px;top:236px;width:900px;font:700 54px/1.24 'Lemon Milk',sans-serif;text-transform:uppercase;color:#1C1D16">Don’t create a meeting.<br><span style="background:linear-gradient(transparent 58%,#FFE15E 58%,#FFE15E 92%,transparent 92%);padding:0 6px">Create everything.</span></div>`
+    + `<div style="position:absolute;left:88px;top:240px;width:1040px;font:700 49px/1.28 'Lemon Milk',sans-serif;text-transform:uppercase;color:#1C1D16">Don’t create just a meeting.<br><span style="background:linear-gradient(transparent 58%,#FFE15E 58%,#FFE15E 92%,transparent 92%);padding:0 6px">Create everything.</span></div>`
     + `<div style="position:absolute;left:88px;top:420px;font-weight:600;font-size:28px;color:#555344">Meetings, webinars, live shows, videos, sounds and contacts</div></div>`;
 write('brand/og-image.png', await shot(og, 1200, 630, 1, false));
 

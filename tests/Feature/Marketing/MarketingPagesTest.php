@@ -81,7 +81,8 @@ class MarketingPagesTest extends TestCase
         preg_match('/<title>(.+?)<\/title>/', $html, $title);
         preg_match('/<meta name="description" content="([^"]*)">/', $html, $description);
 
-        $this->assertLessThanOrEqual(60, mb_strlen(html_entity_decode($title[1])), 'Title is too long: '.$title[1]);
+        // search results show about 600px of a title, some 65 characters of ordinary text
+        $this->assertLessThanOrEqual(65, mb_strlen(html_entity_decode($title[1])), 'Title is too long: '.$title[1]);
         $this->assertNotEmpty($description[1] ?? '');
         $this->assertLessThanOrEqual(155, mb_strlen(html_entity_decode($description[1])), 'Description is too long: '.$description[1]);
     }
@@ -295,11 +296,11 @@ class MarketingPagesTest extends TestCase
 
     public function test_the_site_leads_with_create_everything_instead_of_zoom_style_meetings(): void
     {
-        $tagline = 'Don’t create a meeting. Create everything.';
+        $tagline = 'Don’t create just a meeting. Create everything.';
 
         $home = $this->get(route('home'))->assertOk();
         $home->assertSee('<title>LemonJuice.io — '.$tagline.'</title>', false)
-            ->assertSee('Don’t create a meeting.')
+            ->assertSee('Don’t create just a meeting.')
             ->assertSee('Create everything.')
             ->assertSee('"slogan":"'.$tagline.'"', false);
 

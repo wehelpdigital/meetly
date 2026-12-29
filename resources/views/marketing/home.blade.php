@@ -8,8 +8,8 @@
     $offer = WebinarTime::offer();
 @endphp
 <x-layouts.marketing
-    title="LemonJuice.io — Don’t create a meeting. Create everything."
-    description="Don’t create a meeting. Create everything: meetings and webinars with a live studio, live streams, videos, AI clips, sounds and contacts. Free to start."
+    title="LemonJuice.io — Don’t create just a meeting. Create everything."
+    description="Don’t create just a meeting. Create everything: meetings and webinars with a live studio, live streams, videos, AI clips, sounds and contacts. Start free."
     :canonical="route('home')"
     :schema="$schema">
 
@@ -30,7 +30,7 @@
                     <x-lucide-arrow-right class="size-4 shrink-0 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
                 </a>
                 <h1 class="mt-7 text-[2.6rem] leading-[1.04] heading-display motion-safe:animate-fade-up motion-safe:[animation-delay:90ms] text-balance text-ink-900 sm:text-6xl lg:text-7xl">
-                    Don’t create a meeting.
+                    Don’t create just a meeting.
                     <span class="block pb-1"><span class="text-gradient">Create everything.</span></span>
                 </h1>
                 <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-pretty text-ink-600 motion-safe:animate-fade-up motion-safe:[animation-delay:180ms] sm:text-xl">

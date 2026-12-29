@@ -25,7 +25,7 @@
             <div class="pointer-events-none absolute -bottom-32 -left-20 size-[28rem] rounded-full bg-lemon-500/60 blur-3xl"></div>
             <div class="relative px-12 pt-14">
                 <span class="inline-flex items-center gap-2 rounded-full bg-ink-950 px-3 py-1 text-xs font-bold tracking-wide text-cream uppercase"><span class="live-dot"></span> Live Studio included</span>
-                <p class="mt-5 max-w-lg text-4xl leading-[1.08] font-extrabold tracking-tight text-ink-950 xl:text-5xl">Don’t create a meeting.<br>Create everything.</p>
+                <p class="mt-5 max-w-lg text-4xl leading-[1.08] font-extrabold tracking-tight text-balance text-ink-950 xl:text-5xl">Don’t create just a meeting.<br>Create everything.</p>
                 <ul class="mt-6 space-y-2 text-[15px] font-medium text-ink-900">
                     <li class="flex items-center gap-2"><x-lucide-circle-check class="size-5 text-brand-700" /> Free for 1-on-1 calls — no card needed</li>
                     <li class="flex items-center gap-2"><x-lucide-circle-check class="size-5 text-brand-700" /> {{ \App\Support\Plans::money($starter['price']) }}/month for meetings of up to {{ $starter['maxParticipants'] }}</li>
