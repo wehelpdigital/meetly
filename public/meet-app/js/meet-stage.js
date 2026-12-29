@@ -684,11 +684,144 @@
     S.mix = mix;
 
     /**
+     * How the pictures of people and screens cast a shadow: [key, label, layers, tip].
+     * Each layer is [opacity, blur, drop] with blur and drop in parts of the
+     * stage's short side; glows are light (white) or the look's accent colour.
+     * The scene's look keeps one (scene.shadow, unset = faint: as pictures always
+     * looked); a Studio box can have its own (it.shd). The shadow follows the
+     * picture's shape: a rectangle, rounded corners, a circle or a phone.
+     */
+    S.SHADOWS = [
+        ['none', 'None', [], 'No shadow: flat on the backdrop'],
+        ['faint', 'Faint', [[0.35, 0.0198, 0.0044]], 'A faint shadow, as pictures always had'],
+        ['subtle', 'Subtle', [[0.16, 0.006, 0.002], [0.22, 0.028, 0.011]], 'A soft, natural shadow just under the picture'],
+        ['lifted', 'Lifted', [[0.18, 0.008, 0.004], [0.3, 0.055, 0.026]], 'The picture floats a little above the backdrop'],
+        ['deep', 'Deep', [[0.3, 0.012, 0.007], [0.48, 0.075, 0.038]], 'A strong shadow, for a busy or bright backdrop'],
+        ['glow', 'Light glow', [[0.3, 0.03, 0], [0.16, 0.08, 0]], 'A soft light around the picture: shows best on a dark backdrop'],
+        ['brand', 'Brand glow', [[0.55, 0.035, 0], [0.25, 0.09, 0]], 'A glow in your look’s accent colour'],
+    ];
+    const SHADOW_KEYS = new Set(S.SHADOWS.map(([k]) => k));
+    /** A shadow's key, or the default (faint) for none set or one this version does not know. */
+    S.shadowKey = (k) => (SHADOW_KEYS.has(k) ? k : 'faint');
+    S.shadowLabel = (k) => (S.SHADOWS.find(([key]) => key === S.shadowKey(k)) || [])[1] || '';
+    /** A shadow as CSS (the Studio's small pictures of each style): k = pixels per short side. */
+    S.shadowCss = function (key, k) {
+        const s = S.SHADOWS.find(([x]) => x === S.shadowKey(key));
+        const col = shadowColour(s[0]);
+        return s[2].map(([a, b, y]) => '0 ' + (y * k).toFixed(1) + 'px ' + (b * k).toFixed(1) + 'px ' + col(a)).join(', ') || 'none';
+    };
+    /**
+     * The shadow styles as buttons, each with a small picture of itself (the Studio's Sources & layers,
+     * and Backdrop & look on phones). attr: the data attribute the buttons carry, e.g. 'data-look-shadow'.
+     */
+    S.shadowButtons = function (cur, attr) {
+        const esc = Meet.esc, on = S.shadowKey(cur);
+        return S.SHADOWS.map(([k, label, , tip]) => {
+            const sel = on === k;
+            return '<button type="button" ' + attr + '="' + k + '" class="mt-shd' + (sel ? ' active' : '') + '" aria-pressed="' + sel + '" title="' + esc(tip) + '">'
+                + '<span class="mt-shd-sw' + (k === 'glow' || k === 'brand' ? ' is-dark' : '') + '" aria-hidden="true"><i style="box-shadow:' + esc(S.shadowCss(k, 140)) + '"></i></span><span>' + esc(label) + '</span></button>';
+        }).join('');
+    };
+    function shadowColour(key) {
+        if (key === 'glow') return (a) => 'rgba(255,255,255,' + a + ')';
+        if (key === 'brand') {
+            const c = (S.theme().colors || {}).accent || '#FF5C4D';
+            return (a) => hexA(c, a);
+        }
+        return (a) => 'rgba(0,0,0,' + a + ')';
+    }
+    /** A picture's outline: a rectangle with rounded corners (rad, pixels), or a circle (an ellipse in a box that is not square). */
+    function tilePath(g, x, y, w, h, round, rad) {
+        if (!round) return rr(g, x, y, w, h, rad);
+        g.beginPath();
+        g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, TAU);
+        g.closePath();
+    }
+    /*
+     * Shadows are drawn once per style, size and shape into a picture of their own and copied
+     * under the picture each frame: blurring every frame costs much more. A picture gliding to
+     * a new spot changes size every frame, so its shadow is drawn fresh (on one spare canvas)
+     * until the same size comes twice. Pictures of one size share one shadow; the kept ones stay
+     * under SHADOW_PX pixels in all, the least used going first.
+     */
+    const shadows = new Map(); // id -> {c: canvas, pad} or {c: null} (asked for once)
+    const SHADOW_PX = 10e6;
+    let shadowPx = 0, spare = null;
+    function shadowPicture(s, w, h, round, rad, scale) {
+        const layers = s[2];
+        const short = Math.min(S.W, S.H);
+        const unit = short * scale * clamp(Math.min(w, h) / (short * 0.3), 0.35, 1);
+        const col = shadowColour(s[0]);
+        const sw = Math.max(1, Math.round(w * scale)), sh = Math.max(1, Math.round(h * scale));
+        const id = s[0] + '|' + sw + '|' + sh + '|' + (round ? 'o' : Math.round(rad * scale)) + '|' + Math.round(unit * 10) + (s[0] === 'brand' ? '|' + col(1) : '');
+        let e = shadows.get(id);
+        if (e) shadows.delete(id);
+        if (e && e.c) {
+            shadows.set(id, e);
+            return e;
+        }
+        const pad = Math.ceil(Math.max(...layers.map(([, b, dy]) => b * unit * 1.3 + Math.abs(dy) * unit))) + 2;
+        const cw = sw + pad * 2, ch = sh + pad * 2;
+        const keep = !!e && cw * ch * 3 <= SHADOW_PX;
+        const c = keep ? document.createElement('canvas') : (spare || (spare = document.createElement('canvas')));
+        if (c.width !== cw || c.height !== ch) {
+            c.width = cw;
+            c.height = ch;
+        }
+        const sg = c.getContext('2d');
+        sg.setTransform(1, 0, 0, 1, 0, 0);
+        sg.clearRect(0, 0, cw, ch);
+        // only the shadows land: the shape that casts them is past the canvas's left edge
+        const far = cw + 16;
+        for (const [a, b, dy] of layers) {
+            sg.shadowColor = col(a);
+            sg.shadowBlur = b * unit;
+            sg.shadowOffsetX = far;
+            sg.shadowOffsetY = dy * unit;
+            tilePath(sg, pad - far, pad, sw, sh, round, rad * scale);
+            sg.fillStyle = '#000';
+            sg.fill();
+        }
+        sg.shadowColor = 'transparent';
+        e = { c: keep ? c : null, pad };
+        shadows.set(id, e);
+        if (keep) shadowPx += cw * ch;
+        while (shadowPx > SHADOW_PX || shadows.size > 400) {
+            const [k, old] = shadows.entries().next().value;
+            shadows.delete(k);
+            if (old.c) {
+                shadowPx -= old.c.width * old.c.height;
+                old.c.width = old.c.height = 0;
+            }
+        }
+        return { c, pad };
+    }
+    /**
+     * A picture's shadow in its own shape (round: a circle; rad: its corners), then the dark under
+     * the picture (seen while it fades in). Scaled to the canvas's transform (the Studio's small
+     * previews); a small picture in a big grid casts a smaller one.
+     */
+    function drawShadow(g, key, r, round, rad) {
+        const s = S.SHADOWS.find(([x]) => x === S.shadowKey(key));
+        const [x, y, w, h] = r;
+        if (s[2].length && w >= 1 && h >= 1) {
+            const m = g.getTransform();
+            const scale = Math.hypot(m.a, m.b) || 1;
+            const pic = shadowPicture(s, w, h, round, rad, scale);
+            g.drawImage(pic.c, x - pic.pad / scale, y - pic.pad / scale, pic.c.width / scale, pic.c.height / scale);
+        }
+        tilePath(g, x, y, w, h, round, rad);
+        g.fillStyle = '#25261c';
+        g.fill();
+    }
+
+    /**
      * One picture of a person, a screen or a video. opts (a Studio source,
      * meet-scenes.js): {fit: cover|contain, crop: [l, t, r, b], rad: corner
      * radius as a share of the short side, names: false (no name tag),
      * circle: true (a camera in a round mask: its name under it, in the middle),
-     * ring: false (no speaking ring around the edge: a picture filling the stage)}.
+     * ring: false (no speaking ring around the edge: a picture filling the stage),
+     * shadow: a key of S.SHADOWS (the scene's own when left out)}.
      */
     function drawTile(g, src, r, alpha, now, opts) {
         opts = opts || {};
@@ -696,25 +829,13 @@
         const W = S.W;
         const rad = Math.round(Math.min(w, h) * (opts.rad !== undefined ? opts.rad : src.phone ? 0.09 : 0.045));
         const round = !!opts.circle;
-        const outline = () => {
-            if (!round) return rr(g, x, y, w, h, rad);
-            g.beginPath();
-            g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, TAU); // a circle: the picture is square (round while it glides there)
-            g.closePath();
-        };
+        const outline = () => tilePath(g, x, y, w, h, round, rad); // a circle: the picture is square (round while it glides there)
         const c = S.theme().colors || {};
         const speaking = src.kind === 'cam' && Meet.levels.speaking.has(src.self ? 'me' : src.key) && src.mic;
         g.save();
         g.globalAlpha *= alpha;
-        // shadow under the tile
-        g.save();
-        g.shadowColor = 'rgba(0,0,0,.35)';
-        g.shadowBlur = Math.round(W / 90);
-        g.shadowOffsetY = Math.round(W / 400);
-        outline();
-        g.fillStyle = '#25261c';
-        g.fill();
-        g.restore();
+        // its shadow, in its shape, and the dark under the picture
+        drawShadow(g, opts.shadow || S.scene.shadow, r, round, rad);
         g.save();
         outline();
         g.clip();

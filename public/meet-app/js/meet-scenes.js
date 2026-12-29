@@ -291,9 +291,9 @@
      *   st.music.fs: 1    that music starts over (from st.music.s0 seconds) each time its scene comes on
      *   ap: 1             (on music and clips) paused by a scene switch: plays again when its scene is back
      */
-    SC.OWN = ['layout', 'free', 'backdrop', 'bgImg', 'themeId', 'names', 'logo', 'overlays', 'music', 'media', 'banner', 'freeAt'];
+    SC.OWN = ['layout', 'free', 'backdrop', 'bgImg', 'themeId', 'names', 'logo', 'shadow', 'overlays', 'music', 'media', 'banner', 'freeAt'];
     /** What a new scene starts with: the look of the scene it was made from (not its effects, music or media). */
-    SC.LOOK = ['layout', 'free', 'backdrop', 'bgImg', 'themeId', 'names', 'logo'];
+    SC.LOOK = ['layout', 'free', 'backdrop', 'bgImg', 'themeId', 'names', 'logo', 'shadow'];
     const copyOf = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v, (k, x) => (k.charAt(0) === '_' ? undefined : x))));
     const isPaused = (m) => m.pausedAt !== undefined && m.pausedAt !== null;
     function pauseAll(st, t) {
@@ -810,7 +810,7 @@
             fn();
         }
     }
-    const tileOpts = (it, defFit) => ({ fit: it.fit || defFit, crop: it.crop, rad: it.rad !== undefined ? clamp(Number(it.rad), 0, 0.5) : undefined, names: it.nt === 0 ? false : undefined, circle: it.cir ? true : undefined });
+    const tileOpts = (it, defFit) => ({ fit: it.fit || defFit, crop: it.crop, rad: it.rad !== undefined ? clamp(Number(it.rad), 0, 0.5) : undefined, names: it.nt === 0 ? false : undefined, circle: it.cir ? true : undefined, shadow: it.shd || undefined });
 
     /**
      * Who and what has its own box in this scene (a People box leaves them
@@ -866,7 +866,7 @@
                 const round = (own && S.circled(src)) || (it.ps === 'circle' && S.canCircle(src)); // and may make a camera a circle
                 if (round) r = square(r);
                 const gl = glide(key, r, ctx.now, f, own && !f.preview && !!S.drag && S.drag.key === src.key);
-                S.drawTile(g, src, gl.rect, gl.alpha, ctx.now, round ? { circle: true } : it.ps === 'rect' ? { rad: 0 } : undefined);
+                S.drawTile(g, src, gl.rect, gl.alpha, ctx.now, { circle: round || undefined, rad: !round && it.ps === 'rect' ? 0 : undefined, shadow: it.shd || undefined });
                 noteDrawn(f, src, gl.rect, { box: box.slice(), free: own, keep: own && (S.shaped(src) || round), circle: round });
             }
         },
@@ -1233,7 +1233,7 @@
         if (st.prev && st.prev !== st.who && p < 1) list.push([st.prev, 1]);
         // from one person straight to another: the new one fades in over the one before
         if (st.who) list.push([st.who, st.prev && st.prev !== st.who && st.k0 > 0.99 ? S.ease(p) : 1]);
-        const ps = ((scene.items || []).find((it) => it.t === 'people' && !it.hide) || {}).ps;
+        const pb = (scene.items || []).find((it) => it.t === 'people' && !it.hide) || {}, ps = pb.ps;
         for (const [key, alpha] of list) {
             const src = f.byKey && f.byKey.get(key);
             if (!src) continue;
@@ -1243,8 +1243,8 @@
             else a *= k;
             if (a <= 0.003 || r[2] < 1 || r[3] < 1) continue;
             const tile = opts.area
-                ? { fit: 'cover', rad: ps === 'rect' ? 0 : undefined }
-                : { fit: 'cover', rad: 0.045 * (1 - k), ring: false };
+                ? { fit: 'cover', rad: ps === 'rect' ? 0 : undefined, shadow: pb.shd || undefined }
+                : { fit: 'cover', rad: 0.045 * (1 - k), ring: false, shadow: pb.shd || undefined };
             if (opts.name) tile.names = false; // the name shows by itself (drawFocusName)
             S.drawTile(g, src, r, a, now, tile);
             noteDrawn(f, src, r);

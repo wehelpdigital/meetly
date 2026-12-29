@@ -2325,6 +2325,8 @@
         let layout = '<div class="mt-lay-phone"><label class="form-label small">Layout</label><div class="mt-layouts">' + LAYOUTS.map(([k, l, i]) => '<button type="button" class="mt-lay" data-layout="' + k + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('') + '</div>';
         layout += '<div class="mt-freebox" id="mtFreeBox" hidden><div class="mt-note"><i class="bx bx-move"></i> Drag a picture on the stage to move it. Drag a corner or an edge to resize it into any shape (hold Shift to keep its shape): the camera fills it and the rest is trimmed. The round button on a camera (or a click on it) makes it a circle. Everyone sees it, and so does the recording.</div>'
             + '<button type="button" class="btn btn-sm btn-outline-light mt-1" data-free-reset="1"><i class="bx bx-reset"></i> Put everyone back in place</button></div></div>';
+        // the shadow under the pictures: on a computer it is in the scene designer too (Sources & layers)
+        layout += '<div class="mt-lay-phone"><label class="form-label small mt-2">Shadow under the pictures</label><div class="mt-shd-row" role="group" aria-label="The shadow under each person’s and screen’s picture">' + S.shadowButtons(sc.shadow, 'data-look-shadow') + '</div></div>';
         layout += '<div class="row g-2 mt-1"><div class="col-6"><label class="form-label small">Backdrop</label><select class="form-select form-select-sm" data-scene-sel="backdrop"><option value="brand">Brand colours</option><option value="dark">Dark</option><option value="light">Light</option>'
             + (canPicture() ? '<option value="img">My picture…</option>' : '')
             + Object.keys(bgs).map((k) => '<option value="bg:' + esc(k) + '">' + esc(bgs[k].label) + '</option>').join('') + '</select></div>'
@@ -2641,6 +2643,11 @@
             if (dv) dv.textContent = dim + '%';
         }
         qsa('[data-layout]', box).forEach((b) => b.classList.toggle('active', (sc.layout || 'auto') === b.dataset.layout));
+        qsa('[data-look-shadow]', box).forEach((b) => {
+            const on = S.shadowKey(sc.shadow) === b.dataset.lookShadow;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', String(on));
+        });
         const freeBox = $('mtFreeBox');
         if (freeBox) freeBox.hidden = sc.layout !== 'free';
         qsa('[data-scene-sel]', box).forEach((s) => {
@@ -2753,6 +2760,12 @@
         }
         if (t.closest('[data-free-reset]')) {
             editLook((sc) => delete sc.free);
+            return;
+        }
+        const shd = t.closest('[data-look-shadow]');
+        if (shd) {
+            const k = S.shadowKey(shd.dataset.lookShadow);
+            editLook((sc) => (k === 'faint' ? delete sc.shadow : (sc.shadow = k)));
             return;
         }
         const occ = t.closest('[data-occ]');

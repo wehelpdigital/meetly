@@ -651,6 +651,20 @@
         }
         renderSoon();
     }
+    /** Boxes that show a person's or a screen's picture: each can cast a shadow (S.SHADOWS). */
+    const SHADED = ['people', 'cam', 'cam2', 'screen'];
+    /**
+     * The shadow under every picture in the edited scene (its look's shadow, meet-stage.js). A box set
+     * to its own shadow follows the scene again, so the click always shows.
+     */
+    function setShadow(k) {
+        if (!S.SHADOWS.some(([key]) => key === k) || !Meet.editLook) return;
+        Meet.editLook((sc) => (k === 'faint' ? delete sc.shadow : (sc.shadow = k)));
+        for (const it of edited().items || []) {
+            if (it.shd) mutate(it.id, (x) => delete x.shd, true);
+        }
+        renderSoon();
+    }
     /**
      * The edited scene's auto focus (scene.af, meet-scenes.js): whoever talks alone for 2 seconds fills
      * the stage or the cameras' boxes, with their name for a few seconds. Defaults are left out.
@@ -925,6 +939,7 @@
             }
             case 'fit': it.fit = raw === 'contain' ? 'contain' : 'cover'; break;
             case 'ps': if (raw === 'circle' || raw === 'rect') it.ps = raw; else delete it.ps; break;
+            case 'shd': if (S.SHADOWS.some(([k]) => k === raw)) it.shd = raw; else delete it.shd; break;
             case 'crop0': case 'crop1': case 'crop2': case 'crop3': {
                 const c = (it.crop || [0, 0, 0, 0]).slice();
                 c[Number(key.slice(4))] = round(clamp((n || 0) / 100, 0, 0.45), 1000);
@@ -1202,6 +1217,12 @@
                     + PSHAPES.map(([k, label, icon]) => '<button type="button" data-pro="people-shape" data-k="' + k + '" class="' + (ps === k ? 'active' : '') + '" aria-pressed="' + (ps === k) + '"><i class="bx ' + icon + '"></i><span>' + label + '</span></button>').join('')
                     + '</div>';
             }
+            if ((sc.items || []).some((it) => !it.hide && SHADED.includes(it.t))) {
+                const cur = Meet.lookView ? Meet.lookView().shadow : S.scene.shadow;
+                h += '<div class="mt-pro-sub">Shadow under the pictures</div><div class="mt-pro-gridkind mt-pro-shadow" role="group" aria-label="The shadow under each person’s and screen’s picture, whatever its shape">'
+                    + S.shadowButtons(cur, 'data-pro="shadow" data-k')
+                    + '</div>';
+            }
             h += focusHtml(sc);
         }
         h += '<div class="mt-pro-sub">Add a source</div><div class="mt-pro-add">'
@@ -1312,6 +1333,10 @@
             + range('op', 'Opacity', Math.round((it.op === undefined ? 1 : it.op) * 100), 0, 100, '%');
         if (picture) h += select('shape', 'Shape', it.cir ? 'circle' : (it.rad !== undefined ? Number(it.rad) : tile ? 0.045 : 0) > 0 ? 'round' : 'rect', [['rect', 'Rectangle'], ['round', 'Rounded rectangle'], ['circle', 'Circle (masked)']]);
         if ((picture && !it.cir) || it.t === 'color' || (it.t === 'text' && it.bg)) h += range('rad', 'Rounded corners', Math.round((it.rad !== undefined ? it.rad : tile ? 0.045 : 0) * 100), 0, 50, '%');
+        if (SHADED.includes(it.t)) {
+            const scn = S.shadowLabel(Meet.lookView ? Meet.lookView().shadow : S.scene.shadow);
+            h += select('shd', 'Shadow', it.shd || '', [['', 'The scene’s (' + scn + ')']].concat(S.SHADOWS.map(([k, l]) => [k, l])));
+        }
         if (picture) {
             h += select('fit', 'Fit', it.fit || (it.t === 'img' || it.t === 'screen' ? 'contain' : 'cover'), [['cover', 'Fill the box (crop the edges)'], ['contain', 'Show all of it']]);
             const c = it.crop || [0, 0, 0, 0];
@@ -1461,6 +1486,7 @@
             case 'grid-kind': setGridKind(b.dataset.k); break;
             case 'people-lay': setPeopleLayout(b.dataset.k); break;
             case 'people-shape': setPeopleShape(b.dataset.k); break;
+            case 'shadow': setShadow(b.dataset.k); break;
             case 'af-where': setFocus({ area: b.dataset.k === 'area' ? 1 : 0 }); break;
             case 'pick-close': ST.pick = null; renderPick(); break;
             case 'pick': useMedia(b.dataset.mid, b.dataset.name); break;

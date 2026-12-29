@@ -215,6 +215,24 @@ class MeetSceneApiTest extends TestCase
             ->assertJsonMissingPath('data.scene.scenes.0.af');
     }
 
+    public function test_the_shadow_under_the_pictures_reaches_everyone(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+        $guest = $this->joinAsGuest($room, 'Ben');
+        $stage = $this->stage();
+        $stage['shadow'] = 'subtle';
+        $stage['scenes'][0]['st'] = ['shadow' => 'brand'];
+        $stage['scenes'][1]['items'][0]['shd'] = 'deep';
+
+        $this->postJson(route('meet-api.scene'), ['scene' => $stage], $this->peerHeaders($host))->assertOk();
+
+        $this->poll($guest, ['sv' => 0])->assertOk()
+            ->assertJsonPath('data.scene.shadow', 'subtle')
+            ->assertJsonPath('data.scene.scenes.0.st.shadow', 'brand')
+            ->assertJsonPath('data.scene.scenes.1.items.0.shd', 'deep');
+    }
+
     public function test_a_bigger_stage_than_before_fits(): void
     {
         $room = $this->meetRoom(User::factory()->create());

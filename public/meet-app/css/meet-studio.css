@@ -291,6 +291,15 @@
 .mt-pro-afname { margin-top: 6px; flex-wrap: nowrap; }
 .mt-pro-afname select:first-child { flex: 1 1 auto; min-width: 0; }
 .mt-pro-gridkind button.active { border-color: var(--mt-accent); background: rgba(var(--mt-accent-rgb), .18); color: #fff; }
+/* the shadow under the pictures (meet-stage.js S.SHADOWS): each button shows a small picture on a backdrop with that shadow */
+.mt-shd-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 4px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+.mt-shd-row .mt-shd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 52px; border: 1px solid transparent; background: transparent; color: var(--mt-sub); border-radius: 8px; padding: 4px 2px; font-size: 10px; font-weight: 600; }
+.mt-shd-row .mt-shd:hover { border-color: var(--mt-line); color: var(--mt-text); }
+.mt-shd-row .mt-shd.active { border-color: var(--mt-accent); background: rgba(var(--mt-accent-rgb), .18); color: #fff; }
+.mt-pro-shadow button, .mt-shd-row .mt-shd { min-height: 58px; }
+.mt-shd-sw { display: grid; place-items: center; width: 52px; height: 34px; padding-bottom: 4px; border-radius: 6px; background: #ebe7dc; flex: none; overflow: hidden; }
+.mt-shd-sw.is-dark { background: #1c1d16; }
+.mt-shd-sw i { display: block; width: 26px; height: 16px; border-radius: 4px; background: linear-gradient(135deg, #8a8d7c, #4b4d40); }
 /* while editing with the rulers or "Outside" on, the editing layer reaches past the stage's edges (meet-studio.js sets how far) */
 body.mt-edit-margin .mt-stage-box { overflow: visible; border-radius: 0; }
 
