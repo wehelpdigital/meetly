@@ -2909,7 +2909,7 @@
     R.drawMeetlyMark = function (g, W, H, lift) {
         const u = Math.min(W, H);
         const px = u * 0.024, m = u * 0.03;
-        const label = 'Made with LemonJuice';
+        const label = 'MADE WITH LEMONJUICE';
         R.markFontReady();
         g.save();
         g.setTransform(1, 0, 0, 1, 0, 0);
@@ -2920,8 +2920,9 @@
         g.shadowOffsetX = g.shadowOffsetY = 0;
         g.setLineDash([]);
         if ('letterSpacing' in g) g.letterSpacing = '0px';
-        const fs = px;
-        g.font = font(400, fs, MARK_FONT);
+        // the capitals at 0.85 of the old size, as the logo draws them (x-brand.logo)
+        const fs = px * 0.85;
+        g.font = font(700, fs, MARK_FONT);
         const tw = g.measureText(label).width;
         const ic = px * 1.35, pad = px * 0.55;
         const bw = pad + ic + px * 0.5 + tw + pad * 1.2, bh = ic + pad * 1.1;
@@ -2964,19 +2965,18 @@
         g.restore();
         g.fillStyle = '#ffffff';
         g.textAlign = 'left';
-        // centred on the letters as drawn: SALTED LEMONS' capitals reach 0.728 above the baseline and its letters
-        // sit 0.2 below it, so their middle is 0.264 above the baseline
+        // capitals only: centred on their own height (LEMON MILK's capitals are 0.787 of the size)
         g.textBaseline = 'alphabetic';
-        g.fillText(label, ix + ic + px * 0.5, y + bh / 2 + fs * 0.264);
+        g.fillText(label, ix + ic + px * 0.5, y + bh / 2 + fs * 0.787 / 2);
         g.restore();
     };
 
     /**
-     * The mark's words: SALTED LEMONS (one weight, 400), the font of the
+     * The mark's words: LEMON MILK Bold (capitals only), the font of the
      * LemonJuice.io wordmark. Its @font-face is the page's (meet.css,
-     * studio-editor.css; the files are public/fonts/salted-lemons).
+     * studio-editor.css; the files are public/fonts/lemon-milk).
      */
-    const MARK_FONT = 'Salted Lemons';
+    const MARK_FONT = 'Lemon Milk';
     let markFont = null;
     /**
      * Loads the mark's font, once: a canvas draws a font only once it has
@@ -2986,7 +2986,7 @@
     R.markFontReady = function () {
         if (!markFont) {
             markFont = typeof document !== 'undefined' && document.fonts && document.fonts.load
-                ? document.fonts.load(font(400, 40, MARK_FONT), 'Made with LemonJuice').catch(() => null)
+                ? document.fonts.load(font(700, 40, MARK_FONT), 'MADE WITH LEMONJUICE').catch(() => null)
                 : Promise.resolve();
         }
         return markFont;

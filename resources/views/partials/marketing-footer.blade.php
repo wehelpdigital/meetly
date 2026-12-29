@@ -23,11 +23,10 @@
                 </div>
             @endforeach
         </div>
-        {{-- the wordmark across the whole width: in SALTED LEMONS, its letters 0.025em apart as in x-brand.logo, it is about
-             8.35em wide, so 11.6% of the box fills it. Its letters sit 0.04em below a 1em line, so a small margin keeps
-             them off the row below --}}
+        {{-- the wordmark across the whole width: its capitals, 0.03em apart as in x-brand.logo, are about 9.1em wide, so 10.7%
+             of the box fills it --}}
         <div class="container-page @container" aria-hidden="true">
-            <p class="mb-[0.06em] font-logo text-[11.6cqw] leading-none font-normal tracking-[0.025em] whitespace-nowrap text-ink-800 select-none">LemonJuice<span class="text-lemon-400/80">.io</span></p>
+            <p class="-mb-[0.1em] font-logo text-[10.7cqw] leading-none font-bold tracking-[0.03em] whitespace-nowrap text-ink-800 uppercase select-none">LemonJuice<span class="text-lemon-400/80">.io</span></p>
         </div>
         <div class="border-t border-white/10">
             <div class="container-page flex flex-col items-start justify-between gap-3 py-6 text-xs text-ink-400 sm:flex-row sm:items-center">

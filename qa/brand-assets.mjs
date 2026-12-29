@@ -5,9 +5,9 @@
  *   brand/lemonjuice-maskable-512.png (full bleed, the slice inside the safe zone), brand/apple-touch-icon.png,
  *   brand/lemonjuice-logo.png and -logo-white.png (mark + wordmark, 2x, for e-mails) and brand/og-image.png (1200 × 630).
  * The mark: a lemon-yellow squircle with a lemon slice a shade darker (#FAB005, rind #E67700), so the lemon shows on the yellow.
- * The wordmark is set in SALTED LEMONS (public/fonts/salted-lemons, one weight, 0.025em apart), as x-brand.logo is; the share
- * picture's headline in LEMON MILK Bold (public/fonts/lemon-milk, capitals), as the website's headings are; its last line in
- * Outfit, loaded from Bunny Fonts, so the machine needs the internet.
+ * The wordmark (0.03em apart) and the share picture's headline are set in LEMON MILK Bold (public/fonts/lemon-milk, capitals
+ * only), as x-brand.logo and the website's headings are; its last line in Outfit, loaded from Bunny Fonts, so the machine
+ * needs the internet.
  *
  * The Windows Streamer keeps its own icon (resources/streamer/app.ico, used by resources/streamer/build.ps1): it is
  * written only with --streamer, and then the .exe must be built again and its download checked.
@@ -25,13 +25,11 @@ const mark = fs.readFileSync(pub('brand/lemonjuice-mark.svg'), 'utf8');
 const sized = (svg, size) => svg.replace('<svg ', `<svg width="${size}" height="${size}" `);
 /** The slice alone (no squircle), for icons that sit on a full yellow square. */
 const inner = mark.replace(/<rect[^>]*\/>/, '').replace(/<defs>[\s\S]*?<\/defs>/, '');
-const brandFont = fs.readFileSync(pub('fonts/salted-lemons/SaltedLemons-Regular.woff2')).toString('base64');
-const headingFont = fs.readFileSync(pub('fonts/lemon-milk/LEMONMILK-Bold.woff2')).toString('base64');
+const lemonMilk = fs.readFileSync(pub('fonts/lemon-milk/LEMONMILK-Bold.woff2')).toString('base64');
 const font = '<link rel="stylesheet" href="https://fonts.bunny.net/css?family=outfit:600,800">'
-    + `<style>@font-face{font-family:"Salted Lemons";font-weight:400;src:url(data:font/woff2;base64,${brandFont}) format("woff2")}`
-    + `@font-face{font-family:"Lemon Milk";font-weight:700;src:url(data:font/woff2;base64,${headingFont}) format("woff2")}</style>`;
-/** The wordmark's words in SALTED LEMONS, as x-brand.logo draws them (0.5px apart at 20px). */
-const words = (px, io) => `<span style="font:400 ${px}px/1 'Salted Lemons',sans-serif;letter-spacing:0.025em">LemonJuice<span style="color:${io}">.io</span></span>`;
+    + `<style>@font-face{font-family:"Lemon Milk";font-weight:700;src:url(data:font/woff2;base64,${lemonMilk}) format("woff2")}</style>`;
+/** The wordmark's words: LEMON MILK Bold in capitals, 0.85 of the size Outfit had, as x-brand.logo draws them (0.5px apart at 17px). */
+const words = (px, io) => `<span style="font:700 ${px}px/1 'Lemon Milk',sans-serif;letter-spacing:0.03em;text-transform:uppercase">LemonJuice<span style="color:${io}">.io</span></span>`;
 
 const browser = await chromium.launch(process.env.QA_CHROME ? { executablePath: process.env.QA_CHROME } : {});
 const page = await browser.newPage({ deviceScaleFactor: 1 });
@@ -93,7 +91,7 @@ write('brand/lemonjuice-maskable-512.png', await shot(bleed(512, 0.7), 512, 512,
 write('brand/apple-touch-icon.png', await shot(bleed(180, 0.86), 180, 180, 1, false));
 
 // the logo for e-mails: mark + wordmark, twice the size it is shown at (48 px high, as wide as the words)
-const logo = (text, io) => `<div style="display:inline-flex;align-items:center;gap:9px;padding:4px 2px;color:${text}">${sized(mark, 40)}${words(30, io)}</div>`;
+const logo = (text, io) => `<div style="display:inline-flex;align-items:center;gap:9px;padding:4px 2px;color:${text}">${sized(mark, 40)}${words(26, io)}</div>`;
 write('brand/lemonjuice-logo.png', await shot(logo('#1C1D16', '#278A3B'), 'fit', 48, 2));
 write('brand/lemonjuice-logo-white.png', await shot(logo('#FFFDF5', '#FFE15E'), 'fit', 48, 2));
 
@@ -104,7 +102,7 @@ const slice = (size, x, y, rot, opacity) => `<svg style="position:absolute;left:
 const og = `<div style="position:relative;width:1200px;height:630px;overflow:hidden;background:#FFFDF5;font-family:Outfit,sans-serif">`
     + `<div style="position:absolute;inset:0;background:radial-gradient(circle at 85% 10%,#FFF6C4 0,transparent 45%),radial-gradient(circle at 10% 100%,#FFEC94 0,transparent 40%)"></div>`
     + slice(420, 930, -190, 14, 1) + slice(230, 990, 430, -18, 0.9) + slice(160, -50, 470, 10, 0.75)
-    + `<div style="position:absolute;left:88px;top:92px;display:flex;align-items:center;gap:18px;color:#1C1D16">${sized(mark, 84)}${words(56, '#278A3B')}</div>`
+    + `<div style="position:absolute;left:88px;top:92px;display:flex;align-items:center;gap:18px;color:#1C1D16">${sized(mark, 84)}${words(48, '#278A3B')}</div>`
     + `<div style="position:absolute;left:88px;top:236px;width:900px;font:700 54px/1.24 'Lemon Milk',sans-serif;text-transform:uppercase;color:#1C1D16">Don’t create a meeting.<br><span style="background:linear-gradient(transparent 58%,#FFE15E 58%,#FFE15E 92%,transparent 92%);padding:0 6px">Create everything.</span></div>`
     + `<div style="position:absolute;left:88px;top:420px;font-weight:600;font-size:28px;color:#555344">Meetings, webinars, live shows, videos, sounds and contacts</div></div>`;
 write('brand/og-image.png', await shot(og, 1200, 630, 1, false));

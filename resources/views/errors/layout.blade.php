@@ -11,7 +11,7 @@
     <title>{{ $title }} · LemonJuice.io</title>
     <link rel="icon" href="{{ \App\Services\Media\MediaStorage::versioned('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ \App\Services\Media\MediaStorage::versioned('favicon.ico') }}" sizes="32x32">
-    @fonts(['outfit', 'salted-lemons'])
+    @fonts
     @vite(['resources/css/app.css'])
 </head>
 <body class="flex min-h-full flex-col bg-cream">

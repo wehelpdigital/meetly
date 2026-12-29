@@ -6,8 +6,8 @@
  *   .ed-*  the page, its panels and windows      .tl-*  the timeline
  */
 /* a Free plan's "Made with LemonJuice" mark on the picture (R.drawMeetlyMark) is in the wordmark's font; capitals only */
-@font-face { font-family: "Salted Lemons"; font-style: normal; font-weight: 400; font-display: swap;
-    src: url("../../fonts/salted-lemons/SaltedLemons-Regular.woff2") format("woff2"), url("../../fonts/salted-lemons/SaltedLemons-Regular.woff") format("woff"); }
+@font-face { font-family: "Lemon Milk"; font-style: normal; font-weight: 700; font-display: swap;
+    src: url("../../fonts/lemon-milk/LEMONMILK-Bold.woff2") format("woff2"), url("../../fonts/lemon-milk/LEMONMILK-Bold.woff") format("woff"); }
 :root {
     --bg: #11120d;
     --panel: #1a1b14;

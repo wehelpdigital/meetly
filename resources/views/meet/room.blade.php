@@ -32,7 +32,7 @@
     <link href="{{ $fontsUrl }}" rel="stylesheet">
     <link href="https://fonts.bunny.net/css?family=outfit:400,500,600,700,800&display=swap" rel="stylesheet">{{-- LemonJuice.io type --}}
     @unless ($jb)
-        <link rel="preload" href="{{ asset('fonts/salted-lemons/SaltedLemons-Regular.woff2') }}" as="font" type="font/woff2" crossorigin>{{-- the wordmark on the join screen (meet.css) --}}
+        <link rel="preload" href="{{ asset('fonts/lemon-milk/LEMONMILK-Bold.woff2') }}" as="font" type="font/woff2" crossorigin>{{-- the wordmark on the join screen (meet.css) --}}
     @endunless
     <link href="{{ $v('meet-app/vendor/boxicons/boxicons.min.css') }}" rel="stylesheet">
     <link href="{{ $v('meet-app/css/meet.css') }}" rel="stylesheet">
