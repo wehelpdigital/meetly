@@ -29,7 +29,7 @@ final class Plans
     public const NO_TIME_LIMIT = 1440;
 
     private const FIELDS = [
-        'name', 'tagline', 'price', 'yearlyPrice', 'maxParticipants', 'maxMeetingMinutes', 'monthlyMinutes',
+        'name', 'tagline', 'price', 'yearlyPrice', 'priceUsd', 'yearlyPriceUsd', 'maxParticipants', 'maxMeetingMinutes', 'monthlyMinutes',
         'storageMb', 'transcriptionMinutes', 'aiClips', 'watermark', 'active',
     ];
 
@@ -52,7 +52,7 @@ final class Plans
             $override = array_intersect_key((array) ($remote[$key] ?? []), array_flip(self::FIELDS));
             $plan = array_merge($base, array_filter($override, fn ($v) => $v !== null));
             $plan['key'] = $key;
-            foreach (['price', 'yearlyPrice'] as $money) {
+            foreach (['price', 'yearlyPrice', 'priceUsd', 'yearlyPriceUsd'] as $money) {
                 $plan[$money] = (float) ($plan[$money] ?? 0);
             }
             foreach (['maxParticipants', 'maxMeetingMinutes', 'monthlyMinutes', 'storageMb', 'transcriptionMinutes'] as $int) {
@@ -91,6 +91,8 @@ final class Plans
             'tagline' => 'No limits up to '.$people.' people',
             'price' => 0.0,
             'yearlyPrice' => 0.0,
+            'priceUsd' => 0.0,
+            'yearlyPriceUsd' => 0.0,
             'maxParticipants' => $people,
             'maxMeetingMinutes' => self::NO_TIME_LIMIT,
             'monthlyMinutes' => 0,
@@ -113,10 +115,10 @@ final class Plans
         return in_array($key, self::RETIRED, true);
     }
 
-    /** Plans someone can buy (paid and switched on). */
+    /** Plans someone can buy (paid and switched on, with a price in this visit's currency). */
     public static function purchasable(): array
     {
-        return array_filter(self::all(), fn (array $p) => $p['key'] !== 'free' && $p['active'] && $p['price'] > 0);
+        return array_filter(self::all(), fn (array $p) => $p['key'] !== 'free' && $p['active'] && $p['price'] > 0 && Currency::amount($p) > 0);
     }
 
     /**
@@ -195,9 +197,13 @@ final class Plans
     /**
      * "GCash, a bank transfer or PayPal": the ways to pay that are open (all three
      * when DS AXIS can't be asked, as before), without PayPal for $withoutPaypal.
+     * Outside the Philippines (US dollars) it is PayPal only.
      */
     public static function waysToPay(?array $methods = null, bool $withoutPaypal = false): string
     {
+        if (Currency::usd()) {
+            return 'PayPal';
+        }
         $methods ??= self::payments();
         $ways = array_keys(array_filter([
             'GCash' => (bool) ($methods['gcash']['enabled'] ?? false),
@@ -239,12 +245,13 @@ final class Plans
         Cache::forget('meetly.mother.site');
     }
 
-    /** ₱1,234 (no decimals when whole). */
-    public static function money(float|int|string $amount): string
+    /** ₱1,234 or US$6.99 (no decimals when whole), in pesos unless $currency says USD. */
+    public static function money(float|int|string $amount, ?string $currency = Currency::PESOS): string
     {
         $value = (float) $amount;
+        $symbol = strtoupper((string) $currency) === Currency::DOLLARS ? 'US$' : '₱';
 
-        return '₱'.number_format($value, fmod($value, 1.0) === 0.0 ? 0 : 2);
+        return $symbol.number_format($value, fmod($value, 1.0) === 0.0 ? 0 : 2);
     }
 
     public static function storageLabel(int $mb): string

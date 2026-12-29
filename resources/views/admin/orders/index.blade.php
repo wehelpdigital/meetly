@@ -45,7 +45,7 @@
                                             <p class="truncate text-xs text-ink-500">{{ $order['name'] ?? '' }} · {{ $order['email'] ?? '' }} · {{ Carbon::parse($order['createdAt'])->format('M j, Y g:i A') }}</p>
                                         </div>
                                         <div class="flex shrink-0 items-center gap-3 text-sm">
-                                            <span class="font-bold text-ink-900">{{ Plans::money($order['amount'] ?? 0) }}</span>
+                                            <span class="font-bold text-ink-900">{{ Plans::money($order['amount'] ?? 0, $order['currency'] ?? 'PHP') }}</span>
                                             <span class="text-ink-500">{{ Payment::methodName($order['method'] ?? null) ?? '—' }}</span>
                                             <x-ui.badge :color="$colors[$order['status'] ?? ''] ?? 'gray'">{{ $statuses[$order['status'] ?? ''] ?? ucfirst((string) ($order['status'] ?? '')) }}</x-ui.badge>
                                         </div>

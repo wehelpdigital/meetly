@@ -28,7 +28,7 @@
                 <p class="mt-5 max-w-lg text-4xl leading-[1.08] font-extrabold tracking-tight text-balance text-ink-950 xl:text-5xl">Don’t create just a meeting.<br>Create everything.</p>
                 <ul class="mt-6 space-y-2 text-[15px] font-medium text-ink-900">
                     <li class="flex items-center gap-2"><x-lucide-circle-check class="size-5 text-brand-700" /> Free for 1-on-1 calls — no card needed</li>
-                    <li class="flex items-center gap-2"><x-lucide-circle-check class="size-5 text-brand-700" /> {{ \App\Support\Plans::money($starter['price']) }}/month for meetings of up to {{ $starter['maxParticipants'] }}</li>
+                    <li class="flex items-center gap-2"><x-lucide-circle-check class="size-5 text-brand-700" /> {{ \App\Support\Currency::price($starter) }}/month for meetings of up to {{ $starter['maxParticipants'] }}</li>
                     <li class="flex items-center gap-2"><x-lucide-circle-check class="size-5 text-brand-700" /> Record, edit and share — all in your browser</li>
                 </ul>
             </div>

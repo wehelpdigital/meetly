@@ -49,7 +49,7 @@
         <h2 id="paid">How you get paid back</h2>
         <ul>
             <li>Refunds go back through the same method you paid with: to the GCash number you paid from, or to your PayPal account.</li>
-            <li>We refund the amount you paid, in Philippine pesos. For PayPal, any currency conversion is handled by PayPal.</li>
+            <li>We refund the amount you paid, in the currency you paid in: Philippine pesos, or US dollars for a payment made in dollars from outside the Philippines. For PayPal, any currency conversion is handled by PayPal.</li>
             <li>Once a refund is approved, the plan, webinar time or storage it covers is removed from your account. For a plan, your account goes back to the plan you would otherwise have.</li>
         </ul>
 

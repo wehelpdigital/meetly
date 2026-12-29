@@ -1,4 +1,5 @@
 @use('App\Services\Meet\WebinarStage')
+@use('App\Support\Currency')
 @use('App\Support\Plans')
 @use('App\Support\WebinarTime')
 @php
@@ -7,7 +8,7 @@
     $maxWebinar = $webinar['maxPeople'];
     $offer = WebinarTime::offer();
     $onFree = Plans::peopleLabel($free['maxParticipants']) . ', ' . lcfirst(Plans::monthlyLabel($free['monthlyMinutes']));
-    $onStarter = '<strong>' . $starter['name'] . '</strong> (' . Plans::money($starter['price']) . '/month)';
+    $onStarter = '<strong>' . $starter['name'] . '</strong> (' . Currency::price($starter) . '/month)';
     $columns = ['meetly' => 'LemonJuice', 'zoom' => 'Zoom Workplace', 'meet' => 'Google Meet', 'teams' => 'Microsoft Teams'];
 
     /*
@@ -23,7 +24,7 @@
         ],
         [
             'label' => 'Entry paid plan (list price)',
-            'meetly' => '<strong>' . $starter['name'] . ': ' . Plans::money($starter['price']) . '/month</strong> or ' . Plans::money($starter['yearlyPrice']) . '/year, priced in pesos, for everything below',
+            'meetly' => '<strong>' . $starter['name'] . ': ' . Currency::price($starter) . '/month</strong> or ' . Currency::price($starter, 'yearlyPrice') . '/year' . (Currency::usd() ? '' : ', priced in pesos') . ', for everything below',
             'zoom' => 'Pro: US$16.99/user/month billed monthly, or US$14.16 billed yearly',
             'meet' => 'Business Starter: US$7/user/month with a 1-year commitment',
             'teams' => 'Teams Essentials: US$4.00/user/month, paid yearly',
@@ -310,7 +311,7 @@
 
     <x-marketing.page-hero crumb="Compare" eyebrow="Compare"
         title="LemonJuice vs Zoom, Google Meet and Teams"
-        lead="One plan in pesos has what the big apps spread across pricier plans, add-ons and separate apps: a live studio, going live with comments on screen, selling on screen, a video editor with AI clips, a converter and a sound editor, contacts with customer analytics, slides, polls, certificates and pre-recorded webinars.">
+        lead="One plan{{ Currency::usd() ? '' : ' in pesos' }} has what the big apps spread across pricier plans, add-ons and separate apps: a live studio, going live with comments on screen, selling on screen, a video editor with AI clips, a converter and a sound editor, contacts with customer analytics, slides, polls, certificates and pre-recorded webinars.">
         <a href="#features-table" class="btn btn-lg btn-primary">See it feature by feature <x-lucide-arrow-down class="size-5" /></a>
         <a href="{{ route('pricing') }}" class="btn btn-lg btn-light">LemonJuice pricing</a>
     </x-marketing.page-hero>
@@ -340,7 +341,7 @@
             <h2 id="wins-title" class="sr-only">Where LemonJuice is ahead</h2>
             <div class="reveal-group grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
-                    ['coins', 'One price, in pesos', Plans::money($starter['price']) . ' a month for unlimited meetings of up to ' . $starter['maxParticipants'] . ' people, going live, selling and AI clips. Webinars for up to ' . $maxWebinar . ' are ' . $offer . '.'],
+                    ['coins', 'One price, in ' . Currency::words(), Currency::price($starter) . ' a month for unlimited meetings of up to ' . $starter['maxParticipants'] . ' people, going live, selling and AI clips. Webinars for up to ' . $maxWebinar . ' are ' . $offer . '.'],
                     ['wand-sparkles', 'A studio built in', 'Scenes, layers, bumpers and an audio mixer live, so you can drop OBS. Zoom keeps scenes for its pricier webinar plan.'],
                     ['radio', 'Go live and sell', 'Stream to Facebook, YouTube and TikTok with comments on screen, and show products with a Buy now button. No other app here sells on screen in a meeting.'],
                     ['scissors', 'Edit and post', 'A video editor and AI clips for Reels, Shorts and TikTok in the same app, where the others send you to a separate app or a preview.'],

@@ -10,6 +10,7 @@ use App\Services\Mother\MotherClient;
 use App\Services\Usage\StorageBoosts;
 use App\Services\Usage\UsageMeter;
 use App\Services\Usage\WebinarMinutes;
+use App\Support\Currency;
 use App\Support\Plans;
 use App\Support\WebinarTime;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +24,8 @@ use Throwable;
  * Starter), webinar time (balance, lots, and packs to buy; ?packs=N prefills
  * how many), storage packs and the payment history. A purchase asks DS AXIS
  * for a checkout (DS AXIS prices it from its own settings) and opens
- * /pay/{token}. Webinar time and storage are for every plan.
+ * /pay/{token}. Webinar time and storage are for every plan. Outside the
+ * Philippines the checkout is in US dollars, paid with PayPal (Currency).
  */
 class BillingController extends Controller
 {
@@ -40,7 +42,7 @@ class BillingController extends Controller
         return view('app.billing', [
             'user' => $user,
             'summary' => $usage->summary($user),
-            'plans' => array_filter(Plans::all(), fn (array $plan) => $plan['key'] === 'free' || $plan['key'] === $current || ($plan['active'] && $plan['price'] > 0)),
+            'plans' => array_filter(Plans::all(), fn (array $plan) => $plan['key'] === 'free' || $plan['key'] === $current || ($plan['active'] && $plan['price'] > 0 && Currency::amount($plan) > 0)),
             'pricing' => $pricing,
             'packs' => min($pricing['maxPacks'], max(1, (int) $request->query('packs', 1))),
             'canBuyTime' => WebinarMinutes::canBuy($user),
@@ -80,10 +82,17 @@ class BillingController extends Controller
             'storage' => ['type' => 'storage', 'pack' => $data['pack']],
             default => ['type' => 'plan', 'plan' => $data['plan'], 'months' => (int) ($data['months'] ?? 1)],
         };
+        $currency = Currency::code($request);
+        if ($currency === Currency::DOLLARS) {
+            $item['currency'] = $currency;
+        }
 
-        // One open checkout at a time per item: send them back to it instead of making another.
+        // One open checkout at a time per item and currency: send them back to it instead of making another.
         $open = Payment::query()->where('user_id', $user->id)->where('status', 'pending')
             ->where('item_type', $item['type'])
+            ->where(fn ($q) => $currency === Currency::DOLLARS
+                ? $q->where('currency', Currency::DOLLARS)
+                : $q->where('currency', '!=', Currency::DOLLARS)->orWhereNull('currency'))
             ->when($item['type'] === 'plan', fn ($q) => $q->where('plan', $item['plan'])->where('months', $item['months']))
             ->when($item['type'] === 'hours', fn ($q) => $q->where('packs', $item['packs']))
             ->when($item['type'] === 'storage', fn ($q) => $q->where('storage_pack', $item['pack']))

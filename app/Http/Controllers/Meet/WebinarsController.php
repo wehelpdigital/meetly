@@ -9,6 +9,7 @@ use App\Services\Meet\RecordedWebinars;
 use App\Services\Meet\WebinarStage;
 use App\Services\Usage\UsageMeter;
 use App\Services\Usage\WebinarMinutes;
+use App\Support\Currency;
 use App\Support\LiveList;
 use App\Support\Plans;
 use App\Support\WebinarTime;
@@ -72,7 +73,8 @@ class WebinarsController extends OwnedRoomsController
                 'left' => $this->minutesLeft,
                 'canBuy' => WebinarMinutes::canBuy($user),
                 'packMinutes' => WebinarTime::packMinutes(),
-                'packPrice' => $pricing['price'],
+                'packPrice' => Currency::amount($pricing),
+                'symbol' => Currency::forScript()['symbol'],
                 'maxPacks' => $pricing['maxPacks'],
                 'maxPeople' => $pricing['maxPeople'],
                 'maxLength' => $pricing['maxSessionMinutes'],

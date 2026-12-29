@@ -87,7 +87,7 @@
             <div class="flex items-start gap-3">
                 <x-dynamic-component :component="$openPayment->status === 'review' ? 'lucide-hourglass' : 'lucide-wallet'" class="mt-0.5 size-5 shrink-0 {{ $openPayment->status === 'review' ? 'text-amber-700' : 'text-brand-700' }}" />
                 <div>
-                    <p class="font-semibold text-ink-900">{{ $openPayment->title }} — {{ Plans::money($openPayment->amount) }}</p>
+                    <p class="font-semibold text-ink-900">{{ $openPayment->title }} — {{ Plans::money($openPayment->amount, $openPayment->currency) }}</p>
                     <p class="text-sm text-ink-700">{{ $openPayment->status === 'review' ? 'We are checking your GCash receipt. This usually takes a few minutes.' : 'Waiting for your payment.' }}</p>
                 </div>
             </div>
@@ -256,7 +256,7 @@
 
                 @if ($plan['key'] === 'free')
                     <x-ui.button :href="route('billing.index') . '#plans'" variant="primary" class="mt-5 w-full" icon="sparkles">
-                        Get {{ Plans::get('starter')['name'] }}: {{ Plans::money(Plans::get('starter')['price']) }}/month
+                        Get {{ Plans::get('starter')['name'] }}: {{ \App\Support\Currency::price(Plans::get('starter')) }}/month
                     </x-ui.button>
                 @elseif ($summary['webinar']['enabled'])
                     <x-ui.button :href="route('billing.index') . '#webinar-time'" variant="light" class="mt-5 w-full" icon="hourglass">

@@ -1,10 +1,11 @@
 @use('App\Services\Meet\WebinarStage')
+@use('App\Support\Currency')
 @use('App\Support\Plans')
 @use('App\Support\WebinarTime')
 @php
     $free = $plans['free'];
     $starter = $plans['starter'];
-    $perDay = Plans::money(ceil($starter['price'] / 30));
+    $perDay = Currency::money(Currency::roundUp(Currency::amount($starter) / 30));
     $offer = WebinarTime::offer();
 @endphp
 <x-layouts.marketing
@@ -35,7 +36,7 @@
                 </h1>
                 <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-pretty text-ink-600 motion-safe:animate-fade-up motion-safe:[animation-delay:180ms] sm:text-xl">
                     A meeting is only where it starts. With LemonJuice you also make the show, the webinar, the live stream, the recording, the clips for Reels and TikTok, the slides, the sounds and a list of everyone who came, all in your browser.
-                    Free to start, {{ Plans::money($starter['price']) }}/month for up to {{ $starter['maxParticipants'] }} people.
+                    Free to start, {{ Currency::price($starter) }}/month for up to {{ $starter['maxParticipants'] }} people.
                 </p>
                 <div class="mt-9 flex flex-col justify-center gap-3 motion-safe:animate-fade-up motion-safe:[animation-delay:270ms] sm:flex-row">
                     @auth
@@ -76,7 +77,7 @@
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Why LemonJuice" id="why-title"
                 title="The call ends. <span class='text-zest'>The creating doesn’t.</span>"
-                lead="The show, the recording, the clips, the slides, the sounds and the people who came: made in one place, from the same link, priced in pesos." />
+                lead="The show, the recording, the clips, the slides, the sounds and the people who came: made in one place, from the same link{{ Currency::usd() ? '' : ', priced in pesos' }}." />
 
             <div class="reveal-group mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3">
                 <article class="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
@@ -89,7 +90,7 @@
                     <div aria-hidden="true" class="absolute -top-20 -right-16 size-56 rounded-full bg-lemon-400/25 blur-3xl"></div>
                     <span class="relative grid size-12 place-items-center rounded-2xl bg-accent-500 text-white"><x-lucide-scissors class="size-6" /></span>
                     <h3 class="relative mt-6 text-2xl font-extrabold tracking-tight">Create what comes after</h3>
-                    <p class="relative mt-3 leading-7 text-ink-300">Turn the recording into a finished video and AI clips for Reels, Shorts and TikTok. Make slides, record your own sounds, and shrink any file to the size you need. Free to start; {{ Plans::money($starter['price']) }} a month (about {{ $perDay }} a day) for {{ $starter['name'] }}.</p>
+                    <p class="relative mt-3 leading-7 text-ink-300">Turn the recording into a finished video and AI clips for Reels, Shorts and TikTok. Make slides, record your own sounds, and shrink any file to the size you need. Free to start; {{ Currency::price($starter) }} a month (about {{ $perDay }} a day) for {{ $starter['name'] }}.</p>
                     <a href="{{ route('features') }}#editor" class="relative mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-accent-300 hover:gap-2.5">See the editors <x-lucide-arrow-right class="size-4" /></a>
                 </article>
                 <article class="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
@@ -308,7 +309,7 @@
             <div>
                 <x-marketing.section-heading dark align="left" eyebrow="Compare" id="compare-title"
                     title="Why pay more for less?"
-                    lead="Zoom and Meet make you a meeting, then send you to pricier plans, add-ons and separate apps for the rest. LemonJuice creates everything in one plan, priced in pesos." />
+                    lead="Zoom and Meet make you a meeting, then send you to pricier plans, add-ons and separate apps for the rest. LemonJuice creates everything in one plan{{ Currency::usd() ? '' : ', priced in pesos' }}." />
                 <a href="{{ route('compare') }}" class="btn btn-lg btn-white mt-8">See the full comparison <x-lucide-arrow-right class="size-5" /></a>
             </div>
             <div class="overflow-x-auto rounded-3xl bg-white/5 ring-1 ring-white/10">
@@ -331,7 +332,7 @@
                         </tr>
                         <tr>
                             <th scope="row" class="px-5 py-4 font-semibold text-white">Entry paid plan</th>
-                            <td class="bg-lemon-400/10 px-5 py-4"><span class="font-bold text-white">{{ Plans::money($starter['price']) }}/month</span>, {{ $starter['maxParticipants'] }} people</td>
+                            <td class="bg-lemon-400/10 px-5 py-4"><span class="font-bold text-white">{{ Currency::price($starter) }}/month</span>, {{ $starter['maxParticipants'] }} people</td>
                             <td class="px-5 py-4">US$16.99/user/month, 100 people</td>
                             <td class="px-5 py-4">US$7/user/month (1-year plan), 100 people</td>
                         </tr>
@@ -382,7 +383,7 @@
     <section class="py-20 sm:py-28" aria-labelledby="pricing-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Pricing" id="pricing-title"
-                title="Simple prices, in pesos"
+                title="Simple prices, in {{ Currency::words() }}"
                 lead="Start free, with the studio, recording and webinars. Get {{ $starter['name'] }} when you meet with more than one person or want to go live. Pay for a month or a year. No auto-renewal, no surprises." />
             <x-marketing.plan-cards :plans="$plans" compact class="mt-14" />
             <div class="mx-auto mt-6 flex max-w-4xl flex-col items-start gap-4 rounded-3xl bg-ink-950 p-6 text-white shadow-lift sm:flex-row sm:items-center sm:justify-between sm:p-7">

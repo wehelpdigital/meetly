@@ -31,7 +31,7 @@
         <div class="border-t border-white/10">
             <div class="container-page flex flex-col items-start justify-between gap-3 py-6 text-xs text-ink-400 sm:flex-row sm:items-center">
                 <p>© {{ now()->year }} LemonJuice.io. All rights reserved.</p>
-                <p>Prices in Philippine pesos (₱). Nothing renews by itself.</p>
+                <p>{{ \App\Support\Currency::usd() ? 'Prices in US dollars (US$) outside the Philippines.' : 'Prices in Philippine pesos (₱).' }} Nothing renews by itself.</p>
             </div>
         </div>
     </div>

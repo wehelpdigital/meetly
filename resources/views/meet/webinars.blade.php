@@ -92,7 +92,7 @@
     <div x-data="webinarForm(@js([
             'blank' => $blank,
             'form' => $reopen ?? $blank,
-            'time' => ['left' => $time['left'], 'pack' => $time['packMinutes'], 'price' => $time['packPrice'], 'maxPacks' => $time['maxPacks'], 'buyUrl' => $time['buyUrl']],
+            'time' => ['left' => $time['left'], 'pack' => $time['packMinutes'], 'price' => $time['packPrice'], 'symbol' => $time['symbol'], 'maxPacks' => $time['maxPacks'], 'buyUrl' => $time['buyUrl']],
             'planPeople' => $people,
             'recorded' => collect($recorded)->except(['routes', 'csrfUrl'])->all(),
             'openOnLoad' => $openOnLoad,

@@ -4,6 +4,7 @@ namespace App\Services\Usage;
 
 use App\Models\StorageBoost;
 use App\Models\User;
+use App\Support\Currency;
 use App\Support\Plans;
 use Illuminate\Support\Collection;
 
@@ -17,10 +18,11 @@ use Illuminate\Support\Collection;
 final class StorageBoosts
 {
     /**
-     * The packs on sale: key => {key, mb, price, label, days, gcashOnly}. A
-     * gcashOnly pack is not paid with PayPal: its fee is more than the pack costs.
+     * The packs on sale: key => {key, mb, price, priceUsd, label, days, gcashOnly}. A
+     * gcashOnly pack is not paid with PayPal: its fee is more than the pack costs. Outside
+     * the Philippines only the packs with a dollar price are on sale (Currency).
      *
-     * @return array<string, array{key: string, mb: int, price: float, label: string, days: int, gcashOnly: bool}>
+     * @return array<string, array{key: string, mb: int, price: float, priceUsd: float, label: string, days: int, gcashOnly: bool}>
      */
     public static function packs(): array
     {
@@ -29,15 +31,18 @@ final class StorageBoosts
         foreach ((array) config('plans.storage_packs.packs', []) as $key => $pack) {
             $remote = (array) ($prices[$key] ?? []);
             $price = (float) ($remote['price'] ?? $pack['price']);
-            if ($price > 0) {
-                $out[(string) $key] = [
-                    'key' => (string) $key,
-                    'mb' => (int) ($remote['mb'] ?? $pack['mb']),
-                    'price' => $price,
-                    'label' => Plans::storageLabel((int) ($remote['mb'] ?? $pack['mb'])),
-                    'days' => (int) ($remote['validDays'] ?? config('plans.storage_packs.days', 30)),
-                    'gcashOnly' => (bool) ($remote['gcashOnly'] ?? $pack['gcashOnly'] ?? false),
-                ];
+            $gcashOnly = (bool) ($remote['gcashOnly'] ?? $pack['gcashOnly'] ?? false);
+            $item = [
+                'key' => (string) $key,
+                'mb' => (int) ($remote['mb'] ?? $pack['mb']),
+                'price' => $price,
+                'priceUsd' => $gcashOnly ? 0.0 : (float) ($remote['priceUsd'] ?? $pack['priceUsd'] ?? 0),
+                'label' => Plans::storageLabel((int) ($remote['mb'] ?? $pack['mb'])),
+                'days' => (int) ($remote['validDays'] ?? config('plans.storage_packs.days', 30)),
+                'gcashOnly' => $gcashOnly,
+            ];
+            if ($price > 0 && Currency::amount($item) > 0) {
+                $out[(string) $key] = $item;
             }
         }
 

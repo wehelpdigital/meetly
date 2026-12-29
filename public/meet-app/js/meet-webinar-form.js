@@ -84,8 +84,10 @@
                 if (!h) return m + ' min';
                 return m ? h + ' hr ' + m + ' min' : h + (h === 1 ? ' hour' : ' hours');
             },
+            /** An amount in the buyer's currency (time.symbol: ₱, or US$ outside the Philippines): 150 → "₱150", 9.98 → "US$9.98". */
             peso(n) {
-                return '₱' + Number(n).toLocaleString('en-PH', { maximumFractionDigits: 2 });
+                n = Math.round(Number(n) * 100) / 100;
+                return (this.time?.symbol || '₱') + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
             },
             /** 75 → "1:15", 3725 → "1:02:05" */
             clock(seconds) {

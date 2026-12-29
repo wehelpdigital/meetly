@@ -422,7 +422,7 @@
                     </li>
                 @endforeach
             </ul>
-            <p class="mt-6 text-center text-sm text-ink-500">Shared files count toward your storage: {{ collect($plans)->map(fn ($p) => Plans::storageLabel($p['storageMb']) . ' on ' . $p['name'])->implode(', ') }}.@if ($smallestPack) Need more? <a href="{{ route('pricing') }}#storage" class="font-semibold text-brand-700 hover:underline">Storage packs</a> start at {{ Plans::money($smallestPack['price']) }} for {{ $smallestPack['label'] }}.@endif</p>
+            <p class="mt-6 text-center text-sm text-ink-500">Shared files count toward your storage: {{ collect($plans)->map(fn ($p) => Plans::storageLabel($p['storageMb']) . ' on ' . $p['name'])->implode(', ') }}.@if ($smallestPack) Need more? <a href="{{ route('pricing') }}#storage" class="font-semibold text-brand-700 hover:underline">Storage packs</a> start at {{ \App\Support\Currency::price($smallestPack) }} for {{ $smallestPack['label'] }}.@endif</p>
         </div>
     </section>
 

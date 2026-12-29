@@ -6,6 +6,7 @@ use App\Models\SupportTicket;
 use App\Services\Cloud\CloudSave;
 use App\Services\Meet\WebinarStage;
 use App\Services\Usage\StorageBoosts;
+use App\Support\Currency;
 use App\Support\Plans;
 use App\Support\WebinarTime;
 use Illuminate\Support\Facades\Route;
@@ -158,8 +159,8 @@ class MarketingController extends Controller
                 '@type' => 'Offer',
                 'name' => 'LemonJuice.io '.$plan['name'],
                 'description' => Plans::peopleLabel($plan['maxParticipants']).', '.lcfirst(Plans::monthlyLabel($plan['monthlyMinutes'])).($plan['price'] > 0 ? ', every feature, live streaming included, paid by the month or the year' : ', the studio, recording and webinars, free forever'),
-                'price' => number_format($plan['price'], 2, '.', ''),
-                'priceCurrency' => 'PHP',
+                'price' => number_format(Currency::amount($plan), 2, '.', ''),
+                'priceCurrency' => Currency::code(),
                 'url' => route('pricing'),
                 'availability' => 'https://schema.org/InStock',
             ];
@@ -171,8 +172,8 @@ class MarketingController extends Controller
                 '@type' => 'Offer',
                 'name' => 'LemonJuice.io webinar time',
                 'description' => Plans::minutesLabel($webinar['hours'] * 60).' of webinars for up to '.$webinar['maxPeople'].' people, one price whatever the size of the audience. On any plan, valid '.WebinarTime::validityLabel().'.',
-                'price' => number_format($webinar['price'], 2, '.', ''),
-                'priceCurrency' => 'PHP',
+                'price' => number_format(Currency::amount($webinar), 2, '.', ''),
+                'priceCurrency' => Currency::code(),
                 'url' => route('pricing').'#webinar-time',
                 'availability' => 'https://schema.org/InStock',
             ];
@@ -187,7 +188,7 @@ class MarketingController extends Controller
             'operatingSystem' => 'Web',
             'url' => route('home'),
             'image' => asset('brand/og-image.png'),
-            'description' => 'Don’t create just a meeting. Create everything. LemonJuice is a meeting and webinar app for the Philippines with a live studio that replaces OBS, browser recording saved on your own computer, live streaming, selling on screen, a video editor with AI clips, a sound editor, and contacts with customer analytics. Prices in pesos.',
+            'description' => 'Don’t create just a meeting. Create everything. LemonJuice is a meeting and webinar app for the Philippines with a live studio that replaces OBS, browser recording saved on your own computer, live streaming, selling on screen, a video editor with AI clips, a sound editor, and contacts with customer analytics. Prices in '.Currency::words().'.',
             'featureList' => [
                 'HD video meetings in the browser',
                 'Webinars with a stage, raised hands and audience chat',
@@ -264,7 +265,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Is LemonJuice free?',
-                'a' => 'Yes. The '.$free['name'].' plan is for 1-on-1 meetings, you and one guest, with '.Plans::monthlyLabel($free['monthlyMinutes']).', no time limit on a meeting, and the studio, recording and webinars included. No card needed. '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people.',
+                'a' => 'Yes. The '.$free['name'].' plan is for 1-on-1 meetings, you and one guest, with '.Plans::monthlyLabel($free['monthlyMinutes']).', no time limit on a meeting, and the studio, recording and webinars included. No card needed. '.$starter['name'].' costs '.Currency::price($starter).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people.',
             ],
             [
                 'q' => 'Do my guests need an account or an app?',
@@ -355,7 +356,10 @@ class MarketingController extends Controller
                 'q' => 'Does my plan renew automatically?',
                 'a' => 'No. You pay for one month or one year. When it ends, your account goes back to Free, so you are never charged by surprise. Renew any time from Billing.',
             ],
-            [
+            Currency::usd() ? [
+                'q' => 'How do I pay from outside the Philippines?',
+                'a' => 'With PayPal, in US dollars. At checkout you are taken to PayPal to pay, and your plan, webinar time or storage is added as soon as PayPal confirms the payment.',
+            ] : [
                 'q' => 'How does paying with GCash work?',
                 'a' => 'At checkout you send the amount to our GCash account, then upload the receipt and the reference number. Most payments are confirmed automatically. A few go to a person for review, and you can see the status on your payment page.',
             ],
@@ -366,14 +370,14 @@ class MarketingController extends Controller
         ];
     }
 
-    /** " Need more? ...: 5 GB for ₱7, 20 GB for ₱26 ...", or nothing when no pack is on sale. */
+    /** " Need more? ...: 5 GB for ₱7, 20 GB for ₱26 ..." (US dollars outside the Philippines), or nothing when no pack is on sale. */
     private function storagePacksSentence(): string
     {
         $packs = collect(StorageBoosts::packs());
         if ($packs->isEmpty()) {
             return '';
         }
-        $prices = $packs->map(fn (array $pack): string => $pack['label'].' for '.Plans::money($pack['price']))->implode(', ');
+        $prices = $packs->map(fn (array $pack): string => $pack['label'].' for '.Currency::price($pack))->implode(', ');
 
         $gcashOnly = StorageBoosts::gcashOnlyLabels();
 
@@ -433,7 +437,7 @@ class MarketingController extends Controller
         return [
             [
                 'q' => 'Is LemonJuice cheaper than Zoom?',
-                'a' => 'For small groups, usually yes. LemonJuice '.$starter['name'].' costs '.Plans::money($starter['price']).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people, priced in pesos. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked on 28 December 2026. Zoom Pro allows 100 participants in a meeting. A LemonJuice meeting holds '.$starter['maxParticipants'].'; for more people you run a webinar of up to '.$webinar['maxPeople'].', where '.WebinarStage::SEATS.' at a time can talk.',
+                'a' => 'For small groups, usually yes. LemonJuice '.$starter['name'].' costs '.Currency::price($starter).' a month for unlimited meetings of up to '.$starter['maxParticipants'].' people, priced in '.Currency::words().'. Zoom Pro was listed at US$16.99 per user per month (billed monthly) when we checked on 28 December 2026. Zoom Pro allows 100 participants in a meeting. A LemonJuice meeting holds '.$starter['maxParticipants'].'; for more people you run a webinar of up to '.$webinar['maxPeople'].', where '.WebinarStage::SEATS.' at a time can talk.',
             ],
             [
                 'q' => 'Is the free plan better than Zoom\'s?',
@@ -441,7 +445,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Can Zoom go live and sell like LemonJuice?',
-                'a' => 'Partly, and it costs more. Zoom Pro can stream a meeting to Facebook, YouTube or a custom RTMP address. Showing link cards, certificates of attendance and pre-recorded (simulive) webinars need Zoom Webinars Plus, listed from US$99 a month when we checked on 28 December 2026, and Zoom’s help pages do not mention putting viewer comments on screen or sending links for comment codes. LemonJuice '.$starter['name'].' does all of that for '.Plans::money($starter['price']).' a month.',
+                'a' => 'Partly, and it costs more. Zoom Pro can stream a meeting to Facebook, YouTube or a custom RTMP address. Showing link cards, certificates of attendance and pre-recorded (simulive) webinars need Zoom Webinars Plus, listed from US$99 a month when we checked on 28 December 2026, and Zoom’s help pages do not mention putting viewer comments on screen or sending links for comment codes. LemonJuice '.$starter['name'].' does all of that for '.Currency::price($starter).' a month.',
             ],
             [
                 'q' => 'Do I pay a monthly fee for webinars?',

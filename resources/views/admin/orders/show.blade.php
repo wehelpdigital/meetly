@@ -17,7 +17,7 @@
         <div class="mt-2 mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div class="min-w-0">
                 <h1 class="text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">{{ $payment['title'] ?? 'Order' }}</h1>
-                <p class="mt-1 text-sm text-ink-600">{{ Plans::money($payment['amount'] ?? 0) }} · {{ \App\Models\Payment::methodName($payment['method'] ?? null) ?? 'No payment yet' }} · <span class="font-mono text-xs break-all">{{ $token }}</span></p>
+                <p class="mt-1 text-sm text-ink-600">{{ Plans::money($payment['amount'] ?? 0, $payment['currency'] ?? 'PHP') }} · {{ \App\Models\Payment::methodName($payment['method'] ?? null) ?? 'No payment yet' }} · <span class="font-mono text-xs break-all">{{ $token }}</span></p>
             </div>
             <div class="flex items-center gap-3 self-start sm:self-auto">
                 @if ($hasReceipt ?? false)

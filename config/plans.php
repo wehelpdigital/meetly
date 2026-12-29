@@ -8,14 +8,18 @@
  * What is on sale (since 22 Dec 2026):
  *
  *   Free          PHP 0: 1-on-1 meetings, 600 minutes a month, no limit per meeting, the studio and recording.
- *   Starter       PHP 199 a month / PHP 1,990 a year: meetings of up to 10 people, no monthly limit.
- *   Webinar time  PHP 150 for 2 hours: up to 200 people watch a webinar inside Meetly. Anyone can buy it,
+ *   Starter       PHP 199 a month / PHP 1,990 a year (US$6.99 / US$69.99): meetings of up to 10 people,
+ *                 no monthly limit.
+ *   Webinar time  PHP 150 (US$4.99) for 2 hours: up to 200 people watch a webinar inside Meetly. Anyone can buy it,
  *                 on Free too. It is a balance, kept as minutes in hour_credits and spent by the minute
  *                 while an audience bigger than the plan's own size watches (MeetMeter).
  *   Storage       more room for logos, slides, pictures and shared files, per 30 days.
  *
  * Live streaming, products on screen and pre-recorded webinars are for paid plans (User::isPaying());
  * the rest is in every plan. Meetings, recordings and edited videos made on Free carry a small Meetly mark.
+ *
+ * Outside the Philippines the prices are in US dollars (priceUsd, yearlyPriceUsd), paid with PayPal
+ * only (App\Support\Currency). A dollar price of 0: not sold in dollars.
  *
  * Pro and Business are retired (`active => false`): never shown or sold, but
  * the keys stay so anyone who still holds one keeps it until it ends. Credits
@@ -57,6 +61,8 @@ return [
             'tagline' => 'For 1-on-1 calls with a client or friend',
             'price' => 0,
             'yearlyPrice' => 0,
+            'priceUsd' => 0,
+            'yearlyPriceUsd' => 0,
             'maxParticipants' => 2,
             'maxMeetingMinutes' => 1440,
             'monthlyMinutes' => 600,
@@ -71,6 +77,8 @@ return [
             'tagline' => 'For small teams, classes and coaching',
             'price' => 199,
             'yearlyPrice' => 1990,
+            'priceUsd' => 6.99,
+            'yearlyPriceUsd' => 69.99,
             'maxParticipants' => 10,
             'maxMeetingMinutes' => 1440,
             'monthlyMinutes' => 0,
@@ -86,6 +94,8 @@ return [
             'tagline' => 'For webinars, big classes and town halls',
             'price' => 899,
             'yearlyPrice' => 8990,
+            'priceUsd' => 0,
+            'yearlyPriceUsd' => 0,
             'maxParticipants' => 10,
             'maxMeetingMinutes' => 1440,
             'monthlyMinutes' => 0,
@@ -101,6 +111,8 @@ return [
             'tagline' => 'For organisations running events every week',
             'price' => 2499,
             'yearlyPrice' => 24990,
+            'priceUsd' => 0,
+            'yearlyPriceUsd' => 0,
             'maxParticipants' => 10,
             'maxMeetingMinutes' => 1440,
             'monthlyMinutes' => 0,
@@ -121,12 +133,13 @@ return [
         'monthlyMinutes' => 0,
     ],
 
-    // Webinar time (App\Support\WebinarTime). DS AXIS may override enabled, hours, price and validDays
+    // Webinar time (App\Support\WebinarTime). DS AXIS may override enabled, hours, price, priceUsd and validDays
     // through /site ("hourPack"); maxPacks is the most one checkout takes.
     'webinar' => [
         'enabled' => true,
         'hours' => 2,
         'price' => 150,
+        'priceUsd' => 4.99,
         'validDays' => 365,
         'maxPacks' => 50,
         // The most people in one webinar, stage and audience.
@@ -136,15 +149,16 @@ return [
     ],
 
     // Extra storage (App\Services\Usage\StorageBoosts). DS AXIS may override the prices through /site ("storagePacks").
-    // gcashOnly: PayPal's fee (about ₱17) is more than these packs cost, so DS AXIS takes them with GCash only.
+    // gcashOnly: PayPal's fee (about ₱17) is more than these packs cost, so DS AXIS takes them with GCash only
+    // (and so never in US dollars).
     'storage_packs' => [
         'days' => 30,
         'packs' => [
-            '5gb' => ['mb' => 5120, 'price' => 7, 'gcashOnly' => true],
-            '20gb' => ['mb' => 20480, 'price' => 26, 'gcashOnly' => true],
-            '50gb' => ['mb' => 51200, 'price' => 65],
-            '100gb' => ['mb' => 102400, 'price' => 129],
-            '250gb' => ['mb' => 256000, 'price' => 322],
+            '5gb' => ['mb' => 5120, 'price' => 7, 'priceUsd' => 0, 'gcashOnly' => true],
+            '20gb' => ['mb' => 20480, 'price' => 26, 'priceUsd' => 0, 'gcashOnly' => true],
+            '50gb' => ['mb' => 51200, 'price' => 65, 'priceUsd' => 2.49],
+            '100gb' => ['mb' => 102400, 'price' => 129, 'priceUsd' => 4.49],
+            '250gb' => ['mb' => 256000, 'price' => 322, 'priceUsd' => 10.99],
         ],
     ],
 ];

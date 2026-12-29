@@ -1,4 +1,5 @@
 @use('App\Services\Meet\WebinarStage')
+@use('App\Support\Currency')
 @use('App\Support\Plans')
 @use('App\Support\WebinarTime')
 @php
@@ -27,8 +28,8 @@
     $paidOnly = fn (array $p) => $p['price'] > 0 ? $check : '<span class="text-ink-400" role="img" aria-label="Not included">—</span>';
     $rows = [
         'Price' => [
-            ['Monthly', fn ($p) => $p['price'] > 0 ? Plans::money($p['price']) : 'Free'],
-            ['Yearly', fn ($p) => $p['yearlyPrice'] > 0 ? Plans::money($p['yearlyPrice']) : 'Free'],
+            ['Monthly', fn ($p) => $p['price'] > 0 ? Currency::price($p) : 'Free'],
+            ['Yearly', fn ($p) => $p['yearlyPrice'] > 0 ? Currency::price($p, 'yearlyPrice') : 'Free'],
         ],
         'Meetings' => [
             ['People in a meeting', fn ($p) => $p['maxParticipants'] <= 2 ? '1-on-1: you and one guest' : Plans::peopleLabel($p['maxParticipants'])],
@@ -76,19 +77,19 @@
     ];
 @endphp
 <x-layouts.marketing
-    title="Pricing: Free, or {{ Plans::money($starter['price']) }}/Month for {{ $starter['maxParticipants'] }} People · LemonJuice.io"
-    description="LemonJuice in pesos: Free for 1-on-1 calls, {{ $starter['name'] }} {{ Plans::money($starter['price']) }}/month for {{ $starter['maxParticipants'] }} people, webinars for {{ $webinar['maxPeople'] }} at {{ $offer }}. Nothing renews by itself."
+    title="Pricing: Free, or {{ Currency::price($starter) }}/Month for {{ $starter['maxParticipants'] }} People · LemonJuice.io"
+    description="LemonJuice in {{ Currency::words() }}: Free for 1-on-1 calls, {{ $starter['name'] }} {{ Currency::price($starter) }}/month for {{ $starter['maxParticipants'] }} people, webinars for {{ $webinar['maxPeople'] }} at {{ $offer }}. Nothing renews by itself."
     :canonical="route('pricing')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Pricing" eyebrow="Pricing"
-        title="Simple prices, <span class='text-zest'>in pesos</span>"
-        lead="Start free, with meetings, webinars, the studio and recording. Get {{ $starter['name'] }} for {{ Plans::money($starter['price']) }} a month when you meet with more people. Running a webinar? Buy webinar time only when you need it.">
+        title="Simple prices, <span class='text-zest'>in {{ Currency::words() }}</span>"
+        lead="Start free, with meetings, webinars, the studio and recording. Get {{ $starter['name'] }} for {{ Currency::price($starter) }} a month when you meet with more people. Running a webinar? Buy webinar time only when you need it.">
         <x-slot:below>
             <div class="mt-12">
                 <x-marketing.plan-cards :plans="$plans" />
             </div>
-            <p class="mt-8 text-center text-sm text-ink-500">Prices in Philippine pesos (₱). Only the host needs a plan; guests join free. <a href="#webinar-time" class="font-semibold text-brand-700 hover:underline">An audience of more than {{ $starter['maxParticipants'] }}? See webinar time ↓</a></p>
+            <p class="mt-8 text-center text-sm text-ink-500">{{ Currency::usd() ? 'Prices in US dollars (US$), paid with PayPal.' : 'Prices in Philippine pesos (₱).' }} Only the host needs a plan; guests join free. <a href="#webinar-time" class="font-semibold text-brand-700 hover:underline">An audience of more than {{ $starter['maxParticipants'] }}? See webinar time ↓</a></p>
         </x-slot:below>
     </x-marketing.page-hero>
 
@@ -134,7 +135,7 @@
                         <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-dynamic-component :component="'lucide-' . $example['icon']" class="size-5" /></span>
                         <div>
                             <p class="text-sm font-bold text-ink-900">{{ $example['label'] }}, {{ $example['length'] }}</p>
-                            <p class="text-sm text-ink-600"><strong class="text-ink-900">{{ Plans::money($example['cost']) }}</strong> · {{ $example['left'] }}</p>
+                            <p class="text-sm text-ink-600"><strong class="text-ink-900">{{ Currency::money($example['cost']) }}</strong> · {{ $example['left'] }}</p>
                         </div>
                     </div>
                 @endforeach
@@ -188,7 +189,7 @@
                     @foreach ($storagePacks as $pack)
                         <div class="rounded-3xl bg-white p-7 text-center shadow-soft ring-1 ring-ink-100">
                             <p class="text-sm font-bold text-ink-500">{{ $pack['label'] }} more</p>
-                            <p class="mt-3 text-4xl font-extrabold tracking-tight text-ink-900">{{ Plans::money($pack['price']) }}</p>
+                            <p class="mt-3 text-4xl font-extrabold tracking-tight text-ink-900">{{ Currency::price($pack) }}</p>
                             <p class="mt-1 text-sm text-ink-500">for {{ $pack['days'] }} days{{ $pack['gcashOnly'] ? ', GCash only' : '' }}</p>
                         </div>
                     @endforeach
@@ -226,7 +227,7 @@
                             @foreach ($plans as $plan)
                                 <th scope="col" class="px-4 py-5 text-center {{ $plan['key'] === 'starter' ? 'bg-lemon-50' : '' }}">
                                     <span class="block text-base font-extrabold text-ink-900">{{ $plan['name'] }}</span>
-                                    <span class="mt-0.5 block text-xs font-semibold text-ink-500">{{ $plan['price'] > 0 ? Plans::money($plan['price']) . '/month' : 'Free' }}</span>
+                                    <span class="mt-0.5 block text-xs font-semibold text-ink-500">{{ $plan['price'] > 0 ? Currency::price($plan) . '/month' : 'Free' }}</span>
                                 </th>
                             @endforeach
                         </tr>

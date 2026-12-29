@@ -24,6 +24,12 @@
     $gcashOnly = (bool) ($data['gcashOnly'] ?? false);
     $paypalOn = (bool) ($data['paypalEnabled'] ?? false) && ! $gcashOnly;
     $amount = (float) ($data['amount'] ?? $payment->amount);
+    // A payment in US dollars (a buyer outside the Philippines) is paid with PayPal only: no GCash, no bank.
+    $currency = strtoupper((string) ($data['currency'] ?? $payment->currency ?? 'PHP'));
+    $dollars = $currency === 'USD';
+    if ($dollars) {
+        [$gcashOn, $bankOn] = [false, false];
+    }
     $title = $data['title'] ?? $payment->title;
     $shown = fn (array $a) => (string) ($a['accountNumberShown'] ?? $a['accountNumber'] ?? '');
     $state['method'] = $gcashOn ? 'gcash' : ($bankOn ? 'bank' : ($paypalOn ? 'paypal' : null));
@@ -111,7 +117,11 @@
                 <div class="space-y-6">
                     <x-ui.card>
                         <h2 class="text-base font-bold text-ink-900">How would you like to pay?</h2>
-                        <div @class(['mt-4 grid gap-3', 'sm:grid-cols-3' => $bankOn, 'sm:grid-cols-2' => ! $bankOn]) role="radiogroup" aria-label="Payment method">
+                        @if ($dollars)
+                            <p class="mt-1 text-sm text-ink-600">You're paying in US dollars, with PayPal.</p>
+                        @endif
+                        <div @class(['mt-4 grid gap-3', 'sm:grid-cols-3' => $bankOn, 'sm:grid-cols-2' => ! $bankOn && ! $dollars]) role="radiogroup" aria-label="Payment method">
+                            @unless ($dollars)
                             <button type="button" role="radio" :aria-checked="method === 'gcash'" @disabled(! $gcashOn)
                                 class="flex items-center gap-3 rounded-2xl p-4 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-50"
                                 :class="method === 'gcash' ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-ink-200 hover:ring-ink-300'"
@@ -119,6 +129,7 @@
                                 <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#007DFE] text-sm font-extrabold text-white" aria-hidden="true">G</span>
                                 <span><span class="block font-bold text-ink-900">GCash</span><span class="block text-xs text-ink-500">{{ $gcashOn ? 'Send, then upload the receipt' : 'Not available right now' }}</span></span>
                             </button>
+                            @endunless
                             @if ($bankOn)
                                 <button type="button" role="radio" :aria-checked="method === 'bank'"
                                     class="flex items-center gap-3 rounded-2xl p-4 text-left ring-1 transition"
@@ -148,7 +159,7 @@
                                     <li class="flex gap-4">
                                         <span class="grid size-8 shrink-0 place-items-center rounded-full bg-ink-900 text-sm font-bold text-white">1</span>
                                         <div class="min-w-0 flex-1">
-                                            <h3 class="font-bold text-ink-900">Send exactly <span class="text-brand-700">{{ Plans::money($amount) }}</span> <span x-text="method === 'bank' ? 'by bank transfer' : 'with GCash'">with GCash</span></h3>
+                                            <h3 class="font-bold text-ink-900">Send exactly <span class="text-brand-700">{{ Plans::money($amount, $currency) }}</span> <span x-text="method === 'bank' ? 'by bank transfer' : 'with GCash'">with GCash</span></h3>
                                             @foreach (['gcash', 'bank'] as $kind)
                                                 @if (count($accounts[$kind]) > 1)
                                                     <div x-show="method === '{{ $kind }}'" class="mt-3">
@@ -182,7 +193,7 @@
                                                                 </div>
                                                                 <div><p class="text-xs text-ink-500">Account name</p><p class="font-semibold text-ink-900">{{ $a['accountName'] ?? '' }}</p></div>
                                                                 <div class="flex items-center justify-between gap-3">
-                                                                    <div><p class="text-xs text-ink-500">Amount</p><p class="font-semibold text-ink-900">{{ Plans::money($amount) }}</p></div>
+                                                                    <div><p class="text-xs text-ink-500">Amount</p><p class="font-semibold text-ink-900">{{ Plans::money($amount, $currency) }}</p></div>
                                                                     <button type="button" class="btn btn-light btn-sm" x-on:click="Meetly.copy(@js(number_format($amount, 2, '.', '')), 'Amount copied')"><x-lucide-copy class="size-4" /> Copy</button>
                                                                 </div>
                                                             </div>
@@ -262,7 +273,7 @@
                         <div x-show="method === 'paypal'">
                             <x-ui.card>
                                 <h3 class="font-bold text-ink-900">Pay with PayPal</h3>
-                                <p class="mt-1 text-sm text-ink-600">You'll go to PayPal to pay {{ Plans::money($amount) }} with your PayPal balance or a card, then come straight back here. {{ ['hours' => 'Your webinar time is added', 'storage' => 'Your storage is added'][$payment->item_type] ?? 'Your plan starts' }} the moment PayPal confirms.</p>
+                                <p class="mt-1 text-sm text-ink-600">You'll go to PayPal to pay {{ Plans::money($amount, $currency) }} with your PayPal balance or a card, then come straight back here. {{ ['hours' => 'Your webinar time is added', 'storage' => 'Your storage is added'][$payment->item_type] ?? 'Your plan starts' }} the moment PayPal confirms.</p>
                                 <p x-show="error" x-text="error" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700" role="alert"></p>
                                 <button type="button" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#FFC439] px-6 py-3.5 text-base font-bold text-[#003087] shadow-soft transition hover:brightness-95 disabled:opacity-60 sm:w-auto" x-on:click="paypal()" :disabled="busy">
                                     <x-lucide-loader-circle class="size-5 animate-spin" x-show="busy" />
@@ -298,7 +309,7 @@
                 @endif
                 <div class="mt-5 flex items-end justify-between border-t border-ink-100 pt-4">
                     <span class="text-sm font-semibold text-ink-600">Total</span>
-                    <span class="text-3xl font-extrabold text-ink-900">{{ Plans::money($amount) }}</span>
+                    <span class="text-3xl font-extrabold text-ink-900">{{ Plans::money($amount, $currency) }}</span>
                 </div>
                 <div class="mt-4 flex items-center justify-between text-sm">
                     <span class="text-ink-500">Status</span>

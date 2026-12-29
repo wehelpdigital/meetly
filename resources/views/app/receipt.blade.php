@@ -63,13 +63,13 @@
                         <p class="font-semibold text-ink-900">{{ $payment->title }}</p>
                         @if ($details)<p class="text-ink-600">{{ $details }}</p>@endif
                     </td>
-                    <td class="px-4 py-4 text-right font-semibold whitespace-nowrap text-ink-900">{{ Plans::money($payment->amount) }}</td>
+                    <td class="px-4 py-4 text-right font-semibold whitespace-nowrap text-ink-900">{{ Plans::money($payment->amount, $payment->currency) }}</td>
                 </tr>
             </tbody>
             <tfoot>
                 <tr>
                     <td class="px-4 pt-4 text-right font-bold text-ink-900">Total paid ({{ $payment->currency ?: 'PHP' }})</td>
-                    <td class="px-4 pt-4 text-right text-xl font-extrabold whitespace-nowrap text-ink-900">{{ Plans::money($payment->amount) }}</td>
+                    <td class="px-4 pt-4 text-right text-xl font-extrabold whitespace-nowrap text-ink-900">{{ Plans::money($payment->amount, $payment->currency) }}</td>
                 </tr>
             </tfoot>
         </table>

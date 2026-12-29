@@ -7,6 +7,7 @@
     listed on both. Guests go to sign-up with the plan pre-picked; signed-in
     users go to Billing.
 --}}
+@use('App\Support\Currency')
 @use('App\Support\Plans')
 @use('App\Support\WebinarTime')
 @php
@@ -75,17 +76,17 @@
                 <div class="mt-5 min-h-[4.5rem]">
                     @if ($paid)
                         <div x-show="!yearly">
-                            <p class="flex items-baseline gap-1"><span class="text-4xl font-extrabold tracking-tight">{{ Plans::money($plan['price']) }}</span><span class="text-sm font-semibold {{ $featured ? 'text-ink-300' : 'text-ink-500' }}">/month</span></p>
-                            <p class="mt-1 text-xs {{ $featured ? 'text-ink-400' : 'text-ink-500' }}">or {{ Plans::money($plan['yearlyPrice']) }} a year</p>
+                            <p class="flex items-baseline gap-1"><span class="text-4xl font-extrabold tracking-tight">{{ Currency::price($plan) }}</span><span class="text-sm font-semibold {{ $featured ? 'text-ink-300' : 'text-ink-500' }}">/month</span></p>
+                            <p class="mt-1 text-xs {{ $featured ? 'text-ink-400' : 'text-ink-500' }}">or {{ Currency::price($plan, 'yearlyPrice') }} a year</p>
                         </div>
                         <div x-show="yearly" x-cloak>
-                            <p class="flex items-baseline gap-1"><span class="text-4xl font-extrabold tracking-tight">{{ Plans::money($plan['yearlyPrice']) }}</span><span class="text-sm font-semibold {{ $featured ? 'text-ink-300' : 'text-ink-500' }}">/year</span></p>
+                            <p class="flex items-baseline gap-1"><span class="text-4xl font-extrabold tracking-tight">{{ Currency::price($plan, 'yearlyPrice') }}</span><span class="text-sm font-semibold {{ $featured ? 'text-ink-300' : 'text-ink-500' }}">/year</span></p>
                             <p class="mt-1 text-xs font-semibold {{ $featured ? 'text-brand-300' : 'text-brand-700' }}">
-                                ≈ {{ Plans::money(round($plan['yearlyPrice'] / 12)) }}/month @if ($monthsFree > 0)· {{ $monthsFree }} {{ $monthsFree === 1 ? 'month' : 'months' }} free @endif
+                                ≈ {{ Currency::money(Currency::roundUp(Currency::amount($plan, 'yearlyPrice') / 12)) }}/month @if ($monthsFree > 0)· {{ $monthsFree }} {{ $monthsFree === 1 ? 'month' : 'months' }} free @endif
                             </p>
                         </div>
                     @else
-                        <p class="flex items-baseline gap-1"><span class="text-4xl font-extrabold tracking-tight">{{ Plans::money(0) }}</span><span class="text-sm font-semibold text-ink-500">forever</span></p>
+                        <p class="flex items-baseline gap-1"><span class="text-4xl font-extrabold tracking-tight">{{ Currency::money(0) }}</span><span class="text-sm font-semibold text-ink-500">forever</span></p>
                         <p class="mt-1 text-xs text-ink-500">No card needed</p>
                     @endif
                 </div>

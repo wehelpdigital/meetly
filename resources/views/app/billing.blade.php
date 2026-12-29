@@ -1,4 +1,5 @@
 @php
+    use App\Support\Currency;
     use App\Support\Plans;
     use App\Support\WebinarTime;
     use App\Services\Media\MediaStorage;
@@ -8,6 +9,9 @@
     $gcashOn = (bool) ($methods['gcash']['enabled'] ?? false);
     $bankOn = (bool) ($methods['bank']['enabled'] ?? false);
     $paypalOn = (bool) ($methods['paypal']['enabled'] ?? false);
+    // Outside the Philippines: US dollars, paid with PayPal only, so nothing can be bought while PayPal is off.
+    $usd = Currency::usd();
+    $paymentsOpen = $paymentsOpen && (! $usd || $paypalOn);
     $ways = Plans::waysToPay($methods);
     $starter = Plans::get('starter');
 @endphp
@@ -24,7 +28,7 @@
             <div class="absolute -top-12 -right-12 size-44 rounded-full bg-white/10 blur-2xl"></div>
             <p class="text-xs font-bold tracking-wide text-white/70 uppercase">Current plan</p>
             <p class="mt-2 text-3xl font-extrabold">{{ $current['name'] }}</p>
-            <p class="mt-1 text-white/80">{{ $current['unlimited'] ? 'Admin account' : ($current['price'] > 0 ? Plans::money($current['price']) . ' / month' : 'Free forever') }}</p>
+            <p class="mt-1 text-white/80">{{ $current['unlimited'] ? 'Admin account' : ($current['price'] > 0 ? Currency::price($current) . ' / month' : 'Free forever') }}</p>
             <ul class="mt-5 space-y-2 text-sm text-white/90">
                 <li class="flex items-center gap-2"><x-lucide-users class="size-4 text-white/70" /> {{ Plans::peopleLabel($current['maxParticipants']) }}</li>
                 <li class="flex items-center gap-2"><x-lucide-timer class="size-4 text-white/70" /> {{ Plans::monthlyLabel($current['monthlyMinutes']) }}, {{ lcfirst(Plans::meetingLengthLabel($current['maxMeetingMinutes'])) }}</li>
@@ -113,11 +117,11 @@
                     <p class="mt-1 min-h-10 text-sm text-ink-600">{{ $plan['active'] ? ($plan['tagline'] ?? '') : 'No longer sold. Yours stays until it ends; then pick Starter, and buy webinar time when you need it.' }}</p>
                     <div class="mt-4">
                         @if ($plan['price'] <= 0)
-                            <p class="text-4xl font-extrabold text-ink-900">₱0</p>
+                            <p class="text-4xl font-extrabold text-ink-900">{{ Currency::money(0) }}</p>
                             <p class="text-sm text-ink-500">forever</p>
                         @else
-                            <p class="text-4xl font-extrabold text-ink-900" x-text="yearly ? @js(Plans::money($plan['yearlyPrice'])) : @js(Plans::money($plan['price']))">{{ Plans::money($plan['price']) }}</p>
-                            <p class="text-sm text-ink-500" x-text="yearly ? 'per year (≈ {{ Plans::money(round($plan['yearlyPrice'] / 12)) }}/mo)' : 'per month'">per month</p>
+                            <p class="text-4xl font-extrabold text-ink-900" x-text="yearly ? @js(Currency::price($plan, 'yearlyPrice')) : @js(Currency::price($plan))">{{ Currency::price($plan) }}</p>
+                            <p class="text-sm text-ink-500" x-text="yearly ? 'per year (≈ {{ Currency::money(Currency::roundUp(Currency::amount($plan, 'yearlyPrice') / 12)) }}/mo)' : 'per month'">per month</p>
                         @endif
                     </div>
                     <ul class="mt-5 flex-1 space-y-2.5 text-sm text-ink-700">
@@ -168,7 +172,7 @@
         x-data="{
             packs: {{ $packs }},
             max: {{ $pricing['maxPacks'] }},
-            peso(n) { return '₱' + Number(n).toLocaleString('en-PH', { maximumFractionDigits: 2 }); },
+            money(n) { n = Math.round(Number(n) * 100) / 100; return {{ Js::from(Currency::forScript()['symbol']) }} + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); },
             hours(n) { const h = n * {{ $pricing['hours'] }}; return h.toLocaleString('en-PH') + (h === 1 ? ' hour' : ' hours'); },
             step(by) { this.packs = Math.min(this.max, Math.max(1, this.packs + by)); },
         }">
@@ -230,7 +234,7 @@
                         @error('packs')<p class="field-error mt-2">{{ $message }}</p>@enderror
 
                         <div class="mt-5 flex flex-col gap-4 rounded-2xl bg-ink-50 p-4 ring-1 ring-ink-100 sm:flex-row sm:items-center sm:justify-between">
-                            <p class="text-sm text-ink-600"><span class="font-bold text-ink-900" x-text="hours(packs)">{{ Plans::minutesLabel($packs * $pricing['hours'] * 60) }}</span> of webinar time = <span class="text-xl font-extrabold text-ink-900" x-text="peso(packs * {{ $pricing['price'] }})">{{ Plans::money(WebinarTime::priceFor($packs)) }}</span></p>
+                            <p class="text-sm text-ink-600"><span class="font-bold text-ink-900" x-text="hours(packs)">{{ Plans::minutesLabel($packs * $pricing['hours'] * 60) }}</span> of webinar time = <span class="text-xl font-extrabold text-ink-900" x-text="money(packs * {{ Currency::amount($pricing) }})">{{ Currency::money(WebinarTime::priceFor($packs)) }}</span></p>
                             <button type="submit" class="btn btn-primary" @disabled(! $paymentsOpen)><x-lucide-shopping-cart class="size-4" /> <span x-text="'Buy ' + hours(packs)">Buy webinar time</span></button>
                         </div>
                     </form>
@@ -284,7 +288,7 @@
                         @foreach ($storagePacks as $pack)
                             <div class="flex flex-col rounded-2xl p-4 ring-1 ring-ink-200">
                                 <p class="text-2xl font-extrabold text-ink-900">+{{ $pack['label'] }}</p>
-                                <p class="mt-1 text-sm text-ink-600">{{ Plans::money($pack['price']) }} for {{ $pack['days'] }} days</p>
+                                <p class="mt-1 text-sm text-ink-600">{{ Currency::price($pack) }} for {{ $pack['days'] }} days</p>
                                 @if ($pack['gcashOnly'])
                                     <p class="mt-1 text-xs font-semibold text-ink-500">{{ $bankOn ? 'GCash or bank transfer' : 'GCash only' }}</p>
                                 @endif
@@ -309,6 +313,9 @@
         <x-ui.card>
             <h2 class="text-base font-bold text-ink-900">How you can pay</h2>
             <ul class="mt-4 space-y-4 text-sm">
+                @if ($usd)
+                    <li class="text-ink-600">Outside the Philippines you pay in US dollars, with PayPal.</li>
+                @else
                 <li class="flex gap-3">
                     <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#007DFE] text-xs font-extrabold text-white" aria-hidden="true">G</span>
                     <div>
@@ -324,6 +331,7 @@
                             <p class="text-ink-600">Send the amount from your bank app (InstaPay or PESONet), then upload a screenshot of the transfer and its reference number. We check it the same way.</p>
                         </div>
                     </li>
+                @endif
                 @endif
                 <li class="flex gap-3">
                     <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#003087] text-xs font-extrabold text-white">P</span>
@@ -350,7 +358,7 @@
                                 <tr class="border-b border-ink-100 last:border-0">
                                     <td class="px-6 py-3 whitespace-nowrap text-ink-700">{{ $payment->created_at->format('M j, Y') }}</td>
                                     <td class="px-3 py-3 font-semibold text-ink-900">{{ $payment->title }}</td>
-                                    <td class="px-3 py-3 whitespace-nowrap text-ink-900">{{ Plans::money($payment->amount) }}</td>
+                                    <td class="px-3 py-3 whitespace-nowrap text-ink-900">{{ Plans::money($payment->amount, $payment->currency) }}</td>
                                     <td class="px-3 py-3 text-ink-700">{{ \App\Models\Payment::methodName($payment->method) ?? '—' }}</td>
                                     <td class="px-3 py-3"><x-ui.badge :color="$payment->statusColor()">{{ $payment->statusLabel() }}</x-ui.badge></td>
                                     <td class="px-6 py-3 text-right">

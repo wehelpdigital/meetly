@@ -111,7 +111,7 @@
                         @foreach ($payments as $payment)
                             <li>
                                 <a href="{{ route('admin.orders.show', $payment->token) }}" class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm hover:bg-ink-50 sm:px-6">
-                                    <div class="min-w-0"><p class="truncate font-semibold text-ink-900">{{ $payment->title }}</p><p class="text-xs text-ink-500">{{ $payment->created_at->format('M j, Y') }} · {{ Plans::money($payment->amount) }}{{ $payment->method ? ' · ' . ucfirst($payment->method) : '' }}</p></div>
+                                    <div class="min-w-0"><p class="truncate font-semibold text-ink-900">{{ $payment->title }}</p><p class="text-xs text-ink-500">{{ $payment->created_at->format('M j, Y') }} · {{ Plans::money($payment->amount, $payment->currency) }}{{ $payment->method ? ' · ' . ucfirst($payment->method) : '' }}</p></div>
                                     <x-ui.badge :color="$payment->statusColor()">{{ $payment->statusLabel() }}</x-ui.badge>
                                 </a>
                             </li>
