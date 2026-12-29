@@ -427,6 +427,7 @@
             throw new Error('This browser can’t make the sound of a WebM. Choose MP4.');
         }
         await env.ready();
+        if (opts.mark && R.markFontReady) await R.markFontReady(); // the mark's words in their own font from the first frame
         for (const pc of parts) {
             for (const track of pc.project.tracks) {
                 for (const item of track.items) if (item.type === 'image' && !track.hidden) await M.picture(item.mediaId).promise;

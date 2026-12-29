@@ -8,7 +8,7 @@
  * the stage on top and the side panel under it in portrait; tablets: the
  * side panel floats over the stage.
  */
-/* the wordmark's font (.mt-logo), the file the app's own pages use (vite.config.js, x-brand.logo); capitals only */
+/* the wordmark's font (.mt-logo, the "Made with LemonJuice" mark: .mt-expand-mark and R.drawMeetlyMark), the file the app's own pages use (vite.config.js, x-brand.logo); capitals only */
 @font-face { font-family: "Lemon Milk"; font-style: normal; font-weight: 700; font-display: swap;
     src: url("../../fonts/lemon-milk/LEMONMILK-Bold.woff2") format("woff2"), url("../../fonts/lemon-milk/LEMONMILK-Bold.woff") format("woff"); }
 :root {

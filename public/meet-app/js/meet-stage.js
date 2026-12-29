@@ -1814,6 +1814,8 @@
         for (const t of C.themes || []) (R.fontsFor ? R.fontsFor(t) : []).forEach((f) => wanted.add(f));
         Promise.all(Array.from(wanted).map((f) => document.fonts.load(f).catch(() => null))).then(() => R.clearInk && R.clearInk());
         document.fonts.ready.then(() => R.clearInk && R.clearInk());
+        // a Free plan's mark: its words are in their own font before the first recording starts (drawWatermark)
+        if (C.watermark && R.markFontReady) R.markFontReady();
     }
 
     S.prune = function (scene) {

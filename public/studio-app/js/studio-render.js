@@ -2903,12 +2903,14 @@
      * meetings (meet-stage.js) and edited videos (the video editor) carry.
      * lift raises it (px), over a banner along the bottom. It starts from a
      * clean drawing state, so nothing drawn before can turn, blend or blur it.
-     * The mark is public/brand/lemonjuice-mark.svg (64 × 64), drawn here.
+     * The mark is public/brand/lemonjuice-mark.svg (64 × 64), drawn here; its
+     * words are in the wordmark's font (MARK_FONT), which the page declares.
      */
     R.drawMeetlyMark = function (g, W, H, lift) {
         const u = Math.min(W, H);
         const px = u * 0.024, m = u * 0.03;
-        const label = 'Made with LemonJuice';
+        const label = 'MADE WITH LEMONJUICE';
+        R.markFontReady();
         g.save();
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = 'source-over';
@@ -2918,7 +2920,9 @@
         g.shadowOffsetX = g.shadowOffsetY = 0;
         g.setLineDash([]);
         if ('letterSpacing' in g) g.letterSpacing = '0px';
-        g.font = font(700, px, 'Outfit');
+        // the capitals at 0.85 of the old size, as the logo draws them (x-brand.logo)
+        const fs = px * 0.85;
+        g.font = font(700, fs, MARK_FONT);
         const tw = g.measureText(label).width;
         const ic = px * 1.35, pad = px * 0.55;
         const bw = pad + ic + px * 0.5 + tw + pad * 1.2, bh = ic + pad * 1.1;
@@ -2961,9 +2965,31 @@
         g.restore();
         g.fillStyle = '#ffffff';
         g.textAlign = 'left';
-        g.textBaseline = 'middle';
-        g.fillText(label, ix + ic + px * 0.5, y + bh / 2 + px * 0.04);
+        // capitals only: centred on their own height (LEMON MILK's capitals are 0.787 of the size)
+        g.textBaseline = 'alphabetic';
+        g.fillText(label, ix + ic + px * 0.5, y + bh / 2 + fs * 0.787 / 2);
         g.restore();
+    };
+
+    /**
+     * The mark's words: LEMON MILK Bold (capitals only), the font of the
+     * LemonJuice.io wordmark. Its @font-face is the page's (meet.css,
+     * studio-editor.css; the files are public/fonts/lemon-milk).
+     */
+    const MARK_FONT = 'Lemon Milk';
+    let markFont = null;
+    /**
+     * Loads the mark's font, once: a canvas draws a font only once it has
+     * loaded (until then, the stand-in). Resolves when it is there or failed;
+     * a video waits for it before its first frame (studio-export.js).
+     */
+    R.markFontReady = function () {
+        if (!markFont) {
+            markFont = typeof document !== 'undefined' && document.fonts && document.fonts.load
+                ? document.fonts.load(font(700, 40, MARK_FONT), 'MADE WITH LEMONJUICE').catch(() => null)
+                : Promise.resolve();
+        }
+        return markFont;
     };
 
     // ------------------------------------------------------------------

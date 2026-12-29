@@ -438,6 +438,8 @@
             }
         }
         const loads = Array.from(wanted).filter(Boolean).map(E.loadFont);
+        // a Free plan's "Made with LemonJuice" mark, drawn over the picture (R.drawMeetlyMark)
+        if (C.watermark && R.markFontReady) loads.push(R.markFontReady().then(() => E.redraw()));
         if (R.BAYBAYIN_FONT) loads.push(document.fonts.load('400 40px "' + R.BAYBAYIN_FONT + '"', 'ᜀᜁᜂ').catch(() => null));
         return Promise.all(loads);
     };
@@ -691,6 +693,8 @@
     E.bounds = new Map();
     E.redraw = () => (need = true);
     E.canvas = () => canvas;
+    // a Free plan's "Made with LemonJuice" mark: its font from the page's start, drawn again once it is there
+    if (C.watermark && R.markFontReady) R.markFontReady().then(() => E.redraw());
 
     const view = {
         getSource(item) {
