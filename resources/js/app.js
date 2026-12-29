@@ -360,5 +360,39 @@ Alpine.data('toasts', () => ({
     },
 }));
 
+/**
+ * The website's blocks rise into place the first time they scroll into view: a .reveal block, and each child of a
+ * .reveal-group (cards in a grid, a few at a time). Blocks already on screen when the page opens stay as they are, and
+ * without this script, or for people who ask for less motion, everything simply shows.
+ */
+function revealOnScroll() {
+    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+    }
+    const blocks = [...document.querySelectorAll('.reveal, .reveal-group > *')].filter((el) => el.getBoundingClientRect().top > window.innerHeight);
+    if (!blocks.length) {
+        return;
+    }
+    const arrived = (el) => {
+        el.classList.remove('reveal-pending', 'is-revealed');
+        el.style.removeProperty('transition-delay');
+    };
+    const observer = new IntersectionObserver((entries) => {
+        entries.filter((entry) => entry.isIntersecting).forEach((entry, i) => {
+            const el = entry.target;
+            observer.unobserve(el);
+            el.style.transitionDelay = `${Math.min(i, 5) * 80}ms`;
+            el.addEventListener('transitionend', (event) => event.target === el && arrived(el));
+            setTimeout(() => arrived(el), 1500);
+            el.classList.add('is-revealed');
+        });
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.1 });
+    for (const el of blocks) {
+        el.classList.add('reveal-pending');
+        observer.observe(el);
+    }
+}
+revealOnScroll();
+
 window.Alpine = Alpine;
 Alpine.start();

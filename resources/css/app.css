@@ -89,7 +89,9 @@
 
     --animate-float: float 6s ease-in-out infinite;
     --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
-    --animate-fade-up: fade-up 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    --animate-fade-up: fade-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    /* the website's big lemon slices: a slow turn (90 s a round) and a gentle bob; they keep their own tilt (rotate-*) */
+    --animate-lemon: lemon-spin 90s linear infinite, lemon-bob 9s ease-in-out infinite;
 
     @keyframes float {
         0%,
@@ -118,7 +120,21 @@
         }
         to {
             opacity: 1;
-            transform: translateY(0);
+            transform: none;
+        }
+    }
+    @keyframes lemon-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+    @keyframes lemon-bob {
+        0%,
+        100% {
+            translate: 0 0;
+        }
+        50% {
+            translate: 0 -14px;
         }
     }
 }
@@ -260,4 +276,21 @@
     .prose-meetly {
         @apply text-ink-700 [&_a]:font-semibold [&_a]:text-brand-700 [&_a]:underline-offset-2 hover:[&_a]:underline [&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-ink-900 [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-ink-900 [&_li]:mt-1.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_p]:leading-7 [&_ul]:list-disc [&_ul]:pl-6;
     }
+}
+
+/*
+ * The website's blocks rise into place the first time they scroll into view (.reveal, and each child of a
+ * .reveal-group; resources/js/app.js adds these classes, then takes them away once the block has arrived). Outside
+ * any layer, so a block's own opacity, transform and transition classes wait until it has arrived.
+ */
+.reveal-pending {
+    opacity: 0;
+    transform: translateY(32px) scale(0.98);
+}
+.reveal-pending.is-revealed {
+    opacity: 1;
+    transform: none;
+    transition:
+        opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1),
+        transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
 }

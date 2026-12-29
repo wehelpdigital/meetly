@@ -143,7 +143,7 @@
 
     <section class="py-16 sm:py-20">
         <div class="container-page">
-            <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+            <div class="reveal-group grid grid-cols-1 gap-5 md:grid-cols-3">
                 <a href="{{ route('features') }}" class="group rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 hover:ring-brand-200">
                     <x-lucide-layers class="size-7 text-brand-600" />
                     <h2 class="mt-4 text-lg font-extrabold text-ink-900">All features</h2>

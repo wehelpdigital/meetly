@@ -16,27 +16,27 @@
     {{-- Hero --}}
     <section class="relative isolate overflow-hidden">
         <div aria-hidden="true" class="absolute inset-0 -z-20 bg-gradient-to-b from-lemon-100/70 via-cream to-cream"></div>
-        <x-brand.slice class="absolute -top-24 -left-28 -z-10 size-72 rotate-12 opacity-90 sm:size-96 lg:-left-20" />
-        <x-brand.slice class="absolute top-56 -right-24 -z-10 hidden size-56 -rotate-12 opacity-80 md:block lg:size-72" />
+        <x-brand.slice class="absolute -top-24 -left-28 -z-10 size-72 rotate-12 opacity-90 motion-safe:animate-lemon sm:size-96 lg:-left-20" />
+        <x-brand.slice class="absolute top-56 -right-24 -z-10 hidden size-56 -rotate-12 opacity-80 motion-safe:animate-lemon motion-safe:[animation-direction:reverse] motion-safe:[animation-duration:120s,11s] md:block lg:size-72" />
         <div aria-hidden="true" class="absolute inset-0 -z-10 bg-[radial-gradient(rgb(201_138_0/0.14)_1px,transparent_1px)] [mask-image:linear-gradient(to_bottom,black_20%,transparent_70%)] bg-[size:22px_22px]"></div>
         <div aria-hidden="true" class="absolute -top-40 left-1/2 -z-10 h-[36rem] w-[64rem] -translate-x-1/2 rounded-full bg-gradient-to-tr from-lemon-300/50 via-lemon-100/60 to-brand-100/50 blur-3xl"></div>
 
         <div class="container-page pt-10 pb-16 sm:pt-16 lg:pt-20 lg:pb-24">
             <div class="mx-auto max-w-4xl text-center">
-                <a href="{{ route('features') }}#converter" class="group inline-flex items-center gap-2 rounded-full bg-white py-1 pr-3 pl-1 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:ring-brand-200">
+                <a href="{{ route('features') }}#converter" class="group inline-flex motion-safe:animate-fade-up items-center gap-2 rounded-full bg-white py-1 pr-3 pl-1 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:ring-brand-200">
                     <span class="flex items-center gap-1.5 rounded-full bg-accent-500 px-2.5 py-0.5 text-xs font-bold text-ink-950"><span class="size-1.5 animate-pulse-dot rounded-full bg-ink-950"></span> New</span>
                     Sound editor, converter and analytics
                     <x-lucide-arrow-right class="size-4 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
                 </a>
-                <h1 class="mt-7 text-[2.6rem] leading-[1.04] heading-display text-balance text-ink-900 sm:text-6xl lg:text-7xl">
+                <h1 class="mt-7 text-[2.6rem] leading-[1.04] heading-display motion-safe:animate-fade-up motion-safe:[animation-delay:90ms] text-balance text-ink-900 sm:text-6xl lg:text-7xl">
                     Don’t create a meeting.
                     <span class="block pb-1"><span class="text-gradient">Create everything.</span></span>
                 </h1>
-                <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-pretty text-ink-600 sm:text-xl">
+                <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-pretty text-ink-600 motion-safe:animate-fade-up motion-safe:[animation-delay:180ms] sm:text-xl">
                     A meeting is only where it starts. With LemonJuice you also make the show, the webinar, the live stream, the recording, the clips for Reels and TikTok, the slides, the sounds and a list of everyone who came, all in your browser.
                     Free to start, {{ Plans::money($starter['price']) }}/month for up to {{ $starter['maxParticipants'] }} people.
                 </p>
-                <div class="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
+                <div class="mt-9 flex flex-col justify-center gap-3 motion-safe:animate-fade-up motion-safe:[animation-delay:270ms] sm:flex-row">
                     @auth
                         <a href="{{ route('dashboard') }}" class="btn btn-lg btn-primary">Open your dashboard <x-lucide-arrow-right class="size-5" /></a>
                     @else
@@ -44,14 +44,14 @@
                     @endauth
                     <a href="{{ route('pricing') }}" class="btn btn-lg btn-light">See pricing</a>
                 </div>
-                <ul class="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-medium text-ink-600">
+                <ul class="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-medium text-ink-600 motion-safe:animate-fade-up motion-safe:[animation-delay:340ms]">
                     <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-emerald-600" /> No card needed</li>
                     <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-emerald-600" /> Guests join from a link</li>
                     <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-emerald-600" /> Nothing to install</li>
                 </ul>
             </div>
 
-            <div class="mx-auto mt-14 max-w-5xl sm:mt-16">
+            <div class="mx-auto mt-14 max-w-5xl motion-safe:animate-fade-up motion-safe:[animation-delay:420ms] sm:mt-16">
                 <x-marketing.meeting-mockup priority />
             </div>
         </div>
@@ -77,7 +77,7 @@
                 title="The call ends. <span class='text-gradient'>The creating doesn’t.</span>"
                 lead="The show, the recording, the clips, the slides, the sounds and the people who came: made in one place, from the same link, priced in pesos." />
 
-            <div class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3">
+            <div class="reveal-group mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3">
                 <article class="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
                     <span class="grid size-12 place-items-center rounded-2xl bg-lemon-400 text-ink-950 shadow-glow"><x-lucide-wand-sparkles class="size-6" /></span>
                     <h3 class="mt-6 text-2xl font-extrabold tracking-tight text-ink-900">Create the show</h3>
@@ -108,7 +108,7 @@
                 title="Everything you create, in one app"
                 lead="Meet, run webinars, go live, record, edit, and keep everyone who came, without switching apps." />
 
-            <div class="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-6">
+            <div class="reveal-group mt-14 grid grid-cols-1 gap-5 lg:grid-cols-6">
                 {{-- Live Studio --}}
                 <article class="relative overflow-hidden rounded-3xl bg-ink-950 p-7 text-white shadow-lift sm:p-9 lg:col-span-4">
                     <div aria-hidden="true" class="absolute -bottom-24 -left-20 size-72 rounded-full bg-lemon-400/25 blur-3xl"></div>
@@ -231,7 +231,7 @@
                 <x-marketing.section-heading eyebrow="See it work" id="reel-title"
                     title="Watch LemonJuice <span class='text-gradient'>do the work</span>"
                     lead="Short clips of the real app: the studio, going live, selling on screen and the video editor. No sound needed." />
-                <div class="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
+                <div class="reveal-group mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
                     @foreach ($showReel as [$video, $title, $text, $anchor])
                         <div class="rounded-[1.75rem] bg-white p-3 shadow-soft ring-1 ring-ink-100">
                             <x-marketing.feature-video :name="$video" :label="$title" class="!rounded-2xl !shadow-none" />
@@ -260,7 +260,7 @@
                     <a href="{{ route('features') }}#webinars" class="btn btn-lg btn-ghost text-white! hover:bg-white/10!">How webinars work</a>
                 </div>
             </div>
-            <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <ul class="reveal-group grid grid-cols-1 gap-4 sm:grid-cols-2">
                 @foreach ([
                     ['coins', 'One price, any audience', $offer . ', the same for 20 people or ' . $webinar['maxPeople'] . '. Nothing to pay in months without a webinar.'],
                     ['hourglass', 'What you don’t use stays', 'A 90-minute webinar leaves the rest of your time for the next one. Practising before you go on air is free.'],
@@ -281,7 +281,7 @@
     <section class="py-20 sm:py-28" aria-labelledby="how-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="How it works" id="how-title" title="From sign-up to your first meeting in a minute" />
-            <ol class="relative mt-14 grid grid-cols-1 gap-6 md:grid-cols-3">
+            <ol class="reveal-group relative mt-14 grid grid-cols-1 gap-6 md:grid-cols-3">
                 <div aria-hidden="true" class="absolute top-8 right-[16%] left-[16%] hidden h-px bg-gradient-to-r from-lemon-200 via-lemon-500 to-lemon-200 md:block"></div>
                 @foreach ([
                     ['user-plus', 'Create your free account', 'Sign up with your e-mail. No card, nothing to download.'],
@@ -403,7 +403,7 @@
             <x-marketing.section-heading eyebrow="Use cases" id="uses-title"
                 title="Made for the way Filipinos meet"
                 lead="Stand-ups, online classes, coaching calls, podcasts, prayer meetings and live selling: one link, and everything that comes after." />
-            <div class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="reveal-group mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ([
                     ['teams', 'Teams & remote work', 'Daily stand-ups, client calls and all-hands, recorded when it matters.', 'team-video-conference', 'A team in a modern office on a video call with a remote colleague'],
                     ['classes', 'Online classes & tutoring', 'Teach live, share your screen and record the lesson for students who missed it.', 'online-class-student', 'A student taking notes during an online class with her teacher'],

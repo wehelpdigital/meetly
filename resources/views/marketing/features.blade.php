@@ -40,7 +40,7 @@
                 <a href="{{ route('studio') }}" class="mt-8 inline-flex items-center gap-2 font-bold text-white underline decoration-lemon-400 underline-offset-4 hover:decoration-white">Tour the Live Studio <x-lucide-arrow-right class="size-4" /></a>
                 <x-slot:fallback><x-marketing.studio-mockup /></x-slot:fallback>
             </x-marketing.feature-show>
-            <ul class="mt-14 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
+            <ul class="reveal-group mt-14 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
                 @foreach ([
                     ['clapperboard', 'Scenes', 'Build scenes ahead, then switch with a cut, a fade or a bumper'],
                     ['move', 'Sources anywhere', 'Place and resize cameras, screens, images, video and text'],
@@ -208,7 +208,7 @@
                 <p class="mt-4 text-lg leading-8 text-ink-600">Speakers are on stage; everyone else watches in their browser, chats and reacts. Up to {{ $webinar['maxPeople'] }} people for {{ WebinarTime::offer() }}, on any plan, with no monthly add-on. The price is the same however many people come, and the time you don't use stays for your next webinar.</p>
                 <a href="{{ route('pricing') }}#webinar-time" class="btn btn-primary mt-8">Work out the cost <x-lucide-arrow-right class="size-4" /></a>
             </div>
-            <ul class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <ul class="reveal-group grid grid-cols-1 gap-4 sm:grid-cols-2">
                 @foreach ([
                     ['presentation', 'A stage for ' . WebinarStage::SEATS, 'Hosts and guests talk, show their camera and share their screen, ' . WebinarStage::SEATS . ' at a time. Practise before you go on air, for free.'],
                     ['video-off', 'A calm audience', 'The audience opens the link, types a name and watches, a few seconds behind the stage. Nobody talks over the speakers.'],
@@ -384,7 +384,7 @@
                 <p class="eyebrow"><x-lucide-video class="size-3.5" /> HD meetings</p>
                 <h2 id="meetings-title" class="mt-4 text-3xl heading-display text-balance text-ink-900 sm:text-4xl">Video calls that just work, on any connection</h2>
                 <p class="mt-4 text-lg leading-8 text-ink-600">Meetings of up to {{ $standardMax }} people connect browser to browser, so there is hardly any delay. No meeting is cut off in the middle. For a bigger audience, run a webinar for up to {{ $webinar['maxPeople'] }}.</p>
-                <ul class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <ul class="reveal-group mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     @foreach ([
                         ['party-popper', 'Fun filters & beauty', 'Smooth away spots and redness, or try on hats, cat ears, shades and Christmas and New Year looks from 120 filters that follow your face.'],
                         ['message-square', 'Chat', 'Send links and notes, and pin a message on the stage.'],
@@ -409,7 +409,7 @@
             <x-marketing.section-heading eyebrow="Work together" id="collab-title"
                 title="Draw, show and hand over files without leaving the call"
                 lead="The things you reach for in every working session are built in, on every plan, Free included." />
-            <ul class="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
+            <ul class="reveal-group mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
                 @foreach ([
                     ['pen-line', 'Whiteboard', 'Open a shared board on the stage. Draw and highlight in colour, erase and undo, and save the board as a picture. Everyone sees each stroke as it happens, and you decide whether guests can draw.'],
                     ['monitor-up', 'Screen sharing', 'Share a tab with its sound, a window or your whole screen. Hosts choose whether guests may share too.'],
@@ -460,7 +460,7 @@
 
     {{-- Devices & repeating meetings --}}
     <section class="py-16 sm:py-24">
-        <div class="container-page grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div class="reveal-group container-page grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div id="devices" class="scroll-mt-28 rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-10">
                 <p class="eyebrow"><x-lucide-smartphone class="size-3.5" /> Any device</p>
                 <h2 class="mt-4 text-2xl heading-display text-ink-900 sm:text-3xl">Phones, tablets, laptops. No app needed.</h2>

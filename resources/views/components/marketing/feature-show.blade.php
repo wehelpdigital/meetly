@@ -20,7 +20,7 @@
 @php
     $hasVisual = ($video && is_file(public_path('videos/features/' . $video . '.mp4'))) || isset($fallback);
 @endphp
-<div id="{{ $id }}" {{ $attributes->merge(['class' => 'grid scroll-mt-28 grid-cols-1 items-center gap-10 lg:gap-16 ' . ($hasVisual ? 'lg:grid-cols-2' : '')]) }}>
+<div id="{{ $id }}" {{ $attributes->merge(['class' => 'reveal-group grid scroll-mt-28 grid-cols-1 items-center gap-10 lg:gap-16 ' . ($hasVisual ? 'lg:grid-cols-2' : '')]) }}>
     <div @class(['lg:order-2' => $reverse && $hasVisual, 'mx-auto max-w-4xl' => ! $hasVisual])>
         <div class="flex flex-wrap items-center gap-2">
             <p class="{{ $dark ? 'inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-lemon-200 uppercase ring-1 ring-white/15' : 'eyebrow' }}">

@@ -99,7 +99,7 @@
                 title="Webinars for up to {{ $webinar['maxPeople'] }} people: {{ $offer }}"
                 lead="Buy it on any plan, {{ $free['name'] }} too, and only when you need it. There is no monthly webinar fee." />
 
-            <div class="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
+            <div class="reveal-group mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
                 <div class="rounded-3xl bg-ink-950 p-7 text-white shadow-lift">
                     <span class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white"><x-lucide-users class="size-5" /></span>
                     <h3 class="mt-4 font-extrabold">One price, any audience</h3>
@@ -128,7 +128,7 @@
                 <p class="mt-3 text-xs text-ink-400">Sold in packs of {{ Plans::minutesLabel($packMinutes) }}, on any plan. Valid for {{ WebinarTime::validityLabel() }}.</p>
             </x-webinar-time.calculator>
 
-            <div class="mx-auto mt-10 grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="reveal-group mx-auto mt-10 grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-3">
                 @foreach ($examples as $example)
                     <div class="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-soft ring-1 ring-ink-100">
                         <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-dynamic-component :component="'lucide-' . $example['icon']" class="size-5" /></span>
@@ -157,7 +157,7 @@
     <section class="py-16 sm:py-24" aria-labelledby="how-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="How it works" id="how-title" title="Your first webinar, step by step" />
-            <ol class="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <ol class="reveal-group mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
                     ['calendar-plus', 'Schedule it', 'Open Webinars in your menu, pick a date and say how many people may come, up to ' . $webinar['maxPeople'] . '. You get one link to share.'],
                     ['wallet', 'Buy webinar time', $offer . '. Any time before you start is fine, on any plan.'],

@@ -1,6 +1,6 @@
 @props(['eyebrow' => null, 'title', 'lead' => null, 'align' => 'center', 'dark' => false, 'id' => null])
 {{-- A section's eyebrow + h2 + lead paragraph. --}}
-<div {{ $attributes->merge(['class' => ($align === 'center' ? 'mx-auto max-w-3xl text-center' : 'max-w-2xl')]) }}>
+<div {{ $attributes->merge(['class' => 'reveal ' . ($align === 'center' ? 'mx-auto max-w-3xl text-center' : 'max-w-2xl')]) }}>
     @if ($eyebrow)
         <p class="{{ $dark ? 'inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-lemon-300 uppercase ring-1 ring-white/15' : 'eyebrow' }}">{{ $eyebrow }}</p>
     @endif

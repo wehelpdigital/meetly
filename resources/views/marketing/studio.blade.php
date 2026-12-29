@@ -23,7 +23,7 @@
                 title="Everything you used OBS for, inside the meeting"
                 lead="No streaming software, no virtual camera, no audio routing apps. Build your scenes in LemonJuice and the whole room sees them, live." />
 
-            <div class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="reveal-group mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
                     ['clapperboard', 'Scenes', 'Make an intro, a talk, an interview and a break scene. Switch with a cut or a smooth fade, or use keys 1 to 9.'],
                     ['move', 'Sources anywhere', 'Drop in cameras, screen shares, images, video clips, text and colour blocks. Drag and resize them wherever you like.'],
@@ -42,7 +42,7 @@
                 @endforeach
             </div>
 
-            <div class="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div class="reveal-group mt-8 grid grid-cols-1 gap-5 lg:grid-cols-2">
                 <div class="rounded-3xl bg-ink-50 p-6 ring-1 ring-ink-100 sm:p-8">
                     <h3 class="text-lg font-extrabold text-ink-900">The old way</h3>
                     <ol class="mt-4 space-y-3 text-sm leading-6 text-ink-600">
@@ -70,7 +70,7 @@
                 title="Effects that make it feel like a show"
                 lead="The host runs the studio from a panel next to the meeting. Everyone sees the same stage at the same moment, on phones and computers alike." />
 
-            <div class="mt-14 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <div class="reveal-group mt-14 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                 @foreach ([
                     ['layout-grid', 'Layouts', 'Auto, grid, speaker, side by side, screen share, picture-in-picture or solo. Switch with one tap, and spotlight or hide anyone.', 'brand'],
                     ['image', 'Backgrounds & blur', 'Blur a messy room or put yourself in front of a clean background, right in the browser.', 'brand'],
@@ -155,7 +155,7 @@
     <section class="py-16 sm:py-24" aria-labelledby="for-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Made for" id="for-title" title="Shows, classes, services and celebrations" />
-            <div class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="reveal-group mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
                     ['podcast-two-hosts', 'Podcasts', 'Remote guests, lower thirds and music, recorded in one go.', 'Two podcast hosts talking into microphones', 'podcasts'],
                     ['online-class-student', 'Classes', 'Timers for quizzes, cards for breaks, replays for absentees.', 'A student in an online class with her teacher on screen', 'classes'],

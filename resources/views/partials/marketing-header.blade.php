@@ -7,13 +7,12 @@
         ['Use cases', route('use-cases'), 'use-cases'],
     ];
 @endphp
-{{-- At the top of the page a white rounded bar a little away from the edges; once the page scrolls, a bar the
-     full width of the window, flush with the top (the links stay where they were) --}}
+{{-- A white bar the full width of the window, flush with the top, its links lined up with the page; once the page
+     scrolls it gets a soft shadow --}}
 <header x-data="{ scrolled: false }" x-init="scrolled = window.scrollY > 8" x-on:scroll.window="scrolled = window.scrollY > 8"
-    class="sticky top-0 z-40 px-3 pt-3 transition-[padding] duration-200 sm:px-5" :class="scrolled && 'pt-0!'">
-    <div class="pointer-events-none absolute inset-0 border-b border-ink-100 bg-white/90 shadow-soft backdrop-blur-xl transition-opacity duration-200" style="opacity: 0" :style="{ opacity: scrolled ? 1 : 0 }" aria-hidden="true" data-header-bar></div>
-    <nav class="relative mx-auto flex h-14 max-w-6xl items-center justify-between gap-6 rounded-full pr-2 pl-4 ring-1 transition duration-200 lg:h-16 lg:pl-5"
-        :class="scrolled ? 'ring-transparent' : 'bg-white/60 ring-ink-100/70 backdrop-blur'" aria-label="Main">
+    class="sticky top-0 z-40">
+    <div class="pointer-events-none absolute inset-0 border-b border-ink-100 bg-white/90 backdrop-blur-xl transition-shadow duration-200" :class="scrolled && 'shadow-soft'" aria-hidden="true" data-header-bar></div>
+    <nav class="relative container-page flex h-16 items-center justify-between gap-6" aria-label="Main">
         <a href="{{ route('home') }}" class="rounded-lg" aria-label="LemonJuice.io home">
             <x-brand.logo size="size-8" text="text-xl" />
         </a>

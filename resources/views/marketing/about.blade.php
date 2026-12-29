@@ -26,7 +26,7 @@
     <section class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="values-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="What we believe" id="values-title" title="How we run LemonJuice" />
-            <div class="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="reveal-group mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
                     ['coins', 'Honest prices', 'Prices in pesos, a real free plan, and no auto-renewal. You pay for what you choose, when you choose.'],
                     ['signal', 'Built for real connections', 'Meetings that work on phones and everyday internet, not only on office fibre.'],

@@ -370,7 +370,7 @@
     <section class="py-8" aria-labelledby="wins-title">
         <div class="container-page">
             <h2 id="wins-title" class="sr-only">Where LemonJuice is ahead</h2>
-            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="reveal-group grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
                     ['coins', 'One price, in pesos', Plans::money($starter['price']) . ' a month for unlimited meetings of up to ' . $starter['maxParticipants'] . ' people, going live, selling and AI clips. Webinars for up to ' . $maxWebinar . ' are ' . $offer . '.'],
                     ['wand-sparkles', 'A studio built in', 'Scenes, layers, bumpers and an audio mixer live, so you can drop OBS. Zoom keeps scenes for its pricier webinar plan.'],
