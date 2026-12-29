@@ -82,7 +82,7 @@
     }
 
     function layer(item, track) {
-        if (track.type === 'main') return isPic(item) ? group('Layer', act('to-layer', 'layers', 'Put it on top of the video', 'is-wide') + act('copy-layer', 'layers-plus', 'Put a copy on top of the video', 'is-wide', 'The clip stays in the video, and a copy of it goes on a new layer over it (Ctrl Shift D)') + hint('On top, it is a layer that you can move and resize on the picture. With a copy, the clip stays where it is.')) : '';
+        if (track.type === 'main') return isPic(item) ? group('Layer', act('to-layer', 'layers', 'Put it on top of the video', 'is-wide') + act('copy-layer', 'layers-plus', 'Put a copy on top of the video', 'is-wide', 'The clip stays in the video, and a copy of it, just as big, goes on a new layer over it (Ctrl Shift D)') + hint('On top, it is a layer that you can move and resize on the picture. With a copy, the clip stays where it is.')) : '';
         if (track.type !== 'overlay') return '';
         const can = E.layerMoves(item, track);
         return group('Layer', '<div class="ed-two"><button type="button" class="ed-btn" data-act="up"' + (can.up ? '' : ' disabled') + '>' + ic('bring-to-front') + 'Forward</button><button type="button" class="ed-btn" data-act="down"' + (can.down ? '' : ' disabled') + '>' + ic('send-to-back') + 'Back</button></div>' + (isPic(item) ? act('copy-layer', 'layers-plus', 'Put a copy on a new layer', 'is-wide', 'A copy of it on a new layer right over it, at the same time (Ctrl Shift D)') + act('to-main', 'clapperboard', 'Make it part of the main video', 'is-wide') : ''));

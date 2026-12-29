@@ -2156,8 +2156,8 @@
 
     /**
      * A copy of the selected video or picture on a new layer row right over
-     * it, at the same time. A main clip stays in the video and its copy goes on
-     * top as Put it on top does; a layer's copy lies a little aside. A video's
+     * it, at the same time. A main clip stays in the video and its copy covers
+     * it, as big as it is seen; a layer's copy lies a little aside. A video's
      * copy is silent, so its sound is not heard twice.
      */
     E.copyToLayer = function () {
@@ -2172,7 +2172,7 @@
                 n.muted = true;
                 delete n.detached;
             }
-            if (track.type === 'main') asLayer(n);
+            if (track.type === 'main') asFullLayer(n);
             else aside(n);
             const row = E.newTrack(kindOf(n));
             tracks.splice(tracks.indexOf(track), 0, row);
@@ -2182,7 +2182,9 @@
             st.also.clear();
         });
         show(n);
-        if (n.type === 'video' && E.media(n) && E.media(n).hasAudio) toast('info', 'The copy is on a new layer. Its sound is off, so you do not hear it twice (turn it on in its Sound settings).');
+        // a main clip's copy looks just like it: say where it went
+        const main = track.type === 'main', sound = n.type === 'video' && E.media(n) && E.media(n).hasAudio;
+        if (main || sound) toast('info', 'The copy is on a new layer' + (main ? ', right over the clip' : '') + '.' + (sound ? ' Its sound is off, so you do not hear it twice (turn it on in its Sound settings).' : ''));
     };
 
     const LOOK_KEYS = ['look', 'lookAmount', 'adj', 'lut', 'filters', 'fx', 'crop', 'fit', 'zoom', 'mask', 'radius', 'shadow', 'border', 'blend', 'voice', 'volume', 'opacity'];
@@ -2230,6 +2232,33 @@
         item.box = { x: 0.5, y: 0.5, w: 0.5, rot: item.rot || 0 };
         ['fit', 'zoom', 'panX', 'panY', 'rot', 'trans', 'keys'].forEach((k) => delete item[k]);
         Object.assign(item, { radius: 0.04, enter: { type: 'fade', dur: 0.3 }, exit: { type: 'fade', dur: 0.3 } });
+    }
+    /**
+     * A main clip's settings made a layer's that looks just as the clip does:
+     * the part of its picture seen in the frame (as Fill or Whole, zoom and pan
+     * show it) becomes the layer's crop, and the layer sits where that part is.
+     */
+    function asFullLayer(item) {
+        const m = E.media(item), fa = st.p.width / st.p.height;
+        const c = R.cropOf(item) || { x: 0, y: 0, w: 1, h: 1 };
+        const own = m && m.width && m.height ? (m.width * c.w) / (m.height * c.h) : fa;
+        const zoom = Number(item.zoom) || 1, cover = (item.fit || 'cover') === 'cover', wide = own > fa;
+        const panX = item.panX === undefined ? 0.5 : Number(item.panX), panY = item.panY === undefined ? 0.5 : Number(item.panY);
+        // the picture as it is drawn, in fractions of the frame (R.drawMain)
+        const pw = (cover === wide ? own / fa : 1) * zoom, ph = (cover === wide ? 1 : fa / own) * zoom;
+        const left = (1 - pw) * panX, top = (1 - ph) * panY;
+        const x0 = Math.max(0, left), x1 = Math.min(1, left + pw), y0 = Math.max(0, top), y1 = Math.min(1, top + ph);
+        let box = { x: 0.5, y: 0.5, w: 1 };
+        if (x1 - x0 > 0.01 && y1 - y0 > 0.01) {
+            const u0 = (x0 - left) / pw, u1 = (x1 - left) / pw, v0 = (y0 - top) / ph, v1 = (y1 - top) / ph;
+            const k = { x: c.x + u0 * c.w, y: c.y + v0 * c.h, w: (u1 - u0) * c.w, h: (v1 - v0) * c.h };
+            if (k.w < c.w - 1e-4 || k.h < c.h - 1e-4) item.crop = { l: k.x, t: k.y, r: Math.max(0, 1 - k.x - k.w), b: Math.max(0, 1 - k.y - k.h) };
+            // a mirrored clip is drawn mirrored about the frame's middle
+            const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+            box = { x: item.flipX ? 1 - cx : cx, y: item.flipY ? 1 - cy : cy, w: x1 - x0 };
+        }
+        item.box = Object.assign(box, { rot: item.rot || 0 });
+        ['fit', 'zoom', 'panX', 'panY', 'rot', 'trans', 'keys', 'radius', 'enter', 'exit'].forEach((k) => delete item[k]);
     }
     /** A layer into the main video, between its clips at `time`. */
     E.lower = function (item, track, time) {
