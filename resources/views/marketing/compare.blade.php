@@ -8,7 +8,7 @@
     $offer = WebinarTime::offer();
     $onFree = Plans::peopleLabel($free['maxParticipants']) . ', ' . lcfirst(Plans::monthlyLabel($free['monthlyMinutes']));
     $onStarter = '<strong>' . $starter['name'] . '</strong> (' . Plans::money($starter['price']) . '/month)';
-    $columns = ['meetly' => 'LemonJuice', 'zoom' => 'Zoom Workplace', 'meet' => 'Google Meet', 'teams' => 'Microsoft Teams', 'messenger' => 'Messenger'];
+    $columns = ['meetly' => 'LemonJuice', 'zoom' => 'Zoom Workplace', 'meet' => 'Google Meet', 'teams' => 'Microsoft Teams'];
 
     /*
      * Plans and prices: plain facts, as each company lists them.
@@ -20,7 +20,6 @@
             'zoom' => 'Basic: up to 100 participants, 40 min per meeting',
             'meet' => 'Up to 100 participants; 60 min when 3+ people join (1:1 calls up to 24 h)',
             'teams' => 'Teams (free): up to 100 participants for 60 min; for personal use',
-            'messenger' => 'Free group video calls; limits not published',
         ],
         [
             'label' => 'Entry paid plan (list price)',
@@ -28,7 +27,6 @@
             'zoom' => 'Pro: US$16.99/user/month billed monthly, or US$14.16 billed yearly',
             'meet' => 'Business Starter: US$7/user/month with a 1-year commitment',
             'teams' => 'Teams Essentials: US$4.00/user/month, paid yearly',
-            'messenger' => 'No paid plan',
         ],
         [
             'label' => 'People per meeting on that plan',
@@ -36,7 +34,6 @@
             'zoom' => '100',
             'meet' => '100',
             'teams' => '300',
-            'messenger' => 'Not published',
         ],
         [
             'label' => 'Longest meeting on that plan',
@@ -44,7 +41,6 @@
             'zoom' => '30 hours',
             'meet' => '24 hours',
             'teams' => '30 hours',
-            'messenger' => 'Not published',
         ],
     ];
 
@@ -64,7 +60,6 @@
             'zoom' => ['paid', 'Zoom Webinars Plus (from US$99/month) adds a backstage, layouts and scenes, for webinars only'],
             'meet' => ['no', 'Not documented'],
             'teams' => ['part', 'Meeting themes need a higher licence; events can take an external encoder over RTMP-In or SRT-In'],
-            'messenger' => ['no', 'Not documented'],
         ],
         [
             'label' => 'Bumper videos between scenes',
@@ -72,7 +67,6 @@
             'zoom' => ['paid', 'Scene transitions in Production Studio, with Zoom Webinars Plus; not in meetings'],
             'meet' => ['no', 'Not documented'],
             'teams' => ['no', 'Not documented'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Go live on Facebook, YouTube & TikTok',
@@ -80,7 +74,6 @@
             'zoom' => ['yes', 'Pro: Facebook, YouTube, Twitch and custom RTMP, up to 3 at once; TikTok not named'],
             'meet' => ['paid', 'YouTube only, from a computer, on Enterprise Starter and up or Workspace Individual'],
             'teams' => ['part', 'RTMP-Out through a streaming app, one stream at a time, once an admin turns it on'],
-            'messenger' => ['no', 'Not from a call; Messenger Rooms ended in 2023'],
         ],
         [
             'label' => 'Viewer comments on screen',
@@ -88,7 +81,6 @@
             'zoom' => ['part', 'Pro: read and answer YouTube, Facebook and Twitch chat in the Live Streaming app; showing comments on screen is not documented'],
             'meet' => ['no', 'Not documented'],
             'teams' => ['no', 'Not documented; comments stay on the streaming site'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Sell on screen',
@@ -96,7 +88,6 @@
             'zoom' => ['paid', 'Zoom Webinars Plus (from US$99/month): link cards with a click report, in webinars only; no comment codes'],
             'meet' => ['no', 'Not documented'],
             'teams' => ['no', 'Not documented'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Video editor',
@@ -104,7 +95,6 @@
             'zoom' => ['part', 'Trim only; a timeline editor (Content Studio) is in limited preview for Webinars Plus and Events customers'],
             'meet' => ['app', 'Google Vids, a separate app; Meet recording needs Business Standard (US$14/user/month)'],
             'teams' => ['app', 'Clipchamp, a separate app, with Microsoft 365 Business Standard (US$14/user/month)'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'AI clips for Reels, Shorts & TikTok',
@@ -112,7 +102,6 @@
             'zoom' => ['paid', 'Content Studio makes AI clips in a limited preview, for Webinars Plus and Events; not in Workplace plans'],
             'meet' => ['no', 'Video recaps sum up a meeting; they are not clips for social media'],
             'teams' => ['app', 'Clipchamp (separate app) can draft one video from your footage, tall too'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Make a video smaller',
@@ -120,7 +109,6 @@
             'zoom' => ['no', 'Not documented'],
             'meet' => ['no', 'Not documented'],
             'teams' => ['app', 'Clipchamp, a separate app: export at 480p, 720p, 1080p or 4K, with no size to aim for'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Sound editor with recording',
@@ -128,7 +116,6 @@
             'zoom' => ['no', 'Not documented'],
             'meet' => ['no', 'Not documented'],
             'teams' => ['app', 'Clipchamp, a separate app: a voice recorder and noise suppression inside a video project'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Slides made in the app',
@@ -136,7 +123,6 @@
             'zoom' => ['yes', 'Zoom Slides: editing on every plan, shown in meetings; its AI features cost US$10/user/month'],
             'meet' => ['app', 'Google Slides, a separate app; slide controls in Meet need Business Standard (US$14/user/month)'],
             'teams' => ['app', 'PowerPoint Live shows PowerPoint files, a separate app'],
-            'messenger' => ['no', 'Screen sharing only'],
         ],
         [
             'label' => 'Polls & quizzes with a leaderboard',
@@ -144,7 +130,6 @@
             'zoom' => ['part', 'Pro: polls and quizzes; a leaderboard needs a third-party Marketplace app'],
             'meet' => ['paid', 'Polls only, from Business Standard (US$14/user/month); no quizzes'],
             'teams' => ['part', 'Forms polls can be quizzes; no scores or leaderboard'],
-            'messenger' => ['no', 'Polls in group chats only, not in calls'],
         ],
         [
             'label' => 'Questions put on screen',
@@ -152,7 +137,6 @@
             'zoom' => ['no', 'Q&A, but showing a question on screen is not documented'],
             'meet' => ['no', 'Q&A from Business Standard; questions can be hidden or marked answered, not shown on screen'],
             'teams' => ['no', 'Q&A with approval; showing on screen is not documented'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Your brand on join pages',
@@ -160,7 +144,6 @@
             'zoom' => ['yes', 'Pro: a banner and logo on meeting registration pages and e-mails'],
             'meet' => ['no', 'No built-in branding; Google points to its partner Brandlive (a separate licence)'],
             'teams' => ['part', 'Webinar sign-up pages take a banner, logo and colour; branded meeting themes need a higher licence'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Sign-up forms & reminders',
@@ -168,7 +151,6 @@
             'zoom' => ['yes', 'Pro: meeting registration with custom questions; automatic reminders are documented for Zoom Webinars'],
             'meet' => ['no', 'No built-in registration; Google points to Brandlive'],
             'teams' => ['yes', 'Teams Essentials: event registration with custom questions; choosing reminder times needs Teams Enterprise'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Who joined, with export',
@@ -176,7 +158,6 @@
             'zoom' => ['yes', 'Pro: participant reports, exported as CSV'],
             'meet' => ['paid', 'Business Plus and up: an attendance report sent as a Google Sheet'],
             'teams' => ['yes', 'Teams Essentials: organisers download the attendance report as CSV'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Contacts saved from sign-ups (CRM)',
@@ -184,7 +165,6 @@
             'zoom' => ['app', 'No contact list of its own; CRM apps from the Zoom App Marketplace'],
             'meet' => ['no', 'Not documented'],
             'teams' => ['no', 'Not built in; Dynamics 365 is a separate product'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Each person’s history across meetings',
@@ -192,7 +172,6 @@
             'zoom' => ['part', 'Pro: participant reports list join and leave times, one meeting at a time'],
             'meet' => ['paid', 'Business Plus and up: an attendance report with join and leave times, one meeting at a time'],
             'teams' => ['part', 'An attendance and engagement report for each meeting or event, with join and leave times'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Customer analytics',
@@ -200,7 +179,6 @@
             'zoom' => ['paid', 'Engagement analytics come with Zoom Webinars and Events, a separate plan from US$89/month'],
             'meet' => ['no', 'Not documented beyond attendance reports'],
             'teams' => ['paid', 'Town hall insights are an advanced town hall feature (Teams Enterprise)'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Certificates of attendance',
@@ -208,7 +186,6 @@
             'zoom' => ['paid', 'Zoom Webinars Plus and Events (from US$99/month) only; not in meetings'],
             'meet' => ['no', 'Not documented'],
             'teams' => ['no', 'Not documented'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Send joiners to another app',
@@ -216,7 +193,6 @@
             'zoom' => ['dev', 'Marketplace webhooks: you build an app with your own HTTPS endpoint'],
             'meet' => ['dev', 'Workspace Events API through a Google Cloud project and Pub/Sub; no registration events'],
             'teams' => ['dev', 'Microsoft Graph change notifications; needs an Entra app with admin consent'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Booking pages',
@@ -224,7 +200,6 @@
             'zoom' => ['paid', 'One booking page on Basic; the full Zoom Scheduler is US$5.99/user/month'],
             'meet' => ['part', 'One booking page on free and Business Starter; reminders and more pages from Business Standard'],
             'teams' => ['yes', 'Teams Essentials includes Microsoft Bookings'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Webinars',
@@ -232,7 +207,6 @@
             'zoom' => ['paid', 'A separate Zoom Webinars plan, from US$89/month billed monthly (US$66.67 billed yearly)'],
             'meet' => ['no', 'No webinar plan documented'],
             'teams' => ['paid', 'Webinars and town halls with Teams Enterprise: up to 1,000 interactive attendees'],
-            'messenger' => ['no', 'Not documented'],
         ],
         [
             'label' => 'Pre-recorded webinars',
@@ -240,7 +214,6 @@
             'zoom' => ['paid', 'Simulive on Zoom Webinars Plus (from US$99/month), Sessions and Events'],
             'meet' => ['no', 'Not documented'],
             'teams' => ['no', 'Not documented; pre-recorded video only through an RTMP-In encoder'],
-            'messenger' => ['no', 'Not available'],
         ],
         [
             'label' => 'Recording',
@@ -248,7 +221,6 @@
             'zoom' => ['yes', 'Basic: on your computer. Pro: also 10 GB in Zoom’s cloud'],
             'meet' => ['paid', 'Business Standard (US$14/user/month) and up'],
             'teams' => ['yes', 'Teams Essentials includes recordings and transcripts'],
-            'messenger' => ['no', 'Not documented'],
         ],
         [
             'label' => 'Whiteboard',
@@ -256,7 +228,6 @@
             'zoom' => ['part', 'Basic and Pro: 3 editable boards; unlimited boards are a US$7/month add-on'],
             'meet' => ['app', 'No built-in board since Jamboard closed; add-ons such as FigJam, Lucidspark or Miro'],
             'teams' => ['yes', 'Microsoft Whiteboard in meetings with business licences; not in Teams (free)'],
-            'messenger' => ['no', 'Not documented'],
         ],
     ];
 
@@ -329,19 +300,16 @@
         ['Microsoft Teams: town hall insights', 'https://support.microsoft.com/office/town-hall-insights-in-microsoft-teams-def99575-61bf-4ea2-ad0e-c6e75dce7741'],
         ['Microsoft Graph: online meeting notifications', 'https://learn.microsoft.com/en-us/graph/changenotifications-for-onlinemeeting'],
         ['Microsoft Bookings overview', 'https://learn.microsoft.com/en-us/microsoft-365/bookings/bookings-overview'],
-        ['Messenger Help: video calls', 'https://www.facebook.com/help/messenger-app/1414800065460231'],
-        ['Messenger Help: polls', 'https://www.facebook.com/help/messenger-app/627307411210372'],
-        ['Meta: Messenger Rooms update', 'https://about.fb.com/news/2020/04/privacy-matters-messenger-rooms/'],
     ];
 @endphp
 <x-layouts.marketing
-    title="LemonJuice.io vs Zoom, Google Meet, Teams & Messenger"
-    description="LemonJuice vs Zoom, Google Meet, Teams and Messenger, feature by feature: studio, going live, selling on screen, editing, AI clips, webinars and prices."
+    title="LemonJuice.io vs Zoom, Google Meet & Microsoft Teams"
+    description="LemonJuice vs Zoom, Google Meet and Microsoft Teams, feature by feature: studio, going live, selling on screen, editing, AI clips, webinars and prices."
     :canonical="route('compare')"
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Compare" eyebrow="Compare"
-        title="LemonJuice vs Zoom, Google Meet, Teams and Messenger"
+        title="LemonJuice vs Zoom, Google Meet and Teams"
         lead="One plan in pesos has what the big apps spread across pricier plans, add-ons and separate apps: a live studio, going live with comments on screen, selling on screen, a video editor with AI clips, a converter and a sound editor, contacts with customer analytics, slides, polls, certificates and pre-recorded webinars.">
         <a href="#features-table" class="btn btn-lg btn-primary">See it feature by feature <x-lucide-arrow-down class="size-5" /></a>
         <a href="{{ route('pricing') }}" class="btn btn-lg btn-light">LemonJuice pricing</a>
@@ -399,13 +367,13 @@
             </ul>
             <p class="mt-6 text-center text-xs font-semibold text-ink-500 md:hidden">Swipe the table sideways to see every app <x-lucide-arrow-right class="inline size-3.5" /></p>
             <div class="relative mt-6 overflow-x-auto rounded-3xl bg-white shadow-soft ring-1 ring-ink-100 md:mt-8">
-                <table class="w-full min-w-[66rem] text-left text-sm">
-                    <caption class="sr-only">LemonJuice compared with Zoom Workplace, Google Meet, Microsoft Teams and Messenger, feature by feature</caption>
+                <table class="w-full min-w-[68rem] text-left text-sm">
+                    <caption class="sr-only">LemonJuice compared with Zoom Workplace, Google Meet and Microsoft Teams, feature by feature</caption>
                     <thead>
                         <tr class="border-b border-ink-100">
                             <th scope="col" class="sticky left-0 z-10 w-32 bg-white px-4 py-5 text-xs font-bold tracking-wide text-ink-500 uppercase sm:w-44 sm:px-5">Feature</th>
                             @foreach ($columns as $key => $name)
-                                <th scope="col" class="min-w-[12rem] px-5 py-5 {{ $key === 'meetly' ? 'bg-ink-950 text-white' : 'text-ink-900' }}">
+                                <th scope="col" class="min-w-[15rem] px-5 py-5 {{ $key === 'meetly' ? 'bg-ink-950 text-white' : 'text-ink-900' }}">
                                     <span class="flex items-center gap-2 text-base font-extrabold">@if ($key === 'meetly')<x-brand.mark size="size-6" />@endif {{ $name }}</span>
                                 </th>
                             @endforeach
@@ -438,13 +406,13 @@
             <x-marketing.section-heading eyebrow="Plans & prices" id="table-title" title="What it costs"
                 lead="Free plans and the cheapest paid plan of each. Competitor prices are their list prices in US dollars, per user." />
             <div class="relative mt-10 overflow-x-auto rounded-3xl bg-white shadow-soft ring-1 ring-ink-100">
-                <table class="w-full min-w-[66rem] text-left text-sm">
-                    <caption class="sr-only">Plans and prices of LemonJuice, Zoom Workplace, Google Meet, Microsoft Teams and Messenger</caption>
+                <table class="w-full min-w-[68rem] text-left text-sm">
+                    <caption class="sr-only">Plans and prices of LemonJuice, Zoom Workplace, Google Meet and Microsoft Teams</caption>
                     <thead>
                         <tr class="border-b border-ink-100">
                             <th scope="col" class="sticky left-0 z-10 w-32 bg-white px-4 py-5 text-xs font-bold tracking-wide text-ink-500 uppercase sm:w-44 sm:px-5">What we compared</th>
                             @foreach ($columns as $key => $name)
-                                <th scope="col" class="min-w-[12rem] px-5 py-5 {{ $key === 'meetly' ? 'bg-ink-950 text-white' : 'text-ink-900' }}">
+                                <th scope="col" class="min-w-[15rem] px-5 py-5 {{ $key === 'meetly' ? 'bg-ink-950 text-white' : 'text-ink-900' }}">
                                     <span class="flex items-center gap-2 text-base font-extrabold">@if ($key === 'meetly')<x-brand.mark size="size-6" />@endif {{ $name }}</span>
                                 </th>
                             @endforeach
@@ -464,7 +432,7 @@
             </div>
             <p class="mt-4 text-xs leading-5 text-ink-500">
                 List prices as checked in December 2026; competitors may change them. Every competitor fact comes from the company's own pages, checked on 28 December 2026. Zoom, Google and Microsoft prices are the US-dollar list prices shown on their own pages, before tax and before limited-time discounts.
-                Messenger Rooms was discontinued in 2023, so we compare Messenger's group video calls. "Not documented" means we could not find it in the company's own help pages. <a href="#sources" class="font-semibold text-ink-900 underline decoration-lemon-400 underline-offset-2 hover:decoration-ink-900">Sources</a>
+                "Not documented" means we could not find it in the company's own help pages. <a href="#sources" class="font-semibold text-ink-900 underline decoration-lemon-400 underline-offset-2 hover:decoration-ink-900">Sources</a>
             </p>
             <div class="mt-8 rounded-3xl bg-white p-6 ring-1 ring-ink-100 sm:p-8">
                 <h3 class="font-extrabold text-ink-900">Good to know</h3>

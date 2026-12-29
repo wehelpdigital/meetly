@@ -451,10 +451,6 @@ class MarketingController extends Controller
                 'q' => 'Can I use LemonJuice instead of Google Meet or Microsoft Teams?',
                 'a' => 'Yes, for meetings, classes, coaching, webinars and shows. If your organisation lives in Google Workspace or Microsoft 365 and needs their calendars, files and admin tools, those suites may suit you better.',
             ],
-            [
-                'q' => 'Why not just use Messenger for group calls?',
-                'a' => 'Messenger is great for quick, free calls with friends and family. LemonJuice adds what Messenger does not document: recording, a live studio, webinars, a whiteboard, and a meeting link guests can open in a browser without an account.',
-            ],
         ];
     }
 }
