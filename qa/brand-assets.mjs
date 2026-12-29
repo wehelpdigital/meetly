@@ -4,7 +4,7 @@
  *   favicon.svg, favicon.ico (16, 32 and 48 px PNGs in one ICO), brand/lemonjuice-mark-192.png and -512.png,
  *   brand/lemonjuice-maskable-512.png (full bleed, the slice inside the safe zone), brand/apple-touch-icon.png,
  *   brand/lemonjuice-logo.png and -logo-white.png (mark + wordmark, 2x, for e-mails) and brand/og-image.png (1200 × 630).
- * The mark: a lemon-yellow squircle with a lemon slice.
+ * The mark: a leaf-green squircle with a lemon slice (green since 2026-12-29: on yellow the lemon did not show).
  * The wordmark and the share picture's headline are set in LEMON MILK Bold (public/fonts/lemon-milk, capitals only), as
  * x-brand.logo and the website's headings are; its last line in Outfit, loaded from Bunny Fonts, so the machine needs the internet.
  *
@@ -22,7 +22,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pub = (p) => path.join(root, 'public', p);
 const mark = fs.readFileSync(pub('brand/lemonjuice-mark.svg'), 'utf8');
 const sized = (svg, size) => svg.replace('<svg ', `<svg width="${size}" height="${size}" `);
-/** The slice alone (no squircle), for icons that sit on a full yellow square. */
+/** The slice alone (no squircle), for icons that sit on a full green square. */
 const inner = mark.replace(/<rect[^>]*\/>/, '').replace(/<defs>[\s\S]*?<\/defs>/, '');
 const lemonMilk = fs.readFileSync(pub('fonts/lemon-milk/LEMONMILK-Bold.woff2')).toString('base64');
 const font = '<link rel="stylesheet" href="https://fonts.bunny.net/css?family=outfit:600,800">'
@@ -83,8 +83,8 @@ write('favicon.svg', mark);
 write('brand/lemonjuice-mark-192.png', await shot(sized(mark, 192), 192, 192));
 write('brand/lemonjuice-mark-512.png', await shot(sized(mark, 512), 512, 512));
 
-// full-bleed icons: yellow to the edges, the slice small enough for any mask (maskable safe zone: the middle 80%)
-const bleed = (size, k) => `<div style="width:${size}px;height:${size}px;background:linear-gradient(160deg,#FFE45C,#FFD43B 60%,#FCC419);display:grid;place-items:center">`
+// full-bleed icons: green to the edges, the slice small enough for any mask (maskable safe zone: the middle 80%)
+const bleed = (size, k) => `<div style="width:${size}px;height:${size}px;background:linear-gradient(160deg,#51CF66,#37B24D 50%,#2F9E44);display:grid;place-items:center">`
     + `<svg width="${Math.round(size * k)}" height="${Math.round(size * k)}" viewBox="4 4 56 56">${inner.replace(/^<svg[^>]*>|<\/svg>\s*$/g, '')}</svg></div>`;
 write('brand/lemonjuice-maskable-512.png', await shot(bleed(512, 0.7), 512, 512, 1, false));
 write('brand/apple-touch-icon.png', await shot(bleed(180, 0.86), 180, 180, 1, false));

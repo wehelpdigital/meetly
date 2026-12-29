@@ -2931,15 +2931,15 @@
         g.fillStyle = 'rgba(28,29,22,.72)';
         roundRect(g, x, y, bw, bh, bh / 2);
         g.fill();
-        // the mark: a lemon-yellow squircle with a lemon slice, in its own 64-unit box
+        // the mark: a leaf-green squircle with a lemon slice, in its own 64-unit box
         const ix = x + pad, iy = y + (bh - ic) / 2;
         g.save();
         g.translate(ix, iy);
         g.scale(ic / 64, ic / 64);
         const gr = g.createLinearGradient(8, 4, 56, 60);
-        gr.addColorStop(0, '#FFE45C');
-        gr.addColorStop(0.6, '#FFD43B');
-        gr.addColorStop(1, '#FCC419');
+        gr.addColorStop(0, '#51CF66');
+        gr.addColorStop(0.5, '#37B24D');
+        gr.addColorStop(1, '#2F9E44');
         g.fillStyle = gr;
         roundRect(g, 0, 0, 64, 64, 18);
         g.fill();
@@ -2949,9 +2949,9 @@
             g.arc(32, 32, r, 0, Math.PI * 2);
             g.fill();
         };
-        disc(21.5, '#F59F00');
-        disc(19.5, '#FFFDF0');
-        disc(16.2, '#FFDD57');
+        disc(22, '#FCC419');
+        disc(19.8, '#FFFDF0');
+        disc(16.4, '#FFE066');
         g.strokeStyle = '#FFFDF0';
         g.lineWidth = 2.7;
         g.lineCap = 'round';
