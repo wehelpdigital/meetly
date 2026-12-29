@@ -23,10 +23,11 @@
 
         <div class="container-page pt-10 pb-16 sm:pt-16 lg:pt-20 lg:pb-24">
             <div class="mx-auto max-w-4xl text-center">
-                <a href="{{ route('features') }}#converter" class="group inline-flex motion-safe:animate-fade-up items-center gap-2 rounded-full bg-white py-1 pr-3 pl-1 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:ring-brand-200">
-                    <span class="flex items-center gap-1.5 rounded-full bg-accent-500 px-2.5 py-0.5 text-xs font-bold text-ink-950"><span class="size-1.5 animate-pulse-dot rounded-full bg-ink-950"></span> New</span>
-                    Sound editor, converter and analytics
-                    <x-lucide-arrow-right class="size-4 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
+                {{-- the pill above the headline: the claim, backed by the Compare page (prices and features, sourced) --}}
+                <a href="{{ route('compare') }}" class="group inline-flex items-center gap-1.5 rounded-full bg-white py-1 pr-2.5 pl-1 text-xs font-semibold whitespace-nowrap text-ink-700 shadow-soft ring-1 ring-ink-100 motion-safe:animate-fade-up hover:ring-brand-200 sm:gap-2 sm:pr-3 sm:text-sm">
+                    <span class="grid size-6 shrink-0 place-items-center rounded-full bg-lemon-300 text-ink-950 max-[359px]:hidden"><x-lucide-sparkles class="size-3.5" /></span>
+                    <span><span class="max-sm:hidden">Just like</span><span class="sm:hidden">Like</span> Zoom or Meet, but better and cheaper</span>
+                    <x-lucide-arrow-right class="size-4 shrink-0 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
                 </a>
                 <h1 class="mt-7 text-[2.6rem] leading-[1.04] heading-display motion-safe:animate-fade-up motion-safe:[animation-delay:90ms] text-balance text-ink-900 sm:text-6xl lg:text-7xl">
                     Don’t create a meeting.
