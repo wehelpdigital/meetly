@@ -26,8 +26,8 @@
 @theme {
     --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
-    /* the wordmark only (x-brand.logo): LEMON MILK has capitals alone, so it never sets sentences */
-    --font-logo: 'Lemon Milk', 'Outfit', ui-sans-serif, system-ui, sans-serif;
+    /* the brand font: the wordmark (x-brand.logo) and the website's big headings (.heading-display); one weight (400) */
+    --font-logo: 'Salted Lemons', 'Outfit', ui-sans-serif, system-ui, sans-serif;
 
     --color-cream: #fffdf5;
 
@@ -228,17 +228,16 @@
     .live-dot {
         @apply inline-block size-2 animate-pulse-dot rounded-full bg-accent-500;
     }
-    /*
-     * The website's big headings (hero, page and section titles): LEMON MILK, the wordmark's font, which writes in
-     * capitals. Its capitals are tall (0.787 of the size), so font-size-adjust brings them to 0.6 of the size the
-     * heading's text-* class sets, the stand-in font's too while LEMON MILK loads.
-     */
+    /* The website's big headings (hero, page and section titles): SALTED LEMONS, the wordmark's font. It comes in one
+       weight that is already heavy, so 400 (a bolder one would be faked); its letters are about Outfit's size.
+       Its tall letters and long tails (g, y) come close to the next line below 1.2, so text-* sizes take that line height too
+       (through --tw-leading); a leading-* class still wins. */
     .heading-display {
         font-family: var(--font-logo);
-        font-weight: 700;
-        text-transform: uppercase;
+        font-weight: 400;
         letter-spacing: 0;
-        font-size-adjust: cap-height 0.6;
+        --tw-leading: 1.2;
+        line-height: 1.2;
     }
     /* A word marked as with a lemon highlighter (it was a gradient: yellow text would not read on white) */
     .text-gradient {

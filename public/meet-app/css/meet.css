@@ -9,8 +9,8 @@
  * side panel floats over the stage.
  */
 /* the wordmark's font (.mt-logo, the "Made with LemonJuice" mark: .mt-expand-mark and R.drawMeetlyMark), the file the app's own pages use (vite.config.js, x-brand.logo); capitals only */
-@font-face { font-family: "Lemon Milk"; font-style: normal; font-weight: 700; font-display: swap;
-    src: url("../../fonts/lemon-milk/LEMONMILK-Bold.woff2") format("woff2"), url("../../fonts/lemon-milk/LEMONMILK-Bold.woff") format("woff"); }
+@font-face { font-family: "Salted Lemons"; font-style: normal; font-weight: 400; font-display: swap;
+    src: url("../../fonts/salted-lemons/SaltedLemons-Regular.woff2") format("woff2"), url("../../fonts/salted-lemons/SaltedLemons-Regular.woff") format("woff"); }
 :root {
     --mt-bg: #0e0f0a;
     --mt-ink: #15160f;
@@ -227,7 +227,7 @@ body.modal-open { overflow: hidden; }
 /* ---------- before joining ---------- */
 .mt-pre { height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 18px 16px 28px; }
 .mt-pre-top { width: min(1080px, 100%); display: flex; align-items: center; justify-content: space-between; margin-bottom: auto; padding-bottom: 18px; }
-.mt-logo { display: inline-flex; align-items: center; gap: 9px; color: #fff; text-decoration: none; font-family: "Lemon Milk", "Outfit", system-ui, sans-serif; font-weight: 700; font-size: 18px; text-transform: uppercase; white-space: nowrap; }
+.mt-logo { display: inline-flex; align-items: center; gap: 9px; color: #fff; text-decoration: none; font-family: "Salted Lemons", "Outfit", system-ui, sans-serif; font-weight: 400; font-size: 21px; white-space: nowrap; }
 .mt-logo em { font-style: normal; color: #7cd391; }
 .mt-logo svg { width: 32px; height: 32px; }
 .mt-pre-card { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 36px; width: min(1080px, 100%); align-items: center; margin-bottom: auto; }

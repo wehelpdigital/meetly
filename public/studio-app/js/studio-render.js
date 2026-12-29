@@ -2909,7 +2909,7 @@
     R.drawMeetlyMark = function (g, W, H, lift) {
         const u = Math.min(W, H);
         const px = u * 0.024, m = u * 0.03;
-        const label = 'MADE WITH LEMONJUICE';
+        const label = 'Made with LemonJuice';
         R.markFontReady();
         g.save();
         g.setTransform(1, 0, 0, 1, 0, 0);
@@ -2920,9 +2920,8 @@
         g.shadowOffsetX = g.shadowOffsetY = 0;
         g.setLineDash([]);
         if ('letterSpacing' in g) g.letterSpacing = '0px';
-        // the capitals at 0.85 of the old size, as the logo draws them (x-brand.logo)
-        const fs = px * 0.85;
-        g.font = font(700, fs, MARK_FONT);
+        const fs = px;
+        g.font = font(400, fs, MARK_FONT);
         const tw = g.measureText(label).width;
         const ic = px * 1.35, pad = px * 0.55;
         const bw = pad + ic + px * 0.5 + tw + pad * 1.2, bh = ic + pad * 1.1;
@@ -2931,15 +2930,15 @@
         g.fillStyle = 'rgba(28,29,22,.72)';
         roundRect(g, x, y, bw, bh, bh / 2);
         g.fill();
-        // the mark: a leaf-green squircle with a lemon slice, in its own 64-unit box
+        // the mark: a lemon-yellow squircle with a darker lemon slice, in its own 64-unit box
         const ix = x + pad, iy = y + (bh - ic) / 2;
         g.save();
         g.translate(ix, iy);
         g.scale(ic / 64, ic / 64);
         const gr = g.createLinearGradient(8, 4, 56, 60);
-        gr.addColorStop(0, '#51CF66');
-        gr.addColorStop(0.5, '#37B24D');
-        gr.addColorStop(1, '#2F9E44');
+        gr.addColorStop(0, '#FFE45C');
+        gr.addColorStop(0.6, '#FFD43B');
+        gr.addColorStop(1, '#FCC419');
         g.fillStyle = gr;
         roundRect(g, 0, 0, 64, 64, 18);
         g.fill();
@@ -2949,9 +2948,9 @@
             g.arc(32, 32, r, 0, Math.PI * 2);
             g.fill();
         };
-        disc(22, '#FCC419');
-        disc(19.8, '#FFFDF0');
-        disc(16.4, '#FFE066');
+        disc(21.5, '#E67700');
+        disc(19.5, '#FFFDF0');
+        disc(16.2, '#FAB005');
         g.strokeStyle = '#FFFDF0';
         g.lineWidth = 2.7;
         g.lineCap = 'round';
@@ -2965,18 +2964,19 @@
         g.restore();
         g.fillStyle = '#ffffff';
         g.textAlign = 'left';
-        // capitals only: centred on their own height (LEMON MILK's capitals are 0.787 of the size)
+        // centred on the letters as drawn: SALTED LEMONS' capitals reach 0.728 above the baseline and its letters
+        // sit 0.2 below it, so their middle is 0.264 above the baseline
         g.textBaseline = 'alphabetic';
-        g.fillText(label, ix + ic + px * 0.5, y + bh / 2 + fs * 0.787 / 2);
+        g.fillText(label, ix + ic + px * 0.5, y + bh / 2 + fs * 0.264);
         g.restore();
     };
 
     /**
-     * The mark's words: LEMON MILK Bold (capitals only), the font of the
+     * The mark's words: SALTED LEMONS (one weight, 400), the font of the
      * LemonJuice.io wordmark. Its @font-face is the page's (meet.css,
-     * studio-editor.css; the files are public/fonts/lemon-milk).
+     * studio-editor.css; the files are public/fonts/salted-lemons).
      */
-    const MARK_FONT = 'Lemon Milk';
+    const MARK_FONT = 'Salted Lemons';
     let markFont = null;
     /**
      * Loads the mark's font, once: a canvas draws a font only once it has
@@ -2986,7 +2986,7 @@
     R.markFontReady = function () {
         if (!markFont) {
             markFont = typeof document !== 'undefined' && document.fonts && document.fonts.load
-                ? document.fonts.load(font(700, 40, MARK_FONT), 'MADE WITH LEMONJUICE').catch(() => null)
+                ? document.fonts.load(font(400, 40, MARK_FONT), 'Made with LemonJuice').catch(() => null)
                 : Promise.resolve();
         }
         return markFont;

@@ -8,7 +8,7 @@
         <div aria-hidden="true" class="absolute -top-32 -left-24 -z-10 size-[28rem] rounded-full bg-lemon-200/80 blur-3xl"></div>
         <x-brand.slice class="absolute -right-16 -bottom-20 -z-10 size-64 rotate-12 opacity-90 sm:size-80" />
         <x-brand.slice class="absolute -top-14 -left-14 -z-10 hidden size-40 -rotate-12 opacity-70 sm:block" />
-        <x-brand.mark size="size-14" class="mx-auto drop-shadow-[0_10px_24px_rgb(31_112_50/0.35)]" />
+        <x-brand.mark size="size-14" class="mx-auto drop-shadow-[0_10px_24px_rgb(122_83_0/0.35)]" />
         <h2 class="mx-auto mt-6 max-w-2xl text-3xl leading-tight heading-display text-balance text-ink-950 sm:text-5xl">{{ $title }}</h2>
         <p class="mx-auto mt-4 max-w-xl text-base leading-7 text-ink-800 sm:text-lg">{{ $lead }}</p>
         <div class="mt-9 flex flex-col justify-center gap-3 sm:flex-row">

@@ -66,7 +66,7 @@
 .mt-expand-mark {
     position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 1; pointer-events: none;
     display: flex; align-items: center; gap: 7px; padding: 5px 12px 5px 6px; border-radius: 999px;
-    background: rgba(21, 22, 15, .72); color: #fff; font: 700 11px/1 "Lemon Milk", "Outfit", "Segoe UI", Arial, sans-serif; text-transform: uppercase; opacity: .88;
+    background: rgba(21, 22, 15, .72); color: #fff; font: 400 14px/1 "Salted Lemons", "Outfit", "Segoe UI", Arial, sans-serif; opacity: .88;
 }
 .mt-expand-mark svg { width: 22px; height: 22px; flex: none; }
 .mt-expand-mark[hidden] { display: none; }
