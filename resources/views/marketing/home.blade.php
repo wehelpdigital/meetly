@@ -17,7 +17,7 @@
     <section class="relative isolate overflow-hidden">
         <div aria-hidden="true" class="absolute inset-0 -z-20 bg-gradient-to-b from-lemon-100/70 via-cream to-cream"></div>
         <x-brand.slice class="absolute -top-24 -left-28 -z-10 size-72 rotate-12 opacity-90 motion-safe:animate-lemon sm:size-96 lg:-left-20" />
-        <x-brand.slice class="absolute top-56 -right-24 -z-10 hidden size-56 -rotate-12 opacity-80 motion-safe:animate-lemon motion-safe:[animation-direction:reverse] motion-safe:[animation-duration:120s,11s] md:block lg:size-72" />
+        <x-brand.slice class="absolute top-56 -right-24 -z-10 hidden size-56 -rotate-12 opacity-80 motion-safe:animate-lemon motion-safe:[animation-direction:reverse] motion-safe:[animation-duration:55s,11s] md:block lg:size-72" />
         <div aria-hidden="true" class="absolute inset-0 -z-10 bg-[radial-gradient(rgb(201_138_0/0.14)_1px,transparent_1px)] [mask-image:linear-gradient(to_bottom,black_20%,transparent_70%)] bg-[size:22px_22px]"></div>
         <div aria-hidden="true" class="absolute -top-40 left-1/2 -z-10 h-[36rem] w-[64rem] -translate-x-1/2 rounded-full bg-gradient-to-tr from-lemon-300/50 via-lemon-100/60 to-brand-100/50 blur-3xl"></div>
 

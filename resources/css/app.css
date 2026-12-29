@@ -89,8 +89,8 @@
     --animate-float: float 6s ease-in-out infinite;
     --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
     --animate-fade-up: fade-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-    /* the website's big lemon slices: a slow turn (90 s a round) and a gentle bob; they keep their own tilt (rotate-*) */
-    --animate-lemon: lemon-spin 90s linear infinite, lemon-bob 9s ease-in-out infinite;
+    /* the website's big lemon slices: a steady turn (40 s a round) and a gentle bob; they keep their own tilt (rotate-*) */
+    --animate-lemon: lemon-spin 40s linear infinite, lemon-bob 9s ease-in-out infinite;
 
     @keyframes float {
         0%,
