@@ -29,7 +29,7 @@
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <x-admin.stat label="Accounts" :value="number_format($stats['users'])" :hint="'+' . number_format($stats['new7']) . ' this week · +' . number_format($stats['new30']) . ' in 30 days'" icon="users" :href="route('admin.clients.index')" />
             <x-admin.stat label="Paying subscribers" :value="number_format($stats['paying'])" hint="Paid plan running now" icon="crown" tone="accent" :href="route('admin.subscriptions')" />
-            <x-admin.stat label="Live rooms now" :value="number_format($liveRooms->count())" :hint="number_format($present->sum()) . ' people in them'" icon="radio" tone="green" />
+            <x-admin.stat label="Live rooms now" :value="number_format($liveRooms->count())" :hint="number_format($present->sum()) . ' people in them'" icon="radio" tone="success" />
             <x-admin.stat label="Admins" :value="number_format($stats['admins'])" hint="Can open this area" icon="shield-check" tone="ink" :href="route('admin.admins.index')" />
         </div>
     </section>
@@ -39,7 +39,7 @@
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <x-admin.stat label="Revenue this month" :value="Plans::money($stats['revenueThisMonth'])"
                 :hint="'Last month ' . Plans::money($stats['revenueLastMonth']) . ($change !== null ? ' · ' . ($change >= 0 ? '+' : '') . $change . '%' : '')"
-                :icon="$change !== null && $change < 0 ? 'trending-down' : 'trending-up'" tone="green" :href="route('admin.sales')" />
+                :icon="$change !== null && $change < 0 ? 'trending-down' : 'trending-up'" tone="success" :href="route('admin.sales')" />
             <x-admin.stat label="Webinar time sold this month" :value="Plans::minutesLabel($stats['minutesSold'])" hint="From paid checkouts" icon="hourglass" tone="amber" />
             <x-admin.stat label="Webinar time used this month" :value="Plans::minutesLabel($stats['minutesUsed'])" hint="On air, with an audience inside LemonJuice" icon="activity" />
             <x-admin.stat label="Webinar time not used yet" :value="Plans::minutesLabel($stats['minutesLeft'])" hint="Sold or given, still valid" icon="wallet" tone="ink" />

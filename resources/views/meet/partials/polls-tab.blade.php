@@ -52,7 +52,7 @@
                     <p class="text-sm font-semibold text-ink-800">The right answer<span x-show="draft.multi">s</span></p>
                     <div class="mt-2 flex flex-wrap gap-2">
                         <template x-for="row in lines()" :key="row.i + row.text">
-                            <label class="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-ink-200" :class="draft.correct.includes(row.i) ? 'ring-2 ring-emerald-500 text-emerald-800' : ''">
+                            <label class="flex cursor-pointer items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-ink-200" :class="draft.correct.includes(row.i) ? 'ring-2 ring-brand-500 text-brand-800' : ''">
                                 <input :type="draft.multi ? 'checkbox' : 'radio'" name="correct[]" :value="row.i" class="border-ink-300" :checked="draft.correct.includes(row.i)" x-on:change="pick(row.i, $event.target.checked)">
                                 <span x-text="row.text"></span>
                             </label>
@@ -87,7 +87,7 @@
                                 </p>
                                 <p class="mt-1 text-xs text-ink-600">
                                     @foreach ($poll['options'] as $i => $option)
-                                        <span class="mr-2 inline-flex items-center gap-1 {{ $poll['quiz'] && in_array($i, (array) $poll['correct'], true) ? 'font-semibold text-emerald-700' : '' }}">@if ($poll['quiz'] && in_array($i, (array) $poll['correct'], true))<x-lucide-check class="size-3" />@endif{{ $option }}</span>
+                                        <span class="mr-2 inline-flex items-center gap-1 {{ $poll['quiz'] && in_array($i, (array) $poll['correct'], true) ? 'font-semibold text-brand-700' : '' }}">@if ($poll['quiz'] && in_array($i, (array) $poll['correct'], true))<x-lucide-check class="size-3" />@endif{{ $option }}</span>
                                     @endforeach
                                 </p>
                             </div>
@@ -135,10 +135,10 @@
                                 @php($right = $poll['quiz'] && in_array($i, (array) $poll['correct'], true))
                                 <div>
                                     <div class="flex items-center justify-between gap-3 text-sm">
-                                        <span class="inline-flex items-center gap-1.5 {{ $right ? 'font-semibold text-emerald-700' : 'text-ink-800' }}">@if ($right)<x-lucide-check class="size-3.5" />@endif{{ $option }}</span>
+                                        <span class="inline-flex items-center gap-1.5 {{ $right ? 'font-semibold text-brand-700' : 'text-ink-800' }}">@if ($right)<x-lucide-check class="size-3.5" />@endif{{ $option }}</span>
                                         <span class="shrink-0 text-xs font-semibold text-ink-600">{{ $n }} · {{ $poll['voters'] > 0 ? round($n / $poll['voters'] * 100) : 0 }}%</span>
                                     </div>
-                                    <div class="mt-1 h-2 overflow-hidden rounded-full bg-ink-100"><div class="h-full rounded-full {{ $right ? 'bg-emerald-500' : 'bg-brand-500' }}" style="width: {{ round($n / $most * 100) }}%"></div></div>
+                                    <div class="mt-1 h-2 overflow-hidden rounded-full bg-ink-100"><div class="h-full rounded-full {{ $right ? 'bg-brand-700' : 'bg-brand-400' }}" style="width: {{ round($n / $most * 100) }}%"></div></div>
                                 </div>
                             @endforeach
                         </div>

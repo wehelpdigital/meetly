@@ -88,7 +88,7 @@ body.mt-watching #mtStage { display: none; }
 
 /* The time left: webinar time, or the month's free minutes (hosts) */
 .mt-timeleft { text-decoration: none; }
-.mt-timeleft i { color: var(--mt-ok, #2fd4a0); }
+.mt-timeleft i { color: var(--mt-ok, #fb9a2c); }
 .mt-timeleft.is-low { border-color: rgba(255, 181, 71, .5); background: rgba(255, 181, 71, .14); color: #ffe1b0; }
 .mt-timeleft.is-low i { color: var(--mt-warn, #ffb547); }
 .mt-timeleft.is-out { border-color: rgba(255, 92, 77, .6); background: rgba(255, 92, 77, .18); color: #ffc7c0; }

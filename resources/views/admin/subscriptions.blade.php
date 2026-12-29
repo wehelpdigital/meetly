@@ -43,7 +43,7 @@
                                         <td class="px-3 py-3 font-semibold text-ink-800">{{ Plans::get($sub->plan)['name'] }}</td>
                                         <td class="px-3 py-3 text-ink-600">{{ $sub->starts_at->format('M j, Y') }}</td>
                                         <td class="px-3 py-3 text-ink-600">{{ $sub->ends_at?->format('M j, Y') ?? '—' }}</td>
-                                        <td class="px-3 py-3"><x-ui.badge :color="$sub->source === 'payment' ? 'green' : 'brand'">{{ $sub->source === 'payment' ? 'Paid' : 'Support' }}</x-ui.badge></td>
+                                        <td class="px-3 py-3"><x-ui.badge :color="$sub->source === 'payment' ? 'success' : 'brand'">{{ $sub->source === 'payment' ? 'Paid' : 'Support' }}</x-ui.badge></td>
                                         <td class="px-6 py-3 text-ink-600">{{ $sub->note }}</td>
                                     </tr>
                                 @endforeach
@@ -62,7 +62,7 @@
                                     </div>
                                     <div class="flex items-center gap-3 text-sm">
                                         <span class="font-semibold text-ink-800">{{ Plans::get($client->plan)['name'] }}</span>
-                                        <x-ui.badge :color="$ends->isPast() ? 'gray' : ($ends->lt(now()->addDays(7)) ? 'amber' : 'green')">
+                                        <x-ui.badge :color="$ends->isPast() ? 'gray' : ($ends->lt(now()->addDays(7)) ? 'amber' : 'success')">
                                             {{ $ends->isPast() ? 'Ended ' . $ends->format('M j, Y') : 'Until ' . $ends->format('M j, Y') }}
                                         </x-ui.badge>
                                     </div>

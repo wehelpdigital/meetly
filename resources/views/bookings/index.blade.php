@@ -101,7 +101,7 @@
                         @elseif ($suspended)
                             <x-ui.badge color="amber">Paused</x-ui.badge>
                         @else
-                            <x-ui.badge color="green">{{ (int) ($counts[$page->id] ?? 0) }} upcoming</x-ui.badge>
+                            <x-ui.badge color="success">{{ (int) ($counts[$page->id] ?? 0) }} upcoming</x-ui.badge>
                         @endif
                     </div>
                     <p class="mt-2 truncate font-mono text-xs text-ink-500">{{ $page->publicUrl() }}</p>

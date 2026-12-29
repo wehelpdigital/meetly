@@ -88,7 +88,7 @@
             </div>
             <div class="inline-flex items-center rounded-2xl bg-white p-1 shadow-soft ring-1 ring-ink-100" role="group" aria-label="Billing period">
                 <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="!yearly ? 'bg-ink-900 text-white' : 'text-ink-600 hover:text-ink-900'" x-on:click="yearly = false">Monthly</button>
-                <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="yearly ? 'bg-ink-900 text-white' : 'text-ink-600 hover:text-ink-900'" x-on:click="yearly = true">Yearly <span class="ml-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">2 months free</span></button>
+                <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold transition" :class="yearly ? 'bg-ink-900 text-white' : 'text-ink-600 hover:text-ink-900'" x-on:click="yearly = true">Yearly <span class="ml-1 rounded-full bg-brand-100 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">2 months free</span></button>
             </div>
         </div>
 
@@ -129,14 +129,14 @@
                             'Webinars for up to ' . $pricing['maxPeople'] . ' people with webinar time',
                             ...($plan['price'] > 0 ? ['Live streaming to Facebook, YouTube, TikTok and more, products on screen, and pre-recorded webinars'] : []),
                         ] as $line)
-                            <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ $line }}</span></li>
+                            <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-brand-600" /> <span>{{ $line }}</span></li>
                         @endforeach
-                        <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage for your library</span></li>
+                        <li class="flex gap-2"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-brand-600" /> <span>{{ Plans::storageLabel($plan['storageMb']) }} storage for your library</span></li>
                         <li class="flex gap-2">
                             @if ($plan['watermark'])
                                 <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-400" /> <span class="text-ink-500">Meetings, recordings and edited videos show a small LemonJuice mark (webinars on webinar time don’t)</span>
                             @else
-                                <x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-600" /> <span>No LemonJuice mark on meetings, recordings, edited videos or live streams</span>
+                                <x-lucide-check class="mt-0.5 size-4 shrink-0 text-brand-600" /> <span>No LemonJuice mark on meetings, recordings, edited videos or live streams</span>
                             @endif
                         </li>
                     </ul>
@@ -318,7 +318,7 @@
                 </li>
                 @if ($bankOn)
                     <li class="flex gap-3">
-                        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white" aria-hidden="true"><x-lucide-landmark class="size-5" /></span>
+                        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-600 text-white" aria-hidden="true"><x-lucide-landmark class="size-5" /></span>
                         <div>
                             <p class="font-semibold text-ink-900">Bank transfer</p>
                             <p class="text-ink-600">Send the amount from your bank app (InstaPay or PESONet), then upload a screenshot of the transfer and its reference number. We check it the same way.</p>

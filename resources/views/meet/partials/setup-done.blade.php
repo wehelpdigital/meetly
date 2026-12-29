@@ -4,7 +4,7 @@
 @if (array_key_last($setup) === $here && ($frame ?? null))
     <x-ui.card data-setup-done>
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><x-lucide-party-popper class="size-5" /></span>
+            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><x-lucide-party-popper class="size-5" /></span>
             <div class="min-w-0 flex-1">
                 <h2 class="text-base font-bold text-ink-900">All set</h2>
                 <p class="mt-0.5 text-sm text-ink-600">{{ $room->isRecordedWebinar() ? 'It plays by itself at its time. ' : '' }}Send its link to your guests. You can open any step again from the start screen.</p>
@@ -19,7 +19,7 @@
     @php($playsByItself = $room->isRecordedWebinar())
     <x-ui.card data-setup-done>
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><x-lucide-party-popper class="size-5" /></span>
+            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><x-lucide-party-popper class="size-5" /></span>
             <div class="min-w-0 flex-1">
                 <h2 class="text-base font-bold text-ink-900">All set</h2>
                 <p class="mt-0.5 text-sm text-ink-600">{{ $playsByItself ? 'It plays by itself at its time. ' : '' }}Send its link to your guests. You can come back and change any step until it starts, and after.</p>

@@ -3,7 +3,7 @@
     $tones = [
         'brand' => 'bg-brand-50 text-brand-600 ring-brand-100',
         'accent' => 'bg-accent-50 text-accent-600 ring-accent-100',
-        'green' => 'bg-emerald-50 text-emerald-600 ring-emerald-100',
+        'success' => 'bg-brand-50 text-brand-600 ring-brand-100',
         'amber' => 'bg-amber-50 text-amber-700 ring-amber-200',
         'ink' => 'bg-ink-100 text-ink-700 ring-ink-200',
     ];

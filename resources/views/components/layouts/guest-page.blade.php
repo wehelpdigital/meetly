@@ -10,7 +10,7 @@
     // there; on the dark card the light colour reads and a dark one is lightened.
     $brandText = $primaryInk === '#FFFFFF' ? $primary : '#1C1D16';
     $brandTextDark = $primaryInk === '#FFFFFF' ? 'color-mix(in oklab, ' . $primary . ' 45%, #fff)' : $primary;
-    $vars = '--brand: ' . $primary . '; --brand-ink: ' . $primaryInk . '; --brand-accent: ' . ($brand['accent'] ?? '#2F9E44') . '; --brand-accent-ink: ' . ($brand['accentInk'] ?? '#FFFFFF') . '; --brand-text: ' . $brandText . '; --brand-text-dark: ' . $brandTextDark . ';';
+    $vars = '--brand: ' . $primary . '; --brand-ink: ' . $primaryInk . '; --brand-accent: ' . ($brand['accent'] ?? '#E67700') . '; --brand-accent-ink: ' . ($brand['accentInk'] ?? '#FFFFFF') . '; --brand-text: ' . $brandText . '; --brand-text-dark: ' . $brandTextDark . ';';
     $onDark = in_array($style, ['dark', 'brand'], true);
     $page = match ($style) {
         'dark' => 'bg-ink-950',

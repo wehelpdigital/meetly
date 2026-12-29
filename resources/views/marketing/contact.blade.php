@@ -16,7 +16,7 @@
                 <p class="mt-1 text-sm text-ink-500">All fields are required.</p>
 
                 @if (session('status') || session('success'))
-                    <div class="mt-6 flex items-start gap-3 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800 ring-1 ring-emerald-200" role="status">
+                    <div class="mt-6 flex items-start gap-3 rounded-2xl bg-brand-50 p-4 text-sm text-brand-800 ring-1 ring-brand-200" role="status">
                         <x-lucide-circle-check class="mt-0.5 size-5 shrink-0" />
                         <p>{{ session('status') ?? session('success') }}</p>
                     </div>

@@ -33,9 +33,9 @@ final class MeetThemes
     /** @return array<int, array> */
     public static function forOwner(?User $owner): array
     {
-        $brand = $owner ? $owner->brandSettings() : ['name' => 'LemonJuice', 'primary' => '#FFD43B', 'accent' => '#2F9E44', 'logoPath' => null];
+        $brand = $owner ? $owner->brandSettings() : ['name' => 'LemonJuice', 'primary' => '#FFD43B', 'accent' => '#E67700', 'logoPath' => null];
         $primary = self::hex($brand['primary'] ?? null, '#FFD43B');
-        $accent = self::hex($brand['accent'] ?? null, '#2F9E44');
+        $accent = self::hex($brand['accent'] ?? null, '#E67700');
         $logo = MediaStorage::assetUrl($brand['logoPath'] ?? null);
 
         return [
@@ -44,8 +44,8 @@ final class MeetThemes
                 'label' => $accent, 'labelText' => JoinBrand::inkOn($accent), 'stroke' => '#1c1d16',
             ], 'Plus Jakarta Sans', 'Plus Jakarta Sans', 26, ['card' => 'glass', 'emoji' => '✨', 'shadow' => true, 'cardOpacity' => 0.96, 'showLogo' => (bool) $logo], $logo),
             self::theme(2, 'meetly', 'LemonJuice', [
-                'primary' => '#FFD43B', 'accent' => '#2F9E44', 'text' => '#1c1d16', 'card' => '#ffffff', 'cardText' => '#1c1d16',
-                'label' => '#2F9E44', 'labelText' => '#ffffff', 'stroke' => '#1c1d16',
+                'primary' => '#FFD43B', 'accent' => '#E67700', 'text' => '#1c1d16', 'card' => '#ffffff', 'cardText' => '#1c1d16',
+                'label' => '#B35800', 'labelText' => '#ffffff', 'stroke' => '#1c1d16',
             ], 'Plus Jakarta Sans', 'Inter', 24, ['card' => 'pro', 'emoji' => '🍋', 'shadow' => true, 'cardOpacity' => 1]),
             self::theme(3, 'midnight', 'Midnight', [
                 'primary' => '#1f2240', 'accent' => '#22d3ee', 'text' => '#ffffff', 'card' => '#0f1024', 'cardText' => '#ffffff',

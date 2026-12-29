@@ -27,8 +27,8 @@
     <x-ui.badge color="brand"><x-lucide-clipboard-list class="size-3" /> Join form</x-ui.badge>
 @endif
 @if ($room['booked'] ?? false)
-    <x-ui.badge color="green"><x-lucide-calendar-check class="size-3" /> Booked</x-ui.badge>
+    <x-ui.badge color="success"><x-lucide-calendar-check class="size-3" /> Booked</x-ui.badge>
 @endif
 @if ($room['recordings'] > 0)
-    <a href="{{ route('recordings.index') }}" class="badge bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100 hover:bg-emerald-100"><x-lucide-clapperboard class="size-3" /> {{ $room['recordings'] }} {{ \Illuminate\Support\Str::plural('recording', $room['recordings']) }}</a>
+    <a href="{{ route('recordings.index') }}" class="badge bg-brand-50 text-brand-700 ring-1 ring-brand-100 hover:bg-brand-100"><x-lucide-clapperboard class="size-3" /> {{ $room['recordings'] }} {{ \Illuminate\Support\Str::plural('recording', $room['recordings']) }}</a>
 @endif

@@ -21,7 +21,7 @@
     <main class="container-page flex flex-1 items-center py-12">
         <div class="relative mx-auto max-w-xl text-center">
             <div class="pointer-events-none absolute -top-24 left-1/2 -z-10 size-72 -translate-x-1/2 rounded-full bg-lemon-300/60 blur-3xl dark:bg-lemon-300/15"></div>
-            <p class="text-7xl font-extrabold tracking-tight sm:text-8xl"><span class="text-gradient">{{ $code }}</span></p>
+            <p class="text-7xl font-extrabold tracking-tight sm:text-8xl"><span class="text-zest">{{ $code }}</span></p>
             <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">{{ $title }}</h1>
             <p class="mt-3 text-ink-600">{{ $message }}</p>
             <div class="mt-8 flex flex-wrap justify-center gap-3">

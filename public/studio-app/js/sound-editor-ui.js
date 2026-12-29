@@ -349,7 +349,7 @@
         g.fillStyle = '#1a1b14';
         g.fillRect(0, 0, W, 30);
         if (S.hasRange()) {
-            g.fillStyle = st.loop ? 'rgba(52,211,153,.28)' : 'rgba(255,224,102,.22)';
+            g.fillStyle = st.loop ? 'rgba(251,154,44,.30)' : 'rgba(255,224,102,.22)';
             g.fillRect(X(st.sel.a), 0, X(st.sel.b) - X(st.sel.a), 30);
         }
         const step = tickStep(), minor = step / (String(step)[0] === '2' ? 4 : 5);
@@ -492,7 +492,7 @@
                 const i = tracks.findIndex((t) => t.id === id);
                 if (i < 0) return;
                 const y = i * TH - sy;
-                g.fillStyle = st.loop ? 'rgba(52,211,153,.16)' : 'rgba(255,224,102,.14)';
+                g.fillStyle = st.loop ? 'rgba(251,154,44,.18)' : 'rgba(255,224,102,.14)';
                 g.fillRect(xa, y, xb - xa, TH - 1);
             });
         }

@@ -9,7 +9,7 @@
  *     tints and its dark shades (700–950, used for text on those tints) become light ones. The bright middle
  *     (300–600: buttons, dots, icons) stays.
  *   - bg-white and its see-through steps read --lj-white: white, or the dark surface in the dark look.
- *   - Parts that are dark or strongly coloured on purpose (the app's side menu, dark sections, lemon and green
+ *   - Parts that are dark or strongly coloured on purpose (the app's side menu, dark sections, lemon and zest
  *     buttons, badges on solid colours) get the light values back, so their text stays as designed: any element
  *     with one of the RESTORE classes below, or class "stay-dark". "stay-light" does the same for a part that must
  *     stay light in both looks (a preview of a light guest page).
@@ -53,7 +53,7 @@ const INK = {
 };
 
 /** palettes the views use (others keep their light values) */
-const PALETTES = ['lemon', 'brand', 'accent', 'red', 'amber', 'emerald', 'green', 'yellow', 'orange', 'sky', 'blue', 'pink', 'gray'];
+const PALETTES = ['lemon', 'brand', 'accent', 'red', 'amber', 'green', 'yellow', 'orange', 'sky', 'blue', 'pink', 'gray'];
 const TINT = { 50: 13, 100: 19, 200: 30 };
 const LIGHTEN = { 700: '300', 800: '200', 900: '100', 950: '50' };
 /** text in these shades reads poorly on dark: it takes the 400 shade */
@@ -61,12 +61,12 @@ const TEXT_LIFT = ['600'];
 
 /** Elements whose own colours are dark or strong on purpose: their part of the page keeps the light values. */
 const RESTORE = [
-    'stay-dark', 'stay-light', 'btn-primary', 'btn-leaf', 'btn-accent', 'btn-dark', 'btn-danger',
+    'stay-dark', 'stay-light', 'btn-primary', 'btn-zest', 'btn-accent', 'btn-dark', 'btn-danger',
     'bg-ink-950', 'bg-ink-900', 'bg-ink-800', 'bg-gray-900', 'bg-gray-800', 'bg-gray-700', 'bg-black',
     'bg-lemon-300', 'bg-lemon-400', 'bg-lemon-500',
     'bg-brand-500', 'bg-brand-600', 'bg-brand-700', 'bg-brand-800', 'bg-brand-900',
     'bg-accent-400', 'bg-accent-500', 'bg-accent-600',
-    'bg-red-500', 'bg-red-600', 'bg-red-700', 'bg-emerald-500', 'bg-emerald-600',
+    'bg-red-500', 'bg-red-600', 'bg-red-700', 'bg-sky-600',
     'bg-amber-400', 'bg-amber-500', 'bg-yellow-300', 'bg-pink-500',
     'from-brand-500', 'from-brand-600', 'from-brand-700', 'from-brand-800', 'from-brand-900', 'from-accent-500', 'from-accent-700', 'from-lemon-300', 'from-lemon-400', 'from-ink-800',
 ];

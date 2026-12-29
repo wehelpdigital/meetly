@@ -139,7 +139,7 @@
                                 <td class="max-w-52 px-5 py-3">
                                     @if ($c->email)
                                         <span class="block truncate">{{ $c->email }}</span>
-                                        <span class="text-xs {{ $c->emailed_at ? 'text-emerald-700' : 'text-ink-500' }}">{{ $c->emailed_at ? 'Sent ' . $c->emailed_at->timezone(\App\Support\MeetTime::HOME)->format('M j, g:i A') : 'Not sent' }}</span>
+                                        <span class="text-xs {{ $c->emailed_at ? 'text-brand-700' : 'text-ink-500' }}">{{ $c->emailed_at ? 'Sent ' . $c->emailed_at->timezone(\App\Support\MeetTime::HOME)->format('M j, g:i A') : 'Not sent' }}</span>
                                     @else
                                         <span class="text-xs text-ink-500">No e-mail</span>
                                     @endif

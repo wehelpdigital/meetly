@@ -64,7 +64,7 @@
                     <div class="mt-2 flex flex-wrap gap-2">
                         <button type="button" class="btn btn-light btn-sm" x-on:click="add('product')" :disabled="!products.length || cues.length >= max" :title="products.length ? '' : 'Add a product first'" data-add="product"><x-lucide-shopping-bag class="size-3.5 text-brand-600" /> Product</button>
                         <button type="button" class="btn btn-light btn-sm" x-on:click="add('cta')" :disabled="cues.length >= max" data-add="cta"><x-lucide-megaphone class="size-3.5 text-accent-600" /> Call to action</button>
-                        <button type="button" class="btn btn-light btn-sm" x-on:click="add('comment')" :disabled="cues.length >= max" data-add="comment"><x-lucide-message-square-quote class="size-3.5 text-emerald-600" /> Comment</button>
+                        <button type="button" class="btn btn-light btn-sm" x-on:click="add('comment')" :disabled="cues.length >= max" data-add="comment"><x-lucide-message-square-quote class="size-3.5 text-brand-600" /> Comment</button>
                         <button type="button" class="btn btn-light btn-sm" x-on:click="add('banner')" :disabled="cues.length >= max" data-add="banner"><x-lucide-panel-bottom class="size-3.5 text-amber-600" /> Banner</button>
                     </div>
                     <p class="mt-2 text-xs text-ink-500" x-show="!products.length">No products yet: <a href="{{ $autopilot['productsPage'] }}" class="font-semibold text-brand-700 hover:underline">add one</a> to show it here.</p>
@@ -222,7 +222,7 @@
             pct(sec) {
                 return this.seconds ? Math.max(0, Math.min(100, (sec / this.seconds) * 100)) : 0;
             },
-            kindClass: (k) => ({ product: 'bg-brand-600', cta: 'bg-accent-500', comment: 'bg-emerald-600', banner: 'bg-amber-500' })[k] || 'bg-ink-500',
+            kindClass: (k) => ({ product: 'bg-brand-600', cta: 'bg-accent-500', comment: 'bg-sky-600', banner: 'bg-amber-500' })[k] || 'bg-ink-500',
             label(c) {
                 if (c.k === 'product') {
                     const p = this.products.find((x) => x.id === c.pid);

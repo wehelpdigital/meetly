@@ -52,7 +52,7 @@
             {{-- Paid --}}
             <template x-if="status === 'paid'">
                 <x-ui.card class="text-center">
-                    <div class="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-600"><x-lucide-party-popper class="size-8" /></div>
+                    <div class="mx-auto grid size-16 place-items-center rounded-full bg-brand-100 text-brand-600"><x-lucide-party-popper class="size-8" /></div>
                     <h2 class="mt-4 text-2xl font-extrabold text-ink-900">Payment received — thank you!</h2>
                     <p class="mx-auto mt-2 max-w-md text-ink-600" x-text="applied ? 'It\'s all set on your account. Enjoy LemonJuice!' : 'We\'re adding it to your account now. This takes a few seconds.'"></p>
                     <div class="mt-6 flex flex-wrap justify-center gap-3">
@@ -124,7 +124,7 @@
                                     class="flex items-center gap-3 rounded-2xl p-4 text-left ring-1 transition"
                                     :class="method === 'bank' ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-ink-200 hover:ring-ink-300'"
                                     x-on:click="method = 'bank'" data-pay-bank>
-                                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white" aria-hidden="true"><x-lucide-landmark class="size-5" /></span>
+                                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-600 text-white" aria-hidden="true"><x-lucide-landmark class="size-5" /></span>
                                     <span><span class="block font-bold text-ink-900">Bank transfer</span><span class="block text-xs text-ink-500">InstaPay or PESONet, then upload the receipt</span></span>
                                 </button>
                             @endif
@@ -315,7 +315,7 @@
                     </form>
                 @endif
             </x-ui.card>
-            <div class="mt-4 flex items-center gap-2 px-2 text-xs text-ink-500"><x-lucide-shield-check class="size-4 text-emerald-600" /> No automatic charges. You only pay what you see here.</div>
+            <div class="mt-4 flex items-center gap-2 px-2 text-xs text-ink-500"><x-lucide-shield-check class="size-4 text-brand-600" /> No automatic charges. You only pay what you see here.</div>
         </aside>
     </div>
 
@@ -335,7 +335,7 @@
                 resend: false,
                 timer: null,
                 labels: { pending: 'Waiting for payment', review: 'Being checked', paid: 'Paid', rejected: 'Not accepted', cancelled: 'Cancelled', expired: 'Expired' },
-                colors: { pending: 'bg-brand-50 text-brand-700 ring-brand-200', review: 'bg-amber-50 text-amber-700 ring-amber-200', paid: 'bg-emerald-50 text-emerald-700 ring-emerald-200', rejected: 'bg-red-50 text-red-700 ring-red-200' },
+                colors: { pending: 'bg-lemon-100 text-ink-800 ring-lemon-300', review: 'bg-amber-50 text-amber-700 ring-amber-200', paid: 'bg-brand-50 text-brand-700 ring-brand-200', rejected: 'bg-red-50 text-red-700 ring-red-200' },
                 get label() { return this.status === 'review' && this.data.method === 'paypal' ? 'Waiting for PayPal' : (this.labels[this.status] || this.status); },
                 get badge() { return this.colors[this.status] || 'bg-ink-100 text-ink-600 ring-ink-200'; },
                 init() {

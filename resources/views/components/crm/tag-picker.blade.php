@@ -6,7 +6,7 @@
 @php
     $colorClasses = [
         'lemon' => 'bg-lemon-100 text-lemon-900 ring-lemon-300',
-        'leaf' => 'bg-brand-50 text-brand-800 ring-brand-200',
+        'leaf' => 'bg-green-50 text-green-800 ring-green-200',
         'sky' => 'bg-sky-50 text-sky-800 ring-sky-200',
         'violet' => 'bg-violet-50 text-violet-800 ring-violet-200',
         'rose' => 'bg-rose-50 text-rose-800 ring-rose-200',

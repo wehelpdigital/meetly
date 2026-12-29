@@ -33,7 +33,7 @@
             <x-lucide-arrow-up-right class="absolute top-6 right-6 size-5 text-ink-300 transition group-hover:text-ink-600" aria-hidden="true" />
         </a>
         <form method="GET" action="{{ route('join') }}" class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100">
-            <span class="grid size-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100"><x-lucide-log-in class="size-6" /></span>
+            <span class="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><x-lucide-log-in class="size-6" /></span>
             <label for="join-code" class="mt-5 block text-lg font-bold text-ink-900">Join a meeting</label>
             <div class="mt-2 flex gap-2">
                 <input id="join-code" name="code" class="field" placeholder="Code or link" autocomplete="off" required>
@@ -228,7 +228,7 @@
                         <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">Your plan</p>
                         <p class="mt-1 text-2xl font-extrabold text-ink-900">{{ $plan['name'] }}</p>
                     </div>
-                    <x-ui.badge :color="$plan['key'] === 'free' ? 'gray' : 'green'">{{ $plan['unlimited'] ? 'No limits' : ($plan['key'] === 'free' ? 'Free forever' : 'Active') }}</x-ui.badge>
+                    <x-ui.badge :color="$plan['key'] === 'free' ? 'gray' : 'success'">{{ $plan['unlimited'] ? 'No limits' : ($plan['key'] === 'free' ? 'Free forever' : 'Active') }}</x-ui.badge>
                 </div>
                 @if ($user->planEndsAt())
                     <p class="mt-1 text-sm text-ink-600">Paid until {{ $user->planEndsAt()->format('F j, Y') }}</p>

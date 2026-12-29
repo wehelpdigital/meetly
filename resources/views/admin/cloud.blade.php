@@ -19,7 +19,7 @@
                     <div>
                         <h2 class="flex items-center gap-2 text-lg font-bold text-ink-900">{{ $name }}
                             @if ($app)
-                                <x-ui.badge color="green">On</x-ui.badge>
+                                <x-ui.badge color="success">On</x-ui.badge>
                             @else
                                 <x-ui.badge color="gray">Not set up</x-ui.badge>
                             @endif
@@ -103,7 +103,7 @@
         <x-ui.card id="google-sign-in" class="scroll-mt-24" data-google-sign-in-admin>
             <h2 class="flex items-center gap-2 text-lg font-bold text-ink-900">Sign in with Google
                 @if ($google?->sign_in)
-                    <x-ui.badge color="green">On</x-ui.badge>
+                    <x-ui.badge color="success">On</x-ui.badge>
                 @else
                     <x-ui.badge color="gray">Off</x-ui.badge>
                 @endif

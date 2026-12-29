@@ -216,7 +216,7 @@
                                 <tbody class="divide-y divide-ink-100">
                                     @foreach ($report['sessions'] as $run)
                                         <tr>
-                                            <td class="px-5 py-3 whitespace-nowrap text-ink-800">{{ $run['started'] }} @if ($run['running'])<x-ui.badge color="green">On now</x-ui.badge>@endif</td>
+                                            <td class="px-5 py-3 whitespace-nowrap text-ink-800">{{ $run['started'] }} @if ($run['running'])<x-ui.badge color="success">On now</x-ui.badge>@endif</td>
                                             <td class="px-3 py-3 text-right tabular-nums text-ink-700">{{ number_format($run['minutes']) }}</td>
                                             <td class="px-3 py-3 text-right tabular-nums text-ink-700">{{ number_format($run['peak']) }}</td>
                                             <td class="px-3 py-3 text-right tabular-nums font-semibold text-ink-900">{{ number_format($run['people']) }}</td>
@@ -325,7 +325,7 @@
                                             <td class="px-3 py-3 text-ink-700">{{ $r->email }}</td>
                                             <td class="px-3 py-3 whitespace-nowrap text-ink-600">{{ $r->created_at?->timezone('Asia/Manila')->format('M j, g:i A') }}</td>
                                             <td class="px-3 py-3 whitespace-nowrap">
-                                                @if ($r->joinedAt)<x-ui.badge color="green"><x-lucide-check class="size-3" /> {{ $r->joinedAt->timezone('Asia/Manila')->format('M j, g:i A') }}</x-ui.badge>@else<span class="text-ink-500">Not yet</span>@endif
+                                                @if ($r->joinedAt)<x-ui.badge color="success"><x-lucide-check class="size-3" /> {{ $r->joinedAt->timezone('Asia/Manila')->format('M j, g:i A') }}</x-ui.badge>@else<span class="text-ink-500">Not yet</span>@endif
                                             </td>
                                             <td class="px-3 py-3 text-right">
                                                 <form method="POST" action="{{ route('meetings.registrations.cancel', [$room->id, $r->id]) }}" data-confirm="Take {{ $r->name }} off the list?" data-confirm-body="Their personal link will stop working." data-confirm-ok="Remove">
@@ -793,7 +793,7 @@
                         </form>
                     @endif
                     @if ($webhookLog)
-                        <p class="mt-4 rounded-xl p-3 text-sm ring-1 {{ ($webhookLog['ok'] ?? false) ? 'bg-emerald-50 text-emerald-800 ring-emerald-100' : 'bg-amber-50 text-amber-900 ring-amber-200' }}">
+                        <p class="mt-4 rounded-xl p-3 text-sm ring-1 {{ ($webhookLog['ok'] ?? false) ? 'bg-brand-50 text-brand-800 ring-brand-100' : 'bg-red-50 text-red-800 ring-red-100' }}">
                             Last delivery: <strong>{{ $webhookLog['event'] ?? '' }}</strong>,
                             {{ isset($webhookLog['at']) ? \Illuminate\Support\Carbon::parse($webhookLog['at'])->diffForHumans() : '' }} —
                             {{ ($webhookLog['ok'] ?? false) ? 'answered ' . ($webhookLog['status'] ?? '') : ($webhookLog['error'] ?? 'failed') }}

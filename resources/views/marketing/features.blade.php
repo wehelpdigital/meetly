@@ -16,7 +16,7 @@
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Features" eyebrow="Features"
-        title="Everything you can create, <span class='text-gradient'>in one place</span>"
+        title="Everything you can create, <span class='text-zest'>in one place</span>"
         lead="LemonJuice covers the whole show: the invite and the join form, the live call with a studio, going live, selling on screen, and the video you post after. Watch each part at work below. Nearly all of it is on every plan, {{ $free['name'] }} included; live streaming, products on screen, AI clips, pre-recorded webinars and customer analytics come with {{ $starter['name'] }}.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Start free <x-lucide-arrow-right class="size-5" /></a>
         <a href="{{ route('compare') }}" class="btn btn-lg btn-light"><x-lucide-scale class="size-5 text-brand-600" /> Compare with other apps</a>
@@ -376,7 +376,7 @@
                     <x-marketing.photo src="images/marketing/hybrid-office-meeting.webp" alt="Coworkers around a conference table on a video call with a remote colleague on the wall screen" class="aspect-[4/3] w-full" />
                 </div>
                 <div class="absolute -bottom-6 left-4 flex items-center gap-3 rounded-2xl bg-white p-3 pr-5 shadow-lift ring-1 ring-ink-100 sm:left-8">
-                    <span class="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600"><x-lucide-door-open class="size-5" /></span>
+                    <span class="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-600"><x-lucide-door-open class="size-5" /></span>
                     <span><span class="block text-sm font-bold text-ink-900">Ana is in the lobby</span><span class="block text-xs text-ink-500">Let her in when you're ready</span></span>
                 </div>
             </div>
@@ -434,9 +434,9 @@
                 <h2 id="branding-title" class="mt-4 text-3xl heading-display text-balance text-ink-900 sm:text-4xl">Your logo and colours, from the invite to the meeting</h2>
                 <p class="mt-4 text-lg leading-8 text-ink-600">People who join your meetings and webinars see your business, not ours. Add your logo once, pick a colour theme or your own two colours, and LemonJuice uses them everywhere a guest looks.</p>
                 <ul class="mt-6 space-y-3 text-ink-700">
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> The join screen, registration form and thank-you page</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Your booking pages and the e-mails guests get</li>
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> Eight ready colour themes, or your own; light, dark or full-colour pages</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-brand-600" /> The join screen, registration form and thank-you page</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-brand-600" /> Your booking pages and the e-mails guests get</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-brand-600" /> Eight ready colour themes, or your own; light, dark or full-colour pages</li>
                 </ul>
             </div>
             <div class="mx-auto w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-lift ring-1 ring-ink-100" aria-hidden="true">

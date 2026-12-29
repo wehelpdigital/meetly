@@ -5,7 +5,7 @@
     use App\Models\Payment;
     use App\Support\Plans;
     use Illuminate\Support\Carbon;
-    $colors = ['review' => 'amber', 'pending' => 'brand', 'paid' => 'green', 'rejected' => 'red'];
+    $colors = ['review' => 'amber', 'pending' => 'brand', 'paid' => 'success', 'rejected' => 'red'];
 @endphp
 <x-layouts.admin title="Orders" heading="Orders" subheading="Checkouts in DS AXIS. GCash and bank transfer receipts the AI wasn't sure about wait here for a person.">
     <x-ui.live-list name="orders">

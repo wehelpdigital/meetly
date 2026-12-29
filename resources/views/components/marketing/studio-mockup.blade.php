@@ -67,7 +67,7 @@
                 @foreach ([['Lower thirds', true], ['Banner', true], ['Frame · Gold', true], ['Pasko pack', true], ['Hot-seat timer', false]] as [$label, $on])
                     <li class="flex items-center justify-between rounded-lg bg-white/5 px-2.5 py-2 ring-1 ring-white/10">
                         {{ $label }}
-                        <span class="relative h-4 w-7 rounded-full {{ $on ? 'bg-emerald-500' : 'bg-ink-600' }}"><span class="absolute top-0.5 size-3 rounded-full bg-white {{ $on ? 'right-0.5' : 'left-0.5' }}"></span></span>
+                        <span class="relative h-4 w-7 rounded-full {{ $on ? 'bg-brand-500' : 'bg-ink-600' }}"><span class="absolute top-0.5 size-3 rounded-full bg-white {{ $on ? 'right-0.5' : 'left-0.5' }}"></span></span>
                     </li>
                 @endforeach
             </ul>
@@ -77,7 +77,7 @@
                 <span class="rounded-lg bg-lemon-400/15 px-2 py-1.5 text-center text-lemon-200 ring-1 ring-brand-400/30">Applause</span>
                 <span class="rounded-lg bg-accent-500/20 px-2 py-1.5 text-center text-accent-200 ring-1 ring-accent-400/30">Drumroll</span>
                 <span class="rounded-lg bg-amber-500/20 px-2 py-1.5 text-center text-amber-200 ring-1 ring-amber-400/30">Ta-da!</span>
-                <span class="rounded-lg bg-emerald-500/20 px-2 py-1.5 text-center text-emerald-200 ring-1 ring-emerald-400/30">Cheer</span>
+                <span class="rounded-lg bg-brand-500/20 px-2 py-1.5 text-center text-brand-200 ring-1 ring-brand-400/30">Cheer</span>
             </div>
 
             <div class="mt-4 flex items-center gap-3 rounded-xl bg-white/5 p-2.5 ring-1 ring-white/10">

@@ -7,7 +7,7 @@
     <a x-show="canShrink(r)" :href="r.convert" class="btn btn-light btn-sm grow" title="Make a smaller copy, or save it in another format (the video converter)" data-make-smaller>
         <x-lucide-shrink class="size-3.5" /> Make smaller
     </a>
-    <button type="button" x-show="onlineFor(r)" class="flex grow items-center justify-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline" x-on:click="copyLink(onlineFor(r))">
+    <button type="button" x-show="onlineFor(r)" class="flex grow items-center justify-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline" x-on:click="copyLink(onlineFor(r))">
         <x-lucide-globe class="size-3.5" /> Online · Copy link
     </button>
 </div>

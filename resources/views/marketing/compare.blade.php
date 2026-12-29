@@ -261,7 +261,7 @@
     ];
 
     $statuses = [
-        'yes' => ['circle-check', 'text-emerald-600', 'Included'],
+        'yes' => ['circle-check', 'text-brand-600', 'Included'],
         'paid' => ['circle-dollar-sign', 'text-amber-500', 'Costs more'],
         'part' => ['circle-minus', 'text-amber-500', 'Partly'],
         'app' => ['app-window', 'text-amber-500', 'Separate app'],

@@ -1,8 +1,8 @@
 {{-- Products › Reports (ProductReportsController, App\Services\Selling\ProductReports): clicks on the products'
      buttons and codes typed in a chat or a comment, by day, product, where they came from and meeting, and who did
      it when LemonJuice knows them. One time range, product and meeting for everything on the page.
-     Colours: clicks brand-800 (#1a5a2a, dark leaf), codes accent-600 (#ec3b2c): told apart by lightness too, for colour blindness.
-     In the dark look brand-800 turns light leaf (resources/css/dark.css), so the bars still differ in lightness. --}}
+     Colours: clicks brand-800 (#783a00, dark zest), codes accent-600 (#ec3b2c): told apart by lightness too, for colour blindness.
+     In the dark look brand-800 turns light zest (resources/css/dark.css), so the bars still differ in lightness. --}}
 @php
     use App\Services\Selling\ProductReports;
     $period = $report['period'];
@@ -84,7 +84,7 @@
                     <div class="flex items-center gap-2 text-sm font-semibold text-ink-600"><x-dynamic-component :component="'lucide-' . $icon" class="size-4 text-ink-400" /> {{ $label }}</div>
                     <p class="mt-2 text-3xl font-extrabold tracking-tight text-ink-900">{{ number_format($value) }}</p>
                     @if ($change)
-                        <p class="mt-1 flex items-center gap-1 text-xs font-semibold {{ ['up' => 'text-emerald-700', 'down' => 'text-red-700', 'same' => 'text-ink-500'][$change['tone']] }}">
+                        <p class="mt-1 flex items-center gap-1 text-xs font-semibold {{ ['up' => 'text-brand-700', 'down' => 'text-red-700', 'same' => 'text-ink-500'][$change['tone']] }}">
                             <x-dynamic-component :component="'lucide-' . ['up' => 'trending-up', 'down' => 'trending-down', 'same' => 'minus'][$change['tone']]" class="size-3.5" /> {{ $change['text'] }}
                         </p>
                     @endif

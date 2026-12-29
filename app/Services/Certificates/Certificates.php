@@ -477,10 +477,10 @@ final class Certificates
                 ],
             ]],
             'minimal' => ['name' => 'Minimal', 'orientation' => 'landscape', 'page' => [
-                'bg' => '#ffffff', 'frame' => 'line', 'c1' => '#111827', 'c2' => '#278a3b', 'c3' => '#f3f4f6', 'font' => 'jakarta',
+                'bg' => '#ffffff', 'frame' => 'line', 'c1' => '#111827', 'c2' => '#e67700', 'c3' => '#f3f4f6', 'font' => 'jakarta',
                 'elements' => [
                     $logo(0.1, 0.07),
-                    $t('Certificate of attendance', 0.22, 0.06, 13, ['weight' => 700, 'upper' => true, 'ls' => 0.3, 'color' => '#278a3b']),
+                    $t('Certificate of attendance', 0.22, 0.06, 13, ['weight' => 700, 'upper' => true, 'ls' => 0.3, 'color' => '#b35800']),
                     $t('{name}', 0.32, 0.13, 40, ['weight' => 800, 'color' => '#111827']),
                     $t('attended {event}', 0.47, 0.06, 15, ['color' => '#374151']),
                     $t('{date} · {hours}', 0.53, 0.05, 12, ['color' => '#6b7280']),
@@ -586,7 +586,7 @@ final class Certificates
                 ],
             ]],
             'blank' => ['name' => 'Blank page', 'orientation' => 'landscape', 'page' => [
-                'bg' => '#ffffff', 'frame' => 'none', 'c1' => '#111827', 'c2' => '#278a3b', 'c3' => '#f3f4f6', 'font' => 'jakarta',
+                'bg' => '#ffffff', 'frame' => 'none', 'c1' => '#111827', 'c2' => '#e67700', 'c3' => '#f3f4f6', 'font' => 'jakarta',
                 'elements' => [
                     $t('{name}', 0.42, 0.12, 36, ['weight' => 700]),
                 ],

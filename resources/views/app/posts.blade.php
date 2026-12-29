@@ -192,11 +192,11 @@
             },
             badge(p) {
                 return {
-                    scheduled: 'bg-brand-50 text-brand-700 ring-1 ring-brand-100',
-                    waiting: 'bg-brand-50 text-brand-700 ring-1 ring-brand-100',
+                    scheduled: 'bg-lemon-100 text-ink-800 ring-1 ring-lemon-300',
+                    waiting: 'bg-lemon-100 text-ink-800 ring-1 ring-lemon-300',
                     processing: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
                     uploading: 'bg-amber-50 text-amber-800 ring-1 ring-amber-200',
-                    published: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100',
+                    published: 'bg-brand-50 text-brand-700 ring-1 ring-brand-100',
                     live: 'bg-red-600 text-white',
                     failed: 'bg-red-50 text-red-700 ring-1 ring-red-100',
                 }[p.status] || 'bg-ink-100 text-ink-700 ring-1 ring-ink-200';

@@ -27,7 +27,7 @@
     --mt-accent-rgb: 255, 212, 59;
     --mt-coral: #ff5c4d;
     --mt-danger: #ff5c4d;
-    --mt-ok: #2fd4a0;
+    --mt-ok: #fb9a2c; /* done, right, saved: the zest orange (brand-400), never green */
     --mt-warn: #ffb547;
     --mt-radius: 16px;
     --mt-bar-h: 84px;
@@ -113,7 +113,7 @@ h1, h2, h3, h4, h5, h6, p { margin-top: 0; }
 .bg-warning { background: var(--mt-warn) !important; }
 .bg-success { background: #18b884 !important; color: #fff; }
 .alert { border-radius: 12px; padding: 10px 12px; border: 1px solid transparent; }
-.alert-success { background: rgba(47, 212, 160, .12); border-color: rgba(47, 212, 160, .35); color: #a6f3da; }
+.alert-success { background: rgba(251, 154, 44, .12); border-color: rgba(251, 154, 44, .35); color: #ffcf96; }
 .alert-danger { background: rgba(255, 92, 77, .12); border-color: rgba(255, 92, 77, .4); color: #ffb3aa; }
 .progress { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .12); overflow: hidden; }
 .progress-bar { height: 100%; background: linear-gradient(90deg, var(--mt-accent), var(--mt-coral)); transition: width .3s; }
@@ -228,7 +228,7 @@ body.modal-open { overflow: hidden; }
 .mt-pre { height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 18px 16px 28px; }
 .mt-pre-top { width: min(1080px, 100%); display: flex; align-items: center; justify-content: space-between; margin-bottom: auto; padding-bottom: 18px; }
 .mt-logo { display: inline-flex; align-items: center; gap: 9px; color: #fff; text-decoration: none; font-family: "Lemon Milk", "Outfit", system-ui, sans-serif; font-weight: 700; font-size: 18px; letter-spacing: .5px; text-transform: uppercase; white-space: nowrap; }
-.mt-logo em { font-style: normal; color: #7cd391; }
+.mt-logo em { font-style: normal; color: #ffe15e; }
 .mt-logo svg { width: 32px; height: 32px; }
 .mt-pre-card { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 36px; width: min(1080px, 100%); align-items: center; margin-bottom: auto; }
 .mt-preview-box { position: relative; border-radius: 22px; overflow: hidden; background: #17180f; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .06); aspect-ratio: 16 / 9; }
@@ -262,10 +262,10 @@ body.modal-open { overflow: hidden; }
 .mt-pre-setup ol a:hover .mt-pre-setup-go { color: #ffe066; transform: translateX(2px); }
 .mt-pre-setup ol a:hover { background: rgba(255, 255, 255, .06); }
 .mt-pre-setup-n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, .1); color: var(--mt-sub); font-size: 11px; font-weight: 700; }
-.mt-pre-setup ol a.on .mt-pre-setup-n { background: rgba(52, 211, 153, .18); color: #6ee7b7; font-size: 14px; }
+.mt-pre-setup ol a.on .mt-pre-setup-n { background: rgba(251, 154, 44, .18); color: #ffbb69; font-size: 14px; }
 .mt-pre-setup-l { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mt-pre-setup ol small { color: var(--mt-sub); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mt-pre-setup ol a.on small { color: #6ee7b7; }
+.mt-pre-setup ol a.on small { color: #ffbb69; }
 /* a step of setting it up, in a window over the start screen (meet-ui.js setupSteps: the step's own page in a frame) */
 .mt-setup { width: min(1080px, calc(100vw - 40px)); height: min(900px, calc(100dvh - 40px)); max-width: none; max-height: none; margin: auto; padding: 0; border: 1px solid rgba(255, 255, 255, .1); border-radius: 22px; background: #f8f8f2; color: var(--mt-text); overflow: hidden; box-shadow: 0 40px 110px -24px rgba(0, 0, 0, .85); }
 .mt-setup[open] { display: flex; flex-direction: column; animation: mt-setup-in .22s ease-out; }
@@ -283,13 +283,13 @@ html.mt-setup-open, html.mt-setup-open body { overflow: hidden; }
 .mt-setup-steps button.is-on { background: rgba(255, 212, 59, .22); border-color: rgba(255, 224, 102, .6); }
 .mt-setup-steps button:focus-visible { outline: 2px solid #ffe066; outline-offset: 2px; }
 .mt-setup-n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 255, 255, .1); color: var(--mt-sub); font-size: 12px; font-weight: 700; }
-.mt-setup-steps .is-done .mt-setup-n { background: rgba(52, 211, 153, .18); color: #6ee7b7; font-size: 16px; }
+.mt-setup-steps .is-done .mt-setup-n { background: rgba(251, 154, 44, .18); color: #ffbb69; font-size: 16px; }
 .mt-setup-steps .is-on .mt-setup-n { background: var(--mt-accent-2); color: var(--mt-on-accent); }
 .mt-setup-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .mt-setup-t b { display: flex; align-items: center; gap: 5px; overflow: hidden; font-size: 13.5px; font-weight: 650; color: #fff; white-space: nowrap; text-overflow: ellipsis; }
 .mt-setup-t b i { flex: none; font-size: 15px; color: #ffe066; }
 .mt-setup-t small { overflow: hidden; font-size: 12px; color: var(--mt-sub); white-space: nowrap; text-overflow: ellipsis; }
-.mt-setup-steps .is-done .mt-setup-t small { color: #6ee7b7; }
+.mt-setup-steps .is-done .mt-setup-t small { color: #ffbb69; }
 .mt-setup-body { position: relative; flex: 1; min-height: 0; background: #f8f8f2; }
 .mt-setup-body iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: #f8f8f2; }
 .mt-setup-load { position: absolute; inset: 0; display: grid; place-items: center; background: #f8f8f2; }
@@ -396,10 +396,10 @@ html.mt-setup-open, html.mt-setup-open body { overflow: hidden; }
 
 /* the plan's countdown */
 /* the waiting room: the hosts' switch in the top bar and the card when someone knocks (meet-ui.js) */
-.mt-lobby-chip.is-on { border-color: rgba(47, 212, 160, .5); background: rgba(47, 212, 160, .12); }
+.mt-lobby-chip.is-on { border-color: rgba(251, 154, 44, .5); background: rgba(251, 154, 44, .12); }
 .mt-lobby-chip b { font-weight: 800; }
 .mt-lobby-chip.is-on b { color: var(--mt-ok); }
-.mt-knock { position: fixed; top: 64px; right: 16px; z-index: 1050; width: min(360px, calc(100vw - 32px)); padding: 10px 12px; border-radius: 14px; background: var(--mt-panel); border: 1px solid rgba(47, 212, 160, .45); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .85); animation: mt-knock-in .25s ease-out; }
+.mt-knock { position: fixed; top: 64px; right: 16px; z-index: 1050; width: min(360px, calc(100vw - 32px)); padding: 10px 12px; border-radius: 14px; background: var(--mt-panel); border: 1px solid rgba(251, 154, 44, .45); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .85); animation: mt-knock-in .25s ease-out; }
 .mt-knock[hidden] { display: none; }
 .mt-knock-head { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 6px; }
 .mt-knock-head > i { color: var(--mt-ok); font-size: 20px; }
@@ -710,9 +710,9 @@ button.mt-prod-main:hover b { text-decoration: underline; }
 /* someone typed a product's code: its link at the side, quietly */
 .mt-offer { position: fixed; left: 14px; bottom: calc(var(--mt-bar-h) + 14px); z-index: 60; width: min(330px, calc(100vw - 28px)); display: flex; gap: 11px; padding: 12px; border-radius: 16px; background: #fff; color: #15160f; box-shadow: 0 18px 50px rgba(0, 0, 0, .45); transform: translateX(calc(-100% - 30px)); opacity: 0; transition: transform .45s cubic-bezier(.2, .9, .3, 1.15), opacity .3s; pointer-events: none; }
 .mt-offer.is-on { transform: none; opacity: 1; pointer-events: auto; }
-.mt-offer > img, .mt-offer-ic { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex: none; background: #f8f8f2; display: inline-flex; align-items: center; justify-content: center; font-size: 28px; color: #278a3b; }
+.mt-offer > img, .mt-offer-ic { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex: none; background: #f8f8f2; display: inline-flex; align-items: center; justify-content: center; font-size: 28px; color: #b35800; }
 .mt-offer-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.mt-offer-txt small { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #278a3b; }
+.mt-offer-txt small { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #b35800; }
 .mt-offer-txt b { font-size: 15px; line-height: 1.25; }
 .mt-offer-txt p { margin: 2px 0 0; font-size: 12.5px; color: #6f6c5a; }
 .mt-offer-price { font-size: 13px; font-weight: 800; color: #ff5c4d; }

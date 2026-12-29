@@ -116,7 +116,7 @@
 .mt-mx-ch .form-range { height: 18px; display: block; }
 .mt-mx-meter { position: relative; flex: 1; height: 5px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 .mt-mx-meter.is-master { height: 8px; }
-.mt-mx-meter i { position: absolute; inset: 0; background: linear-gradient(90deg, #2fd4a0 0%, #2fd4a0 60%, #ffb547 80%, #ff5c4d 100%); clip-path: inset(0 100% 0 0); will-change: clip-path; }
+.mt-mx-meter i { position: absolute; inset: 0; background: linear-gradient(90deg, #ffd43b 0%, #ffd43b 60%, #ff9f38 80%, #ff5c4d 100%); clip-path: inset(0 100% 0 0); will-change: clip-path; }
 
 /* the layer over the stage */
 .mt-studio-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }

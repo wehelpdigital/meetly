@@ -25,7 +25,7 @@
         <x-admin.axis-notice :message="$axisMessage" />
     @elseif ($report)
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <x-admin.stat label="Sales" :value="Plans::money($totals['paidAmount'] ?? 0)" :hint="number_format($totals['paidCount'] ?? 0) . ' paid ' . Str::plural('order', (int) ($totals['paidCount'] ?? 0))" icon="wallet" tone="green" />
+            <x-admin.stat label="Sales" :value="Plans::money($totals['paidAmount'] ?? 0)" :hint="number_format($totals['paidCount'] ?? 0) . ' paid ' . Str::plural('order', (int) ($totals['paidCount'] ?? 0))" icon="wallet" tone="success" />
             <x-admin.stat label="Average order" :value="Plans::money($totals['averageOrder'] ?? 0)" icon="receipt" />
             <x-admin.stat label="Rejected" :value="Plans::money($totals['rejectedAmount'] ?? 0)" :hint="number_format($totals['rejectedCount'] ?? 0) . ' turned down'" icon="circle-x" tone="accent" />
             <x-admin.stat label="Refunded" :value="Plans::money($totals['refundedAmount'] ?? 0)" :hint="number_format($totals['refundedCount'] ?? 0) . ' refunded'" icon="refresh-cw" tone="ink" />

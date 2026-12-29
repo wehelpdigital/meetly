@@ -16,10 +16,10 @@
                 @if ($client->is_admin)<x-ui.badge color="dark">Admin</x-ui.badge>@endif
                 @if ($isDeleted)<x-ui.badge color="gray">Deleted</x-ui.badge>
                 @elseif ($client->isSuspended())<x-ui.badge color="red">On hold</x-ui.badge>
-                @else<x-ui.badge color="green">Active</x-ui.badge>@endif
+                @else<x-ui.badge color="success">Active</x-ui.badge>@endif
             </h1>
             <p class="mt-1 text-sm break-all text-ink-600">{{ $client->email }} · <span class="font-mono text-xs">{{ $client->axisRef() }}</span>
-                @if ($client->hasVerifiedEmail())<span class="ml-1 inline-flex items-center gap-1 text-emerald-700"><x-lucide-badge-check class="size-4" /> verified</span>
+                @if ($client->hasVerifiedEmail())<span class="ml-1 inline-flex items-center gap-1 text-brand-700"><x-lucide-badge-check class="size-4" /> verified</span>
                 @else<span class="ml-1 text-amber-700">e-mail not verified</span>@endif
             </p>
         </div>

@@ -37,7 +37,7 @@
         @if ($points)
             <ul class="mt-6 grid grid-cols-1 gap-3 {{ $hasVisual ? '' : 'sm:grid-cols-2 sm:gap-x-8' }} {{ $dark ? 'text-ink-200' : 'text-ink-700' }}">
                 @foreach ($points as $point)
-                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 {{ $dark ? 'text-lemon-300' : 'text-emerald-600' }}" /> <span>{!! $point !!}</span></li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 {{ $dark ? 'text-lemon-300' : 'text-brand-600' }}" /> <span>{!! $point !!}</span></li>
                 @endforeach
             </ul>
         @endif

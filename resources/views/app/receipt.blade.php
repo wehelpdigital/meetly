@@ -35,7 +35,7 @@
             <div class="text-right">
                 <h1 class="text-2xl font-extrabold tracking-tight text-ink-900">Payment receipt</h1>
                 <p class="mt-1 font-mono text-sm font-semibold text-ink-700">{{ $number }}</p>
-                <p class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200"><x-lucide-circle-check class="size-3.5" /> Paid</p>
+                <p class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700 ring-1 ring-brand-200"><x-lucide-circle-check class="size-3.5" /> Paid</p>
             </div>
         </header>
 

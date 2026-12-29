@@ -19,7 +19,7 @@
                 <span class="size-2.5 rounded-full bg-[#28c840]"></span>
             </div>
             <div class="mx-auto flex min-w-0 items-center gap-2 rounded-lg bg-ink-950/70 px-3 py-1 text-[11px] font-medium text-ink-300 sm:text-xs">
-                <x-lucide-lock class="size-3 shrink-0 text-emerald-400" />
+                <x-lucide-lock class="size-3 shrink-0 text-brand-400" />
                 <span class="truncate">lemonjuice.io/m/team-sync</span>
             </div>
             <span class="flex items-center gap-1.5 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-white sm:text-[11px]">
@@ -102,7 +102,7 @@
             <span class="rounded-lg bg-lemon-100 px-2 py-1.5 text-ink-900 ring-1 ring-lemon-200">Applause</span>
             <span class="rounded-lg bg-accent-50 px-2 py-1.5 text-accent-700 ring-1 ring-accent-100">Drumroll</span>
             <span class="rounded-lg bg-amber-50 px-2 py-1.5 text-amber-800 ring-1 ring-amber-100">Ta-da!</span>
-            <span class="rounded-lg bg-emerald-50 px-2 py-1.5 text-emerald-700 ring-1 ring-emerald-100">Cheer</span>
+            <span class="rounded-lg bg-brand-50 px-2 py-1.5 text-brand-700 ring-1 ring-brand-100">Cheer</span>
         </div>
     </div>
     <div aria-hidden="true" class="absolute -right-8 -bottom-8 hidden w-64 items-center gap-3 rounded-2xl bg-white p-3 shadow-lift ring-1 ring-ink-100 lg:flex">

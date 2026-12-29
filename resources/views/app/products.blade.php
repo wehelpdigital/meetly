@@ -71,7 +71,7 @@
                     <div class="flex flex-wrap items-center gap-2 px-5 text-xs">
                         <span class="inline-flex items-center gap-1 rounded-lg bg-ink-900 px-2 py-1 font-bold text-white" title="Its button: people click it, and never see the link"><x-lucide-shopping-bag class="size-3" /> <span x-text="p.button"></span></span>
                         <template x-if="p.code"><span class="rounded-lg bg-brand-50 px-2 py-1 font-mono font-bold text-brand-700 ring-1 ring-brand-100" x-text="'Code ' + p.code"></span></template>
-                        <template x-if="p.stock !== null && p.stock !== undefined"><span class="rounded-lg px-2 py-1 font-bold ring-1" :class="p.stock === 0 ? 'bg-red-50 text-red-700 ring-red-100' : 'bg-emerald-50 text-emerald-700 ring-emerald-100'" x-text="p.stock === 0 ? 'Sold out' : p.stock + ' left'" data-stock></span></template>
+                        <template x-if="p.stock !== null && p.stock !== undefined"><span class="rounded-lg px-2 py-1 font-bold ring-1" :class="p.stock === 0 ? 'bg-red-50 text-red-700 ring-red-100' : 'bg-brand-50 text-brand-700 ring-brand-100'" x-text="p.stock === 0 ? 'Sold out' : p.stock + ' left'" data-stock></span></template>
                         <span class="rounded-lg bg-ink-50 px-2 py-1 font-semibold text-ink-700 ring-1 ring-ink-100" x-text="p.clicks + (p.clicks === 1 ? ' click' : ' clicks') + (p.people ? ' · ' + p.people + (p.people === 1 ? ' person' : ' people') : '')"></span>
                         <span class="rounded-lg bg-ink-50 px-2 py-1 font-semibold text-ink-700 ring-1 ring-ink-100" x-text="p.codes + (p.codes === 1 ? ' asked by code' : ' asked by code')"></span>
                     </div>

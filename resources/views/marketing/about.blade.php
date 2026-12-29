@@ -5,7 +5,7 @@
     :schema="$schema">
 
     <x-marketing.page-hero crumb="About" eyebrow="About us"
-        title="Video meetings, <span class='text-gradient'>made in the Philippines</span>"
+        title="Video meetings, <span class='text-zest'>made in the Philippines</span>"
         lead="We are building the meeting app we always wanted: easy enough for anyone, good enough for a show, and priced for Filipino teams, teachers and communities." />
 
     <section class="pb-16 sm:pb-24">

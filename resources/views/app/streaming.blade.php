@@ -43,7 +43,7 @@
                     @if ($key === 'soon')
                         <span class="ml-auto rounded-full bg-amber-100 px-2 text-xs font-bold text-amber-800">Soon</span>
                     @elseif ($key === 'app' && $license->isActivated())
-                        <x-lucide-circle-check class="ml-auto size-4 text-emerald-600" aria-label="Connected" />
+                        <x-lucide-circle-check class="ml-auto size-4 text-brand-600" aria-label="Connected" />
                     @elseif ($count)
                         <span class="ml-auto rounded-full bg-ink-100 px-2 text-xs font-bold text-ink-700">{{ $count }}</span>
                     @endif
@@ -129,7 +129,7 @@
                                     </form>
                                 </div>
                                 @if ($license->isActivated())
-                                    <div class="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900 ring-1 ring-emerald-100" data-computer>
+                                    <div class="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-brand-50 px-3.5 py-2.5 text-sm text-brand-900 ring-1 ring-brand-100" data-computer>
                                         <x-lucide-monitor class="size-4 shrink-0" />
                                         <span class="min-w-0 flex-1">Connected to <b>{{ $license->device_name ?: 'a computer' }}</b>{{ $license->isReady() ? ', running and ready' : '' }}</span>
                                         <form method="POST" action="{{ route('streaming.computer.destroy') }}" data-confirm="Disconnect that computer?" data-confirm-body="It needs the licence code again before it can go live." data-confirm-ok="Disconnect">

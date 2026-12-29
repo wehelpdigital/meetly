@@ -83,7 +83,7 @@ class Payment extends Model
     public function statusColor(): string
     {
         return match ($this->status) {
-            'paid' => 'green',
+            'paid' => 'success',
             'review' => 'amber',
             'pending' => 'brand',
             'rejected' => 'red',

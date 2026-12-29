@@ -46,7 +46,7 @@
         like: { label: 'Like', icon: 'bx-like', colour: '#1a73e8', min: 5, dur: 7, pos: 'bl' },
         comment: { label: 'Comment', icon: 'bx-comment-dots', colour: '#14b8a6', min: 5, dur: 8, pos: 'bl' },
         follow: { label: 'Follow us', icon: 'bx-user-plus', colour: '#d62976', min: 5, dur: 9, pos: 'br' },
-        website: { label: 'Website', icon: 'bx-globe', colour: '#2f9e44', min: 5, dur: 8, pos: 'bc' },
+        website: { label: 'Website', icon: 'bx-globe', colour: '#e67700', min: 5, dur: 8, pos: 'bc' },
         custom: { label: 'Your own', icon: 'bx-star', colour: '#f59e0b', min: 5, dur: 8, pos: 'bl' },
     };
     const NETS = {
@@ -59,7 +59,7 @@
         twitch: ['Twitch', '#9146ff'],
         spotify: ['Spotify', '#1db954'],
         podcasts: ['Apple Podcasts', '#a23fd6'],
-        web: ['Website', '#2f9e44'],
+        web: ['Website', '#e67700'],
     };
     const POS = [['bl', 'Bottom left'], ['bc', 'Bottom centre'], ['br', 'Bottom right'], ['tl', 'Top left'], ['tc', 'Top centre'], ['tr', 'Top right'], ['c', 'Centre']];
     const SIZES = { s: 0.8, m: 1, l: 1.25 };

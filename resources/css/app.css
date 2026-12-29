@@ -18,7 +18,8 @@
 /*
  * LemonJuice.io design tokens ("Fresh lemon").
  *   lemon   the main colour: main buttons (with dark text, never white), highlights, the logo
- *   brand   leaf green: links, focus, active states, checkboxes (readable on white)
+ *   brand   zest, the orange of the lemon's rind (500 is the logo's rind, #E67700): links, focus, active states,
+ *           checkboxes, ticks and "done" (readable on white; no green anywhere in the look)
  *   accent  coral "live" (recording dots, live badges)
  *   ink     warm olive-black neutrals (text, lines, dark sections, the footer)
  *   cream   the warm page background
@@ -44,17 +45,17 @@
     --color-lemon-900: #7a5300;
     --color-lemon-950: #473000;
 
-    --color-brand-50: #eefaf0;
-    --color-brand-100: #d6f3dc;
-    --color-brand-200: #ade6b9;
-    --color-brand-300: #7cd391;
-    --color-brand-400: #4dbb68;
-    --color-brand-500: #2f9e44;
-    --color-brand-600: #25843a;
-    --color-brand-700: #1f7032;
-    --color-brand-800: #1a5a2a;
-    --color-brand-900: #164a24;
-    --color-brand-950: #0a2912;
+    --color-brand-50: #fff7ec;
+    --color-brand-100: #ffecd2;
+    --color-brand-200: #ffd7a4;
+    --color-brand-300: #ffbb69;
+    --color-brand-400: #fb9a2c;
+    --color-brand-500: #e67700;
+    --color-brand-600: #b35800;
+    --color-brand-700: #954800;
+    --color-brand-800: #783a00;
+    --color-brand-900: #613000;
+    --color-brand-950: #3a1b00;
 
     --color-accent-50: #fff3f1;
     --color-accent-100: #ffe3df;
@@ -186,8 +187,8 @@
     .btn-primary {
         @apply bg-lemon-400 text-ink-950 shadow-pop ring-1 ring-lemon-500/60 ring-inset hover:bg-lemon-300 active:bg-lemon-500;
     }
-    .btn-leaf {
-        @apply bg-brand-600 text-white shadow-[0_8px_20px_-8px_rgb(39_138_59/0.6)] hover:bg-brand-700 active:bg-brand-800;
+    .btn-zest {
+        @apply bg-brand-600 text-white shadow-[0_8px_20px_-8px_rgb(179_88_0/0.6)] hover:bg-brand-700 active:bg-brand-800;
     }
     .btn-accent {
         @apply bg-accent-500 text-ink-950 shadow-[0_8px_20px_-8px_rgb(255_92_77/0.7)] hover:bg-accent-600;
@@ -257,17 +258,15 @@
         letter-spacing: 0;
         font-size-adjust: cap-height 0.6;
     }
-    /* A word marked as with a lemon highlighter (it was a gradient: yellow text would not read on white) */
-    .text-gradient {
-        background-image: linear-gradient(transparent 58%, var(--color-lemon-300) 58%, var(--color-lemon-300) 92%, transparent 92%);
-        -webkit-box-decoration-break: clone;
-        box-decoration-break: clone;
-        padding-inline: 0.12em;
+    /* The words a big heading leans on ("Create everything."): written in zest, the rind's orange, a shade deeper
+       than brand-500 so big text keeps 3:1 on the cream and the hero's lemon glow; no marker behind them (owner's
+       call: the highlighter look is everywhere) */
+    .text-zest {
+        color: #cc6600;
     }
-    /* on dark the word itself turns lemon (light text on the yellow marker would not read) */
-    .dark .text-gradient:not(:where(.stay-dark *)) {
+    /* in the dark look they turn lemon, as the wordmark's ".io" does on dark */
+    .dark .text-zest:not(:where(.stay-dark *)) {
         color: var(--color-lemon-300);
-        background-image: none;
     }
     .container-page {
         @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;

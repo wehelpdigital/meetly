@@ -23,7 +23,7 @@
             'left' => $left > 0 ? Plans::minutesLabel($left) . ' left over' : 'nothing left over',
         ];
     });
-    $check = '<svg class="mx-auto size-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-label="Included" role="img"><path d="M20 6 9 17l-5-5"/></svg>';
+    $check = '<svg class="mx-auto size-5 text-brand-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-label="Included" role="img"><path d="M20 6 9 17l-5-5"/></svg>';
     $paidOnly = fn (array $p) => $p['price'] > 0 ? $check : '<span class="text-ink-400" role="img" aria-label="Not included">—</span>';
     $rows = [
         'Price' => [
@@ -82,7 +82,7 @@
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Pricing" eyebrow="Pricing"
-        title="Simple prices, <span class='text-gradient'>in pesos</span>"
+        title="Simple prices, <span class='text-zest'>in pesos</span>"
         lead="Start free, with meetings, webinars, the studio and recording. Get {{ $starter['name'] }} for {{ Plans::money($starter['price']) }} a month when you meet with more people. Running a webinar? Buy webinar time only when you need it.">
         <x-slot:below>
             <div class="mt-12">
@@ -106,7 +106,7 @@
                     <p class="mt-2 text-sm leading-6 text-ink-300">You pay the same for 20 people or {{ $webinar['maxPeople'] }}. {{ WebinarStage::SEATS }} at a time are on the stage and can talk. The rest watch a few seconds behind, chat, react and raise a hand. No LemonJuice mark, on either plan.</p>
                 </div>
                 <div class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
-                    <span class="grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"><x-lucide-hourglass class="size-5" /></span>
+                    <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-lucide-hourglass class="size-5" /></span>
                     <h3 class="mt-4 font-extrabold text-ink-900">What you don't use stays</h3>
                     <p class="mt-2 text-sm leading-6 text-ink-600">Webinar time is a balance. A 90-minute webinar uses 90 minutes, and the rest waits for next time. It is valid for {{ WebinarTime::validityLabel() }}.</p>
                 </div>

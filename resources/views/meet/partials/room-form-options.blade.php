@@ -76,7 +76,7 @@
                 <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700"><x-dynamic-component :component="'lucide-' . $stepIcon" class="size-4" /></span>
                 <span class="min-w-0 flex-1">
                     <span class="block text-sm font-semibold text-ink-900">{{ $stepLabel }}</span>
-                    <span class="block truncate text-xs" :class="form.setup && form.setup.{{ $stepKey }} && form.setup.{{ $stepKey }}.on ? 'font-semibold text-emerald-700' : 'text-ink-500'"
+                    <span class="block truncate text-xs" :class="form.setup && form.setup.{{ $stepKey }} && form.setup.{{ $stepKey }}.on ? 'font-semibold text-brand-700' : 'text-ink-500'"
                         x-text="form.setup && form.setup.{{ $stepKey }} ? form.setup.{{ $stepKey }}.status : @js($setupHints[$stepKey])">{{ $setupHints[$stepKey] }}</span>
                 </span>
                 <x-lucide-chevron-right class="size-4 shrink-0 text-ink-400" />

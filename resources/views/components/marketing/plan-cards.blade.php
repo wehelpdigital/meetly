@@ -34,7 +34,7 @@
             <div class="inline-flex items-center rounded-2xl bg-ink-100/80 p-1 ring-1 ring-ink-200/70" role="group" aria-label="Billing period">
                 <button type="button" class="rounded-xl px-4 py-2 text-sm font-bold transition" :class="!yearly ? 'bg-white text-ink-900 shadow-soft' : 'text-ink-600 hover:text-ink-900'" :aria-pressed="(!yearly).toString()" x-on:click="yearly = false">Monthly</button>
                 <button type="button" class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition" :class="yearly ? 'bg-white text-ink-900 shadow-soft' : 'text-ink-600 hover:text-ink-900'" :aria-pressed="yearly.toString()" x-on:click="yearly = true">
-                    Yearly @if ($maxMonthsFree > 0)<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700">{{ $maxMonthsFree }} months free</span>@endif
+                    Yearly @if ($maxMonthsFree > 0)<span class="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-extrabold text-brand-700">{{ $maxMonthsFree }} months free</span>@endif
                 </button>
             </div>
         </div>
@@ -80,7 +80,7 @@
                         </div>
                         <div x-show="yearly" x-cloak>
                             <p class="flex items-baseline gap-1"><span class="text-4xl font-extrabold tracking-tight">{{ Plans::money($plan['yearlyPrice']) }}</span><span class="text-sm font-semibold {{ $featured ? 'text-ink-300' : 'text-ink-500' }}">/year</span></p>
-                            <p class="mt-1 text-xs font-semibold {{ $featured ? 'text-emerald-300' : 'text-emerald-700' }}">
+                            <p class="mt-1 text-xs font-semibold {{ $featured ? 'text-brand-300' : 'text-brand-700' }}">
                                 ≈ {{ Plans::money(round($plan['yearlyPrice'] / 12)) }}/month @if ($monthsFree > 0)· {{ $monthsFree }} {{ $monthsFree === 1 ? 'month' : 'months' }} free @endif
                             </p>
                         </div>
@@ -107,7 +107,7 @@
                     @foreach ($limits as [$yes, $label])
                         <li class="flex gap-2.5">
                             @if ($yes)
-                                <x-lucide-check class="mt-0.5 size-4 shrink-0 {{ $featured ? 'text-emerald-400' : 'text-emerald-600' }}" />
+                                <x-lucide-check class="mt-0.5 size-4 shrink-0 {{ $featured ? 'text-brand-400' : 'text-brand-600' }}" />
                             @else
                                 <x-lucide-minus class="mt-0.5 size-4 shrink-0 text-ink-400" />
                             @endif
@@ -120,7 +120,7 @@
                 <ul class="mt-3 space-y-3 text-sm {{ $featured ? 'text-ink-200' : 'text-ink-700' }}">
                     @foreach ($everyPlan as $label)
                         <li class="flex gap-2.5">
-                            <x-lucide-check class="mt-0.5 size-4 shrink-0 {{ $featured ? 'text-emerald-400' : 'text-emerald-600' }}" />
+                            <x-lucide-check class="mt-0.5 size-4 shrink-0 {{ $featured ? 'text-brand-400' : 'text-brand-600' }}" />
                             <span>{{ $label }}</span>
                         </li>
                     @endforeach

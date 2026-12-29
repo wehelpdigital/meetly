@@ -48,7 +48,7 @@ final class Engagement
     public const BANDS = [
         'quiet' => ['Quiet', 0, 'gray'],
         'warm' => ['Interested', 25, 'amber'],
-        'engaged' => ['Engaged', 50, 'green'],
+        'engaged' => ['Engaged', 50, 'success'],
         'hot' => ['Very engaged', 75, 'brand'],
     ];
 

@@ -28,7 +28,7 @@
     // Looks
     // ------------------------------------------------------------------
 
-    const brand = window.MEETLY_DECK_BRAND || { primary: '#FFD43B', accent: '#2F9E44' };
+    const brand = window.MEETLY_DECK_BRAND || { primary: '#FFD43B', accent: '#E67700' };
     // a light main colour (such as the lemon) fills the section slides; words and marks on white use the accent
     const brandLight = D.isLight(brand.primary);
     const brandAcc = brandLight ? brand.accent : brand.primary;

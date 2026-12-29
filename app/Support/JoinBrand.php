@@ -20,7 +20,7 @@ final class JoinBrand
 {
     /** Ready-made colour themes: key => [name, main colour, accent colour]. */
     public const THEMES = [
-        'meetly' => ['LemonJuice', '#FFD43B', '#2F9E44'],
+        'meetly' => ['LemonJuice', '#FFD43B', '#E67700'],
         'ocean' => ['Ocean', '#0B6BCB', '#22C3B5'],
         'forest' => ['Forest', '#1F7A4D', '#E2A400'],
         'sunset' => ['Sunset', '#E8590C', '#7C3AED'],
@@ -65,7 +65,7 @@ final class JoinBrand
             return null;
         }
         $primary = self::hex($brand['primary'], '#FFD43B');
-        $accent = self::hex($brand['accent'], '#2F9E44');
+        $accent = self::hex($brand['accent'], '#E67700');
 
         return [
             'name' => (string) ($brand['name'] ?: $owner->name),

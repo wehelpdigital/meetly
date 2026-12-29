@@ -3,7 +3,7 @@
     <p class="mt-2 text-ink-600">Log in to start a meeting or open your recordings.</p>
 
     @if (session('status'))
-        <div class="mt-6 flex items-start gap-3 rounded-2xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800 ring-1 ring-emerald-200">
+        <div class="mt-6 flex items-start gap-3 rounded-2xl bg-brand-50 p-4 text-sm font-medium text-brand-800 ring-1 ring-brand-200">
             <x-lucide-circle-check class="mt-0.5 size-5 shrink-0" /> {{ session('status') }}
         </div>
     @endif

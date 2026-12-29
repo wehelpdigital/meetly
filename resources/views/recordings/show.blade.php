@@ -110,7 +110,7 @@
                 </div>
             </template>
             <template x-if="!sending && rec.cloud && rec.cloud.status === 'saved'">
-                <p class="flex items-start gap-2 text-emerald-800"><x-lucide-cloud-check class="mt-0.5 size-4 shrink-0" /><span><strong>Saved to <span x-text="rec.cloud.name"></span></strong><span x-show="rec.cloud.file"> as “<span x-text="rec.cloud.file"></span>”</span><span x-show="rec.cloud.savedAt">, <span x-text="rec.cloud.savedAt"></span></span>. <a x-show="rec.cloud.url" :href="rec.cloud.url" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">Open it</a></span></p>
+                <p class="flex items-start gap-2 text-brand-800"><x-lucide-cloud-check class="mt-0.5 size-4 shrink-0" /><span><strong>Saved to <span x-text="rec.cloud.name"></span></strong><span x-show="rec.cloud.file"> as “<span x-text="rec.cloud.file"></span>”</span><span x-show="rec.cloud.savedAt">, <span x-text="rec.cloud.savedAt"></span></span>. <a x-show="rec.cloud.url" :href="rec.cloud.url" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">Open it</a></span></p>
             </template>
             <template x-if="!sending && rec.cloud && rec.cloud.status === 'uploading'">
                 <p class="flex items-start gap-2"><x-lucide-cloud-upload class="mt-0.5 size-4 shrink-0" /><span><strong>Being sent to <span x-text="rec.cloud.name"></span></strong> from the meeting’s tab. If that tab was closed before it finished, send it again here.</span></p>
@@ -137,7 +137,7 @@
         <div class="mt-4 rounded-2xl p-4 text-sm ring-1 ring-ink-100" x-show="online || found || putting !== null" x-cloak data-online-box>
             <template x-if="online">
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <p class="flex min-w-0 flex-1 items-start gap-2 text-emerald-800"><x-lucide-globe class="mt-0.5 size-4 shrink-0" /><span class="min-w-0"><strong>Online.</strong> Anyone with the link can watch it: <a :href="online.watchUrl" target="_blank" rel="noopener" class="font-semibold break-all text-brand-700 hover:underline" x-text="online.watchUrl"></a></span></p>
+                    <p class="flex min-w-0 flex-1 items-start gap-2 text-brand-800"><x-lucide-globe class="mt-0.5 size-4 shrink-0" /><span class="min-w-0"><strong>Online.</strong> Anyone with the link can watch it: <a :href="online.watchUrl" target="_blank" rel="noopener" class="font-semibold break-all text-brand-700 hover:underline" x-text="online.watchUrl"></a></span></p>
                     <div class="flex shrink-0 gap-2">
                         <button type="button" class="btn btn-light btn-sm" x-on:click="window.Meetly.copy(online.watchUrl, 'Link copied')"><x-lucide-link class="size-4" /> Copy link</button>
                         <a href="{{ route('recordings.index') }}#online" class="btn btn-light btn-sm"><x-lucide-code class="size-4" /> Embed</a>

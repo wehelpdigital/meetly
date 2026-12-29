@@ -5,7 +5,7 @@
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Live Studio" eyebrow="Live Studio"
-        title="Your meeting is <span class='text-gradient'>the studio</span>"
+        title="Your meeting is <span class='text-zest'>the studio</span>"
         lead="Scenes, sources, layers and an audio mixer, live inside every LemonJuice meeting. Everything OBS did for your calls, with nothing to install. Record it exactly as everyone sees it, straight to your computer.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Try it free <x-lucide-arrow-right class="size-5" /></a>
         <a href="#replace-obs" class="btn btn-lg btn-light">Why you can drop OBS</a>
@@ -55,7 +55,7 @@
                     <h3 class="text-lg font-extrabold">With LemonJuice</h3>
                     <ol class="mt-4 space-y-3 text-sm leading-6 text-ink-300">
                         @foreach (['Open your meeting in the browser', 'Pick a scene template or build your own', 'Set your levels in the mixer', 'Press record. What they see is what you get'] as $step)
-                            <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-emerald-400" /> {{ $step }}</li>
+                            <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-4 shrink-0 text-brand-400" /> {{ $step }}</li>
                         @endforeach
                     </ol>
                 </div>
@@ -78,12 +78,12 @@
                     ['type', 'Lower thirds', 'Show each speaker\'s name and title, the way TV does. Set them once, show them on cue.', 'accent'],
                     ['megaphone', 'Banners & cards', 'A headline bar or scrolling ticker, a pinned chat message, and full-screen cards like "Starting soon", "Be right back" and "Thanks for watching".', 'accent'],
                     ['timer', 'Hot-seat timer', 'A countdown on the stage for quizzes, pitches, open-mic turns and Q&A. Everyone sees the same seconds.', 'accent'],
-                    ['volume-2', 'Soundboard', 'Applause, cheer, drumroll, ta-da, gong, air horn, sad trombone and more, played for the whole room.', 'emerald'],
-                    ['music', 'Music', 'Background music for your intro, your breaks and your outro, mixed into the meeting and the recording.', 'emerald'],
-                    ['sparkles', 'Falling effects', 'Confetti, hearts, snow and sparkles for birthdays, wins and big announcements.', 'emerald'],
+                    ['volume-2', 'Soundboard', 'Applause, cheer, drumroll, ta-da, gong, air horn, sad trombone and more, played for the whole room.', 'lemon'],
+                    ['music', 'Music', 'Background music for your intro, your breaks and your outro, mixed into the meeting and the recording.', 'lemon'],
+                    ['sparkles', 'Falling effects', 'Confetti, hearts, snow and sparkles for birthdays, wins and big announcements.', 'lemon'],
                 ] as [$icon, $title, $text, $tone])
                     @php
-                        $toneClass = ['brand' => 'bg-brand-50 text-brand-700 ring-brand-100', 'accent' => 'bg-accent-50 text-accent-600 ring-accent-100', 'emerald' => 'bg-emerald-50 text-emerald-700 ring-emerald-100'][$tone];
+                        $toneClass = ['brand' => 'bg-brand-50 text-brand-700 ring-brand-100', 'accent' => 'bg-accent-50 text-accent-600 ring-accent-100', 'lemon' => 'bg-lemon-100 text-lemon-900 ring-lemon-200'][$tone];
                     @endphp
                     <article class="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-ink-100 sm:p-7">
                         <span class="grid size-12 place-items-center rounded-2xl ring-1 {{ $toneClass }}"><x-dynamic-component :component="'lucide-' . $icon" class="size-6" /></span>
@@ -126,7 +126,7 @@
                 <div class="absolute right-3 -bottom-6 w-64 rounded-2xl bg-white p-4 shadow-lift ring-1 ring-ink-100 sm:-right-6">
                     <p class="flex items-center gap-2 text-xs font-bold tracking-wide text-ink-500 uppercase"><x-lucide-circle-dot class="size-4 text-accent-500" /> Recording</p>
                     <div class="mt-3 space-y-2 text-sm">
-                        <p class="flex items-center justify-between"><span class="text-ink-600">Saving to Videos › LemonJuice</span><x-lucide-circle-check class="size-4 text-emerald-600" /></p>
+                        <p class="flex items-center justify-between"><span class="text-ink-600">Saving to Videos › LemonJuice</span><x-lucide-circle-check class="size-4 text-brand-600" /></p>
                         <p class="flex items-center justify-between"><span class="text-ink-600">Recorded so far</span><span class="font-mono text-xs font-bold text-brand-700">24:10</span></p>
                     </div>
                 </div>

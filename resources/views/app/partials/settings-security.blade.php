@@ -31,7 +31,7 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="flex items-center gap-2 text-lg font-bold text-ink-900">Two-step sign-in
-                    @if ($on)<x-ui.badge color="green">On</x-ui.badge>@else<x-ui.badge color="gray">Off</x-ui.badge>@endif
+                    @if ($on)<x-ui.badge color="success">On</x-ui.badge>@else<x-ui.badge color="gray">Off</x-ui.badge>@endif
                 </h2>
                 <p class="mt-1 max-w-2xl text-sm text-ink-600">After your password, LemonJuice asks for a 6-digit code from your phone or your e-mail. Someone who learns your password still can't get in. Good for paid accounts.</p>
             </div>
@@ -40,7 +40,7 @@
         {{-- The authenticator app --}}
         <div class="mt-6 rounded-2xl p-5 ring-1 ring-ink-100" data-two-factor-app>
             <h3 class="flex items-center gap-2 font-bold text-ink-900"><x-lucide-smartphone class="size-5 text-brand-600" /> Authenticator app
-                @if ($security['appOn'])<x-ui.badge color="green">On</x-ui.badge>@endif
+                @if ($security['appOn'])<x-ui.badge color="success">On</x-ui.badge>@endif
             </h3>
             @if ($security['appOn'])
                 <p class="mt-1 text-sm text-ink-600">Your app makes a new code every 30 seconds. LemonJuice asks for it when you sign in.</p>
@@ -82,7 +82,7 @@
         @if ($security['emailOn'] || $security['emailAvailable'])
             <div class="mt-4 rounded-2xl p-5 ring-1 ring-ink-100" data-two-factor-email>
                 <h3 class="flex items-center gap-2 font-bold text-ink-900"><x-lucide-mail class="size-5 text-brand-600" /> Codes by e-mail
-                    @if ($security['emailOn'])<x-ui.badge color="green">On</x-ui.badge>@endif
+                    @if ($security['emailOn'])<x-ui.badge color="success">On</x-ui.badge>@endif
                 </h3>
                 @if ($security['emailOn'])
                     <p class="mt-1 text-sm text-ink-600">We e-mail a code to {{ $user->email }} each time you sign in.</p>
@@ -132,7 +132,7 @@
     @if ($security['googleOn'] || $security['googleLinked'])
         <x-ui.card data-google-account>
             <h2 class="flex items-center gap-2 text-lg font-bold text-ink-900">Sign in with Google
-                @if ($security['googleLinked'])<x-ui.badge color="green">Linked</x-ui.badge>@endif
+                @if ($security['googleLinked'])<x-ui.badge color="success">Linked</x-ui.badge>@endif
             </h2>
             @if ($security['googleLinked'])
                 <p class="mt-1 text-sm text-ink-600">Your Google account signs in to LemonJuice in one click{{ $on ? ', then LemonJuice asks for your code' : '' }}.</p>

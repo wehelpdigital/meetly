@@ -20,7 +20,7 @@
     --on-brand: #1c1d16; /* text and icons on anything filled with the brand colour */
     --tint: rgba(255, 212, 59, .2);
     --red: #ef4444;
-    --green: #34d399;
+    --ok: #fb9a2c;
     --amber: #fbbf24;
     --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--brand-2);
 }
@@ -115,7 +115,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 3px sol
 .dk-name:hover { border-color: var(--line); }
 .dk-name:focus { outline: none; border-color: var(--brand-2); background: #15160f; }
 .dk-status { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; color: var(--faint); font-size: 12px; font-weight: 600; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-.dk-status.is-saved { color: var(--green); }
+.dk-status.is-saved { color: var(--ok); }
 .dk-status.is-error, .dk-status.is-conflict { color: var(--amber); }
 .dk-size { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); font-size: 12px; font-weight: 600; padding: 0 6px; white-space: nowrap; }
 .dk-zoom { min-width: 50px; height: 30px; border-radius: 7px; font-size: 12px; font-weight: 700; color: var(--soft); font-variant-numeric: tabular-nums; }

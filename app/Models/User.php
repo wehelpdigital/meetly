@@ -180,7 +180,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'name' => $this->name,
             'tagline' => null,
             'primary' => '#FFD43B',
-            'accent' => '#2F9E44',
+            'accent' => '#E67700',
             'logoPath' => null,
             'theme' => 'meetly',
             'pageStyle' => 'light',

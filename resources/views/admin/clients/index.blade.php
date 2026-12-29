@@ -58,7 +58,7 @@
                                         <p class="truncate text-xs text-ink-500">{{ $client->email }}</p>
                                         <p class="mt-1 text-xs text-ink-600">{{ $client->currentPlan()['name'] }} @if ($client->webinar_minutes > 0)· {{ Plans::minutesLabel((int) $client->webinar_minutes) }} of webinar time @endif</p>
                                     </div>
-                                    <x-ui.badge :color="$client->isSuspended() ? 'red' : 'green'">{{ $client->isSuspended() ? 'On hold' : 'Active' }}</x-ui.badge>
+                                    <x-ui.badge :color="$client->isSuspended() ? 'red' : 'success'">{{ $client->isSuspended() ? 'On hold' : 'Active' }}</x-ui.badge>
                                 </a>
                             </li>
                         @endforeach
@@ -82,7 +82,7 @@
                                             @if ($client->planEndsAt())<p class="text-xs text-ink-500">until {{ $client->planEndsAt()->format('M j, Y') }}</p>@endif
                                         </td>
                                         <td class="px-3 py-3 text-ink-700">{{ $client->webinar_minutes > 0 ? Plans::minutesLabel((int) $client->webinar_minutes) : '—' }}</td>
-                                        <td class="px-3 py-3"><x-ui.badge :color="$client->isSuspended() ? 'red' : 'green'">{{ $client->isSuspended() ? 'On hold' : 'Active' }}</x-ui.badge></td>
+                                        <td class="px-3 py-3"><x-ui.badge :color="$client->isSuspended() ? 'red' : 'success'">{{ $client->isSuspended() ? 'On hold' : 'Active' }}</x-ui.badge></td>
                                         <td class="px-3 py-3 text-ink-600">{{ $client->created_at?->format('M j, Y') }}</td>
                                         <td class="px-6 py-3 text-ink-600">{{ $client->last_seen_at?->diffForHumans() ?? '—' }}</td>
                                     </tr>

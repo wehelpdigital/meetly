@@ -31,8 +31,8 @@
                     </div>
                 </div>
             @else
-                <div class="flex items-start gap-3 bg-emerald-50 p-5 text-emerald-900 sm:p-6" data-cert-status="valid">
-                    <x-lucide-badge-check class="mt-0.5 size-6 shrink-0 text-emerald-600" />
+                <div class="flex items-start gap-3 bg-brand-50 p-5 text-brand-900 sm:p-6" data-cert-status="valid">
+                    <x-lucide-badge-check class="mt-0.5 size-6 shrink-0 text-brand-600" />
                     <div>
                         <h1 class="text-xl font-extrabold tracking-tight">This certificate is genuine</h1>
                         <p class="mt-1 text-sm">It was given by {{ $issuer }} through LemonJuice.</p>

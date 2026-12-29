@@ -948,14 +948,14 @@
             g.fill();
             g.clip();
             if (p.res && shown[i] > 0.002) {
-                g.fillStyle = right ? 'rgba(34,197,94,0.42)' : brand + '55';
+                g.fillStyle = right ? 'rgba(230,119,0,0.45)' : brand + '55';
                 g.fillRect(x, y, w * shown[i], L.rowH);
             }
             g.restore();
             if (right) {
                 g.save();
                 S.rr(g, x + 1, y + 1, w - 2, L.rowH - 2, 12);
-                g.strokeStyle = '#22c55e';
+                g.strokeStyle = '#e67700';
                 g.lineWidth = 2.5;
                 g.stroke();
                 g.restore();
@@ -963,7 +963,7 @@
             // the letter
             g.beginPath();
             g.arc(x + 25, y + L.rowH / 2, 14, 0, Math.PI * 2);
-            g.fillStyle = right ? '#22c55e' : brand;
+            g.fillStyle = right ? '#e67700' : brand;
             g.fill();
             g.font = S.font(800, 15);
             g.fillStyle = '#ffffff';

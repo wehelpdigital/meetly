@@ -466,7 +466,7 @@
                         return { saved: 'In your ' + c.name, uploading: 'Being sent to ' + c.name, failed: 'Not in your ' + c.name + ' yet' }[c.status] || '';
                     },
                     cloudClass(c) {
-                        return { saved: 'text-emerald-700', uploading: 'text-amber-700', failed: 'text-red-700' }[(c && c.status) || ''] || 'text-ink-500';
+                        return { saved: 'text-brand-700', uploading: 'text-amber-700', failed: 'text-red-700' }[(c && c.status) || ''] || 'text-ink-500';
                     },
                     badgeLabel(r) {
                         const s = this.fileState(r);

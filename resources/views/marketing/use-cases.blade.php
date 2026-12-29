@@ -103,7 +103,7 @@
     :schema="$schema">
 
     <x-marketing.page-hero crumb="Use cases" eyebrow="Use cases"
-        title="One meeting app, <span class='text-gradient'>many kinds of rooms</span>"
+        title="One meeting app, <span class='text-zest'>many kinds of rooms</span>"
         lead="From a 1-on-1 client call to an online Mass for {{ $bigWebinar }} people, here is how people use LemonJuice's meetings, studio and recordings.">
         <x-slot:below>
             <nav aria-label="Use cases" class="mx-auto mt-10 flex max-w-4xl flex-wrap justify-center gap-2">
@@ -130,7 +130,7 @@
                     <p class="mt-4 text-lg leading-8 text-ink-600">{{ $case['text'] }}</p>
                     <ul class="mt-6 space-y-3">
                         @foreach ($case['points'] as $point)
-                            <li class="flex gap-3 text-ink-700"><x-lucide-circle-check class="mt-0.5 size-5 shrink-0 text-emerald-600" /> {{ $point }}</li>
+                            <li class="flex gap-3 text-ink-700"><x-lucide-circle-check class="mt-0.5 size-5 shrink-0 text-brand-600" /> {{ $point }}</li>
                         @endforeach
                     </ul>
                     <p class="mt-6 inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm text-ink-700 shadow-soft ring-1 ring-ink-100">

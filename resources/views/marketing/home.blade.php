@@ -31,7 +31,7 @@
                 </a>
                 <h1 class="mt-7 text-[2.6rem] leading-[1.04] heading-display motion-safe:animate-fade-up motion-safe:[animation-delay:90ms] text-balance text-ink-900 sm:text-6xl lg:text-7xl">
                     Don’t create just a meeting.
-                    <span class="block pb-1"><span class="text-gradient">Create everything.</span></span>
+                    <span class="block pb-1"><span class="text-zest">Create everything.</span></span>
                 </h1>
                 <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-pretty text-ink-600 motion-safe:animate-fade-up motion-safe:[animation-delay:180ms] sm:text-xl">
                     A meeting is only where it starts. With LemonJuice you also make the show, the webinar, the live stream, the recording, the clips for Reels and TikTok, the slides, the sounds and a list of everyone who came, all in your browser.
@@ -46,9 +46,9 @@
                     <a href="{{ route('pricing') }}" class="btn btn-lg btn-light">See pricing</a>
                 </div>
                 <ul class="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-medium text-ink-600 motion-safe:animate-fade-up motion-safe:[animation-delay:340ms]">
-                    <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-emerald-600" /> No card needed</li>
-                    <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-emerald-600" /> Guests join from a link</li>
-                    <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-emerald-600" /> Nothing to install</li>
+                    <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-brand-600" /> No card needed</li>
+                    <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-brand-600" /> Guests join from a link</li>
+                    <li class="flex items-center gap-1.5"><x-lucide-circle-check class="size-4 text-brand-600" /> Nothing to install</li>
                 </ul>
             </div>
 
@@ -75,7 +75,7 @@
     <section class="py-20 sm:py-28" aria-labelledby="why-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Why LemonJuice" id="why-title"
-                title="The call ends. <span class='text-gradient'>The creating doesn’t.</span>"
+                title="The call ends. <span class='text-zest'>The creating doesn’t.</span>"
                 lead="The show, the recording, the clips, the slides, the sounds and the people who came: made in one place, from the same link, priced in pesos." />
 
             <div class="reveal-group mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -93,7 +93,7 @@
                     <a href="{{ route('features') }}#editor" class="relative mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-accent-300 hover:gap-2.5">See the editors <x-lucide-arrow-right class="size-4" /></a>
                 </article>
                 <article class="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8">
-                    <span class="grid size-12 place-items-center rounded-2xl bg-emerald-600 text-white"><x-lucide-contact-round class="size-6" /></span>
+                    <span class="grid size-12 place-items-center rounded-2xl bg-brand-600 text-white"><x-lucide-contact-round class="size-6" /></span>
                     <h3 class="mt-6 text-2xl font-extrabold tracking-tight text-ink-900">Create a following</h3>
                     <p class="mt-3 leading-7 text-ink-600">Join forms, booking pages and products on screen bring people in. Everyone who signs up is saved as a contact, and you see who came, stayed and clicked. Guests just click a link: no app, no account.</p>
                     <a href="{{ route('features') }}" class="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:gap-2.5">See every feature <x-lucide-arrow-right class="size-4" /></a>
@@ -165,7 +165,7 @@
                                     <li class="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-ink-100">
                                         <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700"><x-lucide-file-video class="size-4" /></span>
                                         <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-ink-900">{{ $file }}</span><span class="block text-xs text-ink-500">{{ $meta }}</span></span>
-                                        <x-lucide-circle-check class="size-5 shrink-0 text-emerald-600" />
+                                        <x-lucide-circle-check class="size-5 shrink-0 text-brand-600" />
                                     </li>
                                 @endforeach
                             </ul>
@@ -176,7 +176,7 @@
 
                 {{-- Sign-ups & bookings --}}
                 <article class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100 sm:p-8 lg:col-span-2">
-                    <span class="grid size-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"><x-lucide-calendar-check class="size-5" /></span>
+                    <span class="grid size-11 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-100"><x-lucide-calendar-check class="size-5" /></span>
                     <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">Sign-ups & bookings</h3>
                     <p class="mt-2 leading-7 text-ink-600">On every plan: your brand on the pages guests see, and the tools to fill a room.</p>
                     <ul class="mt-5 space-y-2.5 text-sm font-medium text-ink-700">
@@ -230,7 +230,7 @@
         <section class="py-20 sm:py-28" aria-labelledby="reel-title">
             <div class="container-page">
                 <x-marketing.section-heading eyebrow="See it work" id="reel-title"
-                    title="Watch LemonJuice <span class='text-gradient'>do the work</span>"
+                    title="Watch LemonJuice <span class='text-zest'>do the work</span>"
                     lead="Short clips of the real app: the studio, going live, selling on screen and the video editor. No sound needed." />
                 <div class="reveal-group mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
                     @foreach ($showReel as [$video, $title, $text, $anchor])

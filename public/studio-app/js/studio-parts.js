@@ -883,10 +883,10 @@
                         g.fillRect(X(win.prev), top, (win.lo - win.prev) * k, h - top);
                         g.fillRect(X(win.hi), top, (win.next - win.hi) * k, h - top);
                         for (const [t, side] of [[win.lo, 'lo'], [win.hi, 'hi']]) {
-                            g.fillStyle = drag && drag.edge === side ? '#f87171' : drag ? '#34d399' : 'rgba(52,211,153,.6)';
+                            g.fillStyle = drag && drag.edge === side ? '#f87171' : drag ? '#ffd43b' : 'rgba(255,212,59,.6)';
                             g.fillRect(Math.round(X(t)) - dpr, top, 2 * dpr, h - top);
                         }
-                        g.fillStyle = drag ? 'rgba(52,211,153,.9)' : 'rgba(52,211,153,.45)';
+                        g.fillStyle = drag ? 'rgba(251,154,44,.9)' : 'rgba(251,154,44,.45)';
                         g.fillRect(X(win.lo), h - 3 * dpr, (win.hi - win.lo) * k, 3 * dpr);
                     }
                     plan.cuts.forEach((t, i) => {

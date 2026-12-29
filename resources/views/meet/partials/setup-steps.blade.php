@@ -24,7 +24,7 @@
             <li class="shrink-0">
                 <a href="#{{ $key }}" x-on:click="tab = '{{ $key }}'" data-setup-step="{{ $key }}" @if ($key === $here) aria-current="step" @endif
                     class="flex items-center gap-2.5 rounded-xl px-2.5 py-2 transition {{ $key === $here ? 'bg-brand-50 ring-1 ring-brand-200' : 'hover:bg-ink-50' }}">
-                    <span class="grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold {{ $key === $here ? 'bg-brand-600 text-white' : ($step['on'] ? 'bg-emerald-100 text-emerald-700' : 'bg-ink-100 text-ink-600') }}">
+                    <span class="grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold {{ $key === $here ? 'bg-brand-600 text-white' : ($step['on'] ? 'bg-brand-100 text-brand-700' : 'bg-ink-100 text-ink-600') }}">
                         @if ($step['on'] && $key !== $here)
                             <x-lucide-check class="size-3.5" />
                         @else
@@ -33,7 +33,7 @@
                     </span>
                     <span class="min-w-0">
                         <span class="block truncate text-sm font-semibold text-ink-900">{{ $step['label'] }}</span>
-                        <span class="block truncate text-xs {{ $step['on'] ? 'text-emerald-700' : 'text-ink-500' }}">{{ $step['status'] }}</span>
+                        <span class="block truncate text-xs {{ $step['on'] ? 'text-brand-700' : 'text-ink-500' }}">{{ $step['status'] }}</span>
                     </span>
                 </a>
             </li>

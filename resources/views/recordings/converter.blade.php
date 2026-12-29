@@ -82,7 +82,7 @@
                                                 <x-lucide-arrow-right class="inline size-3.5 text-ink-400" />
                                                 <b x-text="planOf(it).ext.toUpperCase()"></b>, about <b x-text="bytes(planOf(it).bytes)"></b>
                                                 <span x-show="planOf(it).width" x-text="'(' + planOf(it).width + ' × ' + planOf(it).height + ')'" class="text-ink-500"></span>
-                                                <span class="font-semibold" :class="planOf(it).bytes < it.size ? 'text-emerald-700' : 'text-amber-700'" x-text="'· ' + saved(it.size, planOf(it).bytes)"></span>
+                                                <span class="font-semibold" :class="planOf(it).bytes < it.size ? 'text-brand-700' : 'text-red-700'" x-text="'· ' + saved(it.size, planOf(it).bytes)"></span>
                                             </p>
                                             <template x-for="n in planOf(it).notes" :key="n">
                                                 <p class="mt-0.5 text-xs text-ink-500" x-text="n"></p>
@@ -100,9 +100,9 @@
                                     {{-- after --}}
                                     <div x-show="it.status === 'done'" x-cloak class="mt-1.5 text-sm" data-convert-done>
                                         <p class="text-ink-800">
-                                            <x-lucide-circle-check class="inline size-4 text-emerald-600" />
+                                            <x-lucide-circle-check class="inline size-4 text-brand-600" />
                                             <span x-text="bytes(it.size)"></span> <x-lucide-arrow-right class="inline size-3.5 text-ink-400" /> <b x-text="it.result ? bytes(it.result.bytes) : ''"></b>
-                                            <span class="font-semibold" :class="it.result && it.result.bytes < it.size ? 'text-emerald-700' : 'text-amber-700'" x-text="it.result ? '· ' + saved(it.size, it.result.bytes) : ''"></span>
+                                            <span class="font-semibold" :class="it.result && it.result.bytes < it.size ? 'text-brand-700' : 'text-red-700'" x-text="it.result ? '· ' + saved(it.size, it.result.bytes) : ''"></span>
                                         </p>
                                         <p class="mt-0.5 truncate text-xs text-ink-500" x-text="it.result ? '“' + it.result.name + '” is in ' + (it.result.where ? 'the folder “' + it.result.where + '”' : 'your Downloads') + '.' : ''"></p>
                                         <p x-show="it.result && it.result.over" x-cloak class="mt-0.5 text-xs font-medium text-amber-700" x-text="it.result && it.result.over ? 'It is still over ' + bytes(it.result.plan.limit) + ': choose a smaller size or a smaller picture, and convert it again.' : ''"></p>

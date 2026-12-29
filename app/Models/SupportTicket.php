@@ -61,7 +61,7 @@ class SupportTicket extends Model
             'queued' => 'amber',
             'answered' => 'brand',
             'closed' => 'gray',
-            default => 'green',
+            default => 'success',
         };
     }
 }

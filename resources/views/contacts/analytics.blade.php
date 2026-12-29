@@ -3,7 +3,7 @@
      page; each choice opens as a window (meet-choices.js). Starter: on the free plan, a locked preview.
      Charts are drawn like Products › Reports. Colours (validated for colour blindness, light and dark: the 500–600
      steps stay the same in the dark look): one series brand-600; sources in a fixed order, brand-600, sky-600,
-     amber-600, violet-500, accent-600, teal-600; product codes sky-600 beside clicks brand-600. Every chart has a
+     lemon-500, violet-500, accent-600, ink-500; product codes sky-600 beside clicks brand-600. Every chart has a
      table view, and its numbers are written beside it. --}}
 @php
     use App\Models\CrmContact;
@@ -13,7 +13,7 @@
     use App\Services\Selling\ProductReports;
     $keep = array_filter(['tag' => $filters['tag'], 'meeting' => $filters['meeting'], 'source' => $filters['source']]);
     $here = fn (array $change) => route('contacts.analytics', array_filter(['range' => $filters['range']] + $keep) + $change);
-    $sourceColours = ['form' => 'bg-brand-600', 'webinar' => 'bg-sky-600', 'booking' => 'bg-amber-600', 'join' => 'bg-violet-500', 'import' => 'bg-accent-600', 'manual' => 'bg-teal-600'];
+    $sourceColours = ['form' => 'bg-brand-600', 'webinar' => 'bg-sky-600', 'booking' => 'bg-lemon-500', 'join' => 'bg-violet-500', 'import' => 'bg-accent-600', 'manual' => 'bg-ink-500'];
     $percent = fn (int $n, int $of) => $of > 0 ? (int) round($n * 100 / $of) : 0;
     $chosenTag = $filters['tag'] ? $tags->firstWhere('id', $filters['tag']) : null;
     $chosenRoom = $filters['meeting'] ? $meetings->firstWhere('id', $filters['meeting']) : null;

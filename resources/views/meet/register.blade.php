@@ -33,7 +33,7 @@
             @endif
 
             @if ($already && ! $straightIn)
-                <p class="mt-5 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800 ring-1 ring-emerald-100">
+                <p class="mt-5 rounded-xl bg-brand-50 p-3 text-sm text-brand-800 ring-1 ring-brand-100">
                     You already registered as <strong>{{ $already->email }}</strong>.
                     <a href="{{ route('room.registered', ['code' => $room->code, 'token' => $already->token]) }}" class="font-semibold underline">See your link</a>, or send the form again to change your details.
                 </p>
