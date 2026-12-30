@@ -12,6 +12,14 @@
  * Esc, the Close button or leaving full screen closes it. A Free plan's
  * meeting shows its "Made with LemonJuice" mark here too, as on the stage
  * (C.watermark, which a webinar on webinar time turns off).
+ *
+ * Someone else's shared screen can also be controlled from here, when they
+ * allow it (meet-remote.js): Control beside Expand on the picture, Ask to
+ * control in the view's bar (its tools, X.view()). While in control, Esc and
+ * the other keys go to their computer, and leaving full screen keeps the
+ * view open in the window.
+ *
+ *   events: 'expand' (key | null) when the view opens or closes, 'expand-fs' (on) in and out of full screen
  */
 (function () {
     'use strict';
@@ -98,6 +106,7 @@
         viewEl.setAttribute('aria-modal', 'true');
         viewEl.setAttribute('aria-label', 'Expanded view');
         viewEl.innerHTML = '<div class="mt-expand-top"><strong class="mt-expand-name"></strong><span class="mt-expand-only"><i class="bx bx-show"></i> Only you see this</span>'
+            + '<div class="mt-expand-tools"></div>'
             + '<button type="button" class="mt-expand-close" data-x="close" title="Close (Esc)"><i class="bx bx-exit-fullscreen"></i><span>Close</span></button></div>'
             + '<div class="mt-expand-body"><video class="mt-expand-video" muted playsinline autoplay hidden></video><canvas class="mt-expand-canvas" hidden></canvas>'
             + MARK + '</div>'
@@ -153,6 +162,7 @@
         el.focus({ preventScroll: true });
         cur.timer = setInterval(watch, 1000);
         cur.raf = requestAnimationFrame(frame);
+        Meet.emit('expand', key);
     };
     X.close = function () {
         if (!cur) return;
@@ -172,6 +182,27 @@
                 const p = leave.call(document);
                 if (p && p.catch) p.catch(() => null);
             } catch (e) { /* already out */ }
+        }
+        Meet.emit('expand', null);
+    };
+    /** The view's parts, for meet-remote.js: {el, top, tools, body, video}. */
+    X.view = function () {
+        const el = ensureView();
+        return { el, top: el.querySelector('.mt-expand-top'), tools: el.querySelector('.mt-expand-tools'), body: el.querySelector('.mt-expand-body'), video: videoEl };
+    };
+    /** Full screen again (a button press: browsers allow it only then). */
+    X.full = function () {
+        if (!cur || !viewEl) return Promise.resolve(false);
+        const goFull = viewEl.requestFullscreen || viewEl.webkitRequestFullscreen;
+        if (!goFull) return Promise.resolve(false);
+        try {
+            const p = goFull.call(viewEl);
+            return Promise.resolve(p).then(() => {
+                if (cur) cur.fs = true;
+                return true;
+            }).catch(() => false);
+        } catch (e) {
+            return Promise.resolve(false);
         }
     };
     /** The open view, for meet-slides.js (its keys turn the slides shown here): {key, slides: view | null} or null. */
@@ -245,15 +276,20 @@
         navEl.classList.toggle('is-viewer', !v.canFlip());
     }
 
+    const holding = () => !!(Meet.remote && Meet.remote.holding && Meet.remote.holding());
     document.addEventListener('keydown', (e) => {
-        if (cur && e.key === 'Escape') {
+        if (cur && e.key === 'Escape' && !holding()) {
             e.preventDefault();
             X.close();
         }
     });
     const onFullscreen = () => {
         const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-        if (cur && cur.fs && fsEl !== viewEl) X.close(); // Esc in full screen leaves it: the view goes too
+        if (cur) Meet.emit('expand-fs', fsEl === viewEl);
+        if (cur && cur.fs && fsEl !== viewEl) {
+            if (holding()) cur.fs = false; // controlling someone's screen: it stays open, in the window
+            else X.close(); // Esc in full screen leaves it: the view goes too
+        }
     };
     document.addEventListener('fullscreenchange', onFullscreen);
     document.addEventListener('webkitfullscreenchange', onFullscreen);
@@ -276,11 +312,25 @@
     btn.setAttribute('aria-label', 'Expand to full screen (only you see it)');
     btn.innerHTML = '<i class="bx bx-expand"></i><span>Expand</span>';
     boxEl.appendChild(btn);
+    // someone else's screen: Control beside it (meet-remote.js)
+    const ctl = document.createElement('button');
+    ctl.type = 'button';
+    ctl.className = 'mt-expand-btn mt-expand-ctl';
+    ctl.hidden = true;
+    ctl.title = 'Ask to control this screen: they decide';
+    ctl.setAttribute('aria-label', 'Ask to control this screen');
+    ctl.innerHTML = '<i class="bx bx-pointer"></i><span>Control</span>';
+    boxEl.appendChild(ctl);
     let btnKey = null, hideTimer = 0, holdUntil = 0, placedAt = 0;
     btn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (btnKey) X.open(btnKey);
     });
+    ctl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (btnKey && Meet.remote) Meet.remote.ask(btnKey);
+    });
+    const controllable = (key) => !!(Meet.remote && Meet.remote.canAsk(key) && Meet.remote.mayAsk());
 
     /** Not while the view is open, a picture is dragged, or the Studio's preview / editing layer covers the stage. */
     function blocked() {
@@ -291,6 +341,7 @@
     function hideButton() {
         clearTimeout(hideTimer);
         btn.hidden = true;
+        ctl.hidden = true;
         btnKey = null;
         holdUntil = 0;
     }
@@ -312,6 +363,13 @@
         btn.style.top = Math.round(b.top - o.top + y * k + inset) + 'px';
         btn.classList.toggle('is-small', w * k < 260);
         placedAt = performance.now();
+        ctl.hidden = !controllable(hit.key) || w * k < 200;
+        if (!ctl.hidden) {
+            ctl.classList.toggle('is-small', w * k < 340);
+            btn.hidden = false;
+            ctl.style.left = Math.round(parseFloat(btn.style.left) - btn.offsetWidth - 6) + 'px';
+            ctl.style.top = btn.style.top;
+        }
         return true;
     }
     /** The button on whatever is under (cx, cy); hold ms: a tap keeps it a while. */
@@ -344,6 +402,7 @@
     boxEl.addEventListener('pointerleave', (e) => {
         if (e.pointerType === 'mouse') hideSoon();
     });
+    ctl.addEventListener('pointerenter', () => clearTimeout(hideTimer));
     // it follows its picture (a layout change, a scene switch) and goes with it
     Meet.on('rendered', () => {
         if (btn.hidden || performance.now() - placedAt < 120) return;

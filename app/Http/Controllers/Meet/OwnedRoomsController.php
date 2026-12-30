@@ -64,7 +64,7 @@ abstract class OwnedRoomsController extends Controller
     private const RECENT_PER_PAGE = 10;
 
     /** What guests may do, switched in the form's "More guest controls" (MeetRoom::DEFAULT_SETTINGS). */
-    private const GUEST_CONTROLS = ['guestsUnmute', 'guestsCamera', 'guestsHand', 'guestsReact', 'guestsRename', 'guestsPrivate'];
+    private const GUEST_CONTROLS = ['guestsUnmute', 'guestsCamera', 'guestsHand', 'guestsReact', 'guestsRename', 'guestsPrivate', 'guestsControl'];
 
     public function store(Request $request): RedirectResponse
     {
@@ -241,6 +241,7 @@ abstract class OwnedRoomsController extends Controller
             'guestsReact' => 'nullable|boolean',
             'guestsRename' => 'nullable|boolean',
             'guestsPrivate' => 'nullable|boolean',
+            'guestsControl' => 'nullable|boolean',
             'repeat' => 'nullable|array',
             'repeat.freq' => ['nullable', Rule::in(array_merge(['none'], array_keys(MeetRepeats::FREQS)))],
             'repeat.days' => 'exclude_unless:repeat.freq,weekly,biweekly|nullable|array|max:7',
@@ -399,6 +400,7 @@ abstract class OwnedRoomsController extends Controller
                 'guestsReact' => (bool) $settings['guestsReact'],
                 'guestsRename' => (bool) $settings['guestsRename'],
                 'guestsPrivate' => (bool) $settings['guestsPrivate'],
+                'guestsControl' => (bool) $settings['guestsControl'],
                 'booked' => $r->bookingId !== null,
                 'repeat' => MeetRepeats::formFields($r),
                 // what its join form, e-mails, certificates and polls hold now: the form's "Set up" steps

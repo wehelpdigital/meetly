@@ -25,6 +25,8 @@ use Illuminate\Support\Str;
  *   settings.autoStage   webinars: raised hands come to the stage by themselves, in order, as seats free up
  *   settings.guestsDraw  guests may draw on the whiteboard (webinars: only people on the stage)
  *   settings.guestsFiles guests may share files in the chat (they count toward the owner's storage)
+ *   settings.guestsControl guests may ask to control someone's shared screen (the person sharing still has to allow
+ *                        it; their page checks this, as control goes browser to browser: meet-remote.js)
  *
  * A room can have a join form (joinForm: fields, phone, intro, redirect link),
  * e-mail reminders before a scheduled meeting (reminders: offsets in minutes, host), the host's own wording for
@@ -78,6 +80,7 @@ class MeetRoom extends MeetModel
         'guestsRename' => true,   // guests may change their own name
         'guestsPrivate' => true,  // guests may write privately to other guests (to the hosts they always may; not in webinars)
         'guestsAsk' => true,      // guests may send the hosts questions (Q&A)
+        'guestsControl' => true,  // guests may ask to control a shared screen (whoever shares still decides)
     ];
 
     protected $fillable = [

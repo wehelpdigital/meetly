@@ -156,6 +156,11 @@ class MeetRoomController extends Controller
                 'recorded' => RecordedWebinars::isRecorded($room) ? RecordedWebinars::forPage($room, $isOwner) : null,
             ] : null,
             'joinBrand' => JoinBrand::for($owner),
+            // the Windows app that lets someone control a screen shared here, once its owner allows it (meet-remote.js)
+            'remote' => [
+                'download' => asset((string) config('meetly.remote.app_file')).'?v='.config('meetly.remote.app_version'),
+                'version' => (string) config('meetly.remote.app_version'),
+            ],
             'registration' => $registration ? ['token' => $registration->token, 'name' => $registration->name, 'email' => $registration->email] : null,
             'homeUrl' => url('/'),
             'upgradeUrl' => $isOwner ? route('billing.index').'#plans' : null,

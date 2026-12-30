@@ -1795,7 +1795,7 @@
             const self = p.peerId === me;
             const meta = self ? Meet.meta() : p.meta || {};
             const roleBadge = p.role === 'host' ? '<span class="badge bg-primary">Host</span>' : p.role === 'cohost' ? '<span class="badge bg-info text-white">Co-host</span>' : '';
-            const icons = (meta.hand ? '<span title="Hand raised">✋</span>' : '') + '<i class="bx ' + (meta.mic === false ? 'bx-microphone-off text-danger' : 'bx-microphone') + '"></i><i class="bx ' + (meta.cam === false ? 'bx-video-off text-danger' : 'bx-video') + '"></i>' + (meta.sharing ? '<i class="bx bx-desktop text-success" title="Sharing"></i>' : '') + (meta.rec ? '<i class="bx bxs-circle text-danger" title="Recording"></i>' : '');
+            const icons = (meta.hand ? '<span title="Hand raised">✋</span>' : '') + '<i class="bx ' + (meta.mic === false ? 'bx-microphone-off text-danger' : 'bx-microphone') + '"></i><i class="bx ' + (meta.cam === false ? 'bx-video-off text-danger' : 'bx-video') + '"></i>' + (meta.sharing ? '<i class="bx bx-desktop text-success" title="Sharing"></i>' : '') + (meta.sharing && meta.ctl ? '<i class="bx bx-pointer text-warning" title="' + esc((Meet.people.get(meta.ctl) || {}).name || 'Someone') + ' is controlling this screen"></i>' : '') + (meta.rec ? '<i class="bx bxs-circle text-danger" title="Recording"></i>' : '');
             html += '<div class="mt-person"><span class="mt-ava" style="background:' + Meet.colorFor(p.peerId) + '">' + esc(Meet.initials(p.name)) + '</span><div class="mt-pname"><strong>' + esc(p.name) + (self ? ' (you)' : '') + ' ' + roleBadge + '</strong><small>' + esc(p.headline || '') + '</small></div><div class="mt-picons">' + icons + '</div>' + personActions(p, self) + '</div>';
         }
         if (Meet.isHost()) {
@@ -1810,7 +1810,7 @@
                 + group('Talking & video', sw('guestsUnmute', 'Guests' + onStage + ' can turn their microphone on') + sw('guestsCamera', 'Guests' + onStage + ' can turn their camera on')
                     + sw('guestsHand', 'Guests can raise their hand') + sw('guestsReact', 'Guests can send reactions') + sw('guestsSfx', 'Guests can play sound effects'))
                 + group('Chat', sw('guestsChat', 'Guests can chat') + (Meet.webinar ? '' : sw('guestsPrivate', 'Guests can write privately to each other')) + sw('guestsFiles', 'Guests can share files in the chat') + sw('guestsAsk', 'Guests can ask the hosts questions (Q&A)'))
-                + group('Sharing', sw('guestsScreen', 'Guests' + onStage + ' can share their screen') + sw('guestsDraw', 'Guests can draw on the whiteboard'))
+                + group('Sharing', sw('guestsScreen', 'Guests' + onStage + ' can share their screen') + sw('guestsControl', 'Guests can ask to control a shared screen') + sw('guestsDraw', 'Guests can draw on the whiteboard'))
                 + '</div>';
         }
         box.innerHTML = html;
@@ -1821,7 +1821,7 @@
     }
     let peopleSig = '';
     Meet.on('people', (people) => {
-        const sig = JSON.stringify(Array.from(people.values()).map((p) => [p.peerId, p.name, p.role, p.meta && p.meta.mic, p.meta && p.meta.cam, p.meta && p.meta.hand, p.meta && p.meta.sharing, p.meta && p.meta.rec, p.stage, p.hand, p.speaker]));
+        const sig = JSON.stringify(Array.from(people.values()).map((p) => [p.peerId, p.name, p.role, p.meta && p.meta.mic, p.meta && p.meta.cam, p.meta && p.meta.hand, p.meta && p.meta.sharing, p.meta && p.meta.ctl, p.meta && p.meta.rec, p.stage, p.hand, p.speaker]));
         if (sig !== peopleSig) {
             const before = peopleSig ? JSON.parse(peopleSig) : [];
             peopleSig = sig;

@@ -34,6 +34,7 @@
             'guestsReact' => ['Guests may send reactions', 'The emojis that float over the stage.'],
             'guestsRename' => ['Guests may change their name', null],
             'guestsPrivate' => $noun === 'webinar' ? null : ['Guests may write privately to each other', 'They can always write privately to you and your co-hosts.'],
+            'guestsControl' => ['Guests may ask to control a shared screen', 'Whoever shares decides, and can take it back at any time. Hosts can always ask.'],
         ]);
     @endphp
     <details class="group border-t border-ink-100 pt-3">

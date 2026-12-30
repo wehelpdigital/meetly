@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 /**
  * What the host lets guests do (settings.guestsUnmute, guestsCamera,
- * guestsHand, guestsReact, guestsRename, guestsPrivate): on for a new room,
+ * guestsHand, guestsReact, guestsRename, guestsPrivate, guestsControl): on for a new room,
  * switched in the room by hosts and in the meeting form by the owner, and
  * checked by the server where a guest's page asks it (renaming, raised
  * hands, a webinar audience's reactions).
@@ -22,7 +22,7 @@ class GuestControlsTest extends TestCase
     use MakesMeetings;
     use RefreshDatabase;
 
-    private const CONTROLS = ['guestsUnmute', 'guestsCamera', 'guestsHand', 'guestsReact', 'guestsRename', 'guestsPrivate'];
+    private const CONTROLS = ['guestsUnmute', 'guestsCamera', 'guestsHand', 'guestsReact', 'guestsRename', 'guestsPrivate', 'guestsControl'];
 
     protected function setUp(): void
     {
@@ -48,6 +48,23 @@ class GuestControlsTest extends TestCase
 
         $settings = $this->poll($ana)->json('data.room.settings');
         $this->assertSame([false, false, false, true], [$settings['guestsUnmute'], $settings['guestsCamera'], $settings['guestsReact'], $settings['guestsHand']]);
+    }
+
+    public function test_a_host_can_stop_guests_asking_to_control_a_shared_screen(): void
+    {
+        $room = $this->meetRoom(User::factory()->create());
+        $host = $this->joinAsHost($room);
+        $ana = $this->joinAsGuest($room, 'Ana');
+
+        $this->hostAction($ana, ['action' => 'settings', 'settings' => ['guestsControl' => false]])->assertForbidden();
+        $this->assertTrue($this->poll($ana)->json('data.room.settings.guestsControl'));
+
+        $this->hostAction($host, ['action' => 'settings', 'settings' => ['guestsControl' => false]])->assertOk();
+        $this->assertFalse($this->poll($ana)->json('data.room.settings.guestsControl'));
+        $this->assertFalse($room->fresh()->settings['guestsControl']);
+
+        $this->hostAction($host, ['action' => 'settings', 'settings' => ['guestsControl' => true]])->assertOk();
+        $this->assertTrue($this->poll($ana)->json('data.room.settings.guestsControl'));
     }
 
     public function test_guests_keep_their_name_while_renaming_is_off(): void
@@ -117,10 +134,11 @@ class GuestControlsTest extends TestCase
             'guestsReact' => '0',
             'guestsRename' => '0',
             'guestsPrivate' => '0',
+            'guestsControl' => '0',
         ])->assertRedirect(route('room', MeetRoom::query()->latest('id')->value('code')))->assertSessionHasNoErrors();
 
         $settings = MeetRoom::where('usersId', $user->id)->sole()->settingsArray();
-        $this->assertSame([false, true, true, false, false, false], array_map(fn ($k) => $settings[$k], self::CONTROLS));
+        $this->assertSame([false, true, true, false, false, false, false], array_map(fn ($k) => $settings[$k], self::CONTROLS));
 
         // a form without them (an older page) changes none of them
         $room = MeetRoom::where('usersId', $user->id)->sole();
@@ -129,6 +147,6 @@ class GuestControlsTest extends TestCase
         $this->assertTrue($room->fresh()->settingsArray()['guestsCamera']);
 
         // and the edit form shows them as they are
-        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('More guest controls')->assertSee('Guests may write privately to each other');
+        $this->actingAs($user)->get(route('meetings.index'))->assertOk()->assertSee('More guest controls')->assertSee('Guests may write privately to each other')->assertSee('Guests may ask to control a shared screen');
     }
 }

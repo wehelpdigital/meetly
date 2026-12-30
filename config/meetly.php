@@ -49,6 +49,13 @@ return [
         'app_file' => 'downloads/windows/MeetlyStreamer.exe',
     ],
 
+    // Controlling someone's shared screen in a meeting (meet-remote.js), done on their Windows computer by
+    // LemonJuice Remote Control. Built from resources/remote (build.ps1); its version is in App.cs.
+    'remote' => [
+        'app_version' => '1.0.0',
+        'app_file' => 'downloads/windows/LemonJuiceRemote.exe',
+    ],
+
     'support_email' => env('SUPPORT_EMAIL', 'support@meetly.ph'),
 
     // Who sells Meetly, as customers' receipts show it (/billing/receipts/{token}); the note under the total.
