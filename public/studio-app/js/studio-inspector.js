@@ -163,8 +163,10 @@
         const main = track.type === 'main', m = E.media(item);
         const cropping = E.cropping() === item.id;
         const cropIt = act(cropping ? 'crop-off' : 'crop-on', cropping ? 'check' : 'crop', cropping ? 'Done cropping' : 'Crop it', 'is-wide' + (cropping ? ' is-main' : ''), 'Cut away the parts you do not want to show (or double-click it on the picture)');
+        // Auto reframe (studio-autoframe.js): a reframed clip has no fit, zoom or crop of its own
+        const auto = main && item.type === 'video' && Studio.AutoFrame ? Studio.AutoFrame.inspector(item) : '';
         return (main ? '' : group('Look', cropIt + pick('Cut to a shape', 'mask', Object.assign({ '': 'None' }, names(R.MASKS)), '') + slide('Round corners', 'radius', 0, 1, 0.01, 0, 'pct') + slide('Border', 'border.w', 0, 40, 1, 0) + (item.border && item.border.w > 0 ? color('Border colour', 'border.color', '#ffffff') : '') + check('Shadow', 'shadow') + pick('Blend', 'blend', R.BLENDS, 'normal')))
-            + place(item, main, cropIt) + crop() + timing(item, main)
+            + auto + (main && item.reframe ? '' : place(item, main, cropIt) + crop()) + timing(item, main)
             + (main && item.type === 'video' ? group('Do more', act('freeze', 'snowflake', 'Freeze this moment', 'is-wide', 'The picture at the playhead stands still for 3 seconds') + (m && m.hasAudio ? act('silences', 'audio-waveform', 'Cut out silences', 'is-wide') : '')) : '') + layer(item, track);
     }
 
@@ -496,6 +498,8 @@
         });
         box.addEventListener('change', (e) => {
             const f = field(e), item = current();
+            const rfo = e.target.getAttribute && e.target.getAttribute('data-rf-o');
+            if (rfo && item && Studio.AutoFrame) return Studio.AutoFrame.option(item, rfo, e.target.checked);
             if (!f || !item) return;
             const k = f.getAttribute('data-k');
             apply(f, item, true);
@@ -525,6 +529,7 @@
                 shown = null;
                 return I.draw();
             }
+            if (at('data-rf') && Studio.AutoFrame) return Studio.AutoFrame.act(item, at('data-rf'));
             if (at('data-act')) return ACTS[at('data-act')](item);
             if (at('data-pick')) return E.select(at('data-pick'));
             if (at('data-fxoff')) return E.change(() => {

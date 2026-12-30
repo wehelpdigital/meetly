@@ -126,12 +126,12 @@
                 title="The best moments, picked for you"
                 lead="The AI goes through your whole video and picks the parts worth posting, cut to fit Reels, Shorts and TikTok. Ask for a few, or keep every good one."
                 :points="[
-                    'Tall, square or wide: follow the speaker, crop the middle, or show the whole picture on blurred edges',
+                    'Tall, square or wide with everyone in view: each person in a call kept and cropped cleanly, or follow the speaker',
                     'A bumper before or after every clip, if you like',
-                    'Each clip comes with a title and a caption to copy',
-                    'Tick the clips you want and they are saved straight to a folder on your computer',
-                    'The words are heard on your own computer; the AI only reads the text',
-                    $starter['name'] . ': ' . number_format($starter['transcriptionMinutes']) . ' minutes of video a month',
+                    'Each clip gets a title, a caption and hashtags, written in the tone, voice and goal you pick',
+                    'Save the ones you want to a folder, then post or schedule each one on YouTube or Facebook',
+                    'The words are heard on your own computer; use LemonJuice’s AI, your own Claude or Gemini key, or a free AI on your computer',
+                    $starter['name'] . ': ' . number_format($starter['transcriptionMinutes']) . ' AI credits a month, one for each minute of video read',
                 ]"
                 video="ai-clips" video-label="AI clips picking the best moments" />
         </div>

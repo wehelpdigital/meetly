@@ -556,6 +556,28 @@
             a.blur += mod.blur || 0;
         }
         if (a.alpha <= 0.002 || a.scale <= 0.002) return;
+        // Auto reframe: everyone in view, their boxes arranged to fill the frame (studio-reframe.js);
+        // its own crop, zoom and pan are left out, its colours stay
+        const rf = item.reframe;
+        if (rf && rf.plan && Studio.Reframe) {
+            const at = (Number(item.in) || 0) + (t - item.start) * (Number(item.speed) || 1);
+            if (R.prep) src = R.prep(Object.assign({}, item, { crop: null }), src);
+            ctx.save();
+            if (mod && mod.clip) {
+                ctx.beginPath();
+                mod.clip(ctx);
+                ctx.clip();
+            }
+            ctx.globalAlpha = clamp((item.opacity === undefined ? 1 : item.opacity) * a.alpha, 0, 1);
+            withAnim(ctx, a, W / 2, H / 2);
+            revealClip(ctx, a, -W / 2, -H / 2, W, H);
+            ctx.translate(-W / 2, -H / 2);
+            ctx.filter = R.filterString(item, a.blur, a.bright);
+            Studio.Reframe.draw(ctx, src.el, src.w, src.h, Studio.Reframe.partAt(rf.plan, at), W, H, rf.look);
+            ctx.restore();
+            if (env.bounds) env.bounds.set(item.id, { cx: W / 2, cy: H / 2, w: W, h: H, rot: 0, main: true });
+            return;
+        }
         if (R.prep) src = R.prep(item, src); // cropped and coloured (studio-grade.js)
         const fit = item.fit || 'cover';
         let zoom = Number(item.zoom) || 1;

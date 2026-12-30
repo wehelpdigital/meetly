@@ -716,7 +716,34 @@ input[type=range]:disabled { opacity: .4; }
 .ed-aiclip .ed-inview { margin: 6px 0 0; font-size: 12px; }
 .ed-aiclip .cap { display: flex; align-items: flex-start; gap: 4px; margin-top: 6px; }
 .ed-aiclip .cap textarea { height: auto; min-height: 50px; padding: 6px 8px; font-size: 12.5px; resize: vertical; }
+.ed-aiclip .cap .tools { display: flex; flex-direction: column; gap: 2px; }
+.ed-aiclip .ed-tags { height: 30px; margin-top: 4px; padding: 0 8px; font-size: 12px; color: #ffe066; }
+/* AI clips: Write captions (its bar under the clips, and its window) */
+.ed-capbar { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; background: #15160f; border: 1px solid var(--line); }
+.ed-capbar > span { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 8px; }
+.ed-capbar > span > .ic { flex: none; margin-top: 2px; color: #ffe066; }
+.ed-capbar b { display: block; color: var(--text); font-size: 12.5px; }
+.ed-capbar small { display: block; color: var(--soft); font-size: 12px; line-height: 1.4; }
+.ed-capbar .ed-btn { flex: none; }
+.ed-dlg.is-captions { width: min(560px, calc(100vw - 32px)); }
+/* AI clips: Post them one by one */
+.ed-postview { display: grid; gap: 16px; align-items: start; }
+.ed-postpic { position: sticky; top: 0; max-height: 64vh; border-radius: 10px; overflow: hidden; background: #000; }
+.ed-dlg .ed-postpic video { width: 100%; height: 100%; max-height: 64vh; margin: 0; border-radius: 0; object-fit: contain; }
+.ed-postside { min-width: 0; }
+.ed-postside > .ed-row:first-child { margin-top: 0; }
+.ed-dlg .ed-postside > .ed-row.is-tall { grid-template-columns: 1fr; gap: 5px; }
+.ed-dlg a.ed-btn:not(.is-main) { color: var(--text); }
+.ed-ptop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ed-went { display: grid; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.ed-went:empty { display: none; }
+.ed-went li { display: flex; align-items: center; gap: 6px; color: var(--soft); font-size: 12.5px; }
+.ed-went li .ic { flex: none; width: 15px; height: 15px; color: var(--ok); }
+.ed-postside .ed-acts.ed-sendon { margin-top: 12px; }
 @media (max-width: 620px) {
+    .ed-postview { grid-template-columns: 1fr !important; }
+    .ed-postpic { position: relative; justify-self: center; width: min(100%, 200px); }
+    .ed-capbar { flex-wrap: wrap; }
     .ed-aicols { grid-template-columns: 1fr; }
     .ed-ailist { position: relative; inset: auto; max-height: 380px; }
     .ed-aiclip { grid-template-columns: 56px minmax(0, 1fr); }
@@ -745,3 +772,21 @@ input[type=range]:disabled { opacity: .4; }
 .ed-conv-est b { color: var(--text); }
 .ed-dlg audio { display: block; width: 100%; margin: 14px 0 4px; }
 .ed-good { color: var(--ok); font-weight: 650; }
+/* Auto reframe: another shape with everyone in view (studio-autoframe.js) */
+.ed-btn.ed-afgo { justify-content: flex-start; gap: 11px; padding: 10px 12px; text-align: left; }
+.ed-btn.ed-afgo > .ic { flex: none; width: 19px; height: 19px; color: var(--brand-2); }
+.ed-btn.ed-afgo span { min-width: 0; }
+.ed-btn.ed-afgo b, .ed-btn.ed-afgo small { display: block; }
+.ed-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--tint); color: var(--brand-2); font-size: 10.5px; font-weight: 700; }
+.ed-dlg.is-autoframe { width: min(560px, calc(100vw - 24px)); }
+.ed-afshapes { grid-template-columns: 1fr 1fr; }
+.ed-afpeople { display: grid; gap: 4px; margin: 6px 0; }
+.ed-afperson { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 9px; background: var(--raise); }
+.ed-afperson > span { flex: 1; min-width: 0; }
+.ed-afperson b, .ed-afperson small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-afperson .ed-t { flex: none; height: 30px; padding: 0 7px; }
+.ed-afperson.is-off > span { opacity: .45; }
+.ed-afperson.is-off b { text-decoration: line-through; }
+@media (max-width: 520px) {
+    .ed-afshapes { grid-template-columns: 1fr; }
+}

@@ -202,14 +202,17 @@ class MarketingPagesTest extends TestCase
         }
     }
 
-    /** Credits became webinar time in December 2026: only the legal pages still say so, in one sentence each. */
+    /**
+     * Credits became webinar time in December 2026: only the legal pages still say so, in one sentence each. AI credits
+     * (the video editor's AI, since 30 December 2026) are another thing and may be named.
+     */
     #[DataProvider('pageRoutes')]
     public function test_no_page_sells_credits_or_locks_features_to_a_paid_plan(string $routeName): void
     {
         $text = preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($this->get(route($routeName))->assertOk()->getContent())));
 
         if (! in_array($routeName, ['terms', 'refunds'], true)) {
-            $this->assertDoesNotMatchRegularExpression('/\bcredits?\b(?! or debit card)/i', $text);
+            $this->assertDoesNotMatchRegularExpression('/(?<!AI )\bcredits?\b(?! or debit card)/i', $text);
         }
         $this->assertDoesNotMatchRegularExpression('/LiveKit|paid plan unlocks|on a paid plan|every paid plan|up to 3 people|₱200 a month|₱200\/month/i', $text);
     }
@@ -244,9 +247,11 @@ class MarketingPagesTest extends TestCase
     {
         $this->get(route('privacy'))
             ->assertOk()
-            ->assertSee('Last updated: 28 December 2026')
+            ->assertSee('Last updated: 30 December 2026')
             ->assertSee('id="ai-clips"', false)
             ->assertSee('the sound and the video stay there')
+            ->assertSee('an AI app on their own computer (Ollama or LM Studio), which gets the words only')
+            ->assertSee('A saved key is kept encrypted')
             ->assertSee('Anthropic and Google, only when you use AI clips');
     }
 

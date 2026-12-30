@@ -11,7 +11,9 @@
  * The video is sent once a window: scheduling again (after a refusal) uses the same file.
  *
  *   Studio.Axis.open(say, ctx)   say: the element the form fills; ctx: { url, got: {file, name, seconds,
- *                                width, height}, busy(on) } (busy keeps the window open while it sends)
+ *                                width, height}, busy(on) (keeps the window open while it sends), and for AI
+ *                                clips' Post them one by one: title, caption, at (a time to start "At a time I
+ *                                pick" at, datetime-local) and sent(at) (scheduled: at its time, null for now) }
  */
 (function () {
     'use strict';
@@ -205,8 +207,9 @@
         };
         const picked = new Set((last.accounts || []).filter((id) => brands.some((b) => b.accounts.some((a) => a.id === id && !why(a)))));
         const optsOf = Object.assign({}, last.options || {});
-        const title = String(ctx.got.name || '').replace(/\.(mp4|webm|mov|m4v)$/i, '').slice(0, 150);
-        const when = WHEN.some(([v]) => v === last.when) ? last.when : 'later';
+        const title = (ctx.title || String(ctx.got.name || '').replace(/\.(mp4|webm|mov|m4v)$/i, '')).slice(0, 150);
+        // a time given (the next clip, a day after the last): at that time; else as the last time
+        const when = ctx.at ? 'later' : WHEN.some(([v]) => v === last.when) ? last.when : 'later';
 
         say.innerHTML = '<div class="ed-tube ed-axis"><h3>' + ic('calendar-clock') + ' Schedule in DS AXIS</h3>'
             + '<p class="ed-hint">Into the Studio of <b>' + esc(info.owner.name || info.owner.email) + '</b>, then out the way the Scheduler posts.</p>'
@@ -220,10 +223,10 @@
             }).join('') + '</div>').join('')
                 : '<p class="ed-warn">' + ic('info') + '<span>No account that takes videos is connected in DS AXIS Studio yet. <a href="' + esc(info.settings) + '" target="_blank" rel="noopener">Connect one in Studio › Settings</a>, or open it in the Scheduler below.</span></p>')
             + '<label class="ed-row">Title<input data-f="title" maxlength="150" value="' + esc(title) + '" placeholder="Optional"></label>'
-            + '<label class="ed-row is-tall"><span class="ed-axcap">Caption <small data-count></small></span><textarea data-f="caption" rows="4" placeholder="What people read with it"></textarea></label>'
+            + '<label class="ed-row is-tall"><span class="ed-axcap">Caption <small data-count></small></span><textarea data-f="caption" rows="4" placeholder="What people read with it">' + esc(ctx.caption || '') + '</textarea></label>'
             + '<div data-opts></div>'
             + '<div class="ed-row">When<span class="ed-when">' + WHEN.map(([v, label]) => '<label class="ed-check"><input type="radio" name="edAxWhen" value="' + v + '"' + (v === when ? ' checked' : '') + '> ' + label + '</label>').join('')
-            + '<input type="datetime-local" data-f="at" value="' + phTime(60) + '" min="' + phTime(3) + '"' + (when === 'later' ? '' : ' hidden') + ' aria-label="Date and time, Philippine time"></span></div>'
+            + '<input type="datetime-local" data-f="at" value="' + (ctx.at || phTime(60)) + '" min="' + phTime(3) + '"' + (when === 'later' ? '' : ' hidden') + ' aria-label="Date and time, Philippine time"></span></div>'
             + '<p class="ed-hint" data-at-hint' + (when === 'later' ? '' : ' hidden') + '>' + ic('calendar-clock') + '<span>Philippine time, as the Scheduler keeps it.</span></p>'
             + '<p class="ed-hint">' + ic('info') + '<span>The video goes to DS AXIS through LemonJuice, piece by piece. LemonJuice keeps none of it. For group shares, its own files for each platform or reels in parts, open it in the Scheduler.</span></p>'
             + '<div data-said></div>'
@@ -323,6 +326,7 @@
                 const d = res.data || {};
                 prog.innerHTML = '<p class="ed-ok">' + ic('calendar-clock') + '<span>' + esc(d.message || res.message || 'Done.') + ' <a href="' + esc(d.url) + '" target="_blank" rel="noopener">' + (w === 'draft' ? 'Finish it in Studio' : 'See it in the Scheduler') + '</a></span></p>';
                 ui.toast('success', w === 'draft' ? 'Saved to Drafts in DS AXIS Studio' : 'Scheduled in DS AXIS');
+                if (ctx.sent && w !== 'draft') ctx.sent(w === 'later' ? at : null);
             } catch (e) {
                 // the Scheduler's own words for what stops it: change the choices and press again (the video stays sent)
                 back(e.message + (media ? '' : ' The video is safe on this computer.'));

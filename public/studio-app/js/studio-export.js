@@ -384,7 +384,8 @@
      *         another, such as a bumper, a part of the edit and a bumper again; each project in the
      *         edit's frame rate; soft: its sound comes in and goes out over 30 ms, no click where it was
      *         cut from the rest; a piece of another shape than width × height is fitted in by X.place,
-     *         with its fit ('cover': cropped, x: what stays in view across it; 'blur') and x) }.
+     *         with its fit ('cover': cropped, x: what stays in view across it; 'blur') and x; or fit
+     *         'reframe': everyone in view, by plan (Studio.Reframe, in the edit's time) and look) }.
      * Resolves with { file, name, handle, where, seconds, width, height, format }.
      */
     X.video = async function (project, env, opts) {
@@ -402,7 +403,7 @@
         const whole = env.length !== undefined ? env.length : R.duration(project);
         const pieces = (opts.pieces || [{ project, from: opts.from, to: opts.to }]).map((pc) => {
             const from = Math.max(0, pc.from || 0), to = Math.min(pc.project === project ? whole : R.duration(pc.project), pc.to || Infinity);
-            return { project: pc.project, from, soft: !!pc.soft, fit: pc.fit, x: pc.x, i0: Math.round(from * fps), total: to - from > 0.1 ? Math.max(1, Math.round((to - from) * fps)) : 0 };
+            return { project: pc.project, from, soft: !!pc.soft, fit: pc.fit, x: pc.x, plan: pc.plan, look: pc.look, i0: Math.round(from * fps), total: to - from > 0.1 ? Math.max(1, Math.round((to - from) * fps)) : 0 };
         });
         if (!pieces.some((pc) => pc.project === project && pc.total > 0)) throw new Error('There is nothing on the timeline to save yet.');
         const parts = pieces.filter((pc) => pc.total > 0);
@@ -534,7 +535,8 @@
                         }
                     }
                     R.renderFrame(stage ? stage.g : sctx, pc.project, t, view);
-                    if (stage) X.place(sctx, stage.c, OW, OH, pc.fit, pc.x);
+                    if (stage && pc.fit === 'reframe' && Studio.Reframe) Studio.Reframe.draw(sctx, stage.c, stage.c.width, stage.c.height, Studio.Reframe.partAt(pc.plan, t), OW, OH, pc.look);
+                    else if (stage) X.place(sctx, stage.c, OW, OH, pc.fit, pc.x);
                     if (opts.mark) R.drawMeetlyMark(sctx, OW, OH);
                     await feed(k / fps + 1);
                     await video.add(n / fps, 1 / fps);
@@ -657,16 +659,18 @@
     };
 
     /**
-     * Small pictures of the edit at the times asked (s), as JPEGs, for the AI to look at (studio-aiclips.js).
-     * opts: { width (px across, 448), signal, onProgress(done, of) }. Resolves with [{ t, blob }] in time order.
+     * The edit at the times asked (s), drawn small, in time order: each(t, canvas) for every one (the
+     * canvas is used again for the next: read it before the promise each returns settles).
+     * opts: { width (px across, 448; or size: px along the longer side), signal, onProgress(done, of) }.
      */
-    X.stills = async function (project, env, times, opts) {
+    X.frames = async function (project, env, times, each, opts) {
         opts = opts || {};
         const signal = opts.signal || { aborted: false };
         const fps = project.fps || 30, W = project.width, H = project.height;
-        const OW = Math.max(2, Math.round(Math.min(W, opts.width || 448) / 2) * 2), OH = Math.max(2, Math.round((OW * H) / W / 2) * 2);
+        const across = opts.size ? (W >= H ? opts.size : (opts.size * W) / H) : opts.width || 448;
+        const OW = Math.max(2, Math.round(Math.min(W, across) / 2) * 2), OH = Math.max(2, Math.round((OW * H) / W / 2) * 2);
         const frames = Array.from(new Set(times.map((t) => Math.max(0, Math.round(t * fps))))).sort((a, b) => a - b);
-        if (!frames.length) return [];
+        if (!frames.length) return;
         await env.ready();
         for (const track of project.tracks) {
             for (const item of track.items) if (item.type === 'image' && !track.hidden) await M.picture(item.mediaId).promise;
@@ -705,7 +709,6 @@
             logo: env.logo,
             bounds: null,
         };
-        const out = [];
         try {
             for (let k = 0; k < frames.length; k++) {
                 if (signal.aborted) throw new Stop('Stopped');
@@ -725,13 +728,75 @@
                         await r.close();
                     }
                 }
-                out.push({ t, blob: await X.picture(small, 'image/jpeg', 0.72) });
+                await each(t, small);
                 if (opts.onProgress) opts.onProgress(k + 1, frames.length);
             }
         } finally {
             for (const r of readers) if (!r.over) await r.close();
         }
+    };
+
+    /**
+     * Small pictures of the edit at the times asked (s), as JPEGs, for the AI to look at (studio-aiclips.js).
+     * opts: { width (px across, 448), signal, onProgress(done, of) }. Resolves with [{ t, blob }] in time order.
+     */
+    X.stills = async function (project, env, times, opts) {
+        const out = [];
+        await X.frames(project, env, times, async (t, small) => out.push({ t, blob: await X.picture(small, 'image/jpeg', 0.72) }), opts);
         return out;
+    };
+
+    /**
+     * A video file's own frames at the times asked (s, in the file), drawn small: each(t, canvas) in time
+     * order (the canvas is used again for the next). opts: { size (px along the longer side, 640), signal }.
+     */
+    X.sourceFrames = async function (mediaId, times, each, opts) {
+        opts = opts || {};
+        const signal = opts.signal || { aborted: false };
+        const size = opts.size || 640;
+        const file = M.file(mediaId);
+        if (!file) throw new Error('The video’s file is missing: find it first (Media, on the left).');
+        const list = Array.from(new Set(times.map((t) => Math.round(Math.max(0, t) * 1000) / 1000))).sort((a, b) => a - b);
+        if (!list.length) return;
+        let given = 0, input = null;
+        try {
+            const MB = await Studio.mediabunny();
+            input = await M.input(file);
+            const track = await input.getPrimaryVideoTrack();
+            if (track && await track.canDecode()) {
+                const w0 = track.displayWidth, h0 = track.displayHeight, k = Math.min(1, size / Math.max(w0, h0));
+                const sink = new MB.CanvasSink(track, { width: Math.max(16, Math.round((w0 * k) / 2) * 2), height: Math.max(16, Math.round((h0 * k) / 2) * 2), fit: 'fill', poolSize: 1 });
+                for await (const got of sink.canvasesAtTimestamps(list)) {
+                    if (signal.aborted) throw new Stop('Stopped');
+                    const t = list[given++];
+                    if (got && got.canvas) await each(t, got.canvas);
+                }
+                return;
+            }
+        } catch (e) {
+            if (e instanceof Stop || given > 0) throw e;
+            console.warn('Studio: read with the browser’s player instead', e);
+        } finally {
+            if (input && input.dispose) input.dispose();
+        }
+        const el = document.createElement('video');
+        el.muted = true;
+        el.playsInline = true;
+        el.preload = 'auto';
+        el.src = URL.createObjectURL(file);
+        try {
+            await Studio.once(el, 'loadeddata', 20000);
+            for (const t of list) {
+                if (signal.aborted) throw new Stop('Stopped');
+                el.currentTime = Math.min(t, Math.max(0, (el.duration || t) - 0.05));
+                await Studio.once(el, 'seeked', 10000).catch(() => null);
+                await each(t, el);
+            }
+        } finally {
+            URL.revokeObjectURL(el.src);
+            el.removeAttribute('src');
+            el.load();
+        }
     };
 
     /** Writes a finished blob (a picture) into the folder, or downloads it. Resolves with { name, where }. */

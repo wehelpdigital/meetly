@@ -16,11 +16,24 @@
  *            while it reads one part, the next is being heard. Then all the clips found go
  *            back once more (step pick): the best of them, with a title and a caption each. For
  *            every good clip (count ALL), they go back 8 at a time, in the order of the video.
- *   4 save   each clip snapped to the pauses; the person nudges its ends, keeps the speaker
+ *   4 frame  saved in another shape with "Everyone in view": each clip's stretch is looked at for
+ *            the people's boxes (Studio.AutoFrame.editPlan, on this computer, no AI credits), and
+ *            the boxes are arranged to fill the new shape (Studio.Reframe)
+ *   5 save   each clip snapped to the pauses; the person nudges its ends, keeps the speaker
  *            in view, plays it with its bumpers, and every ticked one is saved as an MP4 of its
  *            own into a folder (Parts.folder), with their titles and captions in a text file.
+ *   6 write  "Write captions": the AI writes each clip's caption and hashtags again, in the tone,
+ *            voice, goal, length, emojis and language chosen (STYLE, kept in this browser), from
+ *            what it understood of the clip (step captions, CAPTIONS_AT_ONCE at a time)
+ *   7 post   "Post them one by one": each saved clip with its title and caption, and where it
+ *            goes and when (ui.sendOn: YouTube, Facebook, Google Drive or Dropbox; Schedule in
+ *            DS AXIS for admins); the next clip starts a day after the last one scheduled.
  *
- * The plan decides (C.aiClips: plan, ready, minutes left this month); the edit is not changed.
+ * How the AI runs is the person's choice (Settings › AI, C.aiClips.mode): LemonJuice's AI and its AI
+ * credits (1 a minute of video read, 1 for every 5 captions; the plan's each month, then bought ones),
+ * their own Claude or Gemini key, or the AI on their computer (meet-localai.js: Ollama or LM Studio;
+ * the server answers {ask} and this browser asks it, then sends the same step again with its answer).
+ * Admins use LemonJuice's AI without a limit. Paid plans only; the edit is not changed.
  */
 (function () {
     'use strict';
@@ -43,11 +56,53 @@
     const GOOD = 60; // the AI's score of a good clip: kept when the AI could not weigh it
     const SHARED = 0.25; // of the shorter clip, what two kept clips may share: neighbours meet at a pause, or share a line
     const LANGS = [['', 'Find out'], ['en', 'English'], ['tl', 'Filipino']];
-    const FILLS = [['follow', 'Follow the speaker'], ['middle', 'Crop the middle'], ['blur', 'Whole picture, blurred edges']];
+    const FILLS = [['people', 'Everyone in view'], ['follow', 'Follow the speaker'], ['middle', 'Crop the middle'], ['blur', 'Whole picture, blurred edges']];
+    const AF = () => (Studio.AutoFrame && Studio.Reframe ? Studio.AutoFrame : null);
 
     const LINE_MOST = 240; // characters in one line sent to the AI: a longer one is split, its time shared out
 
-    const conf = () => C.aiClips || { plan: false, ready: false, cap: 0, left: 0, renews: '', window: 240 };
+    const conf = () => C.aiClips || { plan: false, ready: false, mode: 'credits', cap: 0, month: 0, bought: 0, left: 0, renews: '', window: 240, perCaptions: 5, canBuy: false };
+
+    /** How captions are written (AiClipFinder::CAPTION_STYLE): [key, heading, [[value, label, small]]]. */
+    const STYLE = [
+        ['tone', 'Tone', [['friendly', 'Friendly'], ['professional', 'Professional'], ['funny', 'Funny'], ['bold', 'Bold'], ['inspiring', 'Inspiring'], ['calm', 'Calm']]],
+        ['voice', 'Written as', [['i', 'As me', '“I”'], ['we', 'As us', '“we”: a team or a show'], ['brand', 'As the page', 'a brand, to the viewer']]],
+        ['goal', 'What it should do', [['views', 'Get it watched'], ['comments', 'Get comments'], ['follows', 'Get follows'], ['click', 'Get link clicks'], ['teach', 'Teach something'], ['sell', 'Sell, gently']]],
+        ['length', 'Length', [['short', 'Short', 'one line'], ['medium', 'Medium', '1–2 sentences'], ['long', 'Long', 'a short paragraph']]],
+        ['emojis', 'Emojis', [['none', 'No emojis'], ['few', 'A few emojis'], ['many', 'Many emojis']]],
+        ['hashtags', 'Hashtags', [['none', 'No hashtags'], ['few', 'A few hashtags', '2–4'], ['many', 'Many hashtags', '6–10']]],
+    ];
+    const STYLE_DEFAULTS = { tone: 'friendly', voice: 'i', goal: 'views', length: 'medium', emojis: 'few', hashtags: 'few', language: '', extra: '' }; // AiClipFinder::CAPTION_DEFAULTS
+    const STYLE_KEY = 'meetly.editor.captions';
+    const CAPTIONS_AT_ONCE = 10; // AiClipFinder::CAPTIONS_AT_ONCE
+
+    const credits = (n) => Number(n || 0).toLocaleString('en-PH') + (n === 1 ? ' AI credit' : ' AI credits');
+    /** The credits captions for n clips use: CAPTIONS_AT_ONCE at a time, 1 for every perCaptions clips of each (AiCredits::forCaptions). */
+    const captionCredits = (n, per) => {
+        let all = 0;
+        for (let i = 0; i < n; i += CAPTIONS_AT_ONCE) all += Math.max(1, Math.ceil(Math.min(CAPTIONS_AT_ONCE, n - i) / (per || 5)));
+        return all;
+    };
+    /** The AI on this computer has its model chosen, in this browser (Settings › AI). */
+    const localReady = () => !!(window.MeetlyLocalAI && window.MeetlyLocalAI.get().model);
+    /** Not enough AI credits for need (LemonJuice's AI only). */
+    const short = (cf, need) => cf.mode === 'credits' && need > cf.left;
+    /**
+     * What it uses, in the words of how this person's AI runs (Settings › AI): "<what> uses 13 AI credits<note>. You have …",
+     * with where to buy more or change it.
+     */
+    function costLine(cf, need, what, note) {
+        const links = [];
+        if (cf.mode === 'credits' && cf.canBuy && C.routes.aiCredits) links.push('<a href="' + esc(C.routes.aiCredits) + '" target="_blank" rel="noopener">Buy more AI credits</a>');
+        if (cf.mode !== 'admin' && C.routes.aiSettings) links.push('<a href="' + esc(C.routes.aiSettings) + '" target="_blank" rel="noopener">How the AI runs</a>');
+        const more = links.length ? ' ' + links.join(' · ') : '';
+        if (cf.mode === 'own') return what + ' uses your own AI key, so no AI credits.' + more;
+        if (cf.mode === 'local') return what + ' uses the AI on your computer, so no AI credits. Keep it running until it is done.' + more;
+        if (cf.mode === 'admin') return what + ' uses LemonJuice’s own AI (you are an admin): no limit.';
+        const have = cf.left > 0 ? '<b>' + credits(cf.left) + '</b> left' : '<b>no AI credits</b> left';
+        const split = cf.bought > 0 ? ' (' + cf.month + ' of your plan’s ' + cf.cap + ' this month, ' + cf.bought + ' bought)' : '';
+        return what + ' uses <b>' + credits(need) + '</b>' + (note || '') + '. You have ' + have + split + (cf.renews ? '; your plan’s ' + cf.cap + ' come back on ' + esc(cf.renews) : '') + '.' + more;
+    }
 
     /** The same words three times or more in a row (Whisper lost its way in noise or music): once. */
     const unloop = (text) => text.replace(/(\S.{0,58}?)(?:[\s,.;:!?-]+\1){2,}/gu, '$1');
@@ -84,13 +139,31 @@
     }
     const fitLines = (lines) => lines.flatMap((l) => (Array.isArray(l) ? fitLine(Number(l[0]) || 0, Number(l[1]) || 0, l[2]) : []));
     A.fitLines = fitLines;
-    const prefs = () => {
+    const stored = (key) => {
         try {
-            return JSON.parse(localStorage.getItem(KEY)) || {};
+            return JSON.parse(localStorage.getItem(key)) || {};
         } catch (e) {
             return {};
         }
     };
+    const prefs = () => stored(KEY);
+    /** What Stop sets (aborted), with the signal a question to the AI on this computer stops by. */
+    function newStopper() {
+        const ctl = new AbortController();
+        let stopped = false;
+        return {
+            get aborted() {
+                return stopped;
+            },
+            set aborted(on) {
+                if (on && !stopped) {
+                    stopped = true;
+                    ctl.abort();
+                }
+            },
+            signal: ctl.signal,
+        };
+    }
 
     // ------------------------------------------------------------------
     // Hearing: Whisper in a worker
@@ -273,11 +346,19 @@
         return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, '0')).join('');
     }
 
-    /** One step to editor.ai-clips; tries again when the AI did not answer in time. */
+    /**
+     * One step to editor.ai-clips; tries again when the AI did not answer in time. With the AI on this computer the
+     * server first says what to ask it ({ask}): it is asked here, and the same step goes again with its answer.
+     */
     async function ask(body, signal, tries) {
         for (let n = 0; ; n++) {
             try {
-                return (await Studio.api('POST', C.routes.aiClips, body)).data;
+                const got = (await Studio.api('POST', C.routes.aiClips, body)).data;
+                if (!got || !got.ask) return got;
+                if (!window.MeetlyLocalAI) throw new Error('Reload the editor to use the AI on your computer.');
+                const answer = await window.MeetlyLocalAI.ask(got.ask, signal && signal.signal);
+                if (signal && signal.aborted) throw new X.Stop('Stopped');
+                return (await Studio.api('POST', C.routes.aiClips, Object.assign({}, body, { answer }))).data;
             } catch (e) {
                 if (signal && signal.aborted) throw new X.Stop('Stopped');
                 if (e.status === 503 && e.data && e.data.again && n < (tries === undefined ? 1 : tries)) {
@@ -345,7 +426,7 @@
         return one(a) + ' – ' + one(b);
     };
 
-    const saysOf = (lines, a, b) => lines.filter((l) => l[0] >= a - 0.3 && l[1] <= b + 0.3).map((l) => l[2]).join(' ').slice(0, 600);
+    const saysOf = (lines, a, b, most) => lines.filter((l) => l[0] >= a - 0.3 && l[1] <= b + 0.3).map((l) => l[2]).join(' ').slice(0, most || 600);
 
     // ------------------------------------------------------------------
     // The window
@@ -382,7 +463,7 @@
         const o = {
             kind: P.PLATFORMS[was.kind] ? was.kind : 'shorts', len: Number.isInteger(was.len) ? was.len : 1, count: COUNTS.includes(was.count) ? was.count : 5,
             lang: LANGS.some((l) => l[0] === was.lang) ? was.lang : '', shape: ['tall', 'square', 'same'].includes(was.shape) ? was.shape : 'tall',
-            fill: FILLS.some((f) => f[0] === was.fill) ? was.fill : 'follow', quality: X.QUALITY[quality] ? quality : 'good', name: X.cleanName(st.name || 'Video'),
+            fill: FILLS.some((f) => f[0] === was.fill) && (was.fill !== 'people' || AF()) ? was.fill : AF() ? 'people' : 'follow', quality: X.QUALITY[quality] ? quality : 'good', name: X.cleanName(st.name || 'Video'),
         };
         const keepPrefs = () => {
             try {
@@ -420,7 +501,30 @@
             const z = out();
             return Math.abs(z.w / z.h - st.p.width / st.p.height) > 0.01;
         };
-        const fitOf = (clip) => (!reshaped() ? {} : o.fill === 'blur' ? { fit: 'blur' } : { fit: 'cover', x: o.fill === 'follow' ? clip.focus : 0.5 });
+        const people = () => o.fill === 'people' && !!AF() && reshaped();
+        const fitOf = (clip) => (!reshaped() ? {} : o.fill === 'people' ? (clip.plan ? { fit: 'reframe', plan: clip.plan, look: AF().LOOK() } : { fit: 'blur' })
+            : o.fill === 'blur' ? { fit: 'blur' } : { fit: 'cover', x: o.fill === 'follow' ? clip.focus : 0.5 });
+        /** Puts a picture into the new shape, as the clip will be saved (t: its time in the edit, for Everyone in view). */
+        const paint = (g, src, sw, sh, W, H, f, t) => {
+            if (f.fit === 'reframe') Studio.Reframe.draw(g, src, sw, sh, Studio.Reframe.partAt(f.plan, t), W, H, f.look);
+            else X.place(g, src, W, H, f.fit, f.x);
+        };
+        /** A clip's people looked at (again when its ends moved past what was looked at): Everyone in view. */
+        const framing = new Map();
+        const frameClip = (c, signal, onProgress) => {
+            if (!people() || AF().covers(c.plan, c.start, c.end)) return Promise.resolve(c.plan);
+            if (framing.has(c)) return framing.get(c);
+            const job = AF().editPlan(c.start, c.end, { signal, onProgress }).then((plan) => {
+                c.plan = plan;
+                return plan;
+            }, (e) => {
+                if (e instanceof X.Stop || e instanceof Studio.Reframe.Stop) throw e;
+                console.warn('AI clips: Everyone in view could not look at this clip', e);
+                return null;
+            }).finally(() => framing.delete(c));
+            framing.set(c, job);
+            return job;
+        };
 
         let talk = null, run = null, lines = null, stills = [], found = [], clips = [], stopper = null, used = null;
         const listen = async (signal) => {
@@ -456,7 +560,7 @@
                 const list = lengths();
                 o.len = clamp(o.len, 0, Math.max(0, list.length - 1));
                 box.innerHTML = '<h2>' + ic('sparkles') + ' AI clips</h2><p>The AI reads your whole video and picks the moments that work as short videos of their own: a strong start, a complete thought, the right length for where they go. You check them, then each is saved as a video of its own, with your bumpers.</p>'
-                    + (!cf.ready ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>AI clips are not available just now. Try again later.</span></p>' : '')
+                    + (!cf.ready ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>LemonJuice’s AI is not available just now. Try again later' + (cf.mode === 'credits' && C.routes.aiSettings ? ', or use your own AI key or the AI on your computer (<a href="' + esc(C.routes.aiSettings) + '" target="_blank" rel="noopener">Settings › AI</a>)' : '') + '.</span></p>' : '')
                     + '<h3>Where the clips go</h3>' + seg('kind', Object.entries(P.PLATFORMS).map(([k, x]) => [k, ic(x.icon) + '<span>' + esc(x.label) + '</span>', x.most ? 'up to ' + Studio.time(x.most) : 'up to 10:00']), o.kind).replace('class="ed-seg"', 'class="ed-seg ed-plats"')
                     + '<h3>How long each clip</h3>' + (list.length ? seg('len', list.map((l, i) => [i, spanName(l)]), o.len) : '<p class="ed-warn">' + ic('triangle-alert') + '<span>The bumpers leave no room for a clip here: choose shorter bumpers.</span></p>')
                     + (list.length && L < lo ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>This video is shorter than one clip of ' + lo + ' s: choose shorter clips.</span></p>' : '')
@@ -466,20 +570,22 @@
                     + '<div><h3>Spoken in</h3>' + seg('lang', LANGS, o.lang) + '</div></div>'
                     + '<h3>The shape</h3>' + seg('shape', [['tall', ic('smartphone') + 'Tall', '9:16'], ['square', ic('square') + 'Square', '1:1'], ['same', ic('monitor') + 'As the video', W + ' × ' + H]], o.shape)
                     + (reshaped() ? '<div class="ed-seg" data-g="fill" style="margin-top:8px">' + FILLS.map(([v, l]) => '<button type="button" data-v="' + v + '" class="' + (o.fill === v ? 'is-on' : '') + '">' + l + '</button>').join('') + '</div>'
-                        + '<p class="ed-hint">' + ic('info') + '<span>' + (o.fill === 'follow' ? 'The AI looks at the pictures and keeps the person talking in view; you can move it for each clip.' : o.fill === 'middle' ? 'The middle of the picture stays; its sides are cut off.' : 'All of the picture shows, small, on a blurred copy of itself.') + ' Saved as ' + shapeName() + '.</span></p>'
+                        + '<p class="ed-hint">' + ic('info') + '<span>' + (o.fill === 'people' ? 'Every person stays in view: each one’s box in a call is found and the boxes are arranged to fill the shape, cropped cleanly around the faces; one person is followed by their face; bumpers and slides are cut out whole. This is done on your computer and uses no AI credits.' : o.fill === 'follow' ? 'The AI looks at the pictures and keeps the person talking in view; you can move it for each clip.' : o.fill === 'middle' ? 'The middle of the picture stays; its sides are cut off.' : 'All of the picture shows, small, on a blurred copy of itself.') + ' Saved as ' + shapeName() + '.</span></p>'
                         : (o.shape !== 'same' && tall ? '<p class="ed-hint">' + ic('info') + '<span>Your video is tall already: it stays as it is.</span></p>' : ''))
                     + '<h3>Bumpers</h3><div class="ed-bumps">' + bumpCard('intro') + bumpCard('outro') + '</div>'
-                    + '<div class="ed-aiuse">' + ic('clock') + '<span>This video is ' + Studio.time(L) + '. Your plan has <b>' + cf.left + ' of ' + cf.cap + ' minutes</b> of AI clips left this month' + (cf.renews ? ' (more on ' + esc(cf.renews) + ')' : '') + '. Reading this one uses ' + minutes + (minutes === 1 ? ' minute' : ' minutes') + ', or none when this edit was read before this month.</span></div>'
-                    + '<p class="ed-hint">' + ic('lock') + '<span>What is said is heard here, on your computer. Only the words and a few small pictures go to the AI; the video itself never leaves your computer. The first time, the listener (about 80 MB) is downloaded once and kept in this browser.</span></p>'
-                    + '<div class="ed-acts"><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-a="find"' + (!cf.ready || !list.length || L < lo || minutes > cf.left ? ' disabled' : '') + '>' + ic('sparkles') + '<span>Find clips</span></button></div>';
+                    + '<div class="ed-aiuse">' + ic('sparkles') + '<span>' + costLine(cf, minutes, 'This video is ' + Studio.time(L) + ': reading it', ' (one a minute, or none when this edit was read before this month)') + '</span></div>'
+                    + (short(cf, minutes) ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>Not enough AI credits for this video. Buy more, or use your own AI key or the AI on your computer (Settings › AI), then press Find clips.</span></p>' : '')
+                    + (cf.mode === 'local' && !localReady() ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>First choose the AI on your computer and its model, in this browser: ' + (C.routes.aiSettings ? '<a href="' + esc(C.routes.aiSettings) + '" target="_blank" rel="noopener">Settings › AI</a>' : 'Settings › AI') + '. Then press Find clips.</span></p>' : '')
+                    + '<p class="ed-hint">' + ic('lock') + '<span>What is said is heard here, on your computer. ' + (cf.mode === 'local' ? 'Only the words go to the AI on your computer (LemonJuice writes the questions); no pictures are sent.' : 'Only the words and a few small pictures go to the AI.') + ' The video itself never leaves your computer. The first time, the listener (about 80 MB) is downloaded once and kept in this browser.</span></p>'
+                    + '<div class="ed-acts"><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-a="find"' + (!cf.ready || !list.length || L < lo || short(cf, minutes) ? ' disabled' : '') + '>' + ic('sparkles') + '<span>Find clips</span></button></div>';
             };
 
             // ---- 2 the work: hear, look, ask, choose
 
-            const STEPS = [['ready', 'Getting the listener ready'], ['look', 'Looking at the video'], ['hear', 'Hearing what is said'], ['ask', 'The AI reads it'], ['pick', 'Choosing the best clips']];
+            const STEPS = [['ready', 'Getting the listener ready'], ['look', 'Looking at the video'], ['hear', 'Hearing what is said'], ['ask', 'The AI reads it'], ['pick', 'Choosing the best clips'], ['frame', 'Keeping everyone in view']];
             const state = {};
             const working = () => {
-                box.innerHTML = '<h2>' + ic('sparkles') + ' Finding clips</h2><ol class="ed-steps">' + STEPS.map(([k, l]) => '<li data-s="' + k + '">' + ic('circle') + '<b>' + (k === 'pick' && o.count === ALL ? 'Keeping the good clips' : l) + '</b><small></small></li>').join('') + '</ol>'
+                box.innerHTML = '<h2>' + ic('sparkles') + ' Finding clips</h2><ol class="ed-steps">' + STEPS.filter(([k]) => k !== 'frame' || people()).map(([k, l]) => '<li data-s="' + k + '">' + ic('circle') + '<b>' + (k === 'pick' && o.count === ALL ? 'Keeping the good clips' : l) + '</b><small></small></li>').join('') + '</ol>'
                     + '<div class="ed-bar"><i></i></div><p class="ed-hint">' + ic('info') + '<span>Keep this tab open. You can work in other windows meanwhile. The video stays on your computer.</span></p>'
                     + '<div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn" data-a="stop">Stop</button></div>';
             };
@@ -499,12 +605,17 @@
             };
 
             const find = async () => {
-                const signal = (stopper = { aborted: false });
+                if (conf().mode === 'local' && !localReady()) {
+                    form();
+                    return ui.toast('error', 'First choose the AI on your computer and its model in Settings › AI.');
+                }
+                const signal = (stopper = newStopper());
                 const [lo, hi] = range();
                 busy = true;
                 working();
-                const progress = { ready: 0, look: 0, hear: 0, ask: 0, pick: 0 };
-                const total = () => bar(progress.ready * 0.08 + progress.look * 0.1 + progress.hear * 0.55 + progress.ask * 0.17 + progress.pick * 0.1);
+                const progress = { ready: 0, look: 0, hear: 0, ask: 0, pick: 0, frame: 0 };
+                const framed = people();
+                const total = () => bar((progress.ready * 0.08 + progress.look * 0.1 + progress.hear * 0.55 + progress.ask * 0.17 + progress.pick * 0.1) * (framed ? 0.9 : 1) + (framed ? progress.frame * 0.1 : 0));
                 try {
                     // the listener loads while the run starts and the pictures are taken
                     const subject = await fingerprint(st.p, L);
@@ -530,7 +641,8 @@
                     }
                     const started = await ask({ step: 'start', seconds: Math.round(L * 100) / 100, subject, platform: o.kind, min: lo, max: hi, count: o.count, language: o.lang }, signal, 1);
                     run = started.run;
-                    used = { minutes: started.minutes, left: Math.max(0, started.left - started.minutes), cap: started.cap, renews: started.renews };
+                    const mode = started.mode || conf().mode;
+                    used = { mode, minutes: started.minutes, left: Math.max(0, started.left - (mode === 'credits' ? started.minutes : 0)), cap: started.cap, renews: started.renews };
 
                     // pictures
                     mark('look', 'now');
@@ -559,7 +671,8 @@
                     const readWindow = async (w) => {
                         const mine = lines.filter((l) => l[0] >= w.from - 0.5 && l[1] <= w.to + 0.5);
                         const pics = [];
-                        const seen = stills.filter((s) => s.t >= w.from && s.t <= w.to), every = Math.max(1, Math.ceil(seen.length / 8));
+                        // the AI on this computer reads only the words
+                        const seen = conf().mode === 'local' ? [] : stills.filter((s) => s.t >= w.from && s.t <= w.to), every = Math.max(1, Math.ceil(seen.length / 8));
                         for (const s of seen.filter((x, i) => i % every === 0)) pics.push({ t: Math.round(s.t * 10) / 10, jpeg: await base64(s.blob) });
                         try {
                             const got = await ask({ step: 'window', run, from: w.from, to: w.to, lines: mine, pictures: pics }, signal);
@@ -673,9 +786,28 @@
                     progress.pick = 1;
                     total();
                     mark('pick', 'done');
+                    // everyone in view: each clip's people found, on this computer
+                    if (framed && clips.length) {
+                        mark('frame', 'now');
+                        const all = clips.reduce((n, c) => n + c.end - c.start, 0) || 1;
+                        let seen = 0;
+                        for (const c of clips) {
+                            await frameClip(c, signal, (n, of) => {
+                                progress.frame = (seen + (c.end - c.start) * (n / of)) / all;
+                                mark('frame', 'now', Math.round(progress.frame * 100) + '%');
+                                total();
+                            });
+                            if (signal.aborted) throw new X.Stop('Stopped');
+                            seen += c.end - c.start;
+                        }
+                        progress.frame = 1;
+                        const most = Math.max(0, ...clips.map((c) => Studio.Reframe.count(c.plan)));
+                        mark('frame', 'done', most ? (most === 1 ? 'One person' : most + ' people') + ' kept in view' : 'Shown whole on a blur');
+                        total();
+                    }
                     busy = false;
                     document.title = st.name + ' · Video editor';
-                    if (C.aiClips && used) C.aiClips.left = used.left;
+                    if (used && used.mode === 'credits') refreshCredits();
                     showClips();
                 } catch (e) {
                     busy = false;
@@ -709,9 +841,21 @@
                 const g = cv.getContext('2d'), f = fitOf(clip);
                 g.fillStyle = '#000';
                 g.fillRect(0, 0, cv.width, cv.height);
-                X.place(g, img, cv.width, cv.height, f.fit, f.x);
+                paint(g, img, img.naturalWidth, img.naturalHeight, cv.width, cv.height, f, s.t);
             };
             const kept = () => clips.filter((c) => c.keep);
+            /** What finding them used. */
+            const usedLine = () => {
+                if (!used) return '';
+                if (used.mode === 'own') return ' Your own AI key found them: no AI credits used.';
+                if (used.mode === 'local') return ' The AI on your computer found them: no AI credits used.';
+                if (used.mode !== 'credits') return '';
+                return used.minutes ? ' This used ' + credits(used.minutes) + ' (' + credits(used.left) + ' left).' : ' This edit was read before this month, so it used no AI credits.';
+            };
+            /** The AI credits left, from Meetly (after a run's first answer took them). */
+            const refreshCredits = () => Studio.api('POST', C.routes.aiClips, { step: 'status' }).then((x) => {
+                if (x && x.data) C.aiClips = x.data;
+            }).catch(() => null);
             const lenOf = (c) => c.end - c.start;
             const card = (c, k) => '<li class="ed-aiclip' + (k === sel ? ' is-sel' : '') + (c.keep ? '' : ' is-off') + '" data-k="' + k + '">'
                 + '<button type="button" class="pic" data-pick="' + k + '" style="aspect-ratio:' + out().w + ' / ' + out().h + '" title="Watch it here"><canvas width="' + Math.round((120 * out().w) / out().h) + '" height="120"></canvas><b>' + (k + 1) + '</b></button>'
@@ -721,8 +865,10 @@
                 + '<div class="ends"><span>Starts</span><button type="button" class="ed-t" data-n="' + k + ':a:-1" title="Start a moment earlier" aria-label="Start earlier">' + ic('minus') + '</button><b data-at="' + k + ':a">' + Studio.time(c.start, true) + '</b><button type="button" class="ed-t" data-n="' + k + ':a:1" title="Start a moment later" aria-label="Start later">' + ic('plus') + '</button>'
                 + '<span>ends</span><button type="button" class="ed-t" data-n="' + k + ':b:-1" title="End a moment earlier" aria-label="End earlier">' + ic('minus') + '</button><b data-at="' + k + ':b">' + Studio.time(c.end, true) + '</b><button type="button" class="ed-t" data-n="' + k + ':b:1" title="End a moment later" aria-label="End later">' + ic('plus') + '</button>'
                 + '<small data-len="' + k + '">' + Studio.time(lenOf(c) + bumpers()) + (bumpers() ? ' with bumpers' : '') + '</small><button type="button" class="ed-t" data-play="' + k + '" title="Play it, with its bumpers">' + ic('play') + '</button></div>'
-                + (reshaped() && o.fill !== 'blur' ? '<label class="ed-slide ed-inview">Keep in view<input type="range" data-x="' + k + '" min="0" max="1000" value="' + Math.round(c.x * 1000) + '" aria-label="What stays in view across the picture"></label>' : '')
-                + '<div class="cap"><textarea class="ed-in" data-caption="' + k + '" rows="2" maxlength="300" placeholder="A caption for the post" aria-label="A caption for the post">' + esc(c.caption || '') + '</textarea><button type="button" class="ed-t" data-copy="' + k + '" title="Copy the title and caption">' + ic('copy') + '</button></div>'
+                + (reshaped() && (o.fill === 'follow' || o.fill === 'middle') ? '<label class="ed-slide ed-inview">Keep in view<input type="range" data-x="' + k + '" min="0" max="1000" value="' + Math.round(c.x * 1000) + '" aria-label="What stays in view across the picture"></label>' : '')
+                + '<div class="cap"><textarea class="ed-in" data-caption="' + k + '" rows="2" maxlength="2200" placeholder="A caption for the post" aria-label="A caption for the post">' + esc(c.caption || '') + '</textarea>'
+                + '<span class="tools"><button type="button" class="ed-t" data-copy="' + k + '" title="Copy the title, caption and hashtags" aria-label="Copy">' + ic('copy') + '</button><button type="button" class="ed-t" data-recap="' + k + '" title="Write this caption again with AI, in your caption style" aria-label="Write it again">' + ic('sparkles') + '</button></span></div>'
+                + '<input class="ed-in ed-tags" data-tags="' + k + '" maxlength="400" value="' + esc(c.tags || '') + '" placeholder="#hashtags" aria-label="Hashtags">'
                 + '</div></li>';
             const showClips = () => {
                 stopPlay();
@@ -736,11 +882,13 @@
                 const z = out(), picH = 380, picW = Math.round(Math.min(430, (picH * z.w) / z.h));
                 const folder = P.folder.now();
                 box.innerHTML = '<h2>' + ic('sparkles') + ' ' + clips.length + (clips.length === 1 ? ' clip' : ' clips') + ' for ' + esc(P.PLATFORMS[o.kind].label) + '</h2>'
-                    + '<p>' + (o.count === ALL ? 'In the order they come in the video.' : 'Best first.') + ' Watch each one, move its start or end if you like, and untick any you don’t want.' + (used ? ' This used ' + used.minutes + (used.minutes === 1 ? ' minute' : ' minutes') + ' of AI clips (' + used.left + ' left this month).' : '') + '</p>'
+                    + '<p>' + (o.count === ALL ? 'In the order they come in the video.' : 'Best first.') + ' Watch each one, move its start or end if you like, and untick any you don’t want.' + usedLine() + '</p>'
                     + '<div class="ed-cutview ed-aiview" style="grid-template-columns:' + picW + 'px minmax(0,1fr)"><div class="ed-cutpic" style="--pw:' + picW + 'px"><div class="pic" style="aspect-ratio:' + z.w + ' / ' + z.h + '">'
                     + '<canvas id="edAiPic" width="' + picW * 2 + '" height="' + Math.round((picW * 2 * z.h) / z.w) + '" aria-label="The clip"></canvas><video id="edAiBump" playsinline hidden></video><span class="tag" id="edAiTag" hidden></span></div>'
                     + '<div class="ed-cutbar"><button type="button" class="ed-btn is-small" data-a="play" id="edAiPlay">' + ic('play') + '<span>Play</span></button><span id="edAiNow"></span></div></div>'
                     + '<div class="ed-cutside"><ol class="ed-ailist" id="edAiList">' + clips.map(card).join('') + '</ol></div></div>'
+                    + '<h3>Captions</h3><div class="ed-capbar"><span>' + ic('sparkles') + '<span><b>' + esc(styleName()) + '</b><small>Choose how the AI writes them: tone, voice, goal and more. It writes each again with hashtags; you can change every word.</small></span></span>'
+                    + '<button type="button" class="ed-btn is-small" data-a="captions">' + ic('pencil') + '<span>Write captions</span></button></div>'
                     + '<h3>Saving</h3><div class="ed-seg" data-g="quality">' + Object.entries(X.QUALITY).map(([k, x]) => '<button type="button" data-v="' + k + '" class="' + (o.quality === k ? 'is-on' : '') + '">' + x.label + '<small>' + z.w + ' × ' + z.h + '</small></button>').join('') + '</div>'
                     + '<div class="ed-where">' + ic('folder') + '<span>' + (P.folder.can ? (folder ? 'The folder “<b>' + esc(folder.name) + '</b>”' : '<b>Choose the folder</b> the clips go in') : 'Your <b>Downloads</b>, one clip after another') + '</span>' + (P.folder.can ? '<button type="button" class="ed-btn is-small" data-a="folder">' + (folder ? 'Another folder' : 'Choose a folder') + '</button>' : '') + '</div>'
                     + '<p class="ed-hint">Each clip is named by its title; the titles and captions go in a text file beside them. Your edit stays as it is.</p>'
@@ -775,7 +923,8 @@
                     try {
                         g.fillStyle = '#000';
                         g.fillRect(0, 0, pic.width, pic.height);
-                        X.place(g, E.canvas(), pic.width, pic.height, f.fit, f.x);
+                        const cv = E.canvas();
+                        paint(g, cv, cv.width, cv.height, pic.width, pic.height, f, st.time);
                     } catch (e) { /* not drawn yet */ }
                 }
                 const now = q('#edAiNow');
@@ -869,6 +1018,12 @@
                 box.querySelector('[data-at="' + k + ':a"]').textContent = Studio.time(c.start, true);
                 box.querySelector('[data-at="' + k + ':b"]').textContent = Studio.time(c.end, true);
                 box.querySelector('[data-len="' + k + '"]').textContent = Studio.time(lenOf(c) + bumpers()) + (bumpers() ? ' with bumpers' : '');
+                if (people() && !AF().covers(c.plan, c.start, c.end)) {
+                    frameClip(c).then(() => {
+                        const li = box.querySelector('.ed-aiclip[data-k="' + k + '"]');
+                        if (li) drawThumb(li.querySelector('canvas'), c);
+                    }).catch(() => null);
+                }
                 stopPlay();
                 choose(k, true);
                 E.seek(end ? Math.max(c.start, c.end - 2.5) : c.start);
@@ -878,6 +1033,7 @@
             // ---- 4 saving
 
             const done = [];
+            let saved = null; // the last save: { list, lens, failed, stopped, place }
             const save = async () => {
                 stopPlay();
                 cancelAnimationFrame(raf);
@@ -900,6 +1056,12 @@
                     }
                 }
                 const list = kept(), z = out(), env = ui.exportEnv();
+                // other clips than last time: none of them is saved yet
+                if (!saved || saved.list.length !== list.length || saved.list.some((c, k) => c !== list[k])) done.length = 0;
+                if (people() && list.some((c) => !AF().covers(c.plan, c.start, c.end))) {
+                    box.innerHTML = '<h2>Saving the clips</h2><p role="status">' + ic('loader-circle', 'spin') + ' Keeping everyone in view…</p>';
+                    for (const c of list) await frameClip(c).catch(() => null);
+                }
                 const project = JSON.parse(JSON.stringify(st.p));
                 const shaped = { width: z.w, height: z.h, fps: project.fps, themeId: project.themeId };
                 const base = X.cleanName(o.name);
@@ -909,9 +1071,9 @@
                 busy = E.busy = true;
                 E.dropPlayers();
                 box.innerHTML = '<h2>Saving the clips</h2><div class="ed-bar"><i></i></div><p id="edAiPct" role="status">Getting ready…</p><ol class="ed-partlist is-saving" id="edAiDone"></ol><p class="ed-hint">Keep this tab open. You can work in other windows meanwhile.</p><div class="ed-acts"><button type="button" class="ed-btn" data-a="stop">Stop</button></div>';
-                const barEl = q('.ed-bar i'), pct = q('#edAiPct'), saved = q('#edAiDone');
+                const barEl = q('.ed-bar i'), pct = q('#edAiPct'), doneList = q('#edAiDone');
                 const row = (k, s) => '<li class="is-' + s + '">' + (s === 'done' ? ic('circle-check') : s === 'now' ? ic('loader-circle', 'spin') : ic('film')) + '<b>' + esc(done[k] ? done[k].name : (k + 1) + ' · ' + list[k].title) + '</b><small>' + Studio.time(lens[k]) + (done[k] ? ' · ' + Studio.bytes(done[k].file.size) : '') + '</small></li>';
-                const rows = (now) => (saved.innerHTML = list.map((c, k) => row(k, done[k] ? 'done' : k === now ? 'now' : 'wait')).join(''));
+                const rows = (now) => (doneList.innerHTML = list.map((c, k) => row(k, done[k] ? 'done' : k === now ? 'now' : 'wait')).join(''));
                 let failed = null, stopped = false;
                 for (let k = 0; k < list.length; k++) {
                     if (done[k]) continue;
@@ -944,27 +1106,178 @@
                 }
                 // the titles and captions, beside the clips
                 if (done.some(Boolean)) {
-                    const text = list.map((c, k) => (k + 1) + '. ' + c.title + '  (' + Studio.time(c.start) + ' – ' + Studio.time(c.end) + ' of the video)\n' + (c.caption ? c.caption + '\n' : '') + (done[k] ? 'File: ' + done[k].name + '\n' : '')).join('\n');
+                    const text = list.map((c, k) => (k + 1) + '. ' + c.title + '  (' + Studio.time(c.start) + ' – ' + Studio.time(c.end) + ' of the video)\n' + (c.caption ? c.caption + '\n' : '') + (c.tags ? c.tags + '\n' : '') + (done[k] ? 'File: ' + done[k].name + '\n' : '')).join('\n');
                     await X.put(new Blob([text], { type: 'text/plain' }), base + ' - AI clips', 'txt', target).catch(() => null);
                 }
                 busy = E.busy = false;
                 document.title = st.name + ' · Video editor';
                 E.sync();
                 E.redraw();
+                saved = { list, lens, failed, stopped, place: target ? 'the folder “' + esc(target.dir.name) + '”' : 'your Downloads' };
+                savedView();
+            };
+            const savedView = () => {
+                const { list, lens, failed, stopped, place } = saved;
                 const count = done.filter(Boolean).length, whole = count === list.length;
-                const place = target ? 'the folder “' + esc(target.dir.name) + '”' : 'your Downloads';
                 box.innerHTML = '<div class="ed-done">' + ic(whole ? 'circle-check' : 'triangle-alert') + '<h2>' + (whole ? (list.length === 1 ? 'It’s saved' : 'All ' + list.length + ' clips are saved') : stopped ? 'Stopped' : 'A clip was not saved') + '</h2>'
                     + '<p>' + (whole ? 'In ' + place + ', with a text file of their titles and captions.' : count ? count + ' of ' + list.length + ' clips are in ' + place + '.' : 'Nothing was saved.') + '</p></div>'
                     + (failed ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(failed) + '</span></p>' : '')
                     + '<ol class="ed-partlist is-saving">' + list.map((c, k) => '<li class="is-' + (done[k] ? 'done' : 'wait') + '">' + ic(done[k] ? 'circle-check' : 'film') + '<b>' + esc(done[k] ? done[k].name : (k + 1) + ' · ' + c.title) + '</b><small>' + Studio.time(lens[k]) + (done[k] ? ' · ' + Studio.bytes(done[k].file.size) : ' · not saved') + '</small></li>').join('') + '</ol>'
-                    + '<div class="ed-acts"><button type="button" class="ed-btn" data-a="list">' + ic('chevron-left') + 'Back to the clips</button>' + (whole ? '' : '<button type="button" class="ed-btn" data-a="save">' + ic('repeat') + (count ? 'Save the rest' : 'Try again') + '</button>') + '<span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
+                    + '<div class="ed-acts"><button type="button" class="ed-btn" data-a="list">' + ic('chevron-left') + 'Back to the clips</button>' + (whole ? '' : '<button type="button" class="ed-btn" data-a="save">' + ic('repeat') + (count ? 'Save the rest' : 'Try again') + '</button>') + '<span class="sp"></span>'
+                    + (count ? '<button type="button" class="ed-btn" data-close>Done</button><button type="button" class="ed-btn is-main" data-a="post" autofocus title="Each clip with its caption: where it goes and when">' + ic('send') + 'Post them one by one</button>' : '<button type="button" class="ed-btn is-main" data-close autofocus>Done</button>') + '</div>'
+                    + (count ? '<p class="ed-hint">' + ic('calendar-clock') + '<span>Post or schedule each clip on YouTube or Facebook' + (C.axis ? ', or schedule it in DS AXIS' : '') + ', with its title and caption. Each one scheduled shows in your ' + (C.routes.posts ? '<a href="' + esc(C.routes.posts) + '" target="_blank" rel="noopener">post calendar</a>' : 'post calendar') + '.</span></p>' : '');
+            };
+
+            // ---- 6 captions: the AI writes them again in the style chosen, from what it understood of each clip
+
+            const style = Object.assign({}, STYLE_DEFAULTS, stored(STYLE_KEY));
+            for (const [k, , choices] of STYLE) if (!choices.some(([v]) => v === style[k])) style[k] = STYLE_DEFAULTS[k];
+            if (!LANGS.some(([v]) => v === style.language)) style.language = '';
+            style.extra = String(style.extra || '').slice(0, 300);
+            const keepStyle = () => {
+                try {
+                    localStorage.setItem(STYLE_KEY, JSON.stringify(style));
+                } catch (e) { /* asked again next time */ }
+            };
+            /** Friendly · As me · Get it watched · Medium · A few emojis · A few hashtags */
+            const styleName = () => STYLE.map(([k, , choices]) => (choices.find(([v]) => v === style[k]) || choices[0])[1]).join(' · ') + (style.language ? ' · ' + (LANGS.find(([v]) => v === style.language) || ['', ''])[1] : '');
+            /** The clip's caption and hashtags, as they go with the post (or as changed for it). */
+            const postText = (c) => (c.post !== undefined ? c.post : [c.caption, c.tags].filter(Boolean).join('\n\n'));
+            /** The captions of these clips, CAPTIONS_AT_ONCE at a time, in the style chosen. Resolves with how many were written. */
+            const writeCaptions = async (list, signal, onProgress) => {
+                let written = 0;
+                for (let i = 0; i < list.length; i += CAPTIONS_AT_ONCE) {
+                    if (signal.aborted) throw new X.Stop('Stopped');
+                    const some = list.slice(i, i + CAPTIONS_AT_ONCE);
+                    const got = await ask({
+                        step: 'captions', platform: o.kind, style,
+                        clips: some.map((c) => ({ id: c.id, title: (c.title || 'Clip').slice(0, 200), why: (c.why || '').slice(0, 400), says: saysOf(lines || [], c.start, c.end, 3000), caption: (c.caption || '').slice(0, 2200) })),
+                    }, signal, 1);
+                    if (got && got.ai) C.aiClips = got.ai;
+                    for (const x of (got && got.captions) || []) {
+                        const c = some.find((y) => y.id === x.id);
+                        if (!c) continue;
+                        c.caption = x.caption || '';
+                        c.tags = (x.hashtags || []).join(' ');
+                        delete c.post;
+                        written++;
+                    }
+                    if (onProgress) onProgress(Math.min(list.length, i + some.length), list.length);
+                }
+                return written;
+            };
+            /** How the captions are written: the choices, then Write. Resolves true to write them. */
+            const captionWindow = (list) => ui.dialog('<div id="edCapBox"></div>', (d2, close2) => {
+                const cb = d2.querySelector('#edCapBox');
+                const draw = () => {
+                    const cf = conf(), need = captionCredits(list.length, cf.perCaptions);
+                    cb.innerHTML = '<h2>' + ic('sparkles') + ' Write the captions</h2><p>For ' + (list.length === 1 ? 'this clip' : 'the ' + list.length + ' clips') + ' on ' + esc(P.PLATFORMS[o.kind].label) + '. The AI writes each from what it understood of it: what is said and why it works. You can change every word after.</p>'
+                        + STYLE.map(([k, head, choices]) => '<h3>' + head + '</h3>' + seg('st-' + k, choices, style[k])).join('')
+                        + '<h3>Written in</h3>' + seg('st-language', LANGS.map(([v, l]) => [v, v ? l : 'As spoken']), style.language)
+                        + '<h3>Anything else (optional)</h3><input class="ed-in" data-extra maxlength="300" value="' + esc(style.extra) + '" placeholder="Such as: say the show’s name, or end with “Link in bio”" aria-label="Anything else the captions should do">'
+                        + '<div class="ed-aiuse">' + ic('sparkles') + '<span>' + costLine(cf, need, 'Writing them', ' (1 for every ' + (cf.perCaptions || 5) + ' clips)') + '</span></div>'
+                        + (short(cf, need) ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>Not enough AI credits for these captions.</span></p>' : '')
+                        + '<div class="ed-acts"><button type="button" class="ed-btn" data-close>Cancel</button><button type="button" class="ed-btn is-main" data-go' + (short(cf, need) ? ' disabled' : '') + '>' + ic('sparkles') + '<span>Write ' + (list.length === 1 ? 'the caption' : list.length + ' captions') + '</span></button></div>';
+                };
+                draw();
+                d2.classList.add('is-captions');
+                d2.addEventListener('click', (e) => {
+                    const g = e.target.closest('[data-g] [data-v]');
+                    if (g) {
+                        style[g.closest('[data-g]').getAttribute('data-g').slice(3)] = g.getAttribute('data-v');
+                        keepStyle();
+                        g.parentNode.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('is-on', b === g));
+                        return;
+                    }
+                    if (e.target.closest('[data-go]')) close2(true);
+                });
+                d2.addEventListener('input', (e) => {
+                    if (!e.target.hasAttribute('data-extra')) return;
+                    style.extra = e.target.value.slice(0, 300);
+                    keepStyle();
+                });
+            });
+            /** The captions written for these clips, the button saying how far it is; then put where they show. */
+            const runCaptions = async (list, button, after) => {
+                if (busy) return;
+                if (conf().mode === 'local' && !localReady()) return ui.toast('error', 'First choose the AI on your computer and its model in Settings › AI.');
+                const label = button && button.querySelector('span'), was = label ? label.textContent : '';
+                const signal = (stopper = newStopper());
+                busy = true;
+                if (button) {
+                    button.disabled = true;
+                    if (label) label.textContent = 'Writing…';
+                }
+                try {
+                    const written = await writeCaptions(list, signal, (n, of) => label && of > 1 && (label.textContent = 'Writing ' + n + ' of ' + of + '…'));
+                    if (after) after();
+                    ui.toast(written ? 'success' : 'info', written ? (written === 1 ? 'The caption is written.' : written + ' captions are written.') + ' Check them, and change any word you like.' : 'The AI wrote no captions this time. Try again.');
+                } catch (e) {
+                    if (!(e instanceof X.Stop) && !signal.aborted) ui.toast('error', e.message || 'The captions could not be written.');
+                } finally {
+                    busy = false;
+                    if (button && button.isConnected) {
+                        button.disabled = false;
+                        if (label) label.textContent = was;
+                    }
+                }
+            };
+            /** The clips' captions and hashtags shown again in the list. */
+            const showCaptions = (list) => list.forEach((c) => {
+                const k = clips.indexOf(c), t = q('[data-caption="' + k + '"]'), h = q('[data-tags="' + k + '"]');
+                if (t) t.value = c.caption || '';
+                if (h) h.value = c.tags || '';
+            });
+
+            // ---- 7 posting: one saved clip after another, with its title and caption, where it goes and when
+
+            let postAt = 0, postUrl = null, nextAt = null; // nextAt: the next clip's "Later", a day after the last one scheduled
+            const wentTo = new Map(); // clip → where it went: ['YouTube · Sat, Jan 3, 9:00 AM']
+            const PLACES = { youtube: 'YouTube', facebook: 'Facebook', axis: 'DS AXIS' };
+            // datetime-local in Philippine time, a day on; and said as a person would
+            const dayAfter = (at) => new Date(Date.parse(at.slice(0, 16) + ':00Z') + 864e5).toISOString().slice(0, 16);
+            const whenName = (at) => (at ? new Date(Date.parse(at.slice(0, 16) + ':00Z')).toLocaleString('en-PH', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'now');
+            const readyToPost = () => saved.list.map((c, k) => (done[k] ? k : -1)).filter((k) => k >= 0);
+            const postView = (pos) => {
+                stopPlay();
+                cancelAnimationFrame(raf);
+                const ready = readyToPost();
+                if (!ready.length) return savedView();
+                postAt = pos = clamp(pos, 0, ready.length - 1);
+                const k = ready[pos], c = saved.list[k], got = done[k], z = out(), last = pos === ready.length - 1;
+                const next = ui.sendOn(got, {
+                    title: () => c.title, text: () => postText(c), at: () => nextAt, shrink: false,
+                    busy: (on) => (busy = on),
+                    sent: (where, at) => {
+                        if (at) nextAt = dayAfter(at);
+                        wentTo.set(c, (wentTo.get(c) || []).concat(PLACES[where] + ' · ' + (at ? whenName(at) : 'now')));
+                        const ul = q('#edWent');
+                        if (ul) ul.outerHTML = went(c);
+                    },
+                });
+                const went = (x) => '<ul class="ed-went" id="edWent">' + (wentTo.get(x) || []).map((w) => '<li>' + ic('circle-check') + esc(w) + '</li>').join('') + '</ul>';
+                const col = z.h > z.w * 1.2 ? '240px' : z.h >= z.w * 0.9 ? '300px' : 'minmax(0, 1fr)';
+                box.innerHTML = '<h2>' + ic('send') + ' Post clip ' + (pos + 1) + ' of ' + ready.length + '</h2>'
+                    + '<p>Check its title and caption, then choose where it goes and when. ' + (nextAt ? 'It starts a day after the last one you scheduled. ' : '') + 'Each one scheduled shows in your post calendar.</p>'
+                    + '<div class="ed-postview" style="grid-template-columns:' + col + ' minmax(0, 1fr)"><div class="ed-postpic" style="aspect-ratio:' + z.w + ' / ' + z.h + '"><video controls playsinline preload="auto"></video></div><div class="ed-postside">'
+                    + '<label class="ed-row">Title<input class="ed-in" data-ptitle maxlength="100" value="' + esc(c.title || '') + '"></label>'
+                    + '<div class="ed-row is-tall"><span class="ed-ptop"><label for="edPostText">Caption</label><button type="button" class="ed-btn is-small" data-a="post-recap" title="Write it again with AI, in your caption style">' + ic('sparkles') + '<span>Write it again</span></button></span>'
+                    + '<textarea id="edPostText" data-ptext rows="5" maxlength="2200">' + esc(postText(c)) + '</textarea></div>'
+                    + went(c) + next.forms + next.buttons + '</div></div>'
+                    + '<div class="ed-acts"><button type="button" class="ed-btn" data-a="post-prev"' + (pos ? '' : ' disabled') + '>' + ic('chevron-left') + 'Previous</button>'
+                    + (C.routes.posts ? '<a class="ed-btn" href="' + esc(C.routes.posts) + '" target="_blank" rel="noopener">' + ic('calendar-clock') + 'Post calendar</a>' : '')
+                    + '<span class="sp"></span><button type="button" class="ed-btn" data-a="saved">The saved clips</button><button type="button" class="ed-btn is-main" data-a="' + (last ? 'saved' : 'post-next') + '">' + (last ? ic('check') + 'Done' : 'Next clip' + ic('chevron-right')) + '</button></div>';
+                if (postUrl) URL.revokeObjectURL(postUrl);
+                postUrl = URL.createObjectURL(got.file);
+                q('.ed-postpic video').src = postUrl;
+                next.wire(box);
             };
 
             // ---- what is clicked and typed
 
             d.addEventListener('click', async (e) => {
                 const g = e.target.closest('[data-g] [data-v]'), a = e.target.closest('[data-a]');
-                const pl = e.target.closest('[data-play]'), pk = e.target.closest('[data-pick]'), nu = e.target.closest('[data-n]'), cp = e.target.closest('[data-copy]');
+                const pl = e.target.closest('[data-play]'), pk = e.target.closest('[data-pick]'), nu = e.target.closest('[data-n]'), cp = e.target.closest('[data-copy]'), rc = e.target.closest('[data-recap]');
                 if (pl) {
                     const k = Number(pl.getAttribute('data-play'));
                     return view.k === k ? stopPlay() : playClip(k);
@@ -977,12 +1290,16 @@
                 if (cp) {
                     const c = clips[Number(cp.getAttribute('data-copy'))];
                     try {
-                        await navigator.clipboard.writeText(c.title + (c.caption ? '\n\n' + c.caption : ''));
-                        ui.toast('success', 'The title and caption are copied.');
+                        await navigator.clipboard.writeText(c.title + (postText(c) ? '\n\n' + postText(c) : ''));
+                        ui.toast('success', 'The title, caption and hashtags are copied.');
                     } catch (err) {
                         ui.toast('error', 'The browser did not let LemonJuice copy it.');
                     }
                     return;
+                }
+                if (rc) {
+                    const c = clips[Number(rc.getAttribute('data-recap'))];
+                    return runCaptions([c], rc, () => showCaptions([c]));
                 }
                 if (g) {
                     const k = g.closest('[data-g]').getAttribute('data-g'), v = g.getAttribute('data-v');
@@ -1016,6 +1333,27 @@
                     return form();
                 }
                 if (k === 'list') return showClips();
+                if (k === 'captions') {
+                    const list = kept().length ? kept() : clips;
+                    if (busy) return;
+                    const go = await captionWindow(list);
+                    const name = q('.ed-capbar b');
+                    if (name) name.textContent = styleName();
+                    if (!go) return;
+                    return runCaptions(list, q('[data-a="captions"]'), () => showCaptions(list));
+                }
+                if (k === 'post' || k === 'post-prev' || k === 'post-next' || k === 'saved') {
+                    if (busy) return ui.toast('info', 'Wait until it is sent.');
+                    if (k === 'saved') return savedView();
+                    return postView(k === 'post' ? 0 : postAt + (k === 'post-next' ? 1 : -1));
+                }
+                if (k === 'post-recap') {
+                    const c = saved.list[readyToPost()[postAt]];
+                    return runCaptions([c], a, () => {
+                        const t = q('[data-ptext]');
+                        if (t) t.value = postText(c);
+                    });
+                }
                 if (k === 'play') return view.k >= 0 ? stopPlay() : playClip(sel);
                 if (k === 'save') return save();
                 if (k === 'folder') {
@@ -1040,7 +1378,18 @@
             d.addEventListener('input', (e) => {
                 const t = e.target;
                 if (t.hasAttribute('data-title')) clips[Number(t.getAttribute('data-title'))].title = t.value.slice(0, 80);
-                if (t.hasAttribute('data-caption')) clips[Number(t.getAttribute('data-caption'))].caption = t.value.slice(0, 300);
+                if (t.hasAttribute('data-caption')) {
+                    const c = clips[Number(t.getAttribute('data-caption'))];
+                    c.caption = t.value.slice(0, 2200);
+                    delete c.post;
+                }
+                if (t.hasAttribute('data-tags')) {
+                    const c = clips[Number(t.getAttribute('data-tags'))];
+                    c.tags = t.value.slice(0, 400);
+                    delete c.post;
+                }
+                if (t.hasAttribute('data-ptitle')) saved.list[readyToPost()[postAt]].title = t.value.slice(0, 100);
+                if (t.hasAttribute('data-ptext')) saved.list[readyToPost()[postAt]].post = t.value.slice(0, 2200);
                 if (t.hasAttribute('data-x')) {
                     const k = Number(t.getAttribute('data-x'));
                     clips[k].x = Number(t.value) / 1000;
@@ -1063,6 +1412,7 @@
                 cancelAnimationFrame(raf);
                 stopPlay();
                 for (const s of stills) URL.revokeObjectURL(s.url);
+                if (postUrl) URL.revokeObjectURL(postUrl);
                 if (busy) stopListener();
                 busy = false;
             });

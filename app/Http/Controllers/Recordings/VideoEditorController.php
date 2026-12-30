@@ -57,13 +57,13 @@ class VideoEditorController extends Controller
 
     /** The Lucide icons the editor's scripts draw (ic('...') and their icon lists). */
     public const ICONS = [
-        'arrow-left', 'arrow-left-to-line', 'arrow-right', 'arrow-right-to-line', 'audio-lines', 'audio-waveform', 'badge-check', 'bell', 'blend', 'bold', 'brackets',
+        'arrow-left', 'arrow-left-to-line', 'arrow-right', 'arrow-right-to-line', 'arrow-up', 'audio-lines', 'audio-waveform', 'badge-check', 'bell', 'blend', 'bold', 'brackets',
         'bring-to-front', 'camera', 'captions', 'case-upper', 'check', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
         'circle', 'circle-question-mark', 'clapperboard', 'clock', 'clipboard', 'cloud-check', 'cloud-upload', 'copy', 'copy-plus', 'crop', 'crosshair', 'diamond', 'dices', 'download',
         'eye', 'eye-off', 'file-video', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'fold-horizontal', 'folder', 'folder-open', 'folder-search', 'frame', 'gallery-horizontal-end', 'globe', 'grid-3x3',
         'image', 'import', 'info', 'instagram', 'italic', 'layers', 'layers-plus', 'link', 'loader-circle', 'lock', 'lock-open', 'magnet', 'maximize', 'mic', 'minus', 'monitor',
         'move-horizontal', 'music', 'calendar-clock', 'facebook', 'paint-roller', 'paintbrush', 'palette', 'party-popper', 'pause', 'pencil', 'pipette', 'play', 'plus', 'proportions', 'redo-2',
-        'refresh-cw', 'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scissors', 'scissors-line-dashed', 'send', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'smartphone',
+        'refresh-cw', 'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scan-face', 'scissors', 'scissors-line-dashed', 'send', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'smartphone',
         'snowflake', 'sparkles', 'spotlight', 'square', 'square-plus', 'square-split-horizontal', 'sticker', 'text-align-center', 'text-align-end',
         'text-align-start', 'trash-2', 'triangle-alert', 'type', 'undo-2', 'unlink', 'unplug', 'upload', 'volume-2', 'volume-x', 'wand-sparkles', 'x', 'youtube', 'zoom-in', 'zoom-out',
     ];
@@ -118,7 +118,7 @@ class VideoEditorController extends Controller
                 'plan' => (string) $plan['name'],
                 // the account's decks made in Meetly, to put on the video as layers (every plan)
                 'decks' => ['list' => route('decks.list'), 'page' => route('decks.index')],
-                // AI clips: the plan has them, the AI is set up, minutes of video left this month (studio-aiclips.js)
+                // AI clips and captions: the plan has them, how the AI runs (Settings › AI), the AI credits left (studio-aiclips.js)
                 'aiClips' => $this->aiClips->forEditor($user),
                 // LemonJuice admins only: Schedule in DS AXIS (Studio's Scheduler there; studio-axis.js), when the link is set up
                 'axis' => $user->isAdmin() && $this->axis->configured() ? ['url' => route('editor.axis')] : null,
@@ -132,6 +132,9 @@ class VideoEditorController extends Controller
                     'soundEditor' => route('sounds.editor'),
                     'mySounds' => route('sounds.list'),
                     'billing' => route('billing.index').'#plans',
+                    // AI credits: buy more, and how the AI runs (LemonJuice's, an own key, or the AI on the computer)
+                    'aiCredits' => route('billing.index').'#ai-credits',
+                    'aiSettings' => route('settings.index').'#ai',
                     'posts' => route('posts.index'),
                     // where Google Drive or Dropbox is connected (null: Meetly has neither set up), and YouTube
                     'connectCloud' => CloudSave::offered() ? route('cloud.index') : null,

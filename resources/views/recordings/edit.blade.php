@@ -14,7 +14,8 @@
     studio-convert.js, shared with the Video converter page, and
     studio-editor-convert.js make a video smaller or change its format;
     studio-axis.js sends a finished video into DS AXIS Studio and schedules
-    it there, for LemonJuice admins;
+    it there, for LemonJuice admins; studio-reframe.js finds the people's
+    boxes and studio-autoframe.js reframes clips with everyone in view;
     studio-editor-ui.js starts it all). meet-snap.js gives
     Take a picture its flash.
 --}}
@@ -30,8 +31,11 @@
         'deck-app/js/deck-render.js', 'studio-app/js/studio-decks.js',
         // Auto cut: parts at pauses, with bumpers, each saved as a video of its own
         'studio-app/js/studio-parts.js',
-        // AI clips: the AI picks the moments that work as Shorts and Reels (the words heard in studio-whisper.js)
-        'studio-app/js/studio-aiclips.js',
+        // AI clips: the AI picks the moments that work as Shorts and Reels (the words heard in studio-whisper.js);
+        // meet-localai.js asks the AI on the person's computer when that is how their AI runs (Settings › AI)
+        'meet-app/js/meet-localai.js', 'studio-app/js/studio-aiclips.js',
+        // Auto reframe: everyone in view in another shape (the finder, then its window and a clip's settings)
+        'studio-app/js/studio-reframe.js', 'studio-app/js/studio-autoframe.js',
         // Convert & optimize: the converter the Video converter page uses, in a window of the editor
         'studio-app/js/studio-convert.js', 'studio-app/js/studio-editor-convert.js',
         // LemonJuice admins: Schedule in DS AXIS (the finished video into DS AXIS Studio, scheduled there)

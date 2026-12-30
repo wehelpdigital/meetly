@@ -861,7 +861,10 @@
     function frame() {
         const G = E.guides, main = E.main().items.map((i) => E.media(i)).find((m) => m && m.width), short = Math.min(st.p.width, st.p.height);
         const same = (s) => Math.abs(s.w / s.h - st.p.width / st.p.height) < 0.01;
-        box.innerHTML = '<h2>Frame</h2><h3>Shape</h3><div class="ed-list">'
+        box.innerHTML = '<h2>Frame</h2>'
+            // another shape with everyone in view (studio-autoframe.js)
+            + (Studio.AutoFrame && main ? '<button type="button" class="ed-btn is-wide ed-afgo" data-autoframe>' + ic('sparkles') + '<span><b>Auto reframe</b><small>Another shape, everyone still in view</small></span></button>' : '')
+            + '<h3>Shape</h3><div class="ed-list">'
             + (main && !P.SHAPES.some((s) => Math.abs(s.w / s.h - main.width / main.height) < 0.01) ? '<button type="button" data-own class="' + (Math.abs(main.width / main.height - st.p.width / st.p.height) < 0.01 ? 'is-on' : '') + '">' + ic('film') + '<span><b>Like the video</b><small>' + main.width + ' × ' + main.height + '</small></span></button>' : '')
             + P.SHAPES.map((s, i) => '<button type="button" data-shape="' + i + '" class="' + (same(s) ? 'is-on' : '') + '"><i class="shape"><em style="aspect-ratio:' + s.w + '/' + s.h + '"></em></i><span><b>' + s.name + '</b><small>' + s.for + '</small></span></button>').join('') + '</div>'
             + '<label class="ed-row">Sharpness<select id="edPx">' + [[720, '720p'], [1080, '1080p (Full HD)'], [1440, '1440p (2K)'], [2160, '2160p (4K)']].map(([v, l]) => '<option value="' + v + '"' + (Math.abs(short - v) < 40 ? ' selected' : '') + '>' + l + '</option>').join('') + (![720, 1080, 1440, 2160].some((v) => Math.abs(short - v) < 40) ? '<option value="0" selected>' + st.p.width + ' × ' + st.p.height + '</option>' : '') + '</select></label>'
@@ -877,6 +880,7 @@
         const px = () => Number(box.querySelector('#edPx').value) || short;
         const redo = () => frame();
         on('[data-own]', () => (E.resize(...scale({ w: main.width, h: main.height }, px())), redo()));
+        on('[data-autoframe]', () => Studio.AutoFrame.open());
         each('[data-shape]', (b) => (b.onclick = () => (E.resize(...scale(P.SHAPES[b.getAttribute('data-shape')], px())), redo())));
         box.querySelector('#edPx').onchange = () => (E.resize(...scale({ w: st.p.width, h: st.p.height }, px())), redo());
         box.querySelector('#edFps').onchange = (e) => E.change(() => (st.p.fps = Number(e.target.value)));

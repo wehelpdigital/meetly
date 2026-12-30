@@ -105,6 +105,7 @@
             !many && E.detachedOf(item).clips.length && (item.type === 'audio' || E.detachedOf(item).sounds.length) ? ['link', 'Attach audio again', '', () => E.attach()] : 0,
             !many && next && next.start > R.end(item) + 0.01 ? ['fold-horizontal', 'Close the gap after it', '', () => E.closeGap(R.end(item))] : 0,
             !many && item.type === 'video' && track.type === 'main' ? ['snowflake', 'Freeze this moment (3 s)', '', () => E.freeze(3)] : 0,
+            !many && item.type === 'video' && track.type === 'main' && Studio.AutoFrame ? ['sparkles', 'Auto reframe (everyone in view)', '', () => Studio.AutoFrame.open({ item })] : 0,
             !many && item.mediaId ? ['replace', 'Use another file here', '', () => ui.replace(item)] : 0, null, ['trash-2', 'Delete', 'Del', () => E.remove()],
         ].filter((x) => x !== 0);
         menuBack = document.createElement('div');
@@ -740,6 +741,313 @@
         }
     }
 
+    /**
+     * Where a saved video can go next ("Your video is ready", and AI clips' Post them one by one): buttons of one width,
+     * two by two (Send to Google Drive or Dropbox, Upload to YouTube, Post to Facebook, Schedule in DS AXIS for admins,
+     * Also put it online, Make it smaller), and the form each opens. Returns { forms, buttons }, the HTML to put in the
+     * window (the forms above the buttons), and wire(box), called once they are in box.
+     *
+     * got: { file, name, seconds, width, height, format }. opts: { kind ('sound': none of them), title and text (the
+     * post's title and its description or caption, each a string or a function read when a form opens), at() (the
+     * "Later" time the forms start at, datetime-local in Philippine time; none, or a past one: Now), cloud (send it to
+     * Google Drive or Dropbox at once), over and fitMb (Make it smaller fits it under fitMb MB), online and shrink
+     * (false: not offered), busy(on) (the window stays open while it sends), sent(where, at) (it went up, or is
+     * scheduled: 'youtube', 'facebook' or 'axis', at its time or null for now) }.
+     */
+    ui.sendOn = function (got, opts) {
+        opts = opts || {};
+        const video = opts.kind !== 'sound';
+        const value = (x) => String((typeof x === 'function' ? x() : x) || '');
+        // Google Drive or Dropbox: the connected one, or (when Meetly offers them) a way to connect one
+        const drive = video && (C.drive || C.routes.connectCloud);
+        const driveName = () => (C.drive ? C.drive.name : 'Google Drive or Dropbox');
+        const tube = video && C.routes.youtube;
+        const book = video && C.routes.facebook;
+        const online = video && opts.online !== false && C.online && window.MeetlyOnline;
+        // LemonJuice admins: into DS AXIS Studio and scheduled there (studio-axis.js)
+        const axis = video && C.axis && Studio.Axis;
+        const shrink = video && opts.shrink !== false && Studio.Convert;
+        const busy = (on) => {
+            E.busy = on;
+            if (opts.busy) opts.busy(on);
+        };
+        const sent = (where, at) => opts.sent && opts.sent(where, at || null);
+        // a time in the Philippines (UTC+8, no summer time), as datetime-local wants it
+        const phTime = (minutes) => new Date(Date.now() + (8 * 60 + minutes) * 60000).toISOString().slice(0, 16);
+        /** The "Later" time the forms start at, while it is still ahead; null: Now. */
+        const pickAt = () => {
+            const at = opts.at ? String(opts.at() || '').slice(0, 16) : '';
+            return at && at > phTime(11) ? at : null;
+        };
+        const forms = '<div id="edSend"></div><div id="edTube"></div><div id="edFb"></div><div id="edAxis"></div><div id="edOnline"></div>';
+        // where it can go next: buttons of one width, two by two
+        const buttons = '<div class="ed-acts ed-sendon">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(driveName()) + '</button>' : '')
+            + (tube ? '<button type="button" class="ed-btn" data-a="youtube" title="Upload it to your own YouTube channel">' + ic('youtube') + 'Upload to YouTube</button>' : '')
+            + (book ? '<button type="button" class="ed-btn" data-a="facebook" title="Post it on your own Facebook Page, now or later">' + ic('facebook') + 'Post to Facebook</button>' : '')
+            + (axis ? '<button type="button" class="ed-btn" data-a="axis" title="Into DS AXIS Studio, and scheduled with the Scheduler’s options (admins only)">' + ic('calendar-clock') + 'Schedule in DS AXIS</button>' : '')
+            + (online ? '<button type="button" class="ed-btn" data-a="online" title="Upload it to your LemonJuice storage and get a link anyone can watch it at">' + ic('globe') + 'Also put it online</button>' : '')
+            + (shrink ? '<button type="button" class="ed-btn" data-a="shrink" title="Convert & optimize: a smaller copy, or another format">' + ic('file-video') + 'Make it smaller</button>' : '')
+            + '</div>';
+        const wire = (box) => {
+            const send = async () => {
+                const b = box.querySelector('[data-a="send"]'), say = box.querySelector('#edSend');
+                if (b) b.remove();
+                busy(true);
+                say.innerHTML = '<div class="ed-bar"><i></i></div><p>Sending to ' + esc(driveName()) + '… Keep this tab open.</p>';
+                const upload = Studio.uid('up');
+                try {
+                    const cloud = await window.MeetlyCloud.send(got.file, {
+                        url: C.routes.cloud, name: got.name, api: (url, body) => Studio.api('POST', url, Object.assign({ upload }, body)).then((x) => x.data),
+                        onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
+                    });
+                    const where = (cloud && cloud.name) || driveName();
+                    say.innerHTML = '<p class="ed-ok">' + ic('cloud-check') + 'Saved to ' + esc(where) + '. ' + (cloud && cloud.url ? '<a href="' + esc(cloud.url) + '" target="_blank" rel="noopener">Open it there</a>' : '') + '</p>';
+                } catch (e) {
+                    // nothing connected yet: connect one in Settings (another tab), then send from here
+                    const unlinked = e.status === 409 && C.routes.connectCloud;
+                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + (unlinked ? ' <a href="' + esc(C.routes.connectCloud) + '" target="_blank" rel="noopener">Open Settings</a>, then press Try again.' : ' The video is safe on this computer.')
+                        + ' <button type="button" class="ed-btn is-small" data-a="send-again">' + ic('repeat') + 'Try again</button></span></p>';
+                    say.querySelector('[data-a="send-again"]').onclick = send;
+                }
+                busy(false);
+            };
+            const b = box.querySelector('[data-a="send"]');
+            if (b) b.onclick = send;
+            if (C.drive && video && opts.cloud) send();
+            // When it goes up (now, or later in Philippine time: UTC+8, no summer time) and its own picture, for YouTube and Facebook
+            const whenRows = (id, hint) => {
+                const at = pickAt();
+                return '<div class="ed-row">When<span class="ed-when"><label class="ed-check"><input type="radio" name="' + id + 'When" value="now"' + (at ? '' : ' checked') + '> Now</label>'
+                    + '<label class="ed-check"><input type="radio" name="' + id + 'When" value="later"' + (at ? ' checked' : '') + '> Later</label><input type="datetime-local" id="' + id + 'At" value="' + (at || phTime(60)) + '" min="' + phTime(11) + '"' + (at ? '' : ' hidden') + ' aria-label="Date and time, Philippine time"></span></div>'
+                    + '<p class="ed-hint" id="' + id + 'AtHint"' + (at ? '' : ' hidden') + '>' + ic('calendar-clock') + '<span>' + hint + ' Philippine time.</span></p>';
+            };
+            const thumbRow = (id) => '<label class="ed-row">Thumbnail<input type="file" id="' + id + 'Pic" accept="image/jpeg,image/png" aria-label="Thumbnail picture (optional)"></label>';
+            const later = (say, id) => say.querySelector('input[name="' + id + 'When"]:checked').value === 'later';
+            const wireWhen = (say, id, changed) => {
+                say.querySelectorAll('input[name="' + id + 'When"]').forEach((r) => (r.onchange = () => {
+                    say.querySelector('#' + id + 'At').hidden = say.querySelector('#' + id + 'AtHint').hidden = !later(say, id);
+                    if (changed) changed(later(say, id));
+                }));
+                if (changed && later(say, id)) changed(true);
+            };
+            /** The picked time, or null for now; false (and a toast) when it can't be used. */
+            const pickedTime = (say, id) => {
+                if (!later(say, id)) return null;
+                const v = say.querySelector('#' + id + 'At').value;
+                if (!v) {
+                    ui.toast('error', 'Pick the date and time it goes up.');
+                    return false;
+                }
+                return v + ':00+08:00';
+            };
+            const pickedPicture = (say, id) => {
+                const f = say.querySelector('#' + id + 'Pic').files[0] || null;
+                if (f && f.size > 2 * 1024 * 1024) {
+                    ui.toast('error', 'The thumbnail can be 2 MB at most. Choose a smaller picture.');
+                    return false;
+                }
+                return f;
+            };
+            /** After the video is up: its picture, with a line saying how that went. */
+            const sendPicture = async (url, post, pic, say) => {
+                if (!pic || !post) return;
+                const line = document.createElement('p');
+                line.className = 'ed-hint';
+                line.innerHTML = ic('loader-circle') + '<span>Adding the thumbnail…</span>';
+                say.appendChild(line);
+                try {
+                    await Studio.api('POST', url + '?' + new URLSearchParams({ step: 'thumbnail', post }), pic);
+                    line.innerHTML = ic('check') + '<span>The thumbnail is on.</span>';
+                } catch (e) {
+                    line.className = 'ed-warn';
+                    line.innerHTML = ic('triangle-alert') + '<span>' + esc(e.message) + '</span>';
+                }
+            };
+            const calendarLink = () => (C.routes.posts ? ' · <a href="' + esc(C.routes.posts) + '" target="_blank" rel="noopener">Post calendar</a>' : '');
+            /** Not connected yet: where to connect, and a button to look again (after connecting in another tab). */
+            const connectFirst = (say, text, url, step, key, again) => {
+                say.innerHTML = '<p class="ed-warn">' + ic('info') + '<span>' + text + ' <a href="' + esc(url) + '" target="_blank" rel="noopener">Open Settings</a>, then come back and press <button type="button" class="ed-btn is-small" data-a="look-again">' + ic('repeat') + 'It’s connected</button></span></p>';
+                say.querySelector('[data-a="look-again"]').onclick = async (ev) => {
+                    ev.target.disabled = true;
+                    try {
+                        C[key] = (await Studio.api('POST', C.routes[key], { step })).data || [];
+                    } catch (er) {
+                        ui.toast('error', er.message);
+                    }
+                    if (C[key] && C[key].length) again();
+                    else {
+                        ev.target.disabled = false;
+                        ui.toast('info', 'Nothing is connected yet.');
+                    }
+                };
+            };
+            // YouTube: to a channel connected in Settings › Live streaming (any plan), with a title, who can watch, when, and a thumbnail
+            const tubeForm = async () => {
+                const say = box.querySelector('#edTube'), tb = box.querySelector('[data-a="youtube"]');
+                if (tb) tb.remove();
+                if (!C.youtube || !C.youtube.length) {
+                    connectFirst(say, 'First connect your YouTube channel in Settings › Live streaming › YouTube (once; it works on every plan).', C.routes.connectYouTube, 'channels', 'youtube', tubeForm);
+                    return;
+                }
+                let last = {};
+                try {
+                    last = JSON.parse(localStorage.getItem('meetly.editor.youtube') || '{}');
+                } catch (er) { /* the defaults */ }
+                const channels = C.youtube, pick = channels.some((c) => c.id === last.channel) ? last.channel : channels[0].id;
+                const title = (value(opts.title) || String(got.name || '').replace(/\.(mp4|webm|m4a)$/i, '')).slice(0, 100);
+                const who = [['private', 'Only me (private)'], ['unlisted', 'Anyone with the link (unlisted)'], ['public', 'Everyone (public)']];
+                say.innerHTML = '<div class="ed-tube"><h3>' + ic('youtube') + ' Upload to YouTube</h3>'
+                    + (channels.length > 1 ? '<label class="ed-row">Channel<select id="edTubeCh">' + channels.map((c) => '<option value="' + c.id + '"' + (c.id === pick ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>'
+                        : '<p class="ed-hint">To your channel “<b>' + esc(channels[0].name) + '</b>”.</p>')
+                    + '<label class="ed-row">Title<input id="edTubeTitle" maxlength="100" value="' + esc(title) + '"></label>'
+                    + '<label class="ed-row is-tall">Description<textarea id="edTubeText" maxlength="5000" rows="3" placeholder="Optional">' + esc(value(opts.text).slice(0, 5000)) + '</textarea></label>'
+                    + whenRows('edTube', 'It stays private until then, and YouTube makes it public at that time,')
+                    + '<label class="ed-row" id="edTubeWhoRow">Who can watch<select id="edTubeWho">' + who.map(([v, l]) => '<option value="' + v + '"' + ((last.privacy || 'private') === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
+                    + thumbRow('edTube')
+                    + '<label class="ed-check"><input type="checkbox" id="edTubeKids"' + (last.forKids ? ' checked' : '') + '> It is made for kids (YouTube asks)</label>'
+                    + (got.seconds > 15 * 60 ? '<p class="ed-hint">' + ic('info') + ' Longer than 15 minutes: YouTube takes it only from a channel with a verified phone number (youtube.com/verify).</p>' : '')
+                    + '<div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn is-main" data-a="yt-go">' + ic('cloud-upload') + '<span>Upload</span></button></div></div>';
+                wireWhen(say, 'edTube', (on) => {
+                    say.querySelector('#edTubeWhoRow').hidden = on;
+                    say.querySelector('[data-a="yt-go"] span').textContent = on ? 'Upload and schedule' : 'Upload';
+                });
+                say.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                say.querySelector('[data-a="yt-go"]').onclick = () => {
+                    const ch = say.querySelector('#edTubeCh');
+                    const publishAt = pickedTime(say, 'edTube'), pic = pickedPicture(say, 'edTube');
+                    if (publishAt === false || pic === false) return;
+                    const video = {
+                        channel: ch ? Number(ch.value) : channels[0].id,
+                        title: say.querySelector('#edTubeTitle').value.trim() || title || 'Video',
+                        description: say.querySelector('#edTubeText').value.trim(),
+                        privacy: publishAt ? 'public' : say.querySelector('#edTubeWho').value,
+                        forKids: say.querySelector('#edTubeKids').checked,
+                        publishAt,
+                    };
+                    try {
+                        localStorage.setItem('meetly.editor.youtube', JSON.stringify({ channel: video.channel, privacy: publishAt ? (last.privacy || 'private') : video.privacy, forKids: video.forKids }));
+                    } catch (er) { /* asked again next time */ }
+                    tubeSend(video, pic);
+                };
+            };
+            const tubeSend = async (video, pic) => {
+                const say = box.querySelector('#edTube');
+                const watch = { private: 'only you can watch it', unlisted: 'anyone with the link can watch it', public: 'everyone can watch it' }[video.privacy];
+                busy(true);
+                say.innerHTML = '<div class="ed-bar"><i></i></div><p>Uploading to YouTube… Keep this tab open.</p>';
+                const upload = Studio.uid('yt');
+                try {
+                    const tubeVideo = await window.MeetlyCloud.send(got.file, {
+                        url: C.routes.youtube, name: got.name, api: (url, body) => Studio.api('POST', url, Object.assign({ upload }, video, body)).then((x) => x.data),
+                        onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
+                    });
+                    say.innerHTML = '<p class="ed-ok">' + ic('youtube') + '<span>' + (tubeVideo.publishAt ? 'It’s on YouTube. It stays private until ' + esc(tubeVideo.publishAt) + ', then everyone can watch it.' : 'It’s on YouTube, and ' + watch + '.')
+                        + ' <a href="' + esc(tubeVideo.url) + '" target="_blank" rel="noopener">Watch it</a> · <a href="' + esc(tubeVideo.studioUrl) + '" target="_blank" rel="noopener">Change it in YouTube Studio</a>' + calendarLink() + '<br><small>YouTube may take a few minutes to get it ready.</small></span></p>';
+                    sent('youtube', video.publishAt);
+                    await sendPicture(C.routes.youtube, tubeVideo.post, pic, say);
+                } catch (e) {
+                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + ' The video is safe on this computer. <button type="button" class="ed-btn is-small" data-a="yt-again">' + ic('repeat') + 'Try again</button></span></p>';
+                    say.querySelector('[data-a="yt-again"]').onclick = () => tubeSend(video, pic);
+                }
+                busy(false);
+            };
+            const yb = box.querySelector('[data-a="youtube"]');
+            if (yb) yb.onclick = tubeForm;
+            // Facebook: to a Page connected in Settings › Live streaming (any plan), now or at a set time; the pieces pass through Meetly
+            const fbForm = () => {
+                const say = box.querySelector('#edFb'), fb = box.querySelector('[data-a="facebook"]');
+                if (fb) fb.remove();
+                if (!C.facebook || !C.facebook.length) {
+                    connectFirst(say, 'First connect your Facebook Page in Settings › Live streaming › Facebook (once; posting works on every plan).', C.routes.connectFacebook, 'pages', 'facebook', fbForm);
+                    return;
+                }
+                let last = {};
+                try {
+                    last = JSON.parse(localStorage.getItem('meetly.editor.facebook') || '{}');
+                } catch (er) { /* the defaults */ }
+                const pages = C.facebook, pick = pages.some((c) => c.id === last.page) ? last.page : pages[0].id;
+                const title = (value(opts.title) || String(got.name || '').replace(/\.(mp4|webm|m4a)$/i, '')).slice(0, 150);
+                say.innerHTML = '<div class="ed-tube is-fb"><h3>' + ic('facebook') + ' Post to Facebook</h3>'
+                    + (pages.length > 1 ? '<label class="ed-row">Page<select id="edFbPage">' + pages.map((c) => '<option value="' + c.id + '"' + (c.id === pick ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>'
+                        : '<p class="ed-hint">On your Page “<b>' + esc(pages[0].name) + '</b>”.</p>')
+                    + '<label class="ed-row">Title<input id="edFbTitle" maxlength="150" value="' + esc(title) + '"></label>'
+                    + '<label class="ed-row is-tall">Description<textarea id="edFbText" maxlength="5000" rows="3" placeholder="What your followers read with it (optional)">' + esc(value(opts.text).slice(0, 5000)) + '</textarea></label>'
+                    + whenRows('edFb', 'Facebook puts it on your Page at that time (10 minutes to 30 days from now),')
+                    + thumbRow('edFb')
+                    + '<p class="ed-hint">' + ic('info') + '<span>The video goes to Facebook through LemonJuice, piece by piece. LemonJuice keeps none of it.</span></p>'
+                    + '<div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn is-main" data-a="fb-go">' + ic('send') + '<span>Post</span></button></div></div>';
+                wireWhen(say, 'edFb', (on) => (say.querySelector('[data-a="fb-go"] span').textContent = on ? 'Schedule' : 'Post'));
+                say.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                say.querySelector('[data-a="fb-go"]').onclick = () => {
+                    const pg = say.querySelector('#edFbPage');
+                    const publishAt = pickedTime(say, 'edFb'), pic = pickedPicture(say, 'edFb');
+                    if (publishAt === false || pic === false) return;
+                    const video = {
+                        page: pg ? Number(pg.value) : pages[0].id,
+                        title: say.querySelector('#edFbTitle').value.trim() || title || 'Video',
+                        description: say.querySelector('#edFbText').value.trim(),
+                        publishAt,
+                    };
+                    try {
+                        localStorage.setItem('meetly.editor.facebook', JSON.stringify({ page: video.page }));
+                    } catch (er) { /* asked again next time */ }
+                    fbSend(video, pic);
+                };
+            };
+            const fbSend = async (video, pic) => {
+                const say = box.querySelector('#edFb');
+                busy(true);
+                say.innerHTML = '<div class="ed-bar"><i></i></div><p>Posting to Facebook… Keep this tab open.</p>';
+                const upload = Studio.uid('fb');
+                try {
+                    const fbVideo = await window.MeetlyCloud.send(got.file, {
+                        url: C.routes.facebook, name: got.name,
+                        api: (url, body) => Studio.api('POST', url, Object.assign({ upload }, video, body)).then((x) => x.data),
+                        piece: (q, blob) => Studio.api('POST', C.routes.facebook + '?' + new URLSearchParams(Object.assign({ step: 'piece', upload }, q)), blob).then((x) => x.data),
+                        onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
+                    });
+                    say.innerHTML = '<p class="ed-ok">' + ic('facebook') + '<span>' + (fbVideo.publishAt ? 'It’s scheduled: it goes up on “' + esc(fbVideo.name) + '” on ' + esc(fbVideo.publishAt) + '.' : 'It’s on your Page “' + esc(fbVideo.name) + '”.')
+                        + ' <a href="' + esc(fbVideo.url) + '" target="_blank" rel="noopener">Open it</a>' + calendarLink() + '<br><small>Facebook may take a few minutes to get it ready.</small></span></p>';
+                    sent('facebook', video.publishAt);
+                    await sendPicture(C.routes.facebook, fbVideo.post, pic, say);
+                } catch (e) {
+                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + ' The video is safe on this computer. <button type="button" class="ed-btn is-small" data-a="fb-again">' + ic('repeat') + 'Try again</button></span></p>';
+                    say.querySelector('[data-a="fb-again"]').onclick = () => fbSend(video, pic);
+                }
+                busy(false);
+            };
+            const fbb = box.querySelector('[data-a="facebook"]');
+            if (fbb) fbb.onclick = fbForm;
+            const axb = box.querySelector('[data-a="axis"]');
+            if (axb) axb.onclick = () => {
+                axb.remove();
+                Studio.Axis.open(box.querySelector('#edAxis'), { url: C.axis.url, got, busy, title: value(opts.title), caption: value(opts.text), at: pickAt(), sent: (at) => sent('axis', at) });
+            };
+            // Also put it online: into the library (it counts toward the storage), with a link to share
+            const putOnline = async () => {
+                const ob = box.querySelector('[data-a="online"]'), say = box.querySelector('#edOnline');
+                if (ob) ob.remove();
+                busy(true);
+                say.innerHTML = '<div class="ed-bar"><i></i></div><p>Putting it online… Keep this tab open.</p>';
+                try {
+                    const video = await window.MeetlyOnline.put(got.file, C.online, {
+                        name: got.name, source: 'edit', onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
+                    });
+                    say.innerHTML = '<p class="ed-ok">' + ic('globe') + '<span>It’s online. <a href="' + esc(video.watchUrl) + '" target="_blank" rel="noopener">Watch it</a> · <button type="button" class="ed-btn is-small" data-a="copy-link">' + ic('link') + 'Copy the link</button> · <a href="' + esc(C.online.list) + '" target="_blank" rel="noopener">Embed it</a></span></p>';
+                    say.querySelector('[data-a="copy-link"]').onclick = () => navigator.clipboard.writeText(video.watchUrl).then(() => ui.toast('success', 'Link copied'), () => ui.toast('error', 'Copy it from the address: ' + video.watchUrl));
+                } catch (e) {
+                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + (e.full ? ' <a href="' + esc(C.online.storageUrl) + '" target="_blank" rel="noopener">Add storage</a>' : '') + ' The video is safe on this computer.</span></p>';
+                }
+                busy(false);
+            };
+            const ob = box.querySelector('[data-a="online"]');
+            if (ob) ob.onclick = putOnline;
+            const sb = box.querySelector('[data-a="shrink"]');
+            if (sb) sb.onclick = () => Studio.Convert.open(got.file, opts.over ? { preset: 'fit', fitMb: opts.fitMb, format: got.format || 'mp4' } : { preset: 'balanced' });
+        };
+        return { forms, buttons, wire };
+    };
+
     async function exporting(part) {
         E.pause();
         E.commit();
@@ -852,278 +1160,18 @@
             };
             const done = async (got, kind) => {
                 if (!got.handle) Studio.download(got.file, got.name);
-                // Google Drive or Dropbox: the connected one, or (when Meetly offers them) a way to connect one
-                const drive = kind !== 'sound' && (C.drive || C.routes.connectCloud);
-                const driveName = () => (C.drive ? C.drive.name : 'Google Drive or Dropbox');
-                const tube = kind !== 'sound' && C.routes.youtube;
-                const book = kind !== 'sound' && C.routes.facebook;
-                const online = C.online && window.MeetlyOnline && kind !== 'sound';
-                // LemonJuice admins: into DS AXIS Studio and scheduled there (studio-axis.js)
-                const axis = kind !== 'sound' && C.axis && Studio.Axis;
                 // Fit under a size: some browsers' encoders (Firefox's) go over the bitrate asked
                 const over = kind !== 'sound' && o.quality === 'fit' && got.file.size > o.fitMb * 1048576;
+                const next = ui.sendOn(got, { kind, cloud: o.cloud, over, fitMb: o.fitMb, busy: (on) => (busy = on) });
                 box.innerHTML = '<div class="ed-done">' + ic('circle-check') + '<h2>' + (kind === 'sound' ? 'The sound is saved' : 'Your video is ready') + '</h2><p>“<b>' + esc(got.name) + '</b>” is in ' + (got.where ? 'the folder “' + esc(got.where) + '”' : 'your Downloads') + '.<br><small>' + Studio.time(got.seconds) + ' · ' + Studio.bytes(got.file.size) + (got.width ? ' · ' + got.width + ' × ' + got.height : '') + '</small></p>'
                     + (over ? '<p class="ed-warn" data-over>' + ic('triangle-alert') + '<span>It came out a little over ' + o.fitMb + ' MB. Press <b>Make it smaller</b> to fit it under.</span></p>' : '')
-                    + (kind === 'sound' ? '' : '<video controls playsinline></video>') + '<div id="edSend"></div><div id="edTube"></div><div id="edFb"></div><div id="edAxis"></div><div id="edOnline"></div></div>'
-                    // where it can go next: buttons of one width, two by two; then Done on its own
-                    + '<div class="ed-acts ed-sendon">' + (drive ? '<button type="button" class="ed-btn" data-a="send">' + ic('cloud-upload') + 'Send to ' + esc(driveName()) + '</button>' : '')
-                    + (tube ? '<button type="button" class="ed-btn" data-a="youtube" title="Upload it to your own YouTube channel">' + ic('youtube') + 'Upload to YouTube</button>' : '')
-                    + (book ? '<button type="button" class="ed-btn" data-a="facebook" title="Post it on your own Facebook Page, now or later">' + ic('facebook') + 'Post to Facebook</button>' : '')
-                    + (axis ? '<button type="button" class="ed-btn" data-a="axis" title="Into DS AXIS Studio, and scheduled with the Scheduler’s options (admins only)">' + ic('calendar-clock') + 'Schedule in DS AXIS</button>' : '')
-                    + (online ? '<button type="button" class="ed-btn" data-a="online" title="Upload it to your LemonJuice storage and get a link anyone can watch it at">' + ic('globe') + 'Also put it online</button>' : '')
-                    + (kind !== 'sound' && Studio.Convert ? '<button type="button" class="ed-btn" data-a="shrink" title="Convert & optimize: a smaller copy, or another format">' + ic('file-video') + 'Make it smaller</button>' : '')
-                    + '</div><div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
+                    + (kind === 'sound' ? '' : '<video controls playsinline></video>') + next.forms + '</div>'
+                    // where it can go next, then Done on its own
+                    + next.buttons + '<div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn is-main" data-close autofocus>Done</button></div>';
                 const v = box.querySelector('video');
                 if (v) v.src = URL.createObjectURL(got.file);
                 d.addEventListener('close', () => v && URL.revokeObjectURL(v.src));
-                const send = async () => {
-                    const b = box.querySelector('[data-a="send"]'), say = box.querySelector('#edSend');
-                    if (b) b.remove();
-                    busy = E.busy = true;
-                    say.innerHTML = '<div class="ed-bar"><i></i></div><p>Sending to ' + esc(driveName()) + '… Keep this tab open.</p>';
-                    const upload = Studio.uid('up');
-                    try {
-                        const cloud = await window.MeetlyCloud.send(got.file, {
-                            url: C.routes.cloud, name: got.name, api: (url, body) => Studio.api('POST', url, Object.assign({ upload }, body)).then((x) => x.data),
-                            onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
-                        });
-                        const where = (cloud && cloud.name) || driveName();
-                        say.innerHTML = '<p class="ed-ok">' + ic('cloud-check') + 'Saved to ' + esc(where) + '. ' + (cloud && cloud.url ? '<a href="' + esc(cloud.url) + '" target="_blank" rel="noopener">Open it there</a>' : '') + '</p>';
-                    } catch (e) {
-                        // nothing connected yet: connect one in Settings (another tab), then send from here
-                        const unlinked = e.status === 409 && C.routes.connectCloud;
-                        say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + (unlinked ? ' <a href="' + esc(C.routes.connectCloud) + '" target="_blank" rel="noopener">Open Settings</a>, then press Try again.' : ' The video is safe on this computer.')
-                            + ' <button type="button" class="ed-btn is-small" data-a="send-again">' + ic('repeat') + 'Try again</button></span></p>';
-                        say.querySelector('[data-a="send-again"]').onclick = send;
-                    }
-                    busy = E.busy = false;
-                };
-                const b = box.querySelector('[data-a="send"]');
-                if (b) b.onclick = send;
-                if (C.drive && kind !== 'sound' && o.cloud) send();
-                // When it goes up (now, or later in Philippine time: UTC+8, no summer time) and its own picture, for YouTube and Facebook
-                const phTime = (minutes) => new Date(Date.now() + (8 * 60 + minutes) * 60000).toISOString().slice(0, 16);
-                const whenRows = (id, hint) => '<div class="ed-row">When<span class="ed-when"><label class="ed-check"><input type="radio" name="' + id + 'When" value="now" checked> Now</label>'
-                    + '<label class="ed-check"><input type="radio" name="' + id + 'When" value="later"> Later</label><input type="datetime-local" id="' + id + 'At" value="' + phTime(60) + '" min="' + phTime(11) + '" hidden aria-label="Date and time, Philippine time"></span></div>'
-                    + '<p class="ed-hint" id="' + id + 'AtHint" hidden>' + ic('calendar-clock') + '<span>' + hint + ' Philippine time.</span></p>';
-                const thumbRow = (id) => '<label class="ed-row">Thumbnail<input type="file" id="' + id + 'Pic" accept="image/jpeg,image/png" aria-label="Thumbnail picture (optional)"></label>';
-                const later = (say, id) => say.querySelector('input[name="' + id + 'When"]:checked').value === 'later';
-                const wireWhen = (say, id, changed) => say.querySelectorAll('input[name="' + id + 'When"]').forEach((r) => (r.onchange = () => {
-                    say.querySelector('#' + id + 'At').hidden = say.querySelector('#' + id + 'AtHint').hidden = !later(say, id);
-                    if (changed) changed(later(say, id));
-                }));
-                /** The picked time, or null for now; false (and a toast) when it can't be used. */
-                const pickedTime = (say, id) => {
-                    if (!later(say, id)) return null;
-                    const v = say.querySelector('#' + id + 'At').value;
-                    if (!v) {
-                        ui.toast('error', 'Pick the date and time it goes up.');
-                        return false;
-                    }
-                    return v + ':00+08:00';
-                };
-                const pickedPicture = (say, id) => {
-                    const f = say.querySelector('#' + id + 'Pic').files[0] || null;
-                    if (f && f.size > 2 * 1024 * 1024) {
-                        ui.toast('error', 'The thumbnail can be 2 MB at most. Choose a smaller picture.');
-                        return false;
-                    }
-                    return f;
-                };
-                /** After the video is up: its picture, with a line saying how that went. */
-                const sendPicture = async (url, post, pic, say) => {
-                    if (!pic || !post) return;
-                    const line = document.createElement('p');
-                    line.className = 'ed-hint';
-                    line.innerHTML = ic('loader-circle') + '<span>Adding the thumbnail…</span>';
-                    say.appendChild(line);
-                    try {
-                        await Studio.api('POST', url + '?' + new URLSearchParams({ step: 'thumbnail', post }), pic);
-                        line.innerHTML = ic('check') + '<span>The thumbnail is on.</span>';
-                    } catch (e) {
-                        line.className = 'ed-warn';
-                        line.innerHTML = ic('triangle-alert') + '<span>' + esc(e.message) + '</span>';
-                    }
-                };
-                const calendarLink = () => (C.routes.posts ? ' · <a href="' + esc(C.routes.posts) + '" target="_blank" rel="noopener">Post calendar</a>' : '');
-                /** Not connected yet: where to connect, and a button to look again (after connecting in another tab). */
-                const connectFirst = (say, text, url, step, key, again) => {
-                    say.innerHTML = '<p class="ed-warn">' + ic('info') + '<span>' + text + ' <a href="' + esc(url) + '" target="_blank" rel="noopener">Open Settings</a>, then come back and press <button type="button" class="ed-btn is-small" data-a="look-again">' + ic('repeat') + 'It’s connected</button></span></p>';
-                    say.querySelector('[data-a="look-again"]').onclick = async (ev) => {
-                        ev.target.disabled = true;
-                        try {
-                            C[key] = (await Studio.api('POST', C.routes[key], { step })).data || [];
-                        } catch (er) {
-                            ui.toast('error', er.message);
-                        }
-                        if (C[key] && C[key].length) again();
-                        else {
-                            ev.target.disabled = false;
-                            ui.toast('info', 'Nothing is connected yet.');
-                        }
-                    };
-                };
-                // YouTube: to a channel connected in Settings › Live streaming (any plan), with a title, who can watch, when, and a thumbnail
-                const tubeForm = async () => {
-                    const say = box.querySelector('#edTube'), tb = box.querySelector('[data-a="youtube"]');
-                    if (tb) tb.remove();
-                    if (!C.youtube || !C.youtube.length) {
-                        connectFirst(say, 'First connect your YouTube channel in Settings › Live streaming › YouTube (once; it works on every plan).', C.routes.connectYouTube, 'channels', 'youtube', tubeForm);
-                        return;
-                    }
-                    let last = {};
-                    try {
-                        last = JSON.parse(localStorage.getItem('meetly.editor.youtube') || '{}');
-                    } catch (er) { /* the defaults */ }
-                    const channels = C.youtube, pick = channels.some((c) => c.id === last.channel) ? last.channel : channels[0].id;
-                    const title = String(got.name || '').replace(/\.(mp4|webm|m4a)$/i, '').slice(0, 100);
-                    const who = [['private', 'Only me (private)'], ['unlisted', 'Anyone with the link (unlisted)'], ['public', 'Everyone (public)']];
-                    say.innerHTML = '<div class="ed-tube"><h3>' + ic('youtube') + ' Upload to YouTube</h3>'
-                        + (channels.length > 1 ? '<label class="ed-row">Channel<select id="edTubeCh">' + channels.map((c) => '<option value="' + c.id + '"' + (c.id === pick ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>'
-                            : '<p class="ed-hint">To your channel “<b>' + esc(channels[0].name) + '</b>”.</p>')
-                        + '<label class="ed-row">Title<input id="edTubeTitle" maxlength="100" value="' + esc(title) + '"></label>'
-                        + '<label class="ed-row is-tall">Description<textarea id="edTubeText" maxlength="5000" rows="3" placeholder="Optional"></textarea></label>'
-                        + whenRows('edTube', 'It stays private until then, and YouTube makes it public at that time,')
-                        + '<label class="ed-row" id="edTubeWhoRow">Who can watch<select id="edTubeWho">' + who.map(([v, l]) => '<option value="' + v + '"' + ((last.privacy || 'private') === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
-                        + thumbRow('edTube')
-                        + '<label class="ed-check"><input type="checkbox" id="edTubeKids"' + (last.forKids ? ' checked' : '') + '> It is made for kids (YouTube asks)</label>'
-                        + (got.seconds > 15 * 60 ? '<p class="ed-hint">' + ic('info') + ' Longer than 15 minutes: YouTube takes it only from a channel with a verified phone number (youtube.com/verify).</p>' : '')
-                        + '<div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn is-main" data-a="yt-go">' + ic('cloud-upload') + '<span>Upload</span></button></div></div>';
-                    wireWhen(say, 'edTube', (on) => {
-                        say.querySelector('#edTubeWhoRow').hidden = on;
-                        say.querySelector('[data-a="yt-go"] span').textContent = on ? 'Upload and schedule' : 'Upload';
-                    });
-                    say.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-                    say.querySelector('[data-a="yt-go"]').onclick = () => {
-                        const ch = say.querySelector('#edTubeCh');
-                        const publishAt = pickedTime(say, 'edTube'), pic = pickedPicture(say, 'edTube');
-                        if (publishAt === false || pic === false) return;
-                        const video = {
-                            channel: ch ? Number(ch.value) : channels[0].id,
-                            title: say.querySelector('#edTubeTitle').value.trim() || title || 'Video',
-                            description: say.querySelector('#edTubeText').value.trim(),
-                            privacy: publishAt ? 'public' : say.querySelector('#edTubeWho').value,
-                            forKids: say.querySelector('#edTubeKids').checked,
-                            publishAt,
-                        };
-                        try {
-                            localStorage.setItem('meetly.editor.youtube', JSON.stringify({ channel: video.channel, privacy: publishAt ? (last.privacy || 'private') : video.privacy, forKids: video.forKids }));
-                        } catch (er) { /* asked again next time */ }
-                        tubeSend(video, pic);
-                    };
-                };
-                const tubeSend = async (video, pic) => {
-                    const say = box.querySelector('#edTube');
-                    const watch = { private: 'only you can watch it', unlisted: 'anyone with the link can watch it', public: 'everyone can watch it' }[video.privacy];
-                    busy = E.busy = true;
-                    say.innerHTML = '<div class="ed-bar"><i></i></div><p>Uploading to YouTube… Keep this tab open.</p>';
-                    const upload = Studio.uid('yt');
-                    try {
-                        const tubeVideo = await window.MeetlyCloud.send(got.file, {
-                            url: C.routes.youtube, name: got.name, api: (url, body) => Studio.api('POST', url, Object.assign({ upload }, video, body)).then((x) => x.data),
-                            onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
-                        });
-                        say.innerHTML = '<p class="ed-ok">' + ic('youtube') + '<span>' + (tubeVideo.publishAt ? 'It’s on YouTube. It stays private until ' + esc(tubeVideo.publishAt) + ', then everyone can watch it.' : 'It’s on YouTube, and ' + watch + '.')
-                            + ' <a href="' + esc(tubeVideo.url) + '" target="_blank" rel="noopener">Watch it</a> · <a href="' + esc(tubeVideo.studioUrl) + '" target="_blank" rel="noopener">Change it in YouTube Studio</a>' + calendarLink() + '<br><small>YouTube may take a few minutes to get it ready.</small></span></p>';
-                        await sendPicture(C.routes.youtube, tubeVideo.post, pic, say);
-                    } catch (e) {
-                        say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + ' The video is safe on this computer. <button type="button" class="ed-btn is-small" data-a="yt-again">' + ic('repeat') + 'Try again</button></span></p>';
-                        say.querySelector('[data-a="yt-again"]').onclick = () => tubeSend(video, pic);
-                    }
-                    busy = E.busy = false;
-                };
-                const yb = box.querySelector('[data-a="youtube"]');
-                if (yb) yb.onclick = tubeForm;
-                // Facebook: to a Page connected in Settings › Live streaming (any plan), now or at a set time; the pieces pass through Meetly
-                const fbForm = () => {
-                    const say = box.querySelector('#edFb'), fb = box.querySelector('[data-a="facebook"]');
-                    if (fb) fb.remove();
-                    if (!C.facebook || !C.facebook.length) {
-                        connectFirst(say, 'First connect your Facebook Page in Settings › Live streaming › Facebook (once; posting works on every plan).', C.routes.connectFacebook, 'pages', 'facebook', fbForm);
-                        return;
-                    }
-                    let last = {};
-                    try {
-                        last = JSON.parse(localStorage.getItem('meetly.editor.facebook') || '{}');
-                    } catch (er) { /* the defaults */ }
-                    const pages = C.facebook, pick = pages.some((c) => c.id === last.page) ? last.page : pages[0].id;
-                    const title = String(got.name || '').replace(/\.(mp4|webm|m4a)$/i, '').slice(0, 150);
-                    say.innerHTML = '<div class="ed-tube is-fb"><h3>' + ic('facebook') + ' Post to Facebook</h3>'
-                        + (pages.length > 1 ? '<label class="ed-row">Page<select id="edFbPage">' + pages.map((c) => '<option value="' + c.id + '"' + (c.id === pick ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select></label>'
-                            : '<p class="ed-hint">On your Page “<b>' + esc(pages[0].name) + '</b>”.</p>')
-                        + '<label class="ed-row">Title<input id="edFbTitle" maxlength="150" value="' + esc(title) + '"></label>'
-                        + '<label class="ed-row is-tall">Description<textarea id="edFbText" maxlength="5000" rows="3" placeholder="What your followers read with it (optional)"></textarea></label>'
-                        + whenRows('edFb', 'Facebook puts it on your Page at that time (10 minutes to 30 days from now),')
-                        + thumbRow('edFb')
-                        + '<p class="ed-hint">' + ic('info') + '<span>The video goes to Facebook through LemonJuice, piece by piece. LemonJuice keeps none of it.</span></p>'
-                        + '<div class="ed-acts"><span class="sp"></span><button type="button" class="ed-btn is-main" data-a="fb-go">' + ic('send') + '<span>Post</span></button></div></div>';
-                    wireWhen(say, 'edFb', (on) => (say.querySelector('[data-a="fb-go"] span').textContent = on ? 'Schedule' : 'Post'));
-                    say.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-                    say.querySelector('[data-a="fb-go"]').onclick = () => {
-                        const pg = say.querySelector('#edFbPage');
-                        const publishAt = pickedTime(say, 'edFb'), pic = pickedPicture(say, 'edFb');
-                        if (publishAt === false || pic === false) return;
-                        const video = {
-                            page: pg ? Number(pg.value) : pages[0].id,
-                            title: say.querySelector('#edFbTitle').value.trim() || title || 'Video',
-                            description: say.querySelector('#edFbText').value.trim(),
-                            publishAt,
-                        };
-                        try {
-                            localStorage.setItem('meetly.editor.facebook', JSON.stringify({ page: video.page }));
-                        } catch (er) { /* asked again next time */ }
-                        fbSend(video, pic);
-                    };
-                };
-                const fbSend = async (video, pic) => {
-                    const say = box.querySelector('#edFb');
-                    busy = E.busy = true;
-                    say.innerHTML = '<div class="ed-bar"><i></i></div><p>Posting to Facebook… Keep this tab open.</p>';
-                    const upload = Studio.uid('fb');
-                    try {
-                        const fbVideo = await window.MeetlyCloud.send(got.file, {
-                            url: C.routes.facebook, name: got.name,
-                            api: (url, body) => Studio.api('POST', url, Object.assign({ upload }, video, body)).then((x) => x.data),
-                            piece: (q, blob) => Studio.api('POST', C.routes.facebook + '?' + new URLSearchParams(Object.assign({ step: 'piece', upload }, q)), blob).then((x) => x.data),
-                            onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
-                        });
-                        say.innerHTML = '<p class="ed-ok">' + ic('facebook') + '<span>' + (fbVideo.publishAt ? 'It’s scheduled: it goes up on “' + esc(fbVideo.name) + '” on ' + esc(fbVideo.publishAt) + '.' : 'It’s on your Page “' + esc(fbVideo.name) + '”.')
-                            + ' <a href="' + esc(fbVideo.url) + '" target="_blank" rel="noopener">Open it</a>' + calendarLink() + '<br><small>Facebook may take a few minutes to get it ready.</small></span></p>';
-                        await sendPicture(C.routes.facebook, fbVideo.post, pic, say);
-                    } catch (e) {
-                        say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + ' The video is safe on this computer. <button type="button" class="ed-btn is-small" data-a="fb-again">' + ic('repeat') + 'Try again</button></span></p>';
-                        say.querySelector('[data-a="fb-again"]').onclick = () => fbSend(video, pic);
-                    }
-                    busy = E.busy = false;
-                };
-                const fbb = box.querySelector('[data-a="facebook"]');
-                if (fbb) fbb.onclick = fbForm;
-                const axb = box.querySelector('[data-a="axis"]');
-                if (axb) axb.onclick = () => {
-                    axb.remove();
-                    Studio.Axis.open(box.querySelector('#edAxis'), { url: C.axis.url, got, busy: (on) => (busy = E.busy = on) });
-                };
-                // Also put it online: into the library (it counts toward the storage), with a link to share
-                const putOnline = async () => {
-                    const ob = box.querySelector('[data-a="online"]'), say = box.querySelector('#edOnline');
-                    if (ob) ob.remove();
-                    busy = E.busy = true;
-                    say.innerHTML = '<div class="ed-bar"><i></i></div><p>Putting it online… Keep this tab open.</p>';
-                    try {
-                        const video = await window.MeetlyOnline.put(got.file, C.online, {
-                            name: got.name, source: 'edit', onProgress: (p) => (say.querySelector('i').style.width = Math.round(p * 100) + '%'),
-                        });
-                        say.innerHTML = '<p class="ed-ok">' + ic('globe') + '<span>It’s online. <a href="' + esc(video.watchUrl) + '" target="_blank" rel="noopener">Watch it</a> · <button type="button" class="ed-btn is-small" data-a="copy-link">' + ic('link') + 'Copy the link</button> · <a href="' + esc(C.online.list) + '" target="_blank" rel="noopener">Embed it</a></span></p>';
-                        say.querySelector('[data-a="copy-link"]').onclick = () => navigator.clipboard.writeText(video.watchUrl).then(() => ui.toast('success', 'Link copied'), () => ui.toast('error', 'Copy it from the address: ' + video.watchUrl));
-                    } catch (e) {
-                        say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + (e.full ? ' <a href="' + esc(C.online.storageUrl) + '" target="_blank" rel="noopener">Add storage</a>' : '') + ' The video is safe on this computer.</span></p>';
-                    }
-                    busy = E.busy = false;
-                };
-                const ob = box.querySelector('[data-a="online"]');
-                if (ob) ob.onclick = putOnline;
-                const sb = box.querySelector('[data-a="shrink"]');
-                if (sb) sb.onclick = () => Studio.Convert.open(got.file, over ? { preset: 'fit', fitMb: o.fitMb, format: got.format || 'mp4' } : { preset: 'balanced' });
+                next.wire(box);
                 E.save();
             };
             form();
