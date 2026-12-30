@@ -11,7 +11,7 @@
 ])
 @php
     $brand = config('app.name', 'LemonJuice.io');
-    $fullTitle = $title ? (str_contains($title, $brand) ? $title : $title . ' · ' . $brand) : $brand . ' — Don’t create just a meeting. Create everything.';
+    $fullTitle = $title ? (str_contains($title, $brand) ? $title : $title . ' · ' . $brand) : $brand . ' · Don’t create just a meeting. Create everything.';
     $desc = $description ?: 'Don’t create just a meeting. Create everything: meetings and webinars with a live studio, live streams, recordings, videos, sounds and contacts. Free plan.';
     $url = $canonical ?: url()->current();
     $img = $image ? (str_starts_with($image, 'http') ? $image : asset($image)) : asset('brand/og-image.png');

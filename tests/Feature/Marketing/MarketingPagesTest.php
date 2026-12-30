@@ -299,7 +299,7 @@ class MarketingPagesTest extends TestCase
         $tagline = 'Don’t create just a meeting. Create everything.';
 
         $home = $this->get(route('home'))->assertOk();
-        $home->assertSee('<title>LemonJuice.io — '.$tagline.'</title>', false)
+        $home->assertSee('<title>LemonJuice.io · '.$tagline.'</title>', false)
             ->assertSee('Don’t create just a meeting.')
             ->assertSee('Create everything.')
             ->assertSee('"slogan":"'.$tagline.'"', false);

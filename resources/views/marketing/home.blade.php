@@ -9,7 +9,7 @@
     $offer = WebinarTime::offer();
 @endphp
 <x-layouts.marketing
-    title="LemonJuice.io — Don’t create just a meeting. Create everything."
+    title="LemonJuice.io · Don’t create just a meeting. Create everything."
     description="Don’t create just a meeting. Create everything: meetings and webinars with a live studio, live streams, videos, AI clips, sounds and contacts. Start free."
     :canonical="route('home')"
     :schema="$schema">

@@ -1,6 +1,6 @@
 @use('App\Support\Currency')
 <x-layouts.marketing
-    title="About LemonJuice.io — Video Meetings Made in the Philippines"
+    title="About LemonJuice.io · Video Meetings Made in the Philippines"
     description="LemonJuice is a video meeting app with a live studio, webinars and recording, built in the Philippines by Dragon Scale Web Company. Fair prices in {{ Currency::words() }}."
     :canonical="route('about')"
     :schema="$schema">
