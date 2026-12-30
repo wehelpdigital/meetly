@@ -33,7 +33,9 @@ class CheckoutTest extends TestCase
             ->assertSee('5 GB and 20 GB with GCash only')
             ->assertDontSee('Upgrade to Pro')
             ->assertDontSee('Business')
-            ->assertDontSee('credits');
+            // the AI credits are explained, but bought only on a paid plan
+            ->assertSee('AI credits')->assertSee('AI clips and AI captions come with a paid plan')
+            ->assertDontSee('name="aiPacks"', false);
     }
 
     public function test_the_webinar_time_left_is_listed_and_the_link_fills_in_how_much_to_buy(): void

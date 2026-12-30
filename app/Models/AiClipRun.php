@@ -18,6 +18,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *   calls          AI calls made so far; calls_allowed: as many as the video needs, with a few tries over
  *   platform       where the clips go (AiClipFinder::PLATFORMS); settings: their lengths, how many, the language
  *   provider       gemini once Claude failed in this run, so the rest of it does not wait on Claude again
+ *   mode           how it ran (App\Services\Ai\AiConnection): credits (minutes are AI credits), own (the
+ *                  person's own key), local (the AI on their computer) or admin; only credits runs count
+ *   bought         of its credits, how many come from packs bought (taken when the AI first answers);
+ *                  the rest come from the plan's credits for the month
+ *
+ * Captions are runs too: subject "captions…", seconds 0, settings.kind captions.
  */
 class AiClipRun extends Model
 {
@@ -27,7 +33,7 @@ class AiClipRun extends Model
     /** How long a run's token may be used: a long video is read on the computer first. */
     public const HOURS = 6;
 
-    protected $fillable = ['user_id', 'token', 'subject', 'seconds', 'minutes', 'calls', 'calls_allowed', 'answered', 'platform', 'settings', 'provider'];
+    protected $fillable = ['user_id', 'token', 'subject', 'seconds', 'minutes', 'calls', 'calls_allowed', 'answered', 'platform', 'settings', 'provider', 'mode', 'bought'];
 
     protected function casts(): array
     {
@@ -37,6 +43,7 @@ class AiClipRun extends Model
             'calls' => 'integer',
             'calls_allowed' => 'integer',
             'answered' => 'integer',
+            'bought' => 'integer',
             'settings' => 'array',
         ];
     }

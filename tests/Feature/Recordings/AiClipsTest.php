@@ -115,7 +115,7 @@ class AiClipsTest extends TestCase
 
         $starter = User::factory()->onPlan('starter')->create();
         $this->start($starter, ['seconds' => 121 * 60])->assertStatus(429)
-            ->assertJsonPath('message', fn ($m) => str_contains($m, '121 minutes long, and your plan has 120 minutes of AI clips left this month'));
+            ->assertJsonPath('message', fn ($m) => str_contains($m, 'This 121-minute video needs 121 AI credits, and you have 120 left'));
 
         $run = $this->start($starter)->assertOk()->assertJsonPath('data.minutes', 10)->json('data.run');
         $this->assertSame(['min' => 20, 'max' => 60, 'count' => 5, 'language' => 'en'], AiClipRun::where('token', $run)->value('settings'));

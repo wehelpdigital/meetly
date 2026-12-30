@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Meetly's copy of a checkout made in DS AXIS. DS AXIS owns the money and the
  * status; `applied_at` records that what a paid payment bought was given.
- * item_type: plan | hours (webinar time) | storage | credits (retired).
+ * item_type: plan | hours (webinar time) | ai (AI credits) | storage | credits (retired).
  */
 class Payment extends Model
 {
@@ -52,6 +52,7 @@ class Payment extends Model
     {
         return match ($this->item_type) {
             'hours', 'credits' => 'webinar-time',
+            'ai' => 'ai-credits',
             'storage' => 'storage',
             default => 'plans',
         };

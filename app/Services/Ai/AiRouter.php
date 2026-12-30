@@ -33,6 +33,10 @@ use Throwable;
  *
  * Keys: ANTHROPIC_API_KEY and GEMINI_API_KEY (config meetly.ai), never sent
  * anywhere but to their provider.
+ *
+ * Someone's own key (Settings › AI, AiConnection::OWN; json()'s own option)
+ * asks only their provider, whatever DS AXIS's switch and budget say, and is
+ * not written down: it costs LemonJuice nothing.
  */
 class AiRouter
 {
@@ -171,10 +175,11 @@ class AiRouter
     /**
      * Asks for JSON in the shape of $schema (JSON Schema: every object closed with additionalProperties false).
      * $parts: what the AI reads, in order: ['text' => '…'] or ['jpeg' => base64 of a JPEG].
-     * o: deadline (microtime by which it must be done), avoid ('claude': the run's Claude failed before), maxTokens.
+     * o: deadline (microtime by which it must be done), avoid ('claude': the run's Claude failed before), maxTokens,
+     * own (the person's own key: only that provider is asked).
      *
      * @param  list<array{text?: string, jpeg?: string}>  $parts
-     * @param  array{deadline?: float, avoid?: string|null, maxTokens?: int}  $o
+     * @param  array{deadline?: float, avoid?: string|null, maxTokens?: int, own?: array{provider: string, key: string}|null}  $o
      * @return array{data: array, provider: string, model: string}
      *
      * @throws AiUnavailable when nobody answered with good JSON in time
@@ -183,6 +188,9 @@ class AiRouter
     {
         $deadline = $o['deadline'] ?? microtime(true) + self::BUDGET_SECONDS;
         $settings = $this->settings();
+        if (! empty($o['own'])) {
+            return $this->own($o['own'], $settings, $system, $parts, $schema, (int) ($o['maxTokens'] ?? 6000), $deadline);
+        }
         if (! $settings['enabled']) {
             throw new AiUnavailable('AI clips are switched off just now.', false);
         }
@@ -209,8 +217,8 @@ class AiRouter
             $model = $provider === self::CLAUDE ? $settings['claudeModel'] : $settings['geminiModel'];
             try {
                 $answer = $provider === self::CLAUDE
-                    ? $this->claude($model, $system, $parts, $schema, (int) ($o['maxTokens'] ?? 6000), min(15.0, $left - 0.5))
-                    : $this->gemini($model, $system, $parts, $schema, (int) ($o['maxTokens'] ?? 6000), $left - 0.5);
+                    ? $this->claude((string) $this->key(self::CLAUDE), $model, $system, $parts, $schema, (int) ($o['maxTokens'] ?? 6000), min(15.0, $left - 0.5))
+                    : $this->gemini((string) $this->key(self::GEMINI), $model, $system, $parts, $schema, (int) ($o['maxTokens'] ?? 6000), $left - 0.5);
                 $this->note($user, $provider, $answer['model'], $purpose, $answer['in'], $answer['out'], true);
 
                 return ['data' => $answer['data'], 'provider' => $provider, 'model' => $answer['model']];
@@ -225,6 +233,57 @@ class AiRouter
         }
 
         throw new AiUnavailable($last ? $last->getMessage() : 'The AI did not answer in time. Try again.', true, $failed);
+    }
+
+    /**
+     * Asks with someone's own key: their provider only, nothing written down.
+     *
+     * @param  array{provider: string, key: string}  $own
+     * @return array{data: array, provider: string, model: string}
+     *
+     * @throws AiUnavailable
+     */
+    private function own(array $own, array $settings, string $system, array $parts, array $schema, int $maxTokens, float $deadline): array
+    {
+        $provider = $own['provider'] === self::GEMINI ? self::GEMINI : self::CLAUDE;
+        $model = $provider === self::CLAUDE ? $settings['claudeModel'] : $settings['geminiModel'];
+        $left = $deadline - microtime(true);
+        try {
+            $answer = $provider === self::CLAUDE
+                ? $this->claude($own['key'], $model, $system, $parts, $schema, $maxTokens, min(16.0, $left - 0.5))
+                : $this->gemini($own['key'], $model, $system, $parts, $schema, $maxTokens, $left - 0.5);
+        } catch (AiFailed $e) {
+            $name = $provider === self::CLAUDE ? 'Claude' : 'Gemini';
+            throw new AiUnavailable(match ($e->skip) {
+                'the key was refused' => 'Your '.$name.' key was refused. Check it in Settings › AI.',
+                'out of credit' => 'Your '.$name.' account is out of credit. Top it up, or choose AI credits in Settings › AI.',
+                default => $e->getMessage(),
+            }, $e->skip === null);
+        }
+
+        return ['data' => $answer['data'], 'provider' => $provider, 'model' => $answer['model']];
+    }
+
+    /**
+     * Is this key good: its provider lists its models with it (costs nothing). Null when it is; otherwise why not.
+     */
+    public function check(string $provider, string $key): ?string
+    {
+        $claude = $provider === self::CLAUDE;
+        try {
+            $res = $claude
+                ? Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2026-10-21'])->acceptJson()->connectTimeout(5)->timeout(10)->get('https://api.anthropic.com/v1/models', ['limit' => 1])
+                : Http::withHeaders(['x-goog-api-key' => $key])->acceptJson()->connectTimeout(5)->timeout(10)->get(self::GEMINI_URL, ['pageSize' => 1]);
+        } catch (Throwable $e) {
+            return ($claude ? 'Claude' : 'Gemini').' could not be reached just now. Try again.';
+        }
+        if ($res->successful()) {
+            return null;
+        }
+
+        return in_array($res->status(), [400, 401, 403], true)
+            ? 'That key was refused by '.($claude ? 'Anthropic' : 'Google').'. Copy it again from '.($claude ? 'console.anthropic.com' : 'aistudio.google.com').'.'
+            : ($claude ? 'Claude' : 'Gemini').' answered '.$res->status().'. Try again in a moment.';
     }
 
     /**
@@ -267,7 +326,7 @@ class AiRouter
     // The providers
 
     /** @return array{data: array, model: string, in: int, out: int} */
-    private function claude(string $model, string $system, array $parts, array $schema, int $maxTokens, float $timeout): array
+    private function claude(string $key, string $model, string $system, array $parts, array $schema, int $maxTokens, float $timeout): array
     {
         $content = [];
         foreach ($parts as $part) {
@@ -283,7 +342,7 @@ class AiRouter
             // thinking stays on by itself; low effort answers inside the time limit
             'output_config' => ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => $schema]],
         ];
-        $headers = ['x-api-key' => (string) $this->key(self::CLAUDE), 'anthropic-version' => '2026-10-21'];
+        $headers = ['x-api-key' => $key, 'anthropic-version' => '2026-10-21'];
         if (in_array($model, self::WITH_FALLBACKS, true)) {
             // a refusal is answered by the model the API picks for it, in the same call
             $body['fallbacks'] = 'default';
@@ -298,7 +357,8 @@ class AiRouter
             $message = (string) ($res->json('error.message') ?? '');
             $credit = $res->status() === 402 || stripos($message, 'credit balance') !== false || stripos($message, 'billing') !== false;
             $refused = in_array($res->status(), [401, 403], true) && ! $credit;
-            if ($refused) {
+            // (someone's own key refused is theirs to fix, not an error of LemonJuice's)
+            if ($refused && $key === $this->key(self::CLAUDE)) {
                 report(new RuntimeException('Claude refused the API key ('.$res->status().').'));
             }
             throw new AiFailed('Claude answered '.$res->status().'.', $credit ? 'out of credit' : ($refused ? 'the key was refused' : null), $in, $out);
@@ -319,7 +379,7 @@ class AiRouter
     }
 
     /** @return array{data: array, model: string, in: int, out: int} */
-    private function gemini(string $model, string $system, array $parts, array $schema, int $maxTokens, float $timeout): array
+    private function gemini(string $key, string $model, string $system, array $parts, array $schema, int $maxTokens, float $timeout): array
     {
         $content = [];
         foreach ($parts as $part) {
@@ -330,15 +390,16 @@ class AiRouter
             'contents' => [['role' => 'user', 'parts' => $content]],
             'generationConfig' => ['responseMimeType' => 'application/json', 'responseSchema' => self::geminiSchema($schema), 'maxOutputTokens' => max(2048, $maxTokens)],
         ];
-        $res = $this->send(fn () => Http::withHeaders(['x-goog-api-key' => (string) $this->key(self::GEMINI)])->acceptJson()->connectTimeout(5)
+        $res = $this->send(fn () => Http::withHeaders(['x-goog-api-key' => $key])->acceptJson()->connectTimeout(5)
             ->timeout(max(1.0, $timeout))->post(self::GEMINI_URL.rawurlencode($model).':generateContent', $body), 'Gemini');
         $in = (int) $res->json('usageMetadata.promptTokenCount', 0);
         $out = (int) $res->json('usageMetadata.candidatesTokenCount', 0) + (int) $res->json('usageMetadata.thoughtsTokenCount', 0);
         if (! $res->successful()) {
-            if (in_array($res->status(), [401, 403], true)) {
+            $refused = in_array($res->status(), [400, 401, 403], true) && stripos((string) $res->json('error.message'), 'key') !== false || in_array($res->status(), [401, 403], true);
+            if ($refused && $key === $this->key(self::GEMINI)) {
                 report(new RuntimeException('Gemini refused the API key ('.$res->status().').'));
             }
-            throw new AiFailed('Gemini answered '.$res->status().'.', null, $in, $out);
+            throw new AiFailed('Gemini answered '.$res->status().'.', $refused ? 'the key was refused' : null, $in, $out);
         }
         $text = '';
         foreach ((array) $res->json('candidates.0.content.parts', []) as $part) {

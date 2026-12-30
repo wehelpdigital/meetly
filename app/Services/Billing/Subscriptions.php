@@ -5,8 +5,10 @@ namespace App\Services\Billing;
 use App\Models\Payment;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\Ai\AiCredits;
 use App\Services\Usage\StorageBoosts;
 use App\Services\Usage\WebinarMinutes;
+use App\Support\AiCreditPack;
 use App\Support\Plans;
 use App\Support\WebinarTime;
 use Carbon\CarbonImmutable;
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  *   plan bought, different plan            starts now; unused days of the old paid plan
  *                                          are credited pro-rata as extra days
  *   webinar time bought ("hours")          one lot of minutes (WebinarMinutes; expires after validDays)
+ *   AI credits bought ("ai")               one lot of credits (AiCredits; expires after validDays)
  *   storage bought                         one storage pack (StorageBoosts)
  *   credits (retired, paid late)           webinar time of the same value
  */
@@ -30,7 +33,7 @@ class Subscriptions
     public function record(User $user, array $data): Payment
     {
         $item = (array) ($data['item'] ?? []);
-        $type = in_array($item['type'] ?? 'plan', ['hours', 'storage', 'credits'], true) ? (string) $item['type'] : 'plan';
+        $type = in_array($item['type'] ?? 'plan', ['hours', 'ai', 'storage', 'credits'], true) ? (string) $item['type'] : 'plan';
 
         $payment = Payment::firstOrNew(['token' => (string) $data['token']]);
         $payment->fill([
@@ -38,9 +41,9 @@ class Subscriptions
             'item_type' => $type,
             'plan' => $type === 'plan' ? ($item['plan'] ?? null) : null,
             'months' => $type === 'plan' ? (int) ($item['months'] ?? 1) : null,
-            'packs' => $type === 'hours' ? (int) ($item['packs'] ?? 1) : null,
+            'packs' => in_array($type, ['hours', 'ai'], true) ? (int) ($item['packs'] ?? 1) : null,
             'hours' => $type === 'hours' ? (int) ($item['hours'] ?? 0) : null,
-            'credits' => $type === 'credits' ? max(0, (int) ($item['credits'] ?? 0)) : null,
+            'credits' => in_array($type, ['credits', 'ai'], true) ? max(0, (int) ($item['credits'] ?? 0)) : null,
             'storage_pack' => $type === 'storage' ? (string) ($item['pack'] ?? '') : null,
             'storage_mb' => $type === 'storage' ? max(0, (int) ($item['mb'] ?? 0)) : null,
             'title' => (string) ($data['title'] ?? 'LemonJuice'),
@@ -85,6 +88,8 @@ class Subscriptions
             $validDays = (int) ($locked->data['item']['validDays'] ?? 0);
             match ($locked->item_type) {
                 'hours' => WebinarMinutes::add($user, $this->hoursOf($locked) * 60, $validDays ?: WebinarTime::pricing()['validDays'], 'payment', $locked->title, $locked->token),
+                'ai' => app(AiCredits::class)->add($user, (int) $locked->credits ?: AiCreditPack::pricing()['credits'] * max(1, (int) $locked->packs),
+                    $validDays ?: AiCreditPack::pricing()['validDays'], 'payment', $locked->title, $locked->token),
                 'credits' => WebinarMinutes::add($user, (int) $locked->credits * WebinarTime::MINUTES_PER_OLD_CREDIT, $validDays ?: 365, 'payment', $locked->title, $locked->token),
                 'storage' => StorageBoosts::add($user, (string) $locked->storage_pack, (int) $locked->storage_mb, $validDays ?: 30, $locked->token),
                 default => $this->extendPlan($user, (string) $locked->plan, max(1, (int) $locked->months), 'payment', $locked->token, $locked->title),

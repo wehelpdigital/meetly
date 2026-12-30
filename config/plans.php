@@ -32,8 +32,9 @@
  *   monthlyMinutes        minutes of meeting a month while two or more people are in; 0 = no limit. A meeting
  *                         that started before they ran out can finish
  *   storageMb             the library: pictures, videos, music, logos and slides, and files shared in meetings
- *   transcriptionMinutes  minutes of video the AI may read for AI clips in the video editor each usage cycle
- *   aiClips               AI clips in the video editor (App\Services\Ai\AiClipFinder)
+ *   transcriptionMinutes  the plan's AI credits each usage cycle (App\Services\Ai\AiCredits): 1 credit for each
+ *                         minute of video the AI reads for AI clips, 1 for every 5 clips' captions
+ *   aiClips               the AI features: AI clips and captions in the video editor (App\Services\Ai\AiClipFinder)
  *   watermark             recordings and live streams carry a small Meetly mark
  *
  * Cost (Dec 2026): meetings connect the people in them directly, so they cost
@@ -131,6 +132,18 @@ return [
         'until' => '2027-01-05',
         'maxParticipants' => 3,
         'monthlyMinutes' => 0,
+    ],
+
+    // AI credits bought (App\Support\AiCreditPack) for the AI features once the plan's credits for the month are used,
+    // on a paid plan only. DS AXIS may override enabled, credits, price, priceUsd and validDays through /site ("aiPack").
+    // About PHP 1 a credit: Claude reading a minute of video costs about PHP 0.65.
+    'ai_pack' => [
+        'enabled' => true,
+        'credits' => 100,
+        'price' => 99,
+        'priceUsd' => 1.99,
+        'validDays' => 365,
+        'maxPacks' => 20,
     ],
 
     // Webinar time (App\Support\WebinarTime). DS AXIS may override enabled, hours, price, priceUsd and validDays

@@ -7,6 +7,9 @@ use App\Jobs\SyncClientToAxis;
 use App\Services\Account\AccountDeletion;
 use App\Services\Account\GoogleSignIn;
 use App\Services\Account\TwoFactor;
+use App\Services\Ai\AiConnection;
+use App\Services\Ai\AiCredits;
+use App\Services\Ai\AiRouter;
 use App\Services\Cloud\CloudSave;
 use App\Services\Media\MediaStorage;
 use App\Support\BannedWords;
@@ -22,7 +25,8 @@ use Illuminate\View\View;
  * Profile, password, security (two-step sign-in and Google: SecurityController makes the changes), the brand
  * (the Live Studio's in the meeting room and the join, registration and booking pages': App\Support\JoinBrand),
  * where recordings are saved (Google Drive or Dropbox: CloudSaveController does the connecting), the banned words of every
- * room's chat (App\Support\BannedWords), and deleting the account.
+ * room's chat (App\Support\BannedWords), how the AI features run (App\Services\Ai\AiConnection: AI credits, their own
+ * key or the AI on their computer, paid plans only), and deleting the account.
  */
 class SettingsController extends Controller
 {
@@ -31,10 +35,12 @@ class SettingsController extends Controller
         return $this->page($request, $cloud, 'profile');
     }
 
-    /** The settings page with one of its tabs open (profile, password, security, brand, chat, recordings, delete). */
+    /** The settings page with one of its tabs open (profile, password, security, brand, chat, ai, recordings, delete). */
     public function page(Request $request, CloudSave $cloud, string $tab): View
     {
         return view('app.settings', [
+            'ai' => AiConnection::forView($request->user()),
+            'aiCredits' => app(AiCredits::class)->summary($request->user()),
             'user' => $request->user(),
             'brand' => $request->user()->brandSettings(),
             'drive' => $cloud->drive($request->user()),
@@ -194,6 +200,55 @@ class SettingsController extends Controller
 
         return $back->with('success', ($words ? 'Banned words saved ('.count($words).').' : 'No banned words now: the chat shows everything.')
             .($left > 0 ? ' '.$left.' left out: longer than '.BannedWords::LENGTH.' letters, or over '.BannedWords::MAX.' in all.' : ''));
+    }
+
+    /**
+     * Settings › AI: how the AI features run. A new key is tried with its provider before it is saved; an empty one keeps
+     * the key saved before. forget: the saved key is removed.
+     */
+    public function ai(Request $request, AiRouter $router): RedirectResponse
+    {
+        $user = $request->user();
+        $back = redirect()->to(route('settings.index').'#ai');
+        if ($user->hasNoLimits()) {
+            return $back->with('success', 'Admins always use LemonJuice’s own AI.');
+        }
+        if (! $user->currentPlan()['aiClips']) {
+            return $back->with('error', 'The AI features come with a paid plan.');
+        }
+        if ($request->boolean('forget')) {
+            AiConnection::forgetKey($user);
+
+            return $back->with('success', 'Your AI key is removed.');
+        }
+        $data = $request->validateWithBag('ai', [
+            'mode' => ['required', Rule::in(AiConnection::MODES)],
+            'provider' => ['required_if:mode,'.AiConnection::OWN, 'nullable', Rule::in(array_keys(AiConnection::PROVIDERS))],
+            'key' => ['nullable', 'string', 'min:20', 'max:300', 'regex:/^\S+$/'],
+        ], [
+            'mode.*' => 'Choose how the AI runs.',
+            'provider.*' => 'Choose Claude or Gemini.',
+            'key.min' => 'That key looks too short: copy the whole key.',
+            'key.regex' => 'A key has no spaces: copy it again.',
+        ]);
+        $provider = $data['provider'] ?? null;
+        $key = trim((string) ($data['key'] ?? ''));
+        if ($data['mode'] === AiConnection::OWN) {
+            $saved = AiConnection::ownKey($user);
+            if ($key === '' && ($saved === null || $saved['provider'] !== $provider)) {
+                return $back->withErrors(['key' => 'Paste your '.AiConnection::PROVIDERS[$provider].' key.'], 'ai')->withInput();
+            }
+            if ($key !== '' && ($why = $router->check((string) $provider, $key)) !== null) {
+                return $back->withErrors(['key' => $why], 'ai')->withInput();
+            }
+        }
+        AiConnection::save($user, $data['mode'], $provider, $key !== '' ? $key : null);
+
+        return $back->with('success', match ($data['mode']) {
+            AiConnection::OWN => 'Saved: the AI features use your own '.AiConnection::PROVIDERS[$provider].' key, and no AI credits.',
+            AiConnection::LOCAL => 'Saved: the AI features use the AI on your computer, and no AI credits.',
+            default => 'Saved: the AI features use LemonJuice’s AI and your AI credits.',
+        });
     }
 
     public function destroy(Request $request, AccountDeletion $deletion): RedirectResponse

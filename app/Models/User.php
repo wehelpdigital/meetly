@@ -25,9 +25,12 @@ use Illuminate\Notifications\Notifiable;
  * Signing in: a password, or Google (google_id; an account made with Google has password_unset until the
  * person chooses one). Two-step sign-in (App\Services\Account\TwoFactor) asks for a code after either:
  * from an authenticator app (two_factor_confirmed_at) or by e-mail (two_factor_email_at), or a recovery code.
+ *
+ * AI features (Settings › AI, App\Services\Ai\AiConnection): ai_mode credits | own | local; ai_provider and
+ * ai_key (encrypted, never shown again) for their own Claude or Gemini key. Never mass-assigned.
  */
 #[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'theme', 'chat_banned_words', 'last_seen_at', 'axis_synced_at'])]
-#[Hidden(['password', 'remember_token', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'])]
+#[Hidden(['password', 'remember_token', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step', 'ai_key'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -56,6 +59,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'two_factor_email_at' => 'datetime',
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_last_step' => 'integer',
+            'ai_key' => 'encrypted',
         ];
     }
 

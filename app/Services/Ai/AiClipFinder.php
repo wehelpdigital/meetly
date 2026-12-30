@@ -5,7 +5,6 @@ namespace App\Services\Ai;
 use App\Models\AiClipRun;
 use App\Models\User;
 use App\Services\Usage\UsageMeter;
-use App\Support\MeetTime;
 use Illuminate\Support\Str;
 
 /**
@@ -27,9 +26,17 @@ use Illuminate\Support\Str;
  *   pick    all of those, back: the AI chooses the best ones for the whole video, with a
  *           better title and a caption for the post
  *
- * Minutes: the plan's transcriptionMinutes are the minutes of video the AI may
- * read each month (its usage cycle, UsageMeter::cycle). A run counts once the
+ * and, for clips already made, captions(): a caption and hashtags for each post, written
+ * in the tone, voice and length asked (CAPTION_STYLE), with what the AI understood of it.
+ *
+ * Credits (AiCredits): reading a video costs 1 AI credit a minute, the plan's credits for
+ * the month first, then packs bought; captions 1 for every 5 clips. A run counts once the
  * AI has answered it, and the same edit read again in the same cycle is free.
+ *
+ * How the AI runs is the person's choice (AiConnection): LemonJuice's AI with credits,
+ * their own Claude or Gemini key (no credits), or the AI on their computer (no credits:
+ * each step first answers with what to ask, AiAskLocal, and the browser sends the same
+ * step again with the answer). Admins use LemonJuice's AI with no limit. Paid plans only.
  */
 class AiClipFinder
 {
@@ -82,6 +89,51 @@ class AiClipFinder
         ]]],
     ];
 
+    /**
+     * How captions are written: [key => what the AI is told], per choice. Keep in step with the editor's caption window
+     * (studio-aiclips.js, CAPTION_STYLE).
+     */
+    public const CAPTION_STYLE = [
+        'tone' => [
+            'friendly' => 'friendly and warm', 'professional' => 'professional and clear', 'funny' => 'funny and playful',
+            'bold' => 'bold and confident', 'inspiring' => 'inspiring and uplifting', 'calm' => 'calm and thoughtful',
+        ],
+        'voice' => [
+            'i' => 'in the first person, as "I"', 'we' => 'as "we" (a team, a show or a business)',
+            'brand' => 'as the page or brand, talking to the viewer, without "I" or "we"',
+        ],
+        'goal' => [
+            'views' => 'get it watched to the end and shared', 'comments' => 'get people to comment: end with a short question',
+            'follows' => 'get people to follow for more', 'click' => 'get people to visit the link: say where it is, such as "link in bio"',
+            'teach' => 'teach one clear, useful thing', 'sell' => 'make people want the product or service, without sounding pushy',
+        ],
+        'length' => ['short' => 'one short line, at most 80 characters', 'medium' => 'one or two sentences, at most 180 characters', 'long' => 'a short paragraph, at most 400 characters'],
+        'emojis' => ['none' => 'no emojis', 'few' => 'one or two fitting emojis', 'many' => 'several fitting emojis'],
+        'hashtags' => ['none' => 'no hashtags (an empty list)', 'few' => '2 to 4 fitting hashtags', 'many' => '6 to 10 fitting hashtags'],
+    ];
+
+    /** The style used when none is chosen. */
+    public const CAPTION_DEFAULTS = ['tone' => 'friendly', 'voice' => 'i', 'goal' => 'views', 'length' => 'medium', 'emojis' => 'few', 'hashtags' => 'few', 'language' => '', 'extra' => ''];
+
+    /** Clips one captions() call writes for: its answer must come inside the request limit. */
+    public const CAPTIONS_AT_ONCE = 10;
+
+    private const CAPTIONS_SCHEMA = [
+        'type' => 'object',
+        'additionalProperties' => false,
+        'required' => ['captions'],
+        'properties' => ['captions' => ['type' => 'array', 'items' => [
+            'type' => 'object',
+            'additionalProperties' => false,
+            'required' => ['id', 'caption', 'hashtags'],
+            'properties' => [
+                'id' => ['type' => 'integer'],
+                'caption' => ['type' => 'string'],
+                'hashtags' => ['type' => 'array', 'items' => ['type' => 'string']],
+            ],
+        ]]],
+    ];
+
     private const PICK_SCHEMA = [
         'type' => 'object',
         'additionalProperties' => false,
@@ -99,40 +151,45 @@ class AiClipFinder
         ]]],
     ];
 
-    public function __construct(private AiRouter $ai, private UsageMeter $usage) {}
+    /** What "no limit" is sent as, for a run that uses no credits. */
+    public const NO_LIMIT = 1_000_000;
+
+    public function __construct(private AiRouter $ai, private UsageMeter $usage, private AiCredits $credits) {}
 
     /**
-     * What the editor needs to offer AI clips: the plan has them, the AI is set up, the minutes left this month.
+     * What the editor needs to offer the AI features: the plan has them, how the AI runs (mode), it is set up,
+     * the AI credits left (the month's and the packs'; NO_LIMIT when the run uses none) and when the month's renew.
      *
-     * @return array{plan: bool, ready: bool, cap: int, left: int, renews: string, window: int}
+     * @return array{plan: bool, ready: bool, mode: string, cap: int, month: int, bought: int, left: int, renews: string, window: int, perCaptions: int, canBuy: bool}
      */
     public function forEditor(User $user): array
     {
-        $minutes = $this->minutes($user);
+        $mode = AiConnection::mode($user);
+        $credits = $this->credits->summary($user);
 
         return [
             'plan' => (bool) $user->currentPlan()['aiClips'],
-            'ready' => $this->ai->ready(),
-            'cap' => $minutes['cap'],
-            'left' => $minutes['left'],
-            'renews' => $minutes['renews'],
+            'ready' => in_array($mode, [AiConnection::OWN, AiConnection::LOCAL], true) || $this->ai->ready(),
+            'mode' => $mode,
+            'cap' => $credits['cap'],
+            'month' => $credits['month'],
+            'bought' => $credits['bought'],
+            'left' => $mode === AiConnection::CREDITS ? $credits['left'] : self::NO_LIMIT,
+            'renews' => $credits['renews'],
             'window' => self::WINDOW,
+            'perCaptions' => AiCredits::CLIPS_PER_CREDIT,
+            'canBuy' => $this->credits->canBuy($user),
         ];
     }
 
     /**
-     * The minutes of video the AI may read in this usage cycle, and when they renew.
+     * The plan's AI credits in this usage cycle, and when they renew.
      *
      * @return array{cap: int, used: int, left: int, renews: string}
      */
     public function minutes(User $user): array
     {
-        [$start, $end] = $this->usage->cycle($user);
-        $cap = (int) $user->currentPlan()['transcriptionMinutes'];
-        $used = (int) AiClipRun::query()->where('user_id', $user->id)->where('answered', '>', 0)
-            ->where('created_at', '>=', $start)->where('created_at', '<', $end)->sum('minutes');
-
-        return ['cap' => $cap, 'used' => $used, 'left' => max(0, $cap - $used), 'renews' => $end->timezone(MeetTime::HOME)->format('F j')];
+        return $this->credits->monthly($user);
     }
 
     /**
@@ -144,12 +201,7 @@ class AiClipFinder
      */
     public function start(User $user, array $in): AiClipRun
     {
-        if (! $user->currentPlan()['aiClips']) {
-            throw new AiClipsRefused('AI clips come with a paid plan. Upgrade to let the AI find the best clips in your videos.', 403);
-        }
-        if (! $this->ai->ready()) {
-            throw new AiClipsRefused('AI clips are not available just now. Try again later.', 503);
-        }
+        $mode = $this->mode($user);
         $platform = (string) $in['platform'];
         $most = self::PLATFORMS[$platform][1];
         $max = min($most, (int) $in['max']);
@@ -163,14 +215,17 @@ class AiClipFinder
         }
 
         [$start, $end] = $this->usage->cycle($user);
-        $readBefore = AiClipRun::query()->where('user_id', $user->id)->where('subject', $in['subject'])->where('answered', '>', 0)
+        $readBefore = AiClipRun::query()->where('user_id', $user->id)->where('subject', $in['subject'])->where('answered', '>', 0)->where('mode', $mode)
             ->whereBetween('seconds', [$seconds - 2, $seconds + 2])->where('created_at', '>=', $start)->where('created_at', '<', $end)->exists();
-        $minutes = $readBefore ? 0 : (int) ceil($seconds / 60);
-        $left = $this->minutes($user);
-        if ($minutes > $left['left']) {
-            throw new AiClipsRefused($left['left'] > 0
-                ? 'This video is '.$minutes.' minutes long, and your plan has '.$left['left'].' minutes of AI clips left this month (more on '.$left['renews'].').'
-                : 'Your plan’s '.$left['cap'].' minutes of AI clips for this month are used. More on '.$left['renews'].'.', 429);
+        // own key, the computer's AI: no credits; an admin's are written down but never counted
+        $minutes = $readBefore || ! in_array($mode, [AiConnection::CREDITS, AiConnection::ADMIN], true) ? 0 : (int) ceil($seconds / 60);
+        $bought = 0;
+        if ($mode === AiConnection::CREDITS) {
+            $paid = $this->credits->plan($user, $minutes);
+            if ($paid === null) {
+                throw new AiClipsRefused($this->credits->shortBy($user, $minutes, 'This '.$minutes.'-minute video'), 429);
+            }
+            $bought = $paid['bought'];
         }
 
         $windows = (int) ceil($seconds / self::WINDOW);
@@ -186,6 +241,8 @@ class AiClipFinder
             // every good clip: the pick is asked once for each few clips found, at most 120 of them
             'calls_allowed' => $windows * 2 + 4 + ($all ? 2 * min((int) ceil(120 / self::ALL_AT_ONCE), $windows) : 0),
             'platform' => $platform,
+            'mode' => $mode,
+            'bought' => $bought,
             'settings' => [
                 'min' => $min,
                 'max' => $max,
@@ -198,10 +255,12 @@ class AiClipFinder
     /**
      * The best clips in one part of the video: [from, to] s, what is said there ([start, end, words] each) and pictures ([t, jpeg]).
      *
-     * @param  array{from: float, to: float, lines: list<array{0: float, 1: float, 2: string}>, pictures?: list<array{t: float, jpeg: string}>}  $in
+     * $in['answer']: the AI on the computer's answer (AiConnection::LOCAL), sent with the same step again.
+     *
+     * @param  array{from: float, to: float, lines: list<array{0: float, 1: float, 2: string}>, pictures?: list<array{t: float, jpeg: string}>, answer?: array|null}  $in
      * @return list<array{start: float, end: float, title: string, hook: string, why: string, score: int, focus: float}>
      *
-     * @throws AiClipsRefused|AiUnavailable
+     * @throws AiClipsRefused|AiUnavailable|AiAskLocal
      */
     public function window(AiClipRun $run, array $in): array
     {
@@ -244,7 +303,7 @@ class AiClipFinder
             $parts[] = ['jpeg' => $jpeg];
         }
 
-        $answer = $this->ask($run, $this->windowSystem($run), $parts, self::WINDOW_SCHEMA, 'clips.window', 4000);
+        $answer = $this->ask($run, $this->windowSystem($run), $parts, self::WINDOW_SCHEMA, 'clips.window', 4000, $in['answer'] ?? null);
         $clips = [];
         foreach ((array) ($answer['clips'] ?? []) as $clip) {
             if (! is_array($clip)) {
@@ -275,11 +334,12 @@ class AiClipFinder
      * The best of every window's clips for the whole video, best first, each with a title and a caption.
      *
      * @param  list<array{id: int, start: float, end: float, score: int, title: string, hook?: string|null, why?: string|null, says?: string|null}>  $candidates
+     * @param  array|null  $local  the AI on the computer's answer (AiConnection::LOCAL)
      * @return list<array{id: int, title: string, caption: string, why: string}>
      *
-     * @throws AiClipsRefused|AiUnavailable
+     * @throws AiClipsRefused|AiUnavailable|AiAskLocal
      */
-    public function pick(AiClipRun $run, array $candidates): array
+    public function pick(AiClipRun $run, array $candidates, ?array $local = null): array
     {
         $s = $run->settings;
         $known = [];
@@ -299,7 +359,7 @@ class AiClipFinder
         }
         // one clip asked for, and found: nothing to choose between, but it still gets its caption
         $this->spend($run);
-        $answer = $this->ask($run, $this->pickSystem($run), [['text' => mb_substr($text, 0, 60000)]], self::PICK_SCHEMA, 'clips.pick', 5000);
+        $answer = $this->ask($run, $this->pickSystem($run), [['text' => mb_substr($text, 0, 60000)]], self::PICK_SCHEMA, 'clips.pick', 5000, $local);
 
         $chosen = [];
         foreach ((array) ($answer['clips'] ?? []) as $clip) {
@@ -321,13 +381,144 @@ class AiClipFinder
         return array_values($chosen);
     }
 
+    /**
+     * A caption and hashtags for each clip's post, written as $in['style'] asks, from what the AI understood of it
+     * (its title, why it works, what is said). $in['answer']: the AI on the computer's answer (AiConnection::LOCAL).
+     *
+     * @param  array{platform: string, clips: list<array{id: int, title: string, why?: string|null, says?: string|null, caption?: string|null}>, style?: array<string, string|null>, answer?: array|null}  $in
+     * @return array{captions: list<array{id: int, caption: string, hashtags: list<string>}>, credits: int}
+     *
+     * @throws AiClipsRefused|AiUnavailable|AiAskLocal
+     */
+    public function captions(User $user, array $in): array
+    {
+        $mode = $this->mode($user);
+        $platform = isset(self::PLATFORMS[(string) $in['platform']]) ? (string) $in['platform'] : 'own';
+        $style = self::style((array) ($in['style'] ?? []));
+        $clips = array_slice(array_values((array) $in['clips']), 0, self::CAPTIONS_AT_ONCE);
+        $known = [];
+        $text = 'Where they are posted: '.self::PLATFORMS[$platform][0].'.
+
+The clips:
+';
+        foreach ($clips as $c) {
+            $id = (int) $c['id'];
+            $known[$id] = true;
+            $text .= '#'.$id.' · '.self::words((string) $c['title'], 120)
+                .(($c['why'] ?? '') !== '' ? '
+    what it is about: '.self::words((string) $c['why'], 300) : '')
+                .(($c['says'] ?? '') !== '' ? '
+    what is said: '.self::words((string) $c['says'], 1500) : '')
+                .(($c['caption'] ?? '') !== '' ? '
+    its caption now: '.self::words((string) $c['caption'], 600) : '').'
+';
+        }
+        if ($known === []) {
+            return ['captions' => [], 'credits' => 0];
+        }
+        $system = $this->captionsSystem($platform, $style);
+        $parts = [['text' => mb_substr($text, 0, 30000)]];
+
+        $cost = 0;
+        if ($mode === AiConnection::LOCAL) {
+            $answer = $in['answer'] ?? null;
+            if (! is_array($answer)) {
+                throw AiAskLocal::for($system, $parts, self::CAPTIONS_SCHEMA);
+            }
+        } else {
+            $cost = in_array($mode, [AiConnection::CREDITS, AiConnection::ADMIN], true) ? AiCredits::forCaptions(count($known)) : 0;
+            $bought = 0;
+            if ($mode === AiConnection::CREDITS) {
+                $paid = $this->credits->plan($user, $cost);
+                if ($paid === null) {
+                    throw new AiClipsRefused($this->credits->shortBy($user, $cost, 'Writing '.count($known).' caption'.(count($known) === 1 ? '' : 's')), 429);
+                }
+                $bought = $paid['bought'];
+            }
+            $run = AiClipRun::create([
+                'user_id' => $user->id,
+                'token' => Str::random(40),
+                'subject' => hash('sha256', 'captions:'.Str::random(24)),
+                'seconds' => 0,
+                'minutes' => $cost,
+                'calls' => 0,
+                'calls_allowed' => 2,
+                'platform' => $platform,
+                'mode' => $mode,
+                'bought' => $bought,
+                'settings' => ['kind' => 'captions', 'clips' => count($known)] + $style,
+            ]);
+            $this->spend($run);
+            $answer = $this->ask($run, $system, $parts, self::CAPTIONS_SCHEMA, 'clips.captions', 4000);
+        }
+
+        $most = ['short' => 120, 'medium' => 260, 'long' => 600][$style['length']];
+        $tags = ['none' => 0, 'few' => 5, 'many' => 12][$style['hashtags']];
+        $out = [];
+        foreach ((array) ($answer['captions'] ?? []) as $c) {
+            $id = is_array($c) ? (int) ($c['id'] ?? -1) : -1;
+            if (! isset($known[$id]) || isset($out[$id])) {
+                continue;
+            }
+            $hashtags = [];
+            foreach ((array) ($c['hashtags'] ?? []) as $tag) {
+                $tag = preg_replace('/[^\p{L}\p{N}_]/u', '', (string) $tag);
+                if ($tag !== '' && ! in_array('#'.$tag, $hashtags, true)) {
+                    $hashtags[] = '#'.mb_substr($tag, 0, 40);
+                }
+            }
+            $out[$id] = ['id' => $id, 'caption' => self::lines((string) ($c['caption'] ?? ''), $most), 'hashtags' => array_slice($hashtags, 0, $tags)];
+        }
+
+        return ['captions' => array_values($out), 'credits' => $cost];
+    }
+
+    /**
+     * A caption style from what was sent: every choice one of CAPTION_STYLE's (else the default), the language one of LANGUAGES,
+     * extra plain words.
+     *
+     * @return array{tone: string, voice: string, goal: string, length: string, emojis: string, hashtags: string, language: string, extra: string}
+     */
+    public static function style(array $in): array
+    {
+        $style = [];
+        foreach (self::CAPTION_STYLE as $key => $choices) {
+            $style[$key] = isset($choices[(string) ($in[$key] ?? '')]) ? (string) $in[$key] : self::CAPTION_DEFAULTS[$key];
+        }
+        $style['language'] = array_key_exists((string) ($in['language'] ?? ''), self::LANGUAGES) ? (string) ($in['language'] ?? '') : '';
+        $style['extra'] = self::words((string) ($in['extra'] ?? ''), 300);
+
+        return $style;
+    }
+
     // ------------------------------------------------------------------
 
-    /** One more AI call for this run, as long as it has calls left. */
+    /**
+     * How this person's AI runs, once it may: a paid plan, and LemonJuice's AI set up when it is the one used.
+     *
+     * @throws AiClipsRefused
+     */
+    private function mode(User $user): string
+    {
+        if (! $user->currentPlan()['aiClips']) {
+            throw new AiClipsRefused('The AI features come with a paid plan. Upgrade to let the AI find your best clips and write their captions.', 403);
+        }
+        $mode = AiConnection::mode($user);
+        if (in_array($mode, [AiConnection::CREDITS, AiConnection::ADMIN], true) && ! $this->ai->ready()) {
+            throw new AiClipsRefused('LemonJuice’s AI is not available just now. Try again later, or use your own AI key or the AI on your computer (Settings › AI).', 503);
+        }
+
+        return $mode;
+    }
+
+    /** One more AI call for this run, as long as it has calls left (the AI on the computer costs nothing: not counted). */
     private function spend(AiClipRun $run): void
     {
         if (! $run->isOpen()) {
             throw new AiClipsRefused('This search for clips has ended. Start it again.', 410);
+        }
+        if ($run->mode === AiConnection::LOCAL) {
+            return;
         }
         if ($run->calls >= $run->calls_allowed) {
             throw new AiClipsRefused('This search for clips has asked the AI as often as its video needs. Start it again.', 429);
@@ -335,13 +526,33 @@ class AiClipFinder
         $run->increment('calls');
     }
 
-    /** @return array<string, mixed> */
-    private function ask(AiClipRun $run, string $system, array $parts, array $schema, string $purpose, int $maxTokens): array
+    /**
+     * Asks the run's AI. On the computer (AiConnection::LOCAL): what to ask first (AiAskLocal), then $local, its answer.
+     *
+     * @return array<string, mixed>
+     */
+    private function ask(AiClipRun $run, string $system, array $parts, array $schema, string $purpose, int $maxTokens, ?array $local = null): array
     {
+        if ($run->mode === AiConnection::LOCAL) {
+            if ($local === null) {
+                throw AiAskLocal::for($system, $parts, $schema);
+            }
+            $this->answered($run);
+
+            return $local;
+        }
+        $own = null;
+        if ($run->mode === AiConnection::OWN) {
+            $own = AiConnection::ownKey($run->user);
+            if ($own === null) {
+                throw new AiUnavailable('Your own AI key is not saved any more. Add it again in Settings › AI.', false);
+            }
+        }
         try {
             $answer = $this->ai->json($system, $parts, $schema, $purpose, $run->user, [
                 'avoid' => $run->provider === AiRouter::GEMINI ? AiRouter::CLAUDE : null,
                 'maxTokens' => $maxTokens,
+                'own' => $own,
             ]);
         } catch (AiUnavailable $e) {
             // the rest of this run goes to Gemini first, instead of waiting on Claude again
@@ -351,9 +562,39 @@ class AiClipFinder
 
             throw $e;
         }
-        $run->increment('answered');
+        $this->answered($run);
 
         return $answer['data'];
+    }
+
+    /** The AI answered: counted, and the first answer takes the run's credits from packs. */
+    private function answered(AiClipRun $run): void
+    {
+        $first = (int) $run->answered === 0;
+        $run->increment('answered');
+        if ($first) {
+            $this->credits->charge($run);
+        }
+    }
+
+    private function captionsSystem(string $platform, array $style): string
+    {
+        $s = self::CAPTION_STYLE;
+
+        return 'You write the captions of short videos posted on '.self::PLATFORMS[$platform][0].'. For each clip you get its title, what it is about and what is said in it.'."\n"
+            .'Write each caption in '.self::LANGUAGES[$style['language']].', '.$s['tone'][$style['tone']].', '.$s['voice'][$style['voice']].'. Its goal: '.$s['goal'][$style['goal']].'.'."\n"
+            .'Length: '.$s['length'][$style['length']].', with '.$s['emojis'][$style['emojis']].'. Start with a hook that makes someone stop scrolling. Say only what the clip really says: no made-up facts, numbers or promises. No hashtags inside the caption.'."\n"
+            .'Hashtags: '.$s['hashtags'][$style['hashtags']].', without the # sign, no spaces in them, fitting the clip and where it is posted.'."\n"
+            .($style['extra'] !== '' ? 'Also: '.$style['extra']."\n" : '')
+            .'For each clip give its id (the number after #), the caption and the hashtags. When a clip has a caption now, write a better one in the style asked.';
+    }
+
+    /** Plain words that may keep their line breaks (at most 2 in a row), at most $most characters. */
+    private static function lines(string $text, int $most): string
+    {
+        $text = trim((string) preg_replace(["/[ \t]+/u", "/\n{3,}/u"], [' ', "\n\n"], str_replace("\r", '', strip_tags($text))));
+
+        return mb_strlen($text) > $most ? rtrim(mb_substr($text, 0, $most - 1)).'…' : $text;
     }
 
     private function windowSystem(AiClipRun $run): string

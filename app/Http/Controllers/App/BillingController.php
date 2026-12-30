@@ -5,11 +5,13 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\Ai\AiCredits;
 use App\Services\Billing\Subscriptions;
 use App\Services\Mother\MotherClient;
 use App\Services\Usage\StorageBoosts;
 use App\Services\Usage\UsageMeter;
 use App\Services\Usage\WebinarMinutes;
+use App\Support\AiCreditPack;
 use App\Support\Currency;
 use App\Support\Plans;
 use App\Support\WebinarTime;
@@ -24,19 +26,21 @@ use Throwable;
  * Starter), webinar time (balance, lots, and packs to buy; ?packs=N prefills
  * how many), storage packs and the payment history. A purchase asks DS AXIS
  * for a checkout (DS AXIS prices it from its own settings) and opens
- * /pay/{token}. Webinar time and storage are for every plan. Outside the
- * Philippines the checkout is in US dollars, paid with PayPal (Currency).
+ * /pay/{token}. Webinar time and storage are for every plan; AI credits
+ * (?ai=N prefills how many packs) for paid plans. Outside the Philippines the
+ * checkout is in US dollars, paid with PayPal (Currency).
  */
 class BillingController extends Controller
 {
     public function __construct(private MotherClient $mother, private Subscriptions $subscriptions) {}
 
-    public function index(Request $request, UsageMeter $usage): View
+    public function index(Request $request, UsageMeter $usage, AiCredits $credits): View
     {
         $user = $request->user();
         $this->refreshOpenPayments($user);
         $user = $user->fresh();
         $pricing = WebinarTime::pricing();
+        $aiPack = AiCreditPack::pricing();
         $current = $user->planKey();
 
         return view('app.billing', [
@@ -52,22 +56,30 @@ class BillingController extends Controller
             'highlight' => Plans::exists((string) $request->query('plan')) ? (string) $request->query('plan') : null,
             'storagePacks' => StorageBoosts::packs(),
             'storageBoosts' => StorageBoosts::running($user),
+            'aiPack' => $aiPack,
+            'aiPacks' => min($aiPack['maxPacks'], max(1, (int) $request->query('ai', 1))),
+            'aiCredits' => $credits->summary($user),
+            'aiLots' => $credits->lots($user),
+            'canBuyAi' => $credits->canBuy($user),
         ]);
     }
 
-    public function checkout(Request $request): RedirectResponse
+    public function checkout(Request $request, AiCredits $credits): RedirectResponse
     {
         $user = $request->user();
         $maxPacks = WebinarTime::pricing()['maxPacks'];
+        $maxAiPacks = AiCreditPack::pricing()['maxPacks'];
         $data = $request->validate([
-            'type' => ['required', Rule::in(['plan', 'hours', 'storage'])],
+            'type' => ['required', Rule::in(['plan', 'hours', 'ai', 'storage'])],
             'plan' => ['required_if:type,plan', 'nullable', Rule::in(array_keys(Plans::purchasable()))],
             'months' => ['nullable', Rule::in([1, 12, '1', '12'])],
             'packs' => ['required_if:type,hours', 'nullable', 'integer', 'min:1', 'max:'.$maxPacks],
+            'aiPacks' => ['required_if:type,ai', 'nullable', 'integer', 'min:1', 'max:'.$maxAiPacks],
             'pack' => ['required_if:type,storage', 'nullable', Rule::in(array_keys(StorageBoosts::packs()))],
         ], [
             'plan.in' => 'That plan can\'t be bought right now.',
             'packs.*' => 'Choose 1 to '.$maxPacks.' packs of webinar time.',
+            'aiPacks.*' => 'Choose 1 to '.$maxAiPacks.' packs of AI credits.',
             'pack.*' => 'Pick one of the storage packs.',
         ]);
 
@@ -77,8 +89,12 @@ class BillingController extends Controller
         if ($data['type'] === 'hours' && ! WebinarMinutes::canBuy($user)) {
             return back()->with('error', 'Webinar time is not on sale just now. Please try again later.');
         }
+        if ($data['type'] === 'ai' && ! $credits->canBuy($user)) {
+            return back()->with('error', $user->currentPlan()['aiClips'] ? 'AI credits are not on sale just now. Please try again later.' : 'AI credits are for paid plans. Upgrade first.');
+        }
         $item = match ($data['type']) {
             'hours' => ['type' => 'hours', 'packs' => (int) $data['packs']],
+            'ai' => ['type' => 'ai', 'packs' => (int) $data['aiPacks']],
             'storage' => ['type' => 'storage', 'pack' => $data['pack']],
             default => ['type' => 'plan', 'plan' => $data['plan'], 'months' => (int) ($data['months'] ?? 1)],
         };
@@ -94,7 +110,7 @@ class BillingController extends Controller
                 ? $q->where('currency', Currency::DOLLARS)
                 : $q->where('currency', '!=', Currency::DOLLARS)->orWhereNull('currency'))
             ->when($item['type'] === 'plan', fn ($q) => $q->where('plan', $item['plan'])->where('months', $item['months']))
-            ->when($item['type'] === 'hours', fn ($q) => $q->where('packs', $item['packs']))
+            ->when(in_array($item['type'], ['hours', 'ai'], true), fn ($q) => $q->where('packs', $item['packs']))
             ->when($item['type'] === 'storage', fn ($q) => $q->where('storage_pack', $item['pack']))
             ->where('created_at', '>', now()->subHours(48))
             ->latest()->first();

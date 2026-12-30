@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Recordings;
 use App\Http\Controllers\Concerns\JsonEnvelope;
 use App\Http\Controllers\Controller;
 use App\Models\AiClipRun;
+use App\Services\Ai\AiAskLocal;
 use App\Services\Ai\AiClipFinder;
 use App\Services\Ai\AiClipsRefused;
 use App\Services\Ai\AiUnavailable;
@@ -21,9 +22,15 @@ use Illuminate\Validation\Rule;
  *           (count 0: every clip good enough to post; the editor then sends the pick a few clips at a time)
  *   window  {run, from, to, lines: [[start, end, words]], pictures: [{t, jpeg}]} → {clips}
  *   pick    {run, candidates: [{id, start, end, score, title, hook, why, says}]} → {clips}
+ *   captions {platform, clips: [{id, title, why, says, caption}], style: {tone, voice, goal, length,
+ *           emojis, hashtags, language, extra}} → {captions: [{id, caption, hashtags}], credits}
  *
  * When no AI answered in time it says so with 503 and again: true, and the
  * browser sends the same step once more.
+ *
+ * With the AI on the person's computer (AiConnection::LOCAL), window, pick and
+ * captions first answer {ask: {system, text, schema}}: the browser asks that AI
+ * and sends the same step again with answer: its JSON.
  */
 class AiClipsController extends Controller
 {
@@ -76,17 +83,33 @@ class AiClipsController extends Controller
                 'candidates.*.why' => 'nullable|string|max:400',
                 'candidates.*.says' => 'nullable|string|max:1200',
             ],
-            default => ['step' => 'required|in:status,start,window,pick'],
-        }, [
+            'captions' => [
+                'platform' => ['required', Rule::in(array_keys(AiClipFinder::PLATFORMS))],
+                'clips' => 'required|array|min:1|max:'.AiClipFinder::CAPTIONS_AT_ONCE,
+                'clips.*.id' => 'required|integer|min:0|max:100000',
+                'clips.*.title' => 'required|string|max:200',
+                'clips.*.why' => 'nullable|string|max:400',
+                'clips.*.says' => 'nullable|string|max:3000',
+                'clips.*.caption' => 'nullable|string|max:2200',
+                'style' => 'nullable|array',
+                'style.extra' => 'nullable|string|max:300',
+            ],
+            default => ['step' => 'required|in:status,start,window,pick,captions'],
+        } + (in_array($step, ['window', 'pick', 'captions'], true) ? ['answer' => 'nullable|array'] : []), [
             'subject.regex' => 'The video could not be told apart. Reload the editor and try again.',
             'lines.max' => 'Too many words at once: try again.',
             'pictures.*.jpeg.max' => 'A picture of the video is too big.',
+            'style.extra.max' => 'Keep “anything else” to 300 characters.',
         ]);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
         }
 
+        $answer = $request->has('answer') ? (array) $request->input('answer') : null;
         try {
+            if ($step === 'captions') {
+                return $this->ok($clips->captions($user, $request->only(['platform', 'clips', 'style']) + ['answer' => $answer]) + ['ai' => $clips->forEditor($user)]);
+            }
             if ($step === 'start') {
                 $run = $clips->start($user, $request->only(['seconds', 'subject', 'platform', 'min', 'max', 'count', 'language']));
 
@@ -97,10 +120,12 @@ class AiClipsController extends Controller
                 return $this->fail('This search for clips has ended. Start it again.', 410);
             }
             if ($step === 'window') {
-                return $this->ok(['clips' => $clips->window($run, $request->only(['from', 'to', 'lines', 'pictures']))]);
+                return $this->ok(['clips' => $clips->window($run, $request->only(['from', 'to', 'lines', 'pictures']) + ['answer' => $answer])]);
             }
 
-            return $this->ok(['clips' => $clips->pick($run, (array) $request->input('candidates'))]);
+            return $this->ok(['clips' => $clips->pick($run, (array) $request->input('candidates'), $answer)]);
+        } catch (AiAskLocal $e) {
+            return $this->ok(['ask' => $e->toArray()]);
         } catch (AiClipsRefused $e) {
             return $this->fail($e->getMessage(), $e->status);
         } catch (AiUnavailable $e) {

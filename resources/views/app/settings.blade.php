@@ -3,7 +3,7 @@
     use App\Support\BannedWords;
     use App\Support\JoinBrand;
     $logoUrl = ! empty($brand['logoPath']) ? MediaStorage::assetUrl($brand['logoPath']) : null;
-    $tabs = ['profile' => ['Profile', 'user-round'], 'appearance' => ['Appearance', 'sun-moon'], 'password' => ['Password', 'key-round'], 'security' => ['Security', 'shield-check'], 'brand' => ['Brand', 'palette'], 'chat' => ['Chat', 'message-square-warning'], 'recordings' => ['Recordings', 'cloud-upload'], 'delete' => ['Delete account', 'trash-2']];
+    $tabs = ['profile' => ['Profile', 'user-round'], 'appearance' => ['Appearance', 'sun-moon'], 'password' => ['Password', 'key-round'], 'security' => ['Security', 'shield-check'], 'brand' => ['Brand', 'palette'], 'chat' => ['Chat', 'message-square-warning'], 'ai' => ['AI', 'sparkles'], 'recordings' => ['Recordings', 'cloud-upload'], 'delete' => ['Delete account', 'trash-2']];
     $firstError = collect(array_keys($tabs))->first(fn ($bag) => $errors->getBag($bag)->any());
     // Settings › Security's forms have bags of their own (SecurityController); new recovery codes show there too.
     $securityBags = ['app', 'email', 'emailCode', 'recovery', 'google', 'off-app', 'off-email'];
@@ -12,7 +12,7 @@
     }
     $tab = $tab ?? 'profile';
 @endphp
-<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, light or dark look, password and sign-in security, your brand, the chat's banned words, and where your recordings are saved.">
+<x-layouts.app title="Settings" heading="Settings" subheading="Your profile, light or dark look, password and sign-in security, your brand, the chat's banned words, how the AI works for you, and where your recordings are saved.">
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]"
         x-data="{ tab: @js($firstError ?? $tab) }"
         x-init="if (@js(array_keys($tabs)).includes(location.hash.slice(1))) tab = location.hash.slice(1)"
@@ -271,6 +271,163 @@
                     </form>
                 </x-ui.card>
             </section>
+
+            {{-- AI: who does the AI work (App\Services\Ai\AiConnection) --}}
+            <section id="ai" x-show="tab === 'ai'" x-cloak class="scroll-mt-24">
+                @php
+                    $aiErrors = $errors->getBag('ai');
+                    $aiPaid = (bool) $user->currentPlan()['aiClips'];
+                    $siteOrigin = request()->getSchemeAndHttpHost();
+                @endphp
+                <x-ui.card>
+                    <h2 class="text-lg font-bold text-ink-900">How the AI works for you</h2>
+                    <p class="mt-1 text-sm text-ink-600">The AI finds the best clips in your videos and writes their captions, in the video editor. Choose who does that work. Everything else stays the same.</p>
+
+                    @if ($user->hasNoLimits())
+                        <div class="mt-6 flex items-start gap-3 rounded-2xl bg-brand-50 p-4 text-sm text-brand-900 ring-1 ring-brand-100">
+                            <x-lucide-shield-check class="mt-0.5 size-5 shrink-0" />
+                            <p>You’re a LemonJuice admin: your AI features always use LemonJuice’s own AI, with no limit and no credits.</p>
+                        </div>
+                    @elseif (! $aiPaid)
+                        <div class="mt-6 flex flex-col items-start gap-3 rounded-2xl bg-ink-50 p-4 text-sm text-ink-700 ring-1 ring-ink-100">
+                            <p class="flex items-start gap-2"><x-lucide-lock class="mt-0.5 size-4 shrink-0 text-ink-500" /> AI clips and AI captions come with a paid plan.</p>
+                            <a href="{{ route('billing.index') }}#plans" class="btn btn-primary"><x-lucide-arrow-up class="size-4" /> See the plans</a>
+                        </div>
+                    @else
+                        <form method="POST" action="{{ route('settings.ai') }}" class="mt-6 space-y-6"
+                            x-data="{
+                                mode: @js(old('mode', $ai['chosen'])),
+                                provider: @js(old('provider', $ai['provider'])),
+                                local: { kind: 'ollama', url: '', model: '' },
+                                models: [],
+                                testing: false,
+                                said: '',
+                                ok: false,
+                                init() { if (window.MeetlyLocalAI) { this.local = MeetlyLocalAI.get(); } },
+                                pickKind(kind) { this.local.kind = kind; this.local.url = MeetlyLocalAI.KINDS[kind].url; this.local.model = ''; this.models = []; this.said = ''; this.keep(); },
+                                keep() { if (window.MeetlyLocalAI) MeetlyLocalAI.put(this.local); },
+                                async test() {
+                                    this.testing = true; this.said = ''; this.ok = false;
+                                    try {
+                                        this.local.url = MeetlyLocalAI.clean(this.local.url);
+                                        this.models = await MeetlyLocalAI.test(this.local);
+                                        if (!this.models.includes(this.local.model)) this.local.model = this.models[0];
+                                        this.ok = true;
+                                        this.said = 'Connected: ' + this.models.length + (this.models.length === 1 ? ' model' : ' models') + ' found. Choose the one to use.';
+                                        this.keep();
+                                    } catch (e) { this.said = e.message; }
+                                    this.testing = false;
+                                },
+                            }">
+                            @csrf @method('PUT')
+                            <fieldset>
+                                <legend class="field-label">Who does the AI work</legend>
+                                <div class="mt-2 grid gap-3 md:grid-cols-3">
+                                    @foreach ([
+                                        'credits' => ['sparkles', 'LemonJuice AI', 'The easiest: nothing to set up. Uses your AI credits (' . number_format($aiCredits['left']) . ' left).'],
+                                        'own' => ['key-round', 'My own AI key', 'Your own Claude or Gemini key. They bill you for what you use; no AI credits.'],
+                                        'local' => ['laptop', 'AI on my computer', 'Free and private: Ollama or LM Studio on this computer. Slower, and it reads words only.'],
+                                    ] as $value => [$icon, $label, $hint])
+                                        <label class="flex cursor-pointer flex-col gap-2 rounded-2xl p-4 ring-1 transition" :class="mode === '{{ $value }}' ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-ink-200 hover:ring-ink-400'">
+                                            <span class="flex items-center gap-2">
+                                                <input type="radio" name="mode" value="{{ $value }}" x-model="mode" class="size-4 text-brand-600 focus:ring-brand-500">
+                                                <x-dynamic-component :component="'lucide-' . $icon" class="size-4 text-brand-600" />
+                                                <span class="font-bold text-ink-900">{{ $label }}</span>
+                                            </span>
+                                            <span class="text-xs leading-5 text-ink-600">{{ $hint }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                @if ($aiErrors->has('mode'))<p class="field-error mt-2">{{ $aiErrors->first('mode') }}</p>@endif
+                            </fieldset>
+
+                            {{-- LemonJuice AI: the credits --}}
+                            <div x-show="mode === 'credits'" class="rounded-2xl bg-ink-50 p-4 text-sm text-ink-700 ring-1 ring-ink-100">
+                                <p><strong class="text-ink-900">{{ number_format($aiCredits['left']) }} AI credits left</strong>: {{ number_format($aiCredits['month']) }} of your plan’s {{ number_format($aiCredits['cap']) }} this month (back on {{ $aiCredits['renews'] }}){{ $aiCredits['bought'] > 0 ? ' and ' . number_format($aiCredits['bought']) . ' bought' : '' }}.</p>
+                                <p class="mt-1 text-xs text-ink-500">AI clips use 1 credit for each minute of video; captions 1 credit for every {{ \App\Services\Ai\AiCredits::CLIPS_PER_CREDIT }} clips.</p>
+                                <a href="{{ route('billing.index') }}#ai-credits" class="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline"><x-lucide-plus class="size-3.5" /> Buy more AI credits</a>
+                            </div>
+
+                            {{-- Their own key --}}
+                            <div x-show="mode === 'own'" x-cloak class="space-y-4">
+                                <fieldset>
+                                    <legend class="field-label">Your AI</legend>
+                                    <div class="mt-2 flex flex-wrap gap-2">
+                                        @foreach (\App\Services\Ai\AiConnection::PROVIDERS as $value => $label)
+                                            <label class="cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 transition" :class="provider === '{{ $value }}' ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'">
+                                                <input type="radio" name="provider" value="{{ $value }}" x-model="provider" class="sr-only"> {{ $label }}
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </fieldset>
+                                <div>
+                                    <label for="ai-key" class="field-label">Your API key</label>
+                                    <input id="ai-key" name="key" type="password" autocomplete="off" spellcheck="false" class="field font-mono text-sm{{ $aiErrors->has('key') ? ' ring-red-400' : '' }}"
+                                        :placeholder="@js($ai['keySet']) && provider === @js($ai['provider']) ? @js('Saved key ending in ' . $ai['keyEnd'] . ': leave empty to keep it') : 'Paste your key here'">
+                                    @if ($aiErrors->has('key'))
+                                        <p class="field-error">{{ $aiErrors->first('key') }}</p>
+                                    @else
+                                        <p class="field-hint" x-show="provider === 'claude'">Get one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">console.anthropic.com</a> › API keys.</p>
+                                        <p class="field-hint" x-show="provider === 'gemini'" x-cloak>Get one at <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">aistudio.google.com</a> › Get API key.</p>
+                                    @endif
+                                    <p class="mt-2 text-xs text-ink-500">We check it with Anthropic or Google first, keep it encrypted, and use it only for your AI features. It is never shown again.</p>
+                                </div>
+                                @if ($ai['keySet'])
+                                    <button type="submit" name="forget" value="1" formnovalidate class="inline-flex items-center gap-1.5 text-xs font-bold text-red-700 hover:underline"><x-lucide-trash-2 class="size-3.5" /> Remove my saved key</button>
+                                @endif
+                            </div>
+
+                            {{-- The AI on this computer: kept in this browser --}}
+                            <div x-show="mode === 'local'" x-cloak class="space-y-4">
+                                <fieldset>
+                                    <legend class="field-label">The app on your computer</legend>
+                                    <div class="mt-2 flex flex-wrap gap-2">
+                                        <template x-for="(k, key) in (window.MeetlyLocalAI ? MeetlyLocalAI.KINDS : {})" :key="key">
+                                            <button type="button" class="rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 transition" :class="local.kind === key ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" x-on:click="pickKind(key)" x-text="k.name"></button>
+                                        </template>
+                                    </div>
+                                </fieldset>
+                                <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+                                    <div class="grow">
+                                        <label for="ai-local-url" class="field-label">Its address</label>
+                                        <input id="ai-local-url" type="text" class="field font-mono text-sm" x-model="local.url" x-on:change="keep()" spellcheck="false" autocomplete="off">
+                                    </div>
+                                    <button type="button" class="btn btn-light" x-on:click="test()" :disabled="testing"><x-lucide-plug-zap class="size-4" /> <span x-text="testing ? 'Trying…' : 'Test the connection'">Test the connection</span></button>
+                                </div>
+                                <p x-show="said" x-cloak class="flex items-start gap-2 rounded-xl p-3 text-sm ring-1" :class="ok ? 'bg-brand-50 text-brand-900 ring-brand-100' : 'bg-amber-50 text-amber-900 ring-amber-200'"><span x-text="said"></span></p>
+                                <fieldset x-show="models.length" x-cloak>
+                                    <legend class="field-label">The model to use</legend>
+                                    <div class="mt-2 flex flex-wrap gap-2">
+                                        <template x-for="m in models" :key="m">
+                                            <button type="button" class="rounded-full px-3 py-1.5 font-mono text-xs font-semibold ring-1 transition" :class="local.model === m ? 'bg-ink-900 text-white ring-ink-900' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" x-on:click="local.model = m; keep()" x-text="m"></button>
+                                        </template>
+                                    </div>
+                                </fieldset>
+                                <p x-show="!models.length && local.model" x-cloak class="text-sm text-ink-600">Model: <span class="font-mono font-semibold" x-text="local.model"></span></p>
+                                <div class="rounded-2xl bg-ink-50 p-4 text-sm text-ink-700 ring-1 ring-ink-100">
+                                    <p class="font-bold text-ink-900" x-show="local.kind === 'ollama'">Setting up Ollama (free)</p>
+                                    <ol class="mt-2 list-decimal space-y-1.5 pl-5" x-show="local.kind === 'ollama'">
+                                        <li>Install it from <a href="https://ollama.com/download" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">ollama.com</a>.</li>
+                                        <li>Get a model: in a terminal, run <code class="rounded bg-white px-1.5 py-0.5 font-mono text-xs ring-1 ring-ink-200">ollama pull qwen2.5:7b</code> (or <span class="font-mono text-xs">llama3.2</span> on a smaller computer).</li>
+                                        <li>Let LemonJuice ask it. On Windows run <code class="rounded bg-white px-1.5 py-0.5 font-mono text-xs ring-1 ring-ink-200">setx OLLAMA_ORIGINS "{{ $siteOrigin }}"</code>, on a Mac <code class="rounded bg-white px-1.5 py-0.5 font-mono text-xs ring-1 ring-ink-200">launchctl setenv OLLAMA_ORIGINS "{{ $siteOrigin }}"</code>. Then quit Ollama and open it again.</li>
+                                        <li>Press <strong>Test the connection</strong>. If your browser asks to let this site reach apps on your device, allow it.</li>
+                                    </ol>
+                                    <p class="font-bold text-ink-900" x-show="local.kind === 'lmstudio'" x-cloak>Setting up LM Studio (free)</p>
+                                    <ol class="mt-2 list-decimal space-y-1.5 pl-5" x-show="local.kind === 'lmstudio'" x-cloak>
+                                        <li>Install it from <a href="https://lmstudio.ai" target="_blank" rel="noopener" class="font-semibold text-brand-700 hover:underline">lmstudio.ai</a>, and download a model such as Qwen 2.5 7B Instruct.</li>
+                                        <li>In its Developer tab, start the server and turn on <strong>Enable CORS</strong>. Load the model.</li>
+                                        <li>Press <strong>Test the connection</strong>. If your browser asks to let this site reach apps on your device, allow it.</li>
+                                    </ol>
+                                    <p class="mt-3 text-xs text-ink-500">What you choose here is kept in this browser. The words of your videos go only to the app on your computer; pictures are not used. A bigger model writes better clips and captions, a smaller one answers faster.</p>
+                                </div>
+                            </div>
+
+                            <x-ui.button type="submit" icon="check">Save</x-ui.button>
+                        </form>
+                    @endif
+                </x-ui.card>
+            </section>
+            <script src="{{ \App\Services\Media\MediaStorage::versioned('meet-app/js/meet-localai.js') }}"></script>
 
             {{-- Recordings: saved to Google Drive or Dropbox too --}}
             <section id="recordings" x-show="tab === 'recordings'" x-cloak class="scroll-mt-24">

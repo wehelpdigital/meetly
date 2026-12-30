@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
+use App\Support\AiCreditPack;
 use App\Support\Plans;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -45,6 +46,7 @@ class ReceiptController extends Controller
                 ? Plans::get((string) $payment->plan)['name'].' plan, '.max(1, (int) $payment->months).' '.((int) $payment->months === 12 ? 'months (1 year)' : ((int) $payment->months === 1 ? 'month' : 'months'))
                 : null,
             'hours' => ($payment->hours ?: null) ? $payment->hours.' hours of webinar time' : null,
+            'ai' => $payment->credits ? AiCreditPack::creditsLabel((int) $payment->credits) : null,
             'storage' => $payment->storage_mb ? Plans::storageLabel((int) $payment->storage_mb).' of extra storage' : null,
             default => null,
         };

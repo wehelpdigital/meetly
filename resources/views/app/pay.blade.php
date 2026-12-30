@@ -273,7 +273,7 @@
                         <div x-show="method === 'paypal'">
                             <x-ui.card>
                                 <h3 class="font-bold text-ink-900">Pay with PayPal</h3>
-                                <p class="mt-1 text-sm text-ink-600">You'll go to PayPal to pay {{ Plans::money($amount, $currency) }} with your PayPal balance or a card, then come straight back here. {{ ['hours' => 'Your webinar time is added', 'storage' => 'Your storage is added'][$payment->item_type] ?? 'Your plan starts' }} the moment PayPal confirms.</p>
+                                <p class="mt-1 text-sm text-ink-600">You'll go to PayPal to pay {{ Plans::money($amount, $currency) }} with your PayPal balance or a card, then come straight back here. {{ ['hours' => 'Your webinar time is added', 'ai' => 'Your AI credits are added', 'storage' => 'Your storage is added'][$payment->item_type] ?? 'Your plan starts' }} the moment PayPal confirms.</p>
                                 <p x-show="error" x-text="error" class="mt-4 rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700" role="alert"></p>
                                 <button type="button" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#FFC439] px-6 py-3.5 text-base font-bold text-[#003087] shadow-soft transition hover:brightness-95 disabled:opacity-60 sm:w-auto" x-on:click="paypal()" :disabled="busy">
                                     <x-lucide-loader-circle class="size-5 animate-spin" x-show="busy" />
@@ -301,6 +301,11 @@
                     <ul class="mt-3 space-y-1.5 text-sm text-ink-600">
                         <li class="flex gap-2"><x-lucide-hourglass class="mt-0.5 size-4 text-brand-600" /> {{ Plans::minutesLabel($payment->hours * 60) }} of webinars with up to {{ WebinarTime::pricing()['maxPeople'] }} people</li>
                         <li class="flex gap-2"><x-lucide-calendar class="mt-0.5 size-4 text-brand-600" /> Use it within {{ WebinarTime::validityLabel() }}, in one webinar or many</li>
+                    </ul>
+                @elseif ($payment->item_type === 'ai')
+                    <ul class="mt-3 space-y-1.5 text-sm text-ink-600">
+                        <li class="flex gap-2"><x-lucide-sparkles class="mt-0.5 size-4 text-brand-600" /> {{ \App\Support\AiCreditPack::creditsLabel((int) $payment->credits) }} for AI clips and captions</li>
+                        <li class="flex gap-2"><x-lucide-calendar class="mt-0.5 size-4 text-brand-600" /> Use them within {{ \App\Support\AiCreditPack::validityLabel() }}, after your plan’s own each month</li>
                     </ul>
                 @elseif ($payment->item_type === 'storage')
                     <p class="mt-3 flex gap-2 text-sm text-ink-600"><x-lucide-hard-drive class="mt-0.5 size-4 text-brand-600" /> {{ Plans::storageLabel((int) $payment->storage_mb) }} more for your library, as soon as it is paid</p>
