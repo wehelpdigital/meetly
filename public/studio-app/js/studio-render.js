@@ -573,7 +573,9 @@
             revealClip(ctx, a, -W / 2, -H / 2, W, H);
             ctx.translate(-W / 2, -H / 2);
             ctx.filter = R.filterString(item, a.blur, a.bright);
-            Studio.Reframe.draw(ctx, src.el, src.w, src.h, Studio.Reframe.partAt(rf.plan, at), W, H, rf.look);
+            // in the editor only (env.bounds), a box being cropped shows all of its picture dimmed behind it
+            const part = Studio.Reframe.partAt(rf.plan, at), ghost = env.bounds && Studio.AutoFrame && Studio.AutoFrame.ghost ? Studio.AutoFrame.ghost(item, part) : null;
+            Studio.Reframe.draw(ctx, src.el, src.w, src.h, part, W, H, rf.look, ghost);
             ctx.restore();
             if (env.bounds) env.bounds.set(item.id, { cx: W / 2, cy: H / 2, w: W, h: H, rot: 0, main: true });
             return;

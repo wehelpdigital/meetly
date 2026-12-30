@@ -786,6 +786,19 @@ input[type=range]:disabled { opacity: .4; }
 .ed-afperson b, .ed-afperson small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-afperson .ed-t { flex: none; height: 30px; padding: 0 7px; }
 .ed-afperson.is-off > span { opacity: .45; }
+.ed-afperson.is-picked { box-shadow: inset 0 0 0 1.5px var(--brand-2); }
+/* Auto reframe's boxes on the picture, each picked and changed like a layer (studio-autoframe.js) */
+#edRfBoxes { position: absolute; inset: 0; pointer-events: none; }
+.ed-rfbox { position: absolute; pointer-events: auto; cursor: pointer; }
+.ed-rfbox:hover, #edRfBoxes.is-sel .ed-rfbox { outline: 1px dashed rgba(255, 255, 255, .7); outline-offset: -1px; }
+#edRfBoxes .ed-rfbox.is-on { z-index: 2; outline: 0; cursor: move; }
+.ed-rfname { position: absolute; left: 6px; top: 6px; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 7px; border-radius: 6px;
+    background: rgba(9, 10, 22, .8); color: #fff; font-size: 11px; font-weight: 600; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.ed-rfbox:hover .ed-rfname, #edRfBoxes.is-sel .ed-rfname { opacity: 1; }
+#edRfBoxes .ed-rfbox.is-crop .ed-rfname { opacity: 0; }
+.ed-rfbar b { color: var(--text); font-weight: 600; }
+.ed-rfbar { width: max-content; }
+.ed-rfbar > span { white-space: normal; line-height: 1.3; }
 .ed-afperson.is-off b { text-decoration: line-through; }
 @media (max-width: 520px) {
     .ed-afshapes { grid-template-columns: 1fr; }

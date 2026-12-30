@@ -19,11 +19,17 @@
  *                               (fractions of the picture)
  *   RF.partAt(plan, t)          the part on at t
  *   RF.cells(part, W, H, look)  where each tile goes in a frame of W × H, and which part of it shows:
- *                               { cells: [{ s (source fractions), d (px), r }], whole (show it all, on a blur) }
- *   RF.draw(ctx, el, sw, sh, part, W, H, look)   draws a picture (sw × sh) reframed into W × H
+ *                               { cells: [{ s (source fractions), d (px), r, ti (its tile in part.tiles) }],
+ *                               whole (show it all, on a blur) }
+ *   RF.draw(ctx, el, sw, sh, part, W, H, look, ghost)   draws a picture (sw × sh) reframed into W × H;
+ *                               ghost: a tile whose whole picture shows dimmed behind its box (while it is
+ *                               cropped in the editor)
  *   RF.LOOK                     the default look: { bg: 'auto' | 'blur' | 'black' | '#hex', round, gap }
  *
- * A part's tiles may be changed by hand (hidden: true, order) before they are drawn.
+ * A part's tiles may be changed by hand before they are drawn: hidden: true, their order, and a box
+ * placed like a layer (tile.hand = { d: where it goes, in fractions of the frame; s: the part of the
+ * tile it shows, in fractions of the tile, past its edges as far as the picture goes; z: on top of the
+ * others when higher }), from the editor (studio-autoframe.js).
  *
  * Classic script (no build step).
  */
@@ -887,13 +893,48 @@
     const cache = new Map();
     RF.cells = function (part, W, H, look) {
         look = Object.assign({}, RF.LOOK, look || {});
-        const key = part ? JSON.stringify([part.tiles, part.sharp, W, H, look.round, look.gap]) : '';
+        if (!part) return { cells: [], whole: true };
+        const key = JSON.stringify([part.tiles, part.sharp, W, H, look.round, look.gap]);
         if (cache.has(key)) return cache.get(key);
-        const out = { cells: [], whole: false };
-        if (!part) {
-            out.whole = true;
-            return out;
+        const out = layout(part, W, H, look);
+        byHand(part, out, W, H, look);
+        if (cache.size > 400) cache.clear();
+        cache.set(key, out);
+        return out;
+    };
+
+    /** Boxes placed by hand (tile.hand) go where they were put, showing what was chosen, the last one changed on top. */
+    function byHand(part, out, W, H, look) {
+        const k = (part.w || 16) / (part.h || 9);
+        let any = false;
+        for (const c of out.cells) {
+            const t = part.tiles[c.ti], hand = t && t.hand;
+            if (!hand || !hand.d || !hand.s || !(hand.d.w > 0) || !(hand.d.h > 0) || !(hand.s.w > 0) || !(hand.s.h > 0)) continue;
+            any = true;
+            const d = { x: hand.d.x * W, y: hand.d.y * H, w: hand.d.w * W, h: hand.d.h * H };
+            c.d = d;
+            c.s = cover({ x: t.x + hand.s.x * t.w, y: t.y + hand.s.y * t.h, w: hand.s.w * t.w, h: hand.s.h * t.h }, d.w / d.h / k);
+            c.z = Number(hand.z) || 1;
+            const full = d.x <= 0.5 && d.y <= 0.5 && d.x + d.w >= W - 0.5 && d.y + d.h >= H - 0.5;
+            c.r = look.round && !full ? Math.round(Math.min(d.w, d.h) * 0.035) : 0;
         }
+        if (any) out.cells.sort((a, b) => (a.z || 0) - (b.z || 0));
+    }
+
+    /** The middle of s (fractions) in the shape aim (its width over its height, in fractions): what fills a box unstretched. */
+    function cover(s, aim) {
+        if (!(aim > 0) || Math.abs(s.w / s.h - aim) < 1e-4) return s;
+        if (s.w / s.h > aim) {
+            const w = s.h * aim;
+            return { x: s.x + (s.w - w) / 2, y: s.y, w, h: s.h };
+        }
+        const h = s.w / aim;
+        return { x: s.x, y: s.y + (s.h - h) / 2, w: s.w, h };
+    }
+
+    /** Where the boxes go by themselves. */
+    function layout(part, W, H, look) {
+        const out = { cells: [], whole: false };
         const tiles = (part.tiles || []).filter((t) => !t.hidden);
         const shown = (t) => ({ x: t.x, y: t.y, w: t.w, h: t.h });
         const short = Math.min(W, H), pad = look.gap ? Math.round(short * 0.018) : 0, gap = look.gap ? Math.round(short * 0.014) : 0;
@@ -908,18 +949,18 @@
                 if (Math.abs(sa - W / H) / (W / H) < 0.2) {
                     const c = cropTo(shown(s), (W / H) / ((part.w || 16) / (part.h || 9)), null);
                     out.cells.push({ s: c, d: { x: 0, y: 0, w: W, h: H }, r: 0 });
-                    return keep(key, out);
+                    return out;
                 }
             }
             out.whole = true;
-            return keep(key, out);
+            return out;
         }
         const k = (part.w || 16) / (part.h || 9); // source fractions to source shape
         // one person filling the picture (no box of their own): the new shape cut around the face
         if (people.length === 1 && !screens.length && people[0].open) {
             const t = people[0];
-            out.cells.push({ s: cropTo(shown(t), (W / H) / k, t.face), d: { x: 0, y: 0, w: W, h: H }, r: 0 });
-            return keep(key, out);
+            out.cells.push({ s: cropTo(shown(t), (W / H) / k, t.face), d: { x: 0, y: 0, w: W, h: H }, r: 0, ti: part.tiles.indexOf(t) });
+            return out;
         }
         let area = { x: pad, y: pad, w: W - pad * 2, h: H - pad * 2 };
         // a shared screen whole, at the top (or on the left of a wide frame), the people in what is left
@@ -941,11 +982,11 @@
             }
             const d = people.length ? (wide ? { x: area.x, y: area.y + (area.h - sh) / 2, w: sw, h: sh } : { x: area.x + (area.w - sw) / 2, y: area.y, w: sw, h: sh })
                 : { x: (W - sw) / 2, y: (H - sh) / 2, w: sw, h: sh };
-            out.cells.push({ s: shown(s), d, r: radius(sw, sh) });
+            out.cells.push({ s: shown(s), d, r: radius(sw, sh), ti: part.tiles.indexOf(s) });
             if (!people.length) {
                 out.whole = false;
                 out.behind = true;
-                return keep(key, out);
+                return out;
             }
             area = wide ? { x: area.x + sw + gap, y: area.y, w: area.w - sw - gap, h: area.h } : { x: area.x, y: area.y + sh + gap, w: area.w, h: area.h - sh - gap };
         }
@@ -953,7 +994,7 @@
         const g = grid(people.length, ta, area.w, area.h, gap);
         if (!g) {
             out.whole = true;
-            return keep(key, out);
+            return out;
         }
         // one person in a box of their own fills it (no edge), the others share
         const lone = people.length === 1 && !screens.length;
@@ -968,16 +1009,11 @@
             if (!lone && !t.open && Math.min(sa / da, da / sa) >= 0.88) {
                 const w = sa > da ? d.w : d.h * sa, h = sa > da ? d.w / sa : d.h;
                 d = { x: d.x + (d.w - w) / 2, y: d.y + (d.h - h) / 2, w, h };
-                out.cells.push({ s: shown(t), d, r: radius(w, h) });
+                out.cells.push({ s: shown(t), d, r: radius(w, h), ti: part.tiles.indexOf(t) });
                 return;
             }
-            out.cells.push({ s: cropTo(shown(t), (d.w / d.h) / k, t.face), d, r: lone ? 0 : radius(d.w, d.h) });
+            out.cells.push({ s: cropTo(shown(t), (d.w / d.h) / k, t.face), d, r: lone ? 0 : radius(d.w, d.h), ti: part.tiles.indexOf(t) });
         });
-        return keep(key, out);
-    };
-    function keep(key, out) {
-        if (cache.size > 400) cache.clear();
-        cache.set(key, out);
         return out;
     }
 
@@ -1015,7 +1051,7 @@
         ctx.closePath();
     }
 
-    RF.draw = function (ctx, el, sw, sh, part, W, H, look) {
+    RF.draw = function (ctx, el, sw, sh, part, W, H, look, ghost) {
         look = Object.assign({}, RF.LOOK, look || {});
         if (!sw || !sh) return;
         const plan = RF.cells(part, W, H, look);
@@ -1024,6 +1060,15 @@
         else {
             ctx.fillStyle = look.bg === 'black' ? '#000' : /^#[0-9a-f]{6}$/i.test(look.bg) ? look.bg : (part && part.bg) || '#0b0b10';
             ctx.fillRect(0, 0, W, H);
+        }
+        // a box being cropped: all of the picture, dimmed, at that box's size, so what can still be shown is seen
+        const g = ghost === null || ghost === undefined ? null : plan.cells.find((c) => c.ti === ghost);
+        if (g && g.s.w > 0 && g.s.h > 0) {
+            const kx = g.d.w / (g.s.w * sw), ky = g.d.h / (g.s.h * sh);
+            ctx.save();
+            ctx.globalAlpha *= 0.4;
+            ctx.drawImage(el, g.d.x - g.s.x * sw * kx, g.d.y - g.s.y * sh * ky, sw * kx, sh * ky);
+            ctx.restore();
         }
         if (plan.whole) {
             const f = Math.min(W / sw, H / sh), dw = sw * f, dh = sh * f;

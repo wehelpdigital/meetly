@@ -753,7 +753,9 @@
     /** How much of the frame a main clip's whole picture takes while it is cropped (room around it for the edges). */
     const MAIN_CROP_VIEW = 0.86;
     /** A video or photo, on a layer or in the main video, on a row that can be changed. */
-    const croppable = (f) => !!(f && (f.item.box || f.track.type === 'main') && (f.item.type === 'video' || f.item.type === 'image') && !f.track.locked && !f.track.hidden);
+    const croppable = (f) => !!(f && (f.item.box || f.track.type === 'main') && (f.item.type === 'video' || f.item.type === 'image') && !f.track.locked && !f.track.hidden
+        // a reframed clip is cropped box by box instead (studio-autoframe.js)
+        && !(f.track.type === 'main' && f.item.reframe));
     E.canCrop = croppable;
     const sourceOf = (item) => {
         const m = E.media(item), src = view.getSource(item);
@@ -1075,6 +1077,8 @@
         el.hidden = !text;
         if (text) el.textContent = text;
     }
+    /** For other things moved on the picture like layers (Auto reframe's boxes, studio-autoframe.js): snapping, its lines, the readout. */
+    E.stageHelp = { targets: snapTargets, nearest, readout, lines: (l) => (snapLines = l) };
 
     // ------------------------------------------------------------------
     // Where things are: boxes, and keyframes that move them
@@ -1166,6 +1170,8 @@
         const layer = document.getElementById('edHandles');
         if (!layer || !st.p) return;
         drawGuides();
+        // Auto reframe's boxes, on their own layer (studio-autoframe.js)
+        if (E.onHandles) E.onHandles();
         const list = E.picked().filter((f) => E.bounds.has(f.item.id) && R.isActive(f.item, Math.min(st.time, E.length() - 0.001)) && !f.track.hidden);
         const hide = st.playing || !list.length;
         const cropping = !hide && cropNow && list.length === 1 && list[0].item.id === cropId;
