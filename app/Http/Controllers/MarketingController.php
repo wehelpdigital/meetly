@@ -200,6 +200,7 @@ class MarketingController extends Controller
                 'Live Studio: scenes with cut, fade and bumper transitions, cameras, screens, images, logos, text and video clips placed freely, layers, an audio mixer, a branding kit and scene templates',
                 'Lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
                 'Screen sharing, slides, whiteboard, chat, file sharing, reactions and a waiting room',
+                'Remote control of a shared screen, once the person sharing allows it (Windows)',
                 'Recording in the browser, exactly as everyone sees it, saved as an MP4 on your computer',
                 'A video editor in the browser: cut, titles, music, filters and layers, saved back to your computer',
                 'AI clips that pick the best moments of a video for Reels, Shorts and TikTok',
@@ -450,6 +451,10 @@ class MarketingController extends Controller
             [
                 'q' => 'Do I pay a monthly fee for webinars?',
                 'a' => 'No. You can run webinars on any plan, and buy webinar time only when you need it: '.WebinarTime::offer().' for up to '.$webinar['maxPeople'].' people. Zoom sells webinars as a separate plan, listed from US$89 a month (billed monthly) when we checked on 28 December 2026.',
+            ],
+            [
+                'q' => 'Can I control someone’s screen, like in Zoom?',
+                'a' => 'Yes, on every plan. While someone shares their screen, click Control to ask. They allow it in the meeting, then once more in LemonJuice Remote Control, a small Windows app that installs nothing. Moving their own mouse pauses you, and Stop ends it. For now the person sharing needs a Windows computer. Zoom and Microsoft Teams have remote control too; Google Meet’s help pages do not mention it.',
             ],
             [
                 'q' => 'Can I use LemonJuice instead of Google Meet or Microsoft Teams?',

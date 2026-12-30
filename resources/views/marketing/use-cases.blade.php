@@ -12,7 +12,7 @@
             'eyebrow' => 'Teams & remote work',
             'title' => 'Stand-ups, client calls and all-hands that people actually catch up on',
             'text' => 'Run your daily huddle with no time worries, bring the whole company together in a webinar, and record the important ones so nobody has to ask "what did I miss?"',
-            'points' => ['Unlimited meetings of up to ' . $starterSize . ' people on ' . $p['starter']['name'], 'Screen sharing with tab audio for demos', 'A shared whiteboard and files in the chat', 'Lower thirds with names and roles for client-facing calls'],
+            'points' => ['Unlimited meetings of up to ' . $starterSize . ' people on ' . $p['starter']['name'], 'Screen sharing with tab audio for demos', 'Take over a teammate’s shared screen to help, once they allow it', 'A shared whiteboard and files in the chat', 'Lower thirds with names and roles for client-facing calls'],
             'plan' => $p['starter']['name'] . ' for small teams, plus webinar time for all-hands of up to ' . $bigWebinar,
             'img' => 'team-video-conference',
             'alt' => 'A team in a colourful office on a video call with a remote colleague',

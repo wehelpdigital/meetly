@@ -37,6 +37,7 @@
             ['How long one meeting can be', fn ($p) => Plans::meetingLengthLabel($p['maxMeetingMinutes'])],
             ['Screen share, slides, chat, reactions, waiting room', fn ($p) => $check],
             ['Whiteboard and file sharing in the chat', fn ($p) => $check],
+            ['Control a shared screen, once its owner allows it', fn ($p) => $check],
         ],
         'Webinars' => [
             ['Webinars with a stage, raised hands and audience chat', fn ($p) => $check],

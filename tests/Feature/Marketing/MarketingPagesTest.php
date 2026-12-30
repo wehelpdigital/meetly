@@ -381,6 +381,29 @@ class MarketingPagesTest extends TestCase
             ->assertSee('https://zoom.us/pricing/events', false);
     }
 
+    /**
+     * Controlling a shared screen (31 December 2026): the features page shows it, and the compare page gives
+     * Zoom and Teams their due, sources each claim and says that the person sharing needs Windows.
+     */
+    public function test_the_site_shows_remote_control_and_compares_it_honestly(): void
+    {
+        $this->get(route('features'))
+            ->assertOk()
+            ->assertSee('id="remote"', false)
+            ->assertSee('href="#remote"', false)
+            ->assertSee('LemonJuice Remote Control, a small Windows app');
+
+        $this->get(route('compare'))
+            ->assertOk()
+            ->assertSee('Control a shared screen')
+            ->assertSee('Request or give remote control in the Zoom desktop app')
+            ->assertSee('Chrome Remote Desktop, a separate app')
+            ->assertSee('when they share from Windows')
+            ->assertSee('sysparm_article=KB0065790', false)
+            ->assertSee('present-content-in-microsoft-teams-meetings', false)
+            ->assertSee('Can I control someone’s screen, like in Zoom?');
+    }
+
     public function test_the_use_cases_page_has_its_anchors(): void
     {
         $response = $this->get(route('use-cases'))->assertOk();

@@ -230,6 +230,13 @@
             'meet' => ['app', 'No built-in board since Jamboard closed; add-ons such as FigJam, Lucidspark or Miro'],
             'teams' => ['yes', 'Microsoft Whiteboard in meetings with business licences; not in Teams (free)'],
         ],
+        [
+            'label' => 'Control a shared screen',
+            'meetly' => ['yes', '<strong>Every plan</strong>: ask to use the mouse and keyboard of someone sharing from Windows; they say yes in the meeting and in a small LemonJuice app, and their own mouse pauses you'],
+            'zoom' => ['yes', 'Request or give remote control in the Zoom desktop app; iPad, Android and Linux can only be given control, iPhones not at all'],
+            'meet' => ['app', 'Not in Meet; Chrome Remote Desktop, a separate app, reaches another computer'],
+            'teams' => ['yes', 'Give or request control of shared content; not on mobile or Linux'],
+        ],
     ];
 
     $statuses = [
@@ -267,6 +274,7 @@
         ['Zoom Webinars: analytics', 'https://www.zoom.com/en/products/webinars/features/analytics'],
         ['Zoom Scheduler pricing', 'https://zoom.us/pricing/scheduler'],
         ['Zoom Whiteboard pricing', 'https://zoom.us/pricing/whiteboard'],
+        ['Zoom: remote control', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0065790'],
         ['Google Workspace pricing', 'https://workspace.google.com/pricing'],
         ['Google Meet: free meeting limits', 'https://support.google.com/meet/answer/7317473'],
         ['Google Meet features by Workspace edition', 'https://knowledge.workspace.google.com/admin/meet/compare-meet-features-across-google-workspace-editions'],
@@ -281,6 +289,8 @@
         ['Google Workspace Events API for Meet', 'https://developers.google.com/workspace/events/guides/events-meet'],
         ['Google Calendar: appointment schedules', 'https://support.google.com/calendar/answer/16287038'],
         ['Google Workspace: the next phase of whiteboarding', 'https://workspaceupdates.googleblog.com/2023/09/the-next-phase-of-digital-whiteboarding-for-google-workspace.html'],
+        ['Google Meet: present during a meeting', 'https://support.google.com/meet/answer/9308856'],
+        ['Chrome Remote Desktop', 'https://support.google.com/chrome/answer/1649523'],
         ['Microsoft Teams Essentials', 'https://www.microsoft.com/en-us/microsoft-teams/essentials'],
         ['Microsoft Teams: business plans', 'https://www.microsoft.com/en-us/microsoft-teams/compare-microsoft-teams-business-options'],
         ['Microsoft Teams (free)', 'https://www.microsoft.com/en-us/microsoft-teams/free'],
@@ -301,6 +311,7 @@
         ['Microsoft Teams: town hall insights', 'https://support.microsoft.com/office/town-hall-insights-in-microsoft-teams-def99575-61bf-4ea2-ad0e-c6e75dce7741'],
         ['Microsoft Graph: online meeting notifications', 'https://learn.microsoft.com/en-us/graph/changenotifications-for-onlinemeeting'],
         ['Microsoft Bookings overview', 'https://learn.microsoft.com/en-us/microsoft-365/bookings/bookings-overview'],
+        ['Microsoft Teams: give and take control', 'https://support.microsoft.com/en-us/office/present-content-in-microsoft-teams-meetings-fcc2bf59-aecd-4481-8f99-ce55dd836ce8'],
     ];
 @endphp
 <x-layouts.marketing
@@ -432,12 +443,12 @@
                 </table>
             </div>
             <p class="mt-4 text-xs leading-5 text-ink-500">
-                List prices as checked in December 2026; competitors may change them. Every competitor fact comes from the company's own pages, checked on 28 December 2026. Zoom, Google and Microsoft prices are the US-dollar list prices shown on their own pages, before tax and before limited-time discounts.
+                List prices as checked in December 2026; competitors may change them. Every competitor fact comes from the company's own pages, checked on 28 December 2026 (controlling a shared screen on 31 December 2026). Zoom, Google and Microsoft prices are the US-dollar list prices shown on their own pages, before tax and before limited-time discounts.
                 "Not documented" means we could not find it in the company's own help pages. <a href="#sources" class="font-semibold text-ink-900 underline decoration-lemon-400 underline-offset-2 hover:decoration-ink-900">Sources</a>
             </p>
             <div class="mt-8 rounded-3xl bg-white p-6 ring-1 ring-ink-100 sm:p-8">
                 <h3 class="font-extrabold text-ink-900">Good to know</h3>
-                <p class="mt-2 text-sm leading-6 text-ink-600">LemonJuice runs in the browser. Meetings hold up to {{ $starter['maxParticipants'] }} people and webinars up to {{ $maxWebinar }}, where {{ WebinarStage::SEATS }} people talk at a time. Our {{ $free['name'] }} plan is for {{ $onFree }}; the free plans of Zoom, Google Meet and Teams let up to 100 people in. For free group calls, town halls of 1,000 or a dial-in phone number, pick one of those. For small groups, webinars, live shows and selling, LemonJuice gives you far more for less.</p>
+                <p class="mt-2 text-sm leading-6 text-ink-600">LemonJuice runs in the browser. Meetings hold up to {{ $starter['maxParticipants'] }} people and webinars up to {{ $maxWebinar }}, where {{ WebinarStage::SEATS }} people talk at a time. Our {{ $free['name'] }} plan is for {{ $onFree }}; the free plans of Zoom, Google Meet and Teams let up to 100 people in. Controlling someone's shared screen works when they share from Windows, with a small LemonJuice app; the Zoom and Teams desktop apps also take control on a Mac. For free group calls, town halls of 1,000 or a dial-in phone number, pick one of those. For small groups, webinars, live shows and selling, LemonJuice gives you far more for less.</p>
             </div>
         </div>
     </section>
@@ -449,7 +460,7 @@
         <div class="container-page">
             <div class="rounded-3xl bg-ink-50 p-6 ring-1 ring-ink-100 sm:p-8">
                 <h2 id="sources-title" class="text-base font-extrabold text-ink-900">Sources</h2>
-                <p class="mt-1 text-xs text-ink-500">Checked on 28 December 2026. Product names and trademarks belong to their owners; LemonJuice is not affiliated with them.</p>
+                <p class="mt-1 text-xs text-ink-500">Checked on 28 December 2026; controlling a shared screen on 31 December 2026. Product names and trademarks belong to their owners; LemonJuice is not affiliated with them.</p>
                 <ul class="mt-4 grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
                     @foreach ($sources as [$label, $url])
                         <li><a href="{{ $url }}" rel="nofollow noopener" target="_blank" class="inline-flex items-start gap-1.5 text-ink-600 hover:text-ink-950"><x-lucide-external-link class="mt-0.5 size-3.5 shrink-0" /> {{ $label }}</a></li>

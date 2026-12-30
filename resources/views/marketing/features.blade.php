@@ -22,7 +22,7 @@
         <a href="{{ route('compare') }}" class="btn btn-lg btn-light"><x-lucide-scale class="size-5 text-brand-600" /> Compare with other apps</a>
         <x-slot:below>
             <nav aria-label="On this page" class="mx-auto mt-12 flex max-w-5xl flex-wrap justify-center gap-2">
-                @foreach (['studio' => 'Live Studio', 'bumpers' => 'Bumpers', 'streaming' => 'Live streaming', 'products' => 'Sell on screen', 'editor' => 'Video editor', 'ai-clips' => 'AI clips', 'converter' => 'Video converter', 'sound-editor' => 'Sound editor', 'decks' => 'Slides', 'polls' => 'Polls & Q&A', 'webinars' => 'Webinars', 'join-forms' => 'Join forms', 'attendance' => 'Attendance & certificates', 'webhooks' => 'Webhooks', 'contacts' => 'Contacts (CRM)', 'analytics' => 'Customer analytics', 'bookings' => 'Booking pages', 'recording' => 'Recording', 'meetings' => 'HD meetings', 'branding' => 'Your brand', 'devices' => 'Any device', 'looks' => 'Light & dark'] as $id => $label)
+                @foreach (['studio' => 'Live Studio', 'bumpers' => 'Bumpers', 'streaming' => 'Live streaming', 'products' => 'Sell on screen', 'editor' => 'Video editor', 'ai-clips' => 'AI clips', 'converter' => 'Video converter', 'sound-editor' => 'Sound editor', 'decks' => 'Slides', 'polls' => 'Polls & Q&A', 'webinars' => 'Webinars', 'join-forms' => 'Join forms', 'attendance' => 'Attendance & certificates', 'webhooks' => 'Webhooks', 'contacts' => 'Contacts (CRM)', 'analytics' => 'Customer analytics', 'bookings' => 'Booking pages', 'recording' => 'Recording', 'meetings' => 'HD meetings', 'remote' => 'Remote control', 'branding' => 'Your brand', 'devices' => 'Any device', 'looks' => 'Light & dark'] as $id => $label)
                     <a href="#{{ $id }}" class="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:text-ink-950 hover:ring-lemon-300">{{ $label }}</a>
                 @endforeach
             </nav>
@@ -412,7 +412,7 @@
             <ul class="reveal-group mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
                 @foreach ([
                     ['pen-line', 'Whiteboard', 'Open a shared board on the stage. Draw and highlight in colour, erase and undo, and save the board as a picture. Everyone sees each stroke as it happens, and you decide whether guests can draw.'],
-                    ['monitor-up', 'Screen sharing', 'Share a tab with its sound, a window or your whole screen. Hosts choose whether guests may share too.'],
+                    ['monitor-up', 'Screen sharing', 'Share a tab with its sound, a window or your whole screen. Hosts choose whether guests may share too, and anyone can be let in to control a shared screen.'],
                     ['paperclip', 'File sharing', 'Send a PDF, a deck or a photo in the chat, up to 25 MB. Files are kept with the meeting, so you can download or delete them later.'],
                 ] as [$icon, $title, $text])
                     <li class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
@@ -423,6 +423,66 @@
                 @endforeach
             </ul>
             <p class="mt-6 text-center text-sm text-ink-500">Shared files count toward your storage: {{ collect($plans)->map(fn ($p) => Plans::storageLabel($p['storageMb']) . ' on ' . $p['name'])->implode(', ') }}.@if ($smallestPack) Need more? <a href="{{ route('pricing') }}#storage" class="font-semibold text-brand-700 hover:underline">Storage packs</a> start at {{ \App\Support\Currency::price($smallestPack) }} for {{ $smallestPack['label'] }}.@endif</p>
+        </div>
+    </section>
+
+    {{-- Remote control --}}
+    <section class="py-16 sm:py-24" aria-labelledby="remote-title">
+        <div class="container-page">
+            <x-marketing.feature-show id="remote" icon="mouse-pointer-click" eyebrow="Remote control" :plan="$everyPlan" reverse
+                title="Use their screen, once they say yes"
+                lead="Set something up for a client, fix a teammate's settings or walk a student through an app on their own computer. You see the screen they share, and when they let you, your mouse and keyboard work on it."
+                :points="[
+                    'Click <strong>Control</strong> on a shared screen to ask. They choose <strong>Not now</strong> or let you in.',
+                    'Click, scroll, drag and type on their screen. A Keys panel sends what a browser keeps for itself, such as the Windows key, Alt + Tab and Task Manager.',
+                    'They stay in charge: moving their own mouse pauses you, and Stop ends it on either side.',
+                    'The person sharing uses LemonJuice Remote Control, a small Windows app that installs nothing and asks once more before you start.',
+                    'Hosts can always ask, and choose whether guests may ask too.',
+                ]">
+                <x-slot:fallback>
+                    <div class="relative sm:pb-10">
+                        <div class="overflow-hidden rounded-3xl bg-ink-950 shadow-lift ring-1 ring-ink-950/10" role="img" aria-label="Mark controlling a shared screen, with the bar that lets its owner stop it">
+                            <div class="flex items-center gap-1.5 border-b border-white/10 px-4 py-2.5" aria-hidden="true">
+                                <span class="size-2.5 rounded-full bg-accent-500"></span>
+                                <span class="size-2.5 rounded-full bg-lemon-400"></span>
+                                <span class="size-2.5 rounded-full bg-brand-500"></span>
+                                <span class="ml-3 truncate rounded-full bg-white/10 px-3 py-0.5 text-[11px] font-semibold text-ink-300">Your shared screen</span>
+                            </div>
+                            <div class="relative aspect-[16/10] bg-ink-800 p-5 sm:p-7" aria-hidden="true">
+                                <div class="h-full w-4/5 overflow-hidden rounded-xl bg-white shadow-lift">
+                                    <div class="flex items-center gap-2 border-b border-ink-100 px-4 py-2.5">
+                                        <span class="h-2 w-16 rounded-full bg-ink-200"></span>
+                                        <span class="ml-auto h-2 w-8 rounded-full bg-ink-100"></span>
+                                    </div>
+                                    <div class="space-y-3 p-4">
+                                        @foreach (['w-3/4', 'w-1/2', 'w-2/3'] as $width)
+                                            <div class="flex items-center gap-3"><span class="size-4 rounded bg-ink-100"></span><span class="h-2 {{ $width }} rounded-full bg-ink-100"></span></div>
+                                        @endforeach
+                                        <div class="flex items-center gap-3"><span class="grid size-4 place-items-center rounded bg-brand-600 text-white"><x-lucide-check class="size-3" /></span><span class="h-2 w-2/5 rounded-full bg-ink-300"></span></div>
+                                        <span class="mt-2 hidden rounded-lg bg-lemon-400 px-3 py-1.5 text-[11px] font-bold text-ink-950 sm:inline-block">Save settings</span>
+                                    </div>
+                                </div>
+                                <span class="absolute top-[58%] left-[34%] flex items-start gap-1">
+                                    <x-lucide-mouse-pointer-2 class="size-6 fill-lemon-400 text-ink-950" />
+                                    <span class="mt-4 rounded-full bg-lemon-400 px-2 py-0.5 text-[11px] font-bold text-ink-950 shadow-pop">Mark</span>
+                                </span>
+                                <span class="absolute right-4 bottom-4 flex items-center gap-2 rounded-xl bg-ink-950/90 py-1.5 pr-1.5 pl-3 text-[11px] font-semibold text-white shadow-lift ring-1 ring-white/10">
+                                    <span class="size-2 animate-pulse-dot rounded-full bg-accent-500"></span> Mark is controlling your screen
+                                    <span class="rounded-lg bg-white px-2 py-1 font-bold text-ink-950">Stop</span>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="relative mx-4 -mt-6 max-w-xs rounded-2xl bg-white p-4 shadow-lift ring-1 ring-ink-100 sm:absolute sm:bottom-0 sm:left-8 sm:mx-0 sm:mt-0" aria-hidden="true">
+                            <p class="flex items-center gap-2 text-sm font-bold text-ink-900"><x-lucide-shield-check class="size-4 text-brand-600" /> Mark wants to control your screen</p>
+                            <p class="mt-1 text-xs leading-5 text-ink-500">Moving your own mouse pauses Mark. Stop ends it.</p>
+                            <div class="mt-3 flex gap-2 text-xs font-bold">
+                                <span class="rounded-lg px-3 py-1.5 text-ink-600 ring-1 ring-ink-200">Not now</span>
+                                <span class="rounded-lg bg-lemon-400 px-3 py-1.5 text-ink-950">Let Mark control</span>
+                            </div>
+                        </div>
+                    </div>
+                </x-slot:fallback>
+            </x-marketing.feature-show>
         </div>
     </section>
 
