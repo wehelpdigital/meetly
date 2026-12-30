@@ -131,7 +131,7 @@ class MarketingController extends Controller
 
     public function refunds(): View
     {
-        return $this->legal('refunds', 'Refund policy');
+        return $this->legal('refunds', 'Refund policy', '30 December 2026');
     }
 
     private function legal(string $page, string $label, string $updated = '28 December 2026'): View
@@ -365,7 +365,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Can I get a refund?',
-                'a' => 'Unused webinar time can be refunded if you ask within 7 days of buying it; time you have used cannot. For plans, contact us within 7 days of paying. Our refund policy page has the details.',
+                'a' => 'Unused webinar time and AI credits can be refunded if you ask within 7 days of buying them; what you have used cannot. For plans, contact us within 7 days of paying. Our refund policy page has the details.',
             ],
         ];
     }

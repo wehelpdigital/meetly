@@ -1,18 +1,20 @@
+@use('App\Support\AiCreditPack')
 @use('App\Support\WebinarTime')
 <x-layouts.marketing
     title="Refund Policy · LemonJuice.io"
-    description="When LemonJuice.io refunds a GCash or PayPal payment: duplicates, payments not applied, service problems, first plans and unused webinar time in 7 days."
+    description="When LemonJuice.io refunds a payment: duplicates, payments not applied, service problems, first plans, and unused webinar time or AI credits in 7 days."
     :canonical="route('refunds')"
     :schema="$schema">
 
     <x-marketing.legal title="Refund policy" crumb="Refunds" :updated="$updated"
-        lead="LemonJuice.io plans, webinar time and storage are prepaid and never renew by themselves, so you are never charged by surprise. If something goes wrong with a payment, here is how we make it right."
+        lead="LemonJuice.io plans, webinar time, storage and AI credits are prepaid and never renew by themselves, so you are never charged by surprise. If something goes wrong with a payment, here is how we make it right."
         :toc="['basics' => 'The basics', 'eligible' => 'When we refund', 'not' => 'When we usually do not', 'how' => 'How to ask', 'paid' => 'How you get paid back', 'contact' => 'Contact']">
 
         <h2 id="basics">The basics</h2>
         <ul>
             <li>You pay once for one month or one year with GCash or PayPal. Nothing renews automatically. When your plan ends, your account goes back to the Free plan.</li>
             <li>Webinar time, for webinars with more people than your plan holds, is bought separately on any plan and lasts {{ WebinarTime::validityLabel() }}.</li>
+            <li>AI credits pay for the AI features in the video editor. Plans with those features come with AI credits each month, and you can buy more in packs that last {{ AiCreditPack::validityLabel() }}. Using your own AI key, or the AI app on your own computer, uses no AI credits.</li>
             <li>You can try LemonJuice.io on the Free plan before you pay, for as long as you like.</li>
             <li>Payments and refunds are handled by <strong>Dragon Scale Web Company</strong> through its own admin system.</li>
         </ul>
@@ -24,14 +26,17 @@
             <li><strong>The service did not work for you.</strong> If a problem on our side stopped you from using the features you paid for, and we could not fix it, we refund the unused part of your plan.</li>
             <li><strong>Your first purchase.</strong> If LemonJuice.io turns out not to be right for you, contact us within 7 days of your first paid plan. We review each request and usually refund it, especially if you have not used much of the plan.</li>
             <li><strong>Unused webinar time.</strong> Webinar time you have not used can be refunded if you ask within 7 days of buying it. If you have used some, we refund the part you have not used. Webinar time that came from credits you bought earlier follows the same 7 days, counted from the day you bought the credits.</li>
+            <li><strong>Unused AI credits.</strong> AI credits you bought and have not used can be refunded if you ask within 7 days of buying them. If you have used some, we refund the part you have not used. If an AI job used your credits but did not finish because of a problem on our side, tell us and we put those credits back.</li>
             <li><strong>A feature taken away.</strong> If we remove something important from a plan you have already paid for, you can ask for a refund for the unused time.</li>
         </ul>
 
         <h2 id="not">When we usually do not</h2>
         <ul>
             <li>Requests made more than 7 days after paying, unless the payment was a duplicate or was never applied.</li>
-            <li>Time already used on a plan, or webinar time you have already used.</li>
-            <li>Unused webinar time after 7 days from buying it (it stays on your account until it expires).</li>
+            <li>Time already used on a plan, or webinar time or AI credits you have already used.</li>
+            <li>Unused webinar time or AI credits after 7 days from buying them (they stay on your account until they expire).</li>
+            <li>The AI credits that come with a plan each month. They are part of the plan, and the ones you do not use do not carry over to the next month.</li>
+            <li>Charges from your own AI provider when you use your own AI key. Those are between you and that provider.</li>
             <li>Problems caused by your own internet connection, device or browser that we could not have fixed.</li>
             <li>Accounts suspended or closed for breaking our <a href="{{ route('terms') }}">terms of service</a>.</li>
             <li>A GCash payment sent to the wrong number or account. We will help where we can, but we cannot reverse transfers we did not receive.</li>
@@ -50,7 +55,7 @@
         <ul>
             <li>Refunds go back through the same method you paid with: to the GCash number you paid from, or to your PayPal account.</li>
             <li>We refund the amount you paid, in the currency you paid in: Philippine pesos, or US dollars for a payment made in dollars from outside the Philippines. For PayPal, any currency conversion is handled by PayPal.</li>
-            <li>Once a refund is approved, the plan, webinar time or storage it covers is removed from your account. For a plan, your account goes back to the plan you would otherwise have.</li>
+            <li>Once a refund is approved, the plan, webinar time, storage or AI credits it covers are removed from your account. For a plan, your account goes back to the plan you would otherwise have.</li>
         </ul>
 
         <h2 id="contact">Contact</h2>

@@ -255,6 +255,24 @@ class MarketingPagesTest extends TestCase
             ->assertSee('Anthropic and Google, only when you use AI clips');
     }
 
+    public function test_the_refund_policy_covers_ai_credits_for_as_long_as_the_packs_last(): void
+    {
+        config(['plans.ai_pack.validDays' => 90]);
+
+        $this->get(route('refunds'))
+            ->assertOk()
+            ->assertSee('Last updated: 30 December 2026')
+            ->assertSee('buy more in packs that last 90 days')
+            ->assertSee('AI credits you bought and have not used can be refunded if you ask within 7 days of buying them')
+            ->assertSee('The AI credits that come with a plan each month')
+            ->assertSee('Charges from your own AI provider when you use your own AI key');
+
+        $this->get(route('pricing'))
+            ->assertOk()
+            ->assertSee('120 AI credits a month')
+            ->assertSee('Unused webinar time and AI credits can be refunded');
+    }
+
     public function test_no_page_sells_meetings_of_more_than_ten_people(): void
     {
         foreach (['home', 'features', 'pricing', 'compare', 'use-cases', 'terms', 'privacy'] as $page) {

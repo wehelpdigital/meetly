@@ -51,7 +51,7 @@
             ['Video editor: cut, titles, music, filters, layers', fn ($p) => $check],
             ['Video converter: smaller files, any format, in your browser', fn ($p) => $check],
             ['Sound editor: record, edit and add effects', fn ($p) => $check],
-            ['AI clips: the best moments, cut for Reels, Shorts and TikTok', fn ($p) => ! empty($p['aiClips']) ? number_format($p['transcriptionMinutes']) . ' minutes a month' : '<span class="text-ink-400" role="img" aria-label="Not included">—</span>'],
+            ['AI clips: the best moments, cut for Reels, Shorts and TikTok', fn ($p) => ! empty($p['aiClips']) ? number_format($p['transcriptionMinutes']) . ' AI credits a month' : '<span class="text-ink-400" role="img" aria-label="Not included">—</span>'],
             ['Videos online: a link and an embed code for your recordings', fn ($p) => $check],
             ['Live streaming to Facebook, YouTube, TikTok and more', $paidOnly],
             ['Live video comments on screen, with banned words kept off', $paidOnly],
