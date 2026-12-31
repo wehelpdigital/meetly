@@ -14,6 +14,7 @@ use App\Services\Usage\WebinarMinutes;
 use App\Support\AiCreditPack;
 use App\Support\Currency;
 use App\Support\Plans;
+use App\Support\TeamPack;
 use App\Support\WebinarTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,8 @@ use Throwable;
  * for a checkout (DS AXIS prices it from its own settings) and opens
  * /pay/{token}. Webinar time and storage are for every plan; AI credits
  * (?ai=N prefills how many packs) for paid plans. Outside the Philippines the
- * checkout is in US dollars, paid with PayPal (Currency).
+ * checkout is in US dollars, paid with PayPal (Currency). Team accounts (type team, 1 or 12 months) are sold
+ * from the Team page and shown here.
  */
 class BillingController extends Controller
 {
@@ -61,6 +63,7 @@ class BillingController extends Controller
             'aiCredits' => $credits->summary($user),
             'aiLots' => $credits->lots($user),
             'canBuyAi' => $credits->canBuy($user),
+            'teamPack' => TeamPack::pricing(),
         ]);
     }
 
@@ -70,17 +73,19 @@ class BillingController extends Controller
         $maxPacks = WebinarTime::pricing()['maxPacks'];
         $maxAiPacks = AiCreditPack::pricing()['maxPacks'];
         $data = $request->validate([
-            'type' => ['required', Rule::in(['plan', 'hours', 'ai', 'storage'])],
+            'type' => ['required', Rule::in(['plan', 'hours', 'ai', 'team', 'storage'])],
             'plan' => ['required_if:type,plan', 'nullable', Rule::in(array_keys(Plans::purchasable()))],
             'months' => ['nullable', Rule::in([1, 12, '1', '12'])],
             'packs' => ['required_if:type,hours', 'nullable', 'integer', 'min:1', 'max:'.$maxPacks],
             'aiPacks' => ['required_if:type,ai', 'nullable', 'integer', 'min:1', 'max:'.$maxAiPacks],
             'pack' => ['required_if:type,storage', 'nullable', Rule::in(array_keys(StorageBoosts::packs()))],
+            'teamMonths' => ['required_if:type,team', 'nullable', Rule::in([1, 12, '1', '12'])],
         ], [
             'plan.in' => 'That plan can\'t be bought right now.',
             'packs.*' => 'Choose 1 to '.$maxPacks.' packs of webinar time.',
             'aiPacks.*' => 'Choose 1 to '.$maxAiPacks.' packs of AI credits.',
             'pack.*' => 'Pick one of the storage packs.',
+            'teamMonths.*' => 'Team accounts are bought for 1 or 12 months.',
         ]);
 
         if ($user->isSuspended()) {
@@ -92,8 +97,12 @@ class BillingController extends Controller
         if ($data['type'] === 'ai' && ! $credits->canBuy($user)) {
             return back()->with('error', $user->currentPlan()['aiClips'] ? 'AI credits are not on sale just now. Please try again later.' : 'AI credits are for paid plans. Upgrade first.');
         }
+        if ($data['type'] === 'team' && ! TeamPack::pricing()['enabled']) {
+            return back()->with('error', 'Team accounts are not on sale just now. Please try again later.');
+        }
         $item = match ($data['type']) {
             'hours' => ['type' => 'hours', 'packs' => (int) $data['packs']],
+            'team' => ['type' => 'team', 'months' => (int) $data['teamMonths']],
             'ai' => ['type' => 'ai', 'packs' => (int) $data['aiPacks']],
             'storage' => ['type' => 'storage', 'pack' => $data['pack']],
             default => ['type' => 'plan', 'plan' => $data['plan'], 'months' => (int) ($data['months'] ?? 1)],
@@ -110,6 +119,7 @@ class BillingController extends Controller
                 ? $q->where('currency', Currency::DOLLARS)
                 : $q->where('currency', '!=', Currency::DOLLARS)->orWhereNull('currency'))
             ->when($item['type'] === 'plan', fn ($q) => $q->where('plan', $item['plan'])->where('months', $item['months']))
+            ->when($item['type'] === 'team', fn ($q) => $q->where('months', $item['months']))
             ->when(in_array($item['type'], ['hours', 'ai'], true), fn ($q) => $q->where('packs', $item['packs']))
             ->when($item['type'] === 'storage', fn ($q) => $q->where('storage_pack', $item['pack']))
             ->where('created_at', '>', now()->subHours(48))

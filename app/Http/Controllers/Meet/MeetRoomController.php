@@ -15,6 +15,7 @@ use App\Services\Meet\MeetSetup;
 use App\Services\Meet\MeetThemes;
 use App\Services\Meet\RecordedWebinars;
 use App\Services\Meet\WebinarStage;
+use App\Services\Teams\TeamContext;
 use App\Support\BannedWords;
 use App\Support\JoinBrand;
 use Illuminate\Http\JsonResponse;
@@ -132,7 +133,8 @@ class MeetRoomController extends Controller
             // someone signed in opening another host's meeting that keeps contacts: joining with it shares their
             // name and e-mail with the host, which the join screen says (App\Services\Crm\GuestPass)
             'guestPass' => $isOwner ? null : GuestPass::forPage($room, $user),
-            'me' => $user ? ['name' => (string) $user->name, 'headline' => null] : null,
+            // their own name, also when they host a team's meeting (team accounts: the signed-in user is then the owner)
+            'me' => $user ? ['name' => (string) app(TeamContext::class)->person()?->name, 'headline' => null] : null,
             'brand' => [
                 'name' => (string) ($brand['name'] ?? $owner->name),
                 'logoUrl' => MediaStorage::assetUrl($brand['logoPath'] ?? null),

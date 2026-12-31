@@ -354,6 +354,27 @@
         </div>
     </section>
 
+    {{-- Team accounts: sold and managed on the Team page --}}
+    @php($teamRunning = $user->team_ends_at?->isFuture())
+    <section id="team" class="mt-10 scroll-mt-24">
+        <x-ui.card>
+            <div class="flex flex-wrap items-center gap-4">
+                <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-lemon-100 text-ink-900"><x-lucide-users-round class="size-5" /></span>
+                <div class="min-w-0 flex-[1_1_16rem]">
+                    <h2 class="text-lg font-bold text-ink-900">Team accounts</h2>
+                    <p class="text-sm text-ink-600">
+                        @if ($teamRunning)
+                            Paid until {{ $user->team_ends_at->format('M j, Y') }}. Up to {{ \App\Support\TeamPack::seatsLabel($teamPack['seats']) }} work in your account.
+                        @else
+                            Let up to {{ \App\Support\TeamPack::seatsLabel($teamPack['seats']) }} work in your account, each with what you allow{{ $teamPack['enabled'] ? ': '.\App\Support\TeamPack::offer().', on any plan' : '' }}.
+                        @endif
+                    </p>
+                </div>
+                <a href="{{ route('team.index') }}" class="btn btn-light btn-sm">{{ $teamRunning ? 'Manage your team' : 'See Team' }} <x-lucide-arrow-right class="size-4" /></a>
+            </div>
+        </x-ui.card>
+    </section>
+
     {{-- Storage packs --}}
     @php($storage = $summary['storage'])
     <section id="storage" class="mt-10 scroll-mt-24">

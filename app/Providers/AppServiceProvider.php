@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Mail\Transport\ResendApiTransport;
 use App\Services\Crm\CrmTracker;
 use App\Services\Streaming\LivesAhead;
+use App\Services\Teams\TeamContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -19,7 +20,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // who is really signed in while they work in a team (one per request: ActInTeam fills it)
+        $this->app->scoped(TeamContext::class);
     }
 
     /**

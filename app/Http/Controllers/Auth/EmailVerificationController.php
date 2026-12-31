@@ -24,7 +24,8 @@ class EmailVerificationController extends Controller
             event(new Verified($user));
         }
 
-        return redirect()->route('dashboard')->with('success', 'Your e-mail is confirmed. Welcome to LemonJuice!');
+        // back to where they were going (a team's invitation link opened before they had an account)
+        return redirect()->intended(route('dashboard'))->with('success', 'Your e-mail is confirmed. Welcome to LemonJuice!');
     }
 
     public function send(Request $request): RedirectResponse

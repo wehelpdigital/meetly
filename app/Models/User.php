@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -28,6 +29,9 @@ use Illuminate\Notifications\Notifiable;
  *
  * AI features (Settings › AI, App\Services\Ai\AiConnection): ai_mode credits | own | local; ai_provider and
  * ai_key (encrypted, never shown again) for their own Claude or Gemini key. Never mass-assigned.
+ *
+ * Team accounts (App\Services\Teams\Teams): team_ends_at is until when the account's team accounts are paid for
+ * (never mass-assigned); team() is the account's own team, memberships() the teams this person was added to.
  */
 #[Fillable(['name', 'email', 'password', 'phone', 'avatar_path', 'plan', 'plan_started_at', 'plan_ends_at', 'status', 'status_reason', 'brand', 'theme', 'chat_banned_words', 'last_seen_at', 'axis_synced_at'])]
 #[Hidden(['password', 'remember_token', 'google_id', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step', 'ai_key'])]
@@ -48,6 +52,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'plan_started_at' => 'datetime',
             'plan_ends_at' => 'datetime',
+            'team_ends_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'axis_synced_at' => 'datetime',
             'brand' => 'array',
@@ -66,6 +71,18 @@ class User extends Authenticatable implements MustVerifyEmail
     public function supportTickets(): HasMany
     {
         return $this->hasMany(SupportTicket::class);
+    }
+
+    /** The account's own team (team accounts), once it has one. */
+    public function team(): HasOne
+    {
+        return $this->hasOne(Team::class, 'owner_id');
+    }
+
+    /** The teams this person was added to (each is someone else's account they may work in). */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(TeamMember::class);
     }
 
     /** May open /admin (a suspended admin may not). */

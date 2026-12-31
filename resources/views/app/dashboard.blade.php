@@ -4,8 +4,10 @@
     $hour = (int) now()->format('G');
     $greeting = $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening');
     $plan = $summary['plan'];
+    $teamContext = app(\App\Services\Teams\TeamContext::class);
+    $inTeam = $teamContext->acting();
 @endphp
-<x-layouts.app title="Dashboard" :heading="$greeting . ', ' . $user->firstName()" :subheading="now()->format('l, F j')">
+<x-layouts.app title="Dashboard" :heading="$greeting . ', ' . ($teamContext->person() ?? $user)->firstName()" :subheading="now()->format('l, F j')">
     <x-plan-notice :minutes="$summary['meeting']" />
 
     {{-- Quick actions --}}
@@ -82,7 +84,7 @@
         </div>
     @endif
 
-    @if ($openPayment)
+    @if ($openPayment && ! $inTeam)
         <div class="mt-6 flex flex-col gap-3 rounded-2xl p-4 ring-1 sm:flex-row sm:items-center sm:justify-between {{ $openPayment->status === 'review' ? 'bg-amber-50 ring-amber-200' : 'bg-brand-50 ring-brand-100' }}">
             <div class="flex items-start gap-3">
                 <x-dynamic-component :component="$openPayment->status === 'review' ? 'lucide-hourglass' : 'lucide-wallet'" class="mt-0.5 size-5 shrink-0 {{ $openPayment->status === 'review' ? 'text-amber-700' : 'text-brand-700' }}" />
@@ -225,7 +227,7 @@
             <x-ui.card>
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">Your plan</p>
+                        <p class="text-xs font-bold tracking-wide text-ink-500 uppercase">{{ $inTeam ? 'The team’s plan' : 'Your plan' }}</p>
                         <p class="mt-1 text-2xl font-extrabold text-ink-900">{{ $plan['name'] }}</p>
                     </div>
                     <x-ui.badge :color="$plan['key'] === 'free' ? 'gray' : 'success'">{{ $plan['unlimited'] ? 'No limits' : ($plan['key'] === 'free' ? 'Free forever' : 'Active') }}</x-ui.badge>
@@ -254,7 +256,9 @@
                     </div>
                 </div>
 
-                @if ($plan['key'] === 'free')
+                @if ($inTeam)
+                    {{-- buying stays with the account's owner --}}
+                @elseif ($plan['key'] === 'free')
                     <x-ui.button :href="route('billing.index') . '#plans'" variant="primary" class="mt-5 w-full" icon="sparkles">
                         Get {{ Plans::get('starter')['name'] }}: {{ \App\Support\Currency::price(Plans::get('starter')) }}/month
                     </x-ui.button>
@@ -270,7 +274,9 @@
                 <span class="inline-flex items-center gap-2 rounded-full bg-lemon-400 px-2.5 py-1 text-xs font-bold text-ink-950"><x-lucide-wand-sparkles class="size-3.5" /> Studio tip</span>
                 <p class="mt-3 font-bold">Make every meeting look like a show</p>
                 <p class="mt-1 text-sm text-white/75">Open <strong>Studio</strong> in a meeting to add your logo, lower thirds, frames, music and sound effects — live, for everyone.</p>
-                <a href="{{ route('settings.index') }}#brand" class="mt-4 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Set up your brand <x-lucide-arrow-right class="size-4" /></a>
+                @unless ($inTeam)
+                    <a href="{{ route('settings.index') }}#brand" class="mt-4 inline-flex items-center gap-1 text-sm font-bold text-white hover:underline">Set up your brand <x-lucide-arrow-right class="size-4" /></a>
+                @endunless
             </div>
         </div>
     </div>

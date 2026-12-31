@@ -10,6 +10,7 @@
  *   recordings.php  recordings, transcripts, AI clips, the editor, public share pages
  *   bookings.php    booking pages (paid plans): the host's pages and bookings, the public /book pages
  *   contacts.php    the host's contacts (CRM): the list, one person, tags, fields, a meeting's Contacts step
+ *   teams.php       team accounts: the owner's team, switching between accounts, invitation links
  *   admin.php       the admin area (/admin, admins only) and the one-time sign-in links it sends
  *
  * The meeting room's live calls are in meet-api.php (loaded by api.php) and
@@ -22,4 +23,5 @@ require __DIR__.'/meet.php';
 require __DIR__.'/recordings.php';
 require __DIR__.'/bookings.php';
 require __DIR__.'/contacts.php';
+require __DIR__.'/teams.php';
 require __DIR__.'/admin.php';

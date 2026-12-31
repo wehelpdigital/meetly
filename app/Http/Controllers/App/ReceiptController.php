@@ -47,6 +47,7 @@ class ReceiptController extends Controller
                 : null,
             'hours' => ($payment->hours ?: null) ? $payment->hours.' hours of webinar time' : null,
             'ai' => $payment->credits ? AiCreditPack::creditsLabel((int) $payment->credits) : null,
+            'team' => 'Team accounts, '.max(1, (int) $payment->months).' '.((int) $payment->months === 12 ? 'months (1 year)' : ((int) $payment->months === 1 ? 'month' : 'months')),
             'storage' => $payment->storage_mb ? Plans::storageLabel((int) $payment->storage_mb).' of extra storage' : null,
             default => null,
         };

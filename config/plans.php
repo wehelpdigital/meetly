@@ -146,6 +146,16 @@ return [
         'maxPacks' => 20,
     ],
 
+    // Team accounts (App\Support\TeamPack, the "team" item, 2026-12-31): an upgrade on any plan that lets the owner add
+    // people who work in the account, bought for 1 or 12 months. DS AXIS may override enabled, price, priceUsd and seats
+    // through /site ("teamPack"); seats is how many members one account may have.
+    'team_pack' => [
+        'enabled' => true,
+        'price' => 349,
+        'priceUsd' => 6,
+        'seats' => 10,
+    ],
+
     // Webinar time (App\Support\WebinarTime). DS AXIS may override enabled, hours, price, priceUsd and validDays
     // through /site ("hourPack"); maxPacks is the most one checkout takes.
     'webinar' => [
