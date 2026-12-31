@@ -381,5 +381,15 @@
         "path": "/admin/cloud",
         "login": "admin@meetly.test:password",
         "name": "admin/admin/cloud"
+    },
+    {
+        "path": "/team",
+        "login": "pro@meetly.test:password",
+        "name": "pro/team"
+    },
+    {
+        "path": "/workspaces",
+        "login": "starter@meetly.test:password",
+        "name": "starter/workspaces"
     }
 ]
