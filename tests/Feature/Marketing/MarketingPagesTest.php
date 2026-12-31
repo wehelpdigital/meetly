@@ -303,13 +303,24 @@ class MarketingPagesTest extends TestCase
             ->assertSee('until the owner deletes them on the meeting\'s page', false);
     }
 
+    public function test_team_accounts_get_the_same_7_days_as_plans(): void
+    {
+        $this->get(route('refunds'))
+            ->assertOk()
+            ->assertSee('contact us within 7 days of your first paid plan')
+            ->assertSee('The same 7 days apply to team accounts')
+            ->assertSee('For team accounts, your members go back to their own accounts.');
+
+        $this->get(route('pricing'))->assertOk()->assertSee('For plans and team accounts, contact us within 7 days of paying.');
+    }
+
     public function test_the_refund_policy_covers_ai_credits_for_as_long_as_the_packs_last(): void
     {
         config(['plans.ai_pack.validDays' => 90]);
 
         $this->get(route('refunds'))
             ->assertOk()
-            ->assertSee('Last updated: 30 December 2026')
+            ->assertSee('Last updated: 31 December 2026')
             ->assertSee('buy more in packs that last 90 days')
             ->assertSee('AI credits you bought and have not used can be refunded if you ask within 7 days of buying them')
             ->assertSee('The AI credits that come with a plan each month')
