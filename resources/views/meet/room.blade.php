@@ -8,7 +8,7 @@
      meet-emoji.js (its data, meet-emoji-data.js, loads on first open); YouTube music and sounds are meet-youtube.js;
      presentations are meet-slides.js (vendor/pdfjs, loaded when a deck goes on stage) and the "only me" full-size
      view of a share or deck is meet-expand.js, both styled by meet-present.css; controlling someone's shared screen (they allow it,
-     LemonJuice Remote Control does it on their Windows computer) is meet-remote.js. A phone's screen over a USB cable is
+     LemonJuice Remote Control does it on their Windows computer) is meet-remote.js; the mini window over other tabs is meet-pip.js; breakout rooms are meet-breakout.js and AI notes (each browser writes down its own speaker) meet-notes.js. A phone's screen over a USB cable is
      meet-phone.js (meet-adb.js talks to the phone; vendor/scrcpy is the helper it sends it). Picture (and the camera
      button before joining) saves a picture of the stage, the webinar's video or my camera (meet-snap.js). No Vite here: the page stands
      on its own (public/meet-app/css). --}}
@@ -139,18 +139,23 @@
             <span class="mt-room-title" id="mtTitle"></span>
             <span class="mt-badge mt-rec" id="mtRecBadge" hidden><i class="bx bxs-circle"></i> REC <span id="mtRecTime"></span></span>
             <span class="mt-badge mt-live" id="mtLiveBadge" hidden><i class="bx bx-broadcast"></i> LIVE</span>
-            <span class="mt-badge mt-lock" id="mtLockBadge" hidden title="Locked: nobody new can join"><i class="bx bxs-lock-alt"></i></span>
+            <button type="button" class="mt-badge mt-lock" id="mtLockBadge" hidden title="Locked: nobody new can join" aria-label="Locked: nobody new can join"><i class="bx bxs-lock-alt"></i></button>
+            <button type="button" class="mt-badge mt-notes-on" id="mtNotesBadge" hidden title="AI notes are on" aria-label="AI notes are on"><i class="bx bx-notepad"></i><span class="d-none d-md-inline"> Notes</span></button>
             <span class="mt-badge mt-net" id="mtNetBadge" hidden><i class="bx bx-wifi-off"></i> Reconnecting…</span>
         </div>
         <div class="mt-top-right">
             <span class="mt-clock" id="mtClock" title="Time in this meeting"></span>
             <button type="button" class="mt-chip mt-lobby-chip" id="mtLobbyChip" hidden title="Waiting room: guests wait until a host lets them in" aria-pressed="false"><i class="bx bx-door-open"></i><span class="d-none d-md-inline"> Waiting room</span> <b id="mtLobbyState">Off</b></button>
+            <button type="button" class="mt-chip" id="mtPipBtn" hidden title="Mini window: keep seeing the meeting over your other tabs and apps" aria-pressed="false"><i class="bx bx-dock-top"></i><span class="d-none d-lg-inline"> Mini window</span></button>
             <button type="button" class="mt-chip" id="mtCopyLink" title="Copy the invite link"><i class="bx bx-link"></i><span class="d-none d-md-inline"> Invite</span></button>
             <button type="button" class="mt-chip" id="mtPeopleChip" title="People"><i class="bx bx-group"></i> <span id="mtCount">1</span></button>
         </div>
     </header>
 
     <div class="mt-limit" id="mtLimit" role="status" hidden></div>
+    @unless ($webinar)
+    <div class="mt-limit mt-break" id="mtBreakBar" role="status" aria-live="polite" hidden></div>
+    @endunless
     @if ($webinar)
     <div class="mt-castbar" id="mtCastBar" role="status" hidden></div>
     @endif
@@ -171,6 +176,10 @@
                     <li class="nav-item"><button class="nav-link" data-tab="chat" type="button"><i class="bx bx-chat"></i> Chat <span class="mt-dot" id="mtChatDot" hidden></span></button></li>
                     <li class="nav-item"><button class="nav-link" data-tab="people" type="button"><i class="bx bx-group"></i> People <span class="badge bg-warning text-dark" id="mtWaitBadge" hidden></span></button></li>
                     <li class="nav-item mt-host-only"><button class="nav-link" data-tab="studio" type="button"><i class="bx bx-slider-alt"></i> Studio</button></li>
+                    @unless ($webinar)
+                        <li class="nav-item" hidden><button class="nav-link" data-tab="rooms" type="button"><i class="bx bx-grid-alt"></i> Rooms</button></li>
+                    @endunless
+                    <li class="nav-item mt-notes-tab" hidden><button class="nav-link" data-tab="notes" type="button"><i class="bx bx-notepad"></i> Notes</button></li>
                     @if (! empty($config['comments']))
                         <li class="nav-item mt-host-only"><button class="nav-link" data-tab="comments" type="button"><i class="bx bx-comment-detail"></i> Comments <span class="badge bg-danger" id="mtCmCount" hidden></span></button></li>
                     @endif
@@ -196,6 +205,10 @@
                 </div>
                 <div class="mt-pane" data-pane="people"><div id="mtPeople"></div></div>
                 <div class="mt-pane" data-pane="studio"><div id="mtStudio"></div></div>
+                @unless ($webinar)
+                    <div class="mt-pane" data-pane="rooms"><div id="mtRooms" class="mt-bo"></div></div>
+                @endunless
+                <div class="mt-pane" data-pane="notes"><div id="mtNotes" class="mt-notes"></div></div>
                 @if (! empty($config['comments']))
                     <div class="mt-pane mt-pane-comments" data-pane="comments"><div id="mtComments" class="mt-comments"></div></div>
                 @endif
@@ -232,6 +245,9 @@
             <button type="button" class="mt-btn" id="mtChatBtn" title="Chat" aria-label="Chat"><i class="bx bx-chat"></i><span>Chat</span><em class="mt-count" id="mtChatCount" hidden></em></button>
             <button type="button" class="mt-btn" id="mtPeopleBtn" title="People" aria-label="People"><i class="bx bx-group"></i><span>People</span><em class="mt-count" id="mtWaitCount" hidden></em></button>
             <button type="button" class="mt-btn mt-host-only" id="mtStudioBtn" title="Studio: layouts, effects, sounds, music, text, recording" aria-label="Studio"><i class="bx bx-slider-alt"></i><span>Studio</span></button>
+            @unless ($webinar)
+                <button type="button" class="mt-btn" id="mtRoomsBtn" hidden title="Breakout rooms: split the meeting into small groups" aria-label="Breakout rooms"><i class="bx bx-grid-alt"></i><span>Rooms</span></button>
+            @endunless
             <div class="dropup">
                 <button type="button" class="mt-btn mt-leave" id="mtLeave" title="Leave" aria-label="Leave the meeting"><i class="bx bx-phone-off"></i><span>Leave</span></button>
                 <div class="dropdown-menu dropdown-menu-end" id="mtLeaveMenu">
@@ -299,7 +315,7 @@
 @endforeach
 {{-- decks made in Meetly: their slides are drawn on the stage by deck-render.js (meet-decks.js) --}}
 <script src="{{ $v('deck-app/js/deck-render.js') }}"></script>
-@foreach (array_merge(['meet-core', 'meet-vision', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-bumpers', 'meet-sponsors', 'meet-cta', 'meet-onscreen', 'meet-products', 'meet-comments', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-snap', 'meet-ui', 'meet-cloud', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-decks', 'meet-expand', 'meet-remote', 'meet-adb', 'meet-phone', 'meet-links', 'meet-reel', 'meet-ink', 'meet-polls'], $webinar ? ['meet-cast', 'meet-watch', 'meet-replay', 'meet-autopilot'] : []) as $file)
+@foreach (array_merge(['meet-core', 'meet-vision', 'meet-sfx', 'meet-backgrounds', 'meet-filters', 'meet-beauty', 'meet-media', 'meet-youtube', 'meet-mixer', 'meet-rtc', 'meet-engine', 'meet-stage', 'meet-scenes', 'meet-bumpers', 'meet-sponsors', 'meet-cta', 'meet-onscreen', 'meet-products', 'meet-comments', 'meet-recorder', 'meet-encode', 'meet-live', 'meet-snap', 'meet-ui', 'meet-cloud', 'meet-studio', 'meet-webinar', 'meet-board', 'meet-arrange', 'meet-emoji', 'meet-slides', 'meet-decks', 'meet-expand', 'meet-remote', 'meet-pip', 'meet-breakout', 'meet-localai', 'meet-notes', 'meet-adb', 'meet-phone', 'meet-links', 'meet-reel', 'meet-ink', 'meet-polls'], $webinar ? ['meet-cast', 'meet-watch', 'meet-replay', 'meet-autopilot'] : []) as $file)
 <script src="{{ $v('meet-app/js/' . $file . '.js') }}"></script>
 @endforeach
 </body>

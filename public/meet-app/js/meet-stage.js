@@ -178,12 +178,14 @@
         const hidden = new Set(all ? [] : sc.hidden || []);
         const me = Meet.me.peerId;
         // the whiteboard (meet-board.js) comes first among the screens, so the auto layout makes it the big picture
-        const board = Meet.boardSource ? Meet.boardSource() : null;
+        const inRoom = !!(Meet.breakout && Meet.breakout.inRoom()); // a breakout room shows only its own people
+        const board = Meet.boardSource && !inRoom ? Meet.boardSource() : null;
         if (board && !hidden.has(board.key)) out.push(board);
         const people = Array.from(Meet.people.values()).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
         if (me && !Meet.people.has(me) && Meet.me.status === 'in') people.unshift({ peerId: me, name: Meet.me.name, headline: Meet.me.headline, role: Meet.me.role, meta: Meet.meta() });
         for (const p of people) {
             if (Meet.isOffStage && Meet.isOffStage(p)) continue; // a webinar's audience (meet-webinar.js)
+            if (Meet.apart && Meet.apart(p.peerId)) continue; // in another breakout room (meet-breakout.js)
             const self = p.peerId === me;
             const meta = self ? Meet.meta() : p.meta || {};
             let el = null;

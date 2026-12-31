@@ -340,7 +340,7 @@ final class MeetRooms
     {
         $n = MeetParticipant::inRoom($room->id)->whereIn('status', ['in', 'waiting'])
             ->update(['status' => 'left', 'leftAt' => now(), 'updated_at' => now()]);
-        $room->forceFill(['status' => 'ended', 'lockedAt' => null, 'lastActiveAt' => now()])->save();
+        $room->forceFill(['status' => 'ended', 'lockedAt' => null, 'breakout' => null, 'notesAt' => null, 'lastActiveAt' => now()])->save();
         if ($session = MeetSessions::current($room)) {
             MeetSessions::close($session, $reason);
         }
@@ -405,6 +405,10 @@ final class MeetRooms
             'status' => $room->status,
             'engine' => $for ? self::engineFor($room, $for) : 'p2p',
             'board' => ['on' => (bool) $room->boardOn, 'last' => (int) $room->boardOpId],
+            // breakout rooms: open ones for everyone, a draft for hosts (MeetBreakouts)
+            'breakout' => $room->isWebinar() ? null : MeetBreakouts::forClient($room, $for),
+            // AI notes: on (each page writes down its own person) and the language spoken (MeetNotes)
+            'notes' => MeetNotes::forClient($room),
         ];
     }
 }

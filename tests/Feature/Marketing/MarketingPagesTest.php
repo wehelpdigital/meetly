@@ -89,15 +89,16 @@ class MarketingPagesTest extends TestCase
 
     /**
      * Recordings are saved on the host's computer: no page may still promise AI
-     * transcripts or summaries, editing a copy on Meetly, or share pages. (AI clips
-     * came back in the video editor, working from the person's computer.)
+     * transcripts or summaries of recordings, editing a copy on Meetly, or share pages. (AI clips
+     * came back in the video editor, working from the person's computer, and AI notes of live
+     * meetings on 31 December 2026, made from what each browser writes down.)
      */
     #[DataProvider('pageRoutes')]
     public function test_no_page_promises_the_removed_recording_features(string $routeName): void
     {
         $text = strip_tags($this->get(route($routeName))->assertOk()->getContent());
 
-        $this->assertDoesNotMatchRegularExpression('/AI transcri|transcribe|AI summar|AI notes|highlight clips?|edit a copy|share pages?|share links?/i', $text);
+        $this->assertDoesNotMatchRegularExpression('/AI transcri|transcribe|AI summar|highlight clips?|edit a copy|share pages?|share links?/i', $text);
     }
 
     public function test_titles_are_different_on_every_page(): void
@@ -247,12 +248,22 @@ class MarketingPagesTest extends TestCase
     {
         $this->get(route('privacy'))
             ->assertOk()
-            ->assertSee('Last updated: 30 December 2026')
+            ->assertSee('Last updated: 31 December 2026')
             ->assertSee('id="ai-clips"', false)
             ->assertSee('the sound and the video stay there')
             ->assertSee('an AI app on their own computer (Ollama or LM Studio), which gets the words only')
             ->assertSee('A saved key is kept encrypted')
             ->assertSee('Anthropic and Google, only when you use AI clips');
+    }
+
+    public function test_the_privacy_policy_says_who_hears_what_people_say_while_ai_notes_are_on(): void
+    {
+        $this->get(route('privacy'))
+            ->assertOk()
+            ->assertSee('id="ai-notes"', false)
+            ->assertSee('Everyone in it is told, and anyone can leave themselves out')
+            ->assertSee('the browser maker\'s speech service (Google, Microsoft or Apple)', false)
+            ->assertSee('until the owner deletes them on the meeting\'s page', false);
     }
 
     public function test_the_refund_policy_covers_ai_credits_for_as_long_as_the_packs_last(): void

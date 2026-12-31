@@ -24,6 +24,7 @@
  *
  *   Meet.watch.active        am I watching now
  *   Meet.watch.picture()     a canvas of what I watch now (its video and what is drawn over it), or null
+ *   Meet.watch.media()       {video, over}: the video and the canvas drawn over it, for the mini window (meet-pip)
  *                            (also on an iPhone's playlist: the phone's own screenshot does it there)
  *   Meet.playOut(done)       (meet-core) the webinar ended at the server: true = wait, done() comes
  *                            once the rest has been seen
@@ -838,6 +839,9 @@
         if (Over.canvas && !Over.canvas.hidden) c.getContext('2d').drawImage(Over.canvas, 0, 0, c.width, c.height);
         return c;
     };
+
+    /** What the mini window draws (meet-pip.js): the video and what is drawn over it, or null. */
+    V.media = () => (video && video.videoWidth ? { video, over: Over.canvas } : null);
 
     /** The product under the pointer, in the stage's pixels, or null. */
     function overHit(e) {

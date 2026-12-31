@@ -15,6 +15,7 @@ use App\Models\MeetSignal;
 use App\Services\Crm\Crm;
 use App\Services\Crm\CrmTracker;
 use App\Services\Crm\GuestPass;
+use App\Services\Meet\MeetBreakouts;
 use App\Services\Meet\MeetIce;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetMeter;
@@ -74,7 +75,7 @@ class MeetApiController extends Controller
 
     private const ROOM_COLUMNS = ['id', 'usersId', 'code', 'title', 'description', 'mode', 'engine', 'settings',
         'sceneVersion', 'epochMs', 'status', 'sessionId', 'lockedAt', 'scheduledAt',
-        'lastActiveAt', 'delete_status', 'created_at', 'updated_at', 'boardOn', 'boardOpId', 'webinarKind', 'videoMediaId', 'videoSeconds'];
+        'lastActiveAt', 'delete_status', 'created_at', 'updated_at', 'boardOn', 'boardOpId', 'webinarKind', 'videoMediaId', 'videoSeconds', 'breakout', 'notesAt', 'notesLang'];
 
     private const SIGNAL_MAX = 65536;
 
@@ -455,7 +456,8 @@ class MeetApiController extends Controller
      */
     private function newMessages(MeetRoom $room, MeetParticipant $p, int $after): array
     {
-        $messages = MeetMessage::active()->with('media')->where('roomId', $room->id)->visibleTo((string) $p->peerId);
+        $messages = MeetMessage::active()->with('media')->where('roomId', $room->id)->visibleTo((string) $p->peerId)
+            ->inGroup(MeetBreakouts::chatGroup($room, $p)); // a breakout room's chat stays in that room
         if ($after > 0) {
             $messages = $messages->where('id', '>', $after)->orderBy('id')->limit(100)->get();
         } else {
@@ -576,6 +578,8 @@ class MeetApiController extends Controller
             'body' => $body,
             'kind' => 'chat',
             'uid' => $uid !== '' ? $uid : null,
+            // written in a breakout room: for that room (a private message is for its two people, wherever they are)
+            'grp' => $to ? null : MeetBreakouts::chatGroup($room, $p),
             'delete_status' => 'active',
         ]);
         if ($to) {
@@ -810,7 +814,7 @@ class MeetApiController extends Controller
                 return $this->fail('Unknown action.');
         }
 
-        return $this->ok(['room' => MeetRooms::state(MeetRoom::whereKey($room->id)->first(self::ROOM_COLUMNS))] + $extra);
+        return $this->ok(['room' => MeetRooms::state(MeetRoom::whereKey($room->id)->first(self::ROOM_COLUMNS), $p)] + $extra);
     }
 
     // ------------------------------------------------------------------

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Meet\MeetCertificatesController;
 use App\Http\Controllers\Meet\MeetCommentsController;
 use App\Http\Controllers\Meet\MeetingManageController;
+use App\Http\Controllers\Meet\MeetingNotesController;
 use App\Http\Controllers\Meet\MeetingPollsController;
 use App\Http\Controllers\Meet\MeetingsController;
 use App\Http\Controllers\Meet\MeetLiveController;
@@ -33,7 +34,8 @@ use Illuminate\Support\Facades\Route;
  *                                           a repeating one's dates (meetings.dates: skip one, or bring it back)
  *                                           and its certificates of attendance (meetings.certificates.*: who gets one, give one by
  *                                           hand or for a past session, print them all, send again, take one back),
- *                                           polls & Q&A (meetings.polls.*: drafts; meetings.export.polls|questions: CSV)
+ *                                           polls & Q&A (meetings.polls.*: drafts; meetings.export.polls|questions: CSV),
+ *                                           AI notes (meetings.notes.*: made in steps by the owner's AI, downloaded, deleted)
  *   webinars.*        GET|POST /webinars, PUT|DELETE /webinars/{room}: the same for the owner's webinars
  *
  *   room.register     GET|POST /m/{code}/register   a meeting's join form, then the room or "registered"
@@ -96,6 +98,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('/meetings/{room}/polls/{poll}', [MeetingPollsController::class, 'destroy'])->whereNumber('poll')->name('meetings.polls.destroy');
         Route::get('/meetings/{room}/polls.csv', [MeetingPollsController::class, 'exportPolls'])->name('meetings.export.polls');
         Route::get('/meetings/{room}/questions.csv', [MeetingPollsController::class, 'exportQuestions'])->name('meetings.export.questions');
+        // AI notes: made in steps by the owner's AI, downloaded as text, deleted
+        Route::post('/meetings/{room}/notes/{session}', [MeetingNotesController::class, 'make'])->whereNumber('session')->middleware('throttle:60,1')->name('meetings.notes.make');
+        Route::get('/meetings/{room}/notes/{session}.txt', [MeetingNotesController::class, 'download'])->whereNumber('session')->name('meetings.notes.download');
+        Route::delete('/meetings/{room}/notes/{session}', [MeetingNotesController::class, 'destroy'])->whereNumber('session')->name('meetings.notes.destroy');
     });
 });
 

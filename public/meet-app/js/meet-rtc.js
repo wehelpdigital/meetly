@@ -17,6 +17,9 @@
  *   Meet.rtc.peers           peerId -> Peer
  *   Meet.rtc.broadcast(msg)  to everyone's data channel (sound effects,
  *                            reactions, instant scene changes)
+ *   Meet.rtc.reconcileNow(), unpark()   breakout rooms changed (meet-breakout.js): connect to my room's
+ *                            people now, and let through the offers they sent while my page still had them
+ *                            in another room
  *   events: 'remote-streams' (peerId), 'peer-state' (peerId, state), 'dc' (msg, peerId)
  *
  * One of two engines (Meet.engines.p2p; a webinar's audience is on the other,
@@ -379,8 +382,11 @@
     }
     R.reset = resetPeer;
 
-    /** Someone on the other engine (their page has not switched yet, or already has): no connection with them. */
-    const elsewhere = (info) => !!(info && info.meta && info.meta.eng && info.meta.eng !== 'p2p');
+    /**
+     * Someone on the other engine (their page has not switched yet, or already has), or in another breakout
+     * room than me (meet-breakout.js): no connection with them.
+     */
+    const elsewhere = (info, id) => !!(info && info.meta && info.meta.eng && info.meta.eng !== 'p2p') || !!(Meet.apart && Meet.apart(id));
 
     /** Keeps one connection per person in the room (called after every poll). */
     function reconcile(people) {
@@ -388,7 +394,7 @@
         for (const [id, info] of people) {
             if (id === Meet.me.peerId) continue;
             const inst = info.meta && info.meta.inst;
-            if (elsewhere(info)) {
+            if (elsewhere(info, id)) {
                 const stale = R.peers.get(id);
                 if (stale) {
                     stale.close();
@@ -451,6 +457,12 @@
         const inst = s.data && s.data.n;
         // meant for an earlier page of mine (before a reload): not for this one
         if (s.data && s.data.t && s.data.t !== Meet.instance) return;
+        // from someone in another breakout room: kept a while, in case my page hears late that we are in the same one
+        if (Meet.apart && Meet.apart(s.from)) {
+            apartParked.push({ s, at: Date.now() });
+            if (apartParked.length > 300) apartParked = apartParked.slice(-300);
+            return;
+        }
         if (s.kind === 'sdp' && s.data && s.data.reset) {
             resetPeer(s.from, false); // their side got stuck: start this connection again
             return;
@@ -459,6 +471,16 @@
         p.onSignal(s);
     }
     Meet.on('signal', onSignal);
+    let apartParked = [];
+    /** Breakout rooms changed: the offers that came from people now in my room go through (20 seconds at most). */
+    R.unpark = function () {
+        const now = Date.now();
+        const ready = apartParked.filter((x) => now - x.at < 20000 && !(Meet.apart && Meet.apart(x.s.from)));
+        apartParked = apartParked.filter((x) => now - x.at < 20000 && Meet.apart && Meet.apart(x.s.from));
+        ready.forEach((x) => onSignal(x.s));
+    };
+    /** Connects and lets go now (breakout rooms changed), not at the next poll. */
+    R.reconcileNow = () => reconcile(Meet.people);
     Meet.on('local-tracks', (tracks) => R.peers.forEach((p) => p.updateLocal(tracks)));
     Meet.on('local-screens', (screens) => R.peers.forEach((p) => p.updateScreens(screens)));
     Meet.on('speaker-device', (id) => R.peers.forEach((p) => {

@@ -121,7 +121,7 @@ class MarketingController extends Controller
 
     public function privacy(): View
     {
-        return $this->legal('privacy', 'Privacy policy', '30 December 2026');
+        return $this->legal('privacy', 'Privacy policy', '31 December 2026');
     }
 
     public function terms(): View

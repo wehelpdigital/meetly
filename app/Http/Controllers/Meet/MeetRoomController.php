@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Meet;
 
 use App\Http\Controllers\Controller;
 use App\Models\MeetRoom;
+use App\Services\Ai\AiConnection;
 use App\Services\Cloud\CloudSave;
 use App\Services\Crm\GuestPass;
 use App\Services\Media\MediaStorage;
 use App\Services\Meet\MeetJoinForms;
+use App\Services\Meet\MeetNotes;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetSetup;
 use App\Services\Meet\MeetThemes;
@@ -120,6 +122,8 @@ class MeetRoomController extends Controller
                 'vote' => route('meet-api.vote'),
                 'ask' => route('meet-api.ask'),
                 'questions' => route('meet-api.questions'),
+                'breakout' => route('meet-api.breakout'),
+                'notes' => route('meet-api.notes'),
             ],
             'ticket' => $isOwner ? MeetRooms::ticket($room, (int) $user->id) : null,
             'isAdmin' => $isOwner,
@@ -141,6 +145,15 @@ class MeetRoomController extends Controller
             'bannedWords' => BannedWords::forUser($owner),
             'plan' => ['key' => $plan['key'], 'name' => $plan['name'], 'maxMeetingMinutes' => (int) $plan['maxMeetingMinutes']],
             'watermark' => MeetRooms::carriesMark($room),
+            // AI notes (meet-notes.js): hosts may turn them on when the owner's plan has the AI features; the
+            // languages people speak and what the notes are written in
+            'aiNotes' => [
+                'allowed' => (bool) $plan['aiClips'],
+                'speech' => MeetNotes::SPEECH,
+                'writeIn' => MeetNotes::WRITE_IN,
+                'perCredit' => MeetNotes::MINUTES_PER_CREDIT,
+                'local' => AiConnection::mode($owner) === AiConnection::LOCAL,
+            ],
             'segmenter' => [
                 'wasm' => 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
                 'model' => 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',

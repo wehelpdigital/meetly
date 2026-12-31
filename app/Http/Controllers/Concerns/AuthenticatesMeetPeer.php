@@ -27,7 +27,7 @@ trait AuthenticatesMeetPeer
         if (! $p || ! $p->checkSecret($secret)) {
             return [null, $this->fail('Join the meeting first.', 401)];
         }
-        $room = MeetRoom::whereKey($p->roomId)->first(['id', 'usersId', 'code', 'title', 'mode', 'settings', 'status', 'sessionId', 'delete_status']);
+        $room = MeetRoom::whereKey($p->roomId)->first(['id', 'usersId', 'code', 'title', 'mode', 'settings', 'status', 'sessionId', 'delete_status', 'breakout', 'notesAt', 'notesLang']);
         if (! $room || $room->delete_status !== 'active') {
             return [null, $this->fail('This meeting was removed.', 410)];
         }

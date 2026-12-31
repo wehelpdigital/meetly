@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Media\MediaStorage;
+use App\Services\Meet\MeetBreakouts;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\URL;
@@ -17,6 +18,10 @@ use Illuminate\Support\Str;
  *
  * A private message (toPeerId) reaches only its sender and that one person:
  * not the other hosts, not the webinar's feed, never the stage.
+ *
+ * Breakout rooms (App\Services\Meet\MeetBreakouts): grp is the room a message was
+ * written in while they were open, and only that room reads it; "*" is a host's
+ * message to every room (kind broadcast); null is the main room's.
  */
 class MeetMessage extends MeetModel
 {
@@ -25,7 +30,7 @@ class MeetMessage extends MeetModel
     /** How long a shared file's download link works (hours); every poll hands out a fresh one. */
     public const FILE_LINK_HOURS = 24;
 
-    protected $fillable = ['roomId', 'participantId', 'peerId', 'toPeerId', 'toName', 'name', 'body', 'kind', 'mediaId', 'uid', 'source', 'delete_status'];
+    protected $fillable = ['roomId', 'participantId', 'peerId', 'toPeerId', 'toName', 'name', 'body', 'kind', 'mediaId', 'uid', 'source', 'grp', 'delete_status'];
 
     protected function casts(): array
     {
@@ -36,6 +41,22 @@ class MeetMessage extends MeetModel
     public function scopeVisibleTo(Builder $query, string $peerId): Builder
     {
         return $query->where(fn (Builder $q) => $q->whereNull('toPeerId')->orWhere('toPeerId', $peerId)->orWhere('peerId', $peerId));
+    }
+
+    /**
+     * What someone in breakout room $group reads (null: the main room): that room's messages and the hosts'
+     * messages to every room; in a breakout room also the private ones (they are for their two people).
+     */
+    public function scopeInGroup(Builder $query, ?string $group): Builder
+    {
+        return $query->where(function (Builder $q) use ($group) {
+            $q->where('grp', MeetBreakouts::EVERY_ROOM);
+            if ($group === null) {
+                $q->orWhereNull('grp');
+            } else {
+                $q->orWhere('grp', $group)->orWhere(fn (Builder $q) => $q->whereNull('grp')->whereNotNull('toPeerId'));
+            }
+        });
     }
 
     /** The messages for everyone (no private ones). */

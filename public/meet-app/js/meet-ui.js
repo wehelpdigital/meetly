@@ -800,6 +800,10 @@
         $('mtTitle').textContent = room.title || C.title;
         show('mtLockBadge', !!room.locked);
         refreshLobby();
+        if (!!room.locked !== !!was.locked && entered) {
+            renderPeople();
+            if (Meet.isHost()) Meet.toast('info', room.locked ? 'The ' + (Meet.webinar ? 'webinar' : 'meeting') + ' is locked: nobody new can join until a host unlocks it.' : 'Unlocked: people can join again.');
+        }
         if (JSON.stringify(room.settings) !== JSON.stringify(was.settings)) {
             renderPeople();
             renderSfxMenu();
@@ -807,6 +811,16 @@
             fillChatTo();
         }
     });
+    // breakout rooms opened, closed or someone moved: the People list shows who is where
+    Meet.on('breakout', () => {
+        if (entered) renderPeople();
+    });
+    // a host unlocks from the badge too
+    $('mtLockBadge').onclick = async () => {
+        if (!Meet.isHost()) return;
+        if (!(await Meet.ask({ title: 'Unlock the ' + (Meet.webinar ? 'webinar' : 'meeting') + '?', body: 'People with the link can join again.', ok: 'Unlock' }))) return;
+        api('host', { action: 'unlock' }).then(() => Meet.pollSoon()).catch(() => null);
+    };
     Meet.on('offline', () => show('mtNetBadge', true));
     Meet.on('online', () => show('mtNetBadge', false));
     Meet.on('role', () => {
@@ -946,8 +960,27 @@
         if (tab === 'studio') renderStudio();
         if (tab === 'people' && Meet.webinar && Meet.isHost()) Meet.pollSoon(); // the audience's names
         setTimeout(fitStage, 0);
+        Meet.emit('side', tab); // the Rooms and Notes tabs draw themselves (meet-breakout, meet-notes)
+        const active = tab && document.querySelector('#mtTabs [data-tab="' + tab + '"]');
+        if (active) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
+    // more tabs than fit: the strip scrolls sideways (the mouse wheel too), with a fade on the side there is more
+    const tabStrip = $('mtTabs');
+    function tabFades() {
+        tabStrip.classList.toggle('mt-tabs-more', tabStrip.scrollWidth - tabStrip.clientWidth - tabStrip.scrollLeft > 2);
+        tabStrip.classList.toggle('mt-tabs-less', tabStrip.scrollLeft > 2);
+    }
+    tabStrip.addEventListener('scroll', tabFades, { passive: true });
+    tabStrip.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || tabStrip.scrollWidth <= tabStrip.clientWidth) return;
+        tabStrip.scrollLeft += e.deltaY;
+        e.preventDefault();
+    }, { passive: false });
+    if (window.ResizeObserver) new ResizeObserver(tabFades).observe(tabStrip);
+    new MutationObserver(tabFades).observe(tabStrip, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
     const toggleSide = (tab) => openSide(sideTab === tab ? null : tab);
+    Meet.openSide = openSide;
+    Meet.sideTab = () => sideTab;
 
     // leaving
     $('mtLeave').onclick = (e) => {
@@ -1251,6 +1284,7 @@
             const time = m.at ? new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
             const file = m.kind === 'file';
             const body = m.kind === 'chat' ? Meet.maskBanned(m.body) : m.body;
+            if (m.kind === 'broadcast') el.className += ' mt-msg-broadcast'; // a host's message to every breakout room
             // a comment from the live video on Facebook or YouTube (the host let them into the chat)
             const from = m.kind === 'social' ? ({ youtube: ['bxl-youtube', 'YouTube'], facebook: ['bxl-facebook-circle', 'Facebook'] })[m.source] || ['bx-broadcast', 'the live video'] : null;
             if (from) el.className += ' mt-msg-social mt-from-' + esc(m.source || 'live');
@@ -1264,7 +1298,7 @@
             el.innerHTML = '<div class="mt-msg-head">' + (from ? '<i class="bx ' + from[0] + '" title="On ' + from[1] + '"></i>' : '') + '<strong>' + esc(mine ? 'You' : m.name) + '</strong><span>' + esc(time) + '</span>'
                 + (Meet.isHost() && !file && !priv ? '<button type="button" class="mt-pin" title="Show this message on the stage" data-pin=\'' + esc(JSON.stringify({ name: m.name, body })) + '\'><i class="bx bx-pin"></i></button>' : '')
                 + (priv && !mine ? '<button type="button" class="mt-reply" data-chat-reply="' + esc(m.peerId) + '" data-name="' + esc(m.name) + '" title="Reply privately"><i class="bx bx-reply"></i>Reply</button>' : '')
-                + '</div>' + (priv ? '<div class="mt-msg-privtag">' + privTag + '</div>' : '') + (file ? fileCard(m) : '<div class="mt-msg-body' + (Meet.emoji && Meet.emoji.only(body, 3) ? ' mt-msg-big' : '') + '">' + linkify(body) + '</div>');
+                + '</div>' + (priv ? '<div class="mt-msg-privtag">' + privTag + '</div>' : '') + (m.kind === 'broadcast' ? '<div class="mt-msg-privtag"><span class="mt-msg-priv"><i class="bx bx-grid-alt"></i>To every room</span></div>' : '') + (file ? fileCard(m) : '<div class="mt-msg-body' + (Meet.emoji && Meet.emoji.only(body, 3) ? ' mt-msg-big' : '') + '">' + linkify(body) + '</div>');
         }
         list.appendChild(el);
         if (atBottom || mine) list.scrollTop = list.scrollHeight;
@@ -1482,6 +1516,7 @@
     let saveTimer = null, pendingScene = null, pendingV = 0;
     function editScene(fn) {
         if (!Meet.isHost()) return;
+        if (Meet.breakout && Meet.breakout.inRoom()) return; // a breakout room's stage is a plain grid: the scene is the main room's
         const sc = clean(S.scene);
         fn(sc);
         S.prune(sc);
@@ -1790,13 +1825,13 @@
         }
         const webinar = Meet.webinarPeople ? Meet.webinarPeople(people, personActions) : null; // Hosts · On stage · Raised hands · Audience
         if (webinar !== null) html += webinar;
-        else html += '<div class="mt-sec-title">In the meeting (' + people.length + ')' + (Meet.isHost() ? '<button class="btn btn-sm btn-outline-light ms-auto" type="button" data-host="muteAll"><i class="bx bx-microphone-off"></i> Mute all</button>' : '') + '</div>';
+        else html += '<div class="mt-sec-title">In the meeting (' + people.length + ')' + (Meet.isHost() ? '<button class="btn btn-sm btn-outline-light ms-auto" type="button" data-host="' + (Meet.room.locked ? 'unlock' : 'lock') + '" title="' + (Meet.room.locked ? 'Let people join again' : 'Nobody new can join until you unlock it') + '"><i class="bx ' + (Meet.room.locked ? 'bxs-lock-alt' : 'bx-lock-open-alt') + '"></i> ' + (Meet.room.locked ? 'Unlock' : 'Lock') + '</button><button class="btn btn-sm btn-outline-light" type="button" data-host="muteAll"><i class="bx bx-microphone-off"></i> Mute all</button>' : '') + '</div>';
         for (const p of webinar !== null ? [] : people) {
             const self = p.peerId === me;
             const meta = self ? Meet.meta() : p.meta || {};
             const roleBadge = p.role === 'host' ? '<span class="badge bg-primary">Host</span>' : p.role === 'cohost' ? '<span class="badge bg-info text-white">Co-host</span>' : '';
             const icons = (meta.hand ? '<span title="Hand raised">✋</span>' : '') + '<i class="bx ' + (meta.mic === false ? 'bx-microphone-off text-danger' : 'bx-microphone') + '"></i><i class="bx ' + (meta.cam === false ? 'bx-video-off text-danger' : 'bx-video') + '"></i>' + (meta.sharing ? '<i class="bx bx-desktop text-success" title="Sharing"></i>' : '') + (meta.sharing && meta.ctl ? '<i class="bx bx-pointer text-warning" title="' + esc((Meet.people.get(meta.ctl) || {}).name || 'Someone') + ' is controlling this screen"></i>' : '') + (meta.rec ? '<i class="bx bxs-circle text-danger" title="Recording"></i>' : '');
-            html += '<div class="mt-person"><span class="mt-ava" style="background:' + Meet.colorFor(p.peerId) + '">' + esc(Meet.initials(p.name)) + '</span><div class="mt-pname"><strong>' + esc(p.name) + (self ? ' (you)' : '') + ' ' + roleBadge + '</strong><small>' + esc(p.headline || '') + '</small></div><div class="mt-picons">' + icons + '</div>' + personActions(p, self) + '</div>';
+            html += '<div class="mt-person"><span class="mt-ava" style="background:' + Meet.colorFor(p.peerId) + '">' + esc(Meet.initials(p.name)) + '</span><div class="mt-pname"><strong>' + esc(p.name) + (self ? ' (you)' : '') + ' ' + roleBadge + (Meet.breakout ? Meet.breakout.badge(p.peerId) : '') + '</strong><small>' + esc(p.headline || '') + '</small></div><div class="mt-picons">' + icons + '</div>' + personActions(p, self) + '</div>';
         }
         if (Meet.isHost()) {
             const st = Meet.room.settings || {};

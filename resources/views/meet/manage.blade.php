@@ -2,7 +2,7 @@
      the join form builder (questions of every type, headings and text, phone, intro, thank-you link, a live preview),
      the e-mails (confirmation, reminders at preset or custom times, after the meeting: each in the host's own words with
      merge fields, a preview and a test to themself), certificates of attendance, the webhook and the files shared in its chat;
-     a repeating one's dates; a pre-recorded webinar's Auto-pilot (meet.partials.autopilot).
+     a repeating one's dates; a pre-recorded webinar's Auto-pilot (meet.partials.autopilot); AI notes of each run (meet.partials.manage-notes).
      The join form, contacts, e-mails, certificates and polls (a pre-recorded webinar: Auto-pilot) are also the steps of setting it up before it starts (MeetSetup):
      a bar on top of each (meet.partials.setup-steps), "Save & next", and the end under the last (meet.partials.setup-done).
      $frame (?frame=1&step=…): that step alone, in the window over the start screen (meet-ui.js). The page tells the window which step
@@ -15,7 +15,9 @@
     $what = $room->isWebinar() ? 'webinar' : 'meeting';
     $tabs = ['report' => ['Report', 'chart-column'], 'people' => ['People', 'users-round']]
         + ($repeat ? ['dates' => ['Dates', 'repeat']] : [])
-        + ['form' => ['Join form', 'clipboard-list'], 'crm' => ['Contacts', 'contact-round'], 'emails' => ['E-mails & reminders', 'mail'], 'certificates' => ['Certificates', 'award'], 'polls' => ['Polls & Q&A', 'vote'], 'share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
+        + ['form' => ['Join form', 'clipboard-list'], 'crm' => ['Contacts', 'contact-round'], 'emails' => ['E-mails & reminders', 'mail'], 'certificates' => ['Certificates', 'award'], 'polls' => ['Polls & Q&A', 'vote']]
+        + ($room->isRecordedWebinar() ? [] : ['notes' => ['AI notes', 'notebook-pen']])
+        + ['share' => ['Share & embed', 'code-xml'], 'webhook' => ['Webhook', 'webhook'], 'files' => ['Shared files', 'paperclip']];
     if ($autopilot !== null) {
         // where a live one has its polls: the last step of setting it up (MeetSetup)
         $at = array_search('certificates', array_keys($tabs), true) + 1;
@@ -816,6 +818,10 @@
             </section>
 
             @include('meet.partials.polls-tab')
+
+            @unless ($room->isRecordedWebinar())
+                @include('meet.partials.manage-notes')
+            @endunless
 
             {{-- Shared files --}}
             <section id="files" x-show="tab === 'files'" x-cloak class="scroll-mt-24">

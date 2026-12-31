@@ -46,6 +46,9 @@ use Illuminate\Support\Str;
  *
  * crm: whether the people who register or come in are kept in the owner's contacts, with which tags and fields
  * (App\Services\Crm\Crm; nothing set: they are, tagged with the room's title).
+ *
+ * A meeting's breakout rooms (JSON, App\Services\Meet\MeetBreakouts) are in breakout; notesAt (and notesLang, the
+ * language people speak) says a host has the AI notes on (App\Services\Meet\MeetNotes). The meeting's end clears both.
  */
 class MeetRoom extends MeetModel
 {
@@ -106,6 +109,7 @@ class MeetRoom extends MeetModel
             'engineAt' => 'datetime',
             'smallSince' => 'datetime',
             'lockedAt' => 'datetime',
+            'notesAt' => 'datetime',
             'scheduledAt' => 'datetime',
             'lastActiveAt' => 'datetime',
             'joinForm' => 'array',

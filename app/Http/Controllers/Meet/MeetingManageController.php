@@ -11,6 +11,8 @@ use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
 use App\Models\MeetSession;
 use App\Models\Product;
+use App\Services\Ai\AiConnection;
+use App\Services\Ai\AiCredits;
 use App\Services\Crm\Involvement;
 use App\Services\Crm\SessionTimeline;
 use App\Services\Meet\Autopilot;
@@ -110,6 +112,9 @@ class MeetingManageController extends Controller
             // one run along its timeline: the audience over time and each person's visits (?run= picks another)
             'runTimeline' => SessionTimeline::forRoom($model, $request->integer('run') ?: null),
             'polls' => $polls,
+            // AI notes: each run that had them on, what was said and the notes made from it (a paid plan's AI feature)
+            'notes' => $model->isRecordedWebinar() ? [] : MeetingNotesController::forPage($model),
+            'notesAi' => $this->notesAi($request),
             // setting it up before it starts: the join form, e-mails, certificates and polls, one step after another
             'setup' => $setup,
             'frame' => $frame,
@@ -117,6 +122,26 @@ class MeetingManageController extends Controller
 
         // only Meetly's own start screen may show a step in a window
         return $frame === null ? $page : $page->header('X-Frame-Options', 'SAMEORIGIN')->header('Content-Security-Policy', "frame-ancestors 'self'");
+    }
+
+    /**
+     * What the AI notes tab says about the owner's AI: allowed (a paid plan), which AI makes them, and the credits left.
+     *
+     * @return array{allowed: bool, local: bool, own: bool, unlimited: bool, left: int}
+     */
+    private function notesAi(Request $request): array
+    {
+        $user = $request->user();
+        $mode = AiConnection::mode($user);
+        $credits = app(AiCredits::class)->summary($user);
+
+        return [
+            'allowed' => (bool) $user->currentPlan()['aiClips'],
+            'local' => $mode === AiConnection::LOCAL,
+            'own' => $mode === AiConnection::OWN,
+            'unlimited' => (bool) $credits['unlimited'],
+            'left' => (int) $credits['left'],
+        ];
     }
 
     public function saveAutopilot(Request $request, int $room): JsonResponse

@@ -447,6 +447,9 @@ html.mt-setup-open, html.mt-setup-open body { overflow: hidden; }
 .mt-side-head { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 10px; border-bottom: 1px solid var(--mt-line); }
 .mt-tabs { flex: 1; flex-wrap: nowrap; overflow-x: auto; gap: 2px; scrollbar-width: none; }
 .mt-tabs::-webkit-scrollbar { display: none; }
+.mt-tabs.mt-tabs-more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 30px), transparent); }
+.mt-tabs.mt-tabs-less { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 30px), transparent); }
+.mt-tabs.mt-tabs-more.mt-tabs-less { -webkit-mask-image: linear-gradient(to right, transparent, #000 30px, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(to right, transparent, #000 30px, #000 calc(100% - 30px), transparent); }
 .mt-tabs .nav-link { color: var(--mt-sub); font-size: 13px; font-weight: 600; padding: 7px 10px; border-radius: 10px; white-space: nowrap; position: relative; background: none; border: 0; }
 .mt-tabs .nav-link:hover { color: #fff; }
 .mt-tabs .nav-link.active { background: rgba(var(--mt-accent-rgb), .22); color: #fff; }
@@ -816,3 +819,61 @@ button.mt-prod-main:hover b { text-decoration: underline; }
 /* the host's room switches, in groups */
 .mt-set-group + .mt-set-group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--mt-line); }
 .mt-set-title { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mt-sub); margin-bottom: 6px; }
+
+/* the lock badge is a button: a host unlocks from it */
+button.mt-badge { border: 0; font-family: inherit; cursor: pointer; }
+
+/* Breakout rooms (meet-breakout.js): the bar at the top, the Rooms tab */
+.mt-break { background: rgba(var(--mt-accent-rgb), .1); border-color: rgba(var(--mt-accent-rgb), .35); flex-wrap: wrap; }
+.mt-break > i { color: var(--mt-accent); }
+.mt-break .btn { padding: 4px 10px; font-size: 12.5px; border-radius: 9px; }
+.mt-bo-intro { color: var(--mt-sub); font-size: 13px; margin: 0 0 12px; }
+.mt-bo-count { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.mt-bo-count b { font-size: 20px; min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; }
+.mt-bo-how { display: grid; gap: 6px; }
+.mt-bo-opt { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--mt-line); cursor: pointer; }
+.mt-bo-opt:has(input:checked) { border-color: rgba(var(--mt-accent-rgb), .6); background: rgba(var(--mt-accent-rgb), .08); }
+.mt-bo-opt input { margin-top: 3px; accent-color: var(--mt-accent); }
+.mt-bo-opt span { display: grid; gap: 2px; }
+.mt-bo-opt small { color: var(--mt-sub); font-size: 12px; }
+.mt-bo-status { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(var(--mt-accent-rgb), .1); margin-bottom: 10px; font-size: 13px; }
+.mt-bo-status.is-closing { background: rgba(255, 92, 77, .14); }
+.mt-bo-status b { font-variant-numeric: tabular-nums; }
+.mt-bo-help { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 11px; background: rgba(255, 181, 71, .12); margin-bottom: 6px; font-size: 13px; }
+.mt-bo-help > i { color: var(--mt-warn); font-size: 17px; }
+.mt-bo-help span { flex: 1; min-width: 0; }
+.mt-bo-help .btn { padding: 4px 10px; font-size: 12px; }
+.mt-bo-rooms { display: grid; gap: 8px; }
+.mt-bo-room { border: 1px solid var(--mt-line); border-radius: 14px; padding: 8px; }
+.mt-bo-room.is-mine { border-color: rgba(var(--mt-accent-rgb), .55); }
+.mt-bo-main { background: rgba(255, 255, 255, .03); }
+.mt-bo-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.mt-bo-head > b, .mt-bo-head > input { flex: 1; min-width: 0; }
+.mt-bo-head .btn { padding: 4px 10px; font-size: 12px; }
+.mt-bo-here { font-size: 11.5px; font-weight: 700; color: var(--mt-accent); }
+.mt-bo-person { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.mt-bo-person .mt-ava { width: 26px; height: 26px; font-size: 11px; flex: none; }
+.mt-bo-name { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-bo-person .form-select { width: auto; max-width: 46%; }
+.mt-bo-empty { color: var(--mt-sub); font-size: 12.5px; padding: 4px 2px; }
+.mt-bo-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.mt-bo-say { display: flex; gap: 6px; }
+.mt-room-tag { background: rgba(255, 255, 255, .1); color: var(--mt-sub); font-weight: 600; }
+.mt-msg.mt-msg-broadcast { background: rgba(var(--mt-accent-rgb), .12); border-left: 3px solid var(--mt-accent); }
+.mt-msg-broadcast .mt-msg-priv { color: var(--mt-accent); }
+
+/* AI notes (meet-notes.js): the badge at the top, the Notes tab */
+.mt-notes-on { background: rgba(var(--mt-accent-rgb), .16); color: var(--mt-accent); }
+.mt-notes-on.is-out { background: rgba(255, 255, 255, .08); color: var(--mt-sub); }
+.mt-notes-status { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .05); margin-bottom: 12px; font-size: 13px; }
+.mt-notes-status.is-on { background: rgba(var(--mt-accent-rgb), .12); }
+.mt-notes-status.is-on > i { color: var(--mt-accent); }
+.mt-notes-hint { color: var(--mt-sub); font-size: 12px; margin: 8px 0 0; }
+.mt-notes-lines { max-height: 240px; overflow-y: auto; border: 1px solid var(--mt-line); border-radius: 12px; padding: 6px 8px; display: grid; gap: 4px; font-size: 12.5px; }
+.mt-notes-line span { color: var(--mt-sub); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.mt-notes-empty { color: var(--mt-sub); font-size: 12.5px; padding: 4px 2px; }
+.mt-notes-made { margin-top: 12px; border: 1px solid var(--mt-line); border-radius: 14px; padding: 10px 12px; font-size: 13px; }
+.mt-notes-made h5 { font-size: 15px; font-weight: 700; margin: 0 0 6px; }
+.mt-notes-made h6 { font-size: 12.5px; font-weight: 700; margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .03em; color: var(--mt-sub); }
+.mt-notes-made p { margin: 0; }
+.mt-notes-made ul { margin: 0; padding-left: 18px; }
