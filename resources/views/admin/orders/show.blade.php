@@ -1,7 +1,7 @@
 @php
     use App\Support\Plans;
     use Illuminate\Support\Carbon;
-    $colors = ['review' => 'amber', 'pending' => 'brand', 'paid' => 'success', 'rejected' => 'red'];
+    $colors = ['review' => 'amber', 'pending' => 'brand', 'paid' => 'success', 'rejected' => 'red', 'refunded' => 'gray'];
     $verdictLabels = ['pass' => 'Every check passed', 'fail' => 'Something does not match', 'unsure' => 'Could not confirm everything', 'error' => 'Could not read it', 'skipped' => 'Not checked by the AI', 'running' => 'Checking…'];
     $verdictTones = ['pass' => 'bg-brand-50 text-brand-900 ring-brand-200', 'fail' => 'bg-red-50 text-red-900 ring-red-200'];
     $when = fn ($value) => $value ? Carbon::parse($value)->format('M j, Y g:i A') : '—';

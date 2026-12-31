@@ -28,6 +28,9 @@ use Illuminate\Support\Facades\DB;
  *   team accounts bought ("team")          team accounts run that many months longer (Teams::extend)
  *   storage bought                         one storage pack (StorageBoosts)
  *   credits (retired, paid late)           webinar time of the same value
+ *
+ * A payment DS AXIS marks refunded is handled once (payments.refunded_at) and stays refunded: team accounts it gave
+ * are taken back by themselves (Teams::shorten); what other items gave is taken back in DS AXIS by hand.
  */
 class Subscriptions
 {
@@ -38,6 +41,9 @@ class Subscriptions
         $type = in_array($item['type'] ?? 'plan', ['hours', 'ai', 'team', 'storage', 'credits'], true) ? (string) $item['type'] : 'plan';
 
         $payment = Payment::firstOrNew(['token' => (string) $data['token']]);
+        if ($payment->exists && $payment->status === 'refunded') {
+            return $payment;   // final: an older event delivered late never makes it paid again
+        }
         $payment->fill([
             'user_id' => $payment->user_id ?: $user->id,
             'item_type' => $type,
@@ -71,6 +77,9 @@ class Subscriptions
         if ($payment->status === 'paid' && ! $payment->applied_at) {
             $this->apply($payment);
         }
+        if ($payment->status === 'refunded' && ! $payment->refunded_at) {
+            $this->refunded($payment);
+        }
 
         return $payment->fresh();
     }
@@ -99,6 +108,25 @@ class Subscriptions
             };
 
             $locked->forceFill(['applied_at' => now()])->save();
+        });
+    }
+
+    /** A refunded payment, once: the team accounts it gave are taken back. */
+    public function refunded(Payment $payment): void
+    {
+        DB::transaction(function () use ($payment) {
+            $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
+            if (! $locked || $locked->refunded_at || $locked->status !== 'refunded') {
+                return;
+            }
+            if ($locked->applied_at && $locked->item_type === 'team') {
+                $user = User::query()->whereKey($locked->user_id)->lockForUpdate()->first();
+                if ($user) {
+                    app(Teams::class)->shorten($user, max(1, (int) $locked->months));
+                }
+            }
+
+            $locked->forceFill(['refunded_at' => now()])->save();
         });
     }
 

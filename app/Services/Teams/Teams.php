@@ -93,6 +93,20 @@ final class Teams
         $this->forOwner($owner);
     }
 
+    /**
+     * A refunded "team" item: team accounts run $months less. They end now at the latest (members go back to their
+     * own accounts on their next page); an end already past stays where it was.
+     */
+    public function shorten(User $owner, int $months): void
+    {
+        if (! $owner->team_ends_at) {
+            return;
+        }
+        $ends = CarbonImmutable::instance($owner->team_ends_at);
+        $floor = $ends->min(CarbonImmutable::now());
+        $owner->forceFill(['team_ends_at' => $ends->subMonthsNoOverflow(max(1, $months))->max($floor)])->save();
+    }
+
     public function isRunning(User $owner): bool
     {
         return ! $owner->isSuspended() && $owner->team_ends_at?->isFuture() === true;

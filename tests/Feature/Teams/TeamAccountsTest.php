@@ -104,6 +104,72 @@ class TeamAccountsTest extends TestCase
         $this->assertSame('Cruz Dental', $owner->fresh()->team->name);
     }
 
+    public function test_a_refund_from_axis_ends_the_team_accounts_it_paid_for(): void
+    {
+        $this->linkAxis();
+        Http::fake();
+        $this->freezeSecond();
+        [$team, $membership, $member] = $this->teamWithMember();
+        $owner = $team->owner;
+        $owner->forceFill(['team_ends_at' => null])->save();
+        $this->meetRoom($owner, ['title' => 'Clinic huddle']);
+        $paid = $this->axisPayment($owner, ['status' => 'paid', 'paidAt' => now()->toIso8601String(), 'item' => ['type' => 'team', 'months' => 1], 'title' => 'LemonJuice team accounts — 1 month', 'amount' => 349]);
+
+        $this->axisPost('/api/axis/v1/events', ['id' => 'evt_paid', 'type' => 'payment.updated', 'data' => $paid])->assertOk();
+        $this->inTeam($member, $membership)->get(route('meetings.index'))->assertOk()->assertSee('Clinic huddle');
+
+        $this->axisPost('/api/axis/v1/events', ['id' => 'evt_refund', 'type' => 'payment.updated', 'data' => ['status' => 'refunded', 'note' => 'Sent back to your GCash.'] + $paid])->assertOk();
+
+        $payment = Payment::sole();
+        $this->assertSame(['refunded', 'Refunded'], [$payment->status, $payment->statusLabel()]);
+        $this->assertTrue($payment->refunded_at->equalTo(now()));
+        $this->assertTrue($owner->fresh()->team_ends_at->equalTo(now()));
+        $this->inTeam($member, $membership)->get(route('meetings.index'))->assertOk()->assertDontSee('Clinic huddle')
+            ->assertSee('You’re back in your own account');
+
+        // the paid event delivered again late never gives the month back
+        $this->axisPost('/api/axis/v1/events', ['id' => 'evt_paid_late', 'type' => 'payment.updated', 'data' => $paid])->assertOk();
+        $this->assertSame('refunded', $payment->fresh()->status);
+        $this->assertTrue($owner->fresh()->team_ends_at->equalTo(now()));
+    }
+
+    public function test_a_refund_takes_back_only_its_own_months(): void
+    {
+        $this->freezeSecond();
+        $owner = User::factory()->create();
+        $subscriptions = app(Subscriptions::class);
+        $month = $this->axisPayment($owner, ['status' => 'paid', 'paidAt' => now()->toIso8601String(), 'item' => ['type' => 'team', 'months' => 1]]);
+        $year = $this->axisPayment($owner, ['token' => 'tok'.str_repeat('B', 29), 'status' => 'paid', 'paidAt' => now()->toIso8601String(), 'item' => ['type' => 'team', 'months' => 12]]);
+        $subscriptions->sync($owner, $month);
+        $subscriptions->sync($owner, $year);
+
+        $subscriptions->sync($owner, ['status' => 'refunded'] + $month);
+        $subscriptions->sync($owner, ['status' => 'refunded'] + $month);   // told twice, taken once
+
+        $this->assertTrue($owner->fresh()->team_ends_at->equalTo(now()->addMonthNoOverflow()->addMonthsNoOverflow(12)->subMonthNoOverflow()));
+        $this->assertTrue(app(Teams::class)->isRunning($owner->fresh()));
+    }
+
+    public function test_a_refund_takes_back_nothing_it_did_not_give(): void
+    {
+        $this->freezeSecond();
+        $owner = User::factory()->create(['team_ends_at' => now()->addMonth()]);
+        $subscriptions = app(Subscriptions::class);
+
+        // never paid, so never applied
+        $subscriptions->sync($owner, $this->axisPayment($owner, ['status' => 'refunded', 'item' => ['type' => 'team', 'months' => 1]]));
+        // a plan is taken back by hand in DS AXIS
+        $starter = $this->axisPayment($owner, ['token' => 'tok'.str_repeat('C', 29), 'status' => 'paid', 'paidAt' => now()->toIso8601String()]);
+        $subscriptions->sync($owner, $starter);
+        $plan = $subscriptions->sync($owner, ['status' => 'refunded'] + $starter);
+
+        $this->assertTrue($owner->fresh()->team_ends_at->equalTo(now()->addMonth()));
+        $this->assertSame('starter', $owner->fresh()->planKey());
+        $this->assertTrue($owner->fresh()->plan_ends_at->equalTo(now()->addMonthNoOverflow()));
+        $this->assertSame('refunded', $plan->status);
+        $this->assertNotNull($plan->refunded_at);
+    }
+
     public function test_other_lengths_are_refused(): void
     {
         $this->linkAxis();

@@ -97,6 +97,20 @@
                 </x-ui.card>
             </template>
 
+            {{-- Refunded --}}
+            <template x-if="status === 'refunded'">
+                <x-ui.card>
+                    <div class="flex items-start gap-4">
+                        <div class="grid size-12 shrink-0 place-items-center rounded-2xl bg-ink-100 text-ink-700"><x-lucide-undo-2 class="size-6" /></div>
+                        <div>
+                            <h2 class="text-lg font-bold text-ink-900">This payment was refunded</h2>
+                            <p class="mt-1 text-sm text-ink-600" x-show="data.note" x-text="data.note"></p>
+                            <p class="mt-1 text-sm text-ink-600">The money goes back the way you paid. Questions? <a href="{{ route('support.index') }}" class="font-semibold text-brand-700 hover:underline">Message support</a>.</p>
+                        </div>
+                    </div>
+                </x-ui.card>
+            </template>
+
             {{-- Closed: rejected / cancelled / expired --}}
             <template x-if="['rejected', 'cancelled', 'expired'].includes(status)">
                 <x-ui.card>
@@ -368,7 +382,7 @@
                 },
                 schedule() {
                     clearTimeout(this.timer);
-                    if (['rejected', 'cancelled', 'expired'].includes(this.status) || (this.status === 'paid' && this.applied)) return;
+                    if (['rejected', 'cancelled', 'expired', 'refunded'].includes(this.status) || (this.status === 'paid' && this.applied)) return;
                     const wait = this.status === 'review' || (this.status === 'paid' && !this.applied) ? 5000 : 15000;
                     this.timer = setTimeout(() => this.poll(), wait);
                 },

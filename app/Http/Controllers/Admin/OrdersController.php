@@ -31,6 +31,7 @@ class OrdersController extends Controller
         'rejected' => 'Rejected',
         'cancelled' => 'Cancelled',
         'expired' => 'Expired',
+        'refunded' => 'Refunded',
     ];
 
     public function __construct(private MotherAdmin $mother, private AdminAudit $audit) {}

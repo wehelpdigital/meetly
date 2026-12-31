@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Meetly's copy of a checkout made in DS AXIS. DS AXIS owns the money and the
- * status; `applied_at` records that what a paid payment bought was given.
+ * status; `applied_at` records that what a paid payment bought was given, and
+ * `refunded_at` that a refund (status refunded) was handled here.
  * item_type: plan | hours (webinar time) | ai (AI credits) | team (team accounts, months) | storage | credits (retired).
  */
 class Payment extends Model
@@ -19,7 +20,7 @@ class Payment extends Model
 
     protected $fillable = [
         'user_id', 'token', 'item_type', 'plan', 'months', 'packs', 'hours', 'credits', 'storage_pack', 'storage_mb', 'title', 'amount', 'currency', 'status',
-        'method', 'reference', 'note', 'data', 'paid_at', 'applied_at',
+        'method', 'reference', 'note', 'data', 'paid_at', 'applied_at', 'refunded_at',
     ];
 
     protected function casts(): array
@@ -34,6 +35,7 @@ class Payment extends Model
             'data' => 'array',
             'paid_at' => 'datetime',
             'applied_at' => 'datetime',
+            'refunded_at' => 'datetime',
         ];
     }
 
@@ -78,6 +80,7 @@ class Payment extends Model
             'rejected' => 'Not accepted',
             'cancelled' => 'Cancelled',
             'expired' => 'Expired',
+            'refunded' => 'Refunded',
             default => ucfirst((string) $this->status),
         };
     }
