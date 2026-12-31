@@ -38,6 +38,9 @@
             ['Screen share, slides, chat, reactions, waiting room', fn ($p) => $check],
             ['Whiteboard and file sharing in the chat', fn ($p) => $check],
             ['Control a shared screen, once its owner allows it', fn ($p) => $check],
+            ['Breakout rooms: up to ' . \App\Services\Meet\MeetBreakouts::MAX_ROOMS . ' smaller rooms', fn ($p) => $p['maxParticipants'] > 2 ? $check : '<span class="text-ink-400" role="img" aria-label="Not included">—</span>'],
+            ['AI meeting notes: summary, decisions and action items', fn ($p) => ! empty($p['aiClips']) ? 'With AI credits' : '<span class="text-ink-400" role="img" aria-label="Not included">—</span>'],
+            ['Mini window on top of other apps, and one-click lock', fn ($p) => $check],
         ],
         'Webinars' => [
             ['Webinars with a stage, raised hands and audience chat', fn ($p) => $check],
@@ -67,6 +70,7 @@
             ['Who registered and joined, with CSV export', fn ($p) => $check],
             ['Webhooks to Zapier, Make or your app', fn ($p) => $check],
             ['Booking pages, in each visitor’s time zone', fn ($p) => $check],
+            ...(\App\Services\Calendar\CalendarLinks::app() ? [['Booking pages check your Google Calendar and add each booking to it', fn ($p) => $check]] : []),
         ],
         'Contacts & customer analytics' => [
             ['Contacts saved from join forms, bookings and meetings', fn ($p) => $check],
@@ -75,6 +79,9 @@
             ['Contacts import and export as CSV', fn ($p) => $check],
             ['Customer analytics', $paidOnly],
         ],
+        ...(\App\Support\TeamPack::pricing()['enabled'] ? ['Teams' => [
+            ['Team accounts: up to ' . \App\Support\TeamPack::seatsLabel() . ' in your account, each with what you allow', fn ($p) => 'Add-on: ' . \App\Support\TeamPack::offer()],
+        ]] : []),
     ];
 @endphp
 <x-layouts.marketing

@@ -8,6 +8,7 @@
     $smallestPack = collect($storagePacks)->sortBy('mb')->first();
     $everyPlan = 'Every plan';
     $onStarter = $starter['name'] . ' plan';
+    $teamPack = \App\Support\TeamPack::pricing();
 @endphp
 <x-layouts.marketing
     title="Features: Studio, Going Live, Video Editor · LemonJuice.io"
@@ -17,12 +18,12 @@
 
     <x-marketing.page-hero crumb="Features" eyebrow="Features"
         title="Everything you can create, <span class='text-zest'>in one place</span>"
-        lead="LemonJuice covers the whole show: the invite and the join form, the live call with a studio, going live, selling on screen, and the video you post after. Watch each part at work below. Nearly all of it is on every plan, {{ $free['name'] }} included; live streaming, products on screen, AI clips, pre-recorded webinars and customer analytics come with {{ $starter['name'] }}.">
+        lead="LemonJuice covers the whole show: the invite and the join form, the live call with a studio, going live, selling on screen, and the video you post after. Watch each part at work below. Nearly all of it is on every plan, {{ $free['name'] }} included; live streaming, products on screen, AI clips and notes, breakout rooms, pre-recorded webinars and customer analytics come with {{ $starter['name'] }}.">
         <a href="{{ route('register') }}" class="btn btn-lg btn-primary">Start free <x-lucide-arrow-right class="size-5" /></a>
         <a href="{{ route('compare') }}" class="btn btn-lg btn-light"><x-lucide-scale class="size-5 text-brand-600" /> Compare with other apps</a>
         <x-slot:below>
             <nav aria-label="On this page" class="mx-auto mt-12 flex max-w-5xl flex-wrap justify-center gap-2">
-                @foreach (['studio' => 'Live Studio', 'bumpers' => 'Bumpers', 'streaming' => 'Live streaming', 'products' => 'Sell on screen', 'editor' => 'Video editor', 'ai-clips' => 'AI clips', 'converter' => 'Video converter', 'sound-editor' => 'Sound editor', 'decks' => 'Slides', 'polls' => 'Polls & Q&A', 'webinars' => 'Webinars', 'join-forms' => 'Join forms', 'attendance' => 'Attendance & certificates', 'webhooks' => 'Webhooks', 'contacts' => 'Contacts (CRM)', 'analytics' => 'Customer analytics', 'bookings' => 'Booking pages', 'recording' => 'Recording', 'meetings' => 'HD meetings', 'remote' => 'Remote control', 'branding' => 'Your brand', 'devices' => 'Any device', 'looks' => 'Light & dark'] as $id => $label)
+                @foreach (array_filter(['studio' => 'Live Studio', 'bumpers' => 'Bumpers', 'streaming' => 'Live streaming', 'products' => 'Sell on screen', 'editor' => 'Video editor', 'ai-clips' => 'AI clips', 'converter' => 'Video converter', 'sound-editor' => 'Sound editor', 'decks' => 'Slides', 'polls' => 'Polls & Q&A', 'webinars' => 'Webinars', 'join-forms' => 'Join forms', 'attendance' => 'Attendance & certificates', 'webhooks' => 'Webhooks', 'contacts' => 'Contacts (CRM)', 'analytics' => 'Customer analytics', 'bookings' => 'Booking pages', 'recording' => 'Recording', 'meetings' => 'HD meetings', 'collab' => 'Breakout rooms & AI notes', 'remote' => 'Remote control', 'branding' => 'Your brand', 'teams' => 'Team accounts', 'devices' => 'Any device', 'looks' => 'Light & dark'], fn ($label, $id) => $id !== 'teams' || $teamPack['enabled'], ARRAY_FILTER_USE_BOTH) as $id => $label)
                     <a href="#{{ $id }}" class="rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:text-ink-950 hover:ring-lemon-300">{{ $label }}</a>
                 @endforeach
             </nav>
@@ -320,7 +321,7 @@
                 lead="Share one link. Clients see your free times in their own time zone and pick one; LemonJuice makes the meeting and puts it on your list in Philippine time. No more “is that your 3 PM or mine?”"
                 :points="[
                     'Your weekly hours, breaks between calls, notice time and how far ahead people can book',
-                    'No double bookings: taken times and your other meetings are skipped',
+                    \App\Services\Calendar\CalendarLinks::app() ? 'No double bookings: taken times, your other meetings and the busy times in your Google Calendar are skipped, and each booking is added to it' : 'No double bookings: taken times and your other meetings are skipped',
                     'Your brand on the page, your questions on the form',
                     'Confirmation and reminder e-mails for both of you, each in their own time',
                 ]"
@@ -390,7 +391,7 @@
                         ['message-square', 'Chat', 'Send links and notes, and pin a message on the stage.'],
                         ['smile', 'Reactions', 'Quick reactions float across the stage for everyone.'],
                         ['presentation', 'Present slides', 'Show a LemonJuice deck, or PowerPoint, Keynote and Google Slides, on the stage. Anyone can expand a shared screen or deck to fill their own screen.'],
-                        ['door-open', 'Lobby', 'Guests wait until you let them in.'],
+                        ['door-open', 'Lobby & lock', 'Guests wait until you let them in, and one click locks the meeting so nobody new can join.'],
                         ['users', 'Up to ' . $standardMax . ' people', 'Everyone sees and hears everyone. ' . $free['name'] . ' is for 1-on-1 meetings, ' . Plans::monthlyLabel($free['monthlyMinutes']) . '; ' . $starter['name'] . ' holds ' . $starter['maxParticipants'] . ', with no monthly limit.'],
                     ] as [$icon, $title, $text])
                         <li class="flex gap-3">
@@ -407,13 +408,16 @@
     <section id="collab" class="bg-ink-50/70 py-16 sm:py-24" aria-labelledby="collab-title">
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Work together" id="collab-title"
-                title="Draw, show and hand over files without leaving the call"
-                lead="The things you reach for in every working session are built in, on every plan, Free included." />
+                title="Draw, split into groups and keep notes without leaving the call"
+                lead="The things you reach for in every working session are built in. The whiteboard, screen sharing, files and the mini window are on every plan, {{ $free['name'] }} included; breakout rooms and AI notes come with {{ $starter['name'] }}." />
             <ul class="reveal-group mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-5 md:grid-cols-3">
                 @foreach ([
                     ['pen-line', 'Whiteboard', 'Open a shared board on the stage. Draw and highlight in colour, erase and undo, and save the board as a picture. Everyone sees each stroke as it happens, and you decide whether guests can draw.'],
                     ['monitor-up', 'Screen sharing', 'Share a tab with its sound, a window or your whole screen. Hosts choose whether guests may share too, and anyone can be let in to control a shared screen.'],
                     ['paperclip', 'File sharing', 'Send a PDF, a deck or a photo in the chat, up to 25 MB. Files are kept with the meeting, so you can download or delete them later.'],
+                    ['split', 'Breakout rooms', 'Split the meeting into up to ' . \App\Services\Meet\MeetBreakouts::MAX_ROOMS . ' smaller rooms: shared out at random, picked by you, or chosen by each person. Set a timer, write to every room at once, see who asks for help, and bring everyone back in one click.'],
+                    ['notebook-pen', 'AI notes', 'Turn on notes and what people say is written down as they talk. After the meeting, the AI writes a summary, the decisions, the things to do and the open questions, kept on the meeting’s page. 1 AI credit for every 10 minutes.'],
+                    ['picture-in-picture-2', 'Mini window', 'Keep the meeting in a small window on top of your other tabs and apps, so you still see who is talking. In Chrome and Edge it has buttons for your microphone, camera and hand, and opens by itself when you leave the tab.'],
                 ] as [$icon, $title, $text])
                     <li class="rounded-3xl bg-white p-7 shadow-soft ring-1 ring-ink-100">
                         <span class="grid size-11 place-items-center rounded-2xl bg-lemon-100 text-ink-900 ring-1 ring-lemon-200"><x-dynamic-component :component="'lucide-' . $icon" class="size-5" /></span>
@@ -517,6 +521,36 @@
             </div>
         </div>
     </section>
+
+    {{-- Team accounts --}}
+    @if ($teamPack['enabled'])
+    <section id="teams" class="scroll-mt-20 bg-lemon-50/60 py-16 sm:py-24" aria-labelledby="teams-title">
+        <div class="container-page grid grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-16">
+            <div>
+                <p class="eyebrow"><x-lucide-users-round class="size-3.5" /> Team accounts</p>
+                <h2 id="teams-title" class="mt-4 text-3xl heading-display text-balance text-ink-900 sm:text-4xl">Your whole team in one account, <span class="text-zest">each with their own login</span></h2>
+                <p class="mt-4 text-lg leading-8 text-ink-600">Invite the people you work with by e-mail. They log in as themselves and work in your account: they run your meetings and webinars with their own name, and see the contacts, recordings and the rest you allow. {{ \App\Support\TeamPack::offer() }} for up to {{ \App\Support\TeamPack::seatsLabel() }}, on top of any plan.</p>
+                <ul class="mt-6 space-y-3 text-ink-700">
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-brand-600" /> Tick what each person can open: meetings and webinars, bookings, contacts, recordings, video tools, decks, products, certificates</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-brand-600" /> Billing, settings and the team stay yours alone</li>
+                    <li class="flex gap-3"><x-lucide-check class="mt-0.5 size-5 shrink-0 text-brand-600" /> Someone in several teams picks where to work after logging in, and switches from the menu</li>
+                </ul>
+            </div>
+            <div class="mx-auto w-full max-w-sm rounded-3xl bg-white p-5 shadow-lift ring-1 ring-ink-100" aria-hidden="true">
+                <p class="px-1 text-xs font-bold tracking-wide text-ink-500 uppercase">Work in</p>
+                <div class="mt-3 space-y-2">
+                    @foreach ([['MR', 'Your own account', 'Mika Ramos', false], ['BC', 'Bayanihan Clinic', 'Meetings, contacts, recordings', true], ['LT', 'Luna Tutors', 'Meetings and webinars, bookings', false]] as [$initials, $name, $hint, $here])
+                        <div @class(['flex items-center gap-3 rounded-2xl p-3', 'bg-lemon-50 ring-1 ring-lemon-300' => $here])>
+                            <span @class(['grid size-10 shrink-0 place-items-center rounded-xl text-sm font-extrabold', 'bg-lemon-300 text-ink-950' => $loop->first, 'bg-ink-900 text-lemon-300' => ! $loop->first])>{{ $initials }}</span>
+                            <span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-ink-900">{{ $name }}</span><span class="block truncate text-xs text-ink-500">{{ $hint }}</span></span>
+                            @if ($here)<x-lucide-check class="size-4 text-ink-900" />@endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    </section>
+    @endif
 
     {{-- Devices & repeating meetings --}}
     <section class="py-16 sm:py-24">

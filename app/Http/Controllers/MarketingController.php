@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\SupportTicket;
+use App\Services\Calendar\CalendarLinks;
 use App\Services\Cloud\CloudSave;
 use App\Services\Meet\WebinarStage;
 use App\Services\Usage\StorageBoosts;
 use App\Support\Currency;
 use App\Support\Plans;
+use App\Support\TeamPack;
 use App\Support\WebinarTime;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
@@ -189,7 +191,7 @@ class MarketingController extends Controller
             'url' => route('home'),
             'image' => asset('brand/og-image.png'),
             'description' => 'Don’t create just a meeting. Create everything. LemonJuice is a meeting and webinar app for the Philippines with a live studio that replaces OBS, browser recording saved on your own computer, live streaming, selling on screen, a video editor with AI clips, a sound editor, and contacts with customer analytics. Prices in '.Currency::words().'.',
-            'featureList' => [
+            'featureList' => array_values(array_filter([
                 'HD video meetings in the browser',
                 'Webinars with a stage, raised hands and audience chat',
                 'Webinars for up to '.$webinar['maxPeople'].' people on any plan, with webinar time bought only when you need it',
@@ -201,6 +203,10 @@ class MarketingController extends Controller
                 'Lower thirds, banners, soundboard, music, falling effects, Philippine occasion packs, hot-seat timer',
                 'Screen sharing, slides, whiteboard, chat, file sharing, reactions and a waiting room',
                 'Remote control of a shared screen, once the person sharing allows it (Windows)',
+                'Breakout rooms: split a meeting into up to 10 smaller rooms and bring everyone back',
+                'AI meeting notes: a summary, decisions and action items after each meeting',
+                'A mini window that keeps the meeting on top while you work in other tabs',
+                'One-click lock that stops anyone new from joining',
                 'Recording in the browser, exactly as everyone sees it, saved as an MP4 on your computer',
                 'A video editor in the browser: cut, titles, music, filters and layers, saved back to your computer',
                 'AI clips that pick the best moments of a video for Reels, Shorts and TikTok',
@@ -210,12 +216,14 @@ class MarketingController extends Controller
                 'Certificates of attendance sent by themselves after each session',
                 'Your brand on join pages, join forms, e-mail reminders, attendance export and webhooks',
                 'Booking pages that create meetings, in each visitor\'s time zone',
+                CalendarLinks::app() ? 'Booking pages that check your Google Calendar and add each booking to it' : null,
+                TeamPack::pricing()['enabled'] ? 'Team accounts: people you work with use your account, each with only the parts you allow' : null,
                 'A video converter in the browser that makes videos smaller or changes their format',
                 'A sound editor: record, cut and add effects, then play the sounds in meetings and videos',
                 'Contacts saved by themselves from join forms, bookings and meetings, tagged by meeting, with each person\'s timeline',
                 'Customer analytics: an engagement score for each person, and who came back, stayed and clicked',
                 'Light and dark mode',
-            ],
+            ])),
             'publisher' => ['@id' => url('/').'#organization'],
             'offers' => $offers,
         ];
@@ -353,6 +361,10 @@ class MarketingController extends Controller
                 'q' => 'How much storage do I get?',
                 'a' => $free['name'].' has '.Plans::storageLabel($free['storageMb']).' and '.$starter['name'].' '.Plans::storageLabel($starter['storageMb']).', for the pictures, videos, music, logos and slides in your Studio library and the files shared in your meetings. Recordings do not count: they are saved on your own computer.'.$this->storagePacksSentence(),
             ],
+            ...(TeamPack::pricing()['enabled'] ? [[
+                'q' => 'Can my team work in one account?',
+                'a' => 'Yes, with team accounts: '.TeamPack::offer().' on top of any plan, for a month or a year. Up to '.TeamPack::seatsLabel().' work in your account with their own logins, and you choose what each one can open: meetings and webinars, bookings, contacts, recordings and the rest. Billing and settings stay yours. Someone in more than one team picks where to work after logging in, and switches from the menu.',
+            ]] : []),
             [
                 'q' => 'Does my plan renew automatically?',
                 'a' => 'No. You pay for one month or one year. When it ends, your account goes back to Free, so you are never charged by surprise. Renew any time from Billing.',

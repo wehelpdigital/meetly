@@ -14,7 +14,8 @@
         <ul>
             <li>You pay once for one month or one year with GCash or PayPal. Nothing renews automatically. When your plan ends, your account goes back to the Free plan.</li>
             <li>Webinar time, for webinars with more people than your plan holds, is bought separately on any plan and lasts {{ WebinarTime::validityLabel() }}.</li>
-            <li>AI credits pay for the AI features in the video editor. Plans with those features come with AI credits each month, and you can buy more in packs that last {{ AiCreditPack::validityLabel() }}. Using your own AI key, or the AI app on your own computer, uses no AI credits.</li>
+            <li>AI credits pay for the AI features in the video editor and for AI meeting notes. Plans with those features come with AI credits each month, and you can buy more in packs that last {{ AiCreditPack::validityLabel() }}. Using your own AI key, or the AI app on your own computer, uses no AI credits.</li>
+            <li>Team accounts, which let people you work with use your account, are bought separately on any plan for one month or one year, and do not renew by themselves either.</li>
             <li>You can try LemonJuice.io on the Free plan before you pay, for as long as you like.</li>
             <li>Payments and refunds are handled by <strong>Dragon Scale Web Company</strong> through its own admin system.</li>
         </ul>

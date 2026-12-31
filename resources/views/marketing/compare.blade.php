@@ -9,6 +9,7 @@
     $offer = WebinarTime::offer();
     $onFree = Plans::peopleLabel($free['maxParticipants']) . ', ' . lcfirst(Plans::monthlyLabel($free['monthlyMinutes']));
     $onStarter = '<strong>' . $starter['name'] . '</strong> (' . Currency::price($starter) . '/month)';
+    $teamSeats = (int) \App\Support\TeamPack::pricing()['seats'];
     $columns = ['meetly' => 'LemonJuice', 'zoom' => 'Zoom Workplace', 'meet' => 'Google Meet', 'teams' => 'Microsoft Teams'];
 
     /*
@@ -197,7 +198,7 @@
         ],
         [
             'label' => 'Booking pages',
-            'meetly' => ['yes', '<strong>Every plan</strong>: each booking creates the meeting; visitors pick in their own time zone and you see it in Philippine time; reminders for both'],
+            'meetly' => ['yes', '<strong>Every plan</strong>: each booking creates the meeting; visitors pick in their own time zone and you see it in Philippine time; reminders for both' . (\App\Services\Calendar\CalendarLinks::app() ? '. Connect Google Calendar to skip your busy times and add each booking to it' : '')],
             'zoom' => ['paid', 'One booking page on Basic; the full Zoom Scheduler is US$5.99/user/month'],
             'meet' => ['part', 'One booking page on free and Business Starter; reminders and more pages from Business Standard'],
             'teams' => ['yes', 'Teams Essentials includes Microsoft Bookings'],
@@ -231,12 +232,40 @@
             'teams' => ['yes', 'Microsoft Whiteboard in meetings with business licences; not in Teams (free)'],
         ],
         [
+            'label' => 'Breakout rooms',
+            'meetly' => ['yes', $onStarter . ': split the meeting into up to ' . \App\Services\Meet\MeetBreakouts::MAX_ROOMS . ' rooms, hand-picked or chosen by each person, with a timer; bring everyone back in one click'],
+            'zoom' => ['yes', 'Basic and Pro: up to 100 rooms'],
+            'meet' => ['paid', 'Business Standard (US$14/user/month) and up, not Business Starter: up to 100 rooms'],
+            'teams' => ['paid', 'Up to 50 rooms. Microsoft’s Q&A says Microsoft 365 Business Basic and up, not Teams Essentials; people on Teams (free) can’t be put in a room'],
+        ],
+        [
+            'label' => 'AI meeting notes',
+            'meetly' => ['yes', $onStarter . ': a summary, decisions and action items after each meeting. 1 AI credit for every 10 minutes, from the plan’s ' . $starter['transcriptionMinutes'] . ' AI credits a month, or none with your own AI key or a model on your own computer'],
+            'zoom' => ['yes', 'Pro: unlimited meeting summaries. Basic: 3 meetings a month'],
+            'meet' => ['paid', '“Take notes for me” from Business Standard, not Business Starter; Google AI Pro or Ultra for personal accounts'],
+            'teams' => ['paid', 'Intelligent recap needs the Teams Premium add-on or a Microsoft Copilot licence'],
+        ],
+        [
+            'label' => 'Mini window over other apps',
+            'meetly' => ['yes', '<strong>Every plan</strong>: in Chrome and Edge with microphone, camera and hand buttons, opening by itself when you leave the tab; the stage alone in Safari; not in Firefox'],
+            'zoom' => ['part', 'A floating thumbnail window in the Zoom desktop app; not documented for the web app'],
+            'meet' => ['part', 'Every account, but only in Chrome on a computer'],
+            'teams' => ['yes', 'A smaller meeting window in the desktop app, and in Teams for web in Edge or Chrome'],
+        ],
+        [
             'label' => 'Control a shared screen',
             'meetly' => ['yes', '<strong>Every plan</strong>: ask to use the mouse and keyboard of someone sharing from Windows; they say yes in the meeting and in a small LemonJuice app, and their own mouse pauses you'],
             'zoom' => ['yes', 'Request or give remote control in the Zoom desktop app; iPad, Android and Linux can only be given control, iPhones not at all'],
             'meet' => ['app', 'Not in Meet; Chrome Remote Desktop, a separate app, reaches another computer'],
             'teams' => ['yes', 'Give or request control of shared content; not on mobile or Linux'],
         ],
+        ...(\App\Support\TeamPack::pricing()['enabled'] ? [[
+            'label' => 'Your team in one account',
+            'meetly' => ['yes', '<strong>' . \App\Support\TeamPack::offer() . ' for up to ' . \App\Support\TeamPack::seatsLabel() . '</strong> on top of your plan: they work in your account with their own logins, each in only the parts you allow'],
+            'zoom' => ['yes', 'Priced per user: ' . $teamSeats . ' people on Pro are US$' . number_format(16.99 * $teamSeats, 2) . ' a month billed monthly'],
+            'meet' => ['yes', 'Priced per user: ' . $teamSeats . ' people on Business Starter are US$' . number_format(7 * $teamSeats) . ' a month with a 1-year commitment'],
+            'teams' => ['yes', 'Priced per user: ' . $teamSeats . ' people on Teams Essentials are US$' . number_format(4 * $teamSeats) . ' a month, paid yearly'],
+        ]] : []),
     ];
 
     $statuses = [
@@ -311,6 +340,16 @@
         ['Microsoft Teams: town hall insights', 'https://support.microsoft.com/office/town-hall-insights-in-microsoft-teams-def99575-61bf-4ea2-ad0e-c6e75dce7741'],
         ['Microsoft Graph: online meeting notifications', 'https://learn.microsoft.com/en-us/graph/changenotifications-for-onlinemeeting'],
         ['Microsoft Bookings overview', 'https://learn.microsoft.com/en-us/microsoft-365/bookings/bookings-overview'],
+        ['Zoom: breakout rooms', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0062540'],
+        ['Zoom: floating thumbnail window', 'https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0063672'],
+        ['Google Meet: breakout rooms', 'https://support.google.com/meet/answer/13054147'],
+        ['Google Workspace: compare Business editions', 'https://knowledge.workspace.google.com/admin/getting-started/editions/compare-business-editions'],
+        ['Google Meet: “Take notes for me” availability', 'https://workspaceupdates.googleblog.com/2026/12/take-notes-for-me-and-meeting-transcripts-in-Google-Meet-expand-to-25-languages.html'],
+        ['Google Meet: picture-in-picture', 'https://support.google.com/meet/answer/13665919'],
+        ['Microsoft Teams: breakout rooms', 'https://support.microsoft.com/en-us/teams/meetings/manage-breakout-rooms-in-microsoft-teams'],
+        ['Microsoft Q&A: Teams Essentials and breakout rooms', 'https://learn.microsoft.com/en-us/answers/questions/5626835/i-signed-up-for-teams-essential-yesterday-so-i-cou'],
+        ['Microsoft Teams: intelligent recap', 'https://support.microsoft.com/en-us/teams/meetings/recap-in-microsoft-teams'],
+        ['Microsoft Teams: multitask during a meeting', 'https://support.microsoft.com/en-us/teams/meetings/multitask-during-a-microsoft-teams-meeting'],
         ['Microsoft Teams: give and take control', 'https://support.microsoft.com/en-us/office/present-content-in-microsoft-teams-meetings-fcc2bf59-aecd-4481-8f99-ce55dd836ce8'],
     ];
 @endphp

@@ -145,7 +145,7 @@
                     <h3 class="mt-5 text-xl font-extrabold tracking-tight text-ink-900">HD meetings</h3>
                     <p class="mt-2 leading-7 text-ink-600">Crisp video for up to {{ $starter['maxParticipants'] }} people, with all the basics built in and no cut-off in the middle of a call.</p>
                     <ul class="mt-5 space-y-2.5 text-sm font-medium text-ink-700">
-                        @foreach ([['monitor-up', 'Screen sharing'], ['mouse-pointer-click', 'Control a shared screen, with a yes'], ['message-square', 'Chat'], ['smile', 'Reactions'], ['presentation', 'Present slides'], ['door-open', 'Waiting room for guests']] as [$icon, $label])
+                        @foreach ([['monitor-up', 'Screen sharing'], ['mouse-pointer-click', 'Control a shared screen, with a yes'], ['split', 'Breakout rooms'], ['notebook-pen', 'AI meeting notes'], ['message-square', 'Chat and reactions'], ['presentation', 'Present slides'], ['door-open', 'Waiting room and one-click lock']] as [$icon, $label])
                             <li class="flex items-center gap-2.5"><x-dynamic-component :component="'lucide-' . $icon" class="size-4 text-brand-600" /> {{ $label }}</li>
                         @endforeach
                     </ul>

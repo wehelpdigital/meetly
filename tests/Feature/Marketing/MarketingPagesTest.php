@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Marketing;
 
+use App\Models\CloudApp;
 use App\Models\User;
 use App\Support\Plans;
 use App\Support\WebinarTime;
@@ -174,8 +175,9 @@ class MarketingPagesTest extends TestCase
             ->assertSee('Customer analytics: who came, stayed and clicked')
             ->assertSee('No customer analytics');
 
-        // the table: pre-recorded webinars, live streaming, its comments, products, AI clips and customer analytics are missing from Free only
-        $this->assertSame(6, substr_count($response->getContent(), 'aria-label="Not included"'));
+        // the table: pre-recorded webinars, live streaming, its comments, products, AI clips, breakout rooms (Free is
+        // 1-on-1), AI notes and customer analytics are missing from Free only
+        $this->assertSame(8, substr_count($response->getContent(), 'aria-label="Not included"'));
     }
 
     public function test_the_calculator_prices_webinars_by_time_and_not_by_viewers(): void
@@ -216,6 +218,31 @@ class MarketingPagesTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('/(?<!AI )\bcredits?\b(?! or debit card)/i', $text);
         }
         $this->assertDoesNotMatchRegularExpression('/LiveKit|paid plan unlocks|on a paid plan|every paid plan|up to 3 people|₱200 a month|₱200\/month/i', $text);
+    }
+
+    public function test_team_accounts_are_shown_only_while_they_are_on_sale(): void
+    {
+        $this->get(route('features'))->assertOk()->assertSee('id="teams"', false)->assertSee('₱349 a month for up to 10 members');
+        $this->get(route('pricing'))->assertOk()->assertSee('Can my team work in one account?')->assertSee('Team accounts: up to 10 members in your account');
+        $this->get(route('compare'))->assertOk()->assertSee('Your team in one account')->assertSee('10 people on Pro are US$169.90 a month');
+
+        config(['plans.team_pack.enabled' => false]);
+
+        $this->get(route('features'))->assertOk()->assertDontSee('id="teams"', false)->assertDontSee('href="#teams"', false);
+        $this->get(route('pricing'))->assertOk()->assertDontSee('Can my team work in one account?')->assertDontSee('Team accounts:');
+        $this->get(route('compare'))->assertOk()->assertDontSee('Your team in one account');
+    }
+
+    public function test_booking_pages_mention_google_calendar_once_it_is_set_up(): void
+    {
+        $this->get(route('features'))->assertOk()->assertDontSee('busy times in your Google Calendar');
+        $this->get(route('pricing'))->assertOk()->assertDontSee('check your Google Calendar');
+
+        CloudApp::factory()->create();
+
+        $this->get(route('features'))->assertOk()->assertSee('busy times in your Google Calendar');
+        $this->get(route('pricing'))->assertOk()->assertSee('Booking pages check your Google Calendar');
+        $this->get(route('compare'))->assertOk()->assertSee('Connect Google Calendar to skip your busy times');
     }
 
     public function test_the_compare_page_is_honest_about_the_free_plan(): void
