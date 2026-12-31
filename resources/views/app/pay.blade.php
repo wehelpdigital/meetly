@@ -105,7 +105,7 @@
                         <div>
                             <h2 class="text-lg font-bold text-ink-900">This payment was refunded</h2>
                             <p class="mt-1 text-sm text-ink-600" x-show="data.note" x-text="data.note"></p>
-                            <p class="mt-1 text-sm text-ink-600">The money goes back the way you paid. Questions? <a href="{{ route('support.index') }}" class="font-semibold text-brand-700 hover:underline">Message support</a>.</p>
+                            <p class="mt-1 text-sm text-ink-600">The money goes back the way you paid, and what it bought was taken off your account. Questions? <a href="{{ route('support.index') }}" class="font-semibold text-brand-700 hover:underline">Message support</a>.</p>
                         </div>
                     </div>
                 </x-ui.card>

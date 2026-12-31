@@ -29,8 +29,9 @@ use Illuminate\Support\Facades\DB;
  *   storage bought                         one storage pack (StorageBoosts)
  *   credits (retired, paid late)           webinar time of the same value
  *
- * A payment DS AXIS marks refunded is handled once (payments.refunded_at) and stays refunded: team accounts it gave
- * are taken back by themselves (Teams::shorten); what other items gave is taken back in DS AXIS by hand.
+ * A payment DS AXIS marks refunded is handled once (payments.refunded_at) and stays refunded: what it gave is taken
+ * back (Refunds), so the account is as it would otherwise be. Each plan period keeps the plan just before it
+ * (subscriptions.previous) for that.
  */
 class Subscriptions
 {
@@ -111,7 +112,7 @@ class Subscriptions
         });
     }
 
-    /** A refunded payment, once: the team accounts it gave are taken back. */
+    /** A refunded payment, once: what it gave is taken back (only if it was given). */
     public function refunded(Payment $payment): void
     {
         DB::transaction(function () use ($payment) {
@@ -119,10 +120,10 @@ class Subscriptions
             if (! $locked || $locked->refunded_at || $locked->status !== 'refunded') {
                 return;
             }
-            if ($locked->applied_at && $locked->item_type === 'team') {
+            if ($locked->applied_at) {
                 $user = User::query()->whereKey($locked->user_id)->lockForUpdate()->first();
                 if ($user) {
-                    app(Teams::class)->shorten($user, max(1, (int) $locked->months));
+                    app(Refunds::class)->takeBack($locked, $user);
                 }
             }
 
@@ -143,6 +144,7 @@ class Subscriptions
         }
 
         $now = CarbonImmutable::now();
+        $previous = self::snapshot($user);
         $currentKey = $user->planKey();
         $currentEnd = $user->plan_ends_at ? CarbonImmutable::instance($user->plan_ends_at) : null;
 
@@ -176,8 +178,25 @@ class Subscriptions
             'ends_at' => $endsAt,
             'source' => $source,
             'payment_token' => $token,
+            'previous' => $previous,
             'note' => $note,
         ]);
+    }
+
+    /**
+     * The plan in effect now, as a plan period keeps it (subscriptions.previous).
+     *
+     * @return array{plan: string, startedAt: ?string, endsAt: ?string}
+     */
+    public static function snapshot(User $user): array
+    {
+        $plan = $user->planKey();
+
+        return [
+            'plan' => $plan,
+            'startedAt' => $plan !== 'free' ? $user->plan_started_at?->toIso8601String() : null,
+            'endsAt' => $plan !== 'free' ? $user->plan_ends_at?->toIso8601String() : null,
+        ];
     }
 
     /** DS AXIS set a plan by hand (client.plan): free + null ends a paid plan now. */

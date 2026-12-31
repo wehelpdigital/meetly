@@ -150,24 +150,16 @@ class TeamAccountsTest extends TestCase
         $this->assertTrue(app(Teams::class)->isRunning($owner->fresh()));
     }
 
-    public function test_a_refund_takes_back_nothing_it_did_not_give(): void
+    public function test_a_refund_of_a_payment_never_applied_takes_nothing(): void
     {
         $this->freezeSecond();
         $owner = User::factory()->create(['team_ends_at' => now()->addMonth()]);
-        $subscriptions = app(Subscriptions::class);
 
-        // never paid, so never applied
-        $subscriptions->sync($owner, $this->axisPayment($owner, ['status' => 'refunded', 'item' => ['type' => 'team', 'months' => 1]]));
-        // a plan is taken back by hand in DS AXIS
-        $starter = $this->axisPayment($owner, ['token' => 'tok'.str_repeat('C', 29), 'status' => 'paid', 'paidAt' => now()->toIso8601String()]);
-        $subscriptions->sync($owner, $starter);
-        $plan = $subscriptions->sync($owner, ['status' => 'refunded'] + $starter);
+        $payment = app(Subscriptions::class)->sync($owner, $this->axisPayment($owner, ['status' => 'refunded', 'item' => ['type' => 'team', 'months' => 1]]));
 
         $this->assertTrue($owner->fresh()->team_ends_at->equalTo(now()->addMonth()));
-        $this->assertSame('starter', $owner->fresh()->planKey());
-        $this->assertTrue($owner->fresh()->plan_ends_at->equalTo(now()->addMonthNoOverflow()));
-        $this->assertSame('refunded', $plan->status);
-        $this->assertNotNull($plan->refunded_at);
+        $this->assertSame('refunded', $payment->status);
+        $this->assertNotNull($payment->refunded_at);
     }
 
     public function test_other_lengths_are_refused(): void

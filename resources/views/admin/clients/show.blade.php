@@ -129,7 +129,7 @@
                         <ul class="mt-3 divide-y divide-ink-100">
                             @foreach ($subscriptions as $sub)
                                 <li class="px-5 py-3 text-sm">
-                                    <p class="font-semibold text-ink-900">{{ Plans::get($sub->plan)['name'] }} <span class="font-normal text-ink-500">· {{ $sub->source === 'payment' ? 'paid' : 'by support' }}</span></p>
+                                    <p class="font-semibold text-ink-900">{{ Plans::get($sub->plan)['name'] }} <span class="font-normal text-ink-500">· {{ ['payment' => 'paid', 'refund' => 'after a refund'][$sub->source] ?? 'by support' }}</span></p>
                                     <p class="text-xs text-ink-500">{{ $sub->starts_at->format('M j, Y') }} – {{ $sub->ends_at?->format('M j, Y') ?? 'no end' }}@if ($sub->note) · {{ $sub->note }}@endif</p>
                                 </li>
                             @endforeach

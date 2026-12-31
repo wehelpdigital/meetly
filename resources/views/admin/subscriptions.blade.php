@@ -43,7 +43,7 @@
                                         <td class="px-3 py-3 font-semibold text-ink-800">{{ Plans::get($sub->plan)['name'] }}</td>
                                         <td class="px-3 py-3 text-ink-600">{{ $sub->starts_at->format('M j, Y') }}</td>
                                         <td class="px-3 py-3 text-ink-600">{{ $sub->ends_at?->format('M j, Y') ?? '—' }}</td>
-                                        <td class="px-3 py-3"><x-ui.badge :color="$sub->source === 'payment' ? 'success' : 'brand'">{{ $sub->source === 'payment' ? 'Paid' : 'Support' }}</x-ui.badge></td>
+                                        <td class="px-3 py-3"><x-ui.badge :color="['payment' => 'success', 'refund' => 'gray'][$sub->source] ?? 'brand'">{{ ['payment' => 'Paid', 'refund' => 'Refunded'][$sub->source] ?? 'Support' }}</x-ui.badge></td>
                                         <td class="px-6 py-3 text-ink-600">{{ $sub->note }}</td>
                                     </tr>
                                 @endforeach
