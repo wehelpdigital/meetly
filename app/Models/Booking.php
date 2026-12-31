@@ -11,7 +11,8 @@ use Illuminate\Support\Str;
  * One booked time on a booking page: the meeting it made (roomId), the
  * booker's registration (their personal join link), start and end (stored in
  * the app's time zone; shown in the host's page time zone or the booker's own
- * timezone), and the token of the booker's manage / cancel link.
+ * timezone), the token of the booker's manage / cancel link, and the event it made in the host's
+ * Google Calendar (calendarEventId).
  */
 class Booking extends Model
 {
@@ -21,7 +22,7 @@ class Booking extends Model
 
     protected $fillable = [
         'bookingPageId', 'usersId', 'roomId', 'registrationId', 'name', 'email', 'notes', 'startsAt', 'endsAt',
-        'timezone', 'status', 'cancelToken', 'cancelledAt', 'cancelledBy',
+        'timezone', 'status', 'cancelToken', 'cancelledAt', 'cancelledBy', 'calendarEventId',
     ];
 
     protected function casts(): array

@@ -8,6 +8,7 @@ use App\Models\Booking;
 use App\Models\BookingPage;
 use App\Models\User;
 use App\Services\Bookings\BookingMaker;
+use App\Services\Calendar\CalendarLinks;
 use App\Services\Crm\Crm;
 use App\Services\Meet\MeetJoinForms;
 use App\Services\Meet\MeetRooms;
@@ -35,6 +36,8 @@ use Illuminate\View\View;
  *            thank-you link, webhook, on/off)
  *   store / update / destroy (soft: delete_status; booked meetings stay)
  *   cancel   the host cancels a booking (the booker is told)
+ *
+ * The host's Google Calendar (CalendarLinkController) shows on the index too.
  */
 class BookingPagesController extends Controller
 {
@@ -64,6 +67,11 @@ class BookingPagesController extends Controller
             'anyUpcoming' => $search === '' ? $upcoming->total() > 0 : $counts->sum() > 0,
             'cancelled' => $cancelled->map(fn (Booking $b) => $this->row($b))->all(),
             'suspended' => $user->isSuspended(),
+            // their Google Calendar: busy times skipped, bookings added (CalendarLinks)
+            'calendar' => [
+                'offered' => CalendarLinks::app() !== null,
+                'link' => app(CalendarLinks::class)->link($user->id),
+            ],
         ]), 'bookings');
     }
 

@@ -5,6 +5,7 @@ namespace App\Services\Bookings;
 use App\Models\Booking;
 use App\Models\BookingPage;
 use App\Models\MeetRoom;
+use App\Services\Calendar\CalendarLinks;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
@@ -17,10 +18,13 @@ use Carbon\CarbonInterface;
  *     on a 15-minute grid for 15-minute meetings, else 30;
  *   - is at least minNoticeMinutes from now and on a day no more than maxDaysAhead ahead;
  *   - with the page's buffer before and after, overlaps none of the host's confirmed bookings
- *     (on any of their pages) or other scheduled meetings.
+ *     (on any of their pages), other scheduled meetings or, when they connected it, the times their
+ *     Google Calendar is busy (CalendarLinks; read fresh when someone books).
  */
 class BookingSlots
 {
+    public function __construct(private CalendarLinks $calendars) {}
+
     /** The widest range one call may ask for, in days. */
     public const MAX_RANGE_DAYS = 70;
 
@@ -29,7 +33,7 @@ class BookingSlots
      *
      * @return list<CarbonImmutable> in UTC, in order
      */
-    public function between(BookingPage $page, string $fromDate, string $toDate, ?CarbonInterface $now = null, ?int $ignoreBookingId = null): array
+    public function between(BookingPage $page, string $fromDate, string $toDate, ?CarbonInterface $now = null, ?int $ignoreBookingId = null, bool $fresh = false): array
     {
         $tz = $page->zone();
         $now = CarbonImmutable::instance($now ?? now())->utc();
@@ -68,7 +72,7 @@ class BookingSlots
         }
 
         $last = $candidates[count($candidates) - 1];
-        $busy = $this->busy($page, $candidates[0]->subDay(), $last->addDay(), $ignoreBookingId);
+        $busy = $this->busy($page, $candidates[0]->subDay(), $last->addDay(), $ignoreBookingId, $fresh);
         $buffer = max(0, $page->bufferMinutes);
         $out = [];
         foreach ($candidates as $start) {
@@ -94,7 +98,7 @@ class BookingSlots
     {
         $day = CarbonImmutable::instance($start)->timezone($page->zone())->format('Y-m-d');
         $wanted = CarbonImmutable::instance($start)->utc()->getTimestamp();
-        foreach ($this->between($page, $day, $day, $now) as $slot) {
+        foreach ($this->between($page, $day, $day, $now, null, true) as $slot) {
             if ($slot->getTimestamp() === $wanted) {
                 return true;
             }
@@ -104,11 +108,11 @@ class BookingSlots
     }
 
     /**
-     * The host's taken time between two instants: confirmed bookings and scheduled meetings.
+     * The host's taken time between two instants: confirmed bookings, scheduled meetings and their Google Calendar.
      *
      * @return list<array{0: int, 1: int}> unix [from, until)
      */
-    private function busy(BookingPage $page, CarbonImmutable $from, CarbonImmutable $until, ?int $ignoreBookingId): array
+    private function busy(BookingPage $page, CarbonImmutable $from, CarbonImmutable $until, ?int $ignoreBookingId, bool $fresh = false): array
     {
         $appTz = (string) config('app.timezone');
         $fromApp = $from->timezone($appTz);
@@ -134,6 +138,7 @@ class BookingSlots
                 $busy[] = [$room->scheduledAt->getTimestamp(), $room->scheduledAt->copy()->addMinutes((int) ($room->durationMinutes ?: 60))->getTimestamp()];
             });
 
-        return $busy;
+        // the booking itself is in their calendar too (once added): the same time, so it changes nothing
+        return array_merge($busy, $this->calendars->busy((int) $page->usersId, $from, $until, $fresh));
     }
 }

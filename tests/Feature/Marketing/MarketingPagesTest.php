@@ -256,6 +256,16 @@ class MarketingPagesTest extends TestCase
             ->assertSee('Anthropic and Google, only when you use AI clips');
     }
 
+    public function test_the_privacy_policy_says_what_a_connected_google_calendar_shares(): void
+    {
+        $this->get(route('privacy'))
+            ->assertOk()
+            ->assertSee('id="calendar"', false)
+            ->assertSee('it gets only the busy and free times, never what the events are')
+            ->assertSee('no invitation is sent from Google')
+            ->assertSee('including its Limited Use requirements');
+    }
+
     public function test_the_privacy_policy_says_who_hears_what_people_say_while_ai_notes_are_on(): void
     {
         $this->get(route('privacy'))

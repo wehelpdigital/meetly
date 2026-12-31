@@ -9,6 +9,7 @@ use App\Models\Booking;
 use App\Models\BookingPage;
 use App\Models\MeetRegistration;
 use App\Models\MeetRoom;
+use App\Services\Calendar\CalendarLinks;
 use App\Services\Crm\Crm;
 use App\Services\Meet\MeetRooms;
 use App\Services\Meet\MeetWebhooks;
@@ -28,15 +29,17 @@ use function Illuminate\Support\defer;
  * (MeetRoom: the page's reminders with the host reminded too, its webhook),
  * the booker's registration (their personal join link, their time zone) and
  * the booking. After the response: booking.created to the webhook, the
- * booker's confirmation and the host's "new booking" e-mail.
+ * booker's confirmation and the host's "new booking" e-mail, and the booking into the host's
+ * Google Calendar when they connected it (CalendarLinks).
  *
  * cancel(): by the booker (their manage link) or the host. The booking and
  * registration are marked cancelled, booking.cancelled goes to the webhook,
- * the meeting is deleted (its link stops working) and the other side is told.
+ * the meeting is deleted (its link stops working), the other side is told and the event comes
+ * off the host's Google Calendar.
  */
 class BookingMaker
 {
-    public function __construct(private BookingSlots $slots) {}
+    public function __construct(private BookingSlots $slots, private CalendarLinks $calendars) {}
 
     /**
      * @param  array{name: string, email: string, phone: ?string, answers: array, timezone: ?string, notes: ?string, ip: ?string, userAgent: ?string}  $guest
@@ -103,6 +106,7 @@ class BookingMaker
         if ($booking) {
             $room = MeetRoom::find($booking->roomId);
             MeetWebhooks::send($room, 'booking.created', self::payload($booking));
+            $this->calendars->booked($booking);
             Crm::later(fn () => ($registration = MeetRegistration::find($booking->registrationId)) ? Crm::booked($page, $booking, $registration) : null);
             $owner = $page->owner;
             $this->mailLater($booking->email, $booking->name, new BookingConfirmedMail($booking));
@@ -126,6 +130,7 @@ class BookingMaker
         });
 
         Crm::later(fn () => Crm::bookingCancelled($booking));
+        $this->calendars->cancelled($booking);
         $room = MeetRoom::find($booking->roomId);
         if ($room) {
             MeetWebhooks::send($room, 'booking.cancelled', self::payload($booking));

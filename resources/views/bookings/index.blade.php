@@ -1,6 +1,7 @@
 {{-- Bookings (/bookings, BookingPagesController@index): the host's booking pages (copy the link, open, edit, delete)
      and the times people booked, each in its page's time zone (Philippine time by default), 10 a page with a search
-     (who booked, their e-mail, the page) that loads only that list, in place (fragment "bookings"). --}}
+     (who booked, their e-mail, the page) that loads only that list, in place (fragment "bookings"), and the host's
+     Google Calendar (bookings.partials.calendar). --}}
 <x-layouts.app title="Bookings" heading="Bookings" subheading="Let clients book a time on their own. They see your free times in their time zone; you get them in yours.">
     <x-slot:actions>
         <a href="{{ route('bookings.create') }}" class="btn btn-primary {{ $suspended ? 'pointer-events-none opacity-55' : '' }}"><x-lucide-calendar-plus class="size-4" /> New booking page</a>
@@ -88,6 +89,7 @@
 
         {{-- Booking pages --}}
         <section class="xl:col-span-2" aria-labelledby="pages-h">
+            @include('bookings.partials.calendar')
             <h2 id="pages-h" class="mb-3 text-base font-bold text-ink-900">Your booking pages</h2>
             @forelse ($pages as $page)
                 <div class="card mb-3 p-4" data-page="{{ $page->slug }}">

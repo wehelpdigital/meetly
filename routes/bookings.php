@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Bookings\BookingPagesController;
+use App\Http\Controllers\Bookings\CalendarLinkController;
 use App\Http\Controllers\Bookings\PublicBookingController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +15,9 @@ use Illuminate\Support\Facades\Route;
  *   bookings.update   PUT    /bookings/pages/{page}
  *   bookings.destroy  DELETE /bookings/pages/{page}
  *   bookings.cancel   POST   /bookings/{booking}/cancel   the host cancels a booking
+ *   bookings.calendar.*        /bookings/calendar           the host's Google Calendar: connect, callback (an
+ *                                                           address an admin pastes into Google: never change it),
+ *                                                           update (skip busy times, add bookings), destroy
  *
  * The public side, no login, never in search:
  *
@@ -32,6 +36,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/bookings/pages/{page}', [BookingPagesController::class, 'update'])->whereNumber('page')->name('bookings.update');
     Route::delete('/bookings/pages/{page}', [BookingPagesController::class, 'destroy'])->whereNumber('page')->name('bookings.destroy');
     Route::post('/bookings/{booking}/cancel', [BookingPagesController::class, 'cancel'])->whereNumber('booking')->name('bookings.cancel');
+    Route::get('/bookings/calendar/connect', [CalendarLinkController::class, 'connect'])->middleware('throttle:20,1')->name('bookings.calendar.connect');
+    Route::get('/bookings/calendar/callback', [CalendarLinkController::class, 'callback'])->middleware('throttle:20,1')->name('bookings.calendar.callback');
+    Route::put('/bookings/calendar', [CalendarLinkController::class, 'update'])->name('bookings.calendar.update');
+    Route::delete('/bookings/calendar', [CalendarLinkController::class, 'destroy'])->name('bookings.calendar.destroy');
 });
 
 Route::middleware('noindex')->prefix('book')->group(function () {

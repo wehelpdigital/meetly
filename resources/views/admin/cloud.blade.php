@@ -134,5 +134,37 @@
                 </ol>
             @endif
         </x-ui.card>
+
+        {{-- Google Calendar for booking pages (App\Services\Calendar): the same project, two calendar permissions --}}
+        <x-ui.card id="google-calendar" class="scroll-mt-24" data-google-calendar-admin>
+            <h2 class="flex items-center gap-2 text-lg font-bold text-ink-900">Google Calendar for booking pages
+                @if ($google)
+                    <x-ui.badge color="success">Offered</x-ui.badge>
+                @else
+                    <x-ui.badge color="gray">Off</x-ui.badge>
+                @endif
+            </h2>
+            <p class="mt-1 text-sm text-ink-600">Hosts connect their Google Calendar in Bookings: their booking pages skip the times they are busy, and each booking goes into their calendar. LemonJuice reads only free and busy, never what their events are.</p>
+            @if (! $google)
+                <p class="mt-4 text-sm text-ink-600">Set up Google Drive above first: this uses the same project and keys.</p>
+            @else
+                <ol class="mt-5 space-y-5 text-sm leading-6 text-ink-700">
+                    <li class="flex gap-4"><span class="step">1</span><div class="min-w-0 flex-1">
+                        <b class="text-ink-900">Switch on the Calendar API.</b> Open {{ $link('https://console.cloud.google.com/apis/library/calendar-json.googleapis.com', 'Google Calendar API') }} (check the project at the top says LemonJuice) and press <b>Enable</b>.
+                    </div></li>
+                    <li class="flex gap-4"><span class="step">2</span><div class="min-w-0 flex-1">
+                        <b class="text-ink-900">Ask for the two permissions.</b> Open {{ $link('https://console.cloud.google.com/auth/scopes', 'Data Access') }}, press <b>Add or remove scopes</b>, tick these two, then <b>Update</b> and <b>Save</b>:
+                        <code class="mt-2 block rounded bg-ink-100 px-2 py-1 break-all">{{ \App\Services\Calendar\GoogleCalendar::FREEBUSY }}</code>
+                        <code class="mt-1 block rounded bg-ink-100 px-2 py-1 break-all">{{ \App\Services\Calendar\GoogleCalendar::EVENTS }}</code>
+                        <span class="mt-2 block">Calendar permissions are not among Google’s basic ones: until Google has checked how LemonJuice uses them, people may see a warning that the app isn’t verified. Ask for the check in {{ $link('https://console.cloud.google.com/auth/verification', 'Verification Center') }}; the privacy policy already says what LemonJuice does with calendars.</span>
+                    </div></li>
+                    <li class="flex gap-4"><span class="step">3</span><div class="min-w-0 flex-1">
+                        <b class="text-ink-900">Add one more address.</b> Open {{ $link('https://console.cloud.google.com/auth/clients', 'Clients') }}, open the LemonJuice client, and under <b>Authorized redirect URIs</b> press <b>Add URI</b>, paste this address, then <b>Save</b>:
+                        @include('app.partials.streaming-copy', ['text' => route('bookings.calendar.callback'), 'done' => 'Address copied'])
+                        <span class="mt-2 block">Then try it: Bookings › <b>Connect Google Calendar</b>.</span>
+                    </div></li>
+                </ol>
+            @endif
+        </x-ui.card>
     </div>
 </x-layouts.admin>
