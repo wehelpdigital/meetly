@@ -31,7 +31,8 @@ use Illuminate\Support\Facades\DB;
  *
  * A payment DS AXIS marks refunded is handled once (payments.refunded_at) and stays refunded: what it gave is taken
  * back (Refunds), so the account is as it would otherwise be. Each plan period keeps the plan just before it
- * (subscriptions.previous) for that.
+ * (subscriptions.previous) for that. Part of a payment sent back (still paid, data.refundedAmount) takes back the same
+ * share, once for each part (payments.refunded_amount: how much was handled).
  */
 class Subscriptions
 {
@@ -78,7 +79,7 @@ class Subscriptions
         if ($payment->status === 'paid' && ! $payment->applied_at) {
             $this->apply($payment);
         }
-        if ($payment->status === 'refunded' && ! $payment->refunded_at) {
+        if (($payment->status === 'refunded' && ! $payment->refunded_at) || self::refundedSoFar($payment) > self::refundHandled($payment)) {
             $this->refunded($payment);
         }
 
@@ -112,23 +113,50 @@ class Subscriptions
         });
     }
 
-    /** A refunded payment, once: what it gave is taken back (only if it was given). */
+    /**
+     * A refund DS AXIS made, all of the payment or part of it: the share not handled yet of what it gave is taken back
+     * (only if it was given), once.
+     */
     public function refunded(Payment $payment): void
     {
         DB::transaction(function () use ($payment) {
             $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->first();
-            if (! $locked || $locked->refunded_at || $locked->status !== 'refunded') {
+            if (! $locked || ! in_array($locked->status, ['paid', 'refunded'], true)) {
                 return;
             }
-            if ($locked->applied_at) {
+            [$done, $now] = [self::refundHandled($locked), self::refundedSoFar($locked)];
+            $all = $locked->status === 'refunded';
+            if ($now <= $done && ! ($all && ! $locked->refunded_at)) {
+                return;
+            }
+            $amount = (float) $locked->amount;
+            [$from, $to] = $amount > 0 ? [min(1.0, $done / $amount), $all ? 1.0 : min(1.0, $now / $amount)] : [0.0, $all ? 1.0 : 0.0];
+
+            if ($locked->applied_at && $to > $from) {
                 $user = User::query()->whereKey($locked->user_id)->lockForUpdate()->first();
                 if ($user) {
-                    app(Refunds::class)->takeBack($locked, $user);
+                    app(Refunds::class)->takeBack($locked, $user, $from, $to);
                 }
             }
 
-            $locked->forceFill(['refunded_at' => now()])->save();
+            $locked->forceFill(['refunded_amount' => round($now, 2), 'refunded_at' => $all ? now() : null])->save();
         });
+    }
+
+    /** How much DS AXIS says was sent back: all of a refunded payment, or the part of a paid one. */
+    private static function refundedSoFar(Payment $payment): float
+    {
+        return match ($payment->status) {
+            'refunded' => (float) $payment->amount,
+            'paid' => min((float) $payment->amount, (float) ($payment->data['refundedAmount'] ?? 0)),
+            default => 0.0,
+        };
+    }
+
+    /** How much of that was handled here already (a refund handled before parts were known counts as all of it). */
+    private static function refundHandled(Payment $payment): float
+    {
+        return $payment->refunded_at ? (float) $payment->amount : (float) $payment->refunded_amount;
     }
 
     private function hoursOf(Payment $payment): int

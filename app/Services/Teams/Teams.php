@@ -99,12 +99,23 @@ final class Teams
      */
     public function shorten(User $owner, int $months): void
     {
-        if (! $owner->team_ends_at) {
-            return;
+        if ($owner->team_ends_at) {
+            $this->endTeamAt($owner, CarbonImmutable::instance($owner->team_ends_at)->subMonthsNoOverflow(max(1, $months)));
         }
-        $ends = CarbonImmutable::instance($owner->team_ends_at);
-        $floor = $ends->min(CarbonImmutable::now());
-        $owner->forceFill(['team_ends_at' => $ends->subMonthsNoOverflow(max(1, $months))->max($floor)])->save();
+    }
+
+    /** Part of a refunded "team" item: team accounts run $seconds less (ending now at the latest, as above). */
+    public function shortenBy(User $owner, int $seconds): void
+    {
+        if ($owner->team_ends_at && $seconds > 0) {
+            $this->endTeamAt($owner, CarbonImmutable::instance($owner->team_ends_at)->subSeconds($seconds));
+        }
+    }
+
+    private function endTeamAt(User $owner, CarbonImmutable $endsAt): void
+    {
+        $floor = CarbonImmutable::instance($owner->team_ends_at)->min(CarbonImmutable::now());
+        $owner->forceFill(['team_ends_at' => $endsAt->max($floor)])->save();
     }
 
     public function isRunning(User $owner): bool

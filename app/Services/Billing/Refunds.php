@@ -10,7 +10,9 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Teams\Teams;
 use App\Services\Usage\WebinarMinutes;
+use App\Support\AiCreditPack;
 use App\Support\Plans;
+use App\Support\WebinarTime;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 
@@ -25,39 +27,58 @@ use DateTimeInterface;
  *   ai              its AI credits that are still unused
  *   storage         its storage pack ends now; a pack of the same size bought after it moves up to start sooner
  *
- * Time and credits already used stay used: the refund policy pays back the unused part.
+ * Time and credits already used stay used: the refund policy pays back the unused part. Part of a payment sent back
+ * takes back the same share of what it bought (of its months, minutes, credits or days), from what is not used yet.
  */
 class Refunds
 {
-    public function takeBack(Payment $payment, User $user): void
+    /**
+     * Takes back the share of what $payment gave between $from and $to (0 to 1 of the payment's amount refunded):
+     * all of it at once, or the next part sent back. A part takes the same share of what was bought, from what is
+     * not used yet.
+     */
+    public function takeBack(Payment $payment, User $user, float $from = 0.0, float $to = 1.0): void
     {
+        $all = $from <= 0 && $to >= 1;
+        $share = max(0.0, min(1.0, $to) - max(0.0, $from));
+        if ($share <= 0) {
+            return;
+        }
+
         match ($payment->item_type) {
-            'team' => app(Teams::class)->shorten($user, max(1, (int) $payment->months)),
-            'hours', 'credits' => $this->webinarTime($user, $payment),
-            'ai' => $this->aiCredits($payment),
-            'storage' => $this->storage($payment),
-            default => $this->plan($user, $payment),
+            'team' => $all
+                ? app(Teams::class)->shorten($user, max(1, (int) $payment->months))
+                : app(Teams::class)->shortenBy($user, (int) round($share * $this->monthsInSeconds(max(1, (int) $payment->months)))),
+            'hours', 'credits' => $this->webinarTime($user, $payment, $all, $share),
+            'ai' => $this->aiCredits($payment, $all, $share),
+            'storage' => $this->storage($payment, $all, $share),
+            default => $all ? $this->plan($user, $payment) : $this->partOfPlan($user, $payment, $share),
         };
     }
 
-    private function webinarTime(User $user, Payment $payment): void
+    private function webinarTime(User $user, Payment $payment, bool $all, float $share): void
     {
         $lot = HourCredit::query()->where('payment_token', $payment->token)->lockForUpdate()->first();
         if ($lot && $lot->expires_at->isFuture() && $lot->used_minutes < $lot->minutes) {
-            $lot->forceFill(['minutes' => $lot->used_minutes])->save();
+            $bought = $payment->item_type === 'credits'
+                ? (int) $payment->credits * WebinarTime::MINUTES_PER_OLD_CREDIT
+                : ((int) $payment->hours ?: WebinarTime::pricing()['hours'] * max(1, (int) $payment->packs)) * 60;
+            $take = $this->part($lot->minutes - $lot->used_minutes, $bought, $all, $share);
+            $lot->forceFill(['minutes' => $lot->minutes - $take])->save();
         }
         WebinarMinutes::forget($user);
     }
 
-    private function aiCredits(Payment $payment): void
+    private function aiCredits(Payment $payment, bool $all, float $share): void
     {
         $lot = AiCreditLot::query()->where('reference', $payment->token)->lockForUpdate()->first();
         if ($lot && $lot->expires_at->isFuture() && $lot->used < $lot->credits) {
-            $lot->forceFill(['credits' => $lot->used])->save();
+            $bought = (int) $payment->credits ?: AiCreditPack::pricing()['credits'] * max(1, (int) $payment->packs);
+            $lot->forceFill(['credits' => $lot->credits - $this->part($lot->credits - $lot->used, $bought, $all, $share)])->save();
         }
     }
 
-    private function storage(Payment $payment): void
+    private function storage(Payment $payment, bool $all, float $share): void
     {
         $boost = StorageBoost::query()->where('payment_token', $payment->token)->lockForUpdate()->first();
         $now = CarbonImmutable::now();
@@ -65,15 +86,67 @@ class Refunds
             return;
         }
         $endedAt = CarbonImmutable::instance($boost->expires_at);
-        $seconds = $this->secondsLeft(CarbonImmutable::instance($boost->starts_at), $endedAt, $now);
+        $left = $this->secondsLeft(CarbonImmutable::instance($boost->starts_at), $endedAt, $now);
+        $days = (int) ($payment->data['item']['validDays'] ?? 0) ?: 30;
+        $seconds = $this->part($left, $days * 86400, $all, $share);
+        if ($seconds <= 0) {
+            return;
+        }
 
-        $boost->forceFill(['starts_at' => $boost->starts_at->min($now), 'expires_at' => $now])->save();
+        $boost->forceFill($seconds >= $left
+            ? ['starts_at' => $boost->starts_at->min($now), 'expires_at' => $now]
+            : ['expires_at' => $endedAt->subSeconds($seconds)])->save();
         StorageBoost::query()->where('user_id', $boost->user_id)->where('pack', $boost->pack)->whereKeyNot($boost->id)
             ->where('starts_at', '>=', $endedAt)->lockForUpdate()->get()
             ->each(fn (StorageBoost $later) => $later->forceFill([
                 'starts_at' => $later->starts_at->subSeconds($seconds),
                 'expires_at' => $later->expires_at->subSeconds($seconds),
             ])->save());
+    }
+
+    /** Of $left still unused: all of it, or $share of $bought (never more than is left). */
+    private function part(int $left, int $bought, bool $all, float $share): int
+    {
+        return max(0, $all ? $left : min($left, (int) round($share * $bought)));
+    }
+
+    private function monthsInSeconds(int $months): int
+    {
+        $now = CarbonImmutable::now();
+
+        return (int) round($now->diffInSeconds($now->addMonthsNoOverflow($months)));
+    }
+
+    /**
+     * Part of a plan payment sent back: the same share of the months it bought comes off, from what is left of them
+     * (on the plan bought later, at what they were worth there, after a switch away).
+     */
+    private function partOfPlan(User $user, Payment $payment, float $share): void
+    {
+        $period = Subscription::query()->where('payment_token', $payment->token)->where('source', 'payment')->first();
+        $current = $user->planKey();
+        if (! $period || $current === 'free' || ! $user->plan_ends_at) {
+            return;
+        }
+
+        $now = CarbonImmutable::now();
+        $bought = (string) $period->plan;
+        $ends = CarbonImmutable::instance($user->plan_ends_at);
+        $starts = CarbonImmutable::instance($period->starts_at);
+        $months = $starts->addMonthsNoOverflow(max(1, (int) $payment->months));
+        $want = (int) round($share * $starts->diffInSeconds($months));
+
+        if ($current === $bought) {
+            $own = $this->previous($period)['plan'] !== $bought ? $months : CarbonImmutable::instance($period->ends_at);
+            $this->endPlanAt($user, $current, $ends->subSeconds(min($want, $this->secondsLeft($starts, $own, $now))), $payment);
+
+            return;
+        }
+
+        $next = Subscription::query()->where('user_id', $user->id)->where('id', '>', $period->id)->where('plan', '!=', $bought)->orderBy('id')->first();
+        $left = $this->secondsLeft($starts, CarbonImmutable::instance($period->ends_at), $next ? CarbonImmutable::instance($next->starts_at) : $now);
+        $rate = Plans::get($bought)['price'] / max(1, Plans::get($current)['price']);
+        $this->endPlanAt($user, $current, $ends->subSeconds((int) round(min($want, $left) * $rate)), $payment);
     }
 
     private function plan(User $user, Payment $payment): void

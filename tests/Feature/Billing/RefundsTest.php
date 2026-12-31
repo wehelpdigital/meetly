@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Models\Payment;
 use App\Models\StorageBoost;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Ai\AiCredits;
 use App\Services\Billing\Subscriptions;
+use App\Services\Teams\Teams;
 use App\Services\Usage\StorageBoosts;
 use App\Services\Usage\WebinarMinutes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,8 +18,8 @@ use Tests\TestCase;
 
 /**
  * A payment DS AXIS marks refunded takes back what it gave, so the account is as it would otherwise be: a plan's time
- * (or the plan it replaced comes back), unused webinar time and AI credits, and the storage pack. Team accounts are in
- * Tests\Feature\Teams\TeamAccountsTest.
+ * (or the plan it replaced comes back), unused webinar time and AI credits, and the storage pack. Part of a payment
+ * sent back takes back the same share. Team accounts are in Tests\Feature\Teams\TeamAccountsTest too.
  */
 class RefundsTest extends TestCase
 {
@@ -40,10 +42,10 @@ class RefundsTest extends TestCase
      * @param  array<string, mixed>  $item
      * @return array<string, mixed> what DS AXIS said, to refund it later
      */
-    private function pay(User $user, string $letter, array $item): array
+    private function pay(User $user, string $letter, array $item, float $amount = 200): array
     {
         $data = $this->axisPayment($user, ['token' => 'tok'.str_repeat($letter, 29), 'status' => 'paid', 'paidAt' => now()->toIso8601String(),
-            'item' => $item, 'title' => 'LemonJuice '.$item['type']]);
+            'item' => $item, 'title' => 'LemonJuice '.$item['type'], 'amount' => $amount]);
         $this->subscriptions->sync($user, $data);
 
         return $data;
@@ -53,6 +55,16 @@ class RefundsTest extends TestCase
     private function refund(User $user, array $paid): void
     {
         $this->subscriptions->sync($user, ['status' => 'refunded'] + $paid);
+    }
+
+    /**
+     * Part of the payment sent back so far (it stays paid).
+     *
+     * @param  array<string, mixed>  $paid
+     */
+    private function refundPart(User $user, array $paid, float $sentBack): Payment
+    {
+        return $this->subscriptions->sync($user, ['refundedAmount' => $sentBack] + $paid);
     }
 
     public function test_a_refunded_first_plan_goes_back_to_free(): void
@@ -173,5 +185,57 @@ class RefundsTest extends TestCase
 
         $this->assertCount(1, StorageBoosts::running($user));
         $this->assertSame(5120, StorageBoosts::activeMb($user));
+    }
+
+    public function test_each_part_sent_back_takes_the_same_share_of_unused_webinar_time_and_ai_credits(): void
+    {
+        $user = User::factory()->onPlan('starter')->create();
+        $hours = $this->pay($user, 'A', ['type' => 'hours', 'hours' => 2, 'packs' => 1, 'validDays' => 30], 150);
+        $credits = $this->pay($user, 'B', ['type' => 'ai', 'credits' => 100, 'packs' => 1, 'validDays' => 365], 99);
+        WebinarMinutes::spend($user, 30);
+
+        $part = $this->refundPart($user, $hours, 37.5);   // a quarter: 30 of its 120 minutes
+        $this->refundPart($user, $hours, 37.5);   // told twice, taken once
+        $this->refundPart($user, $credits, 49.5);   // half: 50 of its 100 credits
+
+        $this->assertSame(['paid', 'Partly refunded'], [$part->status, $part->statusLabel()]);
+        $this->assertSame([60, 50], [WebinarMinutes::left($user), app(AiCredits::class)->bought($user)]);
+
+        $this->refundPart($user, $hours, 112.5);   // three quarters in all: 60 minutes more, all that is unused
+        $this->refund($user, $hours);   // then the rest: nothing unused is left
+        $this->assertSame(0, WebinarMinutes::left($user));
+    }
+
+    public function test_part_of_a_plan_sent_back_takes_off_the_same_share_of_its_months(): void
+    {
+        $user = User::factory()->create();
+        $year = $this->pay($user, 'A', ['type' => 'plan', 'plan' => 'starter', 'months' => 12], 2388);
+        $ends = $user->fresh()->plan_ends_at->copy();
+
+        $this->refundPart($user, $year, 1194);
+
+        $half = (int) round(0.5 * now()->diffInSeconds(now()->addMonthsNoOverflow(12)));
+        $this->assertSame('starter', $user->fresh()->planKey());
+        $this->assertTrue($user->fresh()->plan_ends_at->equalTo($ends->subSeconds($half)));
+    }
+
+    public function test_part_of_team_accounts_or_storage_sent_back_takes_off_the_same_share_of_their_time(): void
+    {
+        $user = User::factory()->onPlan('starter')->create();
+        $team = $this->pay($user, 'A', ['type' => 'team', 'months' => 12], 4188);
+        $teamEnds = $user->fresh()->team_ends_at->copy();
+        $storage = $this->pay($user, 'B', ['type' => 'storage', 'pack' => '5gb', 'mb' => 5120, 'validDays' => 30], 7);
+        $this->pay($user, 'C', ['type' => 'storage', 'pack' => '5gb', 'mb' => 5120, 'validDays' => 30], 7);
+
+        $this->refundPart($user, $team, 349);   // a twelfth
+        $this->refundPart($user, $storage, 3.5);   // half: 15 of its 30 days
+
+        $twelfth = (int) round(now()->diffInSeconds(now()->addMonthsNoOverflow(12)) / 12);
+        $this->assertTrue($user->fresh()->team_ends_at->equalTo($teamEnds->subSeconds($twelfth)));
+        $this->assertTrue(app(Teams::class)->isRunning($user->fresh()));
+        [$first, $next] = StorageBoost::orderBy('id')->get()->all();
+        $this->assertTrue($first->expires_at->equalTo(now()->addDays(15)));
+        $this->assertTrue($next->starts_at->equalTo(now()->addDays(15)));
+        $this->assertTrue($next->expires_at->equalTo(now()->addDays(45)));
     }
 }

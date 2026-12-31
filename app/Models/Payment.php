@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Meetly's copy of a checkout made in DS AXIS. DS AXIS owns the money and the
  * status; `applied_at` records that what a paid payment bought was given, and
- * `refunded_at` that a refund (status refunded) was handled here.
+ * `refunded_at` that a refund (status refunded) was handled here, and `refunded_amount` how much of a refund was
+ * (DS AXIS can send part of a payment back: it stays paid, with data.refundedAmount).
  * item_type: plan | hours (webinar time) | ai (AI credits) | team (team accounts, months) | storage | credits (retired).
  */
 class Payment extends Model
@@ -20,7 +21,7 @@ class Payment extends Model
 
     protected $fillable = [
         'user_id', 'token', 'item_type', 'plan', 'months', 'packs', 'hours', 'credits', 'storage_pack', 'storage_mb', 'title', 'amount', 'currency', 'status',
-        'method', 'reference', 'note', 'data', 'paid_at', 'applied_at', 'refunded_at',
+        'method', 'reference', 'note', 'data', 'paid_at', 'applied_at', 'refunded_at', 'refunded_amount',
     ];
 
     protected function casts(): array
@@ -36,6 +37,7 @@ class Payment extends Model
             'paid_at' => 'datetime',
             'applied_at' => 'datetime',
             'refunded_at' => 'datetime',
+            'refunded_amount' => 'decimal:2',
         ];
     }
 
@@ -76,7 +78,7 @@ class Payment extends Model
         return match ($this->status) {
             'pending' => 'Waiting for payment',
             'review' => $this->method === 'paypal' ? 'Waiting for PayPal' : 'Being checked',
-            'paid' => 'Paid',
+            'paid' => (float) ($this->data['refundedAmount'] ?? 0) > 0 ? 'Partly refunded' : 'Paid',
             'rejected' => 'Not accepted',
             'cancelled' => 'Cancelled',
             'expired' => 'Expired',
