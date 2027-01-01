@@ -1,6 +1,7 @@
 <x-layouts.auth title="Log in" description="Log in to LemonJuice to start or schedule a meeting, open your recordings and manage your plan.">
-    <h1 class="text-3xl font-extrabold tracking-tight text-ink-900">Welcome back</h1>
-    <p class="mt-2 text-ink-600">Log in to start a meeting or open your recordings.</p>
+    <x-slot:corner><span class="hidden sm:inline lg:hidden xl:inline">New to LemonJuice?</span> <a href="{{ route('register') }}" class="font-bold text-brand-700 hover:underline">Sign up<span class="hidden sm:inline"> free</span></a></x-slot:corner>
+    <h1 class="text-3xl font-extrabold tracking-tight text-ink-900 shorter:text-2xl">Welcome back</h1>
+    <p class="mt-2 text-ink-600 shorter:mt-1">Log in to start a meeting or open your recordings.</p>
 
     @if (session('status'))
         <div class="mt-6 flex items-start gap-3 rounded-2xl bg-brand-50 p-4 text-sm font-medium text-brand-800 ring-1 ring-brand-200">
@@ -9,10 +10,10 @@
     @endif
 
     @if ($google ?? false)
-        <div class="mt-8">@include('auth.partials.google')</div>
+        <div class="mt-8 short:mt-6 shorter:mt-5">@include('auth.partials.google')</div>
     @endif
 
-    <form method="POST" action="{{ route('login') }}" @class(['space-y-5', 'mt-8' => ! ($google ?? false)]) x-data="{ show: false, busy: false }" x-on:submit="busy = true">
+    <form method="POST" action="{{ route('login') }}" @class(['space-y-5 short:space-y-4 shorter:space-y-3', 'mt-8 short:mt-6 shorter:mt-5' => ! ($google ?? false)]) x-data="{ show: false, busy: false }" x-on:submit="busy = true">
         @csrf
         <x-ui.input name="email" type="email" label="E-mail" autocomplete="email" required autofocus placeholder="you@example.com" />
         <div>
@@ -31,14 +32,13 @@
         <label class="flex items-center gap-3 text-sm text-ink-700">
             <input type="checkbox" name="remember" value="1" class="checkbox" checked> Keep me logged in
         </label>
-        <button type="submit" class="btn btn-primary btn-lg w-full" :disabled="busy">
+        <button type="submit" class="btn btn-primary btn-lg w-full shorter:py-2.5" :disabled="busy">
             <span x-show="!busy">Log in</span>
             <span x-show="busy" x-cloak class="inline-flex items-center gap-2"><x-lucide-loader-circle class="size-5 animate-spin" /> Logging in…</span>
         </button>
     </form>
 
-    <div class="mt-8 rounded-2xl bg-ink-50 p-4 text-center text-sm text-ink-700 ring-1 ring-ink-100">
+    <div class="mt-8 rounded-2xl bg-ink-50 p-4 text-center text-sm text-ink-700 ring-1 ring-ink-100 short:mt-6 short:py-3 shorter:mt-5">
         Joining someone's meeting? You don't need an account — <a href="{{ route('join') }}" class="font-bold text-brand-700 hover:underline">enter the meeting code</a>.
     </div>
-    <p class="mt-6 text-center text-sm text-ink-600">New to LemonJuice? <a href="{{ route('register') }}" class="font-bold text-brand-700 hover:underline">Create a free account</a></p>
 </x-layouts.auth>

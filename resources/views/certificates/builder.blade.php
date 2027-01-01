@@ -46,7 +46,7 @@
                         <button type="button" class="px-2 py-1 hover:bg-ink-50" x-on:click="zoomBy(0.15)" title="Bigger"><x-lucide-zoom-in class="size-4" /><span class="sr-only">Bigger</span></button>
                     </span>
                 </div>
-                <div class="overflow-auto rounded-3xl bg-ink-200/70 p-4 ring-1 ring-ink-200 sm:p-8" x-ref="stage" x-on:pointerdown.self="select(null)">
+                <div class="overflow-auto rounded-3xl bg-ink-200/70 p-4 ring-1 ring-ink-200 sm:p-8 sm:short:p-4" x-ref="stage" x-on:pointerdown.self="select(null)">
                     <div class="relative mx-auto" :style="'width:' + boxWidth + 'px'" x-on:pointerdown.self="select(null)">
                         <div class="cert-box shadow-xl">
                             <div class="cert-sheet cert-scaled" x-ref="sheet" :style="pageStyle()" x-on:pointerdown.self="select(null)" data-cert-sheet>
@@ -79,7 +79,7 @@
                         </div>
                     </div>
                 </div>
-                <p class="mt-2 text-xs text-ink-500">Drag things to move them, and the corners to resize. Arrow keys move the picked one by 1 mm (with Shift, 5 mm). Words in curly brackets, like <code class="rounded bg-ink-100 px-1">{name}</code>, are filled in for each person. The dashed blue line is about where many printers stop printing: keep words inside it.</p>
+                <p class="mt-2 text-xs text-ink-500" x-ref="hint">Drag things to move them, and the corners to resize. Arrow keys move the picked one by 1 mm (with Shift, 5 mm). Words in curly brackets, like <code class="rounded bg-ink-100 px-1">{name}</code>, are filled in for each person. The dashed blue line is about where many printers stop printing: keep words inside it.</p>
             </div>
 
             {{-- The panel --}}
@@ -91,7 +91,7 @@
                                 :disabled="t[0] === 'sel' && !sel" x-on:click="tab = t[0]" x-text="t[1]" :data-tab="t[0]"></button>
                         </template>
                     </div>
-                    <div class="max-h-[calc(100vh-11rem)] space-y-5 overflow-y-auto p-4">
+                    <div class="max-h-[calc(100vh-11rem)] space-y-5 overflow-y-auto p-4 lg:max-h-[calc(100dvh-15.5rem)]">
                         {{-- Add --}}
                         <div x-show="tab === 'add'" class="space-y-5">
                             <div>
@@ -500,12 +500,21 @@
 
                 // ---------------------------------------------------------- the page and its size on screen
                 get sel() { return this.page.elements.find((e) => e.id === this.selId) || null; },
+                /** The page as big as the stage allows. On a computer (the panel beside it) it also fits the window's
+                 *  height, with the hint under it and the bottom padding, so the builder never makes the window scroll. */
                 fit() {
                     const stage = this.$refs.stage;
                     if (!stage) return;
-                    const pad = window.innerWidth >= 640 ? 64 : 32;
-                    const room = Math.max(200, stage.clientWidth - pad);
-                    const tall = Math.max(260, window.innerHeight - 240);
+                    const cs = getComputedStyle(stage);
+                    const room = Math.max(200, stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+                    let tall = Math.max(260, window.innerHeight - 240);
+                    if (window.innerWidth >= 1024) {
+                        const top = stage.getBoundingClientRect().top + window.scrollY;
+                        const hint = this.$refs.hint;
+                        const main = stage.closest('main');
+                        const below = (hint ? hint.offsetHeight + parseFloat(getComputedStyle(hint).marginTop) : 0) + (main ? parseFloat(getComputedStyle(main).paddingBottom) : 0);
+                        tall = Math.max(260, window.innerHeight - top - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - below - 2);
+                    }
                     this.boxWidth = Math.round(Math.min(room, tall * this.w / this.h) * this.zoom);
                 },
                 zoomBy(d) { this.zoom = Math.min(3, Math.max(0.4, Math.round((this.zoom + d) * 100) / 100)); this.fit(); },

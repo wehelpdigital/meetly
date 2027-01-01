@@ -24,6 +24,12 @@ class AuthenticationTest extends TestCase
         $this->get(route('password.request'))->assertOk();
     }
 
+    public function test_the_log_in_and_sign_up_pages_link_to_each_other_beside_the_logo(): void
+    {
+        $this->get(route('login'))->assertOk()->assertSeeInOrder(['LemonJuice.io home', 'href="'.route('register').'"', 'Welcome back'], false);
+        $this->get(route('register'))->assertOk()->assertSeeInOrder(['LemonJuice.io home', 'href="'.route('login').'"', 'Create your free account</h1>'], false);
+    }
+
     public function test_a_visitor_can_register_on_the_free_plan(): void
     {
         $response = $this->post(route('register'), [
