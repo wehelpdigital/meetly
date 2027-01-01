@@ -178,6 +178,25 @@ class VideoEditorTest extends TestCase
         }
     }
 
+    public function test_the_promo_cards_load_between_the_layers_and_the_editor_with_their_icons_and_fonts(): void
+    {
+        $response = $this->actingAs(User::factory()->create())->get(route('editor', ['frame' => 1]))
+            ->assertOk()
+            ->assertSeeInOrder(['studio-app/js/studio-layers.js', 'studio-app/js/studio-callouts.js', 'studio-app/js/studio-editor.js', 'studio-app/js/studio-panels.js'], false);
+
+        $script = (string) file_get_contents(public_path('studio-app/js/studio-callouts.js'));
+        preg_match_all("/\\bicon: '([a-z0-9-]+)'/", $script, $icons);
+        $this->assertCount(11, $icons[1], 'Eleven kinds of promo cards, each with its icon.');
+        foreach ($icons[1] as $name) {
+            $this->assertArrayHasKey($name, $response->viewData('icons'), "The promo card icon {$name} comes with the page.");
+        }
+        preg_match_all("/\\bfont2?: '([A-Za-z0-9 ]+)'/", $script, $fonts);
+        $this->assertNotEmpty($fonts[1]);
+        foreach (array_unique($fonts[1]) as $font) {
+            $this->assertContains($font, $response->viewData('config')['fonts'], "The promo looks' font {$font} is loaded.");
+        }
+    }
+
     public function test_the_editor_loads_every_font_it_offers(): void
     {
         $url = $this->actingAs(User::factory()->create())->get(route('editor', ['frame' => 1]))->assertOk()->viewData('fontsUrl');

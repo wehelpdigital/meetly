@@ -220,6 +220,18 @@ input[type=range]:disabled { opacity: .4; }
 .ed-tile:hover canvas { box-shadow: 0 0 0 2px var(--brand-2); }
 .ed-tile:hover span { color: var(--text); }
 .ed-tile.is-on canvas { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--brand); }
+/* Promo: its kinds, and a card's 20 looks in the settings on the right */
+.ed-kinds button { min-width: 0; padding-top: 7px; padding-bottom: 7px; }
+.ed-kinds button .ic { flex: none; width: 15px; height: 15px; }
+.ed-kinds button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-height: 760px) { .ed-kinds { gap: 4px; } .ed-kinds button { padding-top: 4px; padding-bottom: 4px; } }
+.ed-promolooks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 2px 0 10px; }
+.ed-promolooks button { display: block; min-width: 0; padding: 0 0 3px; border-radius: 8px; text-align: center; color: var(--soft); font-size: 11px; font-weight: 600; }
+.ed-promolooks canvas { display: block; width: 100%; height: auto; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--line); }
+.ed-promolooks span { display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-promolooks button:hover canvas { box-shadow: 0 0 0 2px var(--brand-2); }
+.ed-promolooks button.is-on canvas { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--brand); }
+.ed-promolooks button.is-on span, .ed-promolooks button:hover span { color: var(--text); }
 .ed-tile.is-on span { color: #fff; }
 .ed-tile.is-big { cursor: default; margin-bottom: 6px; }
 .ed-tile.is-big:hover canvas { box-shadow: none; }
@@ -376,6 +388,7 @@ input[type=range]:disabled { opacity: .4; }
 .tl-clip.k-image { --c: #1f5263; }
 .tl-clip.k-text { --c: #6a4ee8; }
 .tl-clip.k-sticker { --c: #b46a11; }
+.tl-clip.k-callout { --c: #c2410c; }
 .tl-clip.k-shape { --c: #b83280; }
 .tl-clip.k-blur { --c: #4b5578; }
 .tl-clip.k-frame { --c: #9d3553; }

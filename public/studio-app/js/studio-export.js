@@ -176,6 +176,12 @@
         good: { label: 'Balanced', hint: 'Right for most videos', rate: 6.5 },
         best: { label: 'High quality', hint: 'Big file, for a last touch elsewhere', rate: 14 },
     };
+    /** The pictures an item draws, loaded before the first frame: a photo's, a promo card's own (a logo, a face). */
+    async function picturesOf(item) {
+        if (item.type === 'image') await M.picture(item.mediaId).promise;
+        if (item.type === 'callout' && item.callout && item.callout.pic && M.has(item.callout.pic)) await M.picture(item.callout.pic).promise.catch(() => null);
+    }
+
     const AUDIO = 160000;
     /** What a video can be saved as: the picture's codecs (the first this browser makes), the sound's. */
     X.FORMATS = {
@@ -431,7 +437,7 @@
         if (opts.mark && R.markFontReady) await R.markFontReady(); // the mark's words in their own font from the first frame
         for (const pc of parts) {
             for (const track of pc.project.tracks) {
-                for (const item of track.items) if (item.type === 'image' && !track.hidden) await M.picture(item.mediaId).promise;
+                for (const item of track.items) if (!track.hidden) await picturesOf(item);
             }
         }
         check();
@@ -673,7 +679,7 @@
         if (!frames.length) return;
         await env.ready();
         for (const track of project.tracks) {
-            for (const item of track.items) if (item.type === 'image' && !track.hidden) await M.picture(item.mediaId).promise;
+            for (const item of track.items) if (!track.hidden) await picturesOf(item);
         }
         // every clip seen at one of those times reads its frames there, in order
         const readers = [];

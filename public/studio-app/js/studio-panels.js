@@ -1,6 +1,6 @@
 /*
  * Meetly video editor: the panels on the left (Studio.Panels): Media, Text,
- * Elements, Filters, Effects, Transitions, Sound and Frame. Everything is a
+ * Elements, Promo, Decks, Filters, Effects, Transitions, Sound and Frame. Everything is a
  * picture to click; most of them move while the pointer is over them, and can
  * be dragged onto the timeline. Each effect is a layer on the timeline: over
  * the selected clip (and only that clip), else over everything under it.
@@ -20,10 +20,10 @@
     const seconds = (v) => Number(v).toFixed(2).replace(/0$/, '') + ' s';
 
     P.TABS = {
-        media: ['Media', 'folder-open'], text: ['Text', 'type'], elements: ['Elements', 'sticker'], decks: ['Decks', 'gallery-horizontal-end'], filters: ['Filters', 'palette'],
+        media: ['Media', 'folder-open'], text: ['Text', 'type'], elements: ['Elements', 'sticker'], promo: ['Promo', 'megaphone'], decks: ['Decks', 'gallery-horizontal-end'], filters: ['Filters', 'palette'],
         effects: ['Effects', 'sparkles'], transitions: ['Transitions', 'blend'], sound: ['Sound', 'music'], frame: ['Frame', 'proportions'],
     };
-    const subs = { text: 'styles', elements: 'stickers', filters: 'all', effects: 'effects', sound: 'music' };
+    const subs = { text: 'styles', elements: 'stickers', promo: 'sponsor', filters: 'all', effects: 'effects', sound: 'music' };
     let box = null, key = '';
 
     // ------------------------------------------------------------------
@@ -367,6 +367,50 @@
                 box.scrollTop = 0;
             };
         });
+    }
+
+    // ------------------------------------------------------------------
+    // Promo: Sponsored by, Subscribe, a comment, moving words and more (studio-callouts.js), each in 20 looks
+    // ------------------------------------------------------------------
+
+    /** The promo card selected, if there is one. */
+    const promoSelected = () => {
+        const f = E.selected();
+        return f && f.item.type === 'callout' && f.item.callout ? f.item : null;
+    };
+    let promoSeen = null;
+    /** A card just selected shows its own kind's looks. */
+    function promoFollow() {
+        const sel = promoSelected();
+        if (sel && sel.id !== promoSeen && R.CALLOUT_KINDS && R.CALLOUT_KINDS[sel.callout.kind]) subs.promo = sel.callout.kind;
+        promoSeen = sel ? sel.id : null;
+        return sel;
+    }
+    function promo() {
+        const CO = R.callouts, kinds = R.CALLOUT_KINDS;
+        if (!CO) return (box.innerHTML = '');
+        promoFollow();
+        if (!kinds[subs.promo]) subs.promo = 'sponsor';
+        const kind = subs.promo, K = kinds[kind], sel = promoSelected(), mine = !!sel && sel.callout.kind === kind;
+        box.innerHTML = '<h2>Promo</h2><div class="ed-chips is-big ed-kinds">' + Object.values(kinds).map((k) => '<button type="button" data-promo="' + k.key + '" aria-pressed="' + (k.key === kind) + '"' + (k.key === kind ? ' class="is-on"' : '') + '>' + ic(k.icon) + '<span>' + esc(k.label) + '</span></button>').join('') + '</div>'
+            + '<h3>' + esc(K.label) + ': ' + R.CALLOUT_LOOKS.length + ' looks</h3>'
+            + '<p class="ed-hint">' + (mine ? 'Click a look to give the selected one that look. Drag one onto the timeline to add another.' : 'Click a look to add it at the playhead, or drag it onto the timeline. Its words, picture, colours and what it does are on the right.') + '</p>'
+            + '<div class="ed-grid is-two ed-promo">' + R.CALLOUT_LOOKS.map((l) => tile('callout', { kind, look: l.key }, l.label, 280, 124)).join('') + '</div>';
+        each('[data-promo]', (b) => (b.onclick = () => {
+            subs.promo = b.getAttribute('data-promo');
+            P.draw();
+        }));
+        const shown = [];
+        each('.ed-tile[data-use]', (el) => {
+            const v = valueOf(el), c = CO.make(v.kind, v.look, C.brandName);
+            live(el, (g, t, cv) => CO.paint(g, c, cv.width, cv.height, t), K.still);
+            shown.push(el);
+        });
+        // the looks' fonts, then the tiles again with them
+        const fams = new Set();
+        R.CALLOUT_LOOKS.forEach((l) => CO.fonts({ kind, look: l.key }).forEach((x) => fams.add(x)));
+        Promise.all(Array.from(fams).map(E.loadFont)).then(() => shown.forEach((el) => el.isConnected && el._still && el._still()));
+        mark();
     }
 
     function paintShape(g, c, k, t) {
@@ -917,6 +961,19 @@
         }
         if (k === 'letters') return letters(v[0], v[1]);
         if (k === 'sticker') return E.addSticker(v);
+        if (k === 'callout') {
+            // a look clicked while a card of that kind is selected: that card gets it; else a new card
+            const sel = promoSelected();
+            if (sel && opts.time === undefined && sel.callout.kind === v.kind) {
+                return E.change(() => {
+                    sel.callout.look = v.look;
+                    delete sel.callout.col;
+                    delete sel.callout.font;
+                    R.callouts.fonts(sel.callout).forEach(E.loadFont);
+                });
+            }
+            return E.addCallout({ kind: v.kind, look: v.look, time: opts.time });
+        }
         if (k === 'shape') return E.addShape(v);
         if (k === 'deck') return E.addDeck(v);
         if (k === 'area') return E.addArea(v);
@@ -1006,7 +1063,7 @@
 
     // Decks: the account's decks made in Meetly, drawn by studio-decks.js
     const decks = () => (R.decks ? R.decks.panel(box) : (box.innerHTML = ''));
-    const DRAW = { media, text, elements, decks, filters, effects, transitions, sound, frame };
+    const DRAW = { media, text, elements, promo, decks, filters, effects, transitions, sound, frame };
     P.show = function (tab, sub) {
         if (P.tab !== tab) stopBeat();
         P.tab = tab;
@@ -1037,6 +1094,10 @@
         case 'text': return subs.text + (subs.text === 'letters' && f ? f.item.id : '') + st.p.themeId;
         case 'frame': return st.p.width + 'x' + st.p.height + st.p.fps;
         case 'elements': return subs.elements + (st.p.height > st.p.width);
+        case 'promo': {
+            const sel = promoFollow();
+            return subs.promo + (sel && sel.callout.kind === subs.promo ? '|mine' : '');
+        }
         case 'sound': return subs.sound + (subs.sound === 'voice' ? st.p.tracks.filter((t) => t.type === 'audio').map((t) => t.id + t.name + (t.locked ? 1 : 0)).join() : '');
         default: return subs[P.tab] || '';
         }
@@ -1061,6 +1122,9 @@
             else if (k === 'letters') {
                 const s = E.selected();
                 is = !!s && !!s.item.tanim && (s.item.tanim[v[0]] || 'none') === v[1];
+            } else if (k === 'callout') {
+                const s = promoSelected();
+                is = !!s && s.callout.kind === v.kind && s.callout.look === v.look;
             }
             el.classList.toggle('is-on', is);
         });

@@ -53,7 +53,7 @@
     // ------------------------------------------------------------------
 
     /** The kinds of layers, from the top of the picture to right over the video, and their tracks' names. */
-    const KINDS = E.KINDS = { text: 'Text', sticker: 'Stickers', shape: 'Shapes', fx: 'Effects', filter: 'Filters', frame: 'Frames', deck: 'Decks', pic: 'Pictures', blur: 'Blur' };
+    const KINDS = E.KINDS = { text: 'Text', callout: 'Promo', sticker: 'Stickers', shape: 'Shapes', fx: 'Effects', filter: 'Filters', frame: 'Frames', deck: 'Decks', pic: 'Pictures', blur: 'Blur' };
     const ORDER = Object.keys(KINDS);
     /** A filter layer: an effect layer with a filter (a look or a filter file) and no effects. */
     const isFilter = E.isFilter = (item) => item.type === 'fx' && !Object.keys(item.fx || {}).some((k) => R.FX[k] && Number(item.fx[k]) > 0)
@@ -340,7 +340,11 @@
 
     E.usedMedia = () => {
         const ids = new Set();
-        st.p.tracks.forEach((t) => t.items.forEach((i) => i.mediaId && ids.add(i.mediaId)));
+        st.p.tracks.forEach((t) => t.items.forEach((i) => {
+            if (i.mediaId) ids.add(i.mediaId);
+            // a promo card's own picture (a logo, a face)
+            if (i.callout && i.callout.pic) ids.add(i.callout.pic);
+        }));
         return ids;
     };
 
@@ -434,6 +438,8 @@
                     if (item.text.font) wanted.add(item.text.font);
                 } else if (item.type === 'shape' && item.shape && item.shape.font) {
                     wanted.add(item.shape.font);
+                } else if (item.type === 'callout' && R.callouts) {
+                    R.callouts.fonts(item.callout).forEach((f) => wanted.add(f));
                 }
             }
         }
@@ -1161,9 +1167,9 @@
     // ------------------------------------------------------------------
 
     /** Which handles an item has: all eight, corners only, or corners and the two sides. */
-    const grips = (item) => (item.type === 'sticker' ? ['nw', 'ne', 'sw', 'se'] : item.type === 'text' ? ['nw', 'ne', 'sw', 'se', 'e', 'w'] : ['nw', 'ne', 'sw', 'se', 'n', 'e', 's', 'w']);
+    const grips = (item) => (item.type === 'sticker' || item.type === 'callout' ? ['nw', 'ne', 'sw', 'se'] : item.type === 'text' ? ['nw', 'ne', 'sw', 'se', 'e', 'w'] : ['nw', 'ne', 'sw', 'se', 'n', 'e', 's', 'w']);
     /** Does a corner keep the shape? (pictures, texts and stickers do; areas and shapes with Shift) */
-    const keepsShape = (item) => item.type === 'video' || item.type === 'image' || item.type === 'text' || item.type === 'sticker';
+    const keepsShape = (item) => item.type === 'video' || item.type === 'image' || item.type === 'text' || item.type === 'sticker' || item.type === 'callout';
 
     let handleSig = '';
     E.renderHandles = function () {
@@ -1355,7 +1361,7 @@
                 }
                 const least = Math.min(W, H) * 0.02;
                 let w = Math.max(least, b0.w + hx * lx), h = Math.max(least, b0.h + hy * ly);
-                const same = hx && hy && (keepsShape(item) ? !(ev.shiftKey && item.type !== 'text' && item.type !== 'sticker') : ev.shiftKey);
+                const same = hx && hy && (keepsShape(item) ? !(ev.shiftKey && item.type !== 'text' && item.type !== 'sticker' && item.type !== 'callout') : ev.shiftKey);
                 if (same) {
                     const k = Math.max(w / b0.w, h / b0.h);
                     w = b0.w * k;
@@ -1367,7 +1373,7 @@
                     // a corner makes the words bigger; a side only the room they wrap in
                     next.w = clamp(hx && hy ? pose0.w * (w / b0.w) : w / W, 0.04, 4);
                     if (hx && hy) item.text.size = clamp(size0 * (w / b0.w), 0.15, 8);
-                } else if (item.type === 'sticker') {
+                } else if (item.type === 'sticker' || item.type === 'callout') {
                     next.w = clamp(pose0.w * (w / b0.w), 0.02, 4);
                 } else {
                     next.w = clamp(w / W, 0.01, 4);
@@ -1769,6 +1775,26 @@
         });
     };
 
+    /**
+     * A promo card (studio-callouts.js): Sponsored by, Subscribe with its bell, a comment, moving words and more,
+     * in one of its 20 looks, where that kind goes in the picture, for as long as it usually shows.
+     * spec: { kind, look, time (where it starts) }
+     */
+    E.addCallout = function (spec) {
+        const CO = R.callouts, K = CO && R.CALLOUT_KINDS[spec.kind];
+        if (!K) return null;
+        const tall = st.p.height > st.p.width, c = CO.make(spec.kind, spec.look, C.brandName, tall);
+        const len = K.len, start = spec.time !== undefined ? Math.max(0, spec.time) : startHere(len);
+        const at = K.at(tall);
+        const item = {
+            id: Studio.uid(), type: 'callout', start, in: 0, out: span(start, len), speed: 1, callout: c,
+            box: { x: at.x, y: at.y, w: at.w, rot: 0 },
+            enter: { type: K.enter[0], dur: K.enter[1] }, exit: { type: K.exit[0], dur: K.exit[1] }, sound: 'none',
+        };
+        CO.fonts(c).forEach(E.loadFont);
+        return addLayer(item);
+    };
+
     E.addShape = function (key) {
         const def = R.SHAPES[key];
         if (!def) return null;
@@ -1852,6 +1878,7 @@
             if (n.fadeIn) n.fadeIn = 0;
             if (n.tanim) n.tanim = Object.assign({}, n.tanim, { in: 'none' });
             if (n.sticker) n.sticker.t0 = (Number(n.sticker.t0) || 0) + off;
+            if (n.callout) n.callout.t0 = (Number(n.callout.t0) || 0) + off;
             if (n.frame) n.frame.t0 = (Number(n.frame.t0) || 0) + off;
             if (n.deck) n.deck.t0 = (Number(n.deck.t0) || 0) + off;
             if (n.text && n.text.revealAt) n.text.revealAt = Math.max(0, n.text.revealAt - off);
@@ -2208,6 +2235,8 @@
         ['enter', 'exit', 'tanim', 'loop'].forEach((k) => f.item[k] && (style.keys[k] = copy(f.item[k])));
         if (f.item.shape) style.shape = Object.assign(copy(f.item.shape), { key: undefined });
         if (f.item.blur) style.blur = copy(f.item.blur);
+        // a promo card's look, colours and font (its words and what it is stay)
+        if (f.item.callout) style.callout = { look: f.item.callout.look, col: f.item.callout.col ? copy(f.item.callout.col) : null, font: f.item.callout.font || null };
         toast('success', 'Its look is copied. Select another one and paste the look.');
     };
     E.canPasteStyle = () => !!style;
@@ -2220,6 +2249,10 @@
             if (style.text) Object.assign(item.text, copy(style.text));
             if (style.shape) Object.keys(style.shape).forEach((k) => style.shape[k] !== undefined && (item.shape[k] = style.shape[k]));
             if (style.blur) Object.assign(item.blur, copy(style.blur));
+            if (style.callout && item.callout) {
+                item.callout.look = style.callout.look;
+                ['col', 'font'].forEach((k) => (style.callout[k] ? (item.callout[k] = copy(style.callout[k])) : delete item.callout[k]));
+            }
         }));
     };
 

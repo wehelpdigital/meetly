@@ -52,7 +52,7 @@
 
     function tabsOf(item, track) {
         const m = E.media(item), t = {};
-        const own = { video: 'Clip', image: 'Photo', text: 'Text', sticker: 'Sticker', shape: 'Shape', blur: 'Area', frame: 'Frame', deck: 'Deck', fx: 'Layer', audio: 'Sound', sfx: 'Sound' }[item.type];
+        const own = { video: 'Clip', image: 'Photo', text: 'Text', callout: 'Promo', sticker: 'Sticker', shape: 'Shape', blur: 'Area', frame: 'Frame', deck: 'Deck', fx: 'Layer', audio: 'Sound', sfx: 'Sound' }[item.type];
         t.main = own;
         if (isPic(item) || item.type === 'fx') t.colour = 'Colour';
         if (!['audio', 'sfx', 'fx', 'frame'].includes(item.type)) t.move = 'Move';
@@ -140,6 +140,33 @@
                 + seg('Shape', 'blur.shape', L.AREA_SHAPES, 'rect') + (b.kind === 'solid' ? '' : slide('Strength', 'blur.strength', 0, 1, 0.01, 0.6, 'pct')) + slide('Soft edges', 'blur.soft', 0, 1, 0.01, b.kind === 'spot' || b.kind === 'focus' ? 0.5 : 0, 'pct')
                 + (['solid', 'spot', 'magnify'].includes(b.kind) ? color('Colour', 'blur.color', b.kind === 'solid' ? '#111827' : b.kind === 'spot' ? '#000000' : '#ffffff') : ''))
                 + group('Does it move?', '<p class="ed-hint">Put the box on it and add a keyframe. Go on a little, move the box again: it glides along.</p>' + act('key', 'diamond', E.keyHere(item) ? 'Remove this keyframe' : 'Add a keyframe', 'is-wide')) + place(item) + timing(item) + layer(item, track);
+        },
+        callout(item, track) {
+            const CO = R.callouts, c = item.callout || {}, K = CO && R.CALLOUT_KINDS[c.kind];
+            if (!K) return place(item) + timing(item) + layer(item, track);
+            // its words: an empty one is left out of the card
+            const words = K.fields.map(([k, label, max, long]) => (long ? '<label class="ed-row is-tall">' + label + '<textarea data-k="callout.f.' + k + '" rows="3" maxlength="' + max + '" data-def=""></textarea></label>' : input(label, 'callout.f.' + k, max))).join('');
+            const pics = Array.from(M.items.values()).filter((m) => m.kind === 'image' && !m.missing);
+            const pic = K.pic ? pick(K.pic, 'callout.pic', Object.assign({ '': pics.length ? 'None' : 'None (open a picture in Media)' }, Object.fromEntries(pics.map((m) => [m.id, m.name]))), '') : '';
+            const L = CO.lookOf(Object.assign({}, c, { font: null })); // the colours it is drawn in now
+            const hex = (v, d) => [v, Array.isArray(v) ? v[0] : null].find((x) => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x)) || d;
+            const looks = '<div class="ed-promolooks" data-seg="@look" data-def="' + esc(R.CALLOUT_LOOKS[0].key) + '">' + R.CALLOUT_LOOKS.map((l) => '<button type="button" data-v="' + esc(l.key) + '" title="' + esc(l.label) + '" aria-label="' + esc(l.label) + '"><canvas width="240" height="96"></canvas><span>' + esc(l.label) + '</span></button>').join('') + '</div>';
+            const own = c.col && Object.keys(c.col).length;
+            const opt = (x) => {
+                const [type, k, label] = x, key = 'callout.o.' + k, def = CO.defaultOf(x);
+                if (type === 'check') return check(label, key, def);
+                if (type === 'slide') return slide(label, key, x[3], x[4], x[5], def, x[7]);
+                if (type === 'pick') return pick(label, key, x[3], def);
+                if (type === 'seg') return seg(label, key, x[3], def);
+                if (type === 'color') return color(label, key, def);
+                return '';
+            };
+            return group(K.label, words + pic + act('watch', 'play', 'Watch it', 'is-wide'))
+                + group('Look', looks + pick('Font', 'callout.font', FONTS(), '')
+                    + color('Card', 'callout.col.bg', hex(L.bg, '#ffffff')) + color('Words', 'callout.col.fg', hex(L.fg, '#111111')) + color('Buttons and badges', 'callout.col.ac', hex(L.ac, '#ff0033'))
+                    + (own ? act('co-col', 'undo-2', 'The look’s own colours', 'is-wide') : ''))
+                + (K.opts.length ? group('What it does', K.opts.map(opt).join('')) : '')
+                + place(item) + timing(item) + layer(item, track);
         },
         frame(item, track) {
             const f = item.frame || {}, cols = R.deco.frameColors(f.key);
@@ -275,8 +302,23 @@
             + (Object.keys(tabs).length > 1 ? '<div class="ed-subs" role="tablist">' + Object.entries(tabs).map(([k, l]) => '<button type="button" role="tab" data-itab="' + k + '"' + (tab === k ? ' class="is-on" aria-selected="true"' : '') + '>' + l + '</button>').join('') + '</div>' : '')
             + '<div class="ed-ibody">' + (track.locked ? '<p class="ed-warn">' + ic('lock') + '<span>This row is locked. Unlock it on the timeline to change it.</span></p>' : '') + '<fieldset' + (track.locked ? ' disabled' : '') + '>' + body + '</fieldset></div>';
         fill(item);
+        if (item.type === 'callout') looksOf(item);
         box.querySelector('.ed-ibody').scrollTop = scroll || 0;
     };
+
+    /** A promo card's 20 looks, each drawn with its own words (their fonts as they come). */
+    function looksOf(item) {
+        const CO = R.callouts, c = item.callout || {}, K = CO && R.CALLOUT_KINDS[c.kind], btns = box.querySelectorAll('.ed-promolooks [data-v]');
+        if (!K || !btns.length) return;
+        const paint = () => btns.forEach((b) => {
+            const cv = b.querySelector('canvas');
+            if (cv && cv.isConnected) CO.paint(cv.getContext('2d'), Object.assign({}, c, { look: b.getAttribute('data-v'), col: null, font: null }), cv.width, cv.height, K.still);
+        });
+        paint();
+        const fams = new Set();
+        R.CALLOUT_LOOKS.forEach((l) => CO.fonts({ kind: c.kind, look: l.key }).forEach((f) => fams.add(f)));
+        Promise.all(Array.from(fams).map(E.loadFont)).then(paint);
+    }
 
     // speed: 0.1x .. 10x on a slider with 1x in the middle
     const SPECIAL = {
@@ -296,6 +338,13 @@
         } },
         '@fill2': { get: (i) => !!i.shape.fill2, set: (i, v) => (v ? (i.shape.fill2 = '#ff5c4d') : delete i.shape.fill2) },
         '@down': { get: (i) => (i.shape.down === false ? 'up' : 'down'), set: (i, v) => (i.shape.down = v === 'down') },
+        // a promo card's look: its own colours and font give way to the look's
+        '@look': { get: (i) => i.callout.look, set(i, v) {
+            i.callout.look = v;
+            delete i.callout.col;
+            delete i.callout.font;
+            R.callouts.fonts(i.callout).forEach(E.loadFont);
+        } },
     };
     const value = (item, k) => (SPECIAL[k] ? SPECIAL[k].get(item) : k.startsWith('pose.') ? E.poseNow(item)[k.slice(5)] : get(item, k));
 
@@ -346,7 +395,7 @@
     };
 
     // fields that show or hide others
-    const REDRAW = /^(text\.(variant|themeId|fxShadow)|@bg|@fill2|shape\.key|blur\.kind|frame\.key|(enter|exit|loop|motion)\.type|tanim\.(in|out|loop)|key\.on|voice|role)$/;
+    const REDRAW = /^(text\.(variant|themeId|fxShadow)|@bg|@fill2|callout\.(col\.\w+|pic)|shape\.key|blur\.kind|frame\.key|(enter|exit|loop|motion)\.type|tanim\.(in|out|loop)|key\.on|voice|role)$/;
 
     function apply(el, item, last) {
         const k = el.getAttribute('data-k');
@@ -390,6 +439,7 @@
         if (k === 'key.on' && v && !item.key.color) item.key.color = '#00c853';
         if (k === 'shape.key' && R.SHAPES[v] && R.SHAPES[v].line && !(item.shape.sw > 0)) item.shape.sw = 12;
         if (k === 'shape.font') E.loadFont(v || 'Poppins');
+        if (k === 'callout.font' && v) E.loadFont(v);
         write(el, item);
         E.redraw();
         if (/^(volume|muted|voice|pitch|@speed|duck)$/.test(k)) E.sync();
@@ -406,6 +456,7 @@
         dup: () => E.duplicate(), del: () => E.remove(), left: () => E.turn(-90), right: () => E.turn(90), up: () => E.layerStep(-1), down: () => E.layerStep(1), 'to-layer': () => E.toLayer(), 'copy-layer': () => E.copyToLayer(), 'to-main': () => E.toMain(), 'crop-on': () => E.cropStart(), 'crop-off': () => E.cropDone(),
         freeze: () => E.freeze(3), silences: () => ui.silences(), detach: () => E.detach(), attach: () => E.attach(), filters: () => P.show('filters'), effects: () => P.show('effects'),
         fxall: (i) => E.change(() => delete i.on),
+        'co-col': (i) => E.change(() => delete i.callout.col),
         fxclip: (i) => {
             const c = E.clipUnder(i);
             if (c) E.change(() => (i.on = E.rootOf(c.item)));
@@ -506,6 +557,8 @@
             const again = REDRAW.test(k) || f.tagName === 'SELECT' || f.type === 'checkbox' || f.type === 'number';
             E.commit({ inspector: again || (f.type === 'range' && /strokeW|border\.w|shape\.sw|@speed/.test(k)) });
             if (/^text\.(variant|themeId)$/.test(k)) E.fontsReady();
+            // a promo card's looks show its new words (the field after it keeps the focus)
+            if (/^callout\.f\./.test(k) && !again) looksOf(item);
             preview(item, k);
         });
         // a slider back to where it was

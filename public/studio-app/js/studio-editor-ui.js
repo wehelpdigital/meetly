@@ -1316,7 +1316,7 @@
             const last = st.undo.length;
             P.use(add);
             const f = E.selected(), k = JSON.parse(add).k;
-            if (['text', 'sticker', 'shape', 'area'].includes(k) && f && f.item.box && st.undo.length > last) E.change(() => Object.assign(f.item.box, at));
+            if (['text', 'sticker', 'shape', 'area', 'callout'].includes(k) && f && f.item.box && st.undo.length > last) E.change(() => Object.assign(f.item.box, at));
         });
     }
 

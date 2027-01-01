@@ -506,6 +506,9 @@
                         R.drawText(ctx, item, t, project, env);
                     } else if (item.type === 'sticker') {
                         if (R.deco) R.deco.drawSticker(ctx, item, t, W, H, env);
+                    } else if (item.type === 'callout') {
+                        // a promo card: Sponsored by, Subscribe, a comment, moving words… (studio-callouts.js)
+                        if (R.callouts) R.callouts.draw(ctx, item, t, W, H, env);
                     } else if (item.type === 'frame') {
                         // an animated frame over everything under its track (studio-decor.js)
                         if (R.deco) R.deco.drawFrame(ctx, item, t, W, H);

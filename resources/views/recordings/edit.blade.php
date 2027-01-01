@@ -6,7 +6,9 @@
     saved video online (meet-online.js).
 
     The scripts are plain files, in this order: the compositor the meeting
-    room's Studio uses too, the editor's own layers, files, sound and export,
+    room's Studio uses too, the editor's own layers and promo cards
+    (studio-callouts.js: Sponsored by, Subscribe, comments, moving words…),
+    files, sound and export,
     then the editor itself (studio-voice.js records a voice over the video;
     studio-parts.js cuts it into parts with bumpers; studio-aiclips.js lets the
     AI pick clips for Shorts and Reels, hearing the words on the computer in a
@@ -24,7 +26,7 @@
     $scripts = [
         'studio-app/js/studio-core.js', 'studio-app/js/studio-render.js', 'studio-app/js/studio-fx.js', 'studio-app/js/studio-stickers.js',
         'studio-app/js/studio-decor.js', 'studio-app/js/studio-fun.js', 'studio-app/js/studio-calendar.js', 'studio-app/js/studio-occasions.js', 'studio-app/js/studio-grade.js',
-        'studio-app/js/studio-layers.js', 'studio-app/js/studio-media.js', 'studio-app/js/studio-sound.js', 'studio-app/js/studio-export.js',
+        'studio-app/js/studio-layers.js', 'studio-app/js/studio-callouts.js', 'studio-app/js/studio-media.js', 'studio-app/js/studio-sound.js', 'studio-app/js/studio-export.js',
         'studio-app/js/studio-beats.js', 'meet-app/js/meet-cloud.js', 'meet-app/js/meet-online.js', 'meet-app/js/meet-snap.js', 'studio-app/js/studio-editor.js', 'studio-app/js/studio-timeline.js',
         'studio-app/js/studio-voice.js', 'studio-app/js/studio-panels.js', 'studio-app/js/studio-inspector.js',
         // decks made in Meetly, as layers: the slide drawing, then the layer itself
