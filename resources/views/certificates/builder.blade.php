@@ -3,7 +3,7 @@
      which way, background, frame, colours, font) and Selected (the settings of what is picked). Saves as JSON
      (certificates.designs.update), which the server makes safe (Certificates::normalize). The drawing here mirrors
      Certificates::sheet(), so what you see is what prints. --}}
-<x-layouts.app :title="'Certificate builder · ' . $design->name">
+<x-layouts.app :title="'Certificate builder · ' . $design->name" fill>
     <x-slot:head>
         @include('certificates.partials.assets')
         <style>
@@ -17,37 +17,40 @@
         </style>
     </x-slot:head>
 
-    <div x-data="certBuilder(@js($config))" x-on:keydown.window="key($event)" x-on:beforeunload.window="leaving($event)" class="cert-builder space-y-4" data-builder>
-        {{-- The bar on top: back, its name, undo, preview, save --}}
-        <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('certificates.index') }}" class="btn btn-ghost btn-sm"><x-lucide-arrow-left class="size-4" /> Certificates</a>
+    <div x-data="certBuilder(@js($config))" x-on:keydown.window="key($event)" x-on:beforeunload.window="leaving($event)" class="cert-builder flex min-h-0 flex-1 flex-col gap-3 px-4 pt-3 pb-3 sm:px-6 sm:pt-5 sm:pb-5 lg:gap-4 lg:px-8 lg:pt-8 lg:pb-8 short:lg:pt-6 short:lg:pb-6" data-builder>
+        {{-- The bar on top: back, its name, undo, preview, save (one row on a phone: the words go, the icons stay) --}}
+        <div class="flex shrink-0 items-center gap-1 sm:flex-wrap sm:gap-2">
+            <a href="{{ route('certificates.index') }}" class="btn btn-ghost btn-sm max-sm:px-2" aria-label="Certificates"><x-lucide-arrow-left class="size-4" /><span class="max-sm:hidden">Certificates</span></a>
             <div class="min-w-0 flex-1">
                 <label for="designName" class="sr-only">Name of this design</label>
-                <input id="designName" type="text" x-model="name" maxlength="80" class="w-full max-w-md rounded-xl border-0 bg-transparent px-2 py-1.5 text-lg font-extrabold text-ink-900 ring-1 ring-transparent hover:ring-ink-200 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" data-design-name>
+                <input id="designName" type="text" x-model="name" maxlength="80" class="w-full max-w-md rounded-xl border-0 bg-transparent px-2 py-1.5 text-base font-extrabold text-ink-900 sm:text-lg ring-1 ring-transparent hover:ring-ink-200 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" data-design-name>
             </div>
-            <span class="text-xs font-semibold" :class="isDirty() ? 'text-amber-700' : 'text-ink-500'" x-text="saving ? 'Saving…' : (isDirty() ? 'Not saved yet' : 'All saved')" data-save-state></span>
-            <button type="button" class="btn btn-ghost btn-sm" x-on:click="undo()" :disabled="!history.length" title="Undo (Ctrl+Z)"><x-lucide-undo-2 class="size-4" /><span class="sr-only">Undo</span></button>
-            <button type="button" class="btn btn-ghost btn-sm" x-on:click="redo()" :disabled="!future.length" title="Redo (Ctrl+Y)"><x-lucide-redo-2 class="size-4" /><span class="sr-only">Redo</span></button>
-            <button type="button" class="btn btn-light btn-sm" x-on:click="preview()"><x-lucide-printer class="size-4" /> Preview &amp; print</button>
-            <button type="button" class="btn btn-primary btn-sm" x-on:click="save()" :disabled="saving" data-save><x-lucide-save class="size-4" /> Save</button>
+            <span class="text-xs font-semibold max-sm:hidden" :class="isDirty() ? 'text-amber-700' : 'text-ink-500'" x-text="saving ? 'Saving…' : (isDirty() ? 'Not saved yet' : 'All saved')" data-save-state></span>
+            <button type="button" class="btn btn-ghost btn-sm max-sm:px-2" x-on:click="undo()" :disabled="!history.length" title="Undo (Ctrl+Z)"><x-lucide-undo-2 class="size-4" /><span class="sr-only">Undo</span></button>
+            <button type="button" class="btn btn-ghost btn-sm max-sm:px-2" x-on:click="redo()" :disabled="!future.length" title="Redo (Ctrl+Y)"><x-lucide-redo-2 class="size-4" /><span class="sr-only">Redo</span></button>
+            <button type="button" class="btn btn-light btn-sm max-sm:px-2.5" x-on:click="preview()" aria-label="Preview and print"><x-lucide-printer class="size-4" /><span class="max-sm:hidden">Preview &amp; print</span></button>
+            {{-- on a phone the "Not saved yet" line has no room: a dot on Save says it --}}
+            <button type="button" class="btn btn-primary btn-sm relative" x-on:click="save()" :disabled="saving" data-save><x-lucide-save class="size-4" /> Save<span class="absolute -top-1 -right-1 size-2.5 rounded-full bg-amber-500 ring-2 ring-cream sm:hidden" x-show="isDirty() && !saving" x-cloak></span></button>
         </div>
 
-        <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+        {{-- One screen at every size: a computer has the page beside the panel, a phone or tablet the page over it.
+             The stage is as big as its share and the page as big as the stage (fit); the panel scrolls inside. --}}
+        <div class="grid min-h-0 flex-1 grid-rows-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-1 lg:gap-4">
             {{-- The page --}}
-            <div class="min-w-0">
-                <div class="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-ink-600">
-                    <span class="rounded-lg bg-white px-2 py-1 ring-1 ring-ink-200" x-text="paperLabel()" data-paper-label></span>
-                    <span class="flex-1"></span>
-                    <label class="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" class="checkbox" x-model="showSample"> Show sample details</label>
+            <div class="flex min-h-0 min-w-0 flex-col">
+                <div class="mb-2 flex shrink-0 flex-wrap items-center gap-2 text-xs font-semibold text-ink-600">
+                    <span class="rounded-lg bg-white px-2 py-1 ring-1 ring-ink-200 max-sm:hidden" x-text="paperLabel()" data-paper-label></span>
+                    <span class="flex-1 max-sm:hidden"></span>
+                    <label class="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" class="checkbox" x-model="showSample"> <span class="sm:hidden">Sample</span><span class="max-sm:hidden">Show sample details</span></label>
                     <label class="inline-flex cursor-pointer items-center gap-1.5"><input type="checkbox" class="checkbox" x-model="showMargin"> Print edge</label>
-                    <span class="inline-flex items-center rounded-lg bg-white ring-1 ring-ink-200">
+                    <span class="inline-flex items-center rounded-lg bg-white ring-1 ring-ink-200 max-sm:ml-auto">
                         <button type="button" class="px-2 py-1 hover:bg-ink-50" x-on:click="zoomBy(-0.15)" title="Smaller"><x-lucide-zoom-out class="size-4" /><span class="sr-only">Smaller</span></button>
                         <button type="button" class="border-x border-ink-200 px-2 py-1 hover:bg-ink-50" x-on:click="zoom = 1; fit()" x-text="Math.round(zoom * 100) + '%'" title="Fit the page"></button>
                         <button type="button" class="px-2 py-1 hover:bg-ink-50" x-on:click="zoomBy(0.15)" title="Bigger"><x-lucide-zoom-in class="size-4" /><span class="sr-only">Bigger</span></button>
                     </span>
                 </div>
-                <div class="overflow-auto rounded-3xl bg-ink-200/70 p-4 ring-1 ring-ink-200 sm:p-8 sm:short:p-4" x-ref="stage" x-on:pointerdown.self="select(null)">
-                    <div class="relative mx-auto" :style="'width:' + boxWidth + 'px'" x-on:pointerdown.self="select(null)">
+                <div class="flex min-h-0 flex-1 overflow-auto rounded-3xl bg-ink-200/70 p-3 ring-1 ring-ink-200 sm:p-6 lg:p-8 short:lg:p-5" x-ref="stage" x-on:pointerdown.self="select(null)">
+                    <div class="relative m-auto shrink-0" :style="'width:' + boxWidth + 'px'" x-on:pointerdown.self="select(null)">
                         <div class="cert-box shadow-xl">
                             <div class="cert-sheet cert-scaled" x-ref="sheet" :style="pageStyle()" x-on:pointerdown.self="select(null)" data-cert-sheet>
                                 <div class="cert-frame" aria-hidden="true" x-html="frameHtml(page.frame)"></div>
@@ -79,19 +82,20 @@
                         </div>
                     </div>
                 </div>
-                <p class="mt-2 text-xs text-ink-500" x-ref="hint">Drag things to move them, and the corners to resize. Arrow keys move the picked one by 1 mm (with Shift, 5 mm). Words in curly brackets, like <code class="rounded bg-ink-100 px-1">{name}</code>, are filled in for each person. The dashed blue line is about where many printers stop printing: keep words inside it.</p>
+                <p class="mt-2 shrink-0 text-xs text-ink-500 lg:hidden">Drag things to move them, and the corners to resize.</p>
+                <p class="mt-2 shrink-0 text-xs text-ink-500 max-lg:hidden">Drag things to move them, and the corners to resize. Arrow keys move the picked one by 1 mm (with Shift, 5 mm). Words in curly brackets, like <code class="rounded bg-ink-100 px-1">{name}</code>, are filled in for each person. The dashed blue line is about where many printers stop printing: keep words inside it.</p>
             </div>
 
             {{-- The panel --}}
-            <div class="min-w-0">
-                <div class="card sticky top-20 overflow-hidden p-0">
-                    <div class="grid grid-cols-3 border-b border-ink-100 text-sm font-semibold" role="tablist">
+            <div class="min-h-0 min-w-0">
+                <div class="card flex max-h-full min-h-0 flex-col overflow-hidden p-0">
+                    <div class="grid shrink-0 grid-cols-3 border-b border-ink-100 text-sm font-semibold" role="tablist">
                         <template x-for="t in [['add', 'Add'], ['page', 'Page'], ['sel', 'Selected']]" :key="t[0]">
-                            <button type="button" role="tab" class="px-3 py-3 transition" :aria-selected="tab === t[0]" :class="tab === t[0] ? 'bg-brand-50 text-brand-700 shadow-[inset_0_-2px_0] shadow-brand-600' : 'text-ink-600 hover:bg-ink-50'"
+                            <button type="button" role="tab" class="px-3 py-3 transition max-lg:py-2.5" :aria-selected="tab === t[0]" :class="tab === t[0] ? 'bg-brand-50 text-brand-700 shadow-[inset_0_-2px_0] shadow-brand-600' : 'text-ink-600 hover:bg-ink-50'"
                                 :disabled="t[0] === 'sel' && !sel" x-on:click="tab = t[0]" x-text="t[1]" :data-tab="t[0]"></button>
                         </template>
                     </div>
-                    <div class="max-h-[calc(100vh-11rem)] space-y-5 overflow-y-auto p-4 lg:max-h-[calc(100dvh-15.5rem)]">
+                    <div class="relative min-h-0 space-y-5 overflow-y-auto overscroll-contain p-4">
                         {{-- Add --}}
                         <div x-show="tab === 'add'" class="space-y-5">
                             <div>
@@ -500,21 +504,15 @@
 
                 // ---------------------------------------------------------- the page and its size on screen
                 get sel() { return this.page.elements.find((e) => e.id === this.selId) || null; },
-                /** The page as big as the stage allows. On a computer (the panel beside it) it also fits the window's
-                 *  height, with the hint under it and the bottom padding, so the builder never makes the window scroll. */
+                /** The page as big as the stage allows, at every size: the stage is the builder's share of the window
+                 *  (beside the panel on a computer, over it on a phone or tablet), so the builder never makes the window
+                 *  scroll. 2 px spare, so a page that just fits never brings in a scroll bar. */
                 fit() {
                     const stage = this.$refs.stage;
                     if (!stage) return;
                     const cs = getComputedStyle(stage);
-                    const room = Math.max(200, stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
-                    let tall = Math.max(260, window.innerHeight - 240);
-                    if (window.innerWidth >= 1024) {
-                        const top = stage.getBoundingClientRect().top + window.scrollY;
-                        const hint = this.$refs.hint;
-                        const main = stage.closest('main');
-                        const below = (hint ? hint.offsetHeight + parseFloat(getComputedStyle(hint).marginTop) : 0) + (main ? parseFloat(getComputedStyle(main).paddingBottom) : 0);
-                        tall = Math.max(260, window.innerHeight - top - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - below - 2);
-                    }
+                    const room = Math.max(120, stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2);
+                    const tall = Math.max(80, stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2);
                     this.boxWidth = Math.round(Math.min(room, tall * this.w / this.h) * this.zoom);
                 },
                 zoomBy(d) { this.zoom = Math.min(3, Math.max(0.4, Math.round((this.zoom + d) * 100) / 100)); this.fit(); },
