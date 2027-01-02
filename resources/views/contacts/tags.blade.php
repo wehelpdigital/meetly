@@ -22,7 +22,7 @@
                 <ul class="divide-y divide-ink-100" data-tags>
                     @foreach ($tags as $tag)
                         <li class="flex flex-wrap items-center gap-3 px-5 py-3 sm:px-6" data-tag="{{ $tag->id }}">
-                            <div class="min-w-0 flex-1">
+                            <div class="min-w-40 flex-1">
                                 <x-crm.tag :tag="$tag" />
                             </div>
                             <a href="{{ route('contacts.index', ['tag' => $tag->id]) }}" class="text-sm font-semibold text-ink-600 hover:text-brand-700">{{ number_format($tag->contacts_count) }} {{ \Illuminate\Support\Str::plural('contact', $tag->contacts_count) }}</a>

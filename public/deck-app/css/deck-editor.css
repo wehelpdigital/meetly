@@ -308,16 +308,31 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 3px sol
 }
 @media (max-width: 760px) {
     .dk-main { flex-direction: column; }
-    .dk-slides { width: auto; height: 120px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .dk-slides { width: auto; height: 84px; border-right: 0; border-bottom: 1px solid var(--line); }
     .dk-list { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; }
     .dk-th { flex: none; }
     .dk-thpic { flex: none; }
-    .dk-thpic canvas, .dk-list.is-tall .dk-thpic canvas { width: auto; height: 84px; }
+    .dk-thpic canvas, .dk-list.is-tall .dk-thpic canvas { width: auto; height: 56px; }
     .dk-slideshead, .dk-slidesfoot { display: none; }
-    .dk-side { width: auto; height: 40vh; border-left: 0; border-top: 1px solid var(--line); }
+    .dk-side { width: auto; height: 34vh; border-left: 0; border-top: 1px solid var(--line); }
+    .dk-notesbar { padding: 5px 10px; }
+    .dk-notesbar .ic { margin-top: 6px; }
+    .dk-notes { height: 34px; min-height: 30px; max-height: 80px; padding: 6px 9px; }
     .dk-name { width: auto; min-width: 0; flex: 1 1 auto; }
     .dk-top { padding: 0 6px; gap: 2px; }
     .dk-hide-xs, .dk-back span, .dk-status > span, .dk-top .dk-btn.is-main span { display: none !important; }
     .dk-status { flex: none; margin-left: 2px; }
+}
+/* a phone (the editor's own window, inside the app's page): the slide keeps room to work on. Lower, the strip of
+   slides gets smaller and the notes one line; lower still (the smallest phones) the notes go */
+@media (max-width: 760px) and (max-height: 560px) {
+    .dk-slides { height: 72px; }
+    .dk-thpic canvas, .dk-list.is-tall .dk-thpic canvas { height: 46px; }
+    .dk-side { height: 32vh; }
+    .dk-notesbar { padding: 4px 10px; }
+    .dk-notes { height: 30px; }
+}
+@media (max-width: 760px) and (max-height: 460px) {
+    .dk-notesbar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .spin, .dk-pop { animation: none; } }

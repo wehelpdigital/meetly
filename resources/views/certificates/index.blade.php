@@ -100,7 +100,7 @@
                             </x-ui.card>
                         @else
                             <x-ui.card padding="p-0" class="overflow-hidden">
-                                <div class="overflow-x-auto">
+                                <div class="relative overflow-x-auto">
                                     <table class="w-full text-left text-sm" data-recent-certificates>
                                         <thead class="bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase">
                                             <tr>

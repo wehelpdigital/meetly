@@ -42,7 +42,7 @@
                     @endforeach
                 </div>
             </div>
-            <div class="mt-3 overflow-x-auto">
+            <div class="relative mt-3 overflow-x-auto">
                 <div class="min-w-[38rem]">
                     <ul class="divide-y divide-ink-100" data-run-people>
                         @foreach ($t['rows'] as $row)

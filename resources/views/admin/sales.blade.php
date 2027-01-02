@@ -57,7 +57,7 @@
             @if (empty($rows))
                 <p class="px-5 py-6 text-sm text-ink-500 sm:px-6">No sales from {{ \Illuminate\Support\Carbon::parse($range['from'])->format('M j, Y') }} to {{ \Illuminate\Support\Carbon::parse($range['to'])->format('M j, Y') }}.</p>
             @else
-                <div class="mt-3 overflow-x-auto">
+                <div class="relative mt-3 overflow-x-auto">
                     <table class="w-full min-w-[640px] text-left text-sm">
                         <thead class="border-y border-ink-100 bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase">
                             <tr><th class="px-6 py-2.5">{{ $range['group'] === 'month' ? 'Month' : 'Day' }}</th><th class="px-3 py-2.5 text-right">Orders</th><th class="px-3 py-2.5 text-right">Plans</th><th class="px-3 py-2.5 text-right">Webinar time &amp; storage</th><th class="px-3 py-2.5 text-right">GCash</th><th class="px-3 py-2.5 text-right">PayPal</th><th class="px-6 py-2.5 text-right">Total</th></tr>

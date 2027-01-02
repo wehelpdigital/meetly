@@ -115,7 +115,7 @@
         @if ($given->isEmpty())
             <p class="px-5 py-6 text-sm text-ink-600">None yet. They appear here after a session ends, or give one by hand below.</p>
         @else
-            <div class="overflow-x-auto">
+            <div class="relative overflow-x-auto">
                 <table class="w-full text-left text-sm" data-certificates>
                     <thead class="bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase">
                         <tr>

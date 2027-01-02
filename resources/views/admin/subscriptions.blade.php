@@ -33,7 +33,7 @@
                 @if ($rows->isEmpty())
                     <p class="px-5 py-8 text-sm text-ink-500 sm:px-6" data-no-match>{{ $filters['q'] !== '' || $filters['plan'] !== '' ? 'Nobody matches.' : 'Nothing here.' }}</p>
                 @elseif ($view === 'history')
-                    <div class="overflow-x-auto">
+                    <div class="relative overflow-x-auto">
                         <table class="w-full min-w-[720px] text-left text-sm">
                             <thead class="border-b border-ink-100 bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase"><tr><th class="px-6 py-2.5">Account</th><th class="px-3 py-2.5">Plan</th><th class="px-3 py-2.5">From</th><th class="px-3 py-2.5">Until</th><th class="px-3 py-2.5">How</th><th class="px-6 py-2.5">Note</th></tr></thead>
                             <tbody class="divide-y divide-ink-100">

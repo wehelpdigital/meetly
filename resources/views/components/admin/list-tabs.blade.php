@@ -11,7 +11,7 @@
     $on = 'bg-ink-900 text-white ring-ink-900 dark:bg-lemon-400 dark:text-ink-950 dark:ring-lemon-400';
     $off = 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-300';
 @endphp
-<fieldset {{ $attributes->merge(['class' => 'flex gap-2 overflow-x-auto p-1']) }} x-data="{ tab: @js($value) }" data-list-tabs="{{ $name }}">
+<fieldset {{ $attributes->merge(['class' => 'relative flex min-w-0 gap-2 overflow-x-auto p-1']) }} x-data="{ tab: @js($value) }" data-list-tabs="{{ $name }}">
     <legend class="sr-only">{{ $label }}</legend>
     @foreach ($options as $key => $text)
         @php

@@ -97,7 +97,7 @@
         </div>
     @endif
 
-    <div class="mt-8 grid gap-6 lg:grid-cols-3">
+    <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
             {{-- Upcoming --}}
             <x-ui.card padding="p-0">

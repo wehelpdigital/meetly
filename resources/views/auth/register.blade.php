@@ -1,7 +1,8 @@
 <x-layouts.auth title="Create your free account" description="Sign up for LemonJuice — free 1-on-1 video meetings, with a live studio and recording built in.">
     <x-slot:corner><span class="hidden sm:inline lg:hidden xl:inline">Already have an account?</span> <a href="{{ route('login') }}" class="font-bold text-brand-700 hover:underline">Log in</a></x-slot:corner>
-    <h1 class="text-3xl font-extrabold tracking-tight text-ink-900 shorter:text-2xl">Create your free account</h1>
-    <p class="mt-2 text-ink-600 shorter:mt-1 shorter:text-sm">
+    <h1 class="text-3xl font-extrabold tracking-tight text-ink-900 shorter:text-2xl shortest:text-xl">Create your free account</h1>
+    {{-- the free plan's line goes on the smallest phones; a picked plan's stays --}}
+    <p @class(['mt-2 text-ink-600 shorter:mt-1 shorter:text-sm shortest:text-xs', 'shortest:hidden' => ! ($plan && $plan['key'] !== 'free')])>
         @if ($plan && $plan['key'] !== 'free')
             You picked <strong class="text-ink-900">{{ $plan['name'] }}</strong>. Create your account, then pay for your plan.
         @else
@@ -10,15 +11,15 @@
     </p>
 
     @if ($google ?? false)
-        <div class="mt-8 short:mt-6 shorter:mt-5">@include('auth.partials.google', ['label' => 'Sign up with Google', 'or' => 'sign up with your e-mail'])</div>
+        <div class="mt-8 short:mt-6 shorter:mt-5 shortest:mt-3">@include('auth.partials.google', ['label' => 'Sign up with Google', 'or' => 'sign up with your e-mail'])</div>
     @endif
 
-    <form method="POST" action="{{ route('register') }}" @class(['space-y-5 short:space-y-4 shorter:space-y-3', 'mt-8 short:mt-6 shorter:mt-5' => ! ($google ?? false)]) x-data="{ show: false, busy: false }" x-on:submit="busy = true">
+    <form method="POST" action="{{ route('register') }}" @class(['space-y-5 short:space-y-4 shorter:space-y-3 shortest:space-y-2', 'mt-8 short:mt-6 shorter:mt-5 shortest:mt-3' => ! ($google ?? false)]) x-data="{ show: false, busy: false }" x-on:submit="busy = true">
         @csrf
         <x-ui.input name="name" label="Your name" autocomplete="name" required autofocus placeholder="Juan Dela Cruz" />
         <x-ui.input name="email" type="email" label="Work or personal e-mail" autocomplete="email" required placeholder="you@example.com" />
-        {{-- the two passwords side by side once there is room, so the form fits a laptop screen --}}
-        <div class="grid gap-5 short:gap-4 shorter:gap-3 sm:grid-cols-2">
+        {{-- the two passwords side by side once there is room, so the form fits a laptop screen (and the smallest phones) --}}
+        <div class="grid gap-5 short:gap-4 shorter:gap-3 shortest:grid-cols-2 shortest:gap-2 sm:grid-cols-2">
             <div>
                 <label for="f-password" class="field-label">Password</label>
                 <div class="relative">

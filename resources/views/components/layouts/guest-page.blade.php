@@ -3,8 +3,8 @@
      plan includes it (App\Support\JoinBrand: logo, name, colours, page style light | dark | brand), LemonJuice's look
      otherwise. Never in search. The content sits on a white card whatever the style.
      fit: the page is exactly the window's height and never scrolls: the logo and the footer stay, main is a flex
-     column the page's card fills (max-h-full) and scrolls inside when it must (the booking page). Low windows
-     (short: / shorter:) get less space around it. --}}
+     column the page's card fills (max-h-full) and scrolls inside when it must (the booking page, the join form). Low windows
+     (short: / shorter: / shortest:) get less space around it. --}}
 @php
     $style = $brand['style'] ?? 'light';
     $primary = $brand['primary'] ?? '#FFD43B';
@@ -43,13 +43,13 @@
             <div class="pointer-events-none absolute inset-x-0 top-0 h-[28rem] bg-linear-to-b from-(--brand)/12 via-(--brand)/5 to-transparent"></div>
         @endif
 
-        <div class="relative mx-auto flex w-full {{ $width }} flex-col px-4 {{ $fit ? 'h-full py-4 sm:py-8 short:py-5 shorter:py-3' : 'min-h-screen py-8 sm:py-12 short:py-6 shorter:py-3' }}">
-            <header class="flex items-center justify-center gap-3 {{ $fit ? 'mb-3 shrink-0 sm:mb-6 short:mb-4 shorter:mb-3' : 'mb-6 sm:mb-8 short:mb-5 shorter:mb-3' }}">
+        <div class="relative mx-auto flex w-full {{ $width }} flex-col px-4 {{ $fit ? 'h-full py-4 sm:py-8 short:py-5 shorter:py-3' : 'min-h-screen py-8 sm:py-12 short:py-6 shorter:py-3' }} shortest:py-2">
+            <header class="flex items-center justify-center gap-3 {{ $fit ? 'mb-3 shrink-0 sm:mb-6 short:mb-4 shorter:mb-3' : 'mb-6 sm:mb-8 short:mb-5 shorter:mb-3' }} shortest:mb-2">
                 @if ($brand)
                     @if ($brand['logoUrl'])
-                        <img src="{{ $brand['logoUrl'] }}" alt="{{ $brand['name'] }}" class="h-11 max-w-48 object-contain">
+                        <img src="{{ $brand['logoUrl'] }}" alt="{{ $brand['name'] }}" class="h-11 max-w-48 object-contain shortest:h-9">
                     @else
-                        <span class="grid size-11 place-items-center rounded-2xl bg-(--brand) text-lg font-extrabold text-(--brand-ink) ring-2 ring-white/40">{{ mb_strtoupper(mb_substr($brand['name'], 0, 1)) }}</span>
+                        <span class="grid size-11 place-items-center rounded-2xl bg-(--brand) text-lg font-extrabold shortest:size-9 shortest:text-base text-(--brand-ink) ring-2 ring-white/40">{{ mb_strtoupper(mb_substr($brand['name'], 0, 1)) }}</span>
                     @endif
                     <span class="min-w-0">
                         <span class="block truncate text-lg font-extrabold tracking-tight {{ $headText }}">{{ $brand['name'] }}</span>
@@ -64,7 +64,7 @@
                 {{ $slot }}
             </main>
 
-            <footer class="{{ $fit ? 'mt-3 shrink-0 sm:mt-6 short:mt-4 shorter:mt-3' : 'mt-10 short:mt-6 shorter:mt-4' }} text-center text-xs {{ $onDark ? 'opacity-70' : 'text-ink-500' }} {{ $headText }}">
+            <footer class="{{ $fit ? 'mt-3 shrink-0 sm:mt-6 short:mt-4 shorter:mt-3' : 'mt-10 short:mt-6 shorter:mt-4' }} shortest:mt-2 text-center text-xs {{ $onDark ? 'opacity-70' : 'text-ink-500' }} {{ $headText }}">
                 Meetings by <a href="{{ url('/') }}" class="font-semibold underline-offset-2 hover:underline" target="_blank" rel="noopener">LemonJuice</a>
             </footer>
         </div>

@@ -70,7 +70,7 @@
     }
     $typeIcons = ['text' => 'type', 'textarea' => 'align-left', 'email' => 'at-sign', 'phone' => 'phone', 'number' => 'hash', 'url' => 'globe', 'date' => 'calendar', 'select' => 'square-chevron-down', 'radio' => 'circle-dot', 'checkboxes' => 'list-checks', 'checkbox' => 'square-check', 'heading' => 'heading', 'info' => 'pilcrow'];
 @endphp
-<x-layouts.app :bare="$frame !== null" :area="$area" :title="$room->title" :heading="$room->title" :subheading="($whenLabel ? ($repeat ? 'Next: ' : '') . $whenLabel . ' (Philippine time) · ' : '') . ($repeat ? $repeat['label'] . ' · ' : '') . $room->prettyCode()">
+<x-layouts.app :bare="$frame !== null" :area="$area" :title="$room->title" :heading="$room->title" :subheading="new \Illuminate\Support\HtmlString(e(($whenLabel ? ($repeat ? 'Next: ' : '') . $whenLabel . ' (Philippine time) · ' : '') . ($repeat ? $repeat['label'] . ' · ' : '')) . '<span class=whitespace-nowrap>' . e($room->prettyCode()) . '</span>')">
     <x-slot:actions>
         <a href="{{ route($area . '.index') }}" class="btn btn-ghost"><x-lucide-arrow-left class="size-4" /> {{ ucfirst($area) }}</a>
         <button type="button" class="btn btn-light" x-on:click="Meetly.copy(@js($room->joinUrl()), 'Invite link copied')"><x-lucide-link class="size-4" /> Copy link</button>
@@ -212,7 +212,7 @@
                             <h2 class="text-base font-bold text-ink-900">Each time it ran</h2>
                             <p class="text-sm text-ink-600">Philippine time. Guests only, not counting hosts.</p>
                         </div>
-                        <div class="overflow-x-auto">
+                        <div class="relative overflow-x-auto">
                             <table class="w-full text-left text-sm">
                                 <thead class="bg-ink-50 text-xs font-semibold text-ink-500"><tr><th class="px-5 py-2.5">Started</th><th class="px-3 py-2.5 text-right">Minutes</th><th class="px-3 py-2.5 text-right">Most at once</th><th class="px-3 py-2.5 text-right">Came in</th></tr></thead>
                                 <tbody class="divide-y divide-ink-100">
@@ -306,7 +306,7 @@
                     @if ($registrations->isEmpty())
                         <p class="px-5 py-8 text-center text-sm text-ink-500">No one has registered yet.@if (! $form['enabled']) Switch the join form on to collect names and e-mails.@endif</p>
                     @else
-                        <div class="overflow-x-auto">
+                        <div class="relative overflow-x-auto">
                             <table class="w-full text-left text-sm">
                                 <thead class="bg-ink-50 text-xs font-semibold text-ink-500"><tr><th class="px-5 py-2.5">Name</th><th class="px-3 py-2.5">E-mail</th><th class="px-3 py-2.5">Registered</th><th class="px-3 py-2.5">Came in</th><th class="px-3 py-2.5"><span class="sr-only">Actions</span></th></tr></thead>
                                 <tbody class="divide-y divide-ink-100">
@@ -355,7 +355,7 @@
                     @if ($attendance === [])
                         <p class="px-5 py-8 text-center text-sm text-ink-500">Nobody has joined this meeting yet.</p>
                     @else
-                        <div class="overflow-x-auto">
+                        <div class="relative overflow-x-auto">
                             <table class="w-full text-left text-sm">
                                 <thead class="bg-ink-50 text-xs font-semibold text-ink-500"><tr><th class="px-5 py-2.5">Name</th><th class="px-3 py-2.5">Session</th><th class="px-3 py-2.5">Came in</th><th class="px-3 py-2.5">Left</th><th class="px-3 py-2.5 text-right">Minutes</th></tr></thead>
                                 <tbody class="divide-y divide-ink-100">

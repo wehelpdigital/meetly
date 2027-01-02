@@ -68,7 +68,7 @@
                 @if (empty($webinar['lots']))
                     <p class="px-5 py-5 text-sm text-ink-500 sm:px-6">No unused webinar time.</p>
                 @else
-                    <div class="mt-3 overflow-x-auto">
+                    <div class="relative mt-3 overflow-x-auto">
                         <table class="w-full min-w-[520px] text-left text-sm">
                             <thead class="border-y border-ink-100 bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase"><tr><th class="px-6 py-2.5">From</th><th class="px-3 py-2.5">Time</th><th class="px-3 py-2.5">Left</th><th class="px-6 py-2.5">Expires</th></tr></thead>
                             <tbody class="divide-y divide-ink-100">

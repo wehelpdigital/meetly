@@ -1,7 +1,7 @@
 <x-layouts.auth title="Log in" description="Log in to LemonJuice to start or schedule a meeting, open your recordings and manage your plan.">
     <x-slot:corner><span class="hidden sm:inline lg:hidden xl:inline">New to LemonJuice?</span> <a href="{{ route('register') }}" class="font-bold text-brand-700 hover:underline">Sign up<span class="hidden sm:inline"> free</span></a></x-slot:corner>
-    <h1 class="text-3xl font-extrabold tracking-tight text-ink-900 shorter:text-2xl">Welcome back</h1>
-    <p class="mt-2 text-ink-600 shorter:mt-1">Log in to start a meeting or open your recordings.</p>
+    <h1 class="text-3xl font-extrabold tracking-tight text-ink-900 shorter:text-2xl shortest:text-xl">Welcome back</h1>
+    <p class="mt-2 text-ink-600 shorter:mt-1 shortest:hidden">Log in to start a meeting or open your recordings.</p>
 
     @if (session('status'))
         <div class="mt-6 flex items-start gap-3 rounded-2xl bg-brand-50 p-4 text-sm font-medium text-brand-800 ring-1 ring-brand-200 short:mt-5 shorter:mt-4 shorter:py-2.5">
@@ -10,7 +10,7 @@
     @endif
 
     @if ($google ?? false)
-        <div class="mt-8 short:mt-6 shorter:mt-5">@include('auth.partials.google')</div>
+        <div class="mt-8 short:mt-6 shorter:mt-5 shortest:mt-3">@include('auth.partials.google')</div>
     @endif
 
     <form method="POST" action="{{ route('login') }}" @class(['space-y-5 short:space-y-4 shorter:space-y-3', 'mt-8 short:mt-6 shorter:mt-5' => ! ($google ?? false)]) x-data="{ show: false, busy: false }" x-on:submit="busy = true">

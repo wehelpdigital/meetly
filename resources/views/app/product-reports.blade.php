@@ -299,7 +299,7 @@
                 @endif
             </div>
             @if ($people->total())
-                <div class="overflow-x-auto">
+                <div class="relative overflow-x-auto">
                     <table class="w-full min-w-[760px] text-left text-sm">
                         <thead class="bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase">
                             <tr><th class="px-5 py-2.5 sm:px-6">Person</th><th class="px-3 py-2.5">Product</th><th class="px-3 py-2.5 text-right">Clicks</th><th class="px-3 py-2.5 text-right">Codes</th><th class="px-3 py-2.5">Where</th><th class="px-3 py-2.5">Meeting</th><th class="px-5 py-2.5 text-right sm:px-6">Last</th></tr>

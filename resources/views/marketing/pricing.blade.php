@@ -226,7 +226,7 @@
         <div class="container-page">
             <x-marketing.section-heading eyebrow="Compare plans" id="table-title" title="{{ $free['name'] }} and {{ $starter['name'] }}, side by side"
                 lead="Most features are on both plans. They differ in people, minutes, the LemonJuice mark and storage, and {{ $starter['name'] }} adds live streaming, products on screen and pre-recorded webinars." />
-            <div class="mx-auto mt-12 max-w-4xl overflow-x-auto rounded-3xl bg-white shadow-soft ring-1 ring-ink-100">
+            <div class="relative mx-auto mt-12 max-w-4xl overflow-x-auto rounded-3xl bg-white shadow-soft ring-1 ring-ink-100">
                 <table class="w-full min-w-[32rem] text-sm">
                     <caption class="sr-only">LemonJuice plan comparison</caption>
                     <thead>

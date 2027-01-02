@@ -363,7 +363,7 @@
                     @if (! $report['top'])
                         <p class="px-5 py-8 text-center text-sm text-ink-500">Nobody yet.</p>
                     @else
-                        <div class="overflow-x-auto">
+                        <div class="relative overflow-x-auto">
                             <table class="w-full min-w-[40rem] text-left text-sm">
                                 <thead class="bg-ink-50 text-xs font-semibold text-ink-500"><tr><th class="px-5 py-2.5">Contact</th><th class="px-3 py-2.5">Score</th><th class="px-3 py-2.5 text-right">Events</th><th class="px-3 py-2.5 text-right">Stayed</th><th class="px-3 py-2.5 text-right">Took part</th><th class="px-3 py-2.5 text-right">Clicks</th><th class="px-5 py-2.5 text-right">Codes</th></tr></thead>
                                 <tbody class="divide-y divide-ink-100">
@@ -393,7 +393,7 @@
                     @if (! $report['meetings'])
                         <p class="px-5 py-8 text-center text-sm text-ink-500">Nobody came to one {{ $inPeriod }}.</p>
                     @else
-                        <div class="overflow-x-auto">
+                        <div class="relative overflow-x-auto">
                             <table class="w-full min-w-[40rem] text-left text-sm">
                                 <thead class="bg-ink-50 text-xs font-semibold text-ink-500"><tr><th class="px-5 py-2.5">Meeting or webinar</th><th class="px-3 py-2.5 text-right">Came</th><th class="px-3 py-2.5 text-right">Showed up</th><th class="px-3 py-2.5 text-right">Stayed</th><th class="px-3 py-2.5 text-right">Took part</th><th class="px-3 py-2.5 text-right">Clicks</th><th class="px-5 py-2.5 text-right">Codes</th></tr></thead>
                                 <tbody class="divide-y divide-ink-100">

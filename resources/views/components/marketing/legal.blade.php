@@ -16,7 +16,7 @@
         <p class="mt-4 text-sm text-ink-500">Last updated: {{ $updated }}</p>
     </div>
 </section>
-<section class="py-12 sm:py-16">
+<section class="py-10 sm:py-16">
     <div class="container-page grid grid-cols-1 gap-10 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16">
         @if ($toc)
             <nav aria-label="On this page" class="hidden lg:block">
@@ -30,7 +30,7 @@
                 </div>
             </nav>
         @endif
-        <article class="prose-meetly max-w-3xl [&_h2]:scroll-mt-28">
+        <article class="prose-meetly max-w-3xl [&_h2]:scroll-mt-28 [&>:first-child]:mt-0">
             {{ $slot }}
         </article>
     </div>

@@ -312,7 +312,7 @@
                     lead="Zoom and Meet make you a meeting, then send you to pricier plans, add-ons and separate apps for the rest. LemonJuice creates everything in one plan{{ Currency::usd() ? '' : ', priced in pesos' }}." />
                 <a href="{{ route('compare') }}" class="btn btn-lg btn-white mt-8">See the full comparison <x-lucide-arrow-right class="size-5" /></a>
             </div>
-            <div class="overflow-x-auto rounded-3xl bg-white/5 ring-1 ring-white/10">
+            <div class="relative overflow-x-auto rounded-3xl bg-white/5 ring-1 ring-white/10">
                 <table class="w-full min-w-[34rem] text-left text-sm">
                     <caption class="sr-only">LemonJuice compared with Zoom and Google Meet</caption>
                     <thead>

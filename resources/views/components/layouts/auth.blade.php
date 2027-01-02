@@ -8,10 +8,10 @@
 </head>
 <body class="min-h-dvh bg-cream">
     {{-- one screen: on a computer the lemon card is exactly as tall as the window (it never makes the page scroll), and
-         short:/shorter: tighten the form's spacing on low windows, so the page scrolls only when a form is taller than
+         short:/shorter:/shortest: tighten the form's spacing on low windows (shortest: slimmer fields and buttons too), so the page scrolls only when a form is taller than
          the window, as on a small phone. corner: a line beside the logo (log in / sign up) --}}
     <div class="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-3 lg:p-3">
-        <div class="flex flex-col px-5 py-6 sm:px-10 lg:px-14 lg:py-5 short:py-4 shorter:py-2.5">
+        <div class="flex flex-col px-5 py-6 sm:px-10 lg:px-14 lg:py-5 short:py-4 shorter:py-2.5 shortest:py-2">
             <div class="flex items-center justify-between gap-3">
                 <a href="{{ route('home') }}" class="rounded-lg" aria-label="LemonJuice.io home"><x-brand.logo /></a>
                 @isset($corner)
@@ -19,7 +19,7 @@
                 @endisset
             </div>
             <div class="flex flex-1 items-center justify-center py-8 sm:py-10 short:py-5 shorter:py-2">
-                <div class="w-full max-w-md">
+                <div class="w-full max-w-md shortest:[&_.btn-lg]:py-2 shortest:[&_.field]:py-2 shortest:[&_.field-label]:mb-1">
                     {{ $slot }}
                 </div>
             </div>

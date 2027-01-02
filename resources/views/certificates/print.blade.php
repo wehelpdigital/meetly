@@ -27,6 +27,13 @@
         .toolbar .print { background: #ffd43b; color: #1c1d16; }
         .toolbar .print:hover { background: #ffe15e; }
         .toolbar svg { width: 16px; height: 16px; }
+        /* a phone: Back and Print on one row, the title and the help under them across the width */
+        @media (max-width: 640px) { .toolbar .grow { order: 3; flex-basis: 100%; } .toolbar .print { margin-left: auto; } }
+        /* a phone: Back and the button share the top row, the title and the help get the whole row under them */
+        @media (max-width: 639px) {
+            .toolbar .grow { order: 3; flex-basis: 100%; }
+            .toolbar .print { margin-left: auto; }
+        }
         .sheets { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px 16px 48px; }
         .sheet-wrap { width: 100%; }
         .sheet-wrap .cert-box { margin: 0 auto; box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.35); background: #fff; }

@@ -22,27 +22,28 @@
         </div>
     @else
         {{-- A computer: who and what on the left with the buttons under them, the certificate on the right as big as the
-             window's height allows (--cert-room: the page's space above and below it). Phones and tablets: one column. --}}
+             window's height allows (--cert-room: the page's space above and below it). Phones and tablets: one column, the certificate on a phone no taller than the window leaves room for
+             (--cert-phone-room). --}}
         <div @class(['card overflow-hidden p-0', 'lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)]' => $sheet])>
             <div class="lg:col-start-1 lg:row-start-1">
                 @if ($revoked)
-                    <div class="flex items-start gap-3 bg-red-50 p-5 text-red-800 sm:p-6 lg:p-5 shorter:py-4" data-cert-status="revoked">
+                    <div class="flex items-start gap-3 bg-red-50 px-4 py-3.5 text-red-800 sm:p-6 lg:p-5 shorter:sm:py-4" data-cert-status="revoked">
                         <x-lucide-shield-x class="mt-0.5 size-6 shrink-0" />
                         <div>
-                            <h1 class="text-xl font-extrabold tracking-tight">This certificate was taken back</h1>
+                            <h1 class="text-lg font-extrabold tracking-tight sm:text-xl">This certificate was taken back</h1>
                             <p class="mt-1 text-sm">{{ $issuer }} withdrew it on {{ $certificate->revoked_at->timezone(\App\Support\MeetTime::HOME)->format('F j, Y') }}. It is no longer valid.</p>
                         </div>
                     </div>
                 @else
-                    <div class="flex items-start gap-3 bg-brand-50 p-5 text-brand-900 sm:p-6 lg:p-5 shorter:py-4" data-cert-status="valid">
+                    <div class="flex items-start gap-3 bg-brand-50 px-4 py-3.5 text-brand-900 sm:p-6 lg:p-5 shorter:sm:py-4" data-cert-status="valid">
                         <x-lucide-badge-check class="mt-0.5 size-6 shrink-0 text-brand-600" />
                         <div>
-                            <h1 class="text-xl font-extrabold tracking-tight">This certificate is genuine</h1>
-                            <p class="mt-1 text-sm">It was given by {{ $issuer }} through LemonJuice.</p>
+                            <h1 class="text-lg font-extrabold tracking-tight sm:text-xl">This certificate is genuine</h1>
+                            <p class="mt-1 text-sm shortest:hidden">It was given by {{ $issuer }} through LemonJuice.</p>
                         </div>
                     </div>
                 @endif
-                <dl class="grid grid-cols-2 gap-x-6 gap-y-3 p-5 text-sm sm:p-6 lg:gap-x-4 lg:p-5 shorter:gap-y-2 shorter:py-4">
+                <dl class="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3.5 text-sm sm:gap-x-6 sm:gap-y-3 sm:p-6 lg:gap-x-4 lg:p-5 shorter:sm:gap-y-2 shorter:sm:py-4 shortest:py-2.5">
                     <div><dt class="text-xs font-bold tracking-wide text-ink-500 uppercase">Given to</dt><dd class="mt-0.5 text-base font-bold break-words text-ink-900">{{ $certificate->name }}</dd></div>
                     <div><dt class="text-xs font-bold tracking-wide text-ink-500 uppercase">For</dt><dd class="mt-0.5 font-semibold break-words text-ink-900">{{ $certificate->event }}</dd></div>
                     <div><dt class="text-xs font-bold tracking-wide text-ink-500 uppercase">Date</dt><dd class="mt-0.5 text-ink-800">{{ $certificate->held_on->format('F j, Y') }}</dd></div>
@@ -54,12 +55,12 @@
                 </dl>
             </div>
             @if ($sheet)
-                <div class="border-t border-ink-100 bg-ink-100/60 p-4 pb-0 sm:p-6 sm:pb-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:flex lg:items-center lg:justify-center lg:border-t-0 lg:border-l lg:p-6 [--cert-room:17.5rem] short:[--cert-room:12.75rem] shorter:[--cert-room:11rem]">
-                    <div class="cert-box mx-auto overflow-hidden rounded shadow-lg ring-1 ring-ink-200 {{ $sheet['w'] >= $sheet['h'] ? 'max-w-full' : 'max-w-[70%]' }} md:max-lg:max-w-[max(18rem,min(100%,calc((100dvh-40rem)*var(--cert-ratio))))] lg:max-w-[min(100%,calc((100dvh-var(--cert-room))*var(--cert-ratio)))]" style="--cert-ratio: {{ round($sheet['w'] / max(1, $sheet['h']), 4) }}">
+                <div class="border-t border-ink-100 bg-ink-100/60 p-3 pb-0 sm:p-6 sm:pb-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:flex lg:items-center lg:justify-center lg:border-t-0 lg:border-l lg:p-6 [--cert-phone-room:28.75rem] [--cert-room:17.5rem] short:[--cert-room:12.75rem] shorter:[--cert-room:11rem] shortest:[--cert-phone-room:24rem]">
+                    <div class="cert-box mx-auto overflow-hidden rounded shadow-lg ring-1 ring-ink-200 {{ $sheet['w'] >= $sheet['h'] ? 'max-w-full' : 'max-w-[70%]' }} max-sm:max-w-[max(12rem,min(100%,calc((100dvh-var(--cert-phone-room))*var(--cert-ratio))))] md:max-lg:max-w-[max(18rem,min(100%,calc((100dvh-40rem)*var(--cert-ratio))))] lg:max-w-[min(100%,calc((100dvh-var(--cert-room))*var(--cert-ratio)))]" style="--cert-ratio: {{ round($sheet['w'] / max(1, $sheet['h']), 4) }}">
                         @include('certificates.partials.sheet', ['sheet' => $sheet, 'scaled' => true])
                     </div>
                 </div>
-                <div class="flex flex-wrap justify-center gap-2 bg-ink-100/60 p-4 sm:p-6 sm:pt-5 lg:col-start-1 lg:row-start-2 lg:flex-col lg:justify-end lg:bg-transparent lg:p-5 lg:pt-0">
+                <div class="flex flex-wrap justify-center gap-2 bg-ink-100/60 p-3 sm:p-6 sm:pt-5 max-sm:[&_.btn]:px-3 shortest:[&_.btn]:py-2 lg:col-start-1 lg:row-start-2 lg:flex-col lg:justify-end lg:bg-transparent lg:p-5 lg:pt-0">
                     <x-ui.button icon="printer" :href="$certificate->printUrl()" target="_blank" rel="noopener" data-cert-print>Print or save as PDF</x-ui.button>
                     <button type="button" class="btn btn-light" x-data x-on:click="Meetly.copy(@js($certificate->url()), 'Link copied')"><x-lucide-link class="size-4" /> Copy link</button>
                 </div>

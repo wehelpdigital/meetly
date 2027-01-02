@@ -64,7 +64,7 @@
                         @endforeach
                     </ul>
                     {{-- Wider screens: a table --}}
-                    <div class="mt-3 hidden overflow-x-auto md:block">
+                    <div class="relative mt-3 hidden overflow-x-auto md:block">
                         <table class="w-full text-left text-sm">
                             <thead class="border-y border-ink-100 bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase">
                                 <tr><th class="px-6 py-2.5">Account</th><th class="px-3 py-2.5">Plan</th><th class="px-3 py-2.5">Webinar time</th><th class="px-3 py-2.5">Status</th><th class="px-3 py-2.5">Joined</th><th class="px-6 py-2.5">Last seen</th></tr>

@@ -1,18 +1,18 @@
 {{-- The code page of two-step sign-in (TwoFactorChallengeController@show): $appOn, $emailOn, $method (app | email | recovery), $email (masked). --}}
 <x-layouts.auth title="Your sign-in code" :noindex="true">
-    <h1 class="text-3xl font-extrabold tracking-tight text-ink-900 shorter:text-2xl">One more step</h1>
-    <p class="mt-2 text-ink-600 shorter:mt-1">Two-step sign-in is on for this account, so type your code to finish.</p>
+    <h1 class="text-3xl font-extrabold tracking-tight text-ink-900 shorter:text-2xl shortest:text-xl">One more step</h1>
+    <p class="mt-2 text-ink-600 shorter:mt-1 shortest:hidden">Two-step sign-in is on for this account, so type your code to finish.</p>
 
-    <div class="mt-8 short:mt-6 shorter:mt-5" x-data="{ method: @js($method), busy: false }">
+    <div class="mt-8 short:mt-6 shorter:mt-5 shortest:mt-3" x-data="{ method: @js($method), busy: false }">
         @if ($appOn + $emailOn > 0)
-            <div class="mb-5 flex flex-wrap gap-2 shorter:mb-4" role="tablist" aria-label="How to get your code">
+            <div class="mb-5 flex flex-wrap gap-2 max-sm:gap-1.5 shorter:mb-4 shortest:mb-3" role="tablist" aria-label="How to get your code">
                 @if ($appOn)
-                    <button type="button" role="tab" class="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition" :class="method === 'app' ? 'bg-brand-50 text-brand-800 ring-brand-300' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" :aria-selected="method === 'app'" x-on:click="method = 'app'"><x-lucide-smartphone class="size-4" /> Authenticator app</button>
+                    <button type="button" role="tab" class="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition max-sm:gap-1.5 max-sm:px-3" :class="method === 'app' ? 'bg-brand-50 text-brand-800 ring-brand-300' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" :aria-selected="method === 'app'" x-on:click="method = 'app'"><x-lucide-smartphone class="size-4" /> Authenticator app</button>
                 @endif
                 @if ($emailOn)
-                    <button type="button" role="tab" class="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition" :class="method === 'email' ? 'bg-brand-50 text-brand-800 ring-brand-300' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" :aria-selected="method === 'email'" x-on:click="method = 'email'"><x-lucide-mail class="size-4" /> E-mail</button>
+                    <button type="button" role="tab" class="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition max-sm:gap-1.5 max-sm:px-3" :class="method === 'email' ? 'bg-brand-50 text-brand-800 ring-brand-300' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" :aria-selected="method === 'email'" x-on:click="method = 'email'"><x-lucide-mail class="size-4" /> E-mail</button>
                 @endif
-                <button type="button" role="tab" class="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition" :class="method === 'recovery' ? 'bg-brand-50 text-brand-800 ring-brand-300' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" :aria-selected="method === 'recovery'" x-on:click="method = 'recovery'"><x-lucide-life-buoy class="size-4" /> Recovery code</button>
+                <button type="button" role="tab" class="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition max-sm:gap-1.5 max-sm:px-3" :class="method === 'recovery' ? 'bg-brand-50 text-brand-800 ring-brand-300' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" :aria-selected="method === 'recovery'" x-on:click="method = 'recovery'"><x-lucide-life-buoy class="size-4" /> Recovery code</button>
             </div>
         @endif
 
@@ -48,9 +48,9 @@
         @endif
     </div>
 
-    <div class="mt-8 rounded-2xl bg-ink-50 p-4 text-sm text-ink-700 ring-1 ring-ink-100 short:mt-6 shorter:mt-5 shorter:py-3">
+    <div class="mt-8 rounded-2xl bg-ink-50 p-4 text-sm text-ink-700 ring-1 ring-ink-100 short:mt-6 shorter:mt-5 shorter:py-3 shortest:mt-3">
         <p class="font-semibold text-ink-900">Lost your phone?</p>
         <p class="mt-1">Use one of the recovery codes you saved when you turned this on. No codes left? <a href="{{ route('contact') }}" class="font-bold text-brand-700 hover:underline">Contact support</a> and we’ll help you back in.</p>
     </div>
-    <p class="mt-6 text-center text-sm text-ink-600 shorter:mt-4"><a href="{{ route('login') }}" class="font-bold text-brand-700 hover:underline">Back to log in</a></p>
+    <p class="mt-6 text-center text-sm text-ink-600 shorter:mt-4 shortest:mt-3"><a href="{{ route('login') }}" class="font-bold text-brand-700 hover:underline">Back to log in</a></p>
 </x-layouts.auth>
