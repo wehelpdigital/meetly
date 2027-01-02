@@ -5,7 +5,9 @@
  * its handles and the lining-up guides over it), the Edit / Slide / Layers tabs
  * on the right (deck-editor-panels.js), the speaker notes under the slide, and
  * presenting (full screen, arrow keys, notes and the next slide for the
- * presenter).
+ * presenter). On a phone (or a tablet held upright) the slides are a strip
+ * along the top, the tabs sit under the slide and open by a tap (the notes are
+ * a tab there), and two fingers zoom the slide.
  */
 (function () {
     'use strict';
@@ -77,7 +79,7 @@
         tool('chart-column', 'Chart', () => addChart(), 'Add a chart'),
         h('span.dk-sep'),
         tool('layout-template', 'Ready-made', () => P.library('layouts'), '400 ready-made slides'),
-        tool('paintbrush', 'Background', () => setTab('slide'), 'The slide’s background and transition'),
+        tool('paintbrush', 'Background', () => setTab('slide', true), 'The slide’s background and transition'),
         h('span.sp'),
         (() => {
             const b = tool('magnet', '', () => { snapOn = !snapOn; b.classList.toggle('is-on', snapOn); b.setAttribute('aria-pressed', String(snapOn)); }, 'Line things up as you move them');
@@ -94,37 +96,64 @@
         rows: 2, placeholder: 'Notes for this slide. Only you see them while you present.', 'aria-label': 'Speaker notes',
         on: { input: () => E.edit((d, s) => { if (notes.value) s.notes = notes.value.slice(0, 5000); else delete s.notes; }, 'notes:' + E.slide().id) },
     });
-    const center = h('main.dk-center', null, tools, stage, h('div.dk-notesbar', null, ic('notebook-pen'), notes));
+    const notesBar = h('div.dk-notesbar', null, ic('notebook-pen'), notes);
+    const center = h('main.dk-center', null, tools, stage, notesBar);
 
-    // ---------- the tabs on the right ----------
+    // ---------- the tabs on the right (on a phone or an upright tablet: under the slide, opened by a tap) ----------
     const tabBtns = {};
-    const tabBodies = { edit: h('div.dk-tab'), slide: h('div.dk-tab'), layers: h('div.dk-tab') };
-    let tab = 'edit';
-    const tabBar = h('div.dk-tabs', { role: 'tablist' }, [['edit', 'Edit', 'paintbrush'], ['slide', 'Slide', 'presentation'], ['layers', 'Layers', 'layers']].map(([k, label, icon]) => {
-        tabBtns[k] = h('button', { type: 'button', role: 'tab', on: { click: () => setTab(k) } }, ic(icon), h('span', { text: label }));
+    const tabBodies = { edit: h('div.dk-tab'), slide: h('div.dk-tab'), layers: h('div.dk-tab'), notes: h('div.dk-tab') };
+    let tab = 'edit', panelOpen = false;
+    const tabList = h('div.dk-tablist', { role: 'tablist' }, [['edit', 'Edit', 'paintbrush'], ['slide', 'Slide', 'presentation'], ['layers', 'Layers', 'layers'], ['notes', 'Notes', 'notebook-pen']].map(([k, label, icon]) => {
+        tabBtns[k] = h('button' + (k === 'notes' ? '.dk-tabnotes' : ''), {
+            type: 'button', role: 'tab',
+            on: { click: () => { if (panelOpen && tab === k) openPanel(false); else setTab(k, true); } },
+        }, ic(icon), h('span', { text: label }));
         return tabBtns[k];
     }));
-    const side = h('aside.dk-side', null, tabBar, tabBodies.edit, tabBodies.slide, tabBodies.layers);
+    const tabBar = h('div.dk-tabs', null, tabList,
+        h('button.dk-tabsclose', { type: 'button', title: 'Close, to give the slide the room', 'aria-label': 'Close the panel', on: { click: () => openPanel(false) } }, ic('chevron-down')));
+    const side = h('aside.dk-side', null, tabBar, tabBodies.edit, tabBodies.slide, tabBodies.layers, tabBodies.notes);
 
     const banner = h('div.dk-banner', { hidden: true, role: 'alert' });
     const toasts = h('div.dk-toasts', { 'aria-live': 'polite' });
     root.append(top, banner, h('div.dk-main', null, left, center, side), toasts);
 
-    function setTab(k) {
+    // a phone or an upright tablet (the same test as deck-editor.css): the speaker notes get a tab of their own, so the slide keeps the room
+    const stacked = matchMedia('(max-width: 760px), (max-width: 1100px) and (orientation: portrait)');
+    // a touch screen has no hovering: a tap on the slide already picked opens its menu (copy, move, delete)
+    const noHover = matchMedia('(hover: none)');
+    function placeNotes() {
+        if (stacked.matches) tabBodies.notes.append(notesBar);
+        else {
+            center.append(notesBar);
+            if (tab === 'notes') setTab('edit');
+        }
+    }
+    stacked.addEventListener('change', placeNotes);
+
+    /** Under the slide the tabs' panel opens over 40% of the editor and closes again; beside it, it always shows. */
+    function openPanel(on) {
+        panelOpen = !!on;
+        root.classList.toggle('is-panel', panelOpen);
+        side.querySelector('.dk-tabsclose').hidden = !panelOpen;
+    }
+    function setTab(k, show) {
+        if (k === 'notes' && !stacked.matches) k = 'edit';
         tab = k;
         Object.keys(tabBodies).forEach((x) => {
             tabBodies[x].hidden = x !== k;
             tabBtns[x].classList.toggle('is-on', x === k);
             tabBtns[x].setAttribute('aria-selected', String(x === k));
         });
+        if (show) openPanel(true);
         renderTab();
     }
     function renderTab() {
         if (tab === 'edit') P.inspector(tabBodies.edit);
         else if (tab === 'slide') P.slide(tabBodies.slide);
-        else P.layers(tabBodies.layers);
+        else if (tab === 'layers') P.layers(tabBodies.layers);
     }
-    E.on('tab', (d) => setTab(d.tab));
+    E.on('tab', (d) => setTab(d.tab, true));
 
     function toast(text, kind) {
         const t = h('div.dk-toast' + (kind ? '.is-' + kind : ''), null, ic(kind === 'warn' ? 'triangle-alert' : 'check'), h('span', { text }));
@@ -178,8 +207,13 @@
             const li = h('li.dk-th' + (i === E.cur ? '.is-on' : ''), {
                 draggable: 'true', 'aria-current': i === E.cur ? 'true' : null, title: 'Slide ' + (i + 1),
                 on: {
-                    click: (e) => { if (!e.target.closest('button')) E.go(i); },
-                    dblclick: (e) => { if (!e.target.closest('button')) present(i); },
+                    click: (e) => {
+                        if (e.target.closest('button')) return;
+                        if (i === E.cur && noHover.matches) slideMenu(li, i);
+                        else E.go(i);
+                    },
+                    // a touch screen's second tap opens the slide's menu (it has Present from here)
+                    dblclick: (e) => { if (!e.target.closest('button') && !noHover.matches) present(i); },
                     dragstart: (e) => { e.dataTransfer.setData('text/x-deck-slide', String(i)); e.dataTransfer.effectAllowed = 'move'; },
                     dragover: (e) => { if (e.dataTransfer.types.indexOf('text/x-deck-slide') >= 0) { e.preventDefault(); li.classList.add('is-drop'); } },
                     dragleave: () => li.classList.remove('is-drop'),
@@ -200,6 +234,8 @@
             slideList.append(li);
             stale.add(i);
         });
+        // a phone's strip of slides has no room for the Slides heading and its New slide button: a tile at its end adds one
+        slideList.append(h('li.dk-thadd', null, h('button', { type: 'button', title: 'Add a slide', 'aria-label': 'Add a slide', on: { click: (e) => newSlideMenu(e.currentTarget) } }, ic('plus'))));
         drawThumbs();
         const on = slideList.children[E.cur];
         if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
@@ -376,7 +412,8 @@
         const r = stage.getBoundingClientRect();
         view.sw = r.width;
         view.sh = r.height;
-        const pad = Math.max(24, Math.min(r.width, r.height) * 0.06);
+        // a phone's slide comes nearer the edges: there is little room around it
+        const pad = Math.max(r.width < 560 ? 12 : 24, Math.min(r.width, r.height) * 0.06);
         const fit = Math.max(0.02, Math.min((r.width - pad * 2) / W, (r.height - pad * 2) / H));
         view.s = fit * view.z;
         const sw = W * view.s, sh = H * view.s;
@@ -391,6 +428,8 @@
         canvas.style.width = r.width + 'px';
         canvas.style.height = r.height + 'px';
         zoomLabel.textContent = R(view.z * 100) + '%';
+        // a phone hides the zoom buttons; once it pinches, the size shows, and a tap on it fits the slide again
+        root.classList.toggle('is-zoomed', Math.abs(view.z - 1) > 0.01);
         draw();
         drawOverlay();
     }
@@ -566,7 +605,46 @@
 
     let drag = null;
 
+    // two fingers on a touch screen zoom (pinching) and move the slide around; one finger works as the mouse does
+    const touches = new Map();
+    let pinch = null;
+    function startPinch(e) {
+        if (drag && drag.kind === 'marq') {
+            E.sel = drag.before;
+            drawOverlay();
+        } else if (drag && drag.started) {
+            E.cut();
+            E.touched({});
+        }
+        drag = null;
+        guides = [];
+        marquee = null;
+        stage.setPointerCapture(e.pointerId);
+        const [a, b] = [...touches.values()];
+        const r = stage.getBoundingClientRect();
+        const mx = (a[0] + b[0]) / 2 - r.left, my = (a[1] + b[1]) / 2 - r.top;
+        pinch = { d0: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), z0: view.z, at: [(mx - view.ox) / view.s, (my - view.oy) / view.s] };
+    }
+    function movePinch() {
+        if (touches.size !== 2) return;
+        const [a, b] = [...touches.values()];
+        const r = stage.getBoundingClientRect();
+        const mx = (a[0] + b[0]) / 2 - r.left, my = (a[1] + b[1]) / 2 - r.top;
+        const z = clamp(pinch.z0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d0, 0.25, 6);
+        const s = (view.s / view.z) * z;
+        // the point of the slide first between the fingers stays between them
+        view.z = z;
+        view.px = mx - pinch.at[0] * s - (r.width - W * s) / 2;
+        view.py = my - pinch.at[1] * s - (r.height - H * s) / 2;
+        layout();
+    }
+
     stage.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') {
+            touches.set(e.pointerId, [e.clientX, e.clientY]);
+            if (touches.size === 2 && !pan) return startPinch(e);
+            if (touches.size > 2 || pinch) return;
+        }
         if (e.button === 1 || (e.button === 0 && spaceDown)) return startPan(e);
         if (e.button !== 0) return;
         if (textEditor && e.target === textEditor) return;
@@ -597,6 +675,8 @@
         stage.setPointerCapture(e.pointerId);
     });
     stage.addEventListener('pointermove', (e) => {
+        if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pinch) return movePinch();
         if (pan) return movePan(e);
         const [x, y] = toDeck(e.clientX, e.clientY);
         if (!drag) {
@@ -642,6 +722,12 @@
         if (drag.kind === 'handle') moveHandle(e, x, y);
     });
     const endDrag = (e) => {
+        touches.delete(e.pointerId);
+        if (pinch) {
+            // the other finger still down does nothing until it lifts too
+            if (!touches.size) pinch = null;
+            return;
+        }
         if (pan) return endPan(e);
         if (!drag) return;
         const was = drag;
@@ -658,7 +744,9 @@
     };
     stage.addEventListener('pointerup', endDrag);
     stage.addEventListener('pointercancel', endDrag);
-    stage.addEventListener('pointerleave', () => {
+    stage.addEventListener('pointerleave', (e) => {
+        // a finger that was not held by the slide may lift somewhere else
+        if (e.pointerType === 'touch') touches.delete(e.pointerId);
         if (!drag && hoverId) {
             hoverId = null;
             drawOverlay();
@@ -801,7 +889,7 @@
         else if (el.t === 'emoji') {
             if (window.Meet && Meet.emoji) Meet.emoji.open(stage, (ch) => { E.set('ch', ch, [el]); renderTab(); }, { keepOpen: false, title: 'Change the emoji' });
         } else if (el.t === 'icon') P.icons((name, svg) => { E.set('name', name, [el]); E.set('svg', svg, [el]); renderTab(); });
-        else setTab('edit');
+        else setTab('edit', true);
     });
     stage.addEventListener('contextmenu', (e) => {
         const [x, y] = toDeck(e.clientX, e.clientY);
@@ -816,7 +904,7 @@
             [el.lock ? 'lock-open' : 'lock', el.lock ? 'Unlock' : 'Lock', () => { E.set('lock', el.lock ? undefined : 1); renderTab(); drawOverlay(); }],
             ['trash-2', 'Delete', () => E.remove(), 'Delete'],
         ] : [
-            ['clipboard-paste', 'Paste', () => E.paste(), 'Ctrl+V'], ['type', 'Add words here', () => addText('body')], ['paintbrush', 'Background', () => setTab('slide')],
+            ['clipboard-paste', 'Paste', () => E.paste(), 'Ctrl+V'], ['type', 'Add words here', () => addText('body')], ['paintbrush', 'Background', () => setTab('slide', true)],
             ['layout-template', 'Change the layout', () => P.library('layouts', true)],
         ];
         menu(anchor, items, el ? 'The picked item' : 'This slide');
@@ -1014,6 +1102,8 @@
         if (editingId && E.sel.indexOf(editingId) < 0) stopText();
         if (tab === 'slide' && E.sel.length) setTab('edit');
         else renderTab();
+        // a phone's closed panel shows on its Edit tab that something is picked
+        tabBtns.edit.classList.toggle('has-sel', E.sel.length > 0);
         drawOverlay();
     });
     E.on('slide', () => {
@@ -1175,6 +1265,9 @@
     // Start
     // ------------------------------------------------------------------
 
+    placeNotes();
+    // a tall editor (an upright tablet) has the room to start with the panel open
+    openPanel(stacked.matches && innerHeight >= 800);
     setTab('edit');
     listShape = shapeOfList();
     drawList();
