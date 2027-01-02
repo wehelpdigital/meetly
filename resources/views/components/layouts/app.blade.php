@@ -230,7 +230,7 @@
             @if (! $team)
                 <a href="{{ route('settings.index') }}" class="{{ $accountLink }}"><x-lucide-user class="size-5 text-ink-400" /> Profile & settings</a>
             @endif
-            @foreach ([['Bookings', 'bookings.index', 'calendar-check', 'bookings'], ['Video converter', 'converter', 'file-video', 'editor'], ['Contacts', 'contacts.index', 'contact-round', 'contacts'], ['Post calendar', 'posts.index', 'calendar-days', 'posts'], ['Decks', 'decks.index', 'gallery-horizontal-end', 'decks'], ['Certificates', 'certificates.index', 'award', 'certificates'], ['Team', 'team.index', 'users-round', 'own']] as [$label, $route, $icon, $section])
+            @foreach ([['Bookings', 'bookings.index', 'calendar-check', 'bookings'], ['Video editor', 'editor', 'scissors', 'editor'], ['Video converter', 'converter', 'file-video', 'editor'], ['Contacts', 'contacts.index', 'contact-round', 'contacts'], ['Post calendar', 'posts.index', 'calendar-days', 'posts'], ['Decks', 'decks.index', 'gallery-horizontal-end', 'decks'], ['Certificates', 'certificates.index', 'award', 'certificates'], ['Team', 'team.index', 'users-round', 'own']] as [$label, $route, $icon, $section])
                 @if ($may($section))
                     <a href="{{ route($route) }}" class="{{ $accountLink }} lg:hidden"><x-dynamic-component :component="'lucide-' . $icon" class="size-5 text-ink-400" /> {{ $label }}</a>
                 @endif

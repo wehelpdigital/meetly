@@ -134,6 +134,24 @@
     // The page
     // ------------------------------------------------------------------
 
+    // A phone or an upright tablet (the same test as studio-editor.css): the picture on top, the timeline under it
+    // and the tabs at the bottom. A tab's panel, or the settings of what is picked, opens over the timeline as a
+    // sheet, so the picture stays in view; its arrow (or the tab again) closes it.
+    const stacked = matchMedia('(max-width: 760px), (max-width: 1100px) and (orientation: portrait)');
+    let sheet = ''; // '', 'panel' or 'ins'
+    function openSheet(which) {
+        sheet = which || '';
+        const ed = $('ed');
+        ed.classList.toggle('is-sheet', !!sheet);
+        ed.classList.toggle('is-sheet-panel', sheet === 'panel');
+        ed.classList.toggle('is-sheet-ins', sheet === 'ins');
+        $('edSetTab').classList.toggle('is-on', sheet === 'ins');
+    }
+    // a button in the settings that opens a panel (Filters, Music…) swaps the sheet for that panel
+    ui.tabShown = () => {
+        if (sheet === 'ins') openSheet('panel');
+    };
+
     const btn = (id, icon, label, title, cls) => '<button type="button" id="' + id + '" class="' + (cls || 'ed-t') + '" title="' + esc(title || label) + '"' + (label ? '' : ' aria-label="' + esc(title) + '"') + '>' + ic(icon) + (label ? '<span>' + esc(label) + '</span>' : '') + '</button>';
 
     function build() {
@@ -141,13 +159,15 @@
             + '<input id="edName" class="ed-name" maxlength="120" aria-label="Name of the video" spellcheck="false"><span id="edSaved" class="ed-saved" role="status"></span><span class="sp"></span>'
             + btn('edUndo', 'undo-2', '', 'Undo (Ctrl Z)') + btn('edRedo', 'redo-2', '', 'Redo (Ctrl Y)') + btn('edNew', 'folder-open', 'Open', 'Open another video or edit') + btn('edConvert', 'file-video', 'Convert', 'Convert & optimize: make a video on this computer smaller, or save it in another format') + btn('edHelp', 'circle-question-mark', 'Help', 'How it works, and the keys')
             + btn('edExport', 'download', 'Save video', 'Make the finished video', 'ed-btn is-main') + '</header>'
-            + '<div class="ed-main"><nav class="ed-tabs" role="tablist" aria-label="Things to add">' + Object.entries(P.TABS).map(([k, [l, i]]) => '<button type="button" role="tab" data-tab="' + k + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '</nav>'
+            + '<div class="ed-main"><nav class="ed-tabs" role="tablist" aria-label="Things to add"><button type="button" class="ed-settab" id="edSetTab" title="The settings of what is picked">' + ic('sliders-horizontal') + '<span>Settings</span></button>'
+            + Object.entries(P.TABS).map(([k, [l, i]]) => '<button type="button" role="tab" data-tab="' + k + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '</nav>'
             + '<aside class="ed-panel" id="edPanel" aria-label="Things to add"></aside>'
             + '<section class="ed-mid"><div class="ed-stage" id="edStage"><div class="ed-box" id="edBox"><canvas id="edCanvas" width="1920" height="1080"></canvas><canvas id="edGuides"></canvas><div id="edHandles"></div></div><div id="edRead" class="ed-read" hidden></div><div id="edVoOver" class="ed-vo" hidden role="status"></div>'
             + '<div id="edCropBar" class="ed-cropbar" hidden>' + ic('crop') + '<span data-cropsay>Drag the edges to cut parts away. Drag inside to move the picture.</span><button type="button" class="ed-btn is-small" data-cropbar="whole">Whole picture</button><button type="button" class="ed-btn is-small is-main" data-cropbar="done">' + ic('check') + 'Done</button></div></div>'
             + '<div class="ed-transport"><span class="tc" id="edTime">0:00.0 / 0:00.0</span><span class="sp"></span>' + btn('edPrev', 'skip-back', '', 'To the last cut (↑)') + btn('edBack', 'chevron-left', '', 'One frame back (←)') + btn('edPlay', 'play', '', 'Play (Space)', 'ed-play') + btn('edFwd', 'chevron-right', '', 'One frame on (→)') + btn('edNext', 'skip-forward', '', 'To the next cut (↓)')
             + '<span class="sp"></span>' + btn('edBefore', 'square-split-horizontal', '', 'Hold: the video without filters and effects') + btn('edSnapPic', 'camera', 'Take a picture', 'Save the picture at the playhead (P)') + btn('edFull', 'maximize', '', 'Full screen (F)') + '</div></section>'
-            + '<aside class="ed-ins" id="edIns" aria-label="Settings"></aside></div>'
+            + '<aside class="ed-ins" id="edIns" aria-label="Settings"></aside>'
+            + '<div class="ed-sheetbar" id="edSheetBar"><i></i><button type="button" class="ed-t" id="edSheetClose" title="Close: the timeline again" aria-label="Close: the timeline again">' + ic('chevron-down') + '</button></div></div>'
             + '<div class="ed-split" id="edSplitBar" role="separator" aria-orientation="horizontal" title="Drag: more room for the timeline"></div>'
             + '<div class="ed-bottom" id="edBottom"><div class="ed-tools" id="edTools">' + btn('edCut', 'scissors', 'Cut', 'Cut at the playhead (S)') + btn('edDel', 'trash-2', 'Delete', 'Delete what is selected (Del)') + btn('edDup', 'copy-plus', 'Copy', 'Duplicate (Ctrl D)')
             + btn('edTrimL', 'arrow-left-to-line', '', 'Cut off everything before the playhead (Q)') + btn('edTrimR', 'arrow-right-to-line', '', 'Cut off everything after the playhead (W)') + btn('edDetach', 'unplug', 'Detach audio', 'Put the sound of the selected video clip on a row of its own, to move, cut or delete it apart from the picture') + btn('edVoice', 'mic', 'Record voice', 'Talk over the video: a new voice layer, recorded from the playhead (R)') + '<i class="bar"></i>'
@@ -157,7 +177,15 @@
             + '<div class="ed-start" id="edStart"></div><div class="ed-wait" id="edWait" hidden></div><div class="ed-drop" id="edDrop" hidden><div>' + ic('import') + '<p>Drop it here</p></div></div><div class="ed-toasts" id="edToasts" role="status" aria-live="polite"></div>';
 
         const click = (id, fn) => ($(id).onclick = fn);
-        document.querySelectorAll('.ed-tabs [data-tab]').forEach((b) => (b.onclick = () => P.show(b.getAttribute('data-tab'))));
+        document.querySelectorAll('.ed-tabs [data-tab]').forEach((b) => (b.onclick = () => {
+            const tab = b.getAttribute('data-tab');
+            // under the picture a second tap on the open tab closes it, and the timeline shows again
+            if (stacked.matches && sheet === 'panel' && P.tab === tab) return openSheet('');
+            P.show(tab);
+            if (stacked.matches) openSheet('panel');
+        }));
+        click('edSetTab', () => openSheet(sheet === 'ins' ? '' : 'ins'));
+        click('edSheetClose', () => openSheet(''));
         click('edUndo', () => E.undo());
         click('edRedo', () => E.redo());
         click('edHelp', help);
@@ -251,7 +279,10 @@
         const tl = $('edTl');
         tl.scrollTop = tl.scrollHeight;
     }
-    ui.voicePanel = () => P.show('sound', 'voice');
+    ui.voicePanel = () => {
+        P.show('sound', 'voice');
+        if (stacked.matches) openSheet('panel');
+    };
     let voiceFace = '';
     /** The bar's button and the sign on the picture follow the recording. */
     function voiceShown() {
@@ -311,6 +342,8 @@
         ['edExport', 'edCut', 'edMark', 'edSilence', 'edParts', 'edAiClips', 'edPlay', 'edSnapPic', 'edFlag'].forEach((id) => ($(id).disabled = !has));
         const some = E.picked().length > 0;
         $('edDel').disabled = $('edDup').disabled = !some;
+        // under the picture, the Settings tab shows that something is picked
+        $('edSetTab').classList.toggle('has-sel', some);
         // Detach audio, or Attach audio for a clip whose sound was detached (or that sound)
         const back = attachable(), d = $('edDetach');
         d.disabled = !back && !E.picked().some((f) => E.canDetach(f.item));
@@ -596,7 +629,7 @@
             + '<div class="cards"><button type="button" class="card' + (one ? '' : ' is-main') + '" data-s="file">' + ic('folder-open') + '<b>Open a video</b><small>Any MP4, MOV or WebM on this computer. You can drop it here too.</small></button>'
             + '<button type="button" class="card" data-s="blank">' + ic('square-plus') + '<b>Start empty</b><small>From photos, clips, titles and music</small></button>'
             + '<button type="button" class="card" data-s="convert">' + ic('file-video') + '<b>Convert &amp; optimize</b><small>Make a video smaller, or save it as MP4, WebM, MOV or only its sound</small></button></div>'
-            + (projects.length ? '<h2>Go on with an edit</h2><div class="list">' + projects.slice(0, 24).map((p) => '<div class="row"><button type="button" data-s="project" data-id="' + esc(p.id) + '"><i' + (p.thumb ? ' style="background-image:url(&quot;' + esc(p.thumb) + '&quot;)"' : '') + '>' + (p.thumb ? '' : ic('film')) + '</i><span><b>' + esc(p.name) + '</b><small>' + Studio.time(p.seconds || 0) + ' · ' + esc(new Date(p.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })) + '</small></span></button><button type="button" class="del" data-s="forget" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '" title="Delete this edit" aria-label="Delete ' + esc(p.name) + '">' + ic('trash-2') + '</button></div>').join('') + '</div><p class="ed-hint">Edits are kept in this browser, on this computer only.</p>' : '')
+            + (projects.length ? '<h2>Go on with an edit</h2><div class="list">' + projects.slice(0, 24).map((p) => '<div class="row"><button type="button" data-s="project" data-id="' + esc(p.id) + '"><i' + (p.thumb ? ' style="background-image:url(&quot;' + esc(p.thumb) + '&quot;)"' : '') + '>' + (p.thumb ? '' : ic('film')) + '</i><span><b>' + esc(p.name) + '</b><small>' + Studio.time(p.seconds || 0) + ' · ' + esc(new Date(p.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })) + '</small></span></button><button type="button" class="del" data-s="forget" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '" title="Delete this edit" aria-label="Delete ' + esc(p.name) + '">' + ic('trash-2') + '</button></div>').join('') + '</div><p class="ed-hint">Edits are kept in this browser, on this device only.</p>' : '')
             + (recs.length ? '<h2>Your recordings</h2><div class="list">' + recs.map((r) => '<div class="row"><button type="button" data-s="rec" data-id="' + r.id + '"><i>' + ic('clapperboard') + '</i><span><b>' + esc(r.title) + '</b><small>' + esc([r.date, r.duration].filter(Boolean).join(' · ')) + (kept.has(r.id) ? ' · on this computer' : '') + '</small></span></button></div>').join('') + '</div>' : '') + '</div>';
         el.scrollTop = 0;
         el.onclick = async (e) => {
@@ -1354,16 +1387,25 @@
     // ------------------------------------------------------------------
 
     function boot() {
-        const small = Math.min(screen.width, screen.height) < 700 && matchMedia('(pointer: coarse)').matches;
-        if (small) {
-            $('ed').innerHTML = '<div class="ed-phone">' + ic('monitor') + '<h1>The video editor needs a computer</h1><p>Editing needs a big screen, a mouse and a strong browser. Open LemonJuice on a laptop or desktop in Chrome or Edge, the one your recordings are on.</p><a class="ed-btn is-main" href="' + esc(C.routes.back) + '">Back to Recordings</a></div>';
-            return;
-        }
+        // phones too (studio-editor.css stacks the editor there; see `stacked` above)
         build();
         P.init($('edPanel'));
         E.init();
         E.initTimeline();
         Studio.Inspector.init($('edIns'));
+        // what opens the settings or a panel from the timeline opens its sheet under the picture
+        const focusText = ui.focusText, transitions = ui.transitions;
+        ui.focusText = function () {
+            if (stacked.matches) openSheet('ins');
+            return focusText.apply(this, arguments);
+        };
+        if (transitions) {
+            ui.transitions = function () {
+                const out = transitions.apply(this, arguments);
+                if (stacked.matches) openSheet('panel');
+                return out;
+            };
+        }
         keys();
         drops();
         E.loadCubes();

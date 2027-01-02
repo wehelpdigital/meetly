@@ -418,7 +418,7 @@ class MarketingController extends Controller
             ],
             [
                 'q' => 'Can I edit my recordings?',
-                'a' => 'Yes, on every plan. Press Edit on a recording, or open the Video editor, to cut and trim, add titles, music, pictures and logos, blur part of the picture, change the colours and stack layers. It works in your browser on a computer, best in Chrome or Edge: the video opens from your computer and the finished MP4 is saved back there. LemonJuice does not upload it. On '.$free['name'].', saved videos carry a small LemonJuice mark.',
+                'a' => 'Yes, on every plan. Press Edit on a recording, or open the Video editor, to cut and trim, add titles, music, pictures and logos, blur part of the picture, change the colours and stack layers. It works in your browser on a computer, tablet or phone, best in Chrome or Edge: the video opens from your device and the finished MP4 is saved back there. LemonJuice does not upload it. On '.$free['name'].', saved videos carry a small LemonJuice mark.',
             ],
             [
                 'q' => 'Can I add more microphones or cameras?',

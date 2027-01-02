@@ -980,7 +980,8 @@
     E.fitStage = function () {
         const wrap = document.getElementById('edStage'), box = document.getElementById('edBox');
         if (!wrap || !box || !st.p) return;
-        const pad = document.fullscreenElement === wrap ? 0 : 18;
+        // a phone's picture comes nearer the edges: there is little room around it
+        const pad = document.fullscreenElement === wrap ? 0 : wrap.clientWidth < 560 ? 6 : 18;
         const s = Math.min(Math.max(40, wrap.clientWidth - pad * 2) / st.p.width, Math.max(40, wrap.clientHeight - pad * 2) / st.p.height);
         box.style.width = Math.round(st.p.width * s) + 'px';
         box.style.height = Math.round(st.p.height * s) + 'px';

@@ -22,7 +22,19 @@
     const Studio = window.Studio;
     const { E, R, Media: M } = Studio;
     const st = E.st, ui = E.ui, clamp = Studio.clamp, esc = Studio.esc;
-    const HEAD = E.HEAD = 164; // px, the names of the tracks
+    // px, the names of the tracks (studio-editor.css --head). A phone keeps their buttons and leaves out the names
+    // (studio-editor.css, max-width 560px), so the clips keep the width
+    const narrow = matchMedia('(max-width: 560px)');
+    let HEAD = 164;
+    function headWidth() {
+        HEAD = E.HEAD = narrow.matches ? 92 : 164;
+        document.documentElement.style.setProperty('--head', HEAD + 'px');
+    }
+    headWidth();
+    narrow.addEventListener('change', () => {
+        headWidth();
+        if (tl) render();
+    });
     const RULER = 28;
     const MAXZ = 500;
     const DRAG_MEDIA = 'text/x-meetly-media', DRAG_ADD = 'text/x-meetly-add';
@@ -503,6 +515,18 @@
         tl.addEventListener('pointercancel', end);
     }
 
+    /** A finger on the timeline: fn runs when it taps; when it swipes, the browser scrolls the timeline (touch-action, studio-editor.css). */
+    function onTap(e, fn) {
+        tl.setPointerCapture(e.pointerId);
+        const end = (ev) => {
+            tl.removeEventListener('pointerup', end);
+            tl.removeEventListener('pointercancel', end);
+            if (ev.type === 'pointerup' && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 12) fn(ev);
+        };
+        tl.addEventListener('pointerup', end);
+        tl.addEventListener('pointercancel', end);
+    }
+
     function scrub(e) {
         const was = st.playing;
         if (was) E.pause();
@@ -813,10 +837,22 @@
                 return;
             }
             const clip = e.target.closest('.tl-clip');
-            if (clip) return clipDown(e, clip);
+            if (clip) {
+                // a finger picks a clip with a tap and then moves it; swiping over one scrolls the timeline
+                const id = clip.getAttribute('data-item');
+                if (e.pointerType === 'touch' && st.sel !== id && !st.also.has(id)) return onTap(e, () => E.select(id));
+                return clipDown(e, clip);
+            }
             const r = tl.getBoundingClientRect();
             if (e.clientX > r.left + tl.clientWidth || e.clientY > r.top + tl.clientHeight) return; // the scrollbars
             if (e.shiftKey) return dragRange(e, 'new');
+            // a finger puts the playhead where it taps (the ruler scrubs as it moves); a swipe scrolls the timeline
+            if (e.pointerType === 'touch' && !e.target.closest('.tl-ruler')) {
+                return onTap(e, (ev) => {
+                    if (st.sel) E.select(null);
+                    E.seek(snap(timeAt(ev), null, ev, true).t);
+                });
+            }
             if (!e.target.closest('.tl-ruler') && st.sel) E.select(null);
             scrub(e);
         });

@@ -58,12 +58,12 @@ class VideoEditorController extends Controller
     /** The Lucide icons the editor's scripts draw (ic('...') and their icon lists). */
     public const ICONS = [
         'arrow-left', 'arrow-left-to-line', 'arrow-right', 'arrow-right-to-line', 'arrow-up', 'audio-lines', 'audio-waveform', 'badge-check', 'bell', 'blend', 'bold', 'brackets',
-        'bring-to-front', 'camera', 'captions', 'case-upper', 'check', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
+        'bring-to-front', 'camera', 'captions', 'case-upper', 'check', 'chevron-down', 'chevron-left', 'chevron-right', 'circle-alert', 'circle-check',
         'circle', 'circle-question-mark', 'clapperboard', 'clock', 'clipboard', 'cloud-check', 'cloud-upload', 'copy', 'copy-plus', 'crop', 'crosshair', 'diamond', 'dices', 'download',
         'eye', 'eye-off', 'file-video', 'film', 'flag', 'flip-horizontal-2', 'flip-vertical-2', 'focus', 'fold-horizontal', 'folder', 'folder-open', 'folder-search', 'frame', 'gallery-horizontal-end', 'globe', 'grid-3x3',
         'image', 'import', 'info', 'instagram', 'italic', 'layers', 'layers-plus', 'link', 'loader-circle', 'lock', 'lock-open', 'magnet', 'maximize', 'megaphone', 'message-circle', 'mic', 'minus', 'monitor', 'mouse-pointer-click',
         'move-horizontal', 'music', 'calendar-clock', 'facebook', 'paint-roller', 'paintbrush', 'palette', 'party-popper', 'pause', 'pencil', 'pipette', 'play', 'plus', 'proportions', 'radio', 'redo-2',
-        'refresh-cw', 'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scan-face', 'scissors', 'scissors-line-dashed', 'send', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'smartphone',
+        'refresh-cw', 'repeat', 'replace', 'rotate-ccw', 'rotate-cw', 'scan-eye', 'scan-face', 'scissors', 'scissors-line-dashed', 'send', 'send-to-back', 'shapes', 'skip-back', 'skip-forward', 'sliders-horizontal', 'smartphone',
         'snowflake', 'sparkles', 'spotlight', 'square', 'square-plus', 'square-split-horizontal', 'star', 'sticker', 'text-align-center', 'text-align-end',
         'text-align-start', 'thumbs-up', 'trash-2', 'triangle-alert', 'type', 'undo-2', 'unlink', 'unplug', 'upload', 'user-plus', 'volume-2', 'volume-x', 'wand-sparkles', 'x', 'youtube', 'zoom-in', 'zoom-out',
     ];

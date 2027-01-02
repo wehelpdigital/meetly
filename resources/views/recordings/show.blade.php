@@ -12,7 +12,7 @@
     the copy there, or sends one: the host picks the file on their computer and
     the browser sends it straight there (public/meet-app/js/meet-cloud.js).
     Edit video opens the video editor (VideoEditorController), which works on
-    the file on this computer; it needs a computer, so phones don't get it.
+    the file on this computer or phone.
     Put online (when its file is found on this computer, meet-rec-files.js)
     uploads it into the library and gives it a link anyone can watch it at
     (meet-online.js); its copy online is then linked here.
@@ -164,7 +164,7 @@
                 <button type="button" class="btn btn-primary btn-sm" x-on:click="play()" data-rec-play><x-lucide-play class="size-4" /> Play</button>
             </template>
             <template x-if="rec.state === 'local'">
-                <a :href="rec.routes.edit" class="btn btn-light btn-sm hidden sm:inline-flex" data-edit-video><x-lucide-scissors class="size-4" /> Edit video</a>
+                <a :href="rec.routes.edit" class="btn btn-light btn-sm" data-edit-video><x-lucide-scissors class="size-4" /> Edit video</a>
             </template>
             <template x-if="rec.state === 'local'">
                 <a :href="rec.routes.convert" class="btn btn-light btn-sm" title="Make a smaller copy, or save it in another format (the video converter)" data-make-smaller><x-lucide-shrink class="size-4" /> Make smaller</a>

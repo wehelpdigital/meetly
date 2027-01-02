@@ -225,7 +225,7 @@
 
     X.missing = function () {
         if (typeof window.VideoEncoder !== 'function' || typeof window.VideoDecoder !== 'function' || typeof window.OfflineAudioContext !== 'function') {
-            return 'This browser can’t make videos. Use Google Chrome or Microsoft Edge on a computer.';
+            return 'This browser can’t make videos. Use Google Chrome or Microsoft Edge.';
         }
         return null;
     };

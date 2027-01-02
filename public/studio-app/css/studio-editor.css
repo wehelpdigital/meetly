@@ -544,10 +544,6 @@ input[type=range]:disabled { opacity: .4; }
 .ed-start .del { align-self: stretch; padding: 0 11px; color: var(--faint); }
 .ed-start .del:hover { color: #fca5a5; background: var(--raise); }
 .ed-start .ed-warn { max-width: 620px; }
-.ed-phone { display: grid; justify-items: center; align-content: center; gap: 12px; height: 100%; padding: 26px; text-align: center; }
-.ed-phone .ic { width: 46px; height: 46px; color: var(--brand-2); }
-.ed-phone h1 { font-size: 23px; font-weight: 800; }
-.ed-phone p { max-width: 380px; color: var(--soft); font-size: 15px; }
 .ed-boot { display: grid; place-items: center; height: 100%; color: var(--faint); }
 
 /* ---------- smaller windows ---------- */
@@ -574,6 +570,55 @@ input[type=range]:disabled { opacity: .4; }
 @media (max-height: 680px) {
     .ed-tabs button { padding: 5px 2px 4px; }
     .ed-top { height: 44px; }
+}
+/* a phone's own (see the stacked rules below): the Settings tab and the bar over a sheet */
+.ed-tabs .ed-settab, .ed-sheetbar { display: none; }
+/* ---------- a phone, or a tablet held upright (studio-editor-ui.js `stacked`, the same test) ----------
+   The picture on top, the timeline under it and the tabs at the bottom. A tab's panel, or the settings of what is
+   picked (the Settings tab), opens over the timeline as a sheet, a little taller; the picture keeps at least 150px */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+    #ed { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(150px, 1fr) minmax(0, 40%) auto; grid-template-areas: "top" "mid" "low" "tabs"; }
+    #ed.is-sheet { grid-template-rows: auto minmax(150px, 1fr) minmax(0, 50%) auto; }
+    #ed > .ed-main { display: contents; }
+    .ed-top { grid-area: top; }
+    .ed-mid { grid-area: mid; min-height: 0; }
+    .ed-split { display: none; }
+    .ed-bottom { grid-area: low; height: auto !important; min-height: 0; isolation: isolate; } /* its ruler, heads and playhead stay under a sheet */
+    .ed-panel, .ed-ins, .ed-sheetbar { grid-area: low; z-index: 3; }
+    .ed-panel, .ed-ins { width: auto; min-height: 0; margin-top: 30px; border: 0; }
+    .ed-sheetbar { position: relative; display: flex; align-items: center; justify-content: flex-end; align-self: start; height: 30px; padding: 0 4px; background: var(--panel); border-top: 1px solid var(--line); }
+    .ed-sheetbar i { position: absolute; left: 50%; top: 9px; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: #4a4b3c; }
+    .ed-sheetbar .ed-t { height: 28px; }
+    #ed:not(.is-sheet-panel) .ed-panel, #ed:not(.is-sheet-ins) .ed-ins, #ed:not(.is-sheet) .ed-sheetbar { display: none; }
+    .ed-tabs { grid-area: tabs; flex-direction: row; width: auto; padding: 4px 6px; border-right: 0; border-top: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
+    .ed-tabs button { flex: none; min-width: 62px; padding: 5px 6px 4px; }
+    .ed-tabs .ed-settab { display: flex; }
+    #ed:not(.is-sheet-panel) .ed-tabs [data-tab].is-on { background: none; color: var(--faint); }
+    .ed-tabs .ed-settab.has-sel:not(.is-on) { color: var(--brand-2); }
+    /* a sheet is as wide as the screen: its pictures fill the row instead of growing */
+    .ed-grid.is-two, .ed-promolooks, .ed-media, .ed-chips.is-big { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    .ed-grid.is-three { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+}
+/* a phone: the rows keep their buttons without their names (studio-timeline.js HEAD, the same width), and the bars
+   keep what fits */
+@media (max-width: 560px) {
+    .tl-head { gap: 3px; padding: 0 2px 0 6px; }
+    .tl-head .nm { display: none; }
+    .ed-top { gap: 2px; padding: 0 6px; }
+    .ed-top .sp, #edHelp, #edConvert, #edBefore { display: none; }
+    .ed-name { flex: 1 1 auto; width: auto; min-width: 0; }
+    .ed-transport { gap: 0; padding: 0 4px; }
+    .ed-transport .tc { min-width: 0; font-size: 11.5px; }
+    .ed-dlg, .ed-dlg.is-wide { width: calc(100vw - 16px); max-height: calc(100vh - 16px); padding: 16px; }
+    .ed-start .in { padding: 14px 14px 40px; }
+    .ed-start h1 { margin-top: 14px; font-size: 24px; }
+}
+/* a finger: swiping over a clip scrolls the timeline; the clip picked moves (studio-timeline.js onTap), the ruler
+   and the playhead scrub, and the edges that trim are wider */
+@media (pointer: coarse) {
+    .tl-clip { touch-action: pan-x pan-y; }
+    .tl-clip.is-sel, .tl-clip.is-also, .tl-ruler, .tl-play b, .tl-range i { touch-action: none; }
+    .tl-clip .hd { width: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; }
