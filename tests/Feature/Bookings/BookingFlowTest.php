@@ -81,6 +81,19 @@ class BookingFlowTest extends TestCase
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }
 
+    /** On a phone a long description shows three lines and a Read more button, so the calendar keeps its room. */
+    public function test_a_long_description_offers_read_more_and_a_short_one_does_not(): void
+    {
+        $owner = User::factory()->onPlan('starter')->create();
+        $long = BookingPage::factory()->for($owner, 'owner')->create(['description' => str_repeat('We go through your goals, your budget and the next steps. ', 3)]);
+        $lines = BookingPage::factory()->for($owner, 'owner')->create(['description' => "Bring:\nyour x-rays\nyour questions"]);
+        $short = BookingPage::factory()->for($owner, 'owner')->create(['description' => 'Bring your x-rays.']);
+
+        $this->get(route('book.show', $long->slug))->assertOk()->assertSee('Read more');
+        $this->get(route('book.show', $lines->slug))->assertOk()->assertSee('Read more');
+        $this->get(route('book.show', $short->slug))->assertOk()->assertSee('Bring your x-rays.')->assertDontSee('Read more');
+    }
+
     public function test_a_visitor_in_los_angeles_books_a_time_that_lands_in_philippine_time(): void
     {
         $owner = User::factory()->onPlan('starter')->create(['email' => 'host@example.com']);

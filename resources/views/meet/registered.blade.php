@@ -7,13 +7,13 @@
 <x-layouts.guest-page :title="'You’re registered: ' . $room->title" :brand="$brand">
     <div class="card overflow-hidden p-0">
         <div class="h-1.5 bg-(--brand)"></div>
-        <div class="p-6 text-center sm:p-8">
-            <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-(--brand) text-(--brand-ink) shadow-lift"><x-lucide-check class="size-7" /></span>
-            <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">You’re registered</h1>
+        <div class="p-6 text-center sm:p-8 short:sm:p-7 shorter:p-5 shorter:sm:p-6">
+            <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-(--brand) text-(--brand-ink) shadow-lift shorter:size-11"><x-lucide-check class="size-7 shorter:size-6" /></span>
+            <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl shorter:mt-3 shorter:sm:text-2xl">You’re registered</h1>
             <p class="mt-1 text-ink-600">for <strong class="text-ink-900">{{ $room->title }}</strong>, hosted by {{ $hostName }}.</p>
 
             @if ($whenLabel)
-                <div class="mx-auto mt-5 max-w-md rounded-2xl bg-ink-50 p-4 text-sm ring-1 ring-ink-100">
+                <div class="mx-auto mt-5 max-w-md rounded-2xl bg-ink-50 p-4 text-sm ring-1 ring-ink-100 shorter:mt-4 shorter:py-3">
                     <p class="flex items-center justify-center gap-1.5 font-semibold text-ink-900"><x-lucide-calendar-days class="size-4 text-ink-400" /> {{ $whenLabel }}</p>
                     <p class="mt-1 hidden text-ink-700" data-local-time="{{ $startsAtMs }}">Your time: <strong><span></span></strong></p>
                     @if ($lengthLabel)<p class="mt-1 text-ink-500">{{ $lengthLabel }}</p>@endif
@@ -23,7 +23,7 @@
                 </div>
             @endif
 
-            <div class="mx-auto mt-6 max-w-md text-left">
+            <div class="mx-auto mt-6 max-w-md text-left short:mt-5 shorter:mt-4">
                 <label class="field-label" for="my-link">Your personal link</label>
                 <div class="flex gap-2">
                     <input id="my-link" class="field font-mono text-xs" value="{{ $joinUrl }}" readonly onclick="this.select()">
@@ -32,19 +32,20 @@
                 <p class="field-hint">Use it to come in without the form. Keep it to yourself: it’s yours.</p>
             </div>
 
-            <div class="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+            {{-- on a phone the two calendar buttons share a row --}}
+            <div class="mt-6 grid grid-cols-2 gap-2 sm:flex sm:justify-center short:mt-5 shorter:mt-4">
                 @if ($straightIn)
-                    <a href="{{ $joinUrl }}" class="btn btn-lg bg-(--brand) text-(--brand-ink) hover:opacity-90"><x-lucide-log-in class="size-5" /> Join the {{ $what }} now</a>
+                    <a href="{{ $joinUrl }}" class="btn btn-lg col-span-2 bg-(--brand) text-(--brand-ink) hover:opacity-90"><x-lucide-log-in class="size-5" /> Join the {{ $what }} now</a>
                 @endif
                 @if ($googleUrl)
-                    <a href="{{ $googleUrl }}" target="_blank" rel="noopener" class="btn btn-light"><x-lucide-calendar-plus class="size-4" /> Google Calendar</a>
+                    <a href="{{ $googleUrl }}" target="_blank" rel="noopener" @class(['btn btn-light max-sm:px-3', 'col-span-2' => ! $icsUrl])><x-lucide-calendar-plus class="size-4 max-sm:hidden" /> Google Calendar</a>
                 @endif
                 @if ($icsUrl)
-                    <a href="{{ $icsUrl }}" class="btn btn-light"><x-lucide-download class="size-4" /> Apple / Outlook (.ics)</a>
+                    <a href="{{ $icsUrl }}" @class(['btn btn-light max-sm:px-3', 'col-span-2' => ! $googleUrl])><x-lucide-download class="size-4 max-sm:hidden" /> Apple / Outlook<span class="max-sm:hidden"> (.ics)</span></a>
                 @endif
             </div>
 
-            <p class="mt-6 text-sm text-ink-600">
+            <p class="mt-6 text-sm text-ink-600 short:mt-5 shorter:mt-4">
                 @if ($room->scheduledAt)We sent the link to <strong class="text-ink-900">{{ $registration->email }}</strong>.@endif
                 @if ($reminders)
                     You’ll get a reminder {{ collect($reminders)->map(fn ($m) => MeetJoinForms::offsetLabel((int) $m))->join(', ', ' and ') }}.

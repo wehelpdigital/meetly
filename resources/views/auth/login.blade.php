@@ -4,7 +4,7 @@
     <p class="mt-2 text-ink-600 shorter:mt-1">Log in to start a meeting or open your recordings.</p>
 
     @if (session('status'))
-        <div class="mt-6 flex items-start gap-3 rounded-2xl bg-brand-50 p-4 text-sm font-medium text-brand-800 ring-1 ring-brand-200">
+        <div class="mt-6 flex items-start gap-3 rounded-2xl bg-brand-50 p-4 text-sm font-medium text-brand-800 ring-1 ring-brand-200 short:mt-5 shorter:mt-4 shorter:py-2.5">
             <x-lucide-circle-check class="mt-0.5 size-5 shrink-0" /> {{ session('status') }}
         </div>
     @endif
@@ -38,7 +38,8 @@
         </button>
     </form>
 
-    <div class="mt-8 rounded-2xl bg-ink-50 p-4 text-center text-sm text-ink-700 ring-1 ring-ink-100 short:mt-6 short:py-3 shorter:mt-5">
+    {{-- on a low window a message (or a mistake to fix) takes this box's room: whoever reads one has an account --}}
+    <div @class(['mt-8 rounded-2xl bg-ink-50 p-4 text-center text-sm text-ink-700 ring-1 ring-ink-100 short:mt-6 short:py-3 shorter:mt-5', 'shorter:hidden' => session('status') || $errors->any()])>
         Joining someone's meeting? You don't need an account — <a href="{{ route('join') }}" class="font-bold text-brand-700 hover:underline">enter the meeting code</a>.
     </div>
 </x-layouts.auth>

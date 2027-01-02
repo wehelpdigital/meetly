@@ -7,24 +7,24 @@
     $past = ! $cancelled && $booking->endsAt->isPast();
     $reminders = $cancelled || $past ? [] : $page->reminderOffsets();
 @endphp
-<x-layouts.guest-page :title="($cancelled ? 'Cancelled: ' : 'Your booking: ') . $page->title" :brand="$brand">
+<x-layouts.guest-page :title="($cancelled ? 'Cancelled: ' : 'Your booking: ') . $page->title" :brand="$brand" width="max-w-3xl">
     <div class="card overflow-hidden p-0">
         <div class="h-1.5 {{ $cancelled ? 'bg-ink-200' : 'bg-(--brand)' }}"></div>
-        <div class="p-6 text-center sm:p-8">
+        <div class="p-6 text-center sm:p-8 short:sm:p-7 shorter:p-5 shorter:sm:p-6">
             @if ($cancelled)
-                <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-ink-100 text-ink-500"><x-lucide-calendar-x class="size-7" /></span>
-                <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">Booking cancelled</h1>
+                <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-ink-100 text-ink-500 shorter:size-11"><x-lucide-calendar-x class="size-7 shorter:size-6" /></span>
+                <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl shorter:mt-3 shorter:sm:text-2xl">Booking cancelled</h1>
                 <p class="mt-1 text-ink-600">
                     <strong class="text-ink-900">{{ $page->title }}</strong> with {{ $hostName }}
                     {{ $booking->cancelledBy === 'host' ? 'was cancelled by the host.' : 'is cancelled.' }}
                 </p>
             @else
-                <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-(--brand) text-(--brand-ink) shadow-lift"><x-lucide-calendar-check class="size-7" /></span>
-                <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">{{ session('booked') ? 'You’re booked' : 'Your booking' }}</h1>
+                <span class="mx-auto grid size-14 place-items-center rounded-2xl bg-(--brand) text-(--brand-ink) shadow-lift shorter:size-11"><x-lucide-calendar-check class="size-7 shorter:size-6" /></span>
+                <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl shorter:mt-3 shorter:sm:text-2xl">{{ session('booked') ? 'You’re booked' : 'Your booking' }}</h1>
                 <p class="mt-1 text-ink-600"><strong class="text-ink-900">{{ $page->title }}</strong> with {{ $hostName }}.</p>
             @endif
 
-            <div class="mx-auto mt-5 max-w-md rounded-2xl bg-ink-50 p-4 text-sm ring-1 ring-ink-100">
+            <div class="mx-auto mt-5 max-w-md rounded-2xl bg-ink-50 p-4 text-sm ring-1 ring-ink-100 shorter:mt-3 shorter:py-3">
                 <p class="flex items-center justify-center gap-1.5 font-semibold {{ $cancelled ? 'text-ink-500 line-through' : 'text-ink-900' }}"><x-lucide-calendar-days class="size-4 shrink-0 text-ink-400" /> {{ $whenLabel }}</p>
                 @if ($hostWhenLabel)
                     <p class="mt-1 text-ink-600">{{ $hostName }}’s time: {{ $hostWhenLabel }}</p>
@@ -33,7 +33,7 @@
             </div>
 
             @if (! $cancelled && ! $past && $joinUrl)
-                <div class="mx-auto mt-6 max-w-md text-left">
+                <div class="mx-auto mt-6 max-w-md text-left short:mt-5 shorter:mt-4">
                     <label class="field-label" for="my-link">Your meeting link</label>
                     <div class="flex gap-2">
                         <input id="my-link" class="field font-mono text-xs" value="{{ $joinUrl }}" readonly onclick="this.select()">
@@ -42,12 +42,12 @@
                     <p class="field-hint">Open it at the time of the meeting. Keep it to yourself: it’s yours.</p>
                 </div>
 
-                <div class="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-                    <a href="{{ $googleUrl }}" target="_blank" rel="noopener" class="btn btn-light"><x-lucide-calendar-plus class="size-4" /> Google Calendar</a>
-                    <a href="{{ $icsUrl }}" class="btn btn-light"><x-lucide-download class="size-4" /> Apple / Outlook (.ics)</a>
+                <div class="mt-6 grid grid-cols-2 gap-2 sm:flex sm:justify-center short:mt-5 shorter:mt-4">
+                    <a href="{{ $googleUrl }}" target="_blank" rel="noopener" class="btn btn-light max-sm:px-3"><x-lucide-calendar-plus class="size-4 max-sm:hidden" /> Google Calendar</a>
+                    <a href="{{ $icsUrl }}" class="btn btn-light max-sm:px-3"><x-lucide-download class="size-4 max-sm:hidden" /> Apple / Outlook<span class="max-sm:hidden"> (.ics)</span></a>
                 </div>
 
-                <p class="mt-6 text-sm text-ink-600">
+                <p class="mt-6 text-sm text-ink-600 short:mt-5 shorter:mt-4">
                     We sent the details to <strong class="text-ink-900">{{ $booking->email }}</strong>.
                     @if ($reminders)
                         You’ll get a reminder {{ collect($reminders)->map(fn ($m) => MeetJoinForms::REMINDER_OFFSETS[$m] ?? '')->filter()->join(', ', ' and ') }}.
@@ -58,7 +58,7 @@
             @endif
 
             @if ($booking->isCancellable())
-                <div class="mt-8 border-t border-ink-100 pt-6" x-data="{ sure: false }">
+                <div class="mt-8 border-t border-ink-100 pt-6 short:mt-6 short:pt-5 shorter:mt-4 shorter:pt-3" x-data="{ sure: false }">
                     <button type="button" class="btn btn-ghost btn-sm text-red-700" x-show="!sure" x-on:click="sure = true"><x-lucide-calendar-x class="size-4" /> Can’t make it? Cancel this booking</button>
                     <form method="POST" action="{{ route('book.cancel', $booking->cancelToken) }}" class="mx-auto max-w-sm" x-show="sure" x-cloak>
                         @csrf

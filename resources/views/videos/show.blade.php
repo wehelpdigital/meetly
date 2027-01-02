@@ -7,13 +7,14 @@
         <meta property="og:type" content="video.other">
         @if ($poster)<meta property="og:image" content="{{ $poster }}">@endif
     </x-slot:head>
-    <div class="card overflow-hidden p-0" x-data="{ embed: false, code: @js('<div style="position:relative;padding-top:56.25%"><iframe src="' . $embedUrl . '" title="' . e($title) . '" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>') }">
+    {{-- never taller than the window: the card (and the 16:9 player) gets narrower on a low window --}}
+    <div class="card mx-auto max-w-[max(20rem,min(100%,calc((100dvh-16rem)*16/9)))] overflow-hidden p-0" x-data="{ embed: false, code: @js('<div style="position:relative;padding-top:56.25%"><iframe src="' . $embedUrl . '" title="' . e($title) . '" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>') }">
         <div class="bg-black">
             <video class="block aspect-video w-full bg-black" src="{{ $fileUrl }}" @if ($poster) poster="{{ $poster }}" @endif controls playsinline preload="metadata" data-online-video>
                 Your browser can’t play this video.
             </video>
         </div>
-        <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+        <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6 shorter:sm:py-5">
             <div class="min-w-0">
                 <h1 class="text-xl font-extrabold tracking-tight text-ink-900 sm:text-2xl">{{ $title }}</h1>
                 <p class="mt-1 text-sm text-ink-500">

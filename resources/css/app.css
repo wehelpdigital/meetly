@@ -16,10 +16,11 @@
 @custom-variant dark (&:is(html.dark *));
 
 /* Low windows. short: no taller than 860 px (a laptop once the browser's bars are counted, a tablet on its side, most
-   phones); shorter: no taller than 720 px (1366×768 and 1280×720 screens, small phones). Pages meant to fit one screen
-   tighten their spacing there instead of scrolling; shorter comes second, so it wins where both apply */
+   phones); shorter: no taller than 760 px (1920×1080 at 125%, 1366×768 and 1280×720 screens, small phones). Pages
+   meant to fit one screen tighten their spacing there instead of scrolling; shorter comes second, so it wins where
+   both apply */
 @custom-variant short (@media (max-height: 53.75rem));
-@custom-variant shorter (@media (max-height: 45rem));
+@custom-variant shorter (@media (max-height: 47.5rem));
 
 /*
  * LemonJuice.io design tokens ("Fresh lemon").

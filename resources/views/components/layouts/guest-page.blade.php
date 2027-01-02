@@ -1,7 +1,10 @@
-@props(['title', 'brand' => null, 'description' => null, 'width' => 'max-w-2xl'])
+@props(['title', 'brand' => null, 'description' => null, 'width' => 'max-w-2xl', 'fit' => false])
 {{-- A page guests see before a meeting (join form, registration done, booking pages): the host's brand when their
      plan includes it (App\Support\JoinBrand: logo, name, colours, page style light | dark | brand), LemonJuice's look
-     otherwise. Never in search. The content sits on a white card whatever the style. --}}
+     otherwise. Never in search. The content sits on a white card whatever the style.
+     fit: the page is exactly the window's height and never scrolls: the logo and the footer stay, main is a flex
+     column the page's card fills (max-h-full) and scrolls inside when it must (the booking page). Low windows
+     (short: / shorter:) get less space around it. --}}
 @php
     $style = $brand['style'] ?? 'light';
     $primary = $brand['primary'] ?? '#FFD43B';
@@ -31,7 +34,7 @@
     {{ $head ?? '' }}
 </head>
 <body class="min-h-full {{ $page }}" style="{{ $vars }}">
-    <div class="relative min-h-screen overflow-hidden">
+    <div @class(['relative overflow-hidden', 'h-dvh' => $fit, 'min-h-screen' => ! $fit])>
         @if ($style === 'brand')
             <div class="pointer-events-none absolute -top-40 -right-32 size-[36rem] rounded-full bg-(--brand-accent) opacity-30 blur-3xl"></div>
         @elseif ($style === 'dark')
@@ -40,8 +43,8 @@
             <div class="pointer-events-none absolute inset-x-0 top-0 h-[28rem] bg-linear-to-b from-(--brand)/12 via-(--brand)/5 to-transparent"></div>
         @endif
 
-        <div class="relative mx-auto flex min-h-screen w-full {{ $width }} flex-col px-4 py-8 sm:py-12">
-            <header class="mb-6 flex items-center justify-center gap-3 sm:mb-8">
+        <div class="relative mx-auto flex w-full {{ $width }} flex-col px-4 {{ $fit ? 'h-full py-4 sm:py-8 short:py-5 shorter:py-3' : 'min-h-screen py-8 sm:py-12 short:py-6 shorter:py-3' }}">
+            <header class="flex items-center justify-center gap-3 {{ $fit ? 'mb-3 shrink-0 sm:mb-6 short:mb-4 shorter:mb-3' : 'mb-6 sm:mb-8 short:mb-5 shorter:mb-3' }}">
                 @if ($brand)
                     @if ($brand['logoUrl'])
                         <img src="{{ $brand['logoUrl'] }}" alt="{{ $brand['name'] }}" class="h-11 max-w-48 object-contain">
@@ -57,11 +60,11 @@
                 @endif
             </header>
 
-            <main class="flex-1">
+            <main @class(['flex-1', 'flex min-h-0 flex-col' => $fit])>
                 {{ $slot }}
             </main>
 
-            <footer class="mt-10 text-center text-xs {{ $onDark ? 'opacity-70' : 'text-ink-500' }} {{ $headText }}">
+            <footer class="{{ $fit ? 'mt-3 shrink-0 sm:mt-6 short:mt-4 shorter:mt-3' : 'mt-10 short:mt-6 shorter:mt-4' }} text-center text-xs {{ $onDark ? 'opacity-70' : 'text-ink-500' }} {{ $headText }}">
                 Meetings by <a href="{{ url('/') }}" class="font-semibold underline-offset-2 hover:underline" target="_blank" rel="noopener">LemonJuice</a>
             </footer>
         </div>

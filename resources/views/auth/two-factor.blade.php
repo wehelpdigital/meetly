@@ -1,11 +1,11 @@
 {{-- The code page of two-step sign-in (TwoFactorChallengeController@show): $appOn, $emailOn, $method (app | email | recovery), $email (masked). --}}
 <x-layouts.auth title="Your sign-in code" :noindex="true">
-    <h1 class="text-3xl font-extrabold tracking-tight text-ink-900">One more step</h1>
-    <p class="mt-2 text-ink-600">Two-step sign-in is on for this account, so type your code to finish.</p>
+    <h1 class="text-3xl font-extrabold tracking-tight text-ink-900 shorter:text-2xl">One more step</h1>
+    <p class="mt-2 text-ink-600 shorter:mt-1">Two-step sign-in is on for this account, so type your code to finish.</p>
 
-    <div class="mt-8" x-data="{ method: @js($method), busy: false }">
+    <div class="mt-8 short:mt-6 shorter:mt-5" x-data="{ method: @js($method), busy: false }">
         @if ($appOn + $emailOn > 0)
-            <div class="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="How to get your code">
+            <div class="mb-5 flex flex-wrap gap-2 shorter:mb-4" role="tablist" aria-label="How to get your code">
                 @if ($appOn)
                     <button type="button" role="tab" class="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold ring-1 transition" :class="method === 'app' ? 'bg-brand-50 text-brand-800 ring-brand-300' : 'bg-white text-ink-700 ring-ink-200 hover:ring-ink-400'" :aria-selected="method === 'app'" x-on:click="method = 'app'"><x-lucide-smartphone class="size-4" /> Authenticator app</button>
                 @endif
@@ -16,7 +16,7 @@
             </div>
         @endif
 
-        <form method="POST" action="{{ route('two-factor.store') }}" class="space-y-5" x-on:submit="busy = true" data-two-factor-form>
+        <form method="POST" action="{{ route('two-factor.store') }}" class="space-y-5 short:space-y-4 shorter:space-y-3" x-on:submit="busy = true" data-two-factor-form>
             @csrf
             <input type="hidden" name="method" :value="method" value="{{ $method }}">
             <div>
@@ -34,7 +34,7 @@
             <label class="flex items-center gap-3 text-sm text-ink-700">
                 <input type="checkbox" name="trust" value="1" class="checkbox"> Don’t ask again on this device for 30 days
             </label>
-            <button type="submit" class="btn btn-primary btn-lg w-full" :disabled="busy">
+            <button type="submit" class="btn btn-primary btn-lg w-full shorter:py-2.5" :disabled="busy">
                 <span x-show="!busy">Finish signing in</span>
                 <span x-show="busy" x-cloak class="inline-flex items-center gap-2"><x-lucide-loader-circle class="size-5 animate-spin" /> Checking…</span>
             </button>
@@ -48,9 +48,9 @@
         @endif
     </div>
 
-    <div class="mt-8 rounded-2xl bg-ink-50 p-4 text-sm text-ink-700 ring-1 ring-ink-100">
+    <div class="mt-8 rounded-2xl bg-ink-50 p-4 text-sm text-ink-700 ring-1 ring-ink-100 short:mt-6 shorter:mt-5 shorter:py-3">
         <p class="font-semibold text-ink-900">Lost your phone?</p>
         <p class="mt-1">Use one of the recovery codes you saved when you turned this on. No codes left? <a href="{{ route('contact') }}" class="font-bold text-brand-700 hover:underline">Contact support</a> and we’ll help you back in.</p>
     </div>
-    <p class="mt-6 text-center text-sm text-ink-600"><a href="{{ route('login') }}" class="font-bold text-brand-700 hover:underline">Back to log in</a></p>
+    <p class="mt-6 text-center text-sm text-ink-600 shorter:mt-4"><a href="{{ route('login') }}" class="font-bold text-brand-700 hover:underline">Back to log in</a></p>
 </x-layouts.auth>
