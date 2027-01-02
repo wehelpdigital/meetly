@@ -108,7 +108,7 @@
         <x-slot:below>
             <nav aria-label="Use cases" class="mx-auto mt-10 flex max-w-4xl flex-wrap justify-center gap-2">
                 @foreach ($cases as $case)
-                    <a href="#{{ $case['id'] }}" class="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:text-brand-700 hover:ring-brand-200">
+                    <a href="#{{ $case['id'] }}" class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 shadow-soft ring-1 ring-ink-100 hover:text-brand-700 hover:ring-brand-200 sm:gap-2 sm:px-4 sm:py-2 sm:text-sm">
                         <x-dynamic-component :component="'lucide-' . $case['icon']" class="size-4 text-brand-600" /> {{ $case['eyebrow'] }}
                     </a>
                 @endforeach

@@ -381,6 +381,8 @@ html.mt-setup-open, html.mt-setup-open body { overflow: hidden; }
 .mt-room { height: 100%; display: flex; flex-direction: column; }
 .mt-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; min-height: 56px; }
 .mt-top-left, .mt-top-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* the buttons on the right keep their size; the meeting's name gives way (…), or on a phone they would run off the side */
+.mt-top-right { flex-shrink: 0; }
 .mt-top .mt-logo svg { width: 28px; height: 28px; }
 .mt-room-title { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
 .mt-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 20px; white-space: nowrap; }
@@ -630,12 +632,16 @@ html.mt-setup-open, html.mt-setup-open body { overflow: hidden; }
     .mt-btn { min-width: 48px; height: 48px; padding: 4px; border-radius: 14px; }
     .mt-btn span { display: none; }
     .mt-btn.mt-leave { min-width: 54px; }
-    /* one row that scrolls sideways; Leave stays at the end */
+    /* one row that scrolls sideways: the microphone, camera, chat, people and Studio first, the other tools after them,
+       and only Leave stays at the end (the groups open up, so a whole group no longer covers the row) */
     .mt-bar { justify-content: flex-start; gap: 6px; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)) 8px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     .mt-bar::-webkit-scrollbar { display: none; }
-    .mt-bar-group { gap: 6px; }
-    /* stuck to the right edge (the bar has no right padding, or buttons would show past it), opaque under its buttons */
-    .mt-bar-group:last-child { margin-left: auto; position: sticky; right: 0; padding: 0 8px 0 18px; background: linear-gradient(90deg, rgba(14, 15, 10, 0), var(--mt-bg) 16px); }
+    .mt-bar-group { display: contents; }
+    #mtMic, #mtCam, #mtFlip { order: -3; }
+    #mtChatBtn, #mtPeopleBtn, #mtStudioBtn { order: -2; }
+    #mtRoomsBtn { order: -1; }
+    /* stuck to the right edge (the bar has no right padding, or buttons would show past it), opaque under it */
+    .mt-bar .dropup:has(> #mtLeave) { order: 9; flex: none; margin-left: auto; position: sticky; right: 0; padding: 0 8px 0 18px; background: linear-gradient(90deg, rgba(14, 15, 10, 0), var(--mt-bg) 16px); }
     .mt-top { padding: 8px 10px; min-height: 48px; }
     .mt-top .mt-logo span, .mt-clock { display: none; }
     .mt-main { padding: 0 6px; }

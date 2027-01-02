@@ -36,7 +36,7 @@
             <x-ui.card class="border border-amber-200 bg-amber-50">
                 <div class="flex flex-wrap items-center gap-4">
                     <x-lucide-shopping-bag class="size-8 shrink-0 text-amber-600" />
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-[1_1_14rem]">
                         <h2 class="text-base font-bold text-ink-900">Selling is on the Starter plan</h2>
                         <p class="mt-1 text-sm text-ink-700">On a paid plan, every click on a product and every code typed in your chat or a Facebook or YouTube comment is counted here. What you already have stays.</p>
                     </div>

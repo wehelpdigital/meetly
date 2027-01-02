@@ -6,9 +6,10 @@
 <section id="crm" x-show="tab === 'crm'" x-cloak class="scroll-mt-24 space-y-6">
     @include('meet.partials.setup-steps', ['here' => 'crm'])
     <x-ui.card>
-        <div class="flex items-start gap-3">
+        {{-- on a phone the contacts button goes under the words, so they keep the width --}}
+        <div class="flex flex-wrap items-start gap-3">
             <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-lemon-100 text-lemon-800"><x-lucide-contact-round class="size-5" /></span>
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-[1_1_14rem]">
                 <h2 class="text-base font-bold text-ink-900">Contacts</h2>
                 <p class="mt-0.5 text-sm text-ink-600">Keep the people of this {{ $what }} in your contacts, tagged, with their answers, and see what each one did: when they came and left, what they clicked, their answers to polls. Free on every plan.</p>
             </div>
@@ -20,7 +21,7 @@
         @if ($crm['page'])
             <div class="mt-5 flex flex-wrap items-center gap-3 rounded-xl bg-ink-50 p-4 text-sm text-ink-700 ring-1 ring-ink-100" data-crm-booking>
                 <x-lucide-calendar-check class="size-5 shrink-0 text-brand-700" />
-                <p class="min-w-0 flex-1">This meeting was booked on your page <b>{{ $crm['page']['title'] }}</b>, so it follows that page’s contact settings: {{ $crm['settings']['on'] ? 'its bookers go to your contacts.' : 'its bookers are not added.' }}</p>
+                <p class="min-w-0 flex-[1_1_14rem]">This meeting was booked on your page <b>{{ $crm['page']['title'] }}</b>, so it follows that page’s contact settings: {{ $crm['settings']['on'] ? 'its bookers go to your contacts.' : 'its bookers are not added.' }}</p>
                 <a href="{{ $crm['page']['url'] }}" class="btn btn-light btn-sm">Change them there</a>
             </div>
             @if ($nextStep = $setupNext('crm'))

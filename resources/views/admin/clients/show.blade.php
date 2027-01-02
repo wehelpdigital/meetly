@@ -69,15 +69,16 @@
                     <p class="px-5 py-5 text-sm text-ink-500 sm:px-6">No unused webinar time.</p>
                 @else
                     <div class="relative mt-3 overflow-x-auto">
-                        <table class="w-full min-w-[520px] text-left text-sm">
-                            <thead class="border-y border-ink-100 bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase"><tr><th class="px-6 py-2.5">From</th><th class="px-3 py-2.5">Time</th><th class="px-3 py-2.5">Left</th><th class="px-6 py-2.5">Expires</th></tr></thead>
+                        {{-- on a phone the time given sits under what is left, so the table fits without scrolling sideways --}}
+                        <table class="w-full text-left text-sm">
+                            <thead class="border-y border-ink-100 bg-ink-50 text-xs font-bold tracking-wide text-ink-500 uppercase"><tr><th class="px-5 py-2.5 sm:px-6">From</th><th class="hidden px-3 py-2.5 sm:table-cell">Time</th><th class="px-3 py-2.5">Left</th><th class="px-5 py-2.5 sm:px-6">Expires</th></tr></thead>
                             <tbody class="divide-y divide-ink-100">
                                 @foreach ($webinar['lots'] as $lot)
                                     <tr>
-                                        <td class="px-6 py-3"><span class="font-semibold text-ink-800">{{ $lot['source'] === 'payment' ? 'Bought' : 'Given by support' }}</span>@if ($lot['note'])<p class="text-xs text-ink-500">{{ $lot['note'] }}</p>@endif</td>
-                                        <td class="px-3 py-3 text-ink-700">{{ Plans::minutesLabel($lot['minutes']) }}</td>
-                                        <td class="px-3 py-3 font-semibold text-ink-900">{{ Plans::minutesLabel($lot['left']) }}</td>
-                                        <td class="px-6 py-3 text-ink-600">{{ $lot['expiresAt']->format('M j, Y') }}</td>
+                                        <td class="px-5 py-3 sm:px-6"><span class="font-semibold text-ink-800">{{ $lot['source'] === 'payment' ? 'Bought' : 'Given by support' }}</span>@if ($lot['note'])<p class="text-xs text-ink-500">{{ $lot['note'] }}</p>@endif</td>
+                                        <td class="hidden px-3 py-3 text-ink-700 sm:table-cell">{{ Plans::minutesLabel($lot['minutes']) }}</td>
+                                        <td class="px-3 py-3 font-semibold whitespace-nowrap text-ink-900">{{ Plans::minutesLabel($lot['left']) }}<span class="block text-xs font-normal text-ink-500 sm:hidden">of {{ Plans::minutesLabel($lot['minutes']) }}</span></td>
+                                        <td class="px-5 py-3 whitespace-nowrap text-ink-600 sm:px-6">{{ $lot['expiresAt']->format('M j, Y') }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

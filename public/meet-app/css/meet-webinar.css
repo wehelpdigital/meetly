@@ -24,6 +24,7 @@ body.mt-audience #mtBoardBar,
 body.mt-audience #mtPeopleBtn { display: none !important; }
 body.mt-audience .mt-bar { justify-content: center; }
 body.mt-audience .mt-bar-group:last-child { margin-left: 0; position: static; padding: 0; background: none; }
+body.mt-audience .mt-bar .dropup:has(> #mtLeave) { margin-left: 0; position: static; padding: 0; background: none; }
 
 /* The stage: backstage or on the air, and how many watch (meet-cast.js) */
 .mt-castbar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; margin: 0 16px 8px; padding: 7px 12px; border-radius: 12px; background: rgba(255, 212, 59, .14); border: 1px solid rgba(255, 212, 59, .4); font-size: 13.5px; }

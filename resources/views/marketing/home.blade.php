@@ -312,69 +312,72 @@
                     lead="Zoom and Meet make you a meeting, then send you to pricier plans, add-ons and separate apps for the rest. LemonJuice creates everything in one plan{{ Currency::usd() ? '' : ', priced in pesos' }}." />
                 <a href="{{ route('compare') }}" class="btn btn-lg btn-white mt-8">See the full comparison <x-lucide-arrow-right class="size-5" /></a>
             </div>
-            <div class="relative overflow-x-auto rounded-3xl bg-white/5 ring-1 ring-white/10">
-                <table class="w-full min-w-[34rem] text-left text-sm">
-                    <caption class="sr-only">LemonJuice compared with Zoom and Google Meet</caption>
-                    <thead>
-                        <tr class="border-b border-white/10 text-xs tracking-wide text-ink-300 uppercase">
-                            <th scope="col" class="px-5 py-4 font-bold"><span class="sr-only">Feature</span></th>
-                            <th scope="col" class="bg-lemon-400/15 px-5 py-4 font-extrabold text-white">LemonJuice</th>
-                            <th scope="col" class="px-5 py-4 font-bold">Zoom</th>
-                            <th scope="col" class="px-5 py-4 font-bold">Google Meet</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/10 text-ink-200">
-                        <tr>
-                            <th scope="row" class="px-5 py-4 font-semibold text-white">Free plan</th>
-                            <td class="bg-lemon-400/10 px-5 py-4">{{ Plans::peopleLabel($free['maxParticipants']) }}, {{ lcfirst(Plans::monthlyLabel($free['monthlyMinutes'])) }}, {{ lcfirst(Plans::meetingLengthLabel($free['maxMeetingMinutes'])) }} on a meeting</td>
-                            <td class="px-5 py-4">100 people, 40 min</td>
-                            <td class="px-5 py-4">100 people, 60 min (3+ people)</td>
-                        </tr>
-                        <tr>
-                            <th scope="row" class="px-5 py-4 font-semibold text-white">Entry paid plan</th>
-                            <td class="bg-lemon-400/10 px-5 py-4"><span class="font-bold text-white">{{ Currency::price($starter) }}/month</span>, {{ $starter['maxParticipants'] }} people</td>
-                            <td class="px-5 py-4">US$16.99/user/month, 100 people</td>
-                            <td class="px-5 py-4">US$7/user/month (1-year plan), 100 people</td>
-                        </tr>
-                        <tr>
-                            <th scope="row" class="px-5 py-4 font-semibold text-white">Recording on the entry plan</th>
-                            <td class="bg-lemon-400/10 px-5 py-4">Yes, saved on your computer</td>
-                            <td class="px-5 py-4">Yes, 10 GB cloud</td>
-                            <td class="px-5 py-4">No (Business Standard+)</td>
-                        </tr>
-                        <tr>
-                            <th scope="row" class="px-5 py-4 font-semibold text-white">Studio effects in the call</th>
-                            <td class="bg-lemon-400/10 px-5 py-4">Scenes, layers, overlays, audio mixer</td>
-                            <td class="px-5 py-4">Backgrounds, filters, Immersive View</td>
-                            <td class="px-5 py-4">Backgrounds, blur, filters</td>
-                        </tr>
-                        <tr>
-                            <th scope="row" class="px-5 py-4 font-semibold text-white">Go live with comments on screen</th>
-                            <td class="bg-lemon-400/10 px-5 py-4">Yes, on {{ $starter['name'] }}</td>
-                            <td class="px-5 py-4">Streams on Pro; comments on screen not documented</td>
-                            <td class="px-5 py-4">YouTube only, Enterprise editions</td>
-                        </tr>
-                        <tr>
-                            <th scope="row" class="px-5 py-4 font-semibold text-white">Sell on screen</th>
-                            <td class="bg-lemon-400/10 px-5 py-4">Yes, on {{ $starter['name'] }}</td>
-                            <td class="px-5 py-4">Webinars Plus only, from US$99/month</td>
-                            <td class="px-5 py-4">No</td>
-                        </tr>
-                        <tr>
-                            <th scope="row" class="px-5 py-4 font-semibold text-white">Video editor</th>
-                            <td class="bg-lemon-400/10 px-5 py-4">Yes, every plan, with AI clips on {{ $starter['name'] }}</td>
-                            <td class="px-5 py-4">Trim only</td>
-                            <td class="px-5 py-4">Separate app (Google Vids)</td>
-                        </tr>
-                        <tr>
-                            <th scope="row" class="px-5 py-4 font-semibold text-white">Webinars</th>
-                            <td class="bg-lemon-400/10 px-5 py-4">On any plan: {{ $offer }}, up to {{ $webinar['maxPeople'] }} people</td>
-                            <td class="px-5 py-4">Separate plan, from US$89/month</td>
-                            <td class="px-5 py-4">Live streaming on Enterprise editions</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p class="border-t border-white/10 px-5 py-3 text-xs text-ink-400">Competitor facts and list prices as checked on their own sites on 28 December 2026 (US$, per user); they may change. Sources on our <a href="{{ route('compare') }}#sources" class="underline hover:text-white">compare page</a>.</p>
+            <div>
+                <p class="mb-3 text-xs font-semibold text-ink-300 md:hidden">Swipe the table sideways to see Zoom and Google Meet <x-lucide-arrow-right class="inline size-3.5" /></p>
+                <div class="relative overflow-x-auto rounded-3xl bg-white/5 ring-1 ring-white/10">
+                    <table class="w-full min-w-[34rem] text-left text-sm">
+                        <caption class="sr-only">LemonJuice compared with Zoom and Google Meet</caption>
+                        <thead>
+                            <tr class="border-b border-white/10 text-xs tracking-wide text-ink-300 uppercase">
+                                <th scope="col" class="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--color-ink-950),white_5%)] px-4 py-4 font-bold sm:px-5"><span class="sr-only">Feature</span></th>
+                                <th scope="col" class="bg-lemon-400/15 px-5 py-4 font-extrabold text-white">LemonJuice</th>
+                                <th scope="col" class="px-5 py-4 font-bold">Zoom</th>
+                                <th scope="col" class="px-5 py-4 font-bold">Google Meet</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-white/10 text-ink-200">
+                            <tr>
+                                <th scope="row" class="sticky left-0 z-10 w-28 bg-[color-mix(in_oklab,var(--color-ink-950),white_5%)] px-4 py-4 font-semibold text-white shadow-[1px_0_0_rgb(255_255_255/0.1)] sm:w-auto sm:px-5">Free plan</th>
+                                <td class="bg-lemon-400/10 px-5 py-4">{{ Plans::peopleLabel($free['maxParticipants']) }}, {{ lcfirst(Plans::monthlyLabel($free['monthlyMinutes'])) }}, {{ lcfirst(Plans::meetingLengthLabel($free['maxMeetingMinutes'])) }} on a meeting</td>
+                                <td class="px-5 py-4">100 people, 40 min</td>
+                                <td class="px-5 py-4">100 people, 60 min (3+ people)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="sticky left-0 z-10 w-28 bg-[color-mix(in_oklab,var(--color-ink-950),white_5%)] px-4 py-4 font-semibold text-white shadow-[1px_0_0_rgb(255_255_255/0.1)] sm:w-auto sm:px-5">Entry paid plan</th>
+                                <td class="bg-lemon-400/10 px-5 py-4"><span class="font-bold text-white">{{ Currency::price($starter) }}/month</span>, {{ $starter['maxParticipants'] }} people</td>
+                                <td class="px-5 py-4">US$16.99/user/month, 100 people</td>
+                                <td class="px-5 py-4">US$7/user/month (1-year plan), 100 people</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="sticky left-0 z-10 w-28 bg-[color-mix(in_oklab,var(--color-ink-950),white_5%)] px-4 py-4 font-semibold text-white shadow-[1px_0_0_rgb(255_255_255/0.1)] sm:w-auto sm:px-5">Recording on the entry plan</th>
+                                <td class="bg-lemon-400/10 px-5 py-4">Yes, saved on your computer</td>
+                                <td class="px-5 py-4">Yes, 10 GB cloud</td>
+                                <td class="px-5 py-4">No (Business Standard+)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="sticky left-0 z-10 w-28 bg-[color-mix(in_oklab,var(--color-ink-950),white_5%)] px-4 py-4 font-semibold text-white shadow-[1px_0_0_rgb(255_255_255/0.1)] sm:w-auto sm:px-5">Studio effects in the call</th>
+                                <td class="bg-lemon-400/10 px-5 py-4">Scenes, layers, overlays, audio mixer</td>
+                                <td class="px-5 py-4">Backgrounds, filters, Immersive View</td>
+                                <td class="px-5 py-4">Backgrounds, blur, filters</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="sticky left-0 z-10 w-28 bg-[color-mix(in_oklab,var(--color-ink-950),white_5%)] px-4 py-4 font-semibold text-white shadow-[1px_0_0_rgb(255_255_255/0.1)] sm:w-auto sm:px-5">Go live with comments on screen</th>
+                                <td class="bg-lemon-400/10 px-5 py-4">Yes, on {{ $starter['name'] }}</td>
+                                <td class="px-5 py-4">Streams on Pro; comments on screen not documented</td>
+                                <td class="px-5 py-4">YouTube only, Enterprise editions</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="sticky left-0 z-10 w-28 bg-[color-mix(in_oklab,var(--color-ink-950),white_5%)] px-4 py-4 font-semibold text-white shadow-[1px_0_0_rgb(255_255_255/0.1)] sm:w-auto sm:px-5">Sell on screen</th>
+                                <td class="bg-lemon-400/10 px-5 py-4">Yes, on {{ $starter['name'] }}</td>
+                                <td class="px-5 py-4">Webinars Plus only, from US$99/month</td>
+                                <td class="px-5 py-4">No</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="sticky left-0 z-10 w-28 bg-[color-mix(in_oklab,var(--color-ink-950),white_5%)] px-4 py-4 font-semibold text-white shadow-[1px_0_0_rgb(255_255_255/0.1)] sm:w-auto sm:px-5">Video editor</th>
+                                <td class="bg-lemon-400/10 px-5 py-4">Yes, every plan, with AI clips on {{ $starter['name'] }}</td>
+                                <td class="px-5 py-4">Trim only</td>
+                                <td class="px-5 py-4">Separate app (Google Vids)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="sticky left-0 z-10 w-28 bg-[color-mix(in_oklab,var(--color-ink-950),white_5%)] px-4 py-4 font-semibold text-white shadow-[1px_0_0_rgb(255_255_255/0.1)] sm:w-auto sm:px-5">Webinars</th>
+                                <td class="bg-lemon-400/10 px-5 py-4">On any plan: {{ $offer }}, up to {{ $webinar['maxPeople'] }} people</td>
+                                <td class="px-5 py-4">Separate plan, from US$89/month</td>
+                                <td class="px-5 py-4">Live streaming on Enterprise editions</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="border-t border-white/10 px-5 py-3 text-xs text-ink-400">Competitor facts and list prices as checked on their own sites on 28 December 2026 (US$, per user); they may change. Sources on our <a href="{{ route('compare') }}#sources" class="underline hover:text-white">compare page</a>.</p>
+                </div>
             </div>
         </div>
     </section>

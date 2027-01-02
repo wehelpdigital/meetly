@@ -26,7 +26,7 @@
             <x-ui.card class="border border-amber-200 bg-amber-50" data-analytics-upgrade>
                 <div class="flex flex-wrap items-center gap-4">
                     <x-lucide-chart-no-axes-combined class="size-8 shrink-0 text-amber-600" />
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-[1_1_14rem]">
                         <h2 class="text-base font-bold text-ink-900">Customer analytics is on the Starter plan</h2>
                         <p class="mt-1 text-sm text-ink-700">See who comes back, how long people stay, when they arrive and leave, who clicks your products, and an engagement score for every contact. Your contacts and what they did are kept on every plan: upgrade and it is all here.</p>
                     </div>

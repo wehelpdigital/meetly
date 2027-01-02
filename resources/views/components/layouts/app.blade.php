@@ -152,7 +152,7 @@
                 @if ($team)
                     <div class="mb-6 flex flex-wrap items-center gap-3 rounded-2xl bg-lemon-50 px-4 py-3 text-sm text-ink-800 ring-1 ring-lemon-200" data-team-banner>
                         <x-lucide-users-round class="size-5 shrink-0 text-ink-700" />
-                        <p class="min-w-0 flex-1">You’re working in <strong>{{ $team->name }}</strong>, {{ $team->owner->name }}’s account.</p>
+                        <p class="min-w-0 flex-[1_1_12rem]">You’re working in <strong>{{ $team->name }}</strong>, {{ $team->owner->name }}’s account.</p>
                         <button type="button" class="btn btn-light btn-sm" x-on:click="$dispatch('open-modal', 'account-menu')">Switch</button>
                     </div>
                 @endif
@@ -230,7 +230,7 @@
             @if (! $team)
                 <a href="{{ route('settings.index') }}" class="{{ $accountLink }}"><x-lucide-user class="size-5 text-ink-400" /> Profile & settings</a>
             @endif
-            @foreach ([['Bookings', 'bookings.index', 'calendar-check', 'bookings'], ['Video editor', 'editor', 'scissors', 'editor'], ['Video converter', 'converter', 'file-video', 'editor'], ['Contacts', 'contacts.index', 'contact-round', 'contacts'], ['Post calendar', 'posts.index', 'calendar-days', 'posts'], ['Decks', 'decks.index', 'gallery-horizontal-end', 'decks'], ['Certificates', 'certificates.index', 'award', 'certificates'], ['Team', 'team.index', 'users-round', 'own']] as [$label, $route, $icon, $section])
+            @foreach ([['Bookings', 'bookings.index', 'calendar-check', 'bookings'], ['Video editor', 'editor', 'scissors', 'editor'], ['Video converter', 'converter', 'file-video', 'editor'], ['Sound editor', 'sounds.editor', 'audio-waveform', 'editor'], ['Contacts', 'contacts.index', 'contact-round', 'contacts'], ['Post calendar', 'posts.index', 'calendar-days', 'posts'], ['Decks', 'decks.index', 'gallery-horizontal-end', 'decks'], ['Products', 'products.index', 'shopping-bag', 'products'], ['Certificates', 'certificates.index', 'award', 'certificates'], ['Team', 'team.index', 'users-round', 'own']] as [$label, $route, $icon, $section])
                 @if ($may($section))
                     <a href="{{ route($route) }}" class="{{ $accountLink }} lg:hidden"><x-dynamic-component :component="'lucide-' . $icon" class="size-5 text-ink-400" /> {{ $label }}</a>
                 @endif

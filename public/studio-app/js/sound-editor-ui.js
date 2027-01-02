@@ -133,10 +133,19 @@
     // The page
     // ------------------------------------------------------------------
 
+    // a phone, or a tablet held upright (sound-editor.css, the same test): the timeline fills the screen and a tab's
+    // panel opens over it as a sheet
+    const stacked = matchMedia('(max-width: 760px), (max-width: 1100px) and (orientation: portrait)');
+    let sheet = false;
+    function openSheet(on) {
+        sheet = !!on;
+        $('se').classList.toggle('is-sheet', sheet);
+    }
+
     const btn = (id, icon, label, title, cls) => '<button type="button" id="' + id + '" class="' + (cls || 'se-t') + '" title="' + esc(title || label) + '"' + (label ? '' : ' aria-label="' + esc(title) + '"') + '>' + ic(icon) + (label ? '<span>' + esc(label) + '</span>' : '') + '</button>';
 
     function build() {
-        $('se').innerHTML = '<header class="se-top">' + btn('seProjects', 'audio-lines', 'Sounds', 'Your sounds on this computer, or a new one', 'se-t se-home')
+        $('se').innerHTML = '<header class="se-top">' + btn('seProjects', 'audio-lines', 'Sounds', 'Your sounds on this device, or a new one', 'se-t se-home')
             + '<input id="seName" class="se-name" maxlength="120" aria-label="Name of the sound" spellcheck="false"><span id="seSaved" class="se-saved" role="status"></span><span class="sp"></span>'
             + btn('seUndo', 'undo-2', '', 'Undo (Ctrl Z)') + btn('seRedo', 'redo-2', '', 'Redo (Ctrl Y)') + '<i class="bar"></i>'
             + btn('seOpen', 'folder-open', 'Open', 'Add a sound or video from your computer') + btn('seLib', 'library', 'My sounds', 'The sounds saved to your LemonJuice library') + btn('seHelp', 'info', 'Help', 'How it works, and the keys')
@@ -152,7 +161,7 @@
             + '<div class="se-rulerrow"><div class="se-corner">' + btn('seAddTrack', 'plus', 'Track', 'Add an empty track', 'se-t is-small') + '</div><canvas id="seRuler" height="30"></canvas></div>'
             + '<div class="se-tracks" id="seTracks"><div class="se-heads" id="seHeads"></div><div class="se-lanes" id="seLanes"><canvas id="seWave"></canvas></div></div>'
             + '<div class="se-hbar" id="seHbar"><div class="se-thumb" id="seThumb"></div></div></section>'
-            + '<aside class="se-side"><nav class="se-tabs" role="tablist">' + Object.entries(TABS).map(([k, [l, i]]) => '<button type="button" role="tab" data-tab="' + k + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '</nav><div class="se-sbody" id="seSide"></div></aside></div>'
+            + '<aside class="se-side"><div class="se-sheetbar"><i></i>' + btn('seSheetClose', 'chevron-down', '', 'Close: the timeline again') + '</div><nav class="se-tabs" role="tablist">' + Object.entries(TABS).map(([k, [l, i]]) => '<button type="button" role="tab" data-tab="' + k + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '</nav><div class="se-sbody" id="seSide"></div></aside></div>'
             + '<div class="se-start" id="seStart" hidden></div><div class="se-wait" id="seWait" hidden></div><div class="se-count" id="seCount" hidden></div>'
             + '<div class="se-drop" id="seDrop" hidden><div>' + ic('upload') + '<p>Drop the sound or video here</p></div></div><div class="se-toasts" id="seToasts" role="status" aria-live="polite"></div>'
             + '<input type="file" id="seFile" hidden multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.mp4,.mov,.mkv">';
@@ -200,7 +209,13 @@
             e.target.value = '';
             if (files.length) importFiles(files);
         };
-        document.querySelectorAll('.se-tabs [data-tab]').forEach((b) => (b.onclick = () => showTab(b.getAttribute('data-tab'))));
+        document.querySelectorAll('.se-tabs [data-tab]').forEach((b) => (b.onclick = () => {
+            const k = b.getAttribute('data-tab');
+            if (stacked.matches && sheet && tab === k && !view) return openSheet(false); // the open tab again: closed
+            showTab(k);
+            if (stacked.matches) openSheet(true);
+        }));
+        click('seSheetClose', () => openSheet(false));
     }
 
     /** Edit buttons (and keys) through one place: a note when there is nothing to do it to. */
@@ -568,6 +583,7 @@
     }
     function hit(e) {
         const p = lanePoint(e);
+        const edge = e.pointerType === 'touch' ? 12 : 5, fade = e.pointerType === 'touch' ? 12 : 6; // a finger is wider
         const ti = Math.floor(p.y / TH), tr = S.tracks()[ti] || null;
         const yIn = p.y - ti * TH - 3;
         let clip = null, zone = null;
@@ -577,11 +593,11 @@
                 if (p.x < x0 - 3 || p.x > x1 + 3 || yIn < 0 || yIn > TH - 6) continue;
                 if (w > 30 && yIn > BAR && yIn < BAR + 13) {
                     const hx = fadeHandles(c);
-                    if (Math.abs(p.x - hx.fi) <= 6) { clip = c; zone = 'fi'; break; }
-                    if (Math.abs(p.x - hx.fo) <= 6) { clip = c; zone = 'fo'; break; }
+                    if (Math.abs(p.x - hx.fi) <= fade) { clip = c; zone = 'fi'; break; }
+                    if (Math.abs(p.x - hx.fo) <= fade) { clip = c; zone = 'fo'; break; }
                 }
-                if (w > 14 && Math.abs(p.x - x0) <= 5) { clip = c; zone = 'l'; break; }
-                if (w > 14 && Math.abs(p.x - x1) <= 5) { clip = c; zone = 'r'; break; }
+                if (w > 14 && Math.abs(p.x - x0) <= edge) { clip = c; zone = 'l'; break; }
+                if (w > 14 && Math.abs(p.x - x1) <= edge) { clip = c; zone = 'r'; break; }
                 if (p.x >= x0 && p.x <= x1) { clip = c; zone = yIn <= BAR ? 'bar' : 'body'; break; }
             }
         }
@@ -589,11 +605,40 @@
     }
     const CURSORS = { l: 'ew-resize', r: 'ew-resize', fi: 'col-resize', fo: 'col-resize', bar: 'grab', body: 'text' };
 
+    // fingers on the lanes: one swipes along (and up and down) or moves the clip picked, two zoom
+    const touches = new Map();
+    let pinch = null;
+    function startPinch() {
+        if (drag && drag.before && drag.kind !== 'sel' && drag.kind !== 'pan') { S.tidyAll(); S.pushUndo(drag.before, 'Move the clip'); }
+        drag = null;
+        snapLine = null;
+        const [a, b] = [...touches.values()];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: st.zoom };
+        changed();
+    }
+    function movePinch() {
+        const [a, b] = [...touches.values()];
+        const r = $('seLanes').getBoundingClientRect();
+        zoomTo(pinch.z * (Math.hypot(a.x - b.x, a.y - b.y) || 1) / pinch.d, clamp((a.x + b.x) / 2 - r.left, 0, W));
+    }
+
     function laneDown(e) {
         if (e.button !== 0 || st.rec) return;
+        const touch = e.pointerType === 'touch';
+        if (touch) {
+            touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (touches.size === 2) return startPinch();
+            if (touches.size > 2) return;
+        }
         const h = hit(e);
         const wave = $('seWave');
         wave.setPointerCapture(e.pointerId);
+        if (touch && !(h.clip && h.clip.id === st.pick)) {
+            // a finger anywhere but on the clip picked: a swipe scrolls, a tap puts the playhead there and picks
+            drag = { kind: 'pan', id: e.pointerId, x0: e.clientX, y0: e.clientY, s0: st.scroll, top0: $('seTracks').scrollTop, moved: false, clip: h.clip, tr: h.tr };
+            return;
+        }
+        if (touch && h.zone === 'body') h.zone = 'bar'; // the picked clip moves from anywhere on it
         if (h.tr) st.focus = h.tr.id;
         const before = S.snapshot();
         if (h.clip && (h.zone === 'l' || h.zone === 'r' || h.zone === 'fi' || h.zone === 'fo')) {
@@ -611,6 +656,21 @@
         changed(true);
     }
     function laneMove(e) {
+        if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+            touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (pinch) return movePinch();
+        }
+        if (drag && drag.kind === 'pan') {
+            if (e.pointerId !== drag.id) return;
+            const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+            if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+            drag.moved = true;
+            st.scroll = drag.s0 - dx / st.zoom;
+            clampScroll();
+            $('seTracks').scrollTop = drag.top0 - dy;
+            need();
+            return;
+        }
         if (!drag) {
             if (st.rec) return;
             const h = hit(e);
@@ -661,8 +721,29 @@
         need();
     }
     function laneUp(e) {
+        if (e.pointerType === 'touch') {
+            touches.delete(e.pointerId);
+            if (pinch) {
+                if (!touches.size) pinch = null;
+                return;
+            }
+        }
         if (!drag) return;
         const d = drag;
+        if (d.kind === 'pan') {
+            if (e.pointerId !== d.id) return;
+            drag = null;
+            if (!d.moved && e.type !== 'pointercancel') {
+                // a tap: the playhead goes there, the clip under it is picked
+                st.sel = null;
+                st.pick = d.clip ? d.clip.id : null;
+                if (d.tr) st.focus = d.tr.id;
+                st.head = S.snapTime(Math.max(0, timeAt(lanePoint(e).x)));
+                if (st.playing && !st.playing.preview) S.play({ from: st.head });
+            }
+            changed();
+            return;
+        }
         drag = null;
         snapLine = null;
         $('seWave').style.cursor = '';
@@ -1253,7 +1334,7 @@
             try { await S.openMic(micOpts()); list = await S.mics(); } catch (e) { ui.toast('error', e.message); }
         }
         if (!list.length) return ui.toast('error', 'No microphone was found. Plug one in and try again.');
-        const v = await ui.choose('Microphone', [{ value: '', label: 'The usual one', note: 'Whatever this computer uses', icon: 'mic' }].concat(list.map((m) => ({ value: m.id, label: m.label, icon: 'mic' }))), recOpts.device);
+        const v = await ui.choose('Microphone', [{ value: '', label: 'The usual one', note: 'Whatever this device uses', icon: 'mic' }].concat(list.map((m) => ({ value: m.id, label: m.label, icon: 'mic' }))), recOpts.device);
         if (v === null) return;
         recOpts.device = v;
         recOpts.deviceLabel = v ? (list.find((m) => m.id === v) || {}).label || '' : '';
@@ -1517,10 +1598,10 @@
         try { list = await S.Store.list(); } catch (e) { list = []; }
         const big = (k, icon, title, note) => '<button type="button" class="se-big" data-start="' + k + '">' + ic(icon) + '<b>' + esc(title) + '</b><small>' + esc(note) + '</small></button>';
         el.innerHTML = '<div class="se-startin">' + (st.p ? '<button type="button" class="se-t se-startclose" data-start="back" title="Back to “' + esc(st.p.name) + '”">' + ic('x') + '</button>' : '')
-            + '<h1>' + ic('audio-waveform') + 'Sound editor</h1><p class="se-lead">Record, open, make and edit sounds. They stay on this computer until you save one.</p>'
+            + '<h1>' + ic('audio-waveform') + 'Sound editor</h1><p class="se-lead">Record, open, make and edit sounds. They stay on this device until you save one.</p>'
             + '<div class="se-bigs">' + big('new', 'plus', 'New sound', 'Start with an empty track') + big('open', 'folder-open', 'Open a file', 'A sound, or the sound of a video') + big('rec', 'mic', 'Record', 'From your microphone')
             + big('make', 'sparkles', 'Create a sound', 'Tones, beeps, effects, a synth') + big('lib', 'library', 'My sounds', 'Saved to your library') + '</div>'
-            + '<h2>On this computer</h2>' + (list.length ? '<div class="se-projects">' + list.map((p) => '<div class="se-prow" data-p="' + esc(p.id) + '"><button type="button" class="se-popen" data-popen>' + ic('file-audio') + '<span><b>' + esc(p.name) + '</b><small>' + (p.seconds ? secs(p.seconds) + ' · ' : '') + p.tracks + (p.tracks === 1 ? ' track' : ' tracks') + ' · ' + esc(new Date(p.updated).toLocaleString()) + '</small></span></button><button type="button" class="se-t" data-pren title="Rename" aria-label="Rename">' + ic('pencil') + '</button><button type="button" class="se-t" data-pdel title="Delete" aria-label="Delete">' + ic('trash-2') + '</button></div>').join('') + '</div>'
+            + '<h2>On this device</h2>' + (list.length ? '<div class="se-projects">' + list.map((p) => '<div class="se-prow" data-p="' + esc(p.id) + '"><button type="button" class="se-popen" data-popen>' + ic('file-audio') + '<span><b>' + esc(p.name) + '</b><small>' + (p.seconds ? secs(p.seconds) + ' · ' : '') + p.tracks + (p.tracks === 1 ? ' track' : ' tracks') + ' · ' + esc(new Date(p.updated).toLocaleString()) + '</small></span></button><button type="button" class="se-t" data-pren title="Rename" aria-label="Rename">' + ic('pencil') + '</button><button type="button" class="se-t" data-pdel title="Delete" aria-label="Delete">' + ic('trash-2') + '</button></div>').join('') + '</div>'
                 : '<p class="se-note">Nothing yet. Your sounds are kept here, in this browser, as you work.</p>')
             + '<p class="se-note">Kept in this browser only: clearing its data deletes them. Save the ones you want to keep.</p></div>';
         el.onclick = async (e) => {
@@ -1538,6 +1619,7 @@
                 if (k === 'rec') showTab('rec');
                 else if (k === 'make') showTab('make');
                 else showTab('fx');
+                if (stacked.matches) openSheet(k === 'rec' || k === 'make');
                 return;
             }
             const row = e.target.closest('[data-p]');
@@ -1770,11 +1852,6 @@
     // ------------------------------------------------------------------
 
     function boot() {
-        const small = Math.min(screen.width, screen.height) < 700 && matchMedia('(pointer: coarse)').matches;
-        if (small) {
-            $('se').innerHTML = '<div class="se-phone">' + ic('monitor') + '<h1>The sound editor needs a computer</h1><p>Editing sound needs a big screen, a mouse and a strong browser. Open LemonJuice on a laptop, desktop or tablet in Chrome or Edge.</p><a class="se-btn is-main" href="' + esc(C.routes.back || '/') + '">Back to the dashboard</a></div>';
-            return;
-        }
         if (typeof window.AudioContext !== 'function' || typeof window.OfflineAudioContext !== 'function' || !window.indexedDB) {
             $('se').innerHTML = '<div class="se-phone">' + ic('triangle-alert') + '<h1>This browser can’t edit sound</h1><p>Open LemonJuice in Chrome, Edge or Firefox.</p></div>';
             return;
@@ -1798,6 +1875,7 @@
             st.pick = h.clip.id;
             st.sel = null;
             showTab('clip');
+            if (stacked.matches) openSheet(true);
             changed();
         });
         $('seRuler').addEventListener('pointerdown', rulerDown);

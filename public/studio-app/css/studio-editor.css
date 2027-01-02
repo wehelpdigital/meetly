@@ -612,6 +612,10 @@ input[type=range]:disabled { opacity: .4; }
     .ed-dlg, .ed-dlg.is-wide { width: calc(100vw - 16px); max-height: calc(100vh - 16px); padding: 16px; }
     .ed-start .in { padding: 14px 14px 40px; }
     .ed-start h1 { margin-top: 14px; font-size: 24px; }
+    /* the recording's name keeps the width: its button goes under it */
+    .ed-start .one { flex-wrap: wrap; }
+    .ed-start .one span { flex-basis: calc(100% - 42px); }
+    .ed-start .one .ed-btn { width: 100%; justify-content: center; }
 }
 /* a finger: swiping over a clip scrolls the timeline; the clip picked moves (studio-timeline.js onTap), the ruler
    and the playhead scrub, and the edges that trim are wider */

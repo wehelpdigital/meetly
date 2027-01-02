@@ -45,4 +45,15 @@ class ChoiceWindowsTest extends TestCase
             ->assertSee('Your account')
             ->assertDontSee('role="menu"', false);
     }
+
+    public function test_the_account_menu_on_a_phone_reaches_the_tools_the_bottom_bar_leaves_out(): void
+    {
+        Http::fake();
+        $html = $this->actingAs(User::factory()->onPlan('starter')->create())->get(route('dashboard'))->assertOk()->getContent();
+
+        $this->assertSame(1, preg_match('#<nav class="grid gap-0\.5" aria-label="Account">(.*?)</nav>#s', $html, $menu));
+        foreach (['editor', 'converter', 'sounds.editor', 'products.index', 'decks.index', 'certificates.index'] as $tool) {
+            $this->assertStringContainsString('href="'.route($tool).'"', $menu[1], $tool.' is missing from the phone menu');
+        }
+    }
 }

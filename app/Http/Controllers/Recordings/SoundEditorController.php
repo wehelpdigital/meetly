@@ -29,7 +29,7 @@ class SoundEditorController extends Controller
 
     /** The Lucide icons the editor's scripts draw (ic('...')). */
     public const ICONS = [
-        'activity', 'arrow-left', 'arrow-left-to-line', 'arrow-right-to-line', 'audio-lines', 'audio-waveform', 'bell', 'check', 'chevron-left',
+        'activity', 'arrow-left', 'arrow-left-to-line', 'arrow-right-to-line', 'audio-lines', 'audio-waveform', 'bell', 'check', 'chevron-down', 'chevron-left',
         'chevron-right', 'circle', 'circle-alert', 'circle-check', 'clipboard-paste', 'copy', 'copy-plus', 'disc-3', 'download', 'drum', 'ear',
         'file-audio', 'flip-horizontal-2', 'folder-open', 'gauge', 'git-merge', 'hash', 'headphones', 'info', 'keyboard-music', 'layers', 'library',
         'loader-circle', 'magnet', 'maximize-2', 'mic', 'minus', 'monitor', 'move-horizontal', 'music', 'pause', 'pencil', 'piano', 'play', 'plus',

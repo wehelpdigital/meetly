@@ -227,13 +227,14 @@
             <x-marketing.section-heading eyebrow="Compare plans" id="table-title" title="{{ $free['name'] }} and {{ $starter['name'] }}, side by side"
                 lead="Most features are on both plans. They differ in people, minutes, the LemonJuice mark and storage, and {{ $starter['name'] }} adds live streaming, products on screen and pre-recorded webinars." />
             <div class="relative mx-auto mt-12 max-w-4xl overflow-x-auto rounded-3xl bg-white shadow-soft ring-1 ring-ink-100">
-                <table class="w-full min-w-[32rem] text-sm">
+                {{-- on a phone the two plans fit side by side, with no sideways scrolling --}}
+                <table class="w-full text-[13px] sm:min-w-[32rem] sm:text-sm">
                     <caption class="sr-only">LemonJuice plan comparison</caption>
                     <thead>
                         <tr class="border-b border-ink-100">
-                            <th scope="col" class="w-1/2 bg-white px-5 py-5 text-left text-xs font-bold tracking-wide text-ink-500 uppercase">Plan</th>
+                            <th scope="col" class="w-[44%] bg-white px-3 py-5 text-left text-xs font-bold tracking-wide text-ink-500 uppercase sm:w-1/2 sm:px-5">Plan</th>
                             @foreach ($plans as $plan)
-                                <th scope="col" class="px-4 py-5 text-center {{ $plan['key'] === 'starter' ? 'bg-lemon-50' : '' }}">
+                                <th scope="col" class="px-2 py-5 text-center sm:px-4 {{ $plan['key'] === 'starter' ? 'bg-lemon-50' : '' }}">
                                     <span class="block text-base font-extrabold text-ink-900">{{ $plan['name'] }}</span>
                                     <span class="mt-0.5 block text-xs font-semibold text-ink-500">{{ $plan['price'] > 0 ? Currency::price($plan) . '/month' : 'Free' }}</span>
                                 </th>
@@ -243,13 +244,13 @@
                     @foreach ($rows as $group => $groupRows)
                         <tbody class="divide-y divide-ink-100">
                             <tr class="bg-ink-50/80">
-                                <th scope="colgroup" colspan="{{ count($plans) + 1 }}" class="px-5 py-2.5 text-left text-xs font-extrabold tracking-wide text-ink-600 uppercase">{{ $group }}</th>
+                                <th scope="colgroup" colspan="{{ count($plans) + 1 }}" class="px-3 py-2.5 sm:px-5 text-left text-xs font-extrabold tracking-wide text-ink-600 uppercase">{{ $group }}</th>
                             </tr>
                             @foreach ($groupRows as [$label, $value])
                                 <tr>
-                                    <th scope="row" class="bg-white px-5 py-3.5 text-left font-semibold text-ink-800">{{ $label }}</th>
+                                    <th scope="row" class="bg-white px-3 py-3.5 text-left font-semibold text-ink-800 sm:px-5">{{ $label }}</th>
                                     @foreach ($plans as $plan)
-                                        <td class="px-4 py-3.5 text-center text-ink-700 {{ $plan['key'] === 'starter' ? 'bg-lemon-50/60' : '' }}">{!! $value($plan) !!}</td>
+                                        <td class="px-2 py-3.5 text-center text-ink-700 sm:px-4 {{ $plan['key'] === 'starter' ? 'bg-lemon-50/60' : '' }}">{!! $value($plan) !!}</td>
                                     @endforeach
                                 </tr>
                             @endforeach

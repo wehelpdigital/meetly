@@ -21,7 +21,7 @@
     @unless (auth()->user()->isPaying())
         <div class="mb-6 flex flex-wrap items-center gap-4 rounded-3xl bg-amber-50 p-5 ring-1 ring-amber-200" data-paid-only>
             <x-lucide-radio class="size-8 shrink-0 text-amber-600" />
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-[1_1_14rem]">
                 <h2 class="text-base font-bold text-ink-900">Going live is on the Starter plan</h2>
                 <p class="mt-1 text-sm text-ink-700">You can set everything up now. To send your meetings and webinars live to Facebook, YouTube and others, and read their comments in your meeting, upgrade to Starter. Uploading videos from the Video editor to your YouTube channel works on every plan.</p>
             </div>

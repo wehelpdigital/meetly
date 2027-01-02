@@ -7,7 +7,7 @@
             <x-ui.card class="border border-amber-200 bg-amber-50">
                 <div class="flex flex-wrap items-center gap-4">
                     <x-lucide-shopping-bag class="size-8 shrink-0 text-amber-600" />
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-[1_1_14rem]">
                         <h2 class="text-base font-bold text-ink-900">Selling is on the Starter plan</h2>
                         <p class="mt-1 text-sm text-ink-700">Show products on the screen with their price and a link, and let people type a code in the chat or in a Facebook or YouTube comment to get the link.</p>
                     </div>

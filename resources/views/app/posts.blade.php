@@ -15,7 +15,7 @@
             <x-ui.card class="border border-brand-100 bg-brand-50">
                 <div class="flex flex-wrap items-center gap-4">
                     <x-lucide-plug class="size-8 shrink-0 text-brand-600" />
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-0 flex-[1_1_14rem]">
                         <h2 class="text-base font-bold text-ink-900">Connect your Facebook Page or YouTube channel</h2>
                         <p class="mt-1 text-sm text-ink-700">Do it once in Settings › Live streaming. Then post videos from the Video editor, and schedule live videos when you make a meeting.</p>
                     </div>

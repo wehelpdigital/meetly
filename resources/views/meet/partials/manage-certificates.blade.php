@@ -33,7 +33,7 @@
             @if ($certificates['designs']->isEmpty())
                 <div class="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200" data-no-designs>
                     <x-lucide-palette class="size-5 shrink-0" />
-                    <p class="min-w-0 flex-1">First, make a certificate design. Start from a ready-made one: it takes a minute.</p>
+                    <p class="min-w-0 flex-[1_1_14rem]">First, make a certificate design. Start from a ready-made one: it takes a minute.</p>
                     <x-ui.button size="sm" icon="plus" :href="route('certificates.index')">Make a design</x-ui.button>
                 </div>
             @else
@@ -90,7 +90,7 @@
     {{-- Given --}}
     <x-ui.card padding="p-0">
         <div class="flex flex-wrap items-center gap-3 border-b border-ink-100 px-5 py-4">
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-[1_1_14rem]">
                 <h2 class="text-base font-bold text-ink-900">Given <span class="text-ink-500">({{ $valid->count() }})</span></h2>
                 <p class="text-sm text-ink-600">Each one has its own link and code, so anyone can check it is real.</p>
             </div>

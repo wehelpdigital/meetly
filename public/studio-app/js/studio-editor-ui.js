@@ -157,7 +157,7 @@
     function build() {
         $('ed').innerHTML = '<header class="ed-top"><a class="ed-back" href="' + esc(C.routes.back) + '" title="Back to Recordings">' + ic('arrow-left') + '<span>Recordings</span></a>'
             + '<input id="edName" class="ed-name" maxlength="120" aria-label="Name of the video" spellcheck="false"><span id="edSaved" class="ed-saved" role="status"></span><span class="sp"></span>'
-            + btn('edUndo', 'undo-2', '', 'Undo (Ctrl Z)') + btn('edRedo', 'redo-2', '', 'Redo (Ctrl Y)') + btn('edNew', 'folder-open', 'Open', 'Open another video or edit') + btn('edConvert', 'file-video', 'Convert', 'Convert & optimize: make a video on this computer smaller, or save it in another format') + btn('edHelp', 'circle-question-mark', 'Help', 'How it works, and the keys')
+            + btn('edUndo', 'undo-2', '', 'Undo (Ctrl Z)') + btn('edRedo', 'redo-2', '', 'Redo (Ctrl Y)') + btn('edNew', 'folder-open', 'Open', 'Open another video or edit') + btn('edConvert', 'file-video', 'Convert', 'Convert & optimize: make a video on this device smaller, or save it in another format') + btn('edHelp', 'circle-question-mark', 'Help', 'How it works, and the keys')
             + btn('edExport', 'download', 'Save video', 'Make the finished video', 'ed-btn is-main') + '</header>'
             + '<div class="ed-main"><nav class="ed-tabs" role="tablist" aria-label="Things to add"><button type="button" class="ed-settab" id="edSetTab" title="The settings of what is picked">' + ic('sliders-horizontal') + '<span>Settings</span></button>'
             + Object.entries(P.TABS).map(([k, [l, i]]) => '<button type="button" role="tab" data-tab="' + k + '">' + ic(i) + '<span>' + l + '</span></button>').join('') + '</nav>'
@@ -362,7 +362,7 @@
     ui.saved = function (state, e) {
         const el = $('edSaved');
         el.className = 'ed-saved is-' + state;
-        el.innerHTML = state === 'saved' ? ic('check') + 'Edit kept on this computer' : state === 'error' ? ic('triangle-alert') + 'Not kept: ' + esc((e && e.message) || 'the browser is full') : '';
+        el.innerHTML = state === 'saved' ? ic('check') + 'Edit kept on this device' : state === 'error' ? ic('triangle-alert') + 'Not kept: ' + esc((e && e.message) || 'the browser is full') : '';
     };
     ui.range = function () {
         const el = $('edRange'), r = st.range;
@@ -568,7 +568,7 @@
             } catch (e) { /* moved or deleted: it is picked instead */ }
         }
         const dir = await recorder('folder');
-        ui.toast('info', 'Choose the file of “' + rec.title + '”' + (dir ? '. It was saved in “' + dir.name + '”.' : ' on this computer.'));
+        ui.toast('info', 'Choose the file of “' + rec.title + '”' + (dir ? '. It was saved in “' + dir.name + '”.' : ' on this device.'));
         const [got] = await M.pick('video', false, dir || undefined);
         if (got) begin(got.file, got.handle, rec);
     }
@@ -623,14 +623,14 @@
         const no = X.missing();
         el.hidden = false;
         el.innerHTML = '<div class="in">' + (st.p ? '<button type="button" class="ed-btn x" data-s="close">' + ic('x') + 'Back to my edit</button>' : '<a class="ed-back" href="' + esc(C.routes.back) + '">' + ic('arrow-left') + '<span>Recordings</span></a>')
-            + '<h1>Video editor</h1><p class="lead">Cut your recordings, add titles, music, filters and layers. Everything happens on this computer: your videos are never uploaded.</p>'
+            + '<h1>Video editor</h1><p class="lead">Cut your recordings, add titles, music, filters and layers. Everything happens on this device: your videos are never uploaded.</p>'
             + (no ? '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(no) + '</span></p>' : '')
             + (one ? '<div class="one">' + ic('clapperboard') + '<span><b>' + esc(one.title) + '</b><small>' + esc([one.date, one.duration].filter(Boolean).join(' · ')) + '</small></span><button type="button" class="ed-btn is-main" data-s="rec" data-id="' + one.id + '">Edit this recording</button></div>' : '')
-            + '<div class="cards"><button type="button" class="card' + (one ? '' : ' is-main') + '" data-s="file">' + ic('folder-open') + '<b>Open a video</b><small>Any MP4, MOV or WebM on this computer. You can drop it here too.</small></button>'
+            + '<div class="cards"><button type="button" class="card' + (one ? '' : ' is-main') + '" data-s="file">' + ic('folder-open') + '<b>Open a video</b><small>Any MP4, MOV or WebM on this device. You can drop it here too.</small></button>'
             + '<button type="button" class="card" data-s="blank">' + ic('square-plus') + '<b>Start empty</b><small>From photos, clips, titles and music</small></button>'
             + '<button type="button" class="card" data-s="convert">' + ic('file-video') + '<b>Convert &amp; optimize</b><small>Make a video smaller, or save it as MP4, WebM, MOV or only its sound</small></button></div>'
             + (projects.length ? '<h2>Go on with an edit</h2><div class="list">' + projects.slice(0, 24).map((p) => '<div class="row"><button type="button" data-s="project" data-id="' + esc(p.id) + '"><i' + (p.thumb ? ' style="background-image:url(&quot;' + esc(p.thumb) + '&quot;)"' : '') + '>' + (p.thumb ? '' : ic('film')) + '</i><span><b>' + esc(p.name) + '</b><small>' + Studio.time(p.seconds || 0) + ' · ' + esc(new Date(p.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })) + '</small></span></button><button type="button" class="del" data-s="forget" data-id="' + esc(p.id) + '" data-name="' + esc(p.name) + '" title="Delete this edit" aria-label="Delete ' + esc(p.name) + '">' + ic('trash-2') + '</button></div>').join('') + '</div><p class="ed-hint">Edits are kept in this browser, on this device only.</p>' : '')
-            + (recs.length ? '<h2>Your recordings</h2><div class="list">' + recs.map((r) => '<div class="row"><button type="button" data-s="rec" data-id="' + r.id + '"><i>' + ic('clapperboard') + '</i><span><b>' + esc(r.title) + '</b><small>' + esc([r.date, r.duration].filter(Boolean).join(' · ')) + (kept.has(r.id) ? ' · on this computer' : '') + '</small></span></button></div>').join('') + '</div>' : '') + '</div>';
+            + (recs.length ? '<h2>Your recordings</h2><div class="list">' + recs.map((r) => '<div class="row"><button type="button" data-s="rec" data-id="' + r.id + '"><i>' + ic('clapperboard') + '</i><span><b>' + esc(r.title) + '</b><small>' + esc([r.date, r.duration].filter(Boolean).join(' · ')) + (kept.has(r.id) ? ' · on this device' : '') + '</small></span></button></div>').join('') + '</div>' : '') + '</div>';
         el.scrollTop = 0;
         el.onclick = async (e) => {
             const b = e.target.closest('[data-s]'), k = b && b.getAttribute('data-s'), id = b && b.getAttribute('data-id');
@@ -838,7 +838,7 @@
                 } catch (e) {
                     // nothing connected yet: connect one in Settings (another tab), then send from here
                     const unlinked = e.status === 409 && C.routes.connectCloud;
-                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + (unlinked ? ' <a href="' + esc(C.routes.connectCloud) + '" target="_blank" rel="noopener">Open Settings</a>, then press Try again.' : ' The video is safe on this computer.')
+                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + (unlinked ? ' <a href="' + esc(C.routes.connectCloud) + '" target="_blank" rel="noopener">Open Settings</a>, then press Try again.' : ' The video is safe on this device.')
                         + ' <button type="button" class="ed-btn is-small" data-a="send-again">' + ic('repeat') + 'Try again</button></span></p>';
                     say.querySelector('[data-a="send-again"]').onclick = send;
                 }
@@ -979,7 +979,7 @@
                     sent('youtube', video.publishAt);
                     await sendPicture(C.routes.youtube, tubeVideo.post, pic, say);
                 } catch (e) {
-                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + ' The video is safe on this computer. <button type="button" class="ed-btn is-small" data-a="yt-again">' + ic('repeat') + 'Try again</button></span></p>';
+                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + ' The video is safe on this device. <button type="button" class="ed-btn is-small" data-a="yt-again">' + ic('repeat') + 'Try again</button></span></p>';
                     say.querySelector('[data-a="yt-again"]').onclick = () => tubeSend(video, pic);
                 }
                 busy(false);
@@ -1044,7 +1044,7 @@
                     sent('facebook', video.publishAt);
                     await sendPicture(C.routes.facebook, fbVideo.post, pic, say);
                 } catch (e) {
-                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + ' The video is safe on this computer. <button type="button" class="ed-btn is-small" data-a="fb-again">' + ic('repeat') + 'Try again</button></span></p>';
+                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + ' The video is safe on this device. <button type="button" class="ed-btn is-small" data-a="fb-again">' + ic('repeat') + 'Try again</button></span></p>';
                     say.querySelector('[data-a="fb-again"]').onclick = () => fbSend(video, pic);
                 }
                 busy(false);
@@ -1069,7 +1069,7 @@
                     say.innerHTML = '<p class="ed-ok">' + ic('globe') + '<span>It’s online. <a href="' + esc(video.watchUrl) + '" target="_blank" rel="noopener">Watch it</a> · <button type="button" class="ed-btn is-small" data-a="copy-link">' + ic('link') + 'Copy the link</button> · <a href="' + esc(C.online.list) + '" target="_blank" rel="noopener">Embed it</a></span></p>';
                     say.querySelector('[data-a="copy-link"]').onclick = () => navigator.clipboard.writeText(video.watchUrl).then(() => ui.toast('success', 'Link copied'), () => ui.toast('error', 'Copy it from the address: ' + video.watchUrl));
                 } catch (e) {
-                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + (e.full ? ' <a href="' + esc(C.online.storageUrl) + '" target="_blank" rel="noopener">Add storage</a>' : '') + ' The video is safe on this computer.</span></p>';
+                    say.innerHTML = '<p class="ed-warn">' + ic('triangle-alert') + '<span>' + esc(e.message) + (e.full ? ' <a href="' + esc(C.online.storageUrl) + '" target="_blank" rel="noopener">Add storage</a>' : '') + ' The video is safe on this device.</span></p>';
                 }
                 busy(false);
             };
@@ -1287,7 +1287,7 @@
                 if (k === 'x' && E.picked().length) return run(() => (E.copy(), E.remove()));
                 if (k === 'v') return run(E.paste);
                 if (k === 'a') return run(E.selectAll);
-                if (k === 's') return run(() => E.save().then(() => ui.toast('success', 'Your edit is kept on this computer. For the finished video, press Save video.')));
+                if (k === 's') return run(() => E.save().then(() => ui.toast('success', 'Your edit is kept on this device. For the finished video, press Save video.')));
                 return;
             }
             if (e.altKey) return;

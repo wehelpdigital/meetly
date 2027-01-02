@@ -72,9 +72,10 @@
                     </div>
                     <div>
                         <label for="bp-slug" class="field-label">Link</label>
-                        <div class="flex items-center rounded-xl ring-1 ring-ink-200 focus-within:ring-2 focus-within:ring-brand-500">
-                            <span class="shrink-0 pl-3 font-mono text-xs text-ink-500">{{ url('/book') }}/</span>
-                            <input id="bp-slug" name="slug" class="w-full border-0 bg-transparent py-2.5 pr-3 pl-0.5 font-mono text-sm focus:ring-0" maxlength="60" x-model="slug" x-on:input="slugTouched = true" placeholder="your-name">
+                        {{-- on a phone the site's address sits on its own line above the name, so the name keeps the width --}}
+                        <div class="flex flex-wrap items-center rounded-xl ring-1 ring-ink-200 focus-within:ring-2 focus-within:ring-brand-500 sm:flex-nowrap">
+                            <span class="w-full truncate pt-2 pl-3 font-mono text-xs text-ink-500 sm:w-auto sm:shrink-0 sm:pt-0">{{ preg_replace('#^https?://#', '', url('/book')) }}/</span>
+                            <input id="bp-slug" name="slug" class="min-w-0 flex-1 border-0 bg-transparent py-2.5 pr-3 pl-3 font-mono text-sm focus:ring-0 sm:pl-0.5" maxlength="60" x-model="slug" x-on:input="slugTouched = true" placeholder="your-name">
                         </div>
                         <p class="field-hint">Small letters, numbers and dashes. Changing it breaks links you already shared.</p>
                     </div>
